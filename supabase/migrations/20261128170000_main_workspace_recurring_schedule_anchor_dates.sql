@@ -50,16 +50,35 @@ $function$;
 
 create or replace function public.main_workspace_generate_recurring_invoice_drafts()
 returns integer language plpgsql security definer set search_path=pg_catalog,public as $function$
-declare v_schedule public.recurring_invoice_schedules%rowtype; v_source public.invoices%rowtype; v_new_id uuid; v_number text; v_due date; v_next date; v_snapshot jsonb; v_count integer:=0;
+declare v_schedule public.recurring_invoice_schedules%rowtype; v_source public.invoices%rowtype; v_new_id uuid; v_number text; v_due date; v_next date; v_snapshot jsonb; v_count integer:=0; v_country text; v_currency text;
 begin
  for v_schedule in select * from public.recurring_invoice_schedules where status='active' and next_run_on<=current_date order by next_run_on for update skip locked loop
   if v_schedule.end_on is not null and v_schedule.next_run_on>v_schedule.end_on then update public.recurring_invoice_schedules set status='completed',updated_at=now() where id=v_schedule.id; continue; end if;
+  select country_code,currency_code into v_country,v_currency
+   from public.workspace_settings where workspace_id=v_schedule.workspace_id;
+  if v_country is distinct from v_schedule.source_country_code
+    or v_currency is distinct from v_schedule.source_currency_code then
+   update public.recurring_invoice_schedules set status='paused',updated_at=now() where id=v_schedule.id;
+   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+   values(v_schedule.workspace_id,null,'recurring_invoice.schedule_paused_country_changed','recurring_invoice_schedule',v_schedule.id::text,
+    jsonb_build_object('source_country_code',v_schedule.source_country_code,'current_country_code',v_country,
+      'source_currency_code',v_schedule.source_currency_code,'current_currency_code',v_currency));
+   continue;
+  end if;
   if exists(select 1 from public.recurring_invoice_generations where schedule_id=v_schedule.id and occurrence_date=v_schedule.next_run_on) then
    v_next:=public.main_workspace_next_recurring_date(v_schedule.next_run_on,v_schedule.frequency,v_schedule.interval_count,v_schedule.anchor_day_of_month,v_schedule.anchor_month);
    update public.recurring_invoice_schedules set next_run_on=v_next,status=case when end_on is not null and v_next>end_on then 'completed' else 'active' end,updated_at=now() where id=v_schedule.id; continue;
   end if;
   select * into v_source from public.invoices where workspace_id=v_schedule.workspace_id and id=v_schedule.source_invoice_id;
-  if not found then update public.recurring_invoice_schedules set status='paused',updated_at=now() where id=v_schedule.id; continue; end if;
+  if not found or v_source.currency is distinct from v_schedule.source_currency_code
+    or v_source.is_draft or lower(v_source.status) in ('draft','cancelled','void') then
+   update public.recurring_invoice_schedules set status='paused',updated_at=now() where id=v_schedule.id;
+   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+   values(v_schedule.workspace_id,null,'recurring_invoice.schedule_paused_source_invoice_unavailable','recurring_invoice_schedule',v_schedule.id::text,
+    jsonb_build_object('source_invoice_id',v_schedule.source_invoice_id,'source_status',v_source.status,
+      'source_currency_code',v_source.currency,'expected_currency_code',v_schedule.source_currency_code));
+   continue;
+  end if;
   v_due:=case when v_source.due_date is null then null else v_schedule.next_run_on+greatest(0,v_source.due_date-v_source.issue_date) end;
   v_new_id:=gen_random_uuid(); v_number:=public.next_invoice_number(v_schedule.workspace_id);
   v_snapshot:=coalesce(v_source.invoice_snapshot,'{}'::jsonb)||jsonb_build_object('issueDate',v_schedule.next_run_on,'dueDate',v_due,'recurringSourceInvoiceId',v_source.id,'draftGeneratedAt',now());
