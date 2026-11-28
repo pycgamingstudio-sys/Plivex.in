@@ -66,3 +66,8 @@ test("Recurring schedule creation is fingerprint-bound and idempotent across cli
   assert.match(panel,/p_idempotency_key:creationKey/);
   assert.match(panel,/if\(ok\)setCreationKey\(crypto\.randomUUID\(\)\)/);
 });
+
+
+test("Recurring schedule API rejects null frequency and interval inputs",()=>{
+  assert.match(migration,/p_frequency is null or p_interval_count is null/);
+});
