@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration=readFileSync(new URL("../../../supabase/migrations/20261128140000_main_workspace_sales_idempotency_hardening.sql",import.meta.url),"utf8");
 const panel=readFileSync(new URL("../../components/workspace/WorkspaceSalesDocuments.jsx",import.meta.url),"utf8");
+const reservationMigration=readFileSync(new URL("../../../supabase/migrations/20261128190000_main_workspace_sales_challan_reservations.sql",import.meta.url),"utf8");
 
 test("Main Workspace sales documents bind each idempotency key to a canonical request fingerprint",()=>{
   for(const table of ["sales_orders","delivery_challans","credit_debit_notes"]){
@@ -48,9 +49,8 @@ test("Sales RPCs validate JSON arrays safely and reject non-finite quantities",(
 });
 
 test("Sales order UI subtracts draft-reserved quantities before creating another challan",()=>{
-  const listMigration=read("../../../supabase/migrations/20261128190000_main_workspace_sales_challan_reservations.sql");
-  assert.match(listMigration,/'reserved_quantity'/);
-  assert.match(listMigration,/dc\.status in \('draft','dispatched','received'\)/);
+  assert.match(reservationMigration,/'reserved_quantity'/);
+  assert.match(reservationMigration,/dc\.status in \('draft','dispatched','received'\)/);
   assert.match(panel,/i\.reserved_quantity\?\?i\.delivered_quantity\?\?0/);
   assert.match(panel,/All order quantities are already reserved or delivered/);
 });
