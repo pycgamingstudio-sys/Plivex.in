@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration=readFileSync(new URL("../../../supabase/migrations/20261128170000_main_workspace_recurring_schedule_anchor_dates.sql",import.meta.url),"utf8");
+const invoiceSave=readFileSync(new URL("../../../supabase/migrations/20261128130100_persist_invoice_hsn_unit_metadata.sql",import.meta.url),"utf8");
 const source=readFileSync(new URL("../../../supabase/migrations/20261123031536_main_workspace_recurring_invoice_schedules.sql",import.meta.url),"utf8");
 const panel=readFileSync(new URL("../../components/workspace/WorkspaceRecurringInvoices.jsx",import.meta.url),"utf8");
 const workflow=readFileSync(new URL("../../../.github/workflows/global-foundation.yml",import.meta.url),"utf8");
@@ -113,4 +114,9 @@ test("Recurring invoice PostgreSQL lifecycle integration is wired into Global Fo
  assert.match(integration,/source_invoice_country_mismatch/);
  assert.match(integration,/source_invoice_currency_mismatch/);
  assert.match(integration,/schedule_terminal/);
+});
+
+
+test("Invoice save accepts Draft only when the explicit is_draft flag is true",()=>{
+  assert.match(invoiceSave,/if _status not in \('Draft','Pending','Paid'\) or \(_status = 'Draft' and not _draft\)/);
 });
