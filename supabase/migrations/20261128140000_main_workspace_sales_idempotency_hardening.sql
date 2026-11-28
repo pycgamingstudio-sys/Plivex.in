@@ -103,12 +103,16 @@ begin
       join public.delivery_challans dc on dc.workspace_id=dci.workspace_id and dc.id=dci.delivery_challan_id
       where dci.workspace_id=p_workspace_id and dci.sales_order_item_id=soi.id and dc.status in ('dispatched','received')),0)<soi.quantity
  ) then return jsonb_build_object('ok',false,'reason','fulfillment_incomplete'); end if;
+ if p_document_type='sales_order' and p_status='cancelled' and exists(
+  select 1 from public.delivery_challans dc where dc.workspace_id=p_workspace_id
+   and dc.sales_order_id=p_document_id and dc.status in ('dispatched','received')
+ ) then return jsonb_build_object('ok',false,'reason','shipped_order_cannot_be_cancelled'); end if;
  if p_document_type='sales_order' and p_status in ('confirmed','cancelled','fulfilled') then
   update public.sales_orders set status=p_status,updated_at=now() where workspace_id=p_workspace_id and id=p_document_id and ((p_status='confirmed' and status='draft') or (p_status='cancelled' and status in ('draft','confirmed','partially_fulfilled')) or (p_status='fulfilled' and status='partially_fulfilled')) returning id into v_found;
  elsif p_document_type='delivery_challan' and p_status in ('dispatched','received','cancelled') then
   update public.delivery_challans set status=p_status,updated_at=now()
    where workspace_id=p_workspace_id and id=p_document_id
-    and ((p_status='dispatched' and status='draft') or (p_status='received' and status='dispatched') or (p_status='cancelled' and status in ('draft','dispatched')))
+    and ((p_status='dispatched' and status='draft') or (p_status='received' and status='dispatched') or (p_status='cancelled' and status='draft'))
    returning id,sales_order_id into v_found,v_sales_order;
   if v_sales_order is not null then
    update public.sales_orders so set status=case
