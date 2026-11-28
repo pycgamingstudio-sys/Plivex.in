@@ -49,7 +49,6 @@ async function authenticate(req: Request) {
   if(!member&&!isWorkspaceCreator) throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
   return {admin,user,workspaceId,settings,role:String(member?.role||profile.role||"")};
 }
-const canManage = (role:string) => ["owner","admin","manager"].includes(role);
 const canAccount = (role:string) => ["owner","admin","manager","accountant"].includes(role);
 
 Deno.serve(async(req:Request)=>{
