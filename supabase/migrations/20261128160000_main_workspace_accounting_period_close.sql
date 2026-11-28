@@ -130,8 +130,8 @@ begin
  if p_period_start<>v_start or p_period_end<>v_end then
   return jsonb_build_object('ok',false,'reason','period_must_be_full_calendar_month');
  end if;
- if v_start>date_trunc('month',current_date)::date then
-  return jsonb_build_object('ok',false,'reason','future_period_cannot_be_closed');
+ if v_end>=current_date then
+  return jsonb_build_object('ok',false,'reason','period_not_completed');
  end if;
  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||to_char(v_start,'YYYY-MM'),0));
  select * into v_existing from public.workspace_accounting_periods
