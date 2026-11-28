@@ -8,9 +8,14 @@ values ('55555555-5555-4555-8555-555555555555','recurring-regression@example.tes
 on conflict(id) do nothing;
 set session_replication_role = origin;
 
+select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
+select set_config('request.jwt.claim.role','service_role',true);
+
 insert into public.profiles(id,email,full_name,role,workspace_id)
 values ('55555555-5555-4555-8555-555555555555','recurring-regression@example.test','Recurring Regression','admin','workspace-recurring-regression')
 on conflict(id) do update set role='admin',workspace_id='workspace-recurring-regression';
+
+select set_config('request.jwt.claim.role','authenticated',true);
 
 insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 values ('workspace-recurring-regression','IN','en-IN','INR','55555555-5555-4555-8555-555555555555')
