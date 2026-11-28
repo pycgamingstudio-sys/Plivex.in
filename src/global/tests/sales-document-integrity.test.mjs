@@ -60,3 +60,10 @@ test("Sales order UI subtracts draft-reserved quantities before creating another
   assert.match(panel,/i\.reserved_quantity\?\?i\.delivered_quantity\?\?0/);
   assert.match(panel,/All order quantities are already reserved or delivered/);
 });
+
+
+test("Concurrent credit-note creation is serialized by locking the source invoice",()=>{
+ assert.match(migration,/Serialize credit-note balance checks per invoice/);
+ assert.match(migration,/from public\\.invoices where workspace_id=p_workspace_id and id=p_invoice_id for update/);
+ assert.match(migration,/credit_exceeds_remaining_invoice_total/);
+});
