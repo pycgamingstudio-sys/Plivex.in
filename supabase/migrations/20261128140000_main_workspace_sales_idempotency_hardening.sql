@@ -75,7 +75,8 @@ declare v_user uuid:=auth.uid();v_invoice public.invoices%rowtype;v_note public.
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
  if p_note_type not in ('credit','debit') or nullif(btrim(p_reason),'') is null or length(p_reason)>1000 or p_amount is null or p_amount<=0 or p_idempotency_key is null then return jsonb_build_object('ok',false,'reason','invalid_note'); end if;
- select * into v_invoice from public.invoices where workspace_id=p_workspace_id and id=p_invoice_id for share;
+ -- Serialize credit-note balance checks per invoice to prevent concurrent over-crediting.
+ select * into v_invoice from public.invoices where workspace_id=p_workspace_id and id=p_invoice_id for update;
  if not found or v_invoice.is_draft or lower(v_invoice.status) in ('draft','cancelled','void') then return jsonb_build_object('ok',false,'reason','source_invoice_not_issued'); end if;
  v_fingerprint:=encode(pg_catalog.sha256(convert_to(jsonb_build_object('invoice_id',p_invoice_id,'note_type',p_note_type,'reason',btrim(p_reason),'amount',p_amount)::text,'UTF8')),'hex');
  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||p_idempotency_key::text,0));
