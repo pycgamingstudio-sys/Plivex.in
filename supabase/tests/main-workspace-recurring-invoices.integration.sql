@@ -190,7 +190,7 @@ begin
   raise exception 'Expected country-change pause schedule, got %',v_result;
  end if;
  v_country_pause_schedule:=(v_result->>'schedule_id')::uuid;
- update public.workspace_settings set country_code='US',currency_code='USD'
+ update public.workspace_settings set country_code='US',locale_code='en-US',currency_code='USD'
   where workspace_id=v_workspace;
  v_count:=public.main_workspace_generate_recurring_invoice_drafts();
  select status into v_status from public.recurring_invoice_schedules where id=v_country_pause_schedule;
