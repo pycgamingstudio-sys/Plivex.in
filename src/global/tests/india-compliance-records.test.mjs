@@ -94,3 +94,12 @@ test("Compliance UI reuses idempotency keys after ambiguous network outcomes",()
   assert.match(panel,/ewayKey/);
   assert.match(panel,/if\(ok\)setTdsKey\(crypto\.randomUUID\(\)\)/);
 });
+
+test("E-invoice and e-way bill idempotency keys are fingerprint-bound before retries",()=>{
+  assert.match(edge,/EINVOICE_IDEMPOTENCY_LOOKUP_FAILED/);
+  assert.match(edge,/EWAY_IDEMPOTENCY_LOOKUP_FAILED/);
+  assert.match(edge,/Idempotency key was already used for different e-invoice data/);
+  assert.match(edge,/Idempotency key was already used for different e-way bill data/);
+  assert.match(edge,/active\.request_fingerprint===fingerprint/);
+  assert.match(edge,/created concurrently with different data/);
+});
