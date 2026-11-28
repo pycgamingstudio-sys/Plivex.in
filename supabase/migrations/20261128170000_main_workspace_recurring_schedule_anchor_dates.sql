@@ -193,7 +193,7 @@ begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
   return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
- if p_status not in ('active','paused','cancelled') then
+ if p_status is null or p_status not in ('active','paused','cancelled') then
   return jsonb_build_object('ok',false,'reason','invalid_status');
  end if;
  select status into v_current_status from public.recurring_invoice_schedules
