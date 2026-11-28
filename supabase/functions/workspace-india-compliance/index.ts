@@ -158,6 +158,11 @@ Deno.serve(async(req:Request)=>{
       }
       const payload={document_type:"INV",document_number:invoice.number,document_date:invoice.issue_date,supply_type:supplyType,place_of_supply_state:placeOfSupply,seller:{legal_name:seller.name,address:seller.address,gstin:sellerGstin},buyer:{name:buyerDetails?.name||invoice.client_name,gstin:buyerDetails?.gstin||null,address:buyerDetails?.address||null},currency:"INR",tax_totals:{taxable_value:Number(invoice.subtotal||0),cgst:Number(invoice.cgst||0),sgst:Number(invoice.sgst||0),igst:Number(invoice.igst||0),total_tax:Number(invoice.tax_value||0)},total:Number(invoice.total||0),items:(items||[]).map((item:any)=>{const taxable=Number(item.quantity||0)*Number(item.rate||0);return {description:item.description,hsn_sac_code:item.hsn_sac_code,unit_code:item.unit_code,quantity:item.quantity,unit_price:item.rate,taxable_value:taxable,tax_rate:item.gst_rate,tax_amount:taxable*Number(item.gst_rate||0)/100};})};
       const fingerprint=await sha256({invoice_id:invoice.id,payload});
+      const {data:keyRecord,error:keyError}=await admin.from("workspace_einvoice_records").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",body.idempotency_key).maybeSingle();
+      if(keyError) throw new Error("EINVOICE_IDEMPOTENCY_LOOKUP_FAILED");
+      if(keyRecord) return keyRecord.invoice_id===invoice.id&&keyRecord.request_fingerprint===fingerprint
+        ? json({ok:true,duplicate:true,record:keyRecord},200,origin)
+        : json({error:"Idempotency key was already used for different e-invoice data."},409,origin);
       const {data:existing}=await admin.from("workspace_einvoice_records").select("*").eq("workspace_id",workspaceId).eq("invoice_id",invoice.id).maybeSingle();
       if(existing) {
         if(existing.request_fingerprint===fingerprint) return json({ok:true,duplicate:true,record:existing},200,origin);
@@ -167,7 +172,11 @@ Deno.serve(async(req:Request)=>{
         return json({ok:true,duplicate:false,record:data},200,origin);
       }
       const {data,error}=await admin.from("workspace_einvoice_records").insert({workspace_id:workspaceId,invoice_id:invoice.id,invoice_number:invoice.number,status:errors.length?"draft":"ready",request_payload:payload,validation_errors:errors,idempotency_key:body.idempotency_key,request_fingerprint:fingerprint,created_by:user.id}).select("*").single();
-      if(error) throw new Error("EINVOICE_DRAFT_SAVE_FAILED");
+      if(error) {
+        const {data:retry}=await admin.from("workspace_einvoice_records").select("*").eq("workspace_id",workspaceId).eq("invoice_id",invoice.id).maybeSingle();
+        if(retry) return retry.request_fingerprint===fingerprint ? json({ok:true,duplicate:true,record:retry},200,origin) : json({error:"An e-invoice record was created concurrently with different data."},409,origin);
+        throw new Error("EINVOICE_DRAFT_SAVE_FAILED");
+      }
       return json({ok:true,duplicate:false,record:data},201,origin);
     }
     if(action==="prepare_eway_bill") {
@@ -200,8 +209,15 @@ Deno.serve(async(req:Request)=>{
       }
       const payload={document_type:"INV",document_number:invoice.number,document_date:date,invoice_date:invoice.issue_date,total_value:Number(invoice.total||0),currency:"INR",from_gstin:sellerGstin,from_address:seller.address,to_gstin:buyerDetails?.gstin||null,to_address:buyerDetails?.address||null,distance_km:distance,transport_mode:mode,vehicle_number:vehicle||null,transporter_id:transporter||null,items:(items||[]).map((item:any)=>({description:item.description,hsn_sac_code:item.hsn_sac_code,quantity:item.quantity,unit_code:item.unit_code,taxable_value:Number(item.quantity||0)*Number(item.rate||0)}))};
       const fingerprint=await sha256({invoice_id:invoice.id,payload});
-      const {data:active}=await admin.from("workspace_eway_bill_records").select("id,status").eq("workspace_id",workspaceId).eq("invoice_id",invoice.id).in("status",["ready","submitted","generated"]).maybeSingle();
-      if(active) return json({error:"An active e-way bill already exists for this invoice."},409,origin);
+      const {data:keyRecord,error:keyError}=await admin.from("workspace_eway_bill_records").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",body.idempotency_key).maybeSingle();
+      if(keyError) throw new Error("EWAY_IDEMPOTENCY_LOOKUP_FAILED");
+      if(keyRecord) return keyRecord.invoice_id===invoice.id&&keyRecord.request_fingerprint===fingerprint
+        ? json({ok:true,duplicate:true,record:keyRecord},200,origin)
+        : json({error:"Idempotency key was already used for different e-way bill data."},409,origin);
+      const {data:active}=await admin.from("workspace_eway_bill_records").select("*").eq("workspace_id",workspaceId).eq("invoice_id",invoice.id).in("status",["ready","submitted","generated"]).maybeSingle();
+      if(active) return active.request_fingerprint===fingerprint
+        ? json({ok:true,duplicate:true,record:active},200,origin)
+        : json({error:"An active e-way bill already exists for this invoice."},409,origin);
       const {data:existing}=await admin.from("workspace_eway_bill_records").select("*").eq("workspace_id",workspaceId).eq("invoice_id",invoice.id).in("status",["draft","rejected"]).order("created_at",{ascending:false}).limit(1).maybeSingle();
       if(existing) {
         const {data,error}=await admin.from("workspace_eway_bill_records").update({status:errors.length?"draft":"ready",document_number:invoice.number,document_date:date,distance_km:distance,transport_mode:mode,vehicle_number:vehicle||null,transporter_id:transporter||null,request_payload:payload,validation_errors:errors,idempotency_key:body.idempotency_key,request_fingerprint:fingerprint,updated_by:user.id,updated_at:new Date().toISOString()}).eq("id",existing.id).eq("workspace_id",workspaceId).select("*").single();
@@ -209,7 +225,11 @@ Deno.serve(async(req:Request)=>{
         return json({ok:true,duplicate:false,record:data},200,origin);
       }
       const {data,error}=await admin.from("workspace_eway_bill_records").insert({workspace_id:workspaceId,invoice_id:invoice.id,invoice_number:invoice.number,status:errors.length?"draft":"ready",document_type:"INV",document_number:invoice.number,document_date:date,distance_km:distance,transport_mode:mode,vehicle_number:vehicle||null,transporter_id:transporter||null,request_payload:payload,validation_errors:errors,idempotency_key:body.idempotency_key,request_fingerprint:fingerprint,created_by:user.id}).select("*").single();
-      if(error) throw new Error("EWAY_DRAFT_SAVE_FAILED");
+      if(error) {
+        const {data:retry}=await admin.from("workspace_eway_bill_records").select("*").eq("workspace_id",workspaceId).eq("invoice_id",invoice.id).order("created_at",{ascending:false}).limit(1).maybeSingle();
+        if(retry) return retry.request_fingerprint===fingerprint ? json({ok:true,duplicate:true,record:retry},200,origin) : json({error:"An e-way bill record was created concurrently with different data."},409,origin);
+        throw new Error("EWAY_DRAFT_SAVE_FAILED");
+      }
       return json({ok:true,duplicate:false,record:data},201,origin);
     }
     if(action==="configure_provider") {
