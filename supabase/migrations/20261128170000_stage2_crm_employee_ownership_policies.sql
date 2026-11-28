@@ -38,7 +38,7 @@ with check (
     select 1
     from public.leads l
     where l.id = lead_id
-      and l.workspace_id = workspace_id
+      and l.workspace_id = lead_activities.workspace_id
       and l.owner_id = (select auth.uid())
   )
 );
