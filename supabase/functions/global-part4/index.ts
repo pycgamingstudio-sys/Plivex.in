@@ -33,6 +33,7 @@ function validateMutation(operation: string, values: Record<string, unknown>): s
       || (values.activity_type !== undefined && !["note","call","email","meeting","stage_change","follow_up"].includes(String(values.activity_type)))) return "Lead activity details are invalid.";
   } else if (operation === "create_purchase_order") {
     if (typeof values.supplier_name !== "string" || !values.supplier_name.trim() || values.supplier_name.length > 200
+      || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)
       || !Array.isArray(values.items) || values.items.length < 1 || values.items.length > 200) return "Purchase order details are invalid.";
     if (values.items.some(item => !object(item) || typeof item.product_id !== "string" || !UUID.test(item.product_id)
       || typeof item.quantity_ordered !== "number" || !Number.isFinite(item.quantity_ordered) || item.quantity_ordered <= 0
@@ -177,10 +178,12 @@ Deno.serve(async (req: Request) => {
       }
       const validationError = validateMutation(body.operation, body.values);
       if (validationError) return globalJson({ error: validationError }, 400, origin);
-      const { data, error } = await auth.admin.rpc("global_part4_mutate", {
-        p_user_id: auth.user.id, p_workspace_id: body.workspace_id,
-        p_action: body.operation, p_values: body.values,
-      });
+      const rpcName = body.operation === "create_purchase_order"
+        ? "global_part4_create_purchase_order" : "global_part4_mutate";
+      const rpcArgs = body.operation === "create_purchase_order"
+        ? { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_values: body.values }
+        : { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_action: body.operation, p_values: body.values };
+      const { data, error } = await auth.admin.rpc(rpcName, rpcArgs);
       if (error) {
         console.error("Global Part 4 mutation RPC failed", { code: error.code });
         return globalJson({ error: "Part 4 operation service is not ready." }, 503, origin);
