@@ -220,7 +220,7 @@ begin
 end $$;
 
 
-do $
+do $stage3_automation$
 declare
   v_workspace text := 'stage3-api-idempotency-test';
   v_user uuid := '00000000-0000-4000-8000-000000000991';
