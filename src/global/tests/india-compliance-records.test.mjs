@@ -130,5 +130,5 @@ test("E-invoice discount allocation uses a final-line remainder so rounded line 
  assert.match(edge,/discountRounded-allocatedDiscount/);
  assert.match(edge,/Math\.floor\(\(invoiceSubtotal>0\?lineSubtotal\/invoiceSubtotal\*discountRounded:0\)\*100\+1e-8\)\/100/);
  assert.match(edge,/lineTaxableTotal/);
- assert.match(edge,/lineTaxRoundingTolerance/);
+ assert.match(edge,/lineRoundingTolerance/);
 });
