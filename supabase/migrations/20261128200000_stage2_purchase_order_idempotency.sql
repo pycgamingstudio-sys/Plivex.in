@@ -36,8 +36,10 @@ declare
 begin
   if p_user_id is null or p_workspace_id is null
     or jsonb_typeof(p_values) is distinct from 'object'
-    or jsonb_typeof(p_values->'items') is distinct from 'array'
-    or jsonb_array_length(p_values->'items') not between 1 and 200 then
+    or jsonb_typeof(p_values->'items') is distinct from 'array' then
+    return jsonb_build_object('ok', false, 'reason', 'invalid_purchase_order');
+  end if;
+  if jsonb_array_length(p_values->'items') not between 1 and 200 then
     return jsonb_build_object('ok', false, 'reason', 'invalid_purchase_order');
   end if;
 
