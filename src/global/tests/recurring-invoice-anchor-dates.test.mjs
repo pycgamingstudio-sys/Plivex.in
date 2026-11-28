@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const migration=readFileSync(new URL("../../../supabase/migrations/20261128170000_main_workspace_recurring_schedule_anchor_dates.sql",import.meta.url),"utf8");
 const source=readFileSync(new URL("../../../supabase/migrations/20261123031536_main_workspace_recurring_invoice_schedules.sql",import.meta.url),"utf8");
 const panel=readFileSync(new URL("../../components/workspace/WorkspaceRecurringInvoices.jsx",import.meta.url),"utf8");
+const workflow=readFileSync(new URL("../../../.github/workflows/global-foundation.yml",import.meta.url),"utf8");
 
 test("Recurring schedules retain their original day and month anchors",()=>{
   assert.match(migration,/anchor_day_of_month smallint/);
@@ -100,4 +101,16 @@ test("Recurring schedule creation and generation reject source invoices from a d
 test("Recurring draft generation is compatible with the invoices status constraint",()=>{
   assert.match(migration,/drop constraint if exists invoices_status_check/);
   assert.match(migration,/check\(status in \('Draft','Pending','Paid','Cancelled'\)\)/);
+});
+
+
+test("Recurring invoice PostgreSQL lifecycle integration is wired into Global Foundation CI",()=>{
+ const integration=readFileSync(new URL("../../../supabase/tests/main-workspace-recurring-invoices.integration.sql",import.meta.url),"utf8");
+ assert.match(workflow,/Run Main Workspace recurring invoice integration tests/);
+ assert.ok(workflow.includes("supabase/tests/main-workspace-recurring-invoices.integration.sql"));
+ assert.match(integration,/main_workspace_generate_recurring_invoice_drafts/);
+ assert.match(integration,/HSN\/SAC or unit metadata/);
+ assert.match(integration,/source_invoice_country_mismatch/);
+ assert.match(integration,/source_invoice_currency_mismatch/);
+ assert.match(integration,/schedule_terminal/);
 });
