@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 128,
+  "local_migration_files": 129,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -461,7 +461,8 @@
     "20261128150000_main_workspace_accounting_reports.sql",
     "20261128160000_main_workspace_accounting_period_close.sql",
     "20261128170000_main_workspace_recurring_schedule_anchor_dates.sql",
-    "20261128180000_main_workspace_accounting_sales_fk_indexes.sql"
+    "20261128180000_main_workspace_accounting_sales_fk_indexes.sql",
+    "20261128190000_main_workspace_sales_challan_reservations.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
