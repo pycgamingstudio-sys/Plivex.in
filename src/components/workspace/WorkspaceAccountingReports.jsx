@@ -73,7 +73,9 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
     {lineTable("Liabilities",statements.balance_sheet?.liabilities,"Total liabilities",statements.balance_sheet?.liability_total)}
     {lineTable("Equity",statements.balance_sheet?.equity,"Posted equity",statements.balance_sheet?.equity_total)}
    </div>
-   <div className="flex flex-wrap justify-between rounded-lg bg-slate-50 p-3 text-sm"><span>Current period profit included in equity reconciliation</span><strong className="tabular-nums">{currency} {amount(statements.balance_sheet?.current_period_profit)}</strong></div>
+   <div className="flex flex-wrap justify-between rounded-lg bg-slate-50 p-3 text-sm"><span>Current period profit</span><strong className="tabular-nums">{currency} {amount(statements.balance_sheet?.current_period_profit)}</strong></div>
+   <div className="flex flex-wrap justify-between rounded-lg bg-slate-50 p-3 text-sm"><span>Cumulative unclosed earnings included in equity reconciliation</span><strong className="tabular-nums">{currency} {amount(statements.balance_sheet?.unclosed_earnings)}</strong></div>
+   <div className="flex flex-wrap justify-between rounded-lg border p-3 text-sm"><span>Total equity & liabilities</span><strong className="tabular-nums">{currency} {amount(statements.balance_sheet?.total_equity_and_liabilities)}</strong></div>
    <div className="flex flex-wrap justify-between rounded-lg border p-3 text-sm"><span>Balance sheet difference</span><strong className={"tabular-nums "+(statements.balance_sheet?.balanced?"text-emerald-700":"text-red-700")}>{currency} {amount(statements.balance_sheet?.balance_check)} · {statements.balance_sheet?.balanced?"Balanced":"Needs review"}</strong></div>
   </div>}
   <div className="mt-5 border-t pt-4">
