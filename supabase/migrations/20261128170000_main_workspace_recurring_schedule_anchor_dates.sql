@@ -9,6 +9,22 @@ alter table public.recurring_invoice_schedules alter column anchor_month set not
 alter table public.recurring_invoice_schedules add constraint recurring_invoice_anchor_day_check check(anchor_day_of_month between 1 and 31);
 alter table public.recurring_invoice_schedules add constraint recurring_invoice_anchor_month_check check(anchor_month between 1 and 12);
 
+create or replace function public.set_recurring_invoice_anchor_dates()
+returns trigger
+language plpgsql
+set search_path=pg_catalog,public
+as $function$
+begin
+ new.anchor_day_of_month:=extract(day from new.next_run_on)::smallint;
+ new.anchor_month:=extract(month from new.next_run_on)::smallint;
+ return new;
+end;
+$function$;
+revoke all on function public.set_recurring_invoice_anchor_dates() from public,anon,authenticated;
+drop trigger if exists recurring_invoice_anchor_dates_before_insert on public.recurring_invoice_schedules;
+create trigger recurring_invoice_anchor_dates_before_insert before insert on public.recurring_invoice_schedules
+ for each row execute function public.set_recurring_invoice_anchor_dates();
+
 create or replace function public.main_workspace_next_recurring_date(
  p_current date,p_frequency text,p_interval_count integer,p_anchor_day integer,p_anchor_month integer
 ) returns date
