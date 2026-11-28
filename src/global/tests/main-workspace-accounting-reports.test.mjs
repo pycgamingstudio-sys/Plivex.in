@@ -161,3 +161,13 @@ test("Accounting period PostgreSQL integration verifies reopen reason, audit lif
  assert.match(integration,/REG-REOPENED-HEADER/);
  assert.match(integration,/API-closed period accepted a new journal header/);
 });
+
+
+test("Accounting PostgreSQL integration covers journal currency, idempotency, posting and trial balance",()=>{
+ const integration=readFileSync(new URL("../../../supabase/tests/main-workspace-accounting-periods.integration.sql",import.meta.url),"utf8");
+ assert.match(integration,/main_workspace_create_journal_entry/);
+ assert.match(integration,/currency_mismatch/);
+ assert.match(integration,/idempotency_conflict/);
+ assert.match(integration,/main_workspace_post_journal_entry/);
+ assert.match(integration,/main_workspace_trial_balance/);
+});
