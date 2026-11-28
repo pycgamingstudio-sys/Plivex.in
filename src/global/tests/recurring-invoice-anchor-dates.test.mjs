@@ -34,3 +34,20 @@ test("The recurring draft generator uses the shared anchored date calculation fo
   assert.equal((generator.match(/main_workspace_next_recurring_date\(/g)||[]).length,2);
   assert.match(source,/main_workspace_generate_recurring_invoice_drafts/);
 });
+
+
+test("Anchor-date replacement preserves the Main Workspace country and currency guard",()=>{
+  assert.match(migration,/source_country_code/);
+  assert.match(migration,/source_currency_code/);
+  assert.match(migration,/v_country is distinct from v_schedule\.source_country_code/);
+  assert.match(migration,/v_currency is distinct from v_schedule\.source_currency_code/);
+  assert.match(migration,/schedule_paused_country_changed/);
+  assert.match(migration,/workspaceCountryCode/);
+  assert.match(migration,/sourceCurrencyCode/);
+});
+
+test("Recurring generator pauses when the source invoice is no longer issued or its currency changed",()=>{
+  assert.match(migration,/v_source\.currency is distinct from v_schedule\.source_currency_code/);
+  assert.match(migration,/v_source\.is_draft or lower\(v_source\.status\) in \('draft','cancelled','void'\)/);
+  assert.match(migration,/schedule_paused_source_invoice_unavailable/);
+});
