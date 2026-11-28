@@ -265,7 +265,7 @@ async function handleVault(ctx: any, body: any) {
       await ctx.admin.storage.from(bucket).remove([path]);
       throw new Error("VAULT_METADATA_SAVE_FAILED");
     }
-    await writeAudit(ctx, "document.vault_uploaded", "workspace_document", data.id, { category, mime_type: mimeType, size_bytes: bytes.byteLength });
+    await writeAudit(ctx, "document.vault_uploaded", "workspace_document", data.id, { category, mime_type: mimeType, size_bytes: bytes.byteLength, retention_until: retentionUntil });
     return { ok: true, document: data };
   }
   if (body.action === "vault.download") {
