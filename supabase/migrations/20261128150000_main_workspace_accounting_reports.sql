@@ -248,7 +248,7 @@ declare
  v_user uuid:=auth.uid();v_currency text;v_income jsonb;v_expenses jsonb;
  v_assets jsonb;v_liabilities jsonb;v_equity jsonb;
  v_income_total numeric:=0;v_expense_total numeric:=0;v_assets_total numeric:=0;
- v_liabilities_total numeric:=0;v_equity_total numeric:=0;v_profit numeric:=0;v_check numeric:=0;
+ v_liabilities_total numeric:=0;v_equity_total numeric:=0;v_profit numeric:=0;v_unclosed_earnings numeric:=0;v_check numeric:=0;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
   return jsonb_build_object('ok',false,'reason','forbidden');
@@ -308,14 +308,29 @@ begin
    case when normal_balance='credit' then credits-debits else debits-credits end else 0 end),0)
  into v_assets,v_liabilities,v_equity,v_assets_total,v_liabilities_total,v_equity_total from balances;
 
+ 
+ select
+  coalesce(sum(case when lower(a.account_type) in ('income','revenue') then
+   case when a.normal_balance='credit' then l.credit-l.debit else l.debit-l.credit end else 0 end),0)
+  - coalesce(sum(case when lower(a.account_type)='expense' then
+   case when a.normal_balance='debit' then l.debit-l.credit else l.credit-l.debit end else 0 end),0)
+ into v_unclosed_earnings
+ from public.accounting_accounts a
+ join public.journal_entry_lines l on l.workspace_id=p_workspace_id and l.account_id=a.id
+ join public.journal_entries j on j.workspace_id=l.workspace_id and j.id=l.entry_id
+ where a.workspace_id=p_workspace_id and lower(a.account_type) in ('income','revenue','expense')
+  and j.status='posted' and j.currency_code=v_currency and j.entry_date<=p_to;
+
  v_profit:=v_income_total-v_expense_total;
- v_check:=v_assets_total-(v_liabilities_total+v_equity_total+v_profit);
+ v_check:=v_assets_total-(v_liabilities_total+v_equity_total+v_unclosed_earnings);
  return jsonb_build_object('ok',true,'from',p_from,'to',p_to,'currency_code',v_currency,
   'profit_loss',jsonb_build_object('income',v_income,'expenses',v_expenses,'income_total',v_income_total,
    'expense_total',v_expense_total,'net_profit',v_profit),
   'balance_sheet',jsonb_build_object('assets',v_assets,'liabilities',v_liabilities,'equity',v_equity,
-   'current_period_profit',v_profit,'asset_total',v_assets_total,'liability_total',v_liabilities_total,
-   'equity_total',v_equity_total,'balance_check',v_check,'balanced',abs(v_check)<0.0001));
+   'current_period_profit',v_profit,'unclosed_earnings',v_unclosed_earnings,
+   'asset_total',v_assets_total,'liability_total',v_liabilities_total,'equity_total',v_equity_total,
+   'total_equity_and_liabilities',v_liabilities_total+v_equity_total+v_unclosed_earnings,
+   'balance_check',v_check,'balanced',abs(v_check)<0.0001));
 end;
 $function$;
 
