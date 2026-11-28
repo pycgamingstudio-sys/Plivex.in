@@ -103,3 +103,9 @@ test("E-invoice and e-way bill idempotency keys are fingerprint-bound before ret
   assert.match(edge,/active\.request_fingerprint===fingerprint/);
   assert.match(edge,/created concurrently with different data/);
 });
+
+
+test("Only workspace owners and admins can configure external compliance providers",()=>{
+ assert.match(edge,/if\(!\["owner","admin"\]\.includes\(role\)\)/);
+ assert.doesNotMatch(edge,/const canManage =/);
+});
