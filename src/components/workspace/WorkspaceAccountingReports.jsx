@@ -7,6 +7,7 @@ const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs fon
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 const yearStart=()=>new Date().getFullYear()+"-01-01";
 const amount=value=>Number(value||0).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
+const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Accounting report could not be loaded.");return data;};
 
 export default function WorkspaceAccountingReports({workspaceId,currency,accounts=[]}){
  const [asOf,setAsOf]=useState(today());
@@ -17,8 +18,7 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
  const [ledger,setLedger]=useState(null);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
- const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Accounting report could not be loaded.");return data;};
- const load=useCallback(async()=>{
+  const load=useCallback(async()=>{
   if(!workspaceId)return;
   setBusy(true);setError("");
   try{
