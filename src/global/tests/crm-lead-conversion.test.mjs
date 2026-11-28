@@ -16,7 +16,7 @@ test("lead conversion is a server-side, workspace-scoped, row-locked operation",
 test("lead conversion creates a client and preserves the original lead and attribution", () => {
   assert.match(migration, /insert into public\.clients/);
   assert.match(migration, /update public\.leads\s+set client_id = v_client_id, stage = 'Won'/);
-  assert.match(auditMigration, /crm\\.lead_converted/);
+  assert.match(auditMigration, /crm\.lead_converted/);
   assert.match(migration, /insert into public\.lead_activities/);
   assert.match(migration, /'duplicate', true/);
 });
