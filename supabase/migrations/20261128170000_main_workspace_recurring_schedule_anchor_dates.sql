@@ -70,13 +70,19 @@ begin
    update public.recurring_invoice_schedules set next_run_on=v_next,status=case when end_on is not null and v_next>end_on then 'completed' else 'active' end,updated_at=now() where id=v_schedule.id; continue;
   end if;
   select * into v_source from public.invoices where workspace_id=v_schedule.workspace_id and id=v_schedule.source_invoice_id;
+  v_source_country:=coalesce(
+   nullif(v_source.invoice_snapshot->>'workspaceCountryCode',''),
+   nullif(v_source.invoice_snapshot->'globalTax'->>'countryCode','')
+  );
   if not found or v_source.currency is distinct from v_schedule.source_currency_code
-    or v_source.is_draft or lower(v_source.status) in ('draft','cancelled','void') then
+    or v_source.is_draft or lower(v_source.status) in ('draft','cancelled','void')
+    or (v_source_country is not null and upper(v_source_country) is distinct from v_schedule.source_country_code) then
    update public.recurring_invoice_schedules set status='paused',updated_at=now() where id=v_schedule.id;
    insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
    values(v_schedule.workspace_id,null,'recurring_invoice.schedule_paused_source_invoice_unavailable','recurring_invoice_schedule',v_schedule.id::text,
     jsonb_build_object('source_invoice_id',v_schedule.source_invoice_id,'source_status',v_source.status,
-      'source_currency_code',v_source.currency,'expected_currency_code',v_schedule.source_currency_code));
+      'source_currency_code',v_source.currency,'expected_currency_code',v_schedule.source_currency_code,
+      'source_country_code',v_source_country,'expected_country_code',v_schedule.source_country_code));
    continue;
   end if;
   v_due:=case when v_source.due_date is null then null else v_schedule.next_run_on+greatest(0,v_source.due_date-v_source.issue_date) end;
@@ -122,7 +128,7 @@ language plpgsql security definer set search_path=pg_catalog,public
 as $function$
 declare
  v_user uuid:=auth.uid();v_invoice public.invoices%rowtype;v_schedule public.recurring_invoice_schedules%rowtype;
- v_country text;v_currency text;v_fingerprint text;
+ v_country text;v_currency text;v_invoice_country text;v_fingerprint text;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
   return jsonb_build_object('ok',false,'reason','forbidden');
@@ -163,6 +169,13 @@ commit;
  end if;
  if v_invoice.currency is distinct from v_currency then
   return jsonb_build_object('ok',false,'reason','source_invoice_currency_mismatch');
+ end if;
+ v_invoice_country:=coalesce(
+  nullif(v_invoice.invoice_snapshot->>'workspaceCountryCode',''),
+  nullif(v_invoice.invoice_snapshot->'globalTax'->>'countryCode','')
+ );
+ if v_invoice_country is not null and upper(v_invoice_country) is distinct from v_country then
+  return jsonb_build_object('ok',false,'reason','source_invoice_country_mismatch');
  end if;
 
  insert into public.recurring_invoice_schedules(
