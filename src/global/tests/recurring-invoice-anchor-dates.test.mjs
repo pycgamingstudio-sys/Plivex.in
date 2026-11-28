@@ -95,3 +95,9 @@ test("Recurring schedule creation and generation reject source invoices from a d
   assert.match(migration,/v_source_country is not null and upper\(v_source_country\) is distinct from v_schedule\.source_country_code/);
   assert.match(migration,/source_country_code',v_source_country/);
 });
+
+
+test("Recurring draft generation is compatible with the invoices status constraint",()=>{
+  assert.match(migration,/drop constraint if exists invoices_status_check/);
+  assert.match(migration,/check\(status in \('Draft','Pending','Paid','Cancelled'\)\)/);
+});
