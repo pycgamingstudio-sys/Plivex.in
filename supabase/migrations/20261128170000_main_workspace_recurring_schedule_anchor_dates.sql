@@ -50,7 +50,7 @@ $function$;
 
 create or replace function public.main_workspace_generate_recurring_invoice_drafts()
 returns integer language plpgsql security definer set search_path=pg_catalog,public as $function$
-declare v_schedule public.recurring_invoice_schedules%rowtype; v_source public.invoices%rowtype; v_new_id uuid; v_number text; v_due date; v_next date; v_snapshot jsonb; v_count integer:=0; v_country text; v_currency text;
+declare v_schedule public.recurring_invoice_schedules%rowtype; v_source public.invoices%rowtype; v_new_id uuid; v_number text; v_due date; v_next date; v_snapshot jsonb; v_count integer:=0; v_country text; v_currency text; v_source_country text;
 begin
  for v_schedule in select * from public.recurring_invoice_schedules where status='active' and next_run_on<=current_date order by next_run_on for update skip locked loop
   if v_schedule.end_on is not null and v_schedule.next_run_on>v_schedule.end_on then update public.recurring_invoice_schedules set status='completed',updated_at=now() where id=v_schedule.id; continue; end if;
