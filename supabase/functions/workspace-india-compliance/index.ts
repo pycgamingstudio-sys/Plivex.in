@@ -174,26 +174,37 @@ Deno.serve(async(req:Request)=>{
         if((supplyType==="INTRA"&&sellerState!==placeOfSupply)||(supplyType==="INTER"&&sellerState===placeOfSupply))
           errors.push("Supply type does not match the seller GSTIN state and place of supply.");
       }
-      const payloadItems=(items||[]).map((item:any)=>{
+      const discountRounded=Number(discountAmount.toFixed(2));
+      let allocatedDiscount=0;
+      const payloadItems=(items||[]).map((item:any,index:number)=>{
         const lineSubtotal=Number(item.quantity||0)*Number(item.rate||0);
-        const lineDiscount=invoiceSubtotal>0?lineSubtotal/invoiceSubtotal*discountAmount:0;
-        const taxableValue=Math.max(0,lineSubtotal-lineDiscount);
+        const lineDiscount=index===(items||[]).length-1
+          ? Number(Math.max(0,discountRounded-allocatedDiscount).toFixed(2))
+          : Number((invoiceSubtotal>0?lineSubtotal/invoiceSubtotal*discountRounded:0).toFixed(2));
+        allocatedDiscount+=lineDiscount;
+        const taxableValue=Number(Math.max(0,lineSubtotal-lineDiscount).toFixed(2));
         const lineRate=Number(item.gst_rate||0)||Number(invoice.tax_rate||0);
         return {description:item.description,hsn_sac_code:item.hsn_sac_code,unit_code:item.unit_code,
-          quantity:item.quantity,unit_price:item.rate,discount_amount:Number(lineDiscount.toFixed(2)),
-          taxable_value:Number(taxableValue.toFixed(2)),tax_rate:lineRate,
+          quantity:item.quantity,unit_price:item.rate,discount_amount:lineDiscount,
+          taxable_value:taxableValue,tax_rate:lineRate,
           tax_amount:Number((taxableValue*lineRate/100).toFixed(2))};
       });
-      const lineTaxTotal=payloadItems.reduce((sum:any,item:any)=>sum+Number(item.tax_amount||0),0);
-      if(Math.abs(lineTaxTotal-totalTax)>0.05) errors.push("Invoice line tax does not reconcile to the stored tax total; review discount and GST rates.");
-      if(Math.abs(taxableTotal+totalTax-invoiceTotal)>0.05) errors.push("Taxable value plus tax does not reconcile to the invoice total.");
+      const lineTaxTotal=payloadItems.reduce((sum:number,item:any)=>sum+Number(item.tax_amount||0),0);
+      const lineTaxRoundingTolerance=Math.max(0.02,payloadItems.length*0.005+0.01);
+      const lineTaxableTotal=payloadItems.reduce((sum:number,item:any)=>sum+Number(item.taxable_value||0),0);
+      if(Math.abs(lineTaxTotal-Number(totalTax.toFixed(2)))>lineTaxRoundingTolerance)
+        errors.push("Invoice line tax does not reconcile to the stored tax total; review discount and GST rates.");
+      if(Math.abs(lineTaxableTotal-Number(taxableTotal.toFixed(2)))>0.02)
+        errors.push("Allocated line discounts do not reconcile to the invoice taxable value.");
+      if(Math.abs(taxableTotal+totalTax-invoiceTotal)>0.05)
+        errors.push("Taxable value plus tax does not reconcile to the invoice total.");
       const payload={document_type:"INV",document_number:invoice.number,document_date:invoice.issue_date,
         supply_type:supplyType,place_of_supply_state:placeOfSupply,
         seller:{legal_name:seller.name,address:seller.address,gstin:sellerGstin},
         buyer:{name:buyerDetails?.name||invoice.client_name,gstin:buyerDetails?.gstin||null,address:buyerDetails?.address||null},
-        currency:"INR",discount_amount:Number(discountAmount.toFixed(2)),
-        tax_totals:{taxable_value:Number(taxableTotal.toFixed(2)),cgst,sgst,igst,total_tax:totalTax},
-        total:invoiceTotal,items:payloadItems};
+        currency:"INR",discount_amount:discountRounded,
+        tax_totals:{taxable_value:Number(taxableTotal.toFixed(2)),cgst:Number(cgst.toFixed(2)),sgst:Number(sgst.toFixed(2)),igst:Number(igst.toFixed(2)),total_tax:Number(totalTax.toFixed(2))},
+        total:Number(invoiceTotal.toFixed(2)),items:payloadItems};
       const fingerprint=await sha256({invoice_id:invoice.id,payload});
       const {data:keyRecord,error:keyError}=await admin.from("workspace_einvoice_records").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",body.idempotency_key).maybeSingle();
       if(keyError) throw new Error("EINVOICE_IDEMPOTENCY_LOOKUP_FAILED");
