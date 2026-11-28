@@ -59,6 +59,7 @@ export default function WorkspaceStage3Center({ section }) {
   const [taskDescription, setTaskDescription] = useState("");
   const [dueHours, setDueHours] = useState("24");
   const [category, setCategory] = useState("general");
+  const [retentionUntil, setRetentionUntil] = useState("");
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -154,8 +155,9 @@ export default function WorkspaceStage3Center({ section }) {
     if (!file) { setError("Choose a document first."); return; }
     if (file.size < 1 || file.size > 10 * 1024 * 1024) { setError("Documents must be between 1 byte and 10 MB."); return; }
     await run(async () => {
-      await invoke({ action: "vault.upload", fileName: file.name, mimeType: file.type, category, fileBase64: await encodeFile(file) });
+      await invoke({ action: "vault.upload", fileName: file.name, mimeType: file.type, category, retentionUntil: retentionUntil || null, fileBase64: await encodeFile(file) });
       setFile(null);
+      setRetentionUntil("");
     }, "Document stored in the private workspace vault.");
   };
 
@@ -294,10 +296,13 @@ export default function WorkspaceStage3Center({ section }) {
       <form onSubmit={uploadDocument} className="mt-4 grid gap-2 sm:grid-cols-3">
         <input className={field+" sm:col-span-2"} type="file" accept="application/pdf,image/jpeg,image/png,image/webp,text/csv" onChange={(e) => setFile(e.target.files?.[0] || null)}/>
         <select className={field} value={category} onChange={(e) => setCategory(e.target.value)}>{["general","invoice","quotation","purchase","expense","tax","contract","other"].map((value) => <option key={value}>{value}</option>)}</select>
+        <label className="text-xs text-slate-600 sm:col-span-3">Retention until (optional)
+          <input className={field+" mt-1"} type="date" min={new Date().toLocaleDateString("en-CA")} value={retentionUntil} onChange={(e) => setRetentionUntil(e.target.value)} aria-label="Document retention end date"/>
+        </label>
         <button className={primary+" sm:col-span-3"} disabled={busy || !file}><UploadCloud className="mr-1 inline h-3.5 w-3.5"/>Upload to private vault</button>
       </form>
       <div className="mt-4 space-y-2">{documents.map((document) => <article key={document.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
-        <div className="min-w-0"><p className="break-all text-sm font-semibold">{document.file_name}</p><p className="text-xs text-slate-500">{document.category} · {(document.size_bytes/1024).toFixed(1)} KB · {new Date(document.created_at).toLocaleDateString()}</p></div>
+        <div className="min-w-0"><p className="break-all text-sm font-semibold">{document.file_name}</p><p className="text-xs text-slate-500">{document.category} · {(document.size_bytes/1024).toFixed(1)} KB · {new Date(document.created_at).toLocaleDateString()} · {document.retention_until ? "Retain until "+new Date(document.retention_until+"T00:00:00").toLocaleDateString() : "No retention date set"}</p></div>
         <div className="flex gap-2"><button className={secondary} disabled={busy} onClick={() => downloadDocument(document.id)}>Open</button>{["admin","manager"].includes(user?.role) && <button className={secondary} disabled={busy} onClick={() => removeDocument(document.id)} aria-label={"Delete "+document.file_name}><Trash2 className="h-3.5 w-3.5"/></button>}</div>
       </article>)}{!documents.length && <p className="py-3 text-xs text-slate-500">No documents stored yet.</p>}</div>
     </section>}
