@@ -145,3 +145,46 @@ test("treats null financial values as missing and applies the documented stock t
   assert.equal(result.inventory.lowStockCount, 1);
   assert.equal(result.inventory.lowStockItems[0].threshold, 5);
 });
+
+
+test("builds monthly invoice and expense trends separately by currency", () => {
+  const result = buildAssistantBusinessAnalytics({
+    invoices: [
+      { issue_date: "2026-10-03", total: 1000, currency: "INR", status: "paid" },
+      { issue_date: "2026-10-21", total: 500, currency: "INR", status: "pending" },
+      { issue_date: "2026-10-29", total: 70, currency: "USD", status: "sent" },
+      { issue_date: "2026-10-30", total: 900, currency: "INR", status: "cancelled" },
+      { issue_date: "2026-10-31", total: 800, currency: "INR", status: "pending", is_draft: true },
+      { issue_date: "invalid", total: 999, currency: "INR", status: "paid" },
+    ],
+    expenses: [
+      { date: "2026-10-02", amount: 200, currency_code: "INR" },
+      { date: "2026-10-18", amount: 50, currency_code: "INR" },
+      { date: "2026-10-19", amount: 12, currency_code: "USD" },
+      { date: "2026-10-20", amount: 40 },
+    ],
+  });
+  assert.deepEqual(result.sales.monthlyInvoiceTotals, [
+    { month: "2026-10", currency: "INR", amount: 1500, recordCount: 2 },
+    { month: "2026-10", currency: "USD", amount: 70, recordCount: 1 },
+  ]);
+  assert.deepEqual(result.expenses.monthlyRecordedExpenses, [
+    { month: "2026-10", currency: "INR", amount: 250, recordCount: 2 },
+    { month: "2026-10", currency: "UNKNOWN", amount: 40, recordCount: 1 },
+    { month: "2026-10", currency: "USD", amount: 12, recordCount: 1 },
+  ]);
+  assert.match(result.sales.caveat, /not proof of collected cash/);
+  assert.match(result.expenses.caveat, /payment status is not assumed/);
+});
+
+test("does not combine monthly invoice totals across different currencies or count cancelled invoices", () => {
+  const result = buildAssistantBusinessAnalytics({
+    invoices: [
+      { issue_date: "2026-09-01", total: 100, currency: "INR", status: "paid" },
+      { issue_date: "2026-09-02", total: 20, currency: "USD", status: "paid" },
+      { issue_date: "2026-09-03", total: 500, currency: "INR", status: "cancelled" },
+    ],
+  });
+  assert.equal(result.sales.monthlyInvoiceTotals.reduce((sum, row) => sum + row.amount, 0), 120);
+  assert.deepEqual(result.sales.monthlyInvoiceTotals.map(row => row.currency), ["INR", "USD"]);
+});
