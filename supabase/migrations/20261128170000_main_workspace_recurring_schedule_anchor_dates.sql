@@ -81,7 +81,11 @@ begin
   end if;
   v_due:=case when v_source.due_date is null then null else v_schedule.next_run_on+greatest(0,v_source.due_date-v_source.issue_date) end;
   v_new_id:=gen_random_uuid(); v_number:=public.next_invoice_number(v_schedule.workspace_id);
-  v_snapshot:=coalesce(v_source.invoice_snapshot,'{}'::jsonb)||jsonb_build_object('issueDate',v_schedule.next_run_on,'dueDate',v_due,'recurringSourceInvoiceId',v_source.id,'draftGeneratedAt',now());
+  v_snapshot:=coalesce(v_source.invoice_snapshot,'{}'::jsonb)||jsonb_build_object(
+   'issueDate',v_schedule.next_run_on,'dueDate',v_due,'recurringSourceInvoiceId',v_source.id,
+   'draftGeneratedAt',now(),'workspaceCountryCode',v_schedule.source_country_code,
+   'sourceCurrencyCode',v_schedule.source_currency_code
+  );
   insert into public.invoices(id,workspace_id,created_by,number,client_name,client_email,business_name,issue_date,due_date,currency,tax_mode,tax_rate,discount_type,discount,notes,terms,status,is_draft,subtotal,tax_value,cgst,sgst,igst,total,stock_applied,client_id,invoice_snapshot)
   values(v_new_id,v_schedule.workspace_id,v_schedule.created_by,v_number,v_source.client_name,v_source.client_email,v_source.business_name,v_schedule.next_run_on,v_due,v_source.currency,v_source.tax_mode,v_source.tax_rate,v_source.discount_type,v_source.discount,v_source.notes,v_source.terms,'Draft',true,v_source.subtotal,v_source.tax_value,v_source.cgst,v_source.sgst,v_source.igst,v_source.total,false,v_source.client_id,v_snapshot);
   insert into public.invoice_items(invoice_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code) select v_new_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code from public.invoice_items where invoice_id=v_source.id;
