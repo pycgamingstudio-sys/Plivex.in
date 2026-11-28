@@ -109,3 +109,16 @@ test("Only workspace owners and admins can configure external compliance provide
  assert.match(edge,/if\(!\["owner","admin"\]\.includes\(role\)\)/);
  assert.doesNotMatch(edge,/const canManage =/);
 });
+
+
+test("E-invoice payload applies invoice discounts and reconciles GST components before readiness",()=>{
+ assert.match(edge,/discount_type,discount,tax_rate/);
+ assert.match(edge,/discountAmount/);
+ assert.match(edge,/taxableTotal/);
+ assert.match(edge,/lineDiscount/);
+ assert.match(edge,/tax_amount:Number\(\(taxableValue\*lineRate\/100\)\.toFixed\(2\)\)/);
+ assert.match(edge,/Stored CGST, SGST and IGST do not reconcile/);
+ assert.match(edge,/Intra-state invoices must use matching CGST and SGST/);
+ assert.match(edge,/Inter-state invoices must use IGST/);
+ assert.match(edge,/Supply type does not match the seller GSTIN state and place of supply/);
+});
