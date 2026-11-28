@@ -191,7 +191,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
     event.preventDefault();
     const minor = Math.round(Number(order.unit_cost || 0) * (10 ** digits(account.currency_code)));
     return run(async () => {
-      const completed = await call({ action: "mutate", operation: "create_purchase_order", values: {
+      await call({ action: "mutate", operation: "create_purchase_order", values: {
         supplier_name: order.supplier_name.trim(), supplier_reference: order.supplier_reference.trim() || null,
         currency_code: account.currency_code, order_date: dateOnly(), expected_date: order.expected_date || null,
         idempotency_key: orderKey,
