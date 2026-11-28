@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { isAllowedWebhookEvent, verifyCustomWebhookSignature, verifyShopifyWebhookSignature } from "../_shared/webhook-security.ts";
-import { validateDocumentBytes } from "../_shared/document-security.ts";
+import { isValidRetentionDate, validateDocumentBytes } from "../_shared/document-security.ts";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const EVENT_TYPES = new Set(["invoice.created","invoice.status_changed","lead.created","lead.stage_changed","expense.created","stock.low_stock","integration.webhook_received"]);
@@ -244,6 +244,12 @@ async function handleVault(ctx: any, body: any) {
     if (!MIME_TYPES.has(mimeType) || typeof body.fileBase64 !== "string") throw new Error("INVALID_DOCUMENT");
     const bytes = fromBase64(body.fileBase64);
     if (!validateDocumentBytes(mimeType, bytes)) throw new Error("DOCUMENT_CONTENT_TYPE_MISMATCH");
+    const retentionInput = body.retentionUntil;
+    const retentionUntil = retentionInput == null || retentionInput === ""
+      ? null
+      : typeof retentionInput === "string" && isValidRetentionDate(retentionInput)
+        ? retentionInput
+        : (() => { throw new Error("INVALID_RETENTION_DATE"); })();
     const digest = await sha256(bytes);
     const path = ctx.workspaceId + "/" + crypto.randomUUID() + "/" + fileName;
     const { error: uploadError } = await ctx.admin.storage.from(bucket).upload(path, bytes, {
@@ -251,7 +257,6 @@ async function handleVault(ctx: any, body: any) {
     });
     if (uploadError) throw new Error("VAULT_UPLOAD_FAILED");
     const category = ["general","invoice","quotation","purchase","expense","tax","contract","other"].includes(body.category) ? body.category : "general";
-    const retentionUntil = typeof body.retentionUntil === "string" && /^\d{4}-\d{2}-\d{2}$/.test(body.retentionUntil) ? body.retentionUntil : null;
     const { data, error } = await ctx.admin.from("workspace_documents").insert({
       workspace_id: ctx.workspaceId, storage_path: path, file_name: fileName, mime_type: mimeType,
       size_bytes: bytes.byteLength, sha256: digest, category, retention_until: retentionUntil, created_by: ctx.user.id,
