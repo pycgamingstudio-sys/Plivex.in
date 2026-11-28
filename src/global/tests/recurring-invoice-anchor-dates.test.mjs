@@ -80,3 +80,8 @@ test("Recurring schedule status retries are idempotent and terminal schedules ca
   assert.match(migration,/v_current_status='active' and p_status in \('paused','cancelled'\)/);
   assert.match(migration,/v_current_status='paused' and p_status in \('active','cancelled'\)/);
 });
+
+
+test("Recurring schedule status API rejects null transitions",()=>{
+  assert.match(migration,/p_status is null or p_status not in \('active','paused','cancelled'\)/);
+});
