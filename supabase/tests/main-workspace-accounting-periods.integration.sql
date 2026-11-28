@@ -42,6 +42,7 @@ declare
   v_balanced uuid;
   v_draft uuid;
   v_journal_id uuid;
+  v_report jsonb;
   v_journal_key uuid := '55555555-5555-4555-8555-555555555555';
   v_result jsonb;
   v_blocked boolean;
@@ -174,6 +175,16 @@ begin
   v_result:=public.main_workspace_trial_balance(v_workspace,current_date);
   if coalesce((v_result->>'balanced')::boolean,false) is not true then
     raise exception 'Expected posted trial balance to balance, got %',v_result;
+  end if;
+  v_report:=public.main_workspace_general_ledger(v_workspace,'1000',v_prior_start,v_prior_end);
+  if coalesce((v_report->>'ok')::boolean,false) is not true
+    or jsonb_array_length(v_report->'entries')<>2 then
+    raise exception 'Expected two posted general-ledger entries in the completed period, got %',v_report;
+  end if;
+  v_report:=public.main_workspace_financial_statements(v_workspace,v_prior_start,v_prior_end);
+  if coalesce((v_report->>'ok')::boolean,false) is not true
+    or coalesce((v_report->'balance_sheet'->>'balanced')::boolean,false) is not true then
+    raise exception 'Expected balanced financial statements for the completed period, got %',v_report;
   end if;
 
   -- Create a draft before manually seeding a closed period so the line trigger
