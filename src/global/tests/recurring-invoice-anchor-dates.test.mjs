@@ -85,3 +85,12 @@ test("Recurring schedule status retries are idempotent and terminal schedules ca
 test("Recurring schedule status API rejects null transitions",()=>{
   assert.match(migration,/p_status is null or p_status not in \('active','paused','cancelled'\)/);
 });
+
+
+test("Recurring schedule creation and generation reject source invoices from a different workspace country",()=>{
+  assert.match(migration,/source_invoice_country_mismatch/);
+  assert.match(migration,/invoice_snapshot->>'workspaceCountryCode'/);
+  assert.match(migration,/invoice_snapshot->'globalTax'->>'countryCode'/);
+  assert.match(migration,/v_source_country is not null and upper\(v_source_country\) is distinct from v_schedule\.source_country_code/);
+  assert.match(migration,/source_country_code',v_source_country/);
+});
