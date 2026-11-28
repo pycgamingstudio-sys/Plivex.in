@@ -715,12 +715,12 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                   const period = new Date();
                   period.setUTCMonth(period.getUTCMonth() - 11, 1);
                   const periodFrom = period.toISOString().slice(0, 10);
-                  return supabase.rpc("global_get_financial_statements", {
+                  return Promise.resolve(supabase.rpc("global_get_financial_statements", {
                     p_workspace_id: profile.workspace_id,
                     p_period_from: periodFrom,
                     p_as_of: asOf,
                     p_currency_code: globalUser?.currency_code || null,
-                  }).then(({ data, error }: any) => !error && data?.income_statement && data?.balance_sheet
+                  })).then(({ data, error }: any) => !error && data?.income_statement && data?.balance_sheet
                     ? { ...data, source: "posted global accounting journal", verified: true }
                     : null).catch(() => null);
                 })()
