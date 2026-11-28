@@ -98,6 +98,90 @@ begin
  end loop;
  return v_count;
 end; $function$;
+-- Idempotent schedule creation: ambiguous client retries must not create duplicate schedules.
+alter table public.recurring_invoice_schedules
+ add column if not exists creation_idempotency_key uuid,
+ add column if not exists creation_fingerprint text;
+alter table public.recurring_invoice_schedules
+ add constraint recurring_invoice_creation_fingerprint_check
+ check(creation_fingerprint is null or creation_fingerprint ~ '^[0-9a-f]{64}
+revoke all on function public.main_workspace_generate_recurring_invoice_drafts() from public,anon,authenticated;
+grant execute on function public.main_workspace_generate_recurring_invoice_drafts() to service_role;
+commit;
+);
+create unique index if not exists recurring_invoice_schedule_idempotency_idx
+ on public.recurring_invoice_schedules(workspace_id,creation_idempotency_key)
+ where creation_idempotency_key is not null;
+
+drop function if exists public.main_workspace_create_recurring_invoice_schedule(text,uuid,text,integer,date,date);
+create function public.main_workspace_create_recurring_invoice_schedule(
+ p_workspace_id text,p_source_invoice_id uuid,p_frequency text,p_interval_count integer,
+ p_next_run_on date,p_end_on date,p_idempotency_key uuid
+) returns jsonb
+language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare
+ v_user uuid:=auth.uid();v_invoice public.invoices%rowtype;v_schedule public.recurring_invoice_schedules%rowtype;
+ v_country text;v_currency text;v_fingerprint text;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ if p_idempotency_key is null or p_frequency not in ('daily','weekly','monthly','yearly')
+  or p_interval_count not between 1 and 12 or p_next_run_on is null or p_next_run_on<current_date
+  or (p_end_on is not null and p_end_on<p_next_run_on) then
+  return jsonb_build_object('ok',false,'reason','invalid_schedule');
+ end if;
+
+ v_fingerprint:=encode(pg_catalog.sha256(convert_to(jsonb_build_object(
+  'source_invoice_id',p_source_invoice_id,'frequency',p_frequency,
+  'interval_count',p_interval_count,'next_run_on',p_next_run_on,'end_on',p_end_on
+ )::text,'UTF8')),'hex');
+ perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':recurring:'||p_idempotency_key::text,0));
+ select * into v_schedule from public.recurring_invoice_schedules
+  where workspace_id=p_workspace_id and creation_idempotency_key=p_idempotency_key for update;
+ if found then
+  if v_schedule.creation_fingerprint is distinct from v_fingerprint then
+   return jsonb_build_object('ok',false,'reason','idempotency_conflict');
+  end if;
+  return jsonb_build_object('ok',true,'duplicate',true,'schedule_id',v_schedule.id);
+ end if;
+
+ select country_code,currency_code into v_country,v_currency
+  from public.workspace_settings where workspace_id=p_workspace_id;
+ if v_country is null or v_currency !~ '^[A-Z]{3}
+revoke all on function public.main_workspace_generate_recurring_invoice_drafts() from public,anon,authenticated;
+grant execute on function public.main_workspace_generate_recurring_invoice_drafts() to service_role;
+commit;
+ then
+  return jsonb_build_object('ok',false,'reason','workspace_country_currency_not_ready');
+ end if;
+ select * into v_invoice from public.invoices
+  where workspace_id=p_workspace_id and id=p_source_invoice_id for share;
+ if not found or v_invoice.is_draft or lower(v_invoice.status) in ('draft','cancelled','void') then
+  return jsonb_build_object('ok',false,'reason','source_invoice_not_issued');
+ end if;
+ if v_invoice.currency is distinct from v_currency then
+  return jsonb_build_object('ok',false,'reason','source_invoice_currency_mismatch');
+ end if;
+
+ insert into public.recurring_invoice_schedules(
+  workspace_id,source_invoice_id,frequency,interval_count,next_run_on,end_on,created_by,
+  source_country_code,source_currency_code,creation_idempotency_key,creation_fingerprint
+ ) values (
+  p_workspace_id,p_source_invoice_id,p_frequency,p_interval_count,p_next_run_on,p_end_on,v_user,
+  v_country,v_currency,p_idempotency_key,v_fingerprint
+ ) returning * into v_schedule;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,v_user,'recurring_invoice.schedule_created','recurring_invoice_schedule',v_schedule.id::text,
+  jsonb_build_object('source_invoice_id',p_source_invoice_id,'frequency',p_frequency,
+   'interval_count',p_interval_count,'country_code',v_country,'currency_code',v_currency));
+ return jsonb_build_object('ok',true,'schedule_id',v_schedule.id);
+end;
+$function$;
+revoke all on function public.main_workspace_create_recurring_invoice_schedule(text,uuid,text,integer,date,date,uuid) from public,anon;
+grant execute on function public.main_workspace_create_recurring_invoice_schedule(text,uuid,text,integer,date,date,uuid) to authenticated;
+
 revoke all on function public.main_workspace_next_recurring_date(date,text,integer,integer,integer) from public,anon,authenticated;
 revoke all on function public.main_workspace_generate_recurring_invoice_drafts() from public,anon,authenticated;
 grant execute on function public.main_workspace_generate_recurring_invoice_drafts() to service_role;
