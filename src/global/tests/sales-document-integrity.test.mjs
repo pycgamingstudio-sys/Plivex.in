@@ -80,7 +80,7 @@ test("Sales document creation controls match the server-side role matrix",()=>{
 test("Sales-order cancellation releases draft challan reservations and serializes against dispatch",()=>{
  assert.match(migration,/Lock the order before inspecting fulfilment or changing its state/);
  assert.match(migration,/with cancelled_challans as \([\s\S]*status='cancelled'[\s\S]*sales_order_cancelled/);
- assert.match(migration,/select sales_order_id into v_sales_order[\s\S]*for update/);
+ assert.match(migration,/select sales_order_id,status into v_sales_order[\s\S]*for update/);
  assert.match(migration,/sales_order_not_dispatchable/);
  assert.match(migration,/shipped_order_cannot_be_cancelled/);
 });
@@ -91,9 +91,9 @@ test("Sales order, delivery challan and credit-note transitions enforce separate
  assert.match(migration,/challan_permission_required/);
  assert.match(migration,/credit_note_permission_required/);
  assert.match(panel,/canHandleChallans=\["admin","manager","storekeeper"\]/);
- assert.match(panel,/canCreateOrders&&<button[^>]*>Confirm/);
- assert.match(panel,/canHandleChallans&&<button[^>]*>Dispatch/);
- assert.match(panel,/canCreateNotes&&<button[^>]*>Issue note/);
+ assert.match(panel,/canCreateOrders&&<button/);\n assert.match(panel,/>Confirm<\\/button>/);
+ assert.match(panel,/canHandleChallans&&<button/);\n assert.match(panel,/>Dispatch<\\/button>/);
+ assert.match(panel,/canCreateNotes&&<button/);\n assert.match(panel,/>Issue note<\\/button>/);
 });
 
 
