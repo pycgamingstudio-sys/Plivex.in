@@ -103,3 +103,15 @@ test("public API write scope is consistent across database, Edge Function and do
   assert.ok(platformEdge.includes("INVALID_JSON"));
   assert.ok(supabaseConfig.includes("[functions.workspace-stage3]\nverify_jwt = false"));
 });
+
+test("document retention date is configurable in the vault UI and validated server-side", () => {
+  const vaultUi = read("../../components/workspace/WorkspaceStage3Center.jsx");
+  const vaultEdge = read("../../../supabase/functions/workspace-stage3/index.ts");
+  const vaultMigration = read("../../../supabase/migrations/20261128130000_stage3_integration_automation_vault_foundation.sql");
+  assert.ok(vaultUi.includes('type="date"'));
+  assert.ok(vaultUi.includes("retentionUntil: retentionUntil || null"));
+  assert.ok(vaultUi.includes("document.retention_until"));
+  assert.ok(vaultEdge.includes("isValidRetentionDate(retentionInput)"));
+  assert.ok(vaultEdge.includes("INVALID_RETENTION_DATE"));
+  assert.ok(vaultMigration.includes("retention_until date"));
+});
