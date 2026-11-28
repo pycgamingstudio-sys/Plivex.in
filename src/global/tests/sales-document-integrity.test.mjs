@@ -91,9 +91,12 @@ test("Sales order, delivery challan and credit-note transitions enforce separate
  assert.match(migration,/challan_permission_required/);
  assert.match(migration,/credit_note_permission_required/);
  assert.match(panel,/canHandleChallans=\["admin","manager","storekeeper"\]/);
- assert.match(panel,/canCreateOrders&&<button/);\n assert.match(panel,/>Confirm<\\/button>/);
- assert.match(panel,/canHandleChallans&&<button/);\n assert.match(panel,/>Dispatch<\\/button>/);
- assert.match(panel,/canCreateNotes&&<button/);\n assert.match(panel,/>Issue note<\\/button>/);
+ assert.match(panel,/canCreateOrders&&<button/);
+ assert.match(panel,/>Confirm<\/button>/);
+ assert.match(panel,/canHandleChallans&&<button/);
+ assert.match(panel,/>Dispatch<\/button>/);
+ assert.match(panel,/canCreateNotes&&<button/);
+ assert.match(panel,/>Issue note<\/button>/);
 });
 
 
