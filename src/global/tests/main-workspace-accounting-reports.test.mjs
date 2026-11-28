@@ -152,3 +152,12 @@ test("Accounting period PostgreSQL integration scenarios run in the disposable G
  assert.match(integration,/Closed period accepted a new line on an existing draft/);
  assert.match(integration,/Posted journal accepted an appended line/);
 });
+
+
+test("Accounting period PostgreSQL integration verifies reopen reason, audit lifecycle and journal unlock",()=>{
+ const integration=readFileSync(new URL("../../../supabase/tests/main-workspace-accounting-periods.integration.sql",import.meta.url),"utf8");
+ assert.match(integration,/reopen_reason_required/);
+ assert.match(integration,/Regression reopen after review/);
+ assert.match(integration,/REG-REOPENED-HEADER/);
+ assert.match(integration,/API-closed period accepted a new journal header/);
+});
