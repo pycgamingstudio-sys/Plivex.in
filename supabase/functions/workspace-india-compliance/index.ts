@@ -233,7 +233,7 @@ Deno.serve(async(req:Request)=>{
       return json({ok:true,duplicate:false,record:data},201,origin);
     }
     if(action==="configure_provider") {
-      if(!canManage(role)) return json({error:"Workspace admin permission required."},403,origin);
+      if(!["owner","admin"].includes(role)) return json({error:"Workspace owner or admin permission required."},403,origin);
       const type=clean(body.provider_type,20),name=clean(body.provider_name,120),environment=clean(body.environment,20),reference=clean(body.secret_reference,100);
       if(!["gst_irp","gstn","tds"].includes(type)||!name||!["sandbox","production"].includes(environment)||!/^PLIVEX_[A-Z0-9_]{3,90}$/.test(reference)) return json({error:"Provider type, name, environment and a Supabase secret-name reference are required. Do not send the secret value."},400,origin);
       const {data,error}=await admin.from("workspace_compliance_provider_connections").upsert({workspace_id:workspaceId,provider_type:type,provider_name:name,environment,status:"awaiting_credentials",secret_reference:reference,configured_by:user.id,updated_at:new Date().toISOString()},{onConflict:"workspace_id,provider_type,environment"}).select("provider_type,provider_name,environment,status,secret_reference").single();
