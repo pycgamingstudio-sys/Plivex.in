@@ -1,5 +1,5 @@
 import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
-import { validateDocumentBytes } from "./document-security.ts";
+import { isValidRetentionDate, validateDocumentBytes } from "./document-security.ts";
 
 Deno.test("document vault accepts matching PDF, JPEG, PNG and WebP signatures", () => {
   assertEquals(validateDocumentBytes("application/pdf", new TextEncoder().encode("%PDF-1.7")), true);
@@ -15,4 +15,14 @@ Deno.test("document vault rejects spoofed MIME types, binary CSV and unsupported
   assertEquals(validateDocumentBytes("text/csv", new Uint8Array([0xff,0xfe,0x00])), false);
   assertEquals(validateDocumentBytes("application/zip", new Uint8Array([0x50,0x4b,0x03,0x04])), false);
   assertEquals(validateDocumentBytes("text/csv", new Uint8Array([])), false);
+});
+
+Deno.test("document vault accepts only real calendar dates for retention metadata", () => {
+  assertEquals(isValidRetentionDate("2026-11-28"), true);
+  assertEquals(isValidRetentionDate("2024-02-29"), true);
+  assertEquals(isValidRetentionDate("2026-02-29"), false);
+  assertEquals(isValidRetentionDate("2026-13-01"), false);
+  assertEquals(isValidRetentionDate("2026-04-31"), false);
+  assertEquals(isValidRetentionDate("2026-1-01"), false);
+  assertEquals(isValidRetentionDate("not-a-date"), false);
 });
