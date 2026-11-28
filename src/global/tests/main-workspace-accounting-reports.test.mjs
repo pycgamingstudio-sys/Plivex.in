@@ -98,3 +98,11 @@ test("Historical balances from inactive chart accounts remain in trial balance, 
   assert.doesNotMatch(migration,/where workspace_id=p_workspace_id and code=btrim\(p_account_code\) and is_active/);
   assert.match(migration,/where a\.workspace_id=p_workspace_id\s+group by a\.id/);
 });
+
+test("Balance sheet includes cumulative unclosed earnings through the as-of date",()=>{
+  assert.match(migration,/v_unclosed_earnings/);
+  assert.match(migration,/j\.entry_date<=p_to/);
+  assert.match(migration,/total_equity_and_liabilities/);
+  assert.match(migration,/v_assets_total-\(v_liabilities_total\+v_equity_total\+v_unclosed_earnings\)/);
+  assert.match(panel,/Cumulative unclosed earnings included in equity reconciliation/);
+});
