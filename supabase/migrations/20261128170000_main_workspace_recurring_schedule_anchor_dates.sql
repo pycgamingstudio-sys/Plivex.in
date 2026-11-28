@@ -1,6 +1,11 @@
 -- Preserve recurring invoice anchors, country/tax snapshots and idempotent schedule state.
 begin;
 
+-- Recurring generation creates review-only drafts; the invoice status check must permit Draft.
+alter table public.invoices drop constraint if exists invoices_status_check;
+alter table public.invoices add constraint invoices_status_check
+ check(status in ('Draft','Pending','Paid','Cancelled'));
+
 alter table public.recurring_invoice_schedules
  add column if not exists anchor_day_of_month smallint,
  add column if not exists anchor_month smallint;
