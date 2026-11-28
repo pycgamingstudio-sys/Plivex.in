@@ -130,6 +130,6 @@ test("Journal-line inserts cannot bypass posted-journal immutability or a closed
 test("Monthly close rejects individually unbalanced posted journals even when period totals offset",()=>{
  const close=readFileSync(new URL("../../../supabase/migrations/20261128160000_main_workspace_accounting_period_close.sql",import.meta.url),"utf8");
  assert.match(close,/posted_journal_unbalanced/);
- assert.match(close,/group by j\\.id[\\s\\S]*having abs\\(coalesce\\(sum\\(l\\.debit\\),0\\)-coalesce\\(sum\\(l\\.credit\\),0\\)\\)>=0\\.0001/);
+ assert.match(close,/group by j\.id[\s\S]*having abs\(coalesce\(sum\(l\.debit\),0\)-coalesce\(sum\(l\.credit\),0\)\)>=0\.0001/);
  assert.match(close,/v_unbalanced>0/);
 });
