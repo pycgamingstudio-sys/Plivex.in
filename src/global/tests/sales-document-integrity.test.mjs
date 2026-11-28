@@ -67,3 +67,11 @@ test("Concurrent credit-note creation is serialized by locking the source invoic
  assert.match(migration,/from public\.invoices where workspace_id=p_workspace_id and id=p_invoice_id for update/);
  assert.match(migration,/credit_exceeds_remaining_invoice_total/);
 });
+
+
+test("Sales document creation controls match the server-side role matrix",()=>{
+ assert.match(panel,/canCreateOrders=\["admin","manager"\]/);
+ assert.match(panel,/canCreateNotes=\["admin","manager","accountant"\]/);
+ assert.match(panel,/canCreateOrders&&<form onSubmit=\{createOrder\}/);
+ assert.match(panel,/canCreateNotes&&<form onSubmit=\{createNote\}/);
+});
