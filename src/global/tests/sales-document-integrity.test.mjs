@@ -95,3 +95,11 @@ test("Sales order, delivery challan and credit-note transitions enforce separate
  assert.match(panel,/canHandleChallans&&<button[^>]*>Dispatch/);
  assert.match(panel,/canCreateNotes&&<button[^>]*>Issue note/);
 });
+
+
+test("Draft sales orders and challans expose cancellation controls that release reservations",()=>{
+ assert.match(panel,/Cancel order/);
+ assert.match(panel,/Draft challan cancelled; reserved quantities released/);
+ assert.match(panel,/sales_order",o\.id,"cancelled"/);
+ assert.match(panel,/delivery_challan",c\.id,"cancelled"/);
+});
