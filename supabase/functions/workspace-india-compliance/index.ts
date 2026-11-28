@@ -180,7 +180,7 @@ Deno.serve(async(req:Request)=>{
         const lineSubtotal=Number(item.quantity||0)*Number(item.rate||0);
         const lineDiscount=index===(items||[]).length-1
           ? Number(Math.max(0,discountRounded-allocatedDiscount).toFixed(2))
-          : Number((invoiceSubtotal>0?lineSubtotal/invoiceSubtotal*discountRounded:0).toFixed(2));
+          : Math.floor((invoiceSubtotal>0?lineSubtotal/invoiceSubtotal*discountRounded:0)*100+1e-8)/100;
         allocatedDiscount+=lineDiscount;
         const taxableValue=Number(Math.max(0,lineSubtotal-lineDiscount).toFixed(2));
         const lineRate=Number(item.gst_rate||0)||Number(invoice.tax_rate||0);
