@@ -17,3 +17,13 @@ test("Index additions are non-destructive and safe to replay",()=>{
  assert.match(migration,/create index if not exists/);
  assert.doesNotMatch(migration,/drop index|drop table|delete from/i);
 });
+
+test("The migration replay manifest and source script include all Stage 1 migration additions",()=>{
+ const manifest=JSON.parse(readFileSync(new URL("../../../supabase/recovered_remote_migrations/manifest.json",import.meta.url),"utf8"));
+ const script=readFileSync(new URL("../../../scripts/verify-migration-replay.mjs",import.meta.url),"utf8");
+ assert.equal(manifest.local_migration_files,128);
+ assert.ok(manifest.local_only_files.includes("20261128160000_main_workspace_accounting_period_close.sql"));
+ assert.ok(manifest.local_only_files.includes("20261128170000_main_workspace_recurring_schedule_anchor_dates.sql"));
+ assert.ok(manifest.local_only_files.includes("20261128180000_main_workspace_accounting_sales_fk_indexes.sql"));
+ assert.match(script,/candidatePlan\.length !== 165/);
+});
