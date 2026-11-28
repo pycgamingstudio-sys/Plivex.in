@@ -8,7 +8,7 @@ test("bank statement import reuses its idempotency key across retryable follow-u
   assert.match(source, /setImportRequestKey\(selected\?crypto\.randomUUID\(\):null\)/);
   assert.match(source, /p_idempotency_key:importRequestKey/);
   assert.doesNotMatch(source, /p_idempotency_key:crypto\.randomUUID\(\)\}\);await rpc\("main_workspace_suggest_bank_matches"/);
-  assert.match(source, /setImportRequestKey\(null\);\},"Statement imported/);
+  assert.match(source, /if\(completed\)\{setFile\(null\);setPreview\(null\);setImportRequestKey\(null\);\}/);
 });
 
 test("bank statement import validates its date range and balances before sending RPCs", async () => {
