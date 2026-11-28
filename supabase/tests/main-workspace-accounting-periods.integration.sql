@@ -86,6 +86,40 @@ begin
     raise exception 'Expected balanced completed month to close, got %',v_result;
   end if;
 
+  v_blocked:=false;
+  begin
+    insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
+    values(v_workspace,'REG-CLOSED-HEADER-API',v_prior_start+7,'Must be blocked after API close','INR','draft',gen_random_uuid(),v_user);
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'API-closed period accepted a new journal header'; end if;
+
+  v_blocked:=false;
+  begin
+    insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
+    values(v_workspace,v_balanced,v_cash,1,0);
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'API-closed period accepted an appended posted journal line'; end if;
+
+  v_blocked:=false;
+  begin
+    update public.journal_entries set description='Mutated posted journal' where id=v_balanced;
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Posted journal header was mutable'; end if;
+
+  v_result:=public.main_workspace_reopen_accounting_period(v_workspace,v_prior_start,'tiny');
+  if v_result->>'reason' is distinct from 'reopen_reason_required' then
+    raise exception 'Expected short reopen reason to be rejected, got %',v_result;
+  end if;
+  v_result:=public.main_workspace_reopen_accounting_period(v_workspace,v_prior_start,'Regression reopen after review');
+  if coalesce((v_result->>'ok')::boolean,false) is not true or v_result->>'status' is distinct from 'reopened' then
+    raise exception 'Expected valid admin reopen, got %',v_result;
+  end if;
+  insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
+  values(v_workspace,'REG-REOPENED-HEADER',v_prior_start+8,'Allowed after period reopen','INR','draft',gen_random_uuid(),v_user);
+
   -- Create a draft before manually seeding a closed period so the line trigger
   -- can be tested independently of the journal-header insert trigger.
   insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
