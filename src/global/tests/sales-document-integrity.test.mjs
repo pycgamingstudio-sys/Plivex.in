@@ -103,3 +103,11 @@ test("Draft sales orders and challans expose cancellation controls that release 
  assert.match(panel,/sales_order",o\.id,"cancelled"/);
  assert.match(panel,/delivery_challan",c\.id,"cancelled"/);
 });
+
+
+test("Sales document status transitions return duplicate success after an ambiguous retry",()=>{
+ assert.match(migration,/v_current_status=p_status then return jsonb_build_object\('ok',true,'duplicate',true\)/);
+ assert.match(migration,/select status into v_current_status from public\.sales_orders[\s\S]*for update/);
+ assert.match(migration,/select sales_order_id,status into v_sales_order,v_current_status/);
+ assert.match(migration,/select invoice_id,amount,status,note_type into v_invoice,v_amount,v_current_status,v_note_type/);
+});
