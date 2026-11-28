@@ -24,6 +24,10 @@ const STATUS_LABELS = {
   sandbox_tested: "Sandbox tested",
   live_verified: "Live verified",
 };
+const localDateInputValue = () => {
+  const now = new Date();
+  return new Date(now.getTime() - now.getTimezoneOffset() * 60_000).toISOString().slice(0, 10);
+};
 const encodeFile = async (file) => {
   const bytes = new Uint8Array(await file.arrayBuffer());
   let binary = "";
@@ -297,7 +301,7 @@ export default function WorkspaceStage3Center({ section }) {
         <input className={field+" sm:col-span-2"} type="file" accept="application/pdf,image/jpeg,image/png,image/webp,text/csv" onChange={(e) => setFile(e.target.files?.[0] || null)}/>
         <select className={field} value={category} onChange={(e) => setCategory(e.target.value)}>{["general","invoice","quotation","purchase","expense","tax","contract","other"].map((value) => <option key={value}>{value}</option>)}</select>
         <label className="text-xs text-slate-600 sm:col-span-3">Retention until (optional)
-          <input className={field+" mt-1"} type="date" min={new Date().toLocaleDateString("en-CA")} value={retentionUntil} onChange={(e) => setRetentionUntil(e.target.value)} aria-label="Document retention end date"/>
+          <input className={field+" mt-1"} type="date" min={localDateInputValue()} value={retentionUntil} onChange={(e) => setRetentionUntil(e.target.value)} aria-label="Document retention end date"/>
         </label>
         <button className={primary+" sm:col-span-3"} disabled={busy || !file}><UploadCloud className="mr-1 inline h-3.5 w-3.5"/>Upload to private vault</button>
       </form>
