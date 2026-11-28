@@ -232,15 +232,8 @@ security definer
 set search_path=pg_catalog,public
 as $function$
 begin
- if tg_table_name='journal_entries' then
-  if old.status='posted' then
-   raise exception using errcode='55000',message='Posted journal entries are immutable; create a correcting journal instead';
-  end if;
- else
-  if exists(select 1 from public.journal_entries j
-   where j.workspace_id=old.workspace_id and j.id=old.entry_id and j.status='posted') then
-   raise exception using errcode='55000',message='Posted journal lines are immutable; create a correcting journal instead';
-  end if;
+ if old.status='posted' then
+  raise exception using errcode='55000',message='Posted journal entries are immutable; create a correcting journal instead';
  end if;
  if tg_op='DELETE' then return old; end if;
  return new;
@@ -250,8 +243,61 @@ revoke all on function public.guard_posted_main_workspace_journal_mutation() fro
 drop trigger if exists journal_entries_posted_immutable on public.journal_entries;
 create trigger journal_entries_posted_immutable before update or delete on public.journal_entries
  for each row execute function public.guard_posted_main_workspace_journal_mutation();
+
+-- Protect journal lines on INSERT as well as UPDATE/DELETE. Without this guard a
+-- caller could append a new line to an already-posted journal or mutate a
+-- draft line in a period that has since been closed.
+create or replace function public.guard_main_workspace_journal_line_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+ v_workspace text;
+ v_entry_id uuid;
+ v_status text;
+ v_entry_date date;
+ v_period_start date;
+begin
+ if tg_op='UPDATE' then
+  if old.workspace_id is distinct from new.workspace_id or old.entry_id is distinct from new.entry_id then
+   raise exception using errcode='55000',message='Journal lines cannot be moved between entries';
+  end if;
+  v_workspace:=old.workspace_id;
+  v_entry_id:=old.entry_id;
+ else
+  v_workspace:=new.workspace_id;
+  v_entry_id:=new.entry_id;
+ end if;
+
+ select j.status,j.entry_date into v_status,v_entry_date
+ from public.journal_entries j
+ where j.workspace_id=v_workspace and j.id=v_entry_id
+ for update;
+ if not found then
+  raise exception using errcode='23503',message='Journal entry not found for journal line';
+ end if;
+ if v_status='posted' then
+  raise exception using errcode='55000',message='Posted journal lines are immutable; create a correcting journal instead';
+ end if;
+
+ v_period_start:=date_trunc('month',v_entry_date)::date;
+ perform pg_advisory_xact_lock(hashtextextended(v_workspace||':'||to_char(v_period_start,'YYYY-MM'),0));
+ if exists(select 1 from public.workspace_accounting_periods p
+  where p.workspace_id=v_workspace and p.period_start=v_period_start and p.status='closed') then
+  raise exception using errcode='55000',message='accounting_period_closed';
+ end if;
+
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end;
+$function$;
+revoke all on function public.guard_main_workspace_journal_line_mutation() from public,anon,authenticated;
 drop trigger if exists journal_entry_lines_posted_immutable on public.journal_entry_lines;
-create trigger journal_entry_lines_posted_immutable before update or delete on public.journal_entry_lines
- for each row execute function public.guard_posted_main_workspace_journal_mutation();
+drop trigger if exists journal_entry_lines_period_guard on public.journal_entry_lines;
+create trigger journal_entry_lines_period_guard
+ before insert or update or delete on public.journal_entry_lines
+ for each row execute function public.guard_main_workspace_journal_line_mutation();
 
 commit;
