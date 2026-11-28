@@ -26,5 +26,5 @@ test("The migration replay manifest and source script include all Stage 1 migrat
  assert.ok(manifest.local_only_files.includes("20261128170000_main_workspace_recurring_schedule_anchor_dates.sql"));
  assert.ok(manifest.local_only_files.includes("20261128180000_main_workspace_accounting_sales_fk_indexes.sql"));
  assert.ok(manifest.local_only_files.includes("20261128190000_main_workspace_sales_challan_reservations.sql"));
- assert.match(script,/candidatePlan\\.length !== 166/);
+ assert.match(script,/candidatePlan\.length !== 166/);
 });
