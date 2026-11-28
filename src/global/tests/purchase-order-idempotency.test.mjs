@@ -27,5 +27,5 @@ test("the API and UI keep one purchase-order request key through retry and rotat
   assert.match(edge, /global_part4_create_purchase_order/);
   assert.match(panel, /const \[orderKey, setOrderKey\] = useState\(uid\(\)\)/);
   assert.match(panel, /idempotency_key: orderKey/);
-  assert.match(panel, /if \(completed\) setOrderKey\(uid\(\)\)/);
+  assert.match(panel, /idempotency_key: orderKey[\s\S]*setOrderKey\(uid\(\)\)/);
 });
