@@ -128,7 +128,7 @@ Deno.serve(async(req:Request)=>{
       if(!canAccount(role)) return json({error:"Accountant or workspace manager permission required."},403,origin);
       if(!validUuid(body.invoice_id)||!validUuid(body.idempotency_key)) return json({error:"Invoice and idempotency identifiers are required."},400,origin);
       const [{data:invoice,error:invoiceError},{data:seller,error:sellerError}]=await Promise.all([
-        admin.from("invoices").select("id,workspace_id,number,issue_date,due_date,status,is_draft,currency,subtotal,tax_value,cgst,sgst,igst,total,invoice_snapshot,client_id,client_name").eq("id",body.invoice_id).eq("workspace_id",workspaceId).maybeSingle(),
+        admin.from("invoices").select("id,workspace_id,number,issue_date,due_date,status,is_draft,currency,subtotal,discount_type,discount,tax_rate,tax_value,cgst,sgst,igst,total,invoice_snapshot,client_id,client_name").eq("id",body.invoice_id).eq("workspace_id",workspaceId).maybeSingle(),
         admin.from("business_profile").select("name,address,gstin,tax_registration_number,tax_registration_status,tax_registration_type").eq("workspace_id",workspaceId).maybeSingle(),
       ]);
       if(invoiceError||sellerError||!invoice||!seller) return json({error:"Invoice or seller profile could not be loaded in this workspace."},404,origin);
@@ -155,7 +155,45 @@ Deno.serve(async(req:Request)=>{
         if(!/^[A-Z0-9]{2,8}$/.test(String(item.unit_code||""))) errors.push("Line "+(index+1)+": valid unit code is required.");
         if(!Number.isFinite(Number(item.quantity))||Number(item.quantity)<=0||!Number.isFinite(Number(item.rate))||Number(item.rate)<0) errors.push("Line "+(index+1)+": invalid quantity or rate.");
       }
-      const payload={document_type:"INV",document_number:invoice.number,document_date:invoice.issue_date,supply_type:supplyType,place_of_supply_state:placeOfSupply,seller:{legal_name:seller.name,address:seller.address,gstin:sellerGstin},buyer:{name:buyerDetails?.name||invoice.client_name,gstin:buyerDetails?.gstin||null,address:buyerDetails?.address||null},currency:"INR",tax_totals:{taxable_value:Number(invoice.subtotal||0),cgst:Number(invoice.cgst||0),sgst:Number(invoice.sgst||0),igst:Number(invoice.igst||0),total_tax:Number(invoice.tax_value||0)},total:Number(invoice.total||0),items:(items||[]).map((item:any)=>{const taxable=Number(item.quantity||0)*Number(item.rate||0);return {description:item.description,hsn_sac_code:item.hsn_sac_code,unit_code:item.unit_code,quantity:item.quantity,unit_price:item.rate,taxable_value:taxable,tax_rate:item.gst_rate,tax_amount:taxable*Number(item.gst_rate||0)/100};})};
+      const invoiceSubtotal=Number(invoice.subtotal||0);
+      const invoiceDiscount=Number(invoice.discount||0);
+      const discountAmount=invoice.discount_type==="percent"
+        ? invoiceSubtotal*invoiceDiscount/100
+        : Math.min(invoiceDiscount,invoiceSubtotal);
+      const taxableTotal=Math.max(0,invoiceSubtotal-discountAmount);
+      const cgst=Number(invoice.cgst||0),sgst=Number(invoice.sgst||0),igst=Number(invoice.igst||0);
+      const totalTax=Number(invoice.tax_value||0),invoiceTotal=Number(invoice.total||0);
+      if(!Number.isFinite(invoiceSubtotal)||!Number.isFinite(invoiceDiscount)||invoiceDiscount<0
+        ||(invoice.discount_type==="percent"&&invoiceDiscount>100)
+        ||!["percent","flat"].includes(String(invoice.discount_type||""))) errors.push("Invoice discount configuration is invalid.");
+      if(Math.abs(cgst+sgst+igst-totalTax)>0.02) errors.push("Stored CGST, SGST and IGST do not reconcile to the invoice tax total.");
+      if(supplyType==="INTRA"&&(Math.abs(igst)>0.02||Math.abs(cgst-sgst)>0.02)) errors.push("Intra-state invoices must use matching CGST and SGST, not IGST.");
+      if(supplyType==="INTER"&&(Math.abs(cgst)>0.02||Math.abs(sgst)>0.02)) errors.push("Inter-state invoices must use IGST, not CGST/SGST.");
+      if(gstin(sellerGstin)&&/^\\d{2}$/.test(placeOfSupply)) {
+        const sellerState=sellerGstin.slice(0,2);
+        if((supplyType==="INTRA"&&sellerState!==placeOfSupply)||(supplyType==="INTER"&&sellerState===placeOfSupply))
+          errors.push("Supply type does not match the seller GSTIN state and place of supply.");
+      }
+      const payloadItems=(items||[]).map((item:any)=>{
+        const lineSubtotal=Number(item.quantity||0)*Number(item.rate||0);
+        const lineDiscount=invoiceSubtotal>0?lineSubtotal/invoiceSubtotal*discountAmount:0;
+        const taxableValue=Math.max(0,lineSubtotal-lineDiscount);
+        const lineRate=Number(item.gst_rate||0)||Number(invoice.tax_rate||0);
+        return {description:item.description,hsn_sac_code:item.hsn_sac_code,unit_code:item.unit_code,
+          quantity:item.quantity,unit_price:item.rate,discount_amount:Number(lineDiscount.toFixed(2)),
+          taxable_value:Number(taxableValue.toFixed(2)),tax_rate:lineRate,
+          tax_amount:Number((taxableValue*lineRate/100).toFixed(2))};
+      });
+      const lineTaxTotal=payloadItems.reduce((sum:any,item:any)=>sum+Number(item.tax_amount||0),0);
+      if(Math.abs(lineTaxTotal-totalTax)>0.05) errors.push("Invoice line tax does not reconcile to the stored tax total; review discount and GST rates.");
+      if(Math.abs(taxableTotal+totalTax-invoiceTotal)>0.05) errors.push("Taxable value plus tax does not reconcile to the invoice total.");
+      const payload={document_type:"INV",document_number:invoice.number,document_date:invoice.issue_date,
+        supply_type:supplyType,place_of_supply_state:placeOfSupply,
+        seller:{legal_name:seller.name,address:seller.address,gstin:sellerGstin},
+        buyer:{name:buyerDetails?.name||invoice.client_name,gstin:buyerDetails?.gstin||null,address:buyerDetails?.address||null},
+        currency:"INR",discount_amount:Number(discountAmount.toFixed(2)),
+        tax_totals:{taxable_value:Number(taxableTotal.toFixed(2)),cgst,sgst,igst,total_tax:totalTax},
+        total:invoiceTotal,items:payloadItems};
       const fingerprint=await sha256({invoice_id:invoice.id,payload});
       const {data:keyRecord,error:keyError}=await admin.from("workspace_einvoice_records").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",body.idempotency_key).maybeSingle();
       if(keyError) throw new Error("EINVOICE_IDEMPOTENCY_LOOKUP_FAILED");
