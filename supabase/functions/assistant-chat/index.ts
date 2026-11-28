@@ -71,9 +71,9 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     query(plan.invoices, () => supabase.from("invoices").select("id,number,client_name,issue_date,due_date,status,subtotal,tax_value,total,currency,is_draft,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(250)),
     query(plan.clients, () => supabase.from("clients").select("name,company,email,phone,gstin,address,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(250)),
     query(plan.stock, () => supabase.from("stock").select("id,name,sku,quantity,unit,price,low_stock,warehouse_id,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(250)),
-    query(plan.expenses, () => supabase.from("expenses").select("vendor,category,amount,date,status,method,notes,created_at").eq("workspace_id", workspaceId).order("date", { ascending: false }).limit(250)),
-    query(plan.quotations, () => supabase.from("quotations").select("number,client_name,date,total,status,tax_rate,items,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100)),
-    query(plan.leads, () => supabase.from("leads").select("id,name,phone,requirement,value,stage,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(150)),
+    query(plan.expenses, () => supabase.from("expenses").select("vendor,category,amount,currency_code,date,status,method,notes,created_at").eq("workspace_id", workspaceId).order("date", { ascending: false }).limit(250)),
+    query(plan.quotations, () => supabase.from("quotations").select("number,client_name,date,total,currency_code,status,tax_rate,items,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100)),
+    query(plan.leads, () => supabase.from("leads").select("id,name,phone,requirement,value,currency_code,stage,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(150)),
     query(plan.services, () => supabase.from("services").select("name,rate,gst_rate,description").eq("workspace_id", workspaceId).limit(150)),
     plan.businessProfile
       ? supabase.from("business_profile").select("name,email,phone,gstin,address,upi_id,logo_url,country_code,tax_registration_number,tax_registration_type,tax_registration_status,tax_registration_effective_from,tax_jurisdiction_code").eq("workspace_id", workspaceId).maybeSingle()
@@ -140,11 +140,13 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     current.push({ ...item, stock_name: stockItem?.name || null, stock_sku: stockItem?.sku || null, stock_unit: stockItem?.unit || null });
     purchaseItemsByOrder.set(item.purchase_order_id, current);
   }
-  const money = (items: any[], field: string) => items.reduce((sum: number, item: any) => sum + number(item[field]), 0);
   const currencyTotals = (items: any[], field: string, currencyField: string) => groupNumericTotals(items, field, currencyField);
   const reportableInvoices = invoices.filter((item: any) => String(item.status).toLowerCase() !== "cancelled" && !item.is_draft);
   const paidInvoices = reportableInvoices.filter((item: any) => String(item.status).toLowerCase() === "paid");
   const pendingInvoices = reportableInvoices.filter((item: any) => String(item.status).toLowerCase() === "pending");
+  const expenseTotals = currencyTotals(expenses, "amount", "currency_code");
+  const quotationTotals = currencyTotals(quotations, "total", "currency_code");
+  const leadTotals = currencyTotals(leads, "value", "currency_code");
   const invoiceSummary = {
     loadedRecords: invoices.length,
     reportableCount: reportableInvoices.length,
@@ -168,9 +170,9 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
       invoices: invoiceSummary,
       clients: { loadedRecords: clients.length },
       stock: { loadedRecords: stock.length, lowStockCount: stock.filter((item: any) => number(item.quantity) <= number(item.low_stock, 5)).length, totalUnits: stockQuantityTotals.total, quantityByUnit: stockQuantityTotals.byGroup },
-      expenses: { loadedRecords: expenses.length, totalAmount: money(expenses, "amount") },
-      quotations: { loadedRecords: quotations.length, totalValue: money(quotations, "total") },
-      leads: { loadedRecords: leads.length, totalPotentialValue: money(leads, "value") },
+      expenses: { loadedRecords: expenses.length, totalAmount: expenseTotals.total, totalAmountByCurrency: expenseTotals.byGroup, mixedCurrencies: expenseTotals.mixedGroups },
+      quotations: { loadedRecords: quotations.length, totalValue: quotationTotals.total, totalValueByCurrency: quotationTotals.byGroup, mixedCurrencies: quotationTotals.mixedGroups },
+      leads: { loadedRecords: leads.length, totalPotentialValue: leadTotals.total, totalPotentialValueByCurrency: leadTotals.byGroup, mixedCurrencies: leadTotals.mixedGroups },
       services: { loadedRecords: (rows.services || []).length },
       stockMovements: { loadedRecords: stockMovements.length, movementTypes: stockMovements.reduce((counts: Record<string, number>, item: any) => { const key = String(item.movement_type || "unknown"); counts[key] = (counts[key] || 0) + 1; return counts; }, {}) },
       inventoryBatches: { loadedRecords: inventoryBatches.length, expired: businessAnalytics.inventory.expiredBatchCount, expiringWithin30Days: businessAnalytics.inventory.expiringWithin30DaysCount },
