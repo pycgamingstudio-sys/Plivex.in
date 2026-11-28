@@ -97,6 +97,12 @@ returns jsonb language plpgsql security definer set search_path=pg_catalog,publi
 declare v_user uuid:=auth.uid();v_found uuid;v_amount numeric;v_invoice uuid;v_credited numeric;v_sales_order uuid;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role,'storekeeper'::app_role]) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ -- Lock the order before inspecting fulfilment or changing its state. Challan
+ -- transitions take the same order-first lock to serialize dispatch vs cancel.
+ if p_document_type='sales_order' and p_status in ('confirmed','cancelled','fulfilled') then
+  perform 1 from public.sales_orders where workspace_id=p_workspace_id and id=p_document_id for update;
+  if not found then return jsonb_build_object('ok',false,'reason','sales_order_not_found'); end if;
+ end if;
  if p_document_type='sales_order' and p_status='fulfilled' and exists(
   select 1 from public.sales_order_items soi
   where soi.workspace_id=p_workspace_id and soi.sales_order_id=p_document_id
@@ -110,7 +116,28 @@ begin
  ) then return jsonb_build_object('ok',false,'reason','shipped_order_cannot_be_cancelled'); end if;
  if p_document_type='sales_order' and p_status in ('confirmed','cancelled','fulfilled') then
   update public.sales_orders set status=p_status,updated_at=now() where workspace_id=p_workspace_id and id=p_document_id and ((p_status='confirmed' and status='draft') or (p_status='cancelled' and status in ('draft','confirmed','partially_fulfilled')) or (p_status='fulfilled' and status='partially_fulfilled')) returning id into v_found;
+  if v_found is not null and p_status='cancelled' then
+   with cancelled_challans as (
+    update public.delivery_challans set status='cancelled',updated_at=now()
+    where workspace_id=p_workspace_id and sales_order_id=p_document_id and status='draft'
+    returning id
+   )
+   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+   select p_workspace_id,v_user,'delivery_challan.cancelled','delivery_challan',id::text,
+    jsonb_build_object('reason','sales_order_cancelled') from cancelled_challans;
+  end if;
  elsif p_document_type='delivery_challan' and p_status in ('dispatched','received','cancelled') then
+  select sales_order_id into v_sales_order from public.delivery_challans
+   where workspace_id=p_workspace_id and id=p_document_id;
+  if v_sales_order is null then return jsonb_build_object('ok',false,'reason','delivery_challan_not_found'); end if;
+  if p_status='dispatched' then
+   perform 1 from public.sales_orders where workspace_id=p_workspace_id and id=v_sales_order
+    and status in ('confirmed','partially_fulfilled') for update;
+  else
+   perform 1 from public.sales_orders where workspace_id=p_workspace_id and id=v_sales_order
+    and status in ('confirmed','partially_fulfilled','fulfilled') for update;
+  end if;
+  if not found then return jsonb_build_object('ok',false,'reason','sales_order_not_dispatchable'); end if;
   update public.delivery_challans set status=p_status,updated_at=now()
    where workspace_id=p_workspace_id and id=p_document_id
     and ((p_status='dispatched' and status='draft') or (p_status='received' and status='dispatched') or (p_status='cancelled' and status='draft'))
