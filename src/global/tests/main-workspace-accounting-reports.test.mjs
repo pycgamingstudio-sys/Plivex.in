@@ -119,7 +119,7 @@ test("Balance sheet includes cumulative unclosed earnings through the as-of date
 
 test("Journal-line inserts cannot bypass posted-journal immutability or a closed accounting period",()=>{
  const close=readFileSync(new URL("../../../supabase/migrations/20261128160000_main_workspace_accounting_period_close.sql",import.meta.url),"utf8");
- assert.match(close,/create or replace function public\.guard_main_workspace_journal_line_mutation\\(\\)/);
+ assert.match(close,/create or replace function public\.guard_main_workspace_journal_line_mutation\(\)/);
  assert.match(close,/before insert or update or delete on public\.journal_entry_lines/);
  assert.match(close,/if v_status='posted' then/);
  assert.match(close,/pg_advisory_xact_lock/);
