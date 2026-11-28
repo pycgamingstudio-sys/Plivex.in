@@ -40,15 +40,25 @@ values ('55555555-5555-4555-8555-000000000001','Regression service',2,50,18,'998
 insert into public.invoices(
  id,workspace_id,created_by,number,client_name,issue_date,currency,status,is_draft,
  subtotal,tax_value,total,invoice_snapshot
-) values
- ('55555555-5555-4555-8555-000000000002','workspace-recurring-regression',
-  '55555555-5555-4555-8555-555555555555','REG-REC-US','Country Mismatch',
-  current_date-5,'INR','Pending',false,100,0,100,
-  '{"workspaceCountryCode":"US","globalTax":{"countryCode":"US"}}'::jsonb),
- ('55555555-5555-4555-8555-000000000003','workspace-recurring-regression',
-  '55555555-5555-4555-8555-555555555555','REG-REC-USD','Currency Mismatch',
-  current_date-5,'USD','Pending',false,100,0,100,
-  '{"workspaceCountryCode":"IN","globalTax":{"countryCode":"IN"}}'::jsonb);
+) values (
+ '55555555-5555-4555-8555-000000000002','workspace-recurring-regression',
+ '55555555-5555-4555-8555-555555555555','REG-REC-US','Country Mismatch',
+ current_date-5,'INR','Pending',false,100,0,100,
+ '{"workspaceCountryCode":"US","globalTax":{"countryCode":"US"}}'::jsonb
+);
+
+-- Simulate a legacy/malformed row that predates the workspace currency guard.
+set session_replication_role = replica;
+insert into public.invoices(
+ id,workspace_id,created_by,number,client_name,issue_date,currency,status,is_draft,
+ subtotal,tax_value,total,invoice_snapshot
+) values (
+ '55555555-5555-4555-8555-000000000003','workspace-recurring-regression',
+ '55555555-5555-4555-8555-555555555555','REG-REC-USD','Currency Mismatch',
+ current_date-5,'USD','Pending',false,100,0,100,
+ '{"workspaceCountryCode":"IN","globalTax":{"countryCode":"IN"}}'::jsonb
+);
+set session_replication_role = origin;
 
 do $$
 declare
