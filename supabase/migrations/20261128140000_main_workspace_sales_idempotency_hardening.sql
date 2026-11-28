@@ -94,7 +94,7 @@ end; $function$;
 
 create or replace function public.main_workspace_set_sales_document_status(p_workspace_id text,p_document_type text,p_document_id uuid,p_status text)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
-declare v_user uuid:=auth.uid();v_found uuid;v_amount numeric;v_invoice uuid;v_credited numeric;v_sales_order uuid;
+declare v_user uuid:=auth.uid();v_found uuid;v_amount numeric;v_invoice uuid;v_credited numeric;v_sales_order uuid;v_current_status text;v_note_type text;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role,'storekeeper'::app_role]) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
  if p_document_type='sales_order' and not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
@@ -109,8 +109,9 @@ begin
  -- Lock the order before inspecting fulfilment or changing its state. Challan
  -- transitions take the same order-first lock to serialize dispatch vs cancel.
  if p_document_type='sales_order' and p_status in ('confirmed','cancelled','fulfilled') then
-  perform 1 from public.sales_orders where workspace_id=p_workspace_id and id=p_document_id for update;
+  select status into v_current_status from public.sales_orders where workspace_id=p_workspace_id and id=p_document_id for update;
   if not found then return jsonb_build_object('ok',false,'reason','sales_order_not_found'); end if;
+  if v_current_status=p_status then return jsonb_build_object('ok',true,'duplicate',true); end if;
  end if;
  if p_document_type='sales_order' and p_status='fulfilled' and exists(
   select 1 from public.sales_order_items soi
@@ -136,9 +137,10 @@ begin
     jsonb_build_object('reason','sales_order_cancelled') from cancelled_challans;
   end if;
  elsif p_document_type='delivery_challan' and p_status in ('dispatched','received','cancelled') then
-  select sales_order_id into v_sales_order from public.delivery_challans
+  select sales_order_id,status into v_sales_order,v_current_status from public.delivery_challans
    where workspace_id=p_workspace_id and id=p_document_id;
   if v_sales_order is null then return jsonb_build_object('ok',false,'reason','delivery_challan_not_found'); end if;
+  if v_current_status=p_status then return jsonb_build_object('ok',true,'duplicate',true); end if;
   if p_status='dispatched' then
    perform 1 from public.sales_orders where workspace_id=p_workspace_id and id=v_sales_order
     and status in ('confirmed','partially_fulfilled') for update;
@@ -170,8 +172,12 @@ begin
    where so.workspace_id=p_workspace_id and so.id=v_sales_order and so.status in ('confirmed','partially_fulfilled','fulfilled');
   end if;
  elsif p_document_type='credit_debit_note' and p_status in ('issued','cancelled') then
-  select invoice_id,amount into v_invoice,v_amount from public.credit_debit_notes where workspace_id=p_workspace_id and id=p_document_id and status='draft' and note_type='credit' for update;
-  if v_invoice is not null and p_status='issued' then
+  select invoice_id,amount,status,note_type into v_invoice,v_amount,v_current_status,v_note_type
+   from public.credit_debit_notes where workspace_id=p_workspace_id and id=p_document_id for update;
+  if not found then return jsonb_build_object('ok',false,'reason','document_not_found_or_transition_invalid'); end if;
+  if v_current_status=p_status then return jsonb_build_object('ok',true,'duplicate',true); end if;
+  if v_current_status<>'draft' then return jsonb_build_object('ok',false,'reason','document_not_found_or_transition_invalid'); end if;
+  if v_note_type='credit' and p_status='issued' then
    select total into v_credited from public.invoices where workspace_id=p_workspace_id and id=v_invoice for update;
    if (select coalesce(sum(amount),0) from public.credit_debit_notes where workspace_id=p_workspace_id and invoice_id=v_invoice and note_type='credit' and status='issued')+v_amount>v_credited then return jsonb_build_object('ok',false,'reason','credit_exceeds_remaining_invoice_total'); end if;
   end if;
