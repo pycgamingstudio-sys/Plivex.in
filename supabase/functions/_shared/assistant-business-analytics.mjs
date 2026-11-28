@@ -35,8 +35,33 @@ export function groupNumericTotals(items = [], valueField, groupField) {
 }
 
 /**
+ * Monthly invoice/expense trend rows grouped by currency. No cross-currency
+ * grand total is produced; invalid dates are excluded and unknown currencies
+ * remain explicitly labelled rather than being silently treated as a currency.
+ */
+function monthlyCurrencyTrend(items, { dateField, valueField, currencyField, include }) {
+  const grouped = new Map();
+  for (const item of Array.isArray(items) ? items : []) {
+    if (include && !include(item)) continue;
+    const date = String(item?.[dateField] || "");
+    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) continue;
+    const month = date.slice(0, 7);
+    const currency = String(item?.[currencyField] || "UNKNOWN").trim().toUpperCase() || "UNKNOWN";
+    const amount = finite(item?.[valueField], NaN);
+    if (!Number.isFinite(amount)) continue;
+    const key = month + "|" + currency;
+    const current = grouped.get(key) || { month, currency, amount: 0, recordCount: 0 };
+    current.amount += amount;
+    current.recordCount += 1;
+    grouped.set(key, current);
+  }
+  return [...grouped.values()].sort((a, b) => a.month.localeCompare(b.month) || a.currency.localeCompare(b.currency)).slice(-36);
+}
+
+/**
  * @param {{
  *   invoices?: Array<Record<string, unknown>>,
+ *   expenses?: Array<Record<string, unknown>>,
  *   stock?: Array<Record<string, unknown>>,
  *   stockMovements?: Array<Record<string, unknown>>,
  *   purchaseOrders?: Array<Record<string, unknown>>,
@@ -45,7 +70,7 @@ export function groupNumericTotals(items = [], valueField, groupField) {
  * }} input
  */
 export function buildAssistantBusinessAnalytics(input = {}) {
-  const { invoices = [], stock = [], stockMovements = [], purchaseOrders = [], inventoryBatches = [], asOfDate } = input;
+  const { invoices = [], expenses = [], stock = [], stockMovements = [], purchaseOrders = [], inventoryBatches = [], asOfDate } = input;
   const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(asOfDate || ""));
   const openInvoices = invoices.filter((item) => {
     const status = String(item?.status || "").toLowerCase();
@@ -126,8 +151,23 @@ export function buildAssistantBusinessAnalytics(input = {}) {
     counts[type] = (counts[type] || 0) + 1;
     return counts;
   }, {});
+  const monthlyInvoices = monthlyCurrencyTrend(invoices, {
+    dateField: "issue_date", valueField: "total", currencyField: "currency",
+    include: (item) => !item?.is_draft && !["cancelled", "void", "written_off"].includes(String(item?.status || "").toLowerCase()),
+  });
+  const monthlyExpenses = monthlyCurrencyTrend(expenses, {
+    dateField: "date", valueField: "amount", currencyField: "currency_code",
+  });
   return {
     insights,
+    sales: {
+      monthlyInvoiceTotals: monthlyInvoices,
+      caveat: "Invoice totals by issue month are not proof of collected cash or recognized accounting revenue.",
+    },
+    expenses: {
+      monthlyRecordedExpenses: monthlyExpenses,
+      caveat: "Expense totals reflect loaded expense records and are grouped by currency; payment status is not assumed.",
+    },
     receivables: {
       openInvoiceCount: openInvoices.length,
       overdueInvoiceCount: overdue.length,
@@ -159,6 +199,7 @@ export function buildAssistantBusinessAnalytics(input = {}) {
     },
     caveats: [
       "Receivables are counts only; monetary values are intentionally not combined across currencies.",
+      "Monthly invoice and expense trends are limited to successfully loaded records and remain separated by currency.",
       "Only loaded records are analyzed. The caller must disclose context limits and unavailable modules.",
       "Low-stock flags use each item's configured threshold, defaulting to 5 only when no threshold is present.",
     ],
