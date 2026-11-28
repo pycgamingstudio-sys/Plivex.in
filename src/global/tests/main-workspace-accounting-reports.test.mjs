@@ -92,3 +92,9 @@ test("Reopening requires a typed reason rather than an unlogged browser prompt",
  assert.match(bank,/reopenReason\.trim\(\)\.length<5/);
  assert.doesNotMatch(bank,/window\.prompt/);
 });
+
+test("Historical balances from inactive chart accounts remain in trial balance, ledger and statements",()=>{
+  assert.doesNotMatch(migration,/where a\.workspace_id=p_workspace_id and a\.is_active/);
+  assert.doesNotMatch(migration,/where workspace_id=p_workspace_id and code=btrim\(p_account_code\) and is_active/);
+  assert.match(migration,/where a\.workspace_id=p_workspace_id\s+group by a\.id/);
+});
