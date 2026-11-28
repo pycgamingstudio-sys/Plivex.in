@@ -19,6 +19,7 @@ Deno.test("document vault rejects spoofed MIME types, binary CSV and unsupported
 
 Deno.test("document vault accepts only real calendar dates for retention metadata", () => {
   assertEquals(isValidRetentionDate("2026-11-28"), true);
+  assertEquals(isValidRetentionDate("0000-01-01"), false);
   assertEquals(isValidRetentionDate("2024-02-29"), true);
   assertEquals(isValidRetentionDate("2026-02-29"), false);
   assertEquals(isValidRetentionDate("2026-13-01"), false);
