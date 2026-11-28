@@ -176,7 +176,7 @@ begin
   left join public.journal_entry_lines l on l.workspace_id=p_workspace_id and l.account_id=a.id
   left join public.journal_entries j on j.workspace_id=l.workspace_id and j.id=l.entry_id
    and j.status='posted' and j.currency_code=v_currency and j.entry_date<=p_as_of
-  where a.workspace_id=p_workspace_id and a.is_active
+  where a.workspace_id=p_workspace_id
   group by a.id,a.code,a.name,a.account_type,a.normal_balance
  )
  select coalesce(jsonb_agg(jsonb_build_object(
@@ -211,7 +211,7 @@ begin
   return jsonb_build_object('ok',false,'reason','invalid_report_range');
  end if;
  select currency_code into v_currency from public.workspace_settings where workspace_id=p_workspace_id;
- select * into v_account from public.accounting_accounts where workspace_id=p_workspace_id and code=btrim(p_account_code) and is_active;
+ select * into v_account from public.accounting_accounts where workspace_id=p_workspace_id and code=btrim(p_account_code);
  if not found then return jsonb_build_object('ok',false,'reason','account_not_found'); end if;
  select coalesce(sum(case when v_account.normal_balance='debit' then l.debit-l.credit else l.credit-l.debit end),0)
  into v_opening
@@ -265,7 +265,7 @@ begin
   left join public.journal_entry_lines l on l.workspace_id=p_workspace_id and l.account_id=a.id
   left join public.journal_entries j on j.workspace_id=l.workspace_id and j.id=l.entry_id
    and j.status='posted' and j.currency_code=v_currency and j.entry_date between p_from and p_to
-  where a.workspace_id=p_workspace_id and a.is_active and lower(a.account_type) in ('income','revenue','expense')
+  where a.workspace_id=p_workspace_id and lower(a.account_type) in ('income','revenue','expense')
   group by a.id,a.code,a.name,a.account_type,a.normal_balance
  )
  select coalesce(jsonb_agg(jsonb_build_object('code',code,'name',name,'amount',
@@ -288,7 +288,7 @@ begin
   left join public.journal_entry_lines l on l.workspace_id=p_workspace_id and l.account_id=a.id
   left join public.journal_entries j on j.workspace_id=l.workspace_id and j.id=l.entry_id
    and j.status='posted' and j.currency_code=v_currency and j.entry_date<=p_to
-  where a.workspace_id=p_workspace_id and a.is_active and lower(a.account_type) in ('asset','liability','equity')
+  where a.workspace_id=p_workspace_id and lower(a.account_type) in ('asset','liability','equity')
   group by a.id,a.code,a.name,a.account_type,a.normal_balance
  )
  select coalesce(jsonb_agg(jsonb_build_object('code',code,'name',name,'amount',
