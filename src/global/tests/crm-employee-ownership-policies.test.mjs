@@ -15,6 +15,6 @@ test("employee CRM insert and update policies are restricted to the authenticate
 test("employee activity creation is limited to their own leads and own actor identity", async () => {
   const sql = await readFile(migration, "utf8");
   assert.match(sql, /create policy "lead activities employee insert own"[\s\S]*created_by = \(select auth\.uid\(\)\)/i);
-  assert.match(sql, /l\.workspace_id = workspace_id[\s\S]*l\.owner_id = \(select auth\.uid\(\)\)/i);
+  assert.match(sql, /l\.workspace_id = lead_activities\.workspace_id[\s\S]*l\.owner_id = \(select auth\.uid\(\)\)/i);
   assert.doesNotMatch(sql, /for delete[\s\S]*to authenticated/i);
 });
