@@ -113,5 +113,6 @@ test("document retention date is configurable in the vault UI and validated serv
   assert.ok(vaultUi.includes("document.retention_until"));
   assert.ok(vaultEdge.includes("isValidRetentionDate(retentionInput)"));
   assert.ok(vaultEdge.includes("INVALID_RETENTION_DATE"));
+  assert.ok(vaultEdge.includes("retention_until: retentionUntil"));
   assert.ok(vaultMigration.includes("retention_until date"));
 });
