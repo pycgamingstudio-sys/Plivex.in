@@ -41,6 +41,8 @@ declare
   v_unbalanced_two uuid;
   v_balanced uuid;
   v_draft uuid;
+  v_journal_id uuid;
+  v_journal_key uuid := '55555555-5555-4555-8555-555555555555';
   v_result jsonb;
   v_blocked boolean;
 begin
@@ -119,6 +121,60 @@ begin
   end if;
   insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
   values(v_workspace,'REG-REOPENED-HEADER',v_prior_start+8,'Allowed after period reopen','INR','draft',gen_random_uuid(),v_user);
+
+  v_result:=public.main_workspace_create_journal_entry(
+    v_workspace,v_prior_start+9,'Wrong currency regression','USD',
+    jsonb_build_array(
+      jsonb_build_object('account_id',v_cash,'debit',20,'credit',0),
+      jsonb_build_object('account_id',v_revenue,'debit',0,'credit',20)
+    ),gen_random_uuid()
+  );
+  if v_result->>'reason' is distinct from 'currency_mismatch' then
+    raise exception 'Expected journal currency mismatch to be rejected, got %',v_result;
+  end if;
+
+  v_result:=public.main_workspace_create_journal_entry(
+    v_workspace,v_prior_start+9,'Idempotent journal regression','INR',
+    jsonb_build_array(
+      jsonb_build_object('account_id',v_cash,'debit',20,'credit',0),
+      jsonb_build_object('account_id',v_revenue,'debit',0,'credit',20)
+    ),v_journal_key
+  );
+  if coalesce((v_result->>'ok')::boolean,false) is not true then
+    raise exception 'Expected base-currency journal draft to be created, got %',v_result;
+  end if;
+  v_journal_id:=(v_result->>'entry_id')::uuid;
+
+  v_result:=public.main_workspace_create_journal_entry(
+    v_workspace,v_prior_start+9,'Idempotent journal regression','INR',
+    jsonb_build_array(
+      jsonb_build_object('account_id',v_cash,'debit',20,'credit',0),
+      jsonb_build_object('account_id',v_revenue,'debit',0,'credit',20)
+    ),v_journal_key
+  );
+  if coalesce((v_result->>'duplicate')::boolean,false) is not true then
+    raise exception 'Expected identical journal retry to be idempotent, got %',v_result;
+  end if;
+
+  v_result:=public.main_workspace_create_journal_entry(
+    v_workspace,v_prior_start+9,'Different payload','INR',
+    jsonb_build_array(
+      jsonb_build_object('account_id',v_cash,'debit',20,'credit',0),
+      jsonb_build_object('account_id',v_revenue,'debit',0,'credit',20)
+    ),v_journal_key
+  );
+  if v_result->>'reason' is distinct from 'idempotency_conflict' then
+    raise exception 'Expected changed journal retry to conflict, got %',v_result;
+  end if;
+
+  v_result:=public.main_workspace_post_journal_entry(v_workspace,v_journal_id);
+  if coalesce((v_result->>'ok')::boolean,false) is not true then
+    raise exception 'Expected balanced journal to post, got %',v_result;
+  end if;
+  v_result:=public.main_workspace_trial_balance(v_workspace,current_date);
+  if coalesce((v_result->>'balanced')::boolean,false) is not true then
+    raise exception 'Expected posted trial balance to balance, got %',v_result;
+  end if;
 
   -- Create a draft before manually seeding a closed period so the line trigger
   -- can be tested independently of the journal-header insert trigger.
