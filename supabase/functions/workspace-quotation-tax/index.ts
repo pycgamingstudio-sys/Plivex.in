@@ -1,0 +1,134 @@
+import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
+import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
+
+const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
+const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.plivex\.pages\.dev$/.test(origin);
+const cors = (origin: string | null) => ({
+  "Access-Control-Allow-Origin":origin && allowed(origin) ? origin : "https://plivex.in",
+  "Vary":"Origin",
+  "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Methods":"POST, OPTIONS",
+});
+const json = (body:unknown,status=200,origin:string|null=null) =>
+  new Response(JSON.stringify(body),{status,headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});
+const isObject = (value:unknown):value is Record<string,any> => !!value && typeof value==="object" && !Array.isArray(value);
+const DATE=/^\d{4}-\d{2}-\d{2}$/;
+const validDate=(value:unknown):value is string=>{
+  if(typeof value!=="string"||!DATE.test(value))return false;
+  const [year,month,day]=value.split("-").map(Number);
+  if(year<1||month<1||month>12||day<1)return false;
+  const leap=year%4===0&&(year%100!==0||year%400===0);
+  return day<=[31,leap?29:28,31,30,31,30,31,31,30,31,30,31][month-1];
+};
+const safeMinor=(value:unknown)=>Number.isSafeInteger(value)&&Number(value)>=0&&Number(value)<=9000000000000000;
+
+async function authenticate(req:Request,workspaceId:string){
+  const authorization=req.headers.get("Authorization")||"";
+  if(!authorization.startsWith("Bearer "))throw new Error("AUTH_REQUIRED");
+  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if(!url||!anon||!service)throw new Error("SERVICE_NOT_CONFIGURED");
+  const authClient=createClient(url,anon,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:{user},error}=await authClient.auth.getUser();
+  if(error||!user)throw new Error("AUTH_REQUIRED");
+  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  const {data:profile,error:profileError}=await admin.from("profiles").select("workspace_id,role").eq("id",user.id).maybeSingle();
+  if(profileError||!profile?.workspace_id||String(profile.workspace_id)!==workspaceId)throw new Error("WORKSPACE_ACCESS_UNAVAILABLE");
+  const [{data:settings,error:settingsError},{data:member,error:memberError},{data:business,error:businessError}]=await Promise.all([
+    admin.from("workspace_settings").select("workspace_id,country_code,currency_code,created_by").eq("workspace_id",workspaceId).maybeSingle(),
+    admin.from("workspace_members").select("role,status").eq("workspace_id",workspaceId).eq("user_id",user.id).eq("status","active").maybeSingle(),
+    admin.from("business_profile").select("tax_jurisdiction_code,country_code").eq("workspace_id",workspaceId).maybeSingle(),
+  ]);
+  if(settingsError||memberError||businessError||!settings)throw new Error("WORKSPACE_ACCESS_UNAVAILABLE");
+  const role=String(member?.role||profile.role||"");
+  if(!["owner","admin","manager","accountant","employee"].includes(role))throw new Error("QUOTATION_PERMISSION_REQUIRED");
+  if(!member&&!(settings.created_by===user.id&&role==="admin"))throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
+  return {admin,user,settings,business,role};
+}
+
+Deno.serve(async(req:Request)=>{
+  const origin=req.headers.get("origin");
+  if(!allowed(origin))return json({error:"Origin not allowed"},403,origin);
+  if(req.method==="OPTIONS")return new Response("ok",{headers:cors(origin)});
+  if(req.method!=="POST")return json({error:"Method not allowed"},405,origin);
+  try{
+    const declared=Number(req.headers.get("content-length")||0);
+    if(declared>64*1024)return json({error:"Request too large"},413,origin);
+    const raw=await req.text();
+    if(new TextEncoder().encode(raw).byteLength>64*1024)return json({error:"Request too large"},413,origin);
+    let body:Record<string,any>;
+    try{body=JSON.parse(raw);}catch{return json({error:"Invalid JSON"},400,origin);}
+    if(!isObject(body)||body.action!=="calculate")return json({error:"Unsupported quotation tax action"},400,origin);
+    if(typeof body.workspace_id!=="string"||body.workspace_id.length<1||body.workspace_id.length>128
+      ||!validDate(body.issue_date)||!Array.isArray(body.items)||body.items.length<1||body.items.length>100
+      ||!safeMinor(body.discount_minor)||!safeMinor(body.shipping_minor))
+      return json({error:"Quotation tax inputs are invalid"},400,origin);
+    const {admin,settings,business}=await authenticate(req,body.workspace_id);
+    const countryCode=String(settings.country_code||"").toUpperCase();
+    const currencyCode=String(settings.currency_code||"").toUpperCase();
+    if(!["IN","US","GB","AE","CA","AU","SG"].includes(countryCode)||!/^[A-Z]{3}$/.test(currencyCode))
+      return json({error:"Main Workspace country or currency is not supported"},409,origin);
+    if(body.currency_code!==currencyCode)return json({error:"Quotation currency must match the Main Workspace base currency"},422,origin);
+
+    let subtotalMinor=0;
+    for(const [index,item] of body.items.entries()){
+      const quantity=Number(item?.quantity),unitPrice=item?.unit_price_minor;
+      if(!isObject(item)||typeof item.description!=="string"||!item.description.trim()||item.description.length>500
+        ||!Number.isFinite(quantity)||quantity<=0||quantity>1000000
+        ||Math.round(quantity*10000)!==quantity*10000||!safeMinor(unitPrice))
+        return json({error:\`Quotation line \${index+1} has invalid values\`},400,origin);
+      const line=Math.round(quantity*Number(unitPrice));
+      if(!Number.isSafeInteger(line)||line>9000000000000000-subtotalMinor)
+        return json({error:"Quotation subtotal exceeds supported limits"},422,origin);
+      subtotalMinor+=line;
+    }
+    if(body.discount_minor>subtotalMinor)return json({error:"Quotation discount cannot exceed its subtotal"},422,origin);
+    const taxableMinor=subtotalMinor-body.discount_minor;
+    const countryJurisdiction=String(business?.tax_jurisdiction_code||"").trim().toUpperCase();
+    const jurisdictionId=countryCode==="US"||countryCode==="CA"
+      ? String(body.tax_jurisdiction_id||countryJurisdiction||"").trim().toUpperCase()
+      : countryCode==="IN"?"IN":countryCode;
+    if((countryCode==="US"||countryCode==="CA")&&!jurisdictionId)
+      return json({error:"Enter the customer state or province for this quotation"},422,origin);
+    const taxCode=String(body.tax_code||"").trim();
+    const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard"));
+    const resolved=await resolveSupabaseTaxRule(admin,{
+      countryCode,jurisdictionId,invoiceDate:body.issue_date,treatment,taxCode:taxCode||null,
+    },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
+    if(!resolved.ok)return json({error:resolved.message||"No effective verified tax rule is available",code:resolved.code},422,origin);
+    let components=resolved.rule.components;
+    if(countryCode==="IN"){
+      const supply=String(body.india_supply_type||"").toUpperCase();
+      const totalRateBps=components.reduce((sum:number,component:any)=>sum+component.rateBps,0);
+      if(supply==="INTRA"){
+        if(totalRateBps%2!==0)return json({error:"This GST rate cannot be split evenly into CGST and SGST"},422,origin);
+        components=[
+          {id:"CGST",name:"CGST",rateBps:totalRateBps/2,source:resolved.rule.source},
+          {id:"SGST",name:"SGST",rateBps:totalRateBps/2,source:resolved.rule.source},
+        ];
+      }else if(supply==="INTER"){
+        components=[{id:"IGST",name:"IGST",rateBps:totalRateBps,source:resolved.rule.source}];
+      }else return json({error:"Choose same-state CGST + SGST or inter-state IGST supply"},422,origin);
+    }
+    const taxMinor=components.reduce((sum:number,component:any)=>sum+Math.floor((taxableMinor*component.rateBps+5000)/10000),0);
+    const totalRateBps=components.reduce((sum:number,component:any)=>sum+component.rateBps,0);
+    const totalMinor=taxableMinor+taxMinor+body.shipping_minor;
+    if(!Number.isSafeInteger(taxMinor)||!Number.isSafeInteger(totalMinor)||totalMinor>9000000000000000)
+      return json({error:"Quotation total exceeds supported limits"},422,origin);
+    const taxSnapshot={
+      countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
+      effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
+      treatment,components,status:resolved.mode,taxableMinor,taxMinor,totalRateBps,
+      source:resolved.rule.source,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
+      calculatedAt:new Date().toISOString(),
+    };
+    return json({ok:true,country_code:countryCode,currency_code:currencyCode,jurisdiction_id:jurisdictionId,
+      subtotal_minor:subtotalMinor,discount_minor:body.discount_minor,shipping_minor:body.shipping_minor,
+      taxable_minor:taxableMinor,tax_minor:taxMinor,tax_rate_bps:totalRateBps,total_minor:totalMinor,
+      tax_snapshot:taxSnapshot,components,status:resolved.mode},200,origin);
+  }catch(error){
+    const message=error instanceof Error?error.message:"Unexpected quotation tax error";
+    const status=message==="AUTH_REQUIRED"?401:message==="QUOTATION_PERMISSION_REQUIRED"||message==="WORKSPACE_MEMBERSHIP_REQUIRED"?403:503;
+    return json({error:message},status,origin);
+  }
+});
