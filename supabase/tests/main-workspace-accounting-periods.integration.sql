@@ -9,9 +9,14 @@ values ('44444444-4444-4444-8444-444444444444','accounting-period-regression@exa
 on conflict(id) do nothing;
 set session_replication_role = origin;
 
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+select set_config('request.jwt.claim.role','service_role',true);
+
 insert into public.profiles(id,email,full_name,role,workspace_id)
 values ('44444444-4444-4444-8444-444444444444','accounting-period-regression@example.test','Accounting Period Regression','admin','workspace-accounting-period-regression')
 on conflict(id) do update set role='admin',workspace_id='workspace-accounting-period-regression';
+
+select set_config('request.jwt.claim.role','authenticated',true);
 
 insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 values ('workspace-accounting-period-regression','IN','en-IN','INR','44444444-4444-4444-8444-444444444444')
