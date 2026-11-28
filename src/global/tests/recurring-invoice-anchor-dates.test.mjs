@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration=readFileSync(new URL("../../../supabase/migrations/20261128170000_main_workspace_recurring_schedule_anchor_dates.sql",import.meta.url),"utf8");
 const source=readFileSync(new URL("../../../supabase/migrations/20261123031536_main_workspace_recurring_invoice_schedules.sql",import.meta.url),"utf8");
+const panel=readFileSync(new URL("../../components/workspace/WorkspaceRecurringInvoices.jsx",import.meta.url),"utf8");
 
 test("Recurring schedules retain their original day and month anchors",()=>{
   assert.match(migration,/anchor_day_of_month smallint/);
@@ -50,4 +51,18 @@ test("Recurring generator pauses when the source invoice is no longer issued or 
   assert.match(migration,/v_source\.currency is distinct from v_schedule\.source_currency_code/);
   assert.match(migration,/v_source\.is_draft or lower\(v_source\.status\) in \('draft','cancelled','void'\)/);
   assert.match(migration,/schedule_paused_source_invoice_unavailable/);
+});
+
+
+test("Recurring schedule creation is fingerprint-bound and idempotent across client retries",()=>{
+  assert.match(migration,/creation_idempotency_key uuid/);
+  assert.match(migration,/creation_fingerprint text/);
+  assert.match(migration,/recurring_invoice_schedule_idempotency_idx/);
+  assert.match(migration,/p_idempotency_key uuid/);
+  assert.match(migration,/recurring:'\|\|p_idempotency_key::text/);
+  assert.match(migration,/idempotency_conflict/);
+  assert.match(migration,/duplicate',true/);
+  assert.match(panel,/creationKey/);
+  assert.match(panel,/p_idempotency_key:creationKey/);
+  assert.match(panel,/if\(ok\)setCreationKey\(crypto\.randomUUID\(\)\)/);
 });
