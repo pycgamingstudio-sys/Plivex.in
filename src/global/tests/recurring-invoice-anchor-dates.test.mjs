@@ -1,0 +1,31 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const migration=readFileSync(new URL("../../../supabase/migrations/20261128170000_main_workspace_recurring_schedule_anchor_dates.sql",import.meta.url),"utf8");
+const source=readFileSync(new URL("../../../supabase/migrations/20261123031536_main_workspace_recurring_invoice_schedules.sql",import.meta.url),"utf8");
+
+test("Recurring schedules retain their original day and month anchors",()=>{
+  assert.match(migration,/anchor_day_of_month smallint/);
+  assert.match(migration,/anchor_month smallint/);
+  assert.match(migration,/before insert on public\.recurring_invoice_schedules/);
+  assert.match(migration,/new\.anchor_day_of_month:=extract\(day from new\.next_run_on\)/);
+  assert.match(migration,/new\.anchor_month:=extract\(month from new\.next_run_on\)/);
+});
+
+test("Monthly recurrence clamps short months without permanently drifting the anchor day",()=>{
+  assert.match(migration,/date_trunc\('month',p_current\)\+make_interval\(months=>p_interval_count\)/);
+  assert.match(migration,/least\(p_anchor_day,v_last_day\)/);
+  assert.match(migration,/make_date\(v_year,v_month,least\(p_anchor_day,v_last_day\)\)/);
+});
+
+test("Yearly recurrence preserves the original month and safely handles leap years",()=>{
+  assert.match(migration,/v_year:=extract\(year from p_current\)::integer\+p_interval_count;v_month:=p_anchor_month/);
+  assert.match(migration,/main_workspace_next_recurring_date\(v_schedule\.next_run_on,v_schedule\.frequency,v_schedule\.interval_count,v_schedule\.anchor_day_of_month,v_schedule\.anchor_month\)/);
+});
+
+test("The recurring draft generator uses the shared anchored date calculation for both retry and normal advancement",()=>{
+  const generator=migration.slice(migration.indexOf("create or replace function public.main_workspace_generate_recurring_invoice_drafts"),migration.indexOf("$function$;",migration.indexOf("create or replace function public.main_workspace_generate_recurring_invoice_drafts"))+11);
+  assert.equal((generator.match(/main_workspace_next_recurring_date\(/g)||[]).length,2);
+  assert.match(source,/main_workspace_generate_recurring_invoice_drafts/);
+});
