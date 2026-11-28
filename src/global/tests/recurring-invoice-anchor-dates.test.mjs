@@ -24,6 +24,11 @@ test("Yearly recurrence preserves the original month and safely handles leap yea
   assert.match(migration,/main_workspace_next_recurring_date\(v_schedule\.next_run_on,v_schedule\.frequency,v_schedule\.interval_count,v_schedule\.anchor_day_of_month,v_schedule\.anchor_month\)/);
 });
 
+test("Recurring invoice drafts preserve India HSN/SAC and unit metadata",()=>{
+  assert.match(migration,/invoice_items\(invoice_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code\)/);
+  assert.match(migration,/select v_new_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code from public\.invoice_items/);
+});
+
 test("The recurring draft generator uses the shared anchored date calculation for both retry and normal advancement",()=>{
   const generator=migration.slice(migration.indexOf("create or replace function public.main_workspace_generate_recurring_invoice_drafts"),migration.indexOf("$function$;",migration.indexOf("create or replace function public.main_workspace_generate_recurring_invoice_drafts"))+11);
   assert.equal((generator.match(/main_workspace_next_recurring_date\(/g)||[]).length,2);
