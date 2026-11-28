@@ -8,7 +8,7 @@ const reservationMigration=readFileSync(new URL("../../../supabase/migrations/20
 
 test("Main Workspace sales documents bind each idempotency key to a canonical request fingerprint",()=>{
   for(const table of ["sales_orders","delivery_challans","credit_debit_notes"]){
-    assert.match(migration,new RegExp("alter table public\."+table+" add column request_fingerprint text"));
+    assert.match(migration,new RegExp("alter table public\\."+table+" add column request_fingerprint text"));
     assert.match(migration,new RegExp(table+"_request_fingerprint_format"));
   }
   assert.equal((migration.match(/pg_catalog\.sha256\(/g)||[]).length,3);
