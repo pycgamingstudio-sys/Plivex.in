@@ -122,3 +122,13 @@ test("E-invoice payload applies invoice discounts and reconciles GST components 
  assert.match(edge,/Inter-state invoices must use IGST/);
  assert.match(edge,/Supply type does not match the seller GSTIN state and place of supply/);
 });
+
+
+test("E-invoice discount allocation uses a final-line remainder so rounded line discounts sum exactly",()=>{
+ assert.match(edge,/let allocatedDiscount=0/);
+ assert.match(edge,/index===\(items\|\|\[\]\)\.length-1/);
+ assert.match(edge,/discountRounded-allocatedDiscount/);
+ assert.match(edge,/Math\.floor\(\(invoiceSubtotal>0\?lineSubtotal\/invoiceSubtotal\*discountRounded:0\)\*100\+1e-8\)\/100/);
+ assert.match(edge,/lineTaxableTotal/);
+ assert.match(edge,/lineTaxRoundingTolerance/);
+});
