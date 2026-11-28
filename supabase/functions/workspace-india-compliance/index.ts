@@ -169,7 +169,7 @@ Deno.serve(async(req:Request)=>{
       if(Math.abs(cgst+sgst+igst-totalTax)>0.02) errors.push("Stored CGST, SGST and IGST do not reconcile to the invoice tax total.");
       if(supplyType==="INTRA"&&(Math.abs(igst)>0.02||Math.abs(cgst-sgst)>0.02)) errors.push("Intra-state invoices must use matching CGST and SGST, not IGST.");
       if(supplyType==="INTER"&&(Math.abs(cgst)>0.02||Math.abs(sgst)>0.02)) errors.push("Inter-state invoices must use IGST, not CGST/SGST.");
-      if(gstin(sellerGstin)&&/^\\d{2}$/.test(placeOfSupply)) {
+      if(gstin(sellerGstin)&&/^\d{2}$/.test(placeOfSupply)) {
         const sellerState=sellerGstin.slice(0,2);
         if((supplyType==="INTRA"&&sellerState!==placeOfSupply)||(supplyType==="INTER"&&sellerState===placeOfSupply))
           errors.push("Supply type does not match the seller GSTIN state and place of supply.");
