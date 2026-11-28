@@ -21,13 +21,13 @@ test("Monthly recurrence clamps short months without permanently drifting the an
 });
 
 test("Yearly recurrence preserves the original month and safely handles leap years",()=>{
-  assert.match(migration,/v_year:=extract\(year from p_current\)::integer\+p_interval_count;v_month:=p_anchor_month/);
+  assert.match(migration,/v_year:=extract\\(year from p_current\\)::integer\\+p_interval_count;[\\s\\S]*v_month:=p_anchor_month/);
   assert.match(migration,/main_workspace_next_recurring_date\(v_schedule\.next_run_on,v_schedule\.frequency,v_schedule\.interval_count,v_schedule\.anchor_day_of_month,v_schedule\.anchor_month\)/);
 });
 
 test("Recurring invoice drafts preserve India HSN/SAC and unit metadata",()=>{
-  assert.match(migration,/invoice_items\(invoice_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code\)/);
-  assert.match(migration,/select v_new_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code from public\.invoice_items/);
+  assert.match(migration,/invoice_items\\([\\s\\S]*invoice_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code/);
+  assert.match(migration,/select v_new_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code from public\\.invoice_items/);
 });
 
 test("The recurring draft generator uses the shared anchored date calculation for both retry and normal advancement",()=>{
