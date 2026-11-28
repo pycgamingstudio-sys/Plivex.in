@@ -44,7 +44,8 @@ function monthlyCurrencyTrend(items, { dateField, valueField, currencyField, inc
   for (const item of Array.isArray(items) ? items : []) {
     if (include && !include(item)) continue;
     const date = String(item?.[dateField] || "");
-    if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(date) || !Number.isFinite(Date.parse(date + "T00:00:00Z"))) continue;
+    const parsedDate = new Date(date + "T00:00:00Z");
+    if (date.length !== 10 || date[4] !== "-" || date[7] !== "-" || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) continue;
     const month = date.slice(0, 7);
     const currency = String(item?.[currencyField] || "UNKNOWN").trim().toUpperCase() || "UNKNOWN";
     const amount = finite(item?.[valueField], NaN);
