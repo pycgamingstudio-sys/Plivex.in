@@ -127,8 +127,8 @@ begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
   return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
- if p_idempotency_key is null or p_frequency not in ('daily','weekly','monthly','yearly')
-  or p_interval_count not between 1 and 12 or p_next_run_on is null or p_next_run_on<current_date
+ if p_idempotency_key is null or p_frequency is null or p_interval_count is null
+  or p_frequency not in ('daily','weekly','monthly','yearly') or p_interval_count not between 1 and 12 or p_next_run_on is null or p_next_run_on<current_date
   or (p_end_on is not null and p_end_on<p_next_run_on) then
   return jsonb_build_object('ok',false,'reason','invalid_schedule');
  end if;
