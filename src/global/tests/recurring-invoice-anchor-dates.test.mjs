@@ -71,3 +71,12 @@ test("Recurring schedule creation is fingerprint-bound and idempotent across cli
 test("Recurring schedule API rejects null frequency and interval inputs",()=>{
   assert.match(migration,/p_frequency is null or p_interval_count is null/);
 });
+
+
+test("Recurring schedule status retries are idempotent and terminal schedules cannot be reactivated",()=>{
+  assert.match(migration,/v_current_status in \('completed','cancelled'\)/);
+  assert.match(migration,/schedule_terminal/);
+  assert.match(migration,/v_current_status=p_status then return jsonb_build_object\('ok',true,'duplicate',true\)/);
+  assert.match(migration,/v_current_status='active' and p_status in \('paused','cancelled'\)/);
+  assert.match(migration,/v_current_status='paused' and p_status in \('active','cancelled'\)/);
+});
