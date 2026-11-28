@@ -171,3 +171,12 @@ test("Accounting PostgreSQL integration covers journal currency, idempotency, po
  assert.match(integration,/main_workspace_post_journal_entry/);
  assert.match(integration,/main_workspace_trial_balance/);
 });
+
+
+test("Accounting PostgreSQL integration exercises general ledger and financial statement reports",()=>{
+ const integration=readFileSync(new URL("../../../supabase/tests/main-workspace-accounting-periods.integration.sql",import.meta.url),"utf8");
+ assert.match(integration,/main_workspace_general_ledger/);
+ assert.match(integration,/jsonb_array_length\(v_report->'entries'\)<>2/);
+ assert.match(integration,/main_workspace_financial_statements/);
+ assert.match(integration,/balance_sheet'->>'balanced'/);
+});
