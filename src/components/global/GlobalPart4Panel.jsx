@@ -28,6 +28,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
   const [activity, setActivity] = useState({ lead_id: "", activity_type: "note", body: "" });
   const [transfer, setTransfer] = useState({ from: "", to: "", product_id: "", quantity: "" });
   const [order, setOrder] = useState({ supplier_name: "", supplier_reference: "", expected_date: "", product_id: "", quantity: "1", unit_cost: "" });
+  const [orderKey, setOrderKey] = useState(uid());
   const [supplierGstinLookup, setSupplierGstinLookup] = useState("");
   const [supplierPortalRows, setSupplierPortalRows] = useState([]);
   const [supplierForm, setSupplierForm] = useState({ supplier_id: "", name: "", email: "", phone: "", tax_registration_number: "" });
@@ -190,12 +191,14 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
     event.preventDefault();
     const minor = Math.round(Number(order.unit_cost || 0) * (10 ** digits(account.currency_code)));
     return run(async () => {
-      await call({ action: "mutate", operation: "create_purchase_order", values: {
+      const completed = await call({ action: "mutate", operation: "create_purchase_order", values: {
         supplier_name: order.supplier_name.trim(), supplier_reference: order.supplier_reference.trim() || null,
         currency_code: account.currency_code, order_date: dateOnly(), expected_date: order.expected_date || null,
+        idempotency_key: orderKey,
         items: [{ product_id: order.product_id, quantity_ordered: Number(order.quantity), unit_cost_minor: minor }],
       }});
       setOrder({ supplier_name: "", supplier_reference: "", expected_date: "", product_id: "", quantity: "1", unit_cost: "" });
+      setOrderKey(uid());
       setSupplierGstinLookup("");
     }, "Purchase order created.");
   };
