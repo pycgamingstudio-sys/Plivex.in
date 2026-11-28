@@ -25,7 +25,7 @@ test("Monthly recurrence clamps short months without permanently drifting the an
 test("Yearly recurrence preserves the original month and safely handles leap years",()=>{
   assert.ok(migration.includes("v_year:=extract(year from p_current)::integer+p_interval_count;"));
   assert.ok(migration.includes("v_month:=p_anchor_month;"));
-  assert.match(migration,/main_workspace_next_recurring_date\(v_schedule\.next_run_on,v_schedule\.frequency,v_schedule\.interval_count,v_schedule\.anchor_day_of_month,v_schedule\.anchor_month\)/);
+  assert.match(migration,/main_workspace_next_recurring_date\(\s*v_schedule\.next_run_on,\s*v_schedule\.frequency,\s*v_schedule\.interval_count,\s*v_schedule\.anchor_day_of_month,\s*v_schedule\.anchor_month\s*\)/);
 });
 
 test("Recurring invoice drafts preserve India HSN/SAC and unit metadata",()=>{
