@@ -88,9 +88,12 @@ test("Closed accounting periods reject deletion and posted journal mutation",()=
  const close=readFileSync(new URL("../../../supabase/migrations/20261128160000_main_workspace_accounting_period_close.sql",import.meta.url),"utf8");
  assert.match(close,/journal_entries_closed_period_delete_guard/);
  assert.match(close,/journal_entries_posted_immutable/);
- assert.match(close,/journal_entry_lines_posted_immutable/);
+ assert.match(close,/journal_entry_lines_period_guard/);
+ assert.match(close,/before insert or update or delete on public\\.journal_entry_lines/);
  assert.match(close,/Posted journal entries are immutable/);
  assert.match(close,/Posted journal lines are immutable/);
+ assert.match(close,/Journal lines cannot be moved between entries/);
+ assert.match(close,/accounting_period_closed/);
 });
 
 test("Reopening requires a typed reason rather than an unlogged browser prompt",()=>{
@@ -111,4 +114,14 @@ test("Balance sheet includes cumulative unclosed earnings through the as-of date
   assert.match(migration,/total_equity_and_liabilities/);
   assert.match(migration,/v_assets_total-\(v_liabilities_total\+v_equity_total\+v_unclosed_earnings\)/);
   assert.match(panel,/Cumulative unclosed earnings included in equity reconciliation/);
+});
+
+
+test("Journal-line inserts cannot bypass posted-journal immutability or a closed accounting period",()=>{
+ const close=readFileSync(new URL("../../../supabase/migrations/20261128160000_main_workspace_accounting_period_close.sql",import.meta.url),"utf8");
+ assert.match(close,/create or replace function public\\.guard_main_workspace_journal_line_mutation\\(\\)/);
+ assert.match(close,/before insert or update or delete on public\\.journal_entry_lines/);
+ assert.match(close,/if v_status='posted' then/);
+ assert.match(close,/pg_advisory_xact_lock/);
+ assert.match(close,/where p\\.workspace_id=v_workspace and p\\.period_start=v_period_start and p\\.status='closed'/);
 });
