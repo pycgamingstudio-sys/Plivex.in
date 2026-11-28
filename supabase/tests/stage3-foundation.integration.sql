@@ -293,7 +293,7 @@ begin
     or (select escalated_at from public.workspace_automation_tasks where id=v_overdue_task) is null then
     raise exception 'Timezone-aware reminders or overdue escalation notification missing';
   end if;
-end $;
+end $stage3_automation$;
 
 create or replace function public.test_stage3_fail_webhook_outbox()
 returns trigger language plpgsql as $test$
