@@ -1,0 +1,19 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+
+const migration=readFileSync(new URL("../../../supabase/migrations/20261128180000_main_workspace_accounting_sales_fk_indexes.sql",import.meta.url),"utf8");
+
+test("Main Workspace accounting and sales foreign keys receive supporting indexes",()=>{
+ for(const index of [
+  "journal_entries_created_by_idx","journal_entries_posted_by_idx","journal_entry_lines_account_id_idx",
+  "sales_orders_client_id_idx","sales_orders_created_by_idx","sales_order_items_stock_id_idx",
+  "delivery_challans_created_by_idx","delivery_challans_order_idx",
+  "delivery_challan_items_order_item_idx","delivery_challan_items_stock_id_idx"
+ ]) assert.match(migration,new RegExp("create index if not exists "+index));
+});
+
+test("Index additions are non-destructive and safe to replay",()=>{
+ assert.match(migration,/create index if not exists/);
+ assert.doesNotMatch(migration,/drop index|drop table|delete from/i);
+});
