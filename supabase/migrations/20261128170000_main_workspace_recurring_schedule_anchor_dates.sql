@@ -1,0 +1,65 @@
+-- Preserve the intended day-of-month across short months and leap years.
+begin;
+alter table public.recurring_invoice_schedules add column if not exists anchor_day_of_month smallint;
+alter table public.recurring_invoice_schedules add column if not exists anchor_month smallint;
+update public.recurring_invoice_schedules set anchor_day_of_month=extract(day from next_run_on)::smallint where anchor_day_of_month is null;
+update public.recurring_invoice_schedules set anchor_month=extract(month from next_run_on)::smallint where anchor_month is null;
+alter table public.recurring_invoice_schedules alter column anchor_day_of_month set not null;
+alter table public.recurring_invoice_schedules alter column anchor_month set not null;
+alter table public.recurring_invoice_schedules add constraint recurring_invoice_anchor_day_check check(anchor_day_of_month between 1 and 31);
+alter table public.recurring_invoice_schedules add constraint recurring_invoice_anchor_month_check check(anchor_month between 1 and 12);
+
+create or replace function public.main_workspace_next_recurring_date(
+ p_current date,p_frequency text,p_interval_count integer,p_anchor_day integer,p_anchor_month integer
+) returns date
+language plpgsql immutable
+set search_path=pg_catalog,public
+as $function$
+declare v_target date;v_year integer;v_month integer;v_last_day integer;
+begin
+ if p_current is null or p_interval_count not between 1 and 12 or p_anchor_day not between 1 and 31
+  or p_anchor_month not between 1 and 12 then raise exception 'invalid_recurring_schedule_date'; end if;
+ if p_frequency='daily' then return p_current+p_interval_count; end if;
+ if p_frequency='weekly' then return p_current+(7*p_interval_count); end if;
+ if p_frequency='monthly' then
+  v_target:=(date_trunc('month',p_current)+make_interval(months=>p_interval_count))::date;
+  v_year:=extract(year from v_target)::integer;v_month:=extract(month from v_target)::integer;
+ elsif p_frequency='yearly' then
+  v_year:=extract(year from p_current)::integer+p_interval_count;v_month:=p_anchor_month;
+ else raise exception 'invalid_recurring_frequency'; end if;
+ v_last_day:=extract(day from (make_date(v_year,v_month,1)+interval '1 month - 1 day'))::integer;
+ return make_date(v_year,v_month,least(p_anchor_day,v_last_day));
+end;
+$function$;
+
+create or replace function public.main_workspace_generate_recurring_invoice_drafts()
+returns integer language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_schedule public.recurring_invoice_schedules%rowtype; v_source public.invoices%rowtype; v_new_id uuid; v_number text; v_due date; v_next date; v_snapshot jsonb; v_count integer:=0;
+begin
+ for v_schedule in select * from public.recurring_invoice_schedules where status='active' and next_run_on<=current_date order by next_run_on for update skip locked loop
+  if v_schedule.end_on is not null and v_schedule.next_run_on>v_schedule.end_on then update public.recurring_invoice_schedules set status='completed',updated_at=now() where id=v_schedule.id; continue; end if;
+  if exists(select 1 from public.recurring_invoice_generations where schedule_id=v_schedule.id and occurrence_date=v_schedule.next_run_on) then
+   v_next:=public.main_workspace_next_recurring_date(v_schedule.next_run_on,v_schedule.frequency,v_schedule.interval_count,v_schedule.anchor_day_of_month,v_schedule.anchor_month);
+   update public.recurring_invoice_schedules set next_run_on=v_next,status=case when end_on is not null and v_next>end_on then 'completed' else 'active' end,updated_at=now() where id=v_schedule.id; continue;
+  end if;
+  select * into v_source from public.invoices where workspace_id=v_schedule.workspace_id and id=v_schedule.source_invoice_id;
+  if not found then update public.recurring_invoice_schedules set status='paused',updated_at=now() where id=v_schedule.id; continue; end if;
+  v_due:=case when v_source.due_date is null then null else v_schedule.next_run_on+greatest(0,v_source.due_date-v_source.issue_date) end;
+  v_new_id:=gen_random_uuid(); v_number:=public.next_invoice_number(v_schedule.workspace_id);
+  v_snapshot:=coalesce(v_source.invoice_snapshot,'{}'::jsonb)||jsonb_build_object('issueDate',v_schedule.next_run_on,'dueDate',v_due,'recurringSourceInvoiceId',v_source.id,'draftGeneratedAt',now());
+  insert into public.invoices(id,workspace_id,created_by,number,client_name,client_email,business_name,issue_date,due_date,currency,tax_mode,tax_rate,discount_type,discount,notes,terms,status,is_draft,subtotal,tax_value,cgst,sgst,igst,total,stock_applied,client_id,invoice_snapshot)
+  values(v_new_id,v_schedule.workspace_id,v_schedule.created_by,v_number,v_source.client_name,v_source.client_email,v_source.business_name,v_schedule.next_run_on,v_due,v_source.currency,v_source.tax_mode,v_source.tax_rate,v_source.discount_type,v_source.discount,v_source.notes,v_source.terms,'Draft',true,v_source.subtotal,v_source.tax_value,v_source.cgst,v_source.sgst,v_source.igst,v_source.total,false,v_source.client_id,v_snapshot);
+  insert into public.invoice_items(invoice_id,description,quantity,rate,gst_rate) select v_new_id,description,quantity,rate,gst_rate from public.invoice_items where invoice_id=v_source.id;
+  insert into public.recurring_invoice_generations(workspace_id,schedule_id,occurrence_date,generated_invoice_id) values(v_schedule.workspace_id,v_schedule.id,v_schedule.next_run_on,v_new_id);
+  v_next:=public.main_workspace_next_recurring_date(v_schedule.next_run_on,v_schedule.frequency,v_schedule.interval_count,v_schedule.anchor_day_of_month,v_schedule.anchor_month);
+  update public.recurring_invoice_schedules set next_run_on=v_next,last_generated_at=now(),status=case when end_on is not null and v_next>end_on then 'completed' else 'active' end,updated_at=now() where id=v_schedule.id;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+  values(v_schedule.workspace_id,null,'recurring_invoice.draft_generated','invoice',v_new_id::text,jsonb_build_object('schedule_id',v_schedule.id,'source_invoice_id',v_source.id,'occurrence_date',v_schedule.next_run_on,'invoice_number',v_number));
+  v_count:=v_count+1;
+ end loop;
+ return v_count;
+end; $function$;
+revoke all on function public.main_workspace_next_recurring_date(date,text,integer,integer,integer) from public,anon,authenticated;
+revoke all on function public.main_workspace_generate_recurring_invoice_drafts() from public,anon,authenticated;
+grant execute on function public.main_workspace_generate_recurring_invoice_drafts() to service_role;
+commit;
