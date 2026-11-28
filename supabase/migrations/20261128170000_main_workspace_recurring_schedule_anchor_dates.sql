@@ -182,6 +182,42 @@ $function$;
 revoke all on function public.main_workspace_create_recurring_invoice_schedule(text,uuid,text,integer,date,date,uuid) from public,anon;
 grant execute on function public.main_workspace_create_recurring_invoice_schedule(text,uuid,text,integer,date,date,uuid) to authenticated;
 
+-- Terminal recurring schedules cannot be revived; retries of the same transition are harmless.
+create or replace function public.main_workspace_recurring_schedule_set_status(
+ p_workspace_id text,p_schedule_id uuid,p_status text
+) returns jsonb
+language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid();v_current_status text;v_id uuid;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ if p_status not in ('active','paused','cancelled') then
+  return jsonb_build_object('ok',false,'reason','invalid_status');
+ end if;
+ select status into v_current_status from public.recurring_invoice_schedules
+  where workspace_id=p_workspace_id and id=p_schedule_id for update;
+ if not found then return jsonb_build_object('ok',false,'reason','schedule_not_found'); end if;
+ if v_current_status=p_status then return jsonb_build_object('ok',true,'duplicate',true); end if;
+ if v_current_status in ('completed','cancelled') then
+  return jsonb_build_object('ok',false,'reason','schedule_terminal');
+ end if;
+ if not ((v_current_status='active' and p_status in ('paused','cancelled'))
+      or (v_current_status='paused' and p_status in ('active','cancelled'))) then
+  return jsonb_build_object('ok',false,'reason','invalid_status_transition');
+ end if;
+ update public.recurring_invoice_schedules set status=p_status,updated_at=now()
+  where workspace_id=p_workspace_id and id=p_schedule_id returning id into v_id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,v_user,'recurring_invoice.schedule_'||p_status,'recurring_invoice_schedule',v_id::text,
+  jsonb_build_object('previous_status',v_current_status,'status',p_status));
+ return jsonb_build_object('ok',true);
+end;
+$function$;
+revoke all on function public.main_workspace_recurring_schedule_set_status(text,uuid,text) from public,anon;
+grant execute on function public.main_workspace_recurring_schedule_set_status(text,uuid,text) to authenticated;
+
 revoke all on function public.main_workspace_next_recurring_date(date,text,integer,integer,integer) from public,anon,authenticated;
 revoke all on function public.main_workspace_generate_recurring_invoice_drafts() from public,anon,authenticated;
 grant execute on function public.main_workspace_generate_recurring_invoice_drafts() to service_role;
