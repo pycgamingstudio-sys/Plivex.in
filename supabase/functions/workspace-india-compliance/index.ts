@@ -190,11 +190,11 @@ Deno.serve(async(req:Request)=>{
           tax_amount:Number((taxableValue*lineRate/100).toFixed(2))};
       });
       const lineTaxTotal=payloadItems.reduce((sum:number,item:any)=>sum+Number(item.tax_amount||0),0);
-      const lineTaxRoundingTolerance=Math.max(0.02,payloadItems.length*0.005+0.01);
+      const lineRoundingTolerance=Math.max(0.02,payloadItems.length*0.005+0.01);
       const lineTaxableTotal=payloadItems.reduce((sum:number,item:any)=>sum+Number(item.taxable_value||0),0);
-      if(Math.abs(lineTaxTotal-Number(totalTax.toFixed(2)))>lineTaxRoundingTolerance)
+      if(Math.abs(lineTaxTotal-Number(totalTax.toFixed(2)))>lineRoundingTolerance)
         errors.push("Invoice line tax does not reconcile to the stored tax total; review discount and GST rates.");
-      if(Math.abs(lineTaxableTotal-Number(taxableTotal.toFixed(2)))>0.02)
+      if(Math.abs(lineTaxableTotal-Number(taxableTotal.toFixed(2)))>lineRoundingTolerance)
         errors.push("Allocated line discounts do not reconcile to the invoice taxable value.");
       if(Math.abs(taxableTotal+totalTax-invoiceTotal)>0.05)
         errors.push("Taxable value plus tax does not reconcile to the invoice total.");
