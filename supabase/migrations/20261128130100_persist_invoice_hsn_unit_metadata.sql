@@ -32,7 +32,7 @@ begin
   if jsonb_typeof(coalesce(_items,'null')) <> 'array' or jsonb_array_length(_items) > 500 then
     raise exception 'invalid items' using errcode = '22023';
   end if;
-  if _status not in ('Pending','Paid') then raise exception 'invalid status' using errcode = '22023'; end if;
+  if _status not in ('Draft','Pending','Paid') or (_status = 'Draft' and not _draft) then raise exception 'invalid status' using errcode = '22023'; end if;
   if _dtype not in ('percent','flat') or _mode not in ('split','igst') or _rate < 0 or _rate > 100 or _disc < 0 or (_dtype = 'percent' and _disc > 100) then
     raise exception 'invalid invoice totals' using errcode = '22023';
   end if;
