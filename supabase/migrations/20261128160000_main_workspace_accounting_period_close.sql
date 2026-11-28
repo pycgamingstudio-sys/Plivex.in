@@ -116,7 +116,7 @@ set search_path=pg_catalog,public
 as $function$
 declare
  v_user uuid:=auth.uid();v_start date;v_end date;
- v_drafts integer:=0;v_count integer:=0;v_debits numeric:=0;v_credits numeric:=0;
+ v_drafts integer:=0;v_unbalanced integer:=0;v_count integer:=0;v_debits numeric:=0;v_credits numeric:=0;
  v_existing public.workspace_accounting_periods%rowtype;v_id uuid;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role]) then
@@ -147,6 +147,21 @@ begin
  from public.journal_entries j left join public.journal_entry_lines l
   on l.workspace_id=j.workspace_id and l.entry_id=j.id
  where j.workspace_id=p_workspace_id and j.entry_date between v_start and v_end and j.status='posted';
+
+ -- A balanced period total can hide two individually unbalanced journals that
+ -- offset one another. Validate each posted journal before recording the close.
+ select count(*) into v_unbalanced from (
+  select j.id
+  from public.journal_entries j
+  left join public.journal_entry_lines l
+   on l.workspace_id=j.workspace_id and l.entry_id=j.id
+  where j.workspace_id=p_workspace_id and j.entry_date between v_start and v_end and j.status='posted'
+  group by j.id
+  having abs(coalesce(sum(l.debit),0)-coalesce(sum(l.credit),0))>=0.0001
+ ) invalid_journals;
+ if v_unbalanced>0 then
+  return jsonb_build_object('ok',false,'reason','posted_journal_unbalanced','unbalanced_count',v_unbalanced);
+ end if;
  if abs(v_debits-v_credits)>=0.0001 then
   return jsonb_build_object('ok',false,'reason','period_journal_totals_unbalanced');
  end if;
