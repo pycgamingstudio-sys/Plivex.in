@@ -35,6 +35,12 @@ test("Draft delivery challans reserve quantities without prematurely marking the
   assert.match(migration,/then 'fulfilled'[\s\S]*then 'partially_fulfilled'[\s\S]*else 'confirmed' end/);
 });
 
+test("Dispatched or received fulfilment cannot be erased by cancellation",()=>{
+  assert.match(migration,/shipped_order_cannot_be_cancelled/);
+  assert.match(migration,/dc\.status in \('dispatched','received'\)/);
+  assert.match(migration,/p_status='cancelled' and status='draft'/);
+});
+
 test("Sales document UI retains each idempotency key until a successful save",()=>{
   assert.match(panel,/orderKey/);
   assert.match(panel,/noteKey/);
