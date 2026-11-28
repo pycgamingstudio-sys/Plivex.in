@@ -73,7 +73,7 @@ test("Monthly close blocks journal creation and posting under the same advisory 
 
 test("Accounting periods cannot be closed before the calendar month has occurred",()=>{
  const close=readFileSync(new URL("../../../supabase/migrations/20261128160000_main_workspace_accounting_period_close.sql",import.meta.url),"utf8");
- assert.match(close,/future_period_cannot_be_closed/);
+ assert.match(close,/period_not_completed/);
  assert.match(close,/v_start>date_trunc\('month',current_date\)::date/);
 });
 
@@ -132,4 +132,11 @@ test("Monthly close rejects individually unbalanced posted journals even when pe
  assert.match(close,/posted_journal_unbalanced/);
  assert.match(close,/group by j\.id[\s\S]*having abs\(coalesce\(sum\(l\.debit\),0\)-coalesce\(sum\(l\.credit\),0\)\)>=0\.0001/);
  assert.match(close,/v_unbalanced>0/);
+});
+
+
+test("Current and future accounting months cannot be closed before the calendar month ends",()=>{
+ const close=readFileSync(new URL("../../../supabase/migrations/20261128160000_main_workspace_accounting_period_close.sql",import.meta.url),"utf8");
+ assert.match(close,/v_end>=current_date/);
+ assert.match(close,/period_not_completed/);
 });
