@@ -84,3 +84,14 @@ test("Sales-order cancellation releases draft challan reservations and serialize
  assert.match(migration,/sales_order_not_dispatchable/);
  assert.match(migration,/shipped_order_cannot_be_cancelled/);
 });
+
+
+test("Sales order, delivery challan and credit-note transitions enforce separate roles",()=>{
+ assert.match(migration,/sales_order_manager_required/);
+ assert.match(migration,/challan_permission_required/);
+ assert.match(migration,/credit_note_permission_required/);
+ assert.match(panel,/canHandleChallans=\["admin","manager","storekeeper"\]/);
+ assert.match(panel,/canCreateOrders&&<button[^>]*>Confirm/);
+ assert.match(panel,/canHandleChallans&&<button[^>]*>Dispatch/);
+ assert.match(panel,/canCreateNotes&&<button[^>]*>Issue note/);
+});
