@@ -97,6 +97,15 @@ returns jsonb language plpgsql security definer set search_path=pg_catalog,publi
 declare v_user uuid:=auth.uid();v_found uuid;v_amount numeric;v_invoice uuid;v_credited numeric;v_sales_order uuid;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role,'storekeeper'::app_role]) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ if p_document_type='sales_order' and not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','sales_order_manager_required');
+ end if;
+ if p_document_type='delivery_challan' and not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','challan_permission_required');
+ end if;
+ if p_document_type='credit_debit_note' and not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','credit_note_permission_required');
+ end if;
  -- Lock the order before inspecting fulfilment or changing its state. Challan
  -- transitions take the same order-first lock to serialize dispatch vs cancel.
  if p_document_type='sales_order' and p_status in ('confirmed','cancelled','fulfilled') then
