@@ -19,7 +19,7 @@ export function validateDocumentBytes(mimeType: string, bytes: Uint8Array): bool
 }
 
 export function isValidRetentionDate(value: string): boolean {
-  if (!/^\\d{4}-\\d{2}-\\d{2}$/.test(value) || Number(value.slice(0, 4)) < 1) return false;
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || Number(value.slice(0, 4)) < 1) return false;
   const parsed = new Date(`${value}T00:00:00.000Z`);
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
