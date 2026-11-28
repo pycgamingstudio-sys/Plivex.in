@@ -75,3 +75,12 @@ test("Sales document creation controls match the server-side role matrix",()=>{
  assert.match(panel,/canCreateOrders&&<form onSubmit=\{createOrder\}/);
  assert.match(panel,/canCreateNotes&&<form onSubmit=\{createNote\}/);
 });
+
+
+test("Sales-order cancellation releases draft challan reservations and serializes against dispatch",()=>{
+ assert.match(migration,/Lock the order before inspecting fulfilment or changing its state/);
+ assert.match(migration,/with cancelled_challans as \([\s\S]*status='cancelled'[\s\S]*sales_order_cancelled/);
+ assert.match(migration,/select sales_order_id into v_sales_order[\s\S]*for update/);
+ assert.match(migration,/sales_order_not_dispatchable/);
+ assert.match(migration,/shipped_order_cannot_be_cancelled/);
+});
