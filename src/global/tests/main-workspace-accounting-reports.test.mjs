@@ -180,3 +180,10 @@ test("Accounting PostgreSQL integration exercises general ledger and financial s
  assert.match(integration,/main_workspace_financial_statements/);
  assert.match(integration,/balance_sheet'->>'balanced'/);
 });
+
+
+test("Journal line loop treats each JSONB array element as a JSONB value, not a record",()=>{
+  assert.match(migration,/for v_line in select value from jsonb_array_elements\(p_lines\) loop/);
+  assert.match(migration,/v_account:=\(v_line->>'account_id'\)::uuid/);
+  assert.doesNotMatch(migration,/v_line\.value->>/);
+});
