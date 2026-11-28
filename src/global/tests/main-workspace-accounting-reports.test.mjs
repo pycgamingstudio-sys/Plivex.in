@@ -71,6 +71,12 @@ test("Monthly close blocks journal creation and posting under the same advisory 
   assert.match(close,/accounting\.period\.reopened/);
 });
 
+test("Accounting periods cannot be closed before the calendar month has occurred",()=>{
+ const close=readFileSync(new URL("../../../supabase/migrations/20261128160000_main_workspace_accounting_period_close.sql",import.meta.url),"utf8");
+ assert.match(close,/future_period_cannot_be_closed/);
+ assert.match(close,/v_start>date_trunc\('month',current_date\)::date/);
+});
+
 test("Monthly close UI exposes administrator-only close and reopen actions",()=>{
   assert.match(bank,/Monthly accounting close/);
   assert.match(bank,/user\?\.role==="admin"&&/);
