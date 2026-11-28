@@ -140,3 +140,15 @@ test("Current and future accounting months cannot be closed before the calendar 
  assert.match(close,/v_end>=current_date/);
  assert.match(close,/period_not_completed/);
 });
+
+
+test("Accounting period PostgreSQL integration scenarios run in the disposable Global replay workflow",()=>{
+ const workflow=readFileSync(new URL("../../../.github/workflows/global-foundation.yml",import.meta.url),"utf8");
+ const integration=readFileSync(new URL("../../../supabase/tests/main-workspace-accounting-periods.integration.sql",import.meta.url),"utf8");
+ assert.match(workflow,/Run Main Workspace accounting period integration tests/);
+ assert.match(workflow,/supabase\/tests\/main-workspace-accounting-periods\.integration\.sql/);
+ assert.match(integration,/posted_journal_unbalanced/);
+ assert.match(integration,/period_not_completed/);
+ assert.match(integration,/Closed period accepted a new line on an existing draft/);
+ assert.match(integration,/Posted journal accepted an appended line/);
+});
