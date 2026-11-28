@@ -1,0 +1,133 @@
+\set ON_ERROR_STOP on
+-- Disposable PostgreSQL integration test. Run only after the complete candidate
+-- migration replay. All rows are rolled back at the end.
+begin;
+
+set session_replication_role = replica;
+insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
+values ('44444444-4444-4444-8444-444444444444','accounting-period-regression@example.test','{}'::jsonb,'{}'::jsonb)
+on conflict(id) do nothing;
+set session_replication_role = origin;
+
+insert into public.profiles(id,email,full_name,role,workspace_id)
+values ('44444444-4444-4444-8444-444444444444','accounting-period-regression@example.test','Accounting Period Regression','admin','workspace-accounting-period-regression')
+on conflict(id) do update set role='admin',workspace_id='workspace-accounting-period-regression';
+
+insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+values ('workspace-accounting-period-regression','IN','en-IN','INR','44444444-4444-4444-8444-444444444444')
+on conflict(workspace_id) do nothing;
+
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+select set_config('request.jwt.claim.role','authenticated',true);
+
+insert into public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active)
+values
+ ('44444444-4444-4444-8444-000000000001','workspace-accounting-period-regression',gen_random_uuid(),'1000','Regression Cash','asset','debit',true),
+ ('44444444-4444-4444-8444-000000000002','workspace-accounting-period-regression',gen_random_uuid(),'4000','Regression Revenue','revenue','credit',true);
+
+do $$
+declare
+  v_user uuid := '44444444-4444-4444-8444-444444444444';
+  v_workspace text := 'workspace-accounting-period-regression';
+  v_cash uuid := '44444444-4444-4444-8444-000000000001';
+  v_revenue uuid := '44444444-4444-4444-8444-000000000002';
+  v_last_start date := date_trunc('month',current_date - interval '1 month')::date;
+  v_last_end date := (date_trunc('month',current_date) - interval '1 day')::date;
+  v_prior_start date := date_trunc('month',current_date - interval '2 months')::date;
+  v_prior_end date := (date_trunc('month',current_date - interval '1 month') - interval '1 day')::date;
+  v_test_start date := date_trunc('month',current_date - interval '3 months')::date;
+  v_test_end date := (date_trunc('month',current_date - interval '2 months') - interval '1 day')::date;
+  v_unbalanced_one uuid;
+  v_unbalanced_two uuid;
+  v_balanced uuid;
+  v_draft uuid;
+  v_result jsonb;
+  v_blocked boolean;
+begin
+  -- Two individually unbalanced posted journals offset each other at period
+  -- level. Closing must reject them rather than trusting aggregate totals.
+  insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
+  values(v_workspace,'REG-UNBALANCED-1',v_last_start+5,'Regression unbalanced journal 1','INR','draft',gen_random_uuid(),v_user)
+  returning id into v_unbalanced_one;
+  insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
+  values(v_workspace,v_unbalanced_one,v_cash,100,0),(v_workspace,v_unbalanced_one,v_revenue,0,90);
+  update public.journal_entries set status='posted',posted_by=v_user,posted_at=now() where id=v_unbalanced_one;
+
+  insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
+  values(v_workspace,'REG-UNBALANCED-2',v_last_start+6,'Regression unbalanced journal 2','INR','draft',gen_random_uuid(),v_user)
+  returning id into v_unbalanced_two;
+  insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
+  values(v_workspace,v_unbalanced_two,v_cash,90,0),(v_workspace,v_unbalanced_two,v_revenue,0,100);
+  update public.journal_entries set status='posted',posted_by=v_user,posted_at=now() where id=v_unbalanced_two;
+
+  v_result:=public.main_workspace_close_accounting_period(v_workspace,v_last_start,v_last_end,'Regression close');
+  if v_result->>'reason' is distinct from 'posted_journal_unbalanced' then
+    raise exception 'Expected individually unbalanced journals to block close, got %',v_result;
+  end if;
+
+  v_result:=public.main_workspace_close_accounting_period(
+    v_workspace,date_trunc('month',current_date)::date,
+    (date_trunc('month',current_date)+interval '1 month - 1 day')::date,'Current month regression'
+  );
+  if v_result->>'reason' is distinct from 'period_not_completed' then
+    raise exception 'Expected current month close to be rejected, got %',v_result;
+  end if;
+
+  -- A fully balanced completed month closes successfully.
+  insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
+  values(v_workspace,'REG-BALANCED-1',v_prior_start+5,'Regression balanced journal','INR','draft',gen_random_uuid(),v_user)
+  returning id into v_balanced;
+  insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
+  values(v_workspace,v_balanced,v_cash,125,0),(v_workspace,v_balanced,v_revenue,0,125);
+  update public.journal_entries set status='posted',posted_by=v_user,posted_at=now() where id=v_balanced;
+
+  v_result:=public.main_workspace_close_accounting_period(v_workspace,v_prior_start,v_prior_end,'Balanced month regression');
+  if coalesce((v_result->>'ok')::boolean,false) is not true or v_result->>'status' is distinct from 'closed' then
+    raise exception 'Expected balanced completed month to close, got %',v_result;
+  end if;
+
+  -- Create a draft before manually seeding a closed period so the line trigger
+  -- can be tested independently of the journal-header insert trigger.
+  insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
+  values(v_workspace,'REG-CLOSED-DRAFT',v_test_start+5,'Regression closed-period draft','INR','draft',gen_random_uuid(),v_user)
+  returning id into v_draft;
+  insert into public.workspace_accounting_periods(
+    workspace_id,period_start,period_end,status,posted_entry_count,debit_total,credit_total,closed_by,closed_at
+  ) values(v_workspace,v_test_start,v_test_end,'closed',0,0,0,v_user,now());
+
+  v_blocked:=false;
+  begin
+    insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
+    values(v_workspace,'REG-CLOSED-HEADER',v_test_start+7,'Must be blocked','INR','draft',gen_random_uuid(),v_user);
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Closed period accepted a new journal header'; end if;
+
+  v_blocked:=false;
+  begin
+    insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
+    values(v_workspace,v_draft,v_cash,10,0);
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Closed period accepted a new line on an existing draft'; end if;
+
+  v_blocked:=false;
+  begin
+    insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
+    values(v_workspace,v_balanced,v_cash,1,0);
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Posted journal accepted an appended line'; end if;
+
+  v_blocked:=false;
+  begin
+    update public.journal_entries set description='Mutated posted journal' where id=v_balanced;
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Posted journal header was mutable'; end if;
+end;
+$$;
+
+select 'PASS accounting period close, per-journal balancing, current-month guard, closed-period header/line guards and posted-journal immutability';
+
+rollback;
