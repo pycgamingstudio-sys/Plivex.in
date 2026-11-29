@@ -222,7 +222,7 @@ begin
   v_blocked:=false;
   begin
     update public.journal_entry_lines set memo='closed-period mutation'
-    where workspace_id=v_workspace and entry_id=v_draft limit 1;
+    where workspace_id=v_workspace and entry_id=v_draft;
   exception when sqlstate '55000' then v_blocked:=true;
   end;
   if not v_blocked then raise exception 'Closed period allowed updating an existing draft journal line'; end if;
