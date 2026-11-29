@@ -217,7 +217,23 @@ begin
   if (select count(*) from public.workspace_audit_events where workspace_id=v_workspace and action='api.lead_created') <> 1 then
     raise exception 'Idempotent API write did not produce exactly one audit event';
   end if;
-end $$;
+
+  -- The lead trigger must emit one deterministic business event for the
+  -- first committed row, while keeping customer contact data out of payloads.
+  if (select count(*) from public.workspace_event_outbox
+      where workspace_id=v_workspace and event_type='lead.created'
+        and entity_type='lead' and entity_id=v_lead_id) <> 1 then
+    raise exception 'Lead creation did not emit exactly one workspace outbox event';
+  end if;
+  if exists (
+    select 1 from public.workspace_event_outbox
+    where workspace_id=v_workspace and event_type='lead.created'
+      and entity_id=v_lead_id
+      and (payload ? 'email' or payload ? 'phone' or payload ? 'name')
+  ) then
+    raise exception 'Business event payload contains customer PII';
+  end if;
+end $;
 
 
 do $stage3_automation$
@@ -261,6 +277,11 @@ begin
   where rule_id=v_rule and source_event_id=v_event;
   if v_overdue_task is null or (select status from public.workspace_automation_runs where rule_id=v_rule and event_id=v_event) <> 'completed' then
     raise exception 'Scheduled automation event did not create its task and run record';
+  end if;
+  perform public.process_main_workspace_automation_events(20);
+  if (select count(*) from public.workspace_automation_tasks where rule_id=v_rule and source_event_id=v_event) <> 1
+    or (select count(*) from public.workspace_automation_runs where rule_id=v_rule and event_id=v_event) <> 1 then
+    raise exception 'Reprocessing a completed automation event created duplicate tasks or run history';
   end if;
 
   update public.workspace_automation_tasks set due_at=now()-interval '2 hours' where id=v_overdue_task;
@@ -383,6 +404,6 @@ end $$;
 drop trigger if exists test_stage3_fail_webhook_outbox on public.workspace_event_outbox;
 drop function if exists public.test_stage3_fail_webhook_outbox();
 
-select 'PASS: Stage 3 tables, RLS, least-privilege grants, event triggers, webhook replay/retry, API idempotency and indexes';
+select 'PASS: Stage 3 tables, RLS, least-privilege grants, PII-minimal event capture, automation idempotency, webhook replay/retry, API idempotency and indexes';
 
 rollback;
