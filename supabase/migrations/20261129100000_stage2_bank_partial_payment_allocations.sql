@@ -88,6 +88,7 @@ declare
   v_tx public.bank_statement_transactions%rowtype;
   v_import public.bank_statement_imports%rowtype;
   v_invoice global.invoices%rowtype;
+  v_existing public.bank_transaction_payment_allocations%rowtype;
   v_payment_result jsonb;
   v_payment_id uuid;
   v_allocated bigint;
@@ -103,6 +104,15 @@ begin
   end if;
 
   perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||p_idempotency_key::text,0));
+  select * into v_existing from public.bank_transaction_payment_allocations
+    where workspace_id=p_workspace_id and idempotency_key=p_idempotency_key;
+  if found then
+    if v_existing.transaction_id<>p_transaction_id or v_existing.invoice_id<>p_invoice_id
+      or v_existing.amount_minor<>p_amount_minor then
+      return jsonb_build_object('ok',false,'reason','idempotency_conflict');
+    end if;
+    return jsonb_build_object('ok',true,'duplicate',true,'allocation',to_jsonb(v_existing));
+  end if;
   select * into v_tx from public.bank_statement_transactions
     where workspace_id=p_workspace_id and id=p_transaction_id for update;
   if not found then return jsonb_build_object('ok',false,'reason','transaction_not_found'); end if;
