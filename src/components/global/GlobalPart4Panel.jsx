@@ -252,7 +252,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       setPurchaseReturn({ receipt_id: "", receipt_item_id: "", quantity: "", supplier_name: "", reason: "" });
       setPurchaseReturnKey(uid());
       await refresh();
-    }, "Supplier return recorded. Warehouse stock and movement history updated.");
+    }, "Supplier return recorded. A supplier credit note was issued and warehouse stock updated.");
   };
 
   const saveSalesOrder=(event)=>{
