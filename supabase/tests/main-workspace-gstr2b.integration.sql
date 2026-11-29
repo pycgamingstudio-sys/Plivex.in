@@ -13,6 +13,7 @@ declare
   v_valid jsonb;
   v_invalid_gstin jsonb;
   v_invalid_date jsonb;
+  v_invalid_shape jsonb;
   v_duplicate jsonb;
   v_conflict jsonb;
   v_rows jsonb;
@@ -45,6 +46,15 @@ begin
   );
   select itc_eligible into v_eligible from public.workspace_gstr2b_lines where id=v_line_id;
   if v_eligible is distinct from false then raise exception 'ITC must remain false when review omits explicit eligibility'; end if;
+
+  v_invalid_shape:=public.main_workspace_import_gstr2b(
+    'workspace-india-regression','2026-04-01','2026-04-30','invalid-shape.json',
+    '{"not":"an array"}'::jsonb,
+    '99999999-9999-4999-8999-000000000004'
+  );
+  if v_invalid_shape->>'reason' is distinct from 'invalid_gstr2b_import' then
+    raise exception 'Non-array GSTR-2B payload must be rejected without SQL error: %',v_invalid_shape;
+  end if;
 
   v_invalid_gstin:=public.main_workspace_import_gstr2b(
     'workspace-india-regression','2026-04-01','2026-04-30','invalid-gstin.csv',
