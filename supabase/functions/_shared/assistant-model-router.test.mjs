@@ -365,3 +365,19 @@ test("simple conversational requests prefer Flash Lite and remove the complex ac
   assert.equal(calls[0].body.generationConfig.responseSchema, undefined);
   assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
 });
+
+
+test("a healthy fallback model does not reset a failing primary model circuit", () => {
+  recordProviderFailure("gemini", 503, 1000, null, "gemini-3.8-flash");
+  recordProviderFailure("gemini", 503, 1001, null, "gemini-3.8-flash");
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.8-flash", 1002), false);
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.5-flash-lite", 1002), true);
+  recordProviderSuccess("gemini", "gemini-3.5-flash-lite");
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.8-flash", 1003), false);
+});
+
+test("provider-wide quota circuit blocks sibling OpenRouter models", () => {
+  recordProviderFailure("openrouter", 429, 1000, null, "google/gemma-4-31b-it:free");
+  recordProviderFailure("openrouter", 429, 1001, null, "google/gemma-4-31b-it:free");
+  assert.equal(acquireProviderPermit("openrouter", "google/gemma-4-26b-a4b-it:free", 1002), false);
+});
