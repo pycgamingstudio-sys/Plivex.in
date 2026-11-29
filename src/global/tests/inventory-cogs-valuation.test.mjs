@@ -34,3 +34,9 @@ test("existing invoice issue path consumes dated batches and writes allocation r
   assert.match(stockIssue, /insert into global\.invoice_stock_allocations[\s\S]*v_batch\.id,v_take/i);
   assert.match(stockIssue, /update global\.inventory_batches set quantity=quantity-v_take/i);
 });
+
+test("disposable migration replay asserts valuation view security and trigger privileges", () => {
+  assert.match(replay, /invoice_stock_valuation/);
+  assert.match(replay, /security_invoker=true/);
+  assert.match(replay, /capture_invoice_stock_allocation_cost/);
+});
