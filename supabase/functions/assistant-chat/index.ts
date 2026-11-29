@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { createAssistantRequestMetric } from "../_shared/assistant-observability.mjs";
+import { persistNovaRequestMetric } from "../_shared/assistant-metric-persistence.mjs";
 import { validateInvoiceAction } from "../_shared/assistant-invoice-validation.mjs";
 import { validateInvoiceReminderAction, validateInvoiceReminderAgainstContext } from "../_shared/assistant-invoice-reminder-validation.mjs";
 import { validateGlobalInvoiceDraftAction, validateGlobalInvoiceDraftAgainstContext } from "../_shared/assistant-global-invoice-validation.mjs";
@@ -35,6 +36,19 @@ import { validateGoodsReceiptAgainstContext } from "../_shared/assistant-goods-r
 import { validateLeadFollowUpAction } from "../_shared/assistant-lead-follow-up-validation.mjs";
 import { validateStaffInviteAction } from "../_shared/assistant-staff-invite-validation.mjs";
 import { validateSupplierInviteAction } from "../_shared/assistant-supplier-invite-validation.mjs";
+
+function persistNovaMetricInBackground(metric: Record<string, unknown>) {
+  const url = Deno.env.get("SUPABASE_URL");
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!url || !serviceRoleKey) return;
+  const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  const task = Promise.resolve(persistNovaRequestMetric(admin, metric)).then(({ error }: any) => {
+    if (error) console.warn("Nova metric persistence failed");
+  }).catch(() => console.warn("Nova metric persistence failed"));
+  const edgeRuntime = (globalThis as any).EdgeRuntime;
+  if (typeof edgeRuntime?.waitUntil === "function") edgeRuntime.waitUntil(task);
+  else void task;
+}
 
 const ALLOWED_ORIGINS = new Set([
   "https://plivex.in",
@@ -1569,7 +1583,7 @@ Deno.serve(async (req: Request) => {
               requestId, startedAt, finishedAt, status, ttftMs: metricContext.ttftMs,
               requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
             });
-            if (req.method === "POST") console.info(JSON.stringify(metric));
+            if (req.method === "POST") { console.info(JSON.stringify(metric)); persistNovaMetricInBackground(metric); }
             try { controller.close(); } catch { /* already closed */ }
           }
         })();
@@ -1583,7 +1597,7 @@ Deno.serve(async (req: Request) => {
     requestId, startedAt, finishedAt, status: response.status, ttftMs: metricContext.ttftMs,
     requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
   });
-  if (req.method === "POST") console.info(JSON.stringify(metric));
+  if (req.method === "POST") { console.info(JSON.stringify(metric)); persistNovaMetricInBackground(metric); }
   const headers = new Headers(response.headers);
   headers.set("X-Request-ID", requestId);
   headers.set("Server-Timing", "app;dur=" + metric.duration_ms);
