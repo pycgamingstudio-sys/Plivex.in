@@ -18,6 +18,7 @@ declare
   v_import public.workspace_gstr2b_imports%rowtype;
   v_row jsonb;
   v_count integer:=0;
+  v_inserted integer;
   v_gstin text;
   v_invoice text;
   v_date_text text;
@@ -26,6 +27,7 @@ declare
   v_cgst numeric;
   v_sgst numeric;
   v_igst numeric;
+  v_fingerprint text;
 begin
   if v_user is null or not public.has_ws_role(
     p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]
@@ -38,14 +40,45 @@ begin
     return jsonb_build_object('ok',false,'reason','invalid_gstr2b_import');
   end if;
 
+  -- Bind each idempotency key to the normalized period and full row payload.
+  begin
+    select md5(jsonb_build_object(
+      'period_start',p_period_start,'period_end',p_period_end,
+      'rows',coalesce(jsonb_agg(jsonb_build_object(
+        'supplier_gstin',upper(btrim(x.value->>'supplier_gstin')),
+        'invoice_number',btrim(x.value->>'invoice_number'),
+        'invoice_date',(x.value->>'invoice_date')::date,
+        'taxable_value',coalesce((x.value->>'taxable_value')::numeric,0),
+        'cgst',coalesce((x.value->>'cgst')::numeric,0),
+        'sgst',coalesce((x.value->>'sgst')::numeric,0),
+        'igst',coalesce((x.value->>'igst')::numeric,0)
+      ) order by upper(btrim(x.value->>'supplier_gstin')),
+        btrim(x.value->>'invoice_number'),(x.value->>'invoice_date')::date,
+        coalesce((x.value->>'taxable_value')::numeric,0),
+        coalesce((x.value->>'cgst')::numeric,0),
+        coalesce((x.value->>'sgst')::numeric,0),
+        coalesce((x.value->>'igst')::numeric,0)),'[]'::jsonb)
+    )::text) into v_fingerprint
+    from jsonb_array_elements(p_rows) x(value);
+  exception when others then
+    return jsonb_build_object('ok',false,'reason','invalid_gstr2b_import');
+  end;
+
+  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||p_import_key::text,0));
   select * into v_import from public.workspace_gstr2b_imports
-  where workspace_id=p_workspace_id and import_key=p_import_key;
-  if found then return jsonb_build_object('ok',true,'import_id',v_import.id,'duplicate',true); end if;
+  where workspace_id=p_workspace_id and import_key=p_import_key for update;
+  if found then
+    if v_import.request_fingerprint is distinct from v_fingerprint then
+      return jsonb_build_object('ok',false,'reason','idempotency_conflict');
+    end if;
+    return jsonb_build_object('ok',true,'import_id',v_import.id,'duplicate',true);
+  end if;
 
   insert into public.workspace_gstr2b_imports(
-    workspace_id,period_start,period_end,file_name,import_key,created_by
+    workspace_id,period_start,period_end,file_name,import_key,request_fingerprint,created_by
   ) values (
-    p_workspace_id,p_period_start,p_period_end,left(coalesce(p_file_name,'GSTR2B'),200),p_import_key,v_user
+    p_workspace_id,p_period_start,p_period_end,left(coalesce(p_file_name,'GSTR2B'),200),
+    p_import_key,v_fingerprint,v_user
   ) returning * into v_import;
 
   for v_row in select value from jsonb_array_elements(p_rows) loop
@@ -55,11 +88,11 @@ begin
     v_date_text:=btrim(coalesce(v_row->>'invoice_date',''));
     if v_gstin !~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'
       or v_invoice='' or length(v_invoice)>100
-      or v_date_text !~ '^\d{4}-\d{2}-\d{2}$'
-      or coalesce(v_row->>'taxable_value','') !~ '^\d{1,14}(\.\d{1,4})?$'
-      or coalesce(v_row->>'cgst','0') !~ '^\d{1,14}(\.\d{1,4})?$'
-      or coalesce(v_row->>'sgst','0') !~ '^\d{1,14}(\.\d{1,4})?$'
-      or coalesce(v_row->>'igst','0') !~ '^\d{1,14}(\.\d{1,4})?$' then
+      or v_date_text !~ '^\\d{4}-\\d{2}-\\d{2}$'
+      or coalesce(v_row->>'taxable_value','') !~ '^\\d{1,14}(\\.\\d{1,4})?$'
+      or coalesce(v_row->>'cgst','0') !~ '^\\d{1,14}(\\.\\d{1,4})?$'
+      or coalesce(v_row->>'sgst','0') !~ '^\\d{1,14}(\\.\\d{1,4})?$'
+      or coalesce(v_row->>'igst','0') !~ '^\\d{1,14}(\\.\\d{1,4})?$' then
       raise exception 'invalid_gstr2b_line';
     end if;
     v_date:=v_date_text::date;
@@ -78,7 +111,8 @@ begin
       p_workspace_id,v_import.id,v_gstin,v_invoice,v_date,
       v_taxable,v_cgst,v_sgst,v_igst,false,'unmatched'
     ) on conflict(import_id,supplier_gstin,invoice_number,invoice_date) do nothing;
-    v_count:=v_count+1;
+    get diagnostics v_inserted=row_count;
+    v_count:=v_count+v_inserted;
   end loop;
 
   update public.workspace_gstr2b_imports set imported_rows=v_count where id=v_import.id;
