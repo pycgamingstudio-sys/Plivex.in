@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { GLOBAL_ONLY_ASSISTANT_ACTIONS, isGlobalOnlyAssistantAction } from "./assistant-workspace-action-guard.mjs";
+import { GLOBAL_ONLY_ASSISTANT_ACTIONS, isGlobalOnlyAssistantAction, MAIN_WORKSPACE_ASSISTANT_ACTIONS, isMainWorkspaceAssistantAction } from "./assistant-workspace-action-guard.mjs";
 
 test("classifies every Global-only write as Global-only", () => {
   assert.deepEqual([...GLOBAL_ONLY_ASSISTANT_ACTIONS].sort(), [
@@ -37,4 +37,33 @@ test("rejects unknown and empty action types as non-Global-only without throwing
   assert.equal(isGlobalOnlyAssistantAction("unknown_action"), false);
   assert.equal(isGlobalOnlyAssistantAction(null), false);
   assert.equal(isGlobalOnlyAssistantAction(undefined), false);
+});
+
+
+test("Main Workspace confirmation gate includes every supported Main Workspace write", () => {
+  assert.deepEqual([...MAIN_WORKSPACE_ASSISTANT_ACTIONS].sort(), [
+    "adjust_global_stock",
+    "create_global_branch",
+    "create_global_client",
+    "create_global_expense",
+    "create_global_invoice",
+    "create_global_product",
+    "create_global_supplier",
+    "create_purchase_order",
+    "create_warehouse",
+    "decide_global_approval",
+    "invite_staff",
+    "invite_supplier",
+    "receive_purchase_order",
+    "record_global_invoice_payment",
+    "request_global_approval",
+    "schedule_lead_follow_up",
+    "set_global_member_permission",
+    "transfer_global_stock",
+    "update_global_client",
+    "update_global_product",
+  ]);
+  for (const type of MAIN_WORKSPACE_ASSISTANT_ACTIONS) {
+    assert.equal(isMainWorkspaceAssistantAction(type), true, type);
+  }
 });
