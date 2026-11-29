@@ -27,6 +27,7 @@ declare
   v_purchase_orders jsonb := '{}'::jsonb;
   v_inventory jsonb := '{}'::jsonb;
   v_coverage jsonb := '{}'::jsonb;
+  v_insights jsonb := '[]'::jsonb;
   v_has_warehouse_stock boolean := false;
   v_low_stock_count bigint := 0;
   v_low_stock_threshold_count bigint := 0;
@@ -74,7 +75,7 @@ begin
       sum(i.amount_paid_minor)::bigint as paid_minor,
       sum(greatest(i.total_minor-i.amount_paid_minor,0))::bigint as outstanding_minor
     from global.invoices i
-    where i.workspace_id=p_workspace_id and i.status not in ('draft','cancelled')
+    where i.workspace_id=p_workspace_id and lower(coalesce(i.status,'')) not in ('draft','cancelled','void','written_off')
       and i.issue_date>=v_start_month and i.issue_date<v_next_month
     group by date_trunc('month',i.issue_date)::date,i.currency_code
   ) x;
@@ -105,7 +106,7 @@ begin
       coalesce(sum(greatest(i.total_minor-i.amount_paid_minor,0)),0)::bigint as outstanding_minor,
       coalesce(sum(greatest(i.total_minor-i.amount_paid_minor,0)) filter(where i.due_date<current_date),0)::bigint as overdue_minor
     from global.invoices i
-    where i.workspace_id=p_workspace_id and i.status not in ('draft','cancelled')
+    where i.workspace_id=p_workspace_id and lower(coalesce(i.status,'')) not in ('draft','cancelled','void','written_off')
     group by i.currency_code
   ) x;
 
@@ -268,6 +269,47 @@ begin
     'warehouse_stock_movements_by_type',v_warehouse_movements
   );
 
+  if exists (
+    select 1 from global.invoices i
+    where i.workspace_id=p_workspace_id
+      and lower(coalesce(i.status,'')) not in ('draft','cancelled','void','written_off')
+      and i.due_date<current_date and greatest(i.total_minor-i.amount_paid_minor,0)>0
+  ) then
+    v_insights := v_insights || jsonb_build_array(jsonb_build_object(
+      'type','overdue_receivables','severity','medium',
+      'count',(select count(*) from global.invoices i where i.workspace_id=p_workspace_id
+        and lower(coalesce(i.status,'')) not in ('draft','cancelled','void','written_off')
+        and i.due_date<current_date and greatest(i.total_minor-i.amount_paid_minor,0)>0)
+    ));
+  end if;
+  if v_low_stock_threshold_count>0 and v_low_stock_count>0 then
+    v_insights := v_insights || jsonb_build_array(jsonb_build_object(
+      'type','low_stock','severity','medium','count',v_low_stock_count
+    ));
+  end if;
+  if v_expired_batches>0 then
+    v_insights := v_insights || jsonb_build_array(jsonb_build_object(
+      'type','expired_inventory','severity','high','count',v_expired_batches
+    ));
+  end if;
+  if v_expiring_batches>0 then
+    v_insights := v_insights || jsonb_build_array(jsonb_build_object(
+      'type','expiring_inventory','severity','medium','count',v_expiring_batches
+    ));
+  end if;
+  if exists (
+    select 1 from global.purchase_orders po
+    where po.workspace_id=p_workspace_id
+      and po.status in ('ordered','partially_received')
+      and po.expected_date<current_date
+  ) then
+    v_insights := v_insights || jsonb_build_array(jsonb_build_object(
+      'type','overdue_purchase_orders','severity','medium',
+      'count',(select count(*) from global.purchase_orders po where po.workspace_id=p_workspace_id
+        and po.status in ('ordered','partially_received') and po.expected_date<current_date)
+    ));
+  end if;
+
   v_coverage := jsonb_build_object(
     'invoice_record_count',v_invoice_count,'expense_record_count',v_expense_count,
     'active_product_count',v_active_products,'workspace_stock_record_count',v_stock_level_count,
@@ -289,6 +331,7 @@ begin
     'actual_cash_movements_caveat','Imported statement movements only; not a live bank feed or guaranteed current bank balance. Amounts remain separated by currency and excluded rows are omitted.',
     'inventory',v_inventory,
     'purchasing',v_purchase_orders,
+    'insights',v_insights,
     'coverage',v_coverage,
     'limitations',jsonb_build_array(
       'Financial totals are grouped by currency and are never added across currencies.',
