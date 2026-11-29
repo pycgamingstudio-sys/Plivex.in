@@ -21,3 +21,17 @@ export const GLOBAL_ONLY_ASSISTANT_ACTIONS = Object.freeze([
 export function isGlobalOnlyAssistantAction(type) {
   return GLOBAL_ONLY_ASSISTANT_ACTIONS.includes(String(type || ""));
 }
+
+
+// Main Workspace actions are deliberately enumerated separately from the
+// India-workspace action surface. This is the confirmation endpoint's write gate.
+export const MAIN_WORKSPACE_ASSISTANT_ACTIONS = Object.freeze([
+  ...GLOBAL_ONLY_ASSISTANT_ACTIONS,
+  "create_warehouse",
+  "create_purchase_order",
+  "receive_purchase_order",
+]);
+
+export function isMainWorkspaceAssistantAction(type) {
+  return MAIN_WORKSPACE_ASSISTANT_ACTIONS.includes(String(type || ""));
+}
