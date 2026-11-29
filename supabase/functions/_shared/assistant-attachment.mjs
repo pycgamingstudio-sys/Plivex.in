@@ -2,7 +2,7 @@ const SUPPORTED_MIME_TYPES = new Set(["image/jpeg", "image/png", "image/webp", "
 
 function matchesFileSignature(mimeType, base64) {
   try {
-    // Decode only the first 24 encoded characters; never materialize a full
+    // Decode only the first 32 encoded characters (24 bytes); never materialize a full
     // multi-megabyte upload just to inspect its declared media type.
     const prefix = atob(base64.slice(0, 32));
     const byte = (index) => prefix.charCodeAt(index);
