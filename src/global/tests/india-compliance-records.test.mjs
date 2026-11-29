@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { calculateQuotationMoney } from "../../../supabase/functions/_shared/tax/quotation-tax-math.mjs";
+import { calculateIndiaInvoiceLines } from "../../../supabase/functions/_shared/tax/india-invoice-math.mjs";
 import { readFileSync } from "node:fs";
 
 const read=(path)=>readFileSync(new URL(path,import.meta.url),"utf8");
@@ -125,13 +126,50 @@ test("E-invoice payload applies invoice discounts and reconciles GST components 
 });
 
 
-test("E-invoice discount allocation uses a final-line remainder so rounded line discounts sum exactly",()=>{
- assert.match(edge,/let allocatedDiscount=0/);
- assert.match(edge,/index===\(items\|\|\[\]\)\.length-1/);
- assert.match(edge,/discountRounded-allocatedDiscount/);
- assert.match(edge,/Math\.floor\(\(invoiceSubtotal>0\?lineSubtotal\/invoiceSubtotal\*discountRounded:0\)\*100\+1e-8\)\/100/);
- assert.match(edge,/lineTaxableTotal/);
- assert.match(edge,/lineRoundingTolerance/);
+test("E-invoice and e-way bill payloads share exact paise arithmetic and reconcile invoice discounts",()=>{
+ assert.equal((edge.match(/calculateIndiaInvoiceLines\(/g)||[]).length,2);
+ assert.match(edge,/lineTaxMinor-Math\.round\(totalTax\*100\)/);
+ assert.match(edge,/lineTaxMinor-Math\.round\(Number\(invoice\.tax_value\|\|0\)\*100\)/);
+ assert.match(edge,/invoice\.discount_type,discount:invoice\.discount\?\?0/);
+});
+
+test("India invoice math allocates flat discounts exactly and preserves zero-rated lines",()=>{
+ const result=calculateIndiaInvoiceLines({
+  items:[
+   {description:"Taxable",quantity:1,rate:100,gst_rate:18,hsn_sac_code:"9983",unit_code:"OTH"},
+   {description:"Zero rated",quantity:1,rate:100,gst_rate:0,hsn_sac_code:"9983",unit_code:"OTH"},
+  ],
+  invoiceSubtotal:"200.00",discountType:"flat",discount:"20.00",invoiceTaxRate:"18.00",
+ });
+ assert.equal(result.subtotalMinor,20000);
+ assert.equal(result.discountMinor,2000);
+ assert.equal(result.taxableMinor,18000);
+ assert.equal(result.computedLineSubtotalMinor,20000);
+ assert.equal(result.lineTaxableMinor,18000);
+ assert.equal(result.lineTaxMinor,1620);
+ assert.deepEqual(result.lines.map(x=>x.discount_amount),[10,10]);
+ assert.deepEqual(result.lines.map(x=>x.tax_rate),[18,0]);
+ assert.deepEqual(result.lines.map(x=>x.tax_amount),[16.2,0]);
+});
+
+test("India invoice math handles percentage discounts, fractional quantities and rejects invalid precision",()=>{
+ const result=calculateIndiaInvoiceLines({
+  items:[{description:"Fractional",quantity:"0.3333",rate:"12.345600",gst_rate:"5.00"}],
+  invoiceSubtotal:"4.11",discountType:"percent",discount:"10.00",invoiceTaxRate:"18.00",
+ });
+ assert.equal(result.subtotalMinor,411);
+ assert.equal(result.discountMinor,41);
+ assert.equal(result.taxableMinor,370);
+ assert.equal(result.lines[0].tax_rate,5);
+ assert.equal(result.lineTaxMinor,19);
+ assert.throws(()=>calculateIndiaInvoiceLines({
+  items:[{quantity:"0.00001",rate:100,gst_rate:18}],
+  invoiceSubtotal:1,discountType:"flat",discount:0,invoiceTaxRate:18,
+ }),/invalid_invoice_quantity/);
+ assert.throws(()=>calculateIndiaInvoiceLines({
+  items:[{quantity:1,rate:100,gst_rate:18}],
+  invoiceSubtotal:100,discountType:"flat",discount:101,invoiceTaxRate:18,
+ }),/invoice_discount_exceeds_subtotal/);
 });
 
 
