@@ -1,7 +1,9 @@
-# assistant-chat deployed source
+# assistant-chat Edge Function
 
-Supabase is configured to use `source/index.ts` as the Edge Function entrypoint.
+Supabase deploys `supabase/functions/assistant-chat/index.ts` as the Edge Function entrypoint (the default Supabase Functions convention; `supabase/config.toml` enables JWT verification).
 
-The deployment entrypoint is synchronized with the reviewed repository implementation in the sibling `index.ts`. It imports the shared validators, routing, analytics and execution contracts from `../../_shared/*.mjs`; those central shared modules are part of the deployment source and must be deployed together.
+The sibling `source/index.ts` is a parity snapshot used by regression tests. Keep it byte-for-byte aligned with the deployed entrypoint after normalizing central shared imports from `../../_shared/` to `../_shared/`.
 
-Do not deploy the legacy local helper mirror as a substitute for the central shared modules. The deployment-source tests verify relative import resolution, SSE completion behavior, privacy-safe request metrics, and parity for the merged supplier, stock-transfer, branch, permission and approval action families.
+The deployed entrypoint imports reviewed validators, request routing, analytics, observability and action executors from `supabase/functions/_shared/*.mjs`. Deploy those shared modules together with the function.
+
+Regression tests verify root-entrypoint import resolution, source-snapshot parity, authenticated SSE completion, privacy-safe request metrics, and the allow-listed supplier, staff, CRM follow-up, stock-transfer, branch, permission and approval workflows.
