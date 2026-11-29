@@ -56,11 +56,11 @@ test("COGS is not under-posted when any allocation has untracked cost", () => {
 });
 
 test("COGS posting is workspace-currency scoped and idempotent per invoice", () => {
-  assert.match(migration, /v_currency <> v_workspace\\.currency_code/i);
+  assert.ok(migration.includes("v_currency <> v_workspace.currency_code"));
   assert.ok(migration.includes("v_currency !~ '^[A-Z]{3}$' or v_currency <> v_workspace.currency_code"));
-  assert.match(migration, /md5\\('plivex:inventory-cogs:'/i);
-  assert.match(migration, /request_fingerprint/);
-  assert.match(migration, /pg_advisory_xact_lock/);
-  assert.match(migration, /source_id is distinct from new\\.invoice_id/i);
-  assert.match(migration, /revoke all on function global\\.post_invoice_inventory_cogs\\(\\) from public, anon, authenticated/i);
+  assert.ok(migration.includes("md5('plivex:inventory-cogs:"));
+  assert.ok(migration.includes("request_fingerprint"));
+  assert.ok(migration.includes("pg_advisory_xact_lock"));
+  assert.ok(migration.includes("source_id is distinct from new.invoice_id"));
+  assert.ok(migration.includes("revoke all on function global.post_invoice_inventory_cogs() from public, anon, authenticated"));
 });
