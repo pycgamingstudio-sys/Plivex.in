@@ -95,7 +95,7 @@ export function buildBusinessIntentHints(value) {
     });
   }
   return {
-    intents, extendedWriteActions: classifyNovaExtendedWriteActions(source), quantity, amount, ambiguities,
+    intents, quantity, amount, ambiguities,
     policy: "Advisory only: hints do not authorize or validate any write. Ask when the operation is ambiguous; use only server-allow-listed tools and require the normal confirmation flow.",
   };
 }
