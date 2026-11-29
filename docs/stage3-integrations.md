@@ -55,6 +55,12 @@ Supported custom event types:
 
 Verified receipts are queued for internal event processing. Retry attempts use bounded exponential backoff and stop after 12 attempts; failed receipts become visible dead letters. An authorized admin/manager can manually replay a dead-letter event. Replaying does not bypass signature verification for new inbound requests.
 
+## Document Vault retention lifecycle
+
+An optional retention date is enforced by a daily database worker at 03:20 UTC. Once the date has passed (strictly earlier than the current database date), the worker marks the document metadata as archived and writes a workspace audit event. The worker is idempotent, processes bounded batches with row locking, and does not delete the private Storage object or the document metadata. This preserves evidence while removing the document from the active-retention lifecycle; admins and managers can still review or manually delete a document under the existing vault controls. No automatic destructive file deletion is performed.
+
+The vault displays the archive timestamp. Retention dates in the future are never archived early. The scheduled worker is installed by migration and is not run against production until the migration itself is applied by the workspace owner.
+
 ## Public API v1
 
 See [Public API v1](./public-api-v1.md) for endpoint, authentication, scope, pagination, idempotency, error and key-rotation contracts.
