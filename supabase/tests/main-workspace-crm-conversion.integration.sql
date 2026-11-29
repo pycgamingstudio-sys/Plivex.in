@@ -10,7 +10,7 @@ insert into public.subscriptions(
 ) values (
  '66666666-6666-4666-8666-666666666666','global-data-a@example.test',
  'dddddddd-dddd-4ddd-8ddd-dddddddddddd','pro','Pro','pro','active',0,'GBP','payu',
- now()-interval '1 minute',now()+interval '1 year','pro','GB','en-GB','year','paid'
+ now()-interval '1 minute',now()+interval '1 year','pro','GB','en-GB','year','success'
 );
 
 insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
