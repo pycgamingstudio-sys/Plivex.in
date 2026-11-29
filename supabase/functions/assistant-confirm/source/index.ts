@@ -14,6 +14,9 @@ import { validateGoodsReceiptAction } from "../../_shared/assistant-goods-receip
 import { validatePurchaseOrderAction } from "../../_shared/assistant-purchase-order-validation.mjs";
 import { validateWarehouseAction } from "../../_shared/assistant-warehouse-validation.mjs";
 import { isGlobalOnlyAssistantAction } from "../../_shared/assistant-workspace-action-guard.mjs";
+import { validateLeadFollowUpAction } from "../_shared/assistant-follow-up-validation.mjs";
+import { validateStaffInviteAction } from "../_shared/assistant-staff-validation.mjs";
+import { validateSupplierInviteAction } from "../_shared/assistant-supplier-validation.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://plivex.in",
@@ -65,6 +68,15 @@ function validateAction(action: unknown) {
   }
   if (type === "create_warehouse") {
     return validateWarehouseAction(action);
+  }
+  if (type === "invite_supplier") {
+    return validateSupplierInviteAction(action);
+  }
+  if (type === "invite_staff") {
+    return validateStaffInviteAction(action);
+  }
+  if (type === "schedule_lead_follow_up") {
+    return validateLeadFollowUpAction(action);
   }
   if (type === "create_purchase_order") {
     return validatePurchaseOrderAction(action);
@@ -656,6 +668,100 @@ Deno.serve(async (req: Request) => {
         created: [{ type: "record_global_invoice_payment", id: payment.payment.id, invoice_id: payload.invoice_id }],
         verification: [{ type: "record_global_invoice_payment", id: payment.payment.id, verified }],
         payment: verified ? { amount: payload.amount, currency_code: payload.currency_code, payment_date: payload.payment_date } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "invite_supplier")) {
+      if (actions.length !== 1) return json({ error: "Supplier invitations must be confirmed separately so each invitation is auditable." }, 400, origin);
+      const payload = actions[0].payload;
+      const { data: invitation, error: inviteError } = await supabase.functions.invoke("workspace-supplier-portal", {
+        body: { action: "invite.create", supplierName: payload.supplier_name, email: payload.email },
+      });
+      if (inviteError || !invitation?.ok || !invitation?.supplierId) {
+        const reason = String(invitation?.error || inviteError?.message || "");
+        const message = reason.includes("SUPPLIER_ALREADY_EXISTS")
+          ? "This supplier is already approved or archived in this workspace."
+          : "The supplier invitation could not be created. Check the supplier email and workspace permissions.";
+        return json({ error: message }, reason.includes("SUPPLIER_ALREADY_EXISTS") ? 409 : 400, origin);
+      }
+      const { data: supplierRow, error: supplierVerifyError } = await supabase.from("suppliers")
+        .select("id,supplier_name,contact_email,status")
+        .eq("workspace_id", profile.workspace_id).eq("id", invitation.supplierId).maybeSingle();
+      const verified = !supplierVerifyError && supplierRow?.status === "invited"
+        && String(supplierRow?.contact_email || "").toLowerCase() === payload.email;
+      return json({
+        ok: true,
+        verified,
+        reply: verified ? "Supplier invitation created and verified. The secure onboarding link expires in 7 days."
+          : "The supplier invitation was accepted, but Plivex could not verify the supplier record. Check the Supplier Portal before retrying.",
+        created: [{ type: "invite_supplier", id: invitation.supplierId }],
+        verification: [{ type: "invite_supplier", id: invitation.supplierId, verified }],
+        supplier: verified ? { name: supplierRow.supplier_name, email: supplierRow.contact_email, status: supplierRow.status } : null,
+        invitation: verified ? { url: invitation.inviteUrl, email_provider: invitation.emailProvider, expires_at: invitation.expiresAt } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "invite_staff")) {
+      if (actions.length !== 1) return json({ error: "Staff invitations must be confirmed separately so each role and quota check is auditable." }, 400, origin);
+      const payload = actions[0].payload;
+      const { data: invitation, error: inviteError } = await supabase.functions.invoke("send-team-invite", {
+        body: { to: payload.email, role: payload.role, name: payload.name },
+      });
+      if (inviteError || !invitation?.ok || !invitation?.membershipId || !invitation?.code) {
+        const reason = String(invitation?.error || inviteError?.message || "");
+        const message = reason.includes("PLAN_FEATURE_LOCKED") ? "Staff invitations are locked on the current workspace plan."
+          : reason.includes("PLAN_LIMIT_REACHED") ? "The workspace has reached its current staff-member limit."
+          : reason.includes("Admin only") ? "Only the workspace owner or an authorized administrator can invite staff."
+          : reason.includes("Already an active member") ? "This email already belongs to an active workspace member."
+          : "The staff invitation could not be created. Check the email, role, workspace plan and team permissions.";
+        return json({ error: message }, reason.includes("PLAN_LIMIT_REACHED") ? 409 : reason.includes("Admin only") ? 403 : 400, origin);
+      }
+      const { data: member, error: memberVerifyError } = await supabase.from("workspace_members")
+        .select("id,email,role,status").eq("workspace_id", profile.workspace_id).eq("id", invitation.membershipId).maybeSingle();
+      const verified = !memberVerifyError && member?.status === "invited"
+        && member?.role === payload.role && String(member?.email || "").toLowerCase() === payload.email;
+      const inviteUrl = "https://plivex.in/register?invite_token=" + encodeURIComponent(invitation.code);
+      return json({
+        ok: true,
+        verified,
+        reply: verified ? (invitation.emailSent ? "Staff invitation created and email delivery confirmed." : "Staff invitation created. Email delivery was not confirmed; share the invite code manually.")
+          : "The invite was created, but Plivex could not verify the workspace membership record. Check Team Management before retrying.",
+        created: [{ type: "invite_staff", id: invitation.membershipId }],
+        verification: [{ type: "invite_staff", id: invitation.membershipId, verified }],
+        staff_invitation: verified ? { email: member.email, role: member.role, invite_code: invitation.code, invite_url: inviteUrl, email_sent: Boolean(invitation.emailSent), warning: invitation.warning || null } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "schedule_lead_follow_up")) {
+      if (actions.length !== 1) return json({ error: "CRM follow-ups must be scheduled one at a time so the lead and due date are verified." }, 400, origin);
+      const payload = actions[0].payload;
+      const { data: lead, error: leadError } = await supabase.from("leads")
+        .select("id,name,company_name").eq("workspace_id", profile.workspace_id).eq("id", payload.lead_id).maybeSingle();
+      if (leadError || !lead?.id) return json({ error: "The selected CRM lead was not found in this workspace." }, 404, origin);
+      const { data: activity, error: activityError } = await supabase.from("lead_activities").insert({
+        workspace_id: profile.workspace_id,
+        lead_id: payload.lead_id,
+        activity_type: "follow_up",
+        body: payload.body,
+        due_at: payload.due_at,
+        created_by: user.id,
+      }).select("id,lead_id,activity_type,body,due_at,completed_at").single();
+      if (activityError || !activity?.id) {
+        console.error("Assistant lead follow-up rejected", { code: activityError?.code, userId: user.id });
+        return json({ error: activityError?.code === "42501" ? "Only workspace admins and managers can schedule CRM follow-ups." : "The CRM follow-up could not be saved. Check lead permissions and the due date." }, activityError?.code === "42501" ? 403 : 400, origin);
+      }
+      const { data: verifiedActivity, error: verifyError } = await supabase.from("lead_activities")
+        .select("id,lead_id,activity_type,body,due_at,completed_at")
+        .eq("workspace_id", profile.workspace_id).eq("id", activity.id).maybeSingle();
+      const verified = !verifyError && verifiedActivity?.lead_id === lead.id
+        && verifiedActivity?.activity_type === "follow_up"
+        && new Date(verifiedActivity?.due_at || "").getTime() === new Date(payload.due_at).getTime()
+        && !verifiedActivity?.completed_at;
+      return json({
+        ok: true,
+        verified,
+        reply: verified ? "CRM follow-up scheduled and verified for " + (lead.name || lead.company_name || "the selected lead") + ". It will appear in the CRM follow-up list; no customer message was sent."
+          : "The follow-up was saved, but Plivex could not verify the final CRM activity. Check the lead timeline before retrying.",
+        created: [{ type: "schedule_lead_follow_up", id: activity.id }],
+        verification: [{ type: "schedule_lead_follow_up", id: activity.id, verified }],
+        follow_up: verified ? { lead_name: lead.name || lead.company_name || null, due_at: verifiedActivity.due_at, body: verifiedActivity.body } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "create_warehouse")) {
