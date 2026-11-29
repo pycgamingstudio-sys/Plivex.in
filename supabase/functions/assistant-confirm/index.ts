@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateInvoiceAction } from "../_shared/assistant-invoice-validation.mjs";
+import { validateInvoiceReminderAction } from "../_shared/assistant-invoice-reminder-validation.mjs";
 import { validateGlobalInvoiceDraftAction } from "../_shared/assistant-global-invoice-validation.mjs";
 import { validateGlobalRecordUpdateAction } from "../_shared/assistant-global-record-update-validation.mjs";
 import { validateGlobalInvoicePaymentAction, majorToMinorUnits } from "../_shared/assistant-global-payment-validation.mjs";
@@ -58,6 +59,7 @@ function validateAction(action: unknown) {
   const type = text(candidate.type, 40);
   const raw = candidate.payload && typeof candidate.payload === "object" ? candidate.payload as Record<string, unknown> : {};
   if (type === "update_global_client" || type === "update_global_product") return validateGlobalRecordUpdateAction(action);
+  if (type === "set_invoice_reminders") return validateInvoiceReminderAction(action);
   if (type === "create_global_invoice") return validateGlobalInvoiceDraftAction(action);
   if (type === "adjust_global_stock") {
     const validated = validateGlobalStockAdjustmentAction(action);
@@ -246,6 +248,35 @@ Deno.serve(async (req: Request) => {
         created: [{ type: action.type, id: recordId }],
         verification: [{ type: action.type, id: recordId, verified }],
         record: verified ? record : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "set_invoice_reminders")) {
+      if (actions.length !== 1) return json({ error: "Invoice reminder settings must be confirmed separately." }, 400, origin);
+      const payload = actions[0].payload;
+      const { data: reminder, error: reminderError } = await supabase.functions.invoke("set-invoice-reminder", {
+        body: { id: payload.invoice_id, enabled: payload.enabled, language: payload.language },
+      });
+      if (reminderError || !reminder?.ok || !Number.isInteger(Number(reminder.scheduleVersion))) {
+        const message = String(reminder?.error || reminderError?.message || "");
+        return json({
+          error: message.includes("permission") ? "Your workspace role cannot manage invoice reminders."
+            : message || "Invoice reminder settings could not be saved. Check the invoice and email configuration.",
+        }, message.includes("permission") ? 403 : 400, origin);
+      }
+      const { data: invoice, error: verifyError } = await supabase.from("invoices")
+        .select("id,reminder_enabled,reminder_schedule_version")
+        .eq("workspace_id", profile.workspace_id).eq("id", payload.invoice_id).maybeSingle();
+      const verified = !verifyError && Boolean(invoice?.id)
+        && invoice?.reminder_enabled === payload.enabled
+        && Number(invoice?.reminder_schedule_version) === Number(reminder.scheduleVersion);
+      return json({
+        ok: true, verified,
+        reply: verified
+          ? (payload.enabled ? "Invoice payment reminders are scheduled and verified." : "Invoice payment reminders are disabled and the current schedule version is verified as cancelled.")
+          : "The reminder service accepted the request, but Plivex could not verify the saved invoice setting. Check the invoice reminder panel before retrying.",
+        created: [{ type: "set_invoice_reminders", id: payload.invoice_id }],
+        verification: [{ type: "set_invoice_reminders", id: payload.invoice_id, verified }],
+        reminder: verified ? { enabled: invoice?.reminder_enabled, schedule_version: invoice?.reminder_schedule_version, language: payload.language } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "create_global_invoice")) {
