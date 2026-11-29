@@ -28,7 +28,7 @@ test("all relative imports from the deployed assistant-chat entrypoint resolve",
   assert.ok(imports.length >= 10, "Expected the modular assistant-chat tool registry imports");
   for (const specifier of imports) {
     const resolved = resolve(dirname(entrypoint), specifier);
-    assert.ok(existsSync(resolved), \`Unresolved assistant-chat import: \${specifier}\`);
+    assert.ok(existsSync(resolved), "Unresolved assistant-chat import: " + specifier);
   }
 });
 
