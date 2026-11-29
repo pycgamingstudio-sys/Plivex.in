@@ -22,6 +22,7 @@ const sha256 = async (value: unknown) => {
 };
 const gstin = (value: unknown) => typeof value==="string" && /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value.toUpperCase());
 const pan = (value: unknown) => typeof value==="string" && /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.toUpperCase());
+const TDS_SECTIONS = new Set(["192","192A","194","194A","194C","194D","194H","194I","194J","194N","194Q","194R","194S","194T","195","196D"]);
 const fyQuarter = (date: string) => {
   const [year,month] = date.split("-").map(Number);
   const fyStart = month>=4 ? year : year-1;
@@ -86,7 +87,7 @@ Deno.serve(async(req:Request)=>{
       const section=clean(body.section_code,8).toUpperCase(),date=clean(body.deduction_date,10),name=clean(body.deductee_name,200),deducteePan=clean(body.deductee_pan,10).toUpperCase();
       const gross=body.gross_amount_minor,rate=body.tds_rate_bps,key=body.idempotency_key;
       const sourceType=clean(body.source_type,40);
-      if(!["vendor_payment","professional_fee","rent","contractor","commission","other"].includes(sourceType)||!name||!/^19[0-9A-Z]{1,3}$/.test(section)||!isValidIsoDate(date)||!validUuid(key)
+      if(!["vendor_payment","professional_fee","rent","contractor","commission","other"].includes(sourceType)||!name||!TDS_SECTIONS.has(section)||!isValidIsoDate(date)||!validUuid(key)
         ||!Number.isSafeInteger(gross)||gross<=0||gross>9000000000000000||!Number.isInteger(rate)||rate<0||rate>10000
         ||(deducteePan&&!pan(deducteePan))) return json({error:"TDS details are invalid. Check deductee, PAN, section, date, gross amount, rate and idempotency key."},400,origin);
       if(body.payment_date && !isValidIsoDate(body.payment_date)) return json({error:"Payment date must be a valid ISO calendar date."},400,origin);
