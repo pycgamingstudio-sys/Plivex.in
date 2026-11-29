@@ -12,6 +12,8 @@ test("AR/AP ageing is workspace-scoped and enforces authenticated membership and
   assert.match(sql, /v_role not in \('owner', 'admin', 'accountant', 'manager'\)/i);
   assert.match(sql, /i\.workspace_id = p_workspace_id/i);
   assert.match(sql, /b\.workspace_id = p_workspace_id/i);
+  assert.match(sql, /lower\(coalesce\(i\.status, ''\)\) not in \('draft', 'void', 'cancelled', 'canceled'\)/i);
+  assert.match(sql, /lower\(coalesce\(b\.status, ''\)\) not in \('draft', 'void', 'cancelled', 'canceled', 'paid'\)/i);
 });
 
 test("AR/AP ageing reports currency-separated current and overdue buckets using minor units", async () => {
