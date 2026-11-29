@@ -316,6 +316,7 @@ DECLARE
   v_import jsonb;
   v_suggestions jsonb;
   v_confirm jsonb;
+  v_reject jsonb;
   v_transaction_id uuid;
   v_matched_refund_id uuid;
 BEGIN
@@ -381,6 +382,29 @@ BEGIN
   );
   IF v_confirm->>'ok'<>'true' OR v_confirm->>'duplicate'<>'true' THEN
     RAISE EXCEPTION 'Refund match retry was not idempotent: %',v_confirm;
+  END IF;
+
+  SELECT id INTO v_transaction_id
+  FROM public.bank_statement_transactions
+  WHERE import_id=(v_import->>'import_id')::uuid AND matched_purchase_bill_id IS NOT NULL;
+  v_reject:=public.main_workspace_reject_bank_match(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_transaction_id
+  );
+  IF v_reject->>'ok'<>'true' OR NOT EXISTS(
+    SELECT 1 FROM public.bank_statement_transactions
+    WHERE id=v_transaction_id AND status='unmatched' AND matched_purchase_bill_id IS NULL
+  ) THEN RAISE EXCEPTION 'Supplier bill suggestion was not returned to unmatched queue: %',v_reject; END IF;
+  v_reject:=public.main_workspace_reject_bank_match(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_transaction_id
+  );
+  IF v_reject->>'ok'<>'true' OR v_reject->>'duplicate'<>'true' THEN
+    RAISE EXCEPTION 'Reject suggestion retry was not idempotent: %',v_reject;
+  END IF;
+  v_suggestions:=public.main_workspace_suggest_bank_matches(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid
+  );
+  IF v_suggestions->>'ok'<>'true' OR (v_suggestions->>'suggestions')::integer<>1 THEN
+    RAISE EXCEPTION 'Rejected supplier bill was not safely re-suggested: %',v_suggestions;
   END IF;
 
   SELECT id,matched_purchase_bill_id INTO v_transaction_id,v_matched_refund_id
