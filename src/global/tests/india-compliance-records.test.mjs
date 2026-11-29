@@ -9,6 +9,7 @@ const migration=read("../../../supabase/migrations/20261128130000_main_workspace
 const baseMigration=read("../../../supabase/migrations/20261128130000_main_workspace_india_compliance_records.sql");
 const itemMigration=read("../../../supabase/migrations/20261128130100_persist_invoice_hsn_unit_metadata.sql");
 const edge=read("../../../supabase/functions/workspace-india-compliance/index.ts");
+const indiaMath=read("../../../supabase/functions/_shared/tax/india-invoice-math.mjs");
 const invoiceEdge=read("../../../supabase/functions/save-invoice/index.ts");
 const stores=read("../../lib/stores.js");
 const panel=read("../../components/workspace/WorkspaceIndiaComplianceRecords.jsx");
@@ -115,10 +116,12 @@ test("Only workspace owners and admins can configure external compliance provide
 
 test("E-invoice payload applies invoice discounts and reconciles GST components before readiness",()=>{
  assert.match(edge,/discount_type,discount,tax_rate/);
- assert.match(edge,/discountAmount/);
- assert.match(edge,/taxableTotal/);
- assert.match(edge,/lineDiscount/);
- assert.match(edge,/tax_amount:Number\(\(taxableValue\*lineRate\/100\)\.toFixed\(2\)\)/);
+ assert.match(edge,/calculateIndiaInvoiceLines\(/);
+ assert.match(edge,/invoiceMath\.discountMinor/);
+ assert.match(edge,/invoiceMath\.taxableMinor/);
+ assert.match(indiaMath,/lineDiscountMinor/);
+ assert.match(indiaMath,/tax_rate:Number\(line\.rateBps\)\/100/);
+ assert.match(indiaMath,/tax_amount:asSafeMinor\(tax,/);
  assert.match(edge,/Stored CGST, SGST and IGST do not reconcile/);
  assert.match(edge,/Intra-state invoices must use matching CGST and SGST/);
  assert.match(edge,/Inter-state invoices must use IGST/);
