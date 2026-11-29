@@ -172,6 +172,42 @@ begin
 end;
 $function$;
 
+create or replace function public.main_workspace_reject_bank_match(p_workspace_id text,p_transaction_id uuid)
+returns jsonb language plpgsql security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+  v_user uuid:=auth.uid();
+  v_tx public.bank_statement_transactions%rowtype;
+begin
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  select * into v_tx
+  from public.bank_statement_transactions
+  where workspace_id=p_workspace_id and id=p_transaction_id
+  for update;
+  if not found then return jsonb_build_object('ok',false,'reason','bank_transaction_not_found'); end if;
+  if v_tx.status='unmatched' and num_nonnulls(v_tx.matched_invoice_id,v_tx.matched_expense_id,v_tx.matched_refund_id,v_tx.matched_purchase_bill_id)=0 then
+    return jsonb_build_object('ok',true,'duplicate',true);
+  end if;
+  if v_tx.status<>'suggested' then
+    return jsonb_build_object('ok',false,'reason','match_not_rejectable');
+  end if;
+  update public.bank_statement_transactions
+  set matched_invoice_id=null,matched_expense_id=null,
+      matched_refund_workspace_id=null,matched_refund_id=null,
+      matched_purchase_bill_workspace_id=null,matched_purchase_bill_id=null,
+      status='unmatched'
+  where workspace_id=p_workspace_id and id=p_transaction_id;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+  values(p_workspace_id,v_user,'bank.transaction_match_rejected','bank_statement_transaction',p_transaction_id::text,
+    jsonb_build_object('previous_invoice_id',v_tx.matched_invoice_id,'previous_expense_id',v_tx.matched_expense_id,
+      'previous_refund_id',v_tx.matched_refund_id,'previous_purchase_bill_id',v_tx.matched_purchase_bill_id));
+  return jsonb_build_object('ok',true);
+end;
+$function$;
+
 create or replace function public.main_workspace_confirm_bank_match(p_workspace_id text,p_transaction_id uuid)
 returns jsonb language plpgsql security definer
 set search_path=pg_catalog,public,global
@@ -209,7 +245,9 @@ $function$;
 
 revoke all on function public.main_workspace_suggest_bank_matches(text,uuid) from public,anon;
 revoke all on function public.main_workspace_confirm_bank_match(text,uuid) from public,anon;
+revoke all on function public.main_workspace_reject_bank_match(text,uuid) from public,anon;
 grant execute on function public.main_workspace_suggest_bank_matches(text,uuid) to authenticated;
 grant execute on function public.main_workspace_confirm_bank_match(text,uuid) to authenticated;
+grant execute on function public.main_workspace_reject_bank_match(text,uuid) to authenticated;
 
 commit;
