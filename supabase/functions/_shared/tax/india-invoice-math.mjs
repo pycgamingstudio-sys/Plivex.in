@@ -52,7 +52,7 @@ export function calculateIndiaInvoiceLines({ items, invoiceSubtotal, discountTyp
     const quantityUnits = scaledDecimal(item?.quantity, 4, "invalid_invoice_quantity");
     const priceUnits = scaledDecimal(item?.rate, 6, "invalid_invoice_unit_price");
     if (quantityUnits <= 0n) throw new Error("invalid_invoice_quantity");
-    const lineSubtotal = roundHalfUp(quantityUnits * priceUnits, PRODUCT_TO_MINOR_DIVISOR);
+    const lineSubtotalNumerator = quantityUnits * priceUnits;
     const rateValue = item?.gst_rate === null || item?.gst_rate === undefined || item?.gst_rate === ""
       ? invoiceTaxRate
       : item.gst_rate;
@@ -60,17 +60,33 @@ export function calculateIndiaInvoiceLines({ items, invoiceSubtotal, discountTyp
     if (rateBps > 10000n) throw new Error("invalid_invoice_tax_rate");
     return { description: item.description, hsn_sac_code: item.hsn_sac_code,
       unit_code: item.unit_code, quantity: item.quantity, unit_price: item.rate,
-      lineSubtotalMinor: lineSubtotal, rateBps };
+      lineSubtotalNumerator, rateBps };
   });
 
-  const computedSubtotal = lines.reduce((sum, line) => sum + line.lineSubtotalMinor, 0n);
+  const computedSubtotalNumerator = lines.reduce((sum, line) => sum + line.lineSubtotalNumerator, 0n);
+  const computedSubtotal = roundHalfUp(computedSubtotalNumerator, PRODUCT_TO_MINOR_DIVISOR);
   if (computedSubtotal > MAX_MINOR) throw new Error("invoice_subtotal_exceeds_limit");
+  if (computedSubtotalNumerator === 0n && subtotalMinor > 0n) throw new Error("invoice_lines_do_not_reconcile");
+  if (computedSubtotal - subtotalMinor > 1n || subtotalMinor - computedSubtotal > 1n) {
+    throw new Error("invoice_lines_do_not_reconcile");
+  }
+
+  let allocatedSubtotal = 0n;
+  const subtotalAllocatedLines = lines.map((line, index) => {
+    const lineSubtotalMinor = index === lines.length - 1
+      ? subtotalMinor - allocatedSubtotal
+      : computedSubtotalNumerator > 0n
+        ? (line.lineSubtotalNumerator * subtotalMinor) / computedSubtotalNumerator
+        : 0n;
+    allocatedSubtotal += lineSubtotalMinor;
+    return { ...line, lineSubtotalMinor };
+  });
 
   let allocatedDiscount = 0n;
-  const allocatedLines = lines.map((line, index) => {
-    const lineDiscount = index === lines.length - 1
+  const allocatedLines = subtotalAllocatedLines.map((line, index) => {
+    const lineDiscount = index === subtotalAllocatedLines.length - 1
       ? discountMinor - allocatedDiscount
-      : computedSubtotal > 0n ? (line.lineSubtotalMinor * discountMinor) / computedSubtotal : 0n;
+      : subtotalMinor > 0n ? (line.lineSubtotalMinor * discountMinor) / subtotalMinor : 0n;
     allocatedDiscount += lineDiscount;
     const taxable = line.lineSubtotalMinor > lineDiscount ? line.lineSubtotalMinor - lineDiscount : 0n;
     const tax = roundHalfUp(taxable * line.rateBps, 10000n);
