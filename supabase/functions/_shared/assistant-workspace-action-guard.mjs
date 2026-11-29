@@ -4,6 +4,7 @@ export const GLOBAL_ONLY_ASSISTANT_ACTIONS = Object.freeze([
   "set_global_member_permission",
   "create_global_expense",
   "create_global_product",
+  "create_global_invoice",
   "adjust_global_stock",
   "create_global_supplier",
   "invite_supplier",
