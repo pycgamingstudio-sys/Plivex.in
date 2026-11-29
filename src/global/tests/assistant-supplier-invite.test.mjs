@@ -7,8 +7,8 @@ import { validateSupplierInviteAction as validateConfirmInvite } from "../../../
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const registry = read("../../../supabase/functions/assistant-chat/_shared/assistant-tool-registry.mjs");
 const planner = read("../../../supabase/functions/assistant-chat/_shared/assistant-intent-planner.mjs");
-const chat = read("../../../supabase/functions/assistant-chat/source/index.ts");
-const confirm = read("../../../supabase/functions/assistant-confirm/source/index.ts");
+const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
 const validAction = { type: "invite_supplier", payload: { supplier_name: "Acme Components", email: "BUYING@ACME.EXAMPLE" } };
 
