@@ -76,3 +76,47 @@ test("metrics report handles an empty or non-array input without inventing sampl
     assert.deepEqual(report.sample_window, { start: null, end: null });
   }
 });
+
+
+test("metrics report warns when a sufficiently large request class exceeds diagnostic thresholds", () => {
+  const records = Array.from({ length: 20 }, (_, index) => metric({
+    request_id: `req-${index}`,
+    duration_ms: 12000,
+    ttft_ms: 4000,
+    status: index < 2 ? 503 : 200,
+  }));
+  const report = buildNovaMetricsReport(records);
+
+  assert.equal(report.evaluation, "warning");
+  assert.equal(report.by_request_class.simple.error_rate_percent, 10);
+  assert.deepEqual(report.by_request_class.simple.alerts.map((alert) => alert.code), [
+    "duration_p95_high",
+    "ttft_p95_high",
+    "http_5xx_rate_high",
+  ]);
+  assert.equal(report.alerts.length, 3);
+});
+
+test("metrics report does not raise latency or error alerts below minimum sample size", () => {
+  const report = buildNovaMetricsReport([
+    metric({ duration_ms: 90000, ttft_ms: 30000, status: 503 }),
+  ]);
+
+  assert.equal(report.evaluation, "insufficient_data");
+  assert.deepEqual(report.by_request_class.simple.alerts, [{
+    code: "insufficient_sample",
+    severity: "info",
+    observed: 1,
+    threshold: 20,
+  }]);
+});
+
+test("metrics report supports explicit diagnostic thresholds and handles no data", () => {
+  const report = buildNovaMetricsReport(
+    Array.from({ length: 2 }, (_, index) => metric({ request_id: `r-${index}`, duration_ms: 500, ttft_ms: 50 })),
+    { minimumRequests: 2, durationP95Ms: 1000, ttftP95Ms: 100, errorRatePercent: 0 },
+  );
+  assert.equal(report.evaluation, "healthy");
+  assert.equal(report.thresholds.minimumRequests, 2);
+  assert.equal(buildNovaMetricsReport([]).evaluation, "no_data");
+});

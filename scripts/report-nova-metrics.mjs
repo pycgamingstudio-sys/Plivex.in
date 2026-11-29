@@ -18,7 +18,22 @@ function parseMetricRecord(value) {
   return null;
 }
 
-export function buildNovaMetricsReport(records = []) {
+function validThreshold(value, fallback) {
+  const number = Number(value);
+  return Number.isFinite(number) && number >= 0 ? number : fallback;
+}
+
+/**
+ * Build a privacy-safe operational report from exported Nova metric events.
+ * Thresholds are diagnostic defaults, not a published SLO.
+ */
+export function buildNovaMetricsReport(records = [], options = {}) {
+  const thresholds = {
+    minimumRequests: Math.max(1, Math.floor(validThreshold(options.minimumRequests, 20))),
+    durationP95Ms: validThreshold(options.durationP95Ms, 10000),
+    ttftP95Ms: validThreshold(options.ttftP95Ms, 3000),
+    errorRatePercent: validThreshold(options.errorRatePercent, 5),
+  };
   const metrics = (Array.isArray(records) ? records : []).map(parseMetricRecord).filter(Boolean);
   const groups = new Map();
   for (const metric of metrics) {
@@ -40,14 +55,38 @@ export function buildNovaMetricsReport(records = []) {
   }
   const timestamps = metrics.map((item) => Date.parse(String(item.timestamp || ""))).filter(Number.isFinite).sort((a, b) => a - b);
   const byRequestClass = {};
+  const alerts = [];
   for (const [requestClass, group] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    const duration = summarizeAssistantLatency(group.duration);
+    const ttft = summarizeAssistantLatency(group.ttft);
+    const failures = Object.entries(group.statuses)
+      .filter(([status]) => Number(status) >= 500)
+      .reduce((sum, [, count]) => sum + count, 0);
+    const errorRatePercent = group.requests ? Number((failures / group.requests * 100).toFixed(2)) : 0;
+    const classAlerts = [];
+    if (group.requests < thresholds.minimumRequests) {
+      classAlerts.push({ code: "insufficient_sample", severity: "info", observed: group.requests, threshold: thresholds.minimumRequests });
+    } else {
+      if (duration.p95_ms !== null && duration.p95_ms > thresholds.durationP95Ms) {
+        classAlerts.push({ code: "duration_p95_high", severity: "warning", observed: duration.p95_ms, threshold: thresholds.durationP95Ms });
+      }
+      if (ttft.p95_ms !== null && ttft.p95_ms > thresholds.ttftP95Ms) {
+        classAlerts.push({ code: "ttft_p95_high", severity: "warning", observed: ttft.p95_ms, threshold: thresholds.ttftP95Ms });
+      }
+      if (errorRatePercent > thresholds.errorRatePercent) {
+        classAlerts.push({ code: "http_5xx_rate_high", severity: "warning", observed: errorRatePercent, threshold: thresholds.errorRatePercent });
+      }
+    }
+    alerts.push(...classAlerts.map((alert) => ({ request_class: requestClass, ...alert })));
     byRequestClass[requestClass] = {
       requests: group.requests,
-      duration: summarizeAssistantLatency(group.duration),
-      ttft: summarizeAssistantLatency(group.ttft),
+      duration,
+      ttft,
       providers: group.providers,
       models: group.models,
       statuses: group.statuses,
+      error_rate_percent: errorRatePercent,
+      alerts: classAlerts,
     };
   }
   return {
@@ -57,8 +96,12 @@ export function buildNovaMetricsReport(records = []) {
       start: timestamps.length ? new Date(timestamps[0]).toISOString() : null,
       end: timestamps.length ? new Date(timestamps[timestamps.length - 1]).toISOString() : null,
     },
+    thresholds,
     by_request_class: byRequestClass,
-    caveat: "Percentiles describe only the exported log sample; they are not an SLO or proof of production acceptance.",
+    alerts,
+    evaluation: metrics.length === 0 ? "no_data" : alerts.some((alert) => alert.severity === "warning") ? "warning" :
+      [...groups.values()].some((group) => group.requests < thresholds.minimumRequests) ? "insufficient_data" : "healthy",
+    caveat: "Thresholds are configurable diagnostic defaults, not a published SLO. Percentiles describe only the exported log sample and do not prove production acceptance.",
   };
 }
 
