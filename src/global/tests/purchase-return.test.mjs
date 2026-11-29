@@ -39,3 +39,9 @@ test("purchase return is exposed through validated API and procurement UI", () =
   assert.match(panel, /purchaseReturnKey/);
   assert.match(panel, /Supplier purchase return/);
 });
+
+test("purchase returns must retain the original purchase-order supplier identity", () => {
+  assert.match(migration, /select currency_code,supplier_name into v_currency,v_po_supplier/);
+  assert.match(migration, /lower\(btrim\(coalesce\(v_po_supplier,''\)\)\)<>lower\(v_supplier\)/);
+  assert.match(edge, /supplier_mismatch: "The return supplier must match the supplier on the original purchase order\."/);
+});
