@@ -116,3 +116,20 @@ test("document retention date is configurable in the vault UI and validated serv
   assert.ok(vaultEdge.includes("retention_until: retentionUntil"));
   assert.ok(vaultMigration.includes("retention_until date"));
 });
+
+
+test("expired document retention is archived by a private scheduled worker without deleting stored files", () => {
+  const retentionMigration = read("../../../supabase/migrations/20261129100000_stage3_document_retention_archive.sql");
+  const retentionTest = read("../../../supabase/tests/stage3-retention-archive.integration.sql");
+  const vaultEdge = read("../../../supabase/functions/workspace-stage3/index.ts");
+  const vaultUi = read("../../components/workspace/WorkspaceStage3Center.jsx");
+  assert.ok(retentionMigration.includes("retention_until < current_date"));
+  assert.ok(retentionMigration.includes("for update skip locked"));
+  assert.ok(retentionMigration.includes("archived_at = now()"));
+  assert.ok(retentionMigration.includes("storage_preserved', true"));
+  assert.ok(retentionMigration.includes("plivex-document-retention-archive"));
+  assert.ok(retentionTest.includes("future-report.pdf"));
+  assert.ok(retentionTest.includes("document.retention_archived"));
+  assert.ok(vaultEdge.includes("archived_at,created_at,created_by"));
+  assert.ok(vaultUi.includes("document.archived_at"));
+});
