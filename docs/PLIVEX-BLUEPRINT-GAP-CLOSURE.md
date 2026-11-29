@@ -52,7 +52,7 @@ These are operational heuristics, not autonomous AI decisions, audited financial
 4. **WhatsApp and OCR:** owner-managed Meta/Gemini secrets and real delivery/document smoke tests are required.
 5. **Qualified signatures:** a signature audit trail is not DSC, Aadhaar eSign or qualified eIDAS signing.
 6. **Supabase Auth security settings:** leaked-password protection must be enabled and tested in the project Auth configuration; a repository migration cannot honestly certify that dashboard setting.
-7. **Security findings:** the blueprint's 15 RLS and 61 SECURITY DEFINER audit flags require current, per-object inspection. Do not mark them resolved from aggregate counts or broad grants.
+7. **Security findings:** the current Supabase scan reports 15 RLS-without-policy INFO findings and 71 authenticated-executable SECURITY DEFINER WARN findings; inspect each object rather than treating aggregate counts as vulnerabilities. Do not mark them resolved from aggregate counts or broad grants.
 
 ## Priority for the next implementation pass
 
@@ -79,3 +79,13 @@ These are operational heuristics, not autonomous AI decisions, audited financial
 ## Definition of done
 
 A workstream is not complete until its database and server-side behavior, Main Workspace/country scope, role enforcement, error recovery, idempotency, audit trail, regression tests and realistic end-to-end path are verified. External integrations additionally require provider sandbox/live evidence. No tracker item should be marked complete based only on file presence or a passing source-contract test.
+
+
+## Fresh Supabase verification — 29 November 2026
+
+- Security advisor re-run: 15 `rls_enabled_no_policy` findings (INFO), 71 `authenticated_security_definer_function_executable` findings (WARN), and 1 `auth_leaked_password_protection` finding (WARN).
+- The 15 RLS-without-policy tables were checked against live table ACLs. The reviewed ACLs grant table privileges to `postgres` and/or `service_role`; no `authenticated` or `anon` table grants were present in this check. This reduces direct PostgREST exposure for these tables, but does not replace review of service-role call paths, views, functions or future grants.
+- The 71 SECURITY DEFINER findings include Nova/assistant functions and non-AI workspace functions. A finding means authenticated execution is granted; it is not by itself proof of an exploit. The non-AI functions still require argument-tampering, cross-workspace denial, role and least-privilege tests. Do not mass-revoke execution because application RPC flows may depend on these functions.
+- Leaked-password protection remains a project Auth configuration warning. It cannot be certified or fixed by a repository-only change; enable it in Supabase Auth settings and verify with an authentication test.
+- PR #260's latest known CI jobs passed: build/lint/typecheck plus disposable PostgreSQL migration replay, rollback, RLS/event/service-role boundaries, and international invoice/payment/quotation/accounting flow tests. These results validate that CI run only; they do not prove production migration, live provider or every workflow completion.
+- No production migration, provider activation, deployment or PR merge was performed as part of this audit.
