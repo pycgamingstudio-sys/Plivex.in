@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { refreshWorkspaceKey } from "@/lib/stores";
 import { isAffirmativeConfirmation } from "@/lib/assistant-confirmation-intent";
 import { streamAssistantChat } from "@/lib/assistant-streaming.mjs";
-import { getAssistantSpeechLanguage, normalizeAssistantSpeechText } from "@/lib/assistant-speech.mjs";
+import { getAssistantSpeechLanguage, mergeAssistantVoiceTranscript, normalizeAssistantSpeechText } from "@/lib/assistant-speech.mjs";
 
 const STARTERS = [
   "Mere business ki performance review karo",
@@ -354,9 +354,9 @@ export default function AssistantWidget() {
     recognition.lang = scriptHint ? "hi-IN" : (browserLanguage.startsWith("hi") ? "hi-IN" : browserLanguage.startsWith("en") ? "en-IN" : browserLanguage);
     recognition.interimResults = true;
     recognition.continuous = false;
+    const baseDraft = draft.trimEnd();
     recognition.onresult = (event) => {
-      const transcript = Array.from(event.results).map((result) => result[0]?.transcript || "").join(" ");
-      setDraft((current) => (current ? current + " " : "") + transcript);
+      setDraft(mergeAssistantVoiceTranscript(baseDraft, event.results));
     };
     recognition.onerror = () => {
       setListening(false);

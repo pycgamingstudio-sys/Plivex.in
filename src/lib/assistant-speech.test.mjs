@@ -23,3 +23,11 @@ test("normalizes and bounds speech text without changing meaningful content", ()
   assert.equal(normalizeAssistantSpeechText("abcdef", 3), "abc");
   assert.equal(normalizeAssistantSpeechText(null), "");
 });
+
+test("replaces interim voice transcript instead of appending duplicate recognition results", async () => {
+  const { mergeAssistantVoiceTranscript } = await import("./assistant-speech.mjs");
+  const results = [{ 0: { transcript: "invoice banao" } }, { 0: { transcript: "kal ke liye" } }];
+  assert.equal(mergeAssistantVoiceTranscript("Mere liye", results), "Mere liye invoice banao kal ke liye");
+  assert.equal(mergeAssistantVoiceTranscript("Mere liye", results), "Mere liye invoice banao kal ke liye");
+  assert.equal(mergeAssistantVoiceTranscript("", []), "");
+});
