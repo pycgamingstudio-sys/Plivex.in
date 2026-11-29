@@ -167,7 +167,7 @@ begin
     coalesce(sum(amount) filter(where cash_flow_activity='unclassified'),0),
     count(*) filter(where cash_flow_activity='unclassified' and gross_movement>0)
   into v_operating_rows,v_investing_rows,v_financing_rows,v_unclassified_rows,
-    v_operating,v_investing,v_financing,v_unclassified
+    v_operating,v_investing,v_financing,v_unclassified,v_unclassified_count
   from activity_lines;
 
   return jsonb_build_object(
