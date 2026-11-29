@@ -60,3 +60,34 @@ test("Main Workspace MCP read tools enforce scopes, workspace isolation and boun
   assert.match(mcp, /Math\.min\(100, Math\.max\(1, Number\(args\.limit\) \|\| 50\)\)/);
   assert.match(mcp, /Number\(x\.quantity\)<=Number\(x\.low_stock\)/);
 });
+
+test("OCR extraction validates untrusted fields and flags inconsistent totals for human review", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  const result = validateOcrExtraction({
+    document_type: "invoice", supplier_name: "Supplier", document_date: "2026-02-30",
+    due_date: "2026-03-15", currency: "inr", subtotal: "100", tax_total: 18, total: 125,
+    line_items: [{ description: "Item", quantity: "2", unit_price: "50", tax_rate: 18, line_total: 100 }],
+    confidence: 1.4,
+  });
+  assert.equal(result.document_date, null);
+  assert.equal(result.currency, "INR");
+  assert.equal(result.subtotal, 100);
+  assert.equal(result.confidence, null);
+  assert.ok(result.review_notes.some((note) => note.includes("invalid")));
+  assert.ok(result.review_notes.some((note) => note.includes("does not match")));
+});
+
+test("OCR extraction rejects non-object payloads and bounds oversized line-item arrays", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  assert.throws(() => validateOcrExtraction([]), /OCR_INVALID_RESPONSE/);
+  assert.throws(() => validateOcrExtraction({ line_items: Array(201).fill({}) }), /OCR_INVALID_RESPONSE/);
+});
+
+test("OCR extraction preserves missing values as null and marks unsupported document types", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  const result = validateOcrExtraction({ document_type: "bank_statement", total: "NaN", currency: "US" });
+  assert.equal(result.document_type, "other");
+  assert.equal(result.total, null);
+  assert.equal(result.supplier_name, null);
+  assert.ok(result.review_notes.length >= 3);
+});
