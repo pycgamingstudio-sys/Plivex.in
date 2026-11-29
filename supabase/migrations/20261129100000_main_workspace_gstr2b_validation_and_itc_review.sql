@@ -126,7 +126,7 @@ begin
   );
   return jsonb_build_object('ok',true,'import_id',v_import.id,'imported_rows',v_count);
 exception
-  when sqlstate '22007' or sqlstate '22008' then
+  when invalid_datetime_format or datetime_field_overflow then
     return jsonb_build_object('ok',false,'reason','invalid_gstr2b_line');
   when others then
     if sqlerrm='invalid_gstr2b_line' then
