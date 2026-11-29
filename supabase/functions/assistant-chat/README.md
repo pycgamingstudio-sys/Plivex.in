@@ -1,7 +1,7 @@
 # assistant-chat deployed source
 
-The currently deployed Supabase Edge Function uses `source/index.ts` as its entrypoint and imports the sibling `_shared/*.mjs` modules.
+Supabase is configured to use `source/index.ts` as the Edge Function entrypoint.
 
-Keep this source tree in version control together. The root `index.ts` is a legacy repository file and is **not** a faithful snapshot of deployed version 83.
+The deployment entrypoint is synchronized with the reviewed repository implementation in the sibling `index.ts`. It imports the shared validators, routing, analytics and execution contracts from `../../_shared/*.mjs`; those central shared modules are part of the deployment source and must be deployed together.
 
-Before deploying this function, use the explicit entrypoint `source/index.ts` and include every file under `_shared/`. Do not deploy the legacy root `index.ts` as a replacement. The repository test suite checks that all relative imports resolve.
+Do not deploy the legacy local helper mirror as a substitute for the central shared modules. The deployment-source tests verify relative import resolution, SSE completion behavior, privacy-safe request metrics, and parity for the merged supplier, stock-transfer, branch, permission and approval action families.
