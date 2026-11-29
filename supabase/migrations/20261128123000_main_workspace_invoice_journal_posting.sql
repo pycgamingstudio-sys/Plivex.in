@@ -91,7 +91,9 @@ begin
     raise exception using errcode='P0001',message='invoice_ledger_chart_account_missing';
   end if;
 
-  v_entry_number:='AUTO-INV-'||upper(substr(replace(new.id::text,'-',''),1,16));
+  -- Use the full UUID: truncated prefixes can collide across invoices created
+  -- by deterministic imports, fixtures, or high-volume issuance.
+  v_entry_number:='AUTO-INV-'||upper(replace(new.id::text,'-',''));
   insert into public.journal_entries(
     workspace_id,entry_number,entry_date,description,currency_code,
     source_type,source_id,status,idempotency_key,request_fingerprint,
