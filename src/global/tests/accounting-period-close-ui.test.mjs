@@ -14,3 +14,8 @@ test("finance panel exposes period lifecycle controls through server RPCs", () =
   assert.match(panel, /Review & close/);
   assert.match(panel, /period_has_open_items/);
 });
+
+test("only admins and accountants are offered period creation and close actions", () => {
+  assert.match(panel, /\{\["admin","accountant"\]\.includes\(user\?\.role\)&&<form onSubmit=\{createPeriod\}/);
+  assert.match(panel, /p\.status==="open"&&\["admin","accountant"\]\.includes\(user\?\.role\)&&<button/);
+});
