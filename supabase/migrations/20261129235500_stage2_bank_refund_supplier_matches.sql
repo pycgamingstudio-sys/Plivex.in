@@ -185,11 +185,17 @@ begin
   end if;
   select * into v_tx
   from public.bank_statement_transactions
-  where workspace_id=p_workspace_id and id=p_transaction_id and status='suggested'
+  where workspace_id=p_workspace_id and id=p_transaction_id
   for update;
   if not found then return jsonb_build_object('ok',false,'reason','match_suggestion_not_found'); end if;
   if num_nonnulls(v_tx.matched_invoice_id,v_tx.matched_expense_id,v_tx.matched_refund_id,v_tx.matched_purchase_bill_id)<>1 then
     return jsonb_build_object('ok',false,'reason','ambiguous_match_suggestion');
+  end if;
+  if v_tx.status='matched' then
+    return jsonb_build_object('ok',true,'duplicate',true);
+  end if;
+  if v_tx.status<>'suggested' then
+    return jsonb_build_object('ok',false,'reason','match_suggestion_not_found');
   end if;
   update public.bank_statement_transactions set status='matched'
   where workspace_id=p_workspace_id and id=p_transaction_id;
