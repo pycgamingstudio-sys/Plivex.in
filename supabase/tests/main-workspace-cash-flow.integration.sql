@@ -128,6 +128,11 @@ begin
 
  v_result:=public.main_workspace_set_account_cash_flow_activity(v_workspace,v_unclassified,'operating');
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Cash-flow classification update failed: %',v_result; end if;
+ if not exists(
+  select 1 from public.workspace_audit_events
+  where workspace_id=v_workspace and action='accounting.cash_flow_classification_updated'
+    and entity_id=v_unclassified::text
+ ) then raise exception 'Cash-flow classification update did not create an audit event'; end if;
  v_report:=public.main_workspace_cash_flow_statement(v_workspace,v_from,v_to);
  if (v_report->'operating'->>'net_cash_flow')::numeric<>130
    or (v_report->'unclassified'->>'net_cash_flow')::numeric<>0
