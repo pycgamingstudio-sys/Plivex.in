@@ -1,6 +1,4 @@
 const MAX_MINOR = 9_000_000_000_000_000n;
-const QTY_SCALE = 10_000n;
-const PRICE_SCALE = 1_000_000n;
 const PRODUCT_TO_MINOR_DIVISOR = 100_000_000n;
 const MONEY_SCALE = 1_000_000n;
 
@@ -50,7 +48,7 @@ export function calculateIndiaInvoiceLines({ items, invoiceSubtotal, discountTyp
   }
   if (discountMinor > subtotalMinor) throw new Error("invoice_discount_exceeds_subtotal");
 
-  const lines = items.map((item, index) => {
+  const lines = items.map((item) => {
     const quantityUnits = scaledDecimal(item?.quantity, 4, "invalid_invoice_quantity");
     const priceUnits = scaledDecimal(item?.rate, 6, "invalid_invoice_unit_price");
     if (quantityUnits <= 0n) throw new Error("invalid_invoice_quantity");
@@ -60,7 +58,7 @@ export function calculateIndiaInvoiceLines({ items, invoiceSubtotal, discountTyp
       : item.gst_rate;
     const rateBps = roundHalfUp(scaledDecimal(rateValue ?? "0", 6, "invalid_invoice_tax_rate"), 10_000n);
     if (rateBps > 10000n) throw new Error("invalid_invoice_tax_rate");
-    return { index, description: item.description, hsn_sac_code: item.hsn_sac_code,
+    return { description: item.description, hsn_sac_code: item.hsn_sac_code,
       unit_code: item.unit_code, quantity: item.quantity, unit_price: item.rate,
       lineSubtotalMinor: lineSubtotal, rateBps };
   });
