@@ -4,6 +4,7 @@ declare
   v_user uuid := '00000000-0000-4000-8000-000000000981';
   v_workspace text := 'stage3-retention-archive-test';
   v_archived integer;
+  v_second_run integer;
 begin
   insert into auth.users(id,aud,role,email,created_at,updated_at)
   values (v_user,'authenticated','authenticated','stage3-retention@example.test',now(),now())
@@ -17,7 +18,8 @@ begin
     workspace_id,storage_path,file_name,mime_type,size_bytes,sha256,category,retention_until,created_by
   ) values
     (v_workspace,v_workspace||'/expired/report.pdf','expired-report.pdf','application/pdf',8,repeat('a',64),'tax',current_date-1,v_user),
-    (v_workspace,v_workspace||'/future/report.pdf','future-report.pdf','application/pdf',8,repeat('b',64),'tax',current_date+30,v_user);
+    (v_workspace,v_workspace||'/future/report.pdf','future-report.pdf','application/pdf',8,repeat('b',64),'tax',current_date+30,v_user),
+    (v_workspace,v_workspace||'/today/report.pdf','today-report.pdf','application/pdf',8,repeat('c',64),'tax',current_date,v_user);
 
   v_archived := public.archive_expired_main_workspace_documents(10);
   if v_archived <> 1 then
@@ -37,6 +39,28 @@ begin
     raise exception 'Future-retention document was archived early';
   end if;
   if not exists (
+    select 1 from public.workspace_documents
+    where workspace_id=v_workspace and file_name='today-report.pdf' and archived_at is null
+  ) then
+    raise exception 'Same-day retention boundary must remain active until the next database date';
+  end if;
+  if not exists (
+    select 1 from public.workspace_documents
+    where workspace_id=v_workspace and file_name='expired-report.pdf'
+      and storage_path=v_workspace||'/expired/report.pdf'
+  ) then
+    raise exception 'Metadata-only archival changed the original storage path';
+  end if;
+  v_second_run := public.archive_expired_main_workspace_documents(10);
+  if v_second_run <> 0 then
+    raise exception 'Retention archive is not idempotent; second run archived % rows',v_second_run;
+  end if;
+  if (select count(*) from public.workspace_audit_events
+      where workspace_id=v_workspace and action='document.retention_archived'
+        and entity_type='workspace_document') <> 1 then
+    raise exception 'Retention archive produced duplicate audit events on replay';
+  end if;
+  if not exists (
     select 1 from public.workspace_audit_events
     where workspace_id=v_workspace and action='document.retention_archived'
       and entity_type='workspace_document'
@@ -54,5 +78,5 @@ begin
     raise exception 'Document retention worker privileges are not least-privilege';
   end if;
 end $$;
-select 'PASS: expired documents are archived once, future retention is preserved, and audit/cron/security contracts hold';
+select 'PASS: expired documents archive once, same-day/future dates remain active, storage metadata is preserved, and audit/cron/security contracts hold';
 rollback;
