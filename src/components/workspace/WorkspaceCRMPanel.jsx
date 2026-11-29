@@ -51,7 +51,7 @@ export default function WorkspaceCRMPanel({initialTab="leads"}){
  const completeActivity=id=>run(async()=>{const {data,error}=await supabase.rpc("main_workspace_complete_lead_activity",{p_workspace_id:workspaceId,p_activity_id:id});if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Could not complete follow-up.");},"Follow-up marked complete.");
  const filteredLeads=useMemo(()=>leads.filter(l=>[l.name,l.company,l.email,l.phone,l.requirement,l.source].join(" ").toLowerCase().includes(query.toLowerCase())),[leads,query]);
  const grouped=useMemo(()=>Object.fromEntries(stages.map(s=>[s,filteredLeads.filter(l=>l.stage===s)])),[filteredLeads,stages]);
- const activeLeads=leads.filter(l=>!["Won","Lost"].includes(l.stage));const totals=new Map();activeLeads.forEach(l=>totals.set(l.currency_code||currency,(totals.get(l.currency_code||currency)||0)+Number(l.value||0)));
+ const terminalStages=new Set(stageRecords.filter(stage=>stage.is_won||stage.is_lost).map(stage=>stage.name));const activeLeads=leads.filter(l=>!terminalStages.has(l.stage)&&!["Won","Lost"].includes(l.stage));const totals=new Map();activeLeads.forEach(l=>totals.set(l.currency_code||currency,(totals.get(l.currency_code||currency)||0)+Number(l.value||0)));
  const pipelineValue=[...totals.entries()].map(([c,v])=>money(v,c)).join(" · ")||money(0,currency);
  const followups=activities.filter(a=>a.due_at&&!a.completed_at).sort((a,b)=>new Date(a.due_at)-new Date(b.due_at)).slice(0,30);
  const selected=leads.find(l=>l.id===selectedLead);const selectedActivities=activities.filter(a=>a.lead_id===selectedLead);
