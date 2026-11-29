@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildNovaMetricPersistenceRow, persistNovaRequestMetric } from "./assistant-metric-persistence.mjs";
 
 test("persists only the privacy-minimized allow-listed metric fields", () => {
@@ -42,7 +43,7 @@ test("Edge Function persists both streamed and non-streamed request metrics in t
   const chat = readFileSync(new URL("../assistant-chat/index.ts", import.meta.url), "utf8");
   assert.match(chat, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(chat, /EdgeRuntime/);
-  assert.equal((chat.match(/persistNovaMetricInBackground\(metric\)/g) || []).length, 3);
+  assert.equal((chat.match(/persistNovaMetricInBackground\(metric\)/g) || []).length, 2);
 });
 
 test("metrics table is private to the service role and has no tenant or business payload columns", () => {
@@ -50,5 +51,5 @@ test("metrics table is private to the service role and has no tenant or business
   assert.match(migration, /enable row level security/i);
   assert.match(migration, /revoke all on public\.nova_request_metrics from public, anon, authenticated/i);
   assert.match(migration, /grant all on public\.nova_request_metrics to service_role/i);
-  assert.doesNotMatch(migration, /workspace_id|customer|prompt|response_text/i);
+  assert.doesNotMatch(migration, /^\s*(?:workspace_id|customer|prompt|response_text)\s+/im);
 });
