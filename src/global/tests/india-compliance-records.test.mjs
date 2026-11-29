@@ -162,6 +162,17 @@ test("India invoice math allocates flat discounts exactly and preserves zero-rat
  });
  assert.deepEqual(remainder.lines.map(x=>x.discount_amount),[0.33,0.33,0.34]);
  assert.equal(remainder.lines.reduce((sum,x)=>sum+x.discount_amount,0),1);
+ const rounded=calculateIndiaInvoiceLines({
+  items:[
+   {description:"Fraction A",quantity:1,rate:"0.005",gst_rate:0},
+   {description:"Fraction B",quantity:1,rate:"0.005",gst_rate:0},
+   {description:"Zero value",quantity:1,rate:0,gst_rate:0},
+  ],
+  invoiceSubtotal:"0.01",discountType:"flat",discount:0,invoiceTaxRate:18,
+ });
+ assert.equal(rounded.computedLineSubtotalMinor,1);
+ assert.equal(rounded.lineTaxableMinor,1);
+ assert.deepEqual(rounded.lines.map(x=>x.taxable_value),[0.01,0,0]);
 });
 
 test("India invoice math handles percentage discounts, fractional quantities and rejects invalid precision",()=>{
