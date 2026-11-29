@@ -203,13 +203,17 @@ Deno.serve(async (req: Request) => {
         const reason = String(data?.reason || "request_failed");
         const status = reason === "access_denied" || reason === "forbidden" ? 403
           : reason === "purchase_order_not_found" || reason === "warehouse_not_found" || reason === "lead_not_found" || reason === "client_not_found" || reason === "invoice_not_found" || reason === "sales_order_not_found" || reason === "delivery_challan_not_found" || reason === "credit_debit_note_not_found" || reason === "product_not_found" || reason === "warehouse_not_found" || reason === "batch_not_found" || reason === "serial_not_found" ? 404
-          : reason === "idempotency_conflict" || reason === "receipt_quantity_exceeded" || reason === "return_quantity_exceeded" || reason === "insufficient_stock" || reason === "insufficient_batch_stock" ? 409 : 400;
+          : reason === "idempotency_conflict" || reason === "receipt_quantity_exceeded" || reason === "return_quantity_exceeded" || reason === "insufficient_stock" || reason === "insufficient_batch_stock" || reason === "supplier_mismatch" ? 409 : 400;
         const messages: Record<string,string> = {
           access_denied: "You do not have access to this workspace.",
           forbidden: "Your workspace role cannot perform this operation.",
           invalid_currency: "Purchase order currency must match the workspace currency.",
           purchase_order_not_found: "Purchase order not found.",
           receipt_not_found: "Purchase receipt not found.",
+          supplier_mismatch: "The return supplier must match the supplier on the original purchase order.",
+          receipt_item_not_found: "The selected line does not belong to this goods receipt.",
+          invalid_purchase_return: "Purchase return details are invalid.",
+          invalid_purchase_return_item: "Return quantity or item details are invalid.",
           return_quantity_exceeded: "Returned quantity cannot exceed the received quantity less previous returns.",
           insufficient_stock: "The selected warehouse no longer has enough stock for this return.",
           insufficient_batch_stock: "The selected batch no longer has enough stock for this return.",
