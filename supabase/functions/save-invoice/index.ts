@@ -211,14 +211,24 @@ Deno.serve(async (req: Request) => {
     }
     const { items, id, invoiceId: _ignored, issue_invoice: _issueInvoice, issue_idempotency_key: _issueKey, ...data } = body;
     const isNonIndiaInvoice = countryCode !== "IN";
-    const safeItems = items.map((it: Record<string, unknown>) => ({
-      description: typeof it?.description === "string" ? it.description.slice(0, 500) : "",
-      quantity: Number.isFinite(Number(it?.quantity)) ? Math.max(0, Number(it.quantity)) : 0,
-      rate: Number.isFinite(Number(it?.rate)) ? Math.max(0, Number(it.rate)) : 0,
-      ...(!isNonIndiaInvoice && it?.gst_rate !== undefined && it?.gst_rate !== null && it?.gst_rate !== ""
-        ? { gst_rate: Number.isFinite(Number(it.gst_rate)) ? Math.max(0, Number(it.gst_rate)) : 0 }
-        : {}),
-    }));
+    const safeItems = items.map((raw: Record<string, unknown>) => {
+      // HSN/SAC and UQC are explicitly allow-listed and normalized before the
+      // workspace-scoped save_invoice RPC validates and persists them.
+      const it = {
+        ...raw,
+        hsn_sac_code: typeof raw?.hsn_sac_code === "string" ? raw.hsn_sac_code.trim() : null,
+        unit_code: typeof raw?.unit_code === "string" ? raw.unit_code.trim().toUpperCase() : "OTH",
+      };
+      return {
+        description: typeof it?.description === "string" ? it.description.slice(0, 500) : "",
+        quantity: Number.isFinite(Number(it?.quantity)) ? Math.max(0, Number(it.quantity)) : 0,
+        rate: Number.isFinite(Number(it?.rate)) ? Math.max(0, Number(it.rate)) : 0,
+        ...(!isNonIndiaInvoice && it?.gst_rate !== undefined && it?.gst_rate !== null && it?.gst_rate !== ""
+          ? { gst_rate: Number.isFinite(Number(it.gst_rate)) ? Math.max(0, Number(it.gst_rate)) : 0 }
+          : {}),
+        ...(!isNonIndiaInvoice ? { hsn_sac_code: it.hsn_sac_code, unit_code: it.unit_code } : {}),
+      };
+    });
     let saved: any = null;
     let issueError: { code?: string; message?: string } | null = null;
     if (isNonIndiaInvoice && body?.issue_invoice === true) {
