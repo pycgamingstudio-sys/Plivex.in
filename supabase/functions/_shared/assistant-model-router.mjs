@@ -266,7 +266,7 @@ export async function generateWithFallback({
   if (geminiKey) {
     const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
     for (const [index, model] of orderedGeminiModels.entries()) {
-      attempts.push({ provider: "gemini", model, timeoutMs: index === 0 ? 12000 : 8000 });
+      attempts.push({ provider: "gemini", model, timeoutMs: model === DEFAULT_GEMINI_MODELS[1] ? 8000 : 12000 });
     }
   }
   // Groq's current GPT-OSS endpoints are metered. Keep them off unless the
