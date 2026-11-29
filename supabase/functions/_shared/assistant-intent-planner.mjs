@@ -63,9 +63,9 @@ export function classifyBusinessIntents(value) {
 
 
 const EXTENDED_WRITE_ACTION_RULES = [
-  { type: "invite_supplier", pattern: /\\b(invite|send invite)\\b.{0,35}\\b(supplier|vendor)\\b|\\b(supplier|vendor)\\b.{0,35}\\b(invite|send invite)\\b|सप्लायर\\s*को\\s*निमंत्रण/iu },
-  { type: "invite_staff", pattern: /\\b(invite|send invite)\\b.{0,35}\\b(staff|employee|team member)\\b|\\b(staff|employee|team member)\\b.{0,35}\\b(invite|send invite)\\b|स्टाफ\\s*को\\s*निमंत्रण/iu },
-  { type: "schedule_lead_follow_up", pattern: /\\b(schedule|set up|create)\\b.{0,35}\\b(lead follow.?up|follow.?up with (?:the )?lead)\\b|\\b(lead follow.?up|follow.?up with (?:the )?lead)\\b.{0,35}\\b(schedule|set up|create)\\b|लीड\\s*(?:के लिए|पर)\\s*फॉलो.?अप/iu },
+  { type: "invite_supplier", pattern: /\b(invite|send invite)\b.{0,35}\b(supplier|vendor)\b|\b(supplier|vendor)\b.{0,35}\b(invite|send invite)\b|सप्लायर\s*को\s*निमंत्रण/iu },
+  { type: "invite_staff", pattern: /\b(invite|send invite)\b.{0,35}\b(staff|employee|team member)\b|\b(staff|employee|team member)\b.{0,35}\b(invite|send invite)\b|स्टाफ\s*को\s*निमंत्रण/iu },
+  { type: "schedule_lead_follow_up", pattern: /\b(schedule|set up|create)\b.{0,35}\b(lead follow.?up|follow.?up with (?:the )?lead)\b|\b(lead follow.?up|follow.?up with (?:the )?lead)\b.{0,35}\b(schedule|set up|create)\b|लीड\s*(?:के लिए|पर)\s*फॉलो.?अप/iu },
 ];
 
 export function classifyNovaExtendedWriteActions(value) {
