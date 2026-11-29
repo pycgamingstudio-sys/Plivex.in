@@ -237,7 +237,7 @@ Deno.serve(async(req:Request)=>{
       if(invoice.is_draft||["cancelled","void"].includes(String(invoice.status||"").toLowerCase())||invoice.currency!=="INR") return json({error:"Only an issued, active INR invoice can be prepared for an e-way bill."},409,origin);
       const [{data:buyer,error:buyerError},{data:items,error:itemsError}]=await Promise.all([
         invoice.client_id ? admin.from("clients").select("name,gstin,address").eq("id",invoice.client_id).eq("workspace_id",workspaceId).maybeSingle() : Promise.resolve({data:null,error:null}),
-        admin.from("invoice_items").select("description,quantity,rate,hsn_sac_code,unit_code").eq("invoice_id",invoice.id),
+        admin.from("invoice_items").select("description,quantity,rate,gst_rate,hsn_sac_code,unit_code").eq("invoice_id",invoice.id),
       ]);
       if(buyerError||itemsError) return json({error:"Customer or invoice line details could not be loaded."},500,origin);
       const buyerDetails=buyer||invoice.invoice_snapshot?.client||{};
