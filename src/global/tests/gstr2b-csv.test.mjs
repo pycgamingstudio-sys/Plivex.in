@@ -9,7 +9,7 @@ const csv=(rows)=>[header,...rows].join("\n");
 test("GSTR-2B CSV parses valid GSTIN, invoice date and decimal tax amounts",()=>{
   assert.deepEqual(parseGstr2bCsv(csv([valid]),"2026-04-01","2026-04-30"),[{
     supplier_gstin:"27ABCDE1234F1Z5",invoice_number:"INV-001",invoice_date:"2026-04-15",
-    taxable_value:1000,cgst:90,sgst:90,igst:0,
+    taxable_value:"1000.00",cgst:"90",sgst:"90",igst:"0",
   }]);
 });
 
@@ -19,6 +19,14 @@ test("GSTR-2B CSV rejects invalid GSTIN, impossible/out-of-period dates and malf
   assert.throws(()=>parseGstr2bCsv(csv([valid.replace("2026-04-15","2026-05-01")]),"2026-04-01","2026-04-30"),/outside the selected period/);
   assert.throws(()=>parseGstr2bCsv(csv([valid.replace(",90,90,0",",NaN,90,0")]),"2026-04-01","2026-04-30"),/invalid cgst/);
   assert.throws(()=>parseGstr2bCsv(csv([valid.replace(",90,90,0",",-1,90,0")]),"2026-04-01","2026-04-30"),/invalid cgst/);
+});
+
+test("GSTR-2B CSV preserves large decimal amounts without IEEE-754 rounding",()=>{
+  const precise=valid.replace("1000.00","99999999999999.9999").replace(",90,90,0",",0.0001,0.0002,0");
+  const [row]=parseGstr2bCsv(csv([precise]),"2026-04-01","2026-04-30");
+  assert.equal(row.taxable_value,"99999999999999.9999");
+  assert.equal(row.cgst,"0.0001");
+  assert.equal(row.sgst,"0.0002");
 });
 
 test("GSTR-2B CSV rejects broken quoting, duplicate headers, malformed rows and excess rows",()=>{
