@@ -14,9 +14,9 @@ test("Nova model schema exposes the already registered stock-adjustment action i
 });
 
 test("stock adjustment remains distinct from receipt and transfer and requires product, non-zero delta and reason", () => {
-  assert.match(validator, /quantity_delta === 0/);
+  assert.match(validator, /quantityDelta === 0/);
   assert.match(validator, /!notes/);
-  assert.match(chat, /distinct from a goods receipt or transfer/);
+  assert.match(chat, /substitute for a goods receipt or transfer/);
   assert.match(confirmer, /type === "adjust_global_stock"/);
   assert.match(confirmer, /global-stock-movements/);
   assert.match(confirmer, /replayError/);
