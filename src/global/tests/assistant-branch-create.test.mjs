@@ -21,7 +21,7 @@ test("branch creation is allow-listed and checked against live workspace context
   const result = validateGlobalBranchAction(validAction);
   assert.equal(validateGlobalBranchAgainstContext(result, { branches: [] }).ok, true);
   assert.equal(validateGlobalBranchAgainstContext(result, { branches: [{ name: "Other", branch_code: "DEL-N" }] }).reason, "duplicate_code");
-  assert.match(registry, /create_global_branch: \\{ module: "branches", approval: "user_confirmation"/);
+  assert.ok(registry.includes('create_global_branch: { module: "branches", approval: "user_confirmation"'));
   assert.match(chat, /validateGlobalBranchAction/);
   assert.match(chat, /type === "create_global_branch"/);
 });
@@ -29,6 +29,6 @@ test("branch creation is allow-listed and checked against live workspace context
 test("branch confirmation is idempotent, Main Workspace scoped and post-verified", () => {
   assert.match(confirm, /assistant_create_global_branch_idempotent/);
   assert.match(confirm, /p_workspace_id: workspaceId/);
-  assert.match(confirm, /branch\\.branchId/);
+  assert.ok(confirm.includes("branch.branchId"));
   assert.match(confirm, /verified/);
 });
