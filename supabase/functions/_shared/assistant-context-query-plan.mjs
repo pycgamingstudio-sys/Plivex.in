@@ -3,7 +3,7 @@ const matches = (value, pattern) => pattern.test(String(value || "").toLowerCase
 export function getLiveContextQueryPlan(userText = "") {
   const text = String(userText || "").slice(0, 5000);
   const finance = matches(text, /\b(sales|revenue|profit|loss|cash flow|financial|finance|income|turnover|performance|business report|business performance|growth|p&l)\b|बिक्री|मुनाफा|लाभ|नुकसान|कमाई|आमदनी|व्यापार की स्थिति/);
-  const invoiceIntent = matches(text, /\b(invoice|invoices|bill|billing|payment|paid|pending|overdue|receivable|outstanding)\b|इनवॉइस|बिल|भुगतान|बकाया/);
+  const invoiceIntent = matches(text, /\b(invoice|invoices|bill|billing|payment|paid|pending|overdue|receivable|outstanding|reminder|reminders)\b|इनवॉइस|बिल|भुगतान|बकाया/);
   const clientIntent = matches(text, /\b(client|clients|customer|customers|grahak|contact)\b|ग्राहक/);
   const inventoryIntent = matches(text, /\b(stock|inventory|product|products|item|items|warehouse|godown|batch|transfer|low stock)\b|स्टॉक|माल|गोदाम|भंडार/);
   const expenseIntent = matches(text, /\b(expense|expenses|cost|costs|kharcha|kharche|spending)\b|खर्च|व्यय/);
