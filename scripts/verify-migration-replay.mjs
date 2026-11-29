@@ -52,7 +52,7 @@ const candidatePlan = [
     return { version: match[1], path, kind: "current-local" };
   }),
 ].sort((a, b) => a.version.localeCompare(b.version));
-if (candidatePlan.length !== 167 || new Set(candidatePlan.map((x) => x.path)).size !== 166) {
+if (candidatePlan.length !== 167 || new Set(candidatePlan.map((x) => x.path)).size !== 167) {
   fail("Candidate replay plan must contain 37 recovered historical and all 130 current local migrations");
 }
 
