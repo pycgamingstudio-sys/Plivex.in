@@ -183,7 +183,15 @@ Deno.serve(async (req: Request) => {
         }
         const resolvedRateBps = resolved.rule.components.reduce((sum:number,component:any)=>sum+Number(component.rateBps),0);
         if (Math.abs(resolvedRateBps / 100 - rate) > 0.0001) {
-          return json({ error:"The India GST rule rate does not match the selected invoice slab: " + taxCode, code:"GST_RULE_RATE_MISMATCH" },422,origin);
+          if (body?.issue_invoice === true) {
+            return json({ error:"The India GST rule rate does not match the selected invoice slab: " + taxCode, code:"GST_RULE_RATE_MISMATCH" },422,origin);
+          }
+          snapshots.push({
+            taxCode, treatment, status:"needs_review", ruleId:resolved.rule.id,
+            version:resolved.rule.version, effectiveFrom:resolved.rule.effectiveFrom,
+            source:resolved.rule.source, components:resolved.rule.components,
+          });
+          continue;
         }
         resolvedRateByPercent.set(rate, { rate:resolvedRateBps / 100, rule:resolved.rule, mode:resolved.mode });
         snapshots.push({
