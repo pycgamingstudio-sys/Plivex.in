@@ -15,7 +15,7 @@ import { validateGlobalExpenseAction } from "../_shared/assistant-global-expense
 import { routeExpenseActionForWorkspace } from "../_shared/assistant-expense-workspace-routing.mjs";
 import { validateGlobalProductAction } from "../_shared/assistant-global-product-validation.mjs";
 import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../_shared/assistant-tool-registry.mjs";
-import { buildBusinessIntentHints } from "../_shared/assistant-intent-planner.mjs";
+import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../_shared/assistant-intent-planner.mjs";
 import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../_shared/assistant-business-analytics.mjs";
 import { detectSupplementaryContextNeeds } from "../_shared/assistant-context-intent.mjs";
 import { buildConversationRoutingText } from "../_shared/assistant-conversation-context.mjs";
@@ -681,7 +681,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const conversationRoutingText = buildConversationRoutingText(incoming);
-    const deterministicIntentHints = buildBusinessIntentHints(latestUserText);
+    const deterministicIntentHints = { ...buildBusinessIntentHints(latestUserText), extendedWriteActions: classifyNovaExtendedWriteActions(latestUserText) };
     // Follow-up questions inherit only a bounded recent user-turn context for
     // data routing; the model still receives the full bounded chat history.
     const hasReadQueryIntent = /(due|balance|ledger|pending|kitna|kitne|baki|baaki|outstanding|total|report|dikha|bata|show|list|how many|how much|overdue|last month|previous month|pichle)/i.test(String(conversationRoutingText));
