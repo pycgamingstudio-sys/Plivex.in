@@ -127,7 +127,7 @@ export function buildBusinessHealthScore({
     const total=Math.max(0,amountOf(x.total));
     const paid=Math.min(total,Math.max(0,amountOf(x.amountPaid??x.amount_paid)||(isPaid(x)?total:0)));
     const due=dateOf(x.dueDate||x.due_date);
-    return /^\\d{4}-\\d{2}-\\d{2}$/.test(due)&&due<asOf?sum+Math.max(0,total-paid):sum;
+    return /^\d{4}-\d{2}-\d{2}$/.test(due)&&due<asOf?sum+Math.max(0,total-paid):sum;
   },0);
   if(totalInvoiced>0){
     dimensions.push({key:"collections",label:"Collections",score:clampScore(collected/totalInvoiced*100),weight:30,detail:{collected:round2(collected),invoiced:round2(totalInvoiced)}});
