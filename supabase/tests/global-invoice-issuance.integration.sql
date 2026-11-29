@@ -81,7 +81,7 @@ BEGIN
   END IF;
 
   -- Flush the deferred stock-allocation trigger and verify the immutable COGS journal.
-  SET CONSTRAINTS invoice_inventory_cogs_journal IMMEDIATE;
+  SET CONSTRAINTS ALL IMMEDIATE;
   SELECT count(*) INTO v_cogs_count FROM global.journal_entries
   WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
     AND source_type='inventory_cogs' AND source_id=v_invoice_id;
