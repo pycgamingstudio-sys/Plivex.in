@@ -133,8 +133,12 @@ begin
     )
     on conflict(workspace_id,warehouse_id,product_id,batch_number)
     do update set
+      unit_cost_minor=round(
+        (global.inventory_batches.quantity*global.inventory_batches.unit_cost_minor
+          + excluded.quantity*excluded.unit_cost_minor)
+        / nullif(global.inventory_batches.quantity+excluded.quantity,0)
+      )::bigint,
       quantity=global.inventory_batches.quantity+excluded.quantity,
-      unit_cost_minor=excluded.unit_cost_minor,
       expires_on=coalesce(excluded.expires_on,global.inventory_batches.expires_on);
 
     insert into global.purchase_receipt_items(
