@@ -21,6 +21,15 @@ insert into public.workspace_settings(workspace_id,country_code,locale_code,curr
 values ('workspace-recurring-regression','IN','en-IN','INR','55555555-5555-4555-8555-555555555555')
 on conflict(workspace_id) do nothing;
 
+-- Invoice issuance journals require the standard receivable, revenue and tax accounts.
+insert into public.accounting_accounts(
+ id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active
+) values
+ ('55555555-5555-4555-8555-000000000011','workspace-recurring-regression',gen_random_uuid(),'1100','Regression Receivables','asset','debit',true),
+ ('55555555-5555-4555-8555-000000000012','workspace-recurring-regression',gen_random_uuid(),'4000','Regression Revenue','revenue','credit',true),
+ ('55555555-5555-4555-8555-000000000013','workspace-recurring-regression',gen_random_uuid(),'2100','Regression Tax Payable','liability','credit',true)
+on conflict(id) do nothing;
+
 select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
 select set_config('request.jwt.claim.role','authenticated',true);
 
