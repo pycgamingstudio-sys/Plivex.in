@@ -5,11 +5,15 @@ import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../");
-const entrypoint = resolve(root, "supabase/functions/assistant-confirm/source/index.ts");
+const functionDir = resolve(root, "supabase/functions/assistant-confirm");
+const entrypoint = resolve(functionDir, "index.ts");
+const sourceSnapshot = resolve(functionDir, "source/index.ts");
 const configText = readFileSync(resolve(root, "supabase/config.toml"), "utf8");
 
-test("deployed assistant-confirm v24 entrypoint and JWT gateway setting are versioned", () => {
+test("deployed assistant-confirm entrypoint and JWT gateway setting are versioned", () => {
   assert.ok(existsSync(entrypoint));
+  assert.ok(existsSync(sourceSnapshot));
+  assert.equal(readFileSync(sourceSnapshot, "utf8").replaceAll("../../_shared/", "../_shared/"), readFileSync(entrypoint, "utf8"));
   assert.match(configText, /\[functions\.assistant-confirm\][\s\S]*?verify_jwt\s*=\s*true/);
 });
 
