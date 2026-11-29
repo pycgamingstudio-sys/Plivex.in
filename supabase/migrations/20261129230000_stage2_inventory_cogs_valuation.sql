@@ -157,8 +157,25 @@ grant select on global.invoice_stock_valuation to authenticated;
 
 
 -- Post immutable, idempotent COGS journals only after every stock allocation is valued.
-alter table global.journal_entries
-  drop constraint if exists global_journal_entries_source_type_check;
+do $cogs_source_type_constraint$
+declare
+  v_constraint record;
+begin
+  -- The original inline CHECK may have the PostgreSQL-generated name
+  -- journal_entries_source_type_check rather than the schema-prefixed name.
+  -- Remove every source_type CHECK before installing the canonical constraint.
+  for v_constraint in
+    select conname
+    from pg_constraint
+    where conrelid = 'global.journal_entries'::regclass
+      and contype = 'c'
+      and position('source_type' in pg_get_constraintdef(oid)) > 0
+  loop
+    execute format('alter table global.journal_entries drop constraint %I', v_constraint.conname);
+  end loop;
+end;
+$cogs_source_type_constraint$;
+
 alter table global.journal_entries
   add constraint global_journal_entries_source_type_check
   check (source_type in (
