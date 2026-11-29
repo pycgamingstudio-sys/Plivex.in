@@ -167,8 +167,24 @@ Deno.serve(async (req: Request) => {
           countryCode:"IN", jurisdictionId:"IN", invoiceDate:String(body.issue_date || body.invoice_snapshot.issueDate || ""),
           treatment, taxCode,
         }, isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
-        if (!resolved.ok) return json({ error:"The selected India GST slab has no effective Supabase rule: " + taxCode },422,origin);
+        if (!resolved.ok) {
+          if (body?.issue_invoice === true) {
+            return json({
+              error:"The selected India GST slab has no effective verified Supabase rule: " + taxCode,
+              code:"TAX_RULE_UNVERIFIED",
+              can_save_as_draft:true,
+            },422,origin);
+          }
+          snapshots.push({
+            taxCode, treatment, status:"needs_review", ruleId:null,
+            version:null, effectiveFrom:null, source:null, components:[],
+          });
+          continue;
+        }
         const resolvedRateBps = resolved.rule.components.reduce((sum:number,component:any)=>sum+Number(component.rateBps),0);
+        if (Math.abs(resolvedRateBps / 100 - rate) > 0.0001) {
+          return json({ error:"The India GST rule rate does not match the selected invoice slab: " + taxCode, code:"GST_RULE_RATE_MISMATCH" },422,origin);
+        }
         resolvedRateByPercent.set(rate, { rate:resolvedRateBps / 100, rule:resolved.rule, mode:resolved.mode });
         snapshots.push({
           taxCode, treatment, status:resolved.mode, ruleId:resolved.rule.id,
@@ -198,14 +214,16 @@ Deno.serve(async (req: Request) => {
         indiaTaxRuleSnapshots:snapshots,
         indiaSupplyType:supplyType,
         indiaTaxMode:supplyType === "INTRA" ? "CGST+SGST" : supplyType === "INTER" ? "IGST" : null,
-        indiaTaxRuleMode:!snapshots.length ? "unresolved" : snapshots.some((rule)=>rule.status === "draft_test") ? "draft_test" : "verified",
+        indiaTaxRuleMode:!snapshots.length ? "unresolved" : snapshots.every((rule)=>rule.status === "verified") ? "verified" : snapshots.some((rule)=>rule.status === "draft_test") ? "draft_test" : "needs_review",
       };
     }
+    const indiaTaxSnapshots = body?.invoice_snapshot?.indiaTaxRuleSnapshots;
     if (countryCode === "IN" && body?.issue_invoice === true
-      && body?.invoice_snapshot?.indiaTaxRuleMode === "draft_test") {
+      && Array.isArray(indiaTaxSnapshots) && indiaTaxSnapshots.length > 0
+      && body?.invoice_snapshot?.indiaTaxRuleMode !== "verified") {
       return json({
-        error: "India GST rules are draft-only and not legally verified. Save this invoice as a draft; tax issuance requires verified rules.",
-        code: "TAX_RULE_DRAFT_ONLY",
+        error: "India GST rules are not verified. Save this invoice as a draft; tax issuance requires verified rules.",
+        code: body?.invoice_snapshot?.indiaTaxRuleMode === "draft_test" ? "TAX_RULE_DRAFT_ONLY" : "TAX_RULE_UNVERIFIED",
         can_save_as_draft: true,
       }, 409, origin);
     }
