@@ -21,7 +21,7 @@ test("validates a draft invoice with bounded line items and exact currency", () 
 
 test("rejects malformed dates, quantities, prices, discounts, IDs and line counts", () => {
   for (const patch of [
-    { issue_date: "2026-02-30" }, { due_date: "2026-11-01" }, { currency_code: "INR!" },
+    { issue_date: "2026-02-30" }, { due_date: "2026-11-01" }, { currency_code: "INR!" }, { currency_code: "EUR" },
     { client_id: "not-a-uuid" }, { items: [] },
     { items: [{ description: "bad", quantity: 0, unit_price: 10 }] },
     { items: [{ description: "bad", quantity: 1, unit_price: 10, discount: 11 }] },
