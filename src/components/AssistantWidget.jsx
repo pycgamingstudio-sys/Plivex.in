@@ -25,7 +25,7 @@ async function readableError(error) {
   return error?.message || "Could not connect to the assistant. Please try again.";
 }
 
-export default function AssistantWidget() {
+export default function AssistantWidget({ openOnMount = false } = {}) {
   const { isAuthenticated, isLoadingAuth } = useAuth();
   const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
@@ -49,6 +49,10 @@ export default function AssistantWidget() {
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy, open]);
+
+  useEffect(() => {
+    if (openOnMount) setOpen(true);
+  }, [openOnMount]);
 
   useEffect(() => () => {
     if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
