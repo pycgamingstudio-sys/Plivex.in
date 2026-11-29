@@ -29,6 +29,7 @@ declare
   v_coverage jsonb := '{}'::jsonb;
   v_has_warehouse_stock boolean := false;
   v_low_stock_count bigint := 0;
+  v_low_stock_threshold_count bigint := 0;
   v_active_products bigint := 0;
   v_warehouse_count bigint := 0;
   v_batch_count bigint := 0;
@@ -182,8 +183,9 @@ begin
       where s.workspace_id=p_workspace_id
       group by p.unit
     ) x;
-    select count(*) filter(where s.reorder_level>0 and s.quantity<=s.reorder_level)::bigint
-    into v_low_stock_count
+    select count(*) filter(where s.reorder_level>0)::bigint,
+      count(*) filter(where s.reorder_level>0 and s.quantity<=s.reorder_level)::bigint
+    into v_low_stock_threshold_count,v_low_stock_count
     from global.warehouse_stock_levels s where s.workspace_id=p_workspace_id;
   else
     select coalesce(jsonb_agg(jsonb_build_object(
@@ -197,8 +199,9 @@ begin
       where s.workspace_id=p_workspace_id
       group by p.unit
     ) x;
-    select count(*) filter(where s.reorder_level>0 and s.quantity<=s.reorder_level)::bigint
-    into v_low_stock_count
+    select count(*) filter(where s.reorder_level>0)::bigint,
+      count(*) filter(where s.reorder_level>0 and s.quantity<=s.reorder_level)::bigint
+    into v_low_stock_threshold_count,v_low_stock_count
     from global.stock_levels s where s.workspace_id=p_workspace_id;
   end if;
 
@@ -255,7 +258,9 @@ begin
 
   v_inventory := jsonb_build_object(
     'active_product_count',v_active_products,'active_warehouse_count',v_warehouse_count,
-    'stock_by_unit',v_stock_by_unit,'low_stock_count',v_low_stock_count,
+    'stock_by_unit',v_stock_by_unit,'low_stock_count',case when v_low_stock_threshold_count>0 then v_low_stock_count else null end,
+    'low_stock_threshold_count',v_low_stock_threshold_count,
+    'low_stock_availability',case when v_low_stock_threshold_count>0 then 'available' else 'not_configured' end,
     'low_stock_source',case when v_has_warehouse_stock then 'warehouse_stock_levels' else 'stock_levels' end,
     'active_batch_count',v_batch_count,'expired_batch_count',v_expired_batches,
     'expiring_within_30_days_count',v_expiring_batches,
