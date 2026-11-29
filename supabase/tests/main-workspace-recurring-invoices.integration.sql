@@ -47,6 +47,32 @@ insert into public.invoices(
 insert into public.invoice_items(invoice_id,description,quantity,rate,gst_rate,hsn_sac_code,unit_code)
 values ('55555555-5555-4555-8555-000000000001','Regression service',2,50,18,'9983','OTH');
 
+-- Issuing an invoice must create a balanced posted journal. Its lines are
+-- inserted while draft, then the journal is atomically transitioned to posted.
+do $invoice_journal$
+declare
+ v_entry public.journal_entries%rowtype;
+ v_lines integer;
+ v_debits numeric;
+ v_credits numeric;
+begin
+ select * into v_entry from public.journal_entries
+ where workspace_id='workspace-recurring-regression'
+   and source_type='invoice_issued'
+   and source_id='55555555-5555-4555-8555-000000000001';
+ if not found or v_entry.status<>'posted' then
+  raise exception 'Issued invoice did not produce a posted journal entry';
+ end if;
+ select count(*),coalesce(sum(debit),0),coalesce(sum(credit),0)
+ into v_lines,v_debits,v_credits
+ from public.journal_entry_lines
+ where workspace_id=v_entry.workspace_id and entry_id=v_entry.id;
+ if v_lines<2 or v_debits<>v_credits or v_debits<>118 then
+  raise exception 'Invoice journal is not balanced: lines %, debit %, credit %',v_lines,v_debits,v_credits;
+ end if;
+end;
+$invoice_journal$;
+
 insert into public.invoices(
  id,workspace_id,created_by,number,client_name,issue_date,currency,status,is_draft,
  subtotal,tax_value,total,invoice_snapshot
