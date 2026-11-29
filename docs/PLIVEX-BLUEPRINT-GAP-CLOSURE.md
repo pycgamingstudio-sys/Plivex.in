@@ -73,7 +73,7 @@ These are operational heuristics, not autonomous AI decisions, audited financial
 - Provider-backed Shopify and marketplace lead connectors.
 - Direct bank feed adapters.
 - Visual automation builder with approval/idempotency/audit controls.
-- Voice-enabled Nova, product/customer profitability and trend forecasts.
+- Product/customer profitability and trend forecasts. AI/Nova and voice assistant scope is explicitly excluded from this non-AI blueprint pass.
 - Industry onboarding templates and consolidated branch/country dashboards.
 
 ## Definition of done
@@ -87,7 +87,7 @@ A workstream is not complete until its database and server-side behavior, Main W
 - The 15 RLS-without-policy tables were checked against live table ACLs. The reviewed ACLs grant table privileges to `postgres` and/or `service_role`; no `authenticated` or `anon` table grants were present in this check. This reduces direct PostgREST exposure for these tables, but does not replace review of service-role call paths, views, functions or future grants.
 - The 71 SECURITY DEFINER findings include Nova/assistant functions and non-AI workspace functions. A finding means authenticated execution is granted; it is not by itself proof of an exploit. The non-AI functions still require argument-tampering, cross-workspace denial, role and least-privilege tests. Do not mass-revoke execution because application RPC flows may depend on these functions.
 - Leaked-password protection remains a project Auth configuration warning. It cannot be certified or fixed by a repository-only change; enable it in Supabase Auth settings and verify with an authentication test.
-- PR #260's latest known CI jobs passed: build/lint/typecheck plus disposable PostgreSQL migration replay, rollback, RLS/event/service-role boundaries, and international invoice/payment/quotation/accounting flow tests. These results validate that CI run only; they do not prove production migration, live provider or every workflow completion.
+- A prior combined CI run on commit `b93f1487891808aafcac77fc7bc01faa1a3a78ba` passed build/lint/typecheck and disposable PostgreSQL migration replay, rollback, RLS/event/service-role boundaries, and international invoice/payment/quotation/accounting flow tests. This is an older commit, not verification of the current PR head.
 - No production migration, provider activation, deployment or PR merge was performed as part of this audit.
 
 
@@ -105,3 +105,10 @@ A workstream is not complete until its database and server-side behavior, Main W
 - Posting requires every allocation to have a known batch cost, uses the workspace's seeded Inventory (1200) and Cost of Goods Sold (5000) accounts, matches the workspace currency, and is idempotent per workspace/invoice.
 - Untracked allocations remain visible in `global.invoice_stock_valuation` and deliberately prevent partial/understated COGS posting. If allocation valuation is later corrected, the deferred update trigger can retry the posting.
 - Added source-contract regression coverage. Disposable PostgreSQL replay and full CI for the current PR head still need to be confirmed; no production migration or deployment was performed.
+
+
+## Scope clarification — non-AI blueprint
+
+- Plivex Nova, voice assistant features and AI-provider integrations are excluded from this non-AI blueprint completion target. Existing assistant code is not removed by this register.
+- The blueprint is not 100% complete while any code-level gap above remains open or any external provider dependency lacks sandbox/live evidence.
+- Current PR head verification must be reported separately from historical CI runs; a prior green run must never be presented as current-head evidence.
