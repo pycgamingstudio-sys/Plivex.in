@@ -5,7 +5,7 @@ import { validateAssistantAttachment } from "./assistant-attachment.mjs";
 const samples = [
   ["image/jpeg", "/9j/4AAQSkZJRgABAQ=="],
   ["image/png", "iVBORw0KGgoAAAANSUhEUg=="],
-  ["image/webp", "UklGRiAgV0VCUA=="],
+  ["image/webp", "UklGRiIAAABXRUJQVlA4IBYAAAAwAQCdASoBAAEAAUAmJaQAA3AA/v89WAAAAA=="],
   ["application/pdf", "JVBERi0xLjQK"],
 ];
 
