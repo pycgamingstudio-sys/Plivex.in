@@ -413,6 +413,16 @@ Deno.serve(async (req: Request) => {
       const timezone = clean(body.timezone || "UTC", 80);
       try { new Intl.DateTimeFormat("en", { timeZone: timezone }).format(new Date()); } catch { throw new Error("INVALID_TIMEZONE"); }
       const triggerType = body.triggerType === "schedule" ? "schedule" : "event";
+      const eventType = triggerType === "schedule" ? "automation.schedule_due" : clean(body.eventType, 80);
+      const conditions = isObject(body.conditions) ? body.conditions : {};
+      if ((triggerType === "event" && !EVENT_TYPES.has(eventType))
+        || Object.keys(conditions).some((key) => !["status_equals","stage_equals","provider_key_equals","webhook_event_type_equals"].includes(key))
+        || (conditions.status_equals !== undefined && (typeof conditions.status_equals !== "string" || conditions.status_equals.length > 40))
+        || (conditions.stage_equals !== undefined && !["new","qualified","proposal","negotiation","won","lost"].includes(String(conditions.stage_equals)))
+        || (conditions.provider_key_equals !== undefined && !["shopify","custom"].includes(String(conditions.provider_key_equals)))
+        || (conditions.webhook_event_type_equals !== undefined && (typeof conditions.webhook_event_type_equals !== "string" || conditions.webhook_event_type_equals.length > 120))) {
+        throw new Error("INVALID_AUTOMATION_CONDITIONS");
+      }
       let nextRunAt: string | null = null;
       if (triggerType === "schedule") {
         const frequency = clean(body.scheduleFrequency, 10);
