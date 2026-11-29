@@ -14,7 +14,7 @@ import { validateGlobalApprovalDecisionAction, validateGlobalApprovalDecisionAga
 import { validateGlobalExpenseAction } from "../../_shared/assistant-global-expense-validation.mjs";
 import { routeExpenseActionForWorkspace } from "../../_shared/assistant-expense-workspace-routing.mjs";
 import { validateGlobalProductAction } from "../../_shared/assistant-global-product-validation.mjs";
-import { normalizeAssistantActionBatch } from "../../_shared/assistant-tool-registry.mjs";
+import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../../_shared/assistant-tool-registry.mjs";
 import { buildBusinessIntentHints } from "../../_shared/assistant-intent-planner.mjs";
 import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../../_shared/assistant-business-analytics.mjs";
 import { detectSupplementaryContextNeeds } from "../../_shared/assistant-context-intent.mjs";
@@ -1156,10 +1156,12 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // Enrich every AI-generated invoice draft with the signed-in workspace's saved business defaults.
     // Final write-intent gate: a normal question or unrelated sentence cannot
     // resurrect a create_* action merely because an old command remains in chat history.
-    const hasCurrentWriteIntent = explicitWriteIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
+    const invitationOrFollowUpIntent = /\b(invite|invitation|onboard|schedule|follow.?up|callback)\b/i.test(currentUserText);
+    const hasCurrentWriteIntent = explicitWriteIntent || invitationOrFollowUpIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
+    const isRegisteredWriteAction = (item: any) => Boolean(ASSISTANT_WRITE_TOOLS[String(item?.type || "")]);
     if (!hasCurrentWriteIntent) {
-      parsed.actions = (Array.isArray(parsed.actions) ? parsed.actions : []).filter((item: any) => !/^create_/.test(String(item?.type || "")));
-      if (parsed.action && /^create_/.test(String(parsed.action.type || ""))) parsed.action = { type: "none", payload: {} };
+      parsed.actions = (Array.isArray(parsed.actions) ? parsed.actions : []).filter((item: any) => !isRegisteredWriteAction(item));
+      if (parsed.action && isRegisteredWriteAction(parsed.action)) parsed.action = { type: "none", payload: {} };
     }
     const candidateActions = Array.isArray(parsed.actions) ? parsed.actions : (parsed.action && parsed.action.type !== "none" ? [parsed.action] : []);
     const enrichedActions = candidateActions.map((candidate: any) => {
@@ -1243,6 +1245,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const uniqueRawActions = [...new Map(rawActions.map((item: any) => [JSON.stringify(item), item])).values()];
     const normalizedBatch = normalizeAssistantActionBatch(uniqueRawActions, validateAction);
     const proposedActions = normalizedBatch.actions;
+    if (proposedActions.some((item: any) => ["invite_supplier", "invite_staff", "schedule_lead_follow_up"].includes(item.type)) && proposedActions.length > 1) {
+      return json({ reply: "Supplier invitations, staff invitations and CRM follow-ups must each be confirmed separately. Nothing has been saved." });
+    }
     if (proposedActions.some((item: any) => item.type === "create_warehouse") && proposedActions.length > 1) {
       return json({ reply: "Warehouse creation is a separate, permission-checked operation. Please prepare it in a separate message from other changes. Nothing has been saved." });
     }
