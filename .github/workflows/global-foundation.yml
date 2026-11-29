@@ -136,7 +136,7 @@ jobs:
         run: |
           set -euo pipefail
           db=plivex_migration_replay
-          psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-business-data.integration.sql
+          # verify-migration-replay.mjs already installs and validates the shared Global business-data fixtures.
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-ledger.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-issuance.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-approval-gates.integration.sql
