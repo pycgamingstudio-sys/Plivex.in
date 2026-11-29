@@ -132,7 +132,7 @@ test("E-invoice payload applies invoice discounts and reconciles GST components 
 test("E-invoice and e-way bill payloads share exact paise arithmetic and reconcile invoice discounts",()=>{
  assert.equal((edge.match(/calculateIndiaInvoiceLines\(/g)||[]).length,2);
  assert.match(edge,/lineTaxMinor-Math\.round\(totalTax\*100\)/);
- assert.match(edge,/lineTaxMinor-Math\.round\(Number\(invoice\.tax_value\|\|0\)\*100\)/);
+ assert.match(edge,/lineTaxMinor-Math\.round\(invoiceTax\*100\)/);
  assert.match(edge,/valid unit code is required for the e-way bill/);
  assert.match(edge,/discountType:invoice\.discount_type,\s*discount:invoice\.discount\?\?0/);
 });
