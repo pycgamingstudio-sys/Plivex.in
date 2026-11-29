@@ -74,6 +74,7 @@ test("Invoice HSN/SAC and UQC fields persist from the Main Workspace invoice edi
   assert.match(itemMigration,/invoice_items \(invoice_id, description, quantity, rate, gst_rate, hsn_sac_code, unit_code\)/);
   assert.match(itemMigration,/invoice_snapshot = case when jsonb_typeof\(_data->'invoice_snapshot'\)='object' then _data->'invoice_snapshot' else invoice_snapshot end/);
   assert.match(invoiceEdge,/hsn_sac_code: it\.hsn_sac_code/);
+  assert.ok(itemMigration.includes("case when nullif(_it->>'gst_rate','') is null then _rate else (_it->>'gst_rate')::numeric end"));
   assert.match(stores,/hsn_sac_code: str\(i\.hsnSac\)/);
   assert.match(stores,/unit_code: str\(i\.unitCode\) \|\| "OTH"/);
   assert.match(home,/Unit<select/);
