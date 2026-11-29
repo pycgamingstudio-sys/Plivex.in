@@ -1,6 +1,7 @@
 import { useCallback,useEffect,useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
+import { buildBusinessHealthScore,buildInvoiceAuditFindings,buildExpenseDuplicateCandidates,buildInventoryReorderSuggestions } from "@/global/analytics/business-insights";
 import { BarChart3,RefreshCw,Save,Trash2 } from "lucide-react";
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
@@ -11,6 +12,7 @@ export default function WorkspaceAnalyticsPanel(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;
  const [reports,setReports]=useState([]);const [reportName,setReportName]=useState("");const [metrics,setMetrics]=useState(["invoice_count","invoice_total","expense_total"]);const [groupBy,setGroupBy]=useState("month");const [days,setDays]=useState("90");const [rows,setRows]=useState([]);
  const [forecast,setForecast]=useState([]);const [sales,setSales]=useState([]);
+ const [healthReview,setHealthReview]=useState(null);const [reviewBusy,setReviewBusy]=useState(false);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Analytics request failed.");return data;};
  const load=useCallback(async()=>{
@@ -42,10 +44,49 @@ export default function WorkspaceAnalyticsPanel(){
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();setNotice(msg);await load();}catch(e){setError(e.message||"Operation failed.");}finally{setBusy(false);}};
  const save=()=>run(async()=>{await rpc("main_workspace_save_custom_report",{p_workspace_id:workspaceId,p_report_name:reportName,p_metrics:metrics,p_group_by:groupBy,p_date_window_days:Number(days)});setReportName("");},"Custom report saved.");
  const deleteReport=id=>run(()=>rpc("main_workspace_delete_custom_report",{p_workspace_id:workspaceId,p_report_id:id}),"Saved report deleted.");
+
+ const runHealthReview=async()=>{
+  if(!workspaceId)return;
+  setReviewBusy(true);setError("");setNotice("");
+  try{
+   const [settingsResult,invoicesResult,expensesResult,stockResult]=await Promise.all([
+    supabase.from("workspace_settings").select("currency_code").eq("workspace_id",workspaceId).maybeSingle(),
+    supabase.from("invoices").select("id,number,total,currency,status,is_draft,issue_date,due_date,client_name").eq("workspace_id",workspaceId).eq("is_draft",false).limit(1000),
+    supabase.from("expenses").select("id,vendor,date,amount,currency_code,status").eq("workspace_id",workspaceId).limit(1000),
+    supabase.from("stock").select("id,name,quantity,low_stock").eq("workspace_id",workspaceId).limit(1000)
+   ]);
+   for(const result of [settingsResult,invoicesResult,expensesResult,stockResult])if(result.error)throw result.error;
+   const currency=String(settingsResult.data?.currency_code||"").toUpperCase();
+   const invoices=invoicesResult.data||[],expenses=expensesResult.data||[],stock=stockResult.data||[];
+   setHealthReview({
+    summary:buildBusinessHealthScore({invoices,expenses,stock,currency,isPaid:x=>String(x.status||"").toLowerCase()==="paid"}),
+    invoiceFindings:buildInvoiceAuditFindings({invoices}),
+    expenseDuplicates:buildExpenseDuplicateCandidates({expenses}),
+    reorderSuggestions:buildInventoryReorderSuggestions({items:stock})
+   });
+  }catch(error){setError(error.message||"Business health review failed.");}
+  finally{setReviewBusy(false);}
+ };
  if(!["admin","manager","accountant"].includes(user?.role))return null;
  return <section className="rounded-2xl border bg-white p-4 sm:p-5">
   <div className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Business intelligence & cash-flow analytics</h2></div>
   <p className="mt-1 text-xs text-slate-500">Build saved reports from Workspace invoices, expenses, leads and stock. Amounts stay grouped by currency; no FX totals are mixed.</p>
+  <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-3">
+   <div className="flex flex-wrap items-center justify-between gap-2">
+    <div><h3 className="text-sm font-semibold text-slate-900">Business health & data-quality review</h3><p className="mt-1 text-xs text-slate-600">Currency-scoped operational signals and review candidates. Nothing is changed automatically.</p></div>
+    <button className={button} disabled={reviewBusy||busy} onClick={runHealthReview}>{reviewBusy?"Reviewing…":"Run health review"}</button>
+   </div>
+   {healthReview&&<div className="mt-3 space-y-3">
+    <div className="flex items-baseline gap-2"><strong className="text-2xl tabular-nums">{healthReview.summary.score??"—"}</strong><span className="text-xs text-slate-600">/100 operational health · {healthReview.summary.currency||"currency unavailable"}</span></div>
+    <div className="grid gap-2 sm:grid-cols-2">{healthReview.summary.dimensions.map(d=><div key={d.key} className="rounded-lg bg-white p-2"><div className="flex justify-between gap-2 text-xs"><span>{d.label}</span><strong>{d.score}/100</strong></div><div className="mt-1 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className="h-full rounded-full bg-violet-600" style={{width:d.score+"%"}}/></div></div>)}</div>
+    <div className="grid gap-2 sm:grid-cols-3 text-xs">
+     <div className="rounded-lg bg-white p-2"><strong>{healthReview.invoiceFindings.length}</strong><div className="text-slate-500">Invoice review flags</div></div>
+     <div className="rounded-lg bg-white p-2"><strong>{healthReview.expenseDuplicates.length}</strong><div className="text-slate-500">Possible duplicate expense groups</div></div>
+     <div className="rounded-lg bg-white p-2"><strong>{healthReview.reorderSuggestions.length}</strong><div className="text-slate-500">Reorder suggestions</div></div>
+    </div>
+    <p className="text-[11px] text-slate-500">{healthReview.summary.caveat}</p>
+   </div>}
+  </div>
   <div className="mt-4 grid gap-2 sm:grid-cols-3"><input className={input} placeholder="Report name" value={reportName} onChange={e=>setReportName(e.target.value)}/><select className={input} value={groupBy} onChange={e=>setGroupBy(e.target.value)}><option value="month">Group by month</option><option value="category">Group by expense category</option><option value="stage">Group by lead stage</option></select><select className={input} value={days} onChange={e=>setDays(e.target.value)}><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="180">Last 6 months</option><option value="365">Last 12 months</option></select></div>
   <div className="mt-3 flex flex-wrap gap-3">{METRICS.map(([m,label])=><label key={m} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={metrics.includes(m)} onChange={()=>toggleMetric(m)}/>{label}</label>)}</div>
   <div className="mt-3 flex flex-wrap gap-2"><button className={button} disabled={busy||!metrics.length} onClick={()=>run(()=>runReport(),"Custom report generated.")}>Run report</button><button className={outline} disabled={busy||!reportName.trim()||!metrics.length} onClick={save}><Save className="mr-1 inline h-3.5 w-3.5"/>Save report</button><button className={outline} disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}><RefreshCw className="mr-1 inline h-3.5 w-3.5"/>Refresh</button></div>
