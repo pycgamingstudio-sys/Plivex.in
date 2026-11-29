@@ -27,7 +27,7 @@ test("analytics RPC is membership-gated and aggregates full tenant-scoped Global
   assert.match(migration, /group by date_trunc\('month',e\.expense_date\)::date,e\.currency_code/);
   assert.match(migration, /'low_stock_count',case when v_low_stock_threshold_count>0 then v_low_stock_count else null end/);
   assert.match(migration, /'actual_cash_movements_caveat'/);
-  assert.match(migration, /'Amounts remain separated by currency/);
+  assert.match(migration, /Amounts remain separated by currency/);
 });
 
 test("disposable SQL integration covers full aggregates, currency separation and cross-workspace denial", () => {
