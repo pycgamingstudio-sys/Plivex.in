@@ -115,7 +115,7 @@ A workstream is not complete until its database and server-side behavior, Main W
 - Added a Main Workspace AR/AP ageing RPC with current, 1–30, 31–60, 61–90, 91+ and undated buckets, grouped by party and currency.
 - Receivables account for issued credit/debit notes and refunds; payables show supplier credits separately and net payable after credits. Both sides expose cached-versus-ledger payment differences; receivables also expose refund-ledger differences.
 - Added responsive receivables/payables ageing tables to the banking/accounting screen and disposable PostgreSQL integration coverage for bucket reconciliation and cross-workspace denial.
-- Extended bank match suggestions to include exact customer-refund and supplier-bill candidates, with workspace-scoped links and a one-target confirmation guard. Confirmation links the statement row only; payment allocation and journal posting remain separate actions. Added disposable PostgreSQL coverage for refund and supplier-bill match confirmation.
+- Extended bank match suggestions to include exact customer-refund and supplier-bill candidates, with workspace-scoped links and a one-target confirmation guard. Confirmation links the statement row only; payment allocation and journal posting remain separate actions. Added disposable PostgreSQL coverage for refund and supplier-bill match confirmation, including safe duplicate retries that return success without creating a second audit event.
 
 ## Public API follow-up — 29 November 2026
 
