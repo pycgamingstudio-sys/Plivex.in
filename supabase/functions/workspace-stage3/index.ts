@@ -233,7 +233,7 @@ async function handleVault(ctx: any, body: any) {
   const bucket = await ensureVaultBucket(ctx.admin);
   if (body.action === "vault.list") {
     const { data, error } = await ctx.admin.from("workspace_documents")
-      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,created_at,created_by")
+      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,archived_at,created_at,created_by")
       .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (error) throw new Error("VAULT_LIST_FAILED");
     return { ok: true, documents: data || [] };
