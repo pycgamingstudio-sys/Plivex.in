@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../../../supabase/migrations/20261128130000_stage2_bank_statement_import_traceability.sql", import.meta.url), "utf8");
 const matchMigration = readFileSync(new URL("../../../supabase/migrations/20261129235500_stage2_bank_refund_supplier_matches.sql", import.meta.url), "utf8");
+const reconciliationMigration = readFileSync(new URL("../../../supabase/migrations/20261129235600_stage2_bank_reconciliation_unmatched_guard.sql", import.meta.url), "utf8");
 const bankPanel = readFileSync(new URL("../../components/workspace/WorkspaceBankAccounting.jsx", import.meta.url), "utf8");
 
 test("bank statement imports retain original row provenance", () => {
@@ -49,4 +50,10 @@ test("bank accounting UI shows refund and supplier bill suggestions without auto
   assert.match(bankPanel, /supplier bill suggested/);
   assert.match(bankPanel, /Reject suggestion/);
   assert.match(bankPanel, /payment allocations are separate and do not auto-post a journal/);
+});
+
+test("bank reconciliation remains in review until all statement rows are matched or excluded", () => {
+  assert.ok(reconciliationMigration.includes("status in ('unmatched','suggested')"));
+  assert.ok(reconciliationMigration.includes("'unresolved_transactions'"));
+  assert.ok(reconciliationMigration.includes("v_status:=case when abs(v_diff)<0.01 and v_unresolved=0 then 'reconciled' else 'needs_review' end"));
 });
