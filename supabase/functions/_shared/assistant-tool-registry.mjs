@@ -2,9 +2,9 @@
  * Plivex AI tool registry.
  *
  * This registry is deliberately allow-listed. Model output is untrusted input:
- * it can propose only actions that the confirmation RPC currently implements.
- * Broader modules are catalogued for intent recognition, but are not exposed as
- * write tools until a server-side executor, permission rule and tests exist.
+ * it can propose only actions that have a strict validator, authenticated
+ * confirmation executor, workspace permission rule and regression coverage.
+ * The broader module catalog may describe read-only or not-yet-enabled areas.
  */
 export const ASSISTANT_WRITE_TOOLS = Object.freeze({
   create_client: { module: "clients", approval: "user_confirmation", required: ["name"] },
