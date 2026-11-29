@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { GLOBAL_ONLY_ASSISTANT_ACTIONS, isGlobalOnlyAssistantAction, MAIN_WORKSPACE_ASSISTANT_ACTIONS, isMainWorkspaceAssistantAction } from "./assistant-workspace-action-guard.mjs";
 import { ASSISTANT_WRITE_TOOLS } from "./assistant-tool-registry.mjs";
 
@@ -54,4 +55,17 @@ test("Main Workspace confirmation gate includes every supported Main Workspace w
 
 test("Main Workspace gate never exposes an action missing from the server write registry", () => {
   assert.deepEqual(MAIN_WORKSPACE_ASSISTANT_ACTIONS.filter((type) => !ASSISTANT_WRITE_TOOLS[type]), []);
+});
+
+
+test("deployed and source confirmation entrypoints share the Main Workspace gate", () => {
+  const entrypoints = [
+    new URL("../assistant-confirm/index.ts", import.meta.url),
+    new URL("../assistant-confirm/source/index.ts", import.meta.url),
+  ];
+  for (const entrypoint of entrypoints) {
+    const source = readFileSync(entrypoint, "utf8");
+    assert.match(source, /isMainWorkspaceAssistantAction\\(action\\?\\.type\\)/);
+    assert.match(source, /isGlobalWorkspace && rawActions\\.some/);
+  }
 });
