@@ -18,6 +18,7 @@ import { validateGlobalStockAdjustmentAction, validateGlobalStockAdjustmentAgain
 import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../../_shared/assistant-tool-registry.mjs";
 import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../../_shared/assistant-intent-planner.mjs";
 import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../../_shared/assistant-business-analytics.mjs";
+import { buildNovaAnalyticsDataCoverage } from "../../_shared/assistant-analytics-data-coverage.mjs";
 import { detectSupplementaryContextNeeds } from "../../_shared/assistant-context-intent.mjs";
 import { buildConversationRoutingText } from "../../_shared/assistant-conversation-context.mjs";
 import { getLiveContextQueryPlan } from "../../_shared/assistant-context-query-plan.mjs";
@@ -164,7 +165,19 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     pendingValueByCurrency: currencyTotals(pendingInvoices, "total", "currency").byGroup,
   };
   const stockQuantityTotals = groupNumericTotals(stock, "quantity", "unit");
-  const businessAnalytics = buildAssistantBusinessAnalytics({ invoices, expenses, stock, stockMovements, purchaseOrders, inventoryBatches, asOfDate: indiaToday() });
+  const businessAnalytics = {
+    ...buildAssistantBusinessAnalytics({ invoices, expenses, stock, stockMovements, purchaseOrders, inventoryBatches, asOfDate: indiaToday() }),
+    dataCoverage: buildNovaAnalyticsDataCoverage({
+      plan,
+      errors,
+      counts: {
+        invoices: invoices.length, expenses: expenses.length, stock: stock.length,
+        stock_movements: stockMovements.length, inventory_batches: inventoryBatches.length,
+        purchase_orders: purchaseOrders.length, purchase_order_items: purchaseOrderItems.length,
+        purchase_receipts: purchaseReceipts.length,
+      },
+    }),
+  };
   return {
     businessAnalytics,
     warning: errors.length ? "Some tables were unavailable due to permissions or query errors: " + errors.join(", ") : undefined,
