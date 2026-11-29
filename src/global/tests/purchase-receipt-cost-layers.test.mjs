@@ -11,6 +11,7 @@ test("every received purchase line creates a cost layer, including lines without
   assert.match(migration, /v_batch_number := 'AUTO-'/i);
   assert.match(migration, /insert into global\.inventory_batches/i);
   assert.match(migration, /v_po_item\.unit_cost_minor/);
+  assert.match(migration, /global\.inventory_batches\.quantity\*global\.inventory_batches\.unit_cost_minor[\s\S]*excluded\.quantity\*excluded\.unit_cost_minor[\s\S]*nullif\(global\.inventory_batches\.quantity\+excluded\.quantity,0\)/i);
   assert.match(migration, /insert into global\.purchase_receipt_items[\s\S]*v_batch_number/);
 });
 
