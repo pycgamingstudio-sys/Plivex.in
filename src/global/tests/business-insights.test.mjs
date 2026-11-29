@@ -53,8 +53,9 @@ test("Reports UI exposes custom BI filters and forecast assumptions",async()=>{
  assert.match(ui,/Cash-flow forecast and sales trend/);
  assert.match(ui,/previous three calendar months/);
  assert.match(ui,/Export custom report/);
- assert.match(ui,/Business health & data-quality review/);
- assert.match(ui,/Run health review/);
+ const healthUi=await readFile(new URL("../../components/workspace/WorkspaceAnalyticsPanel.jsx",import.meta.url),"utf8");
+ assert.match(healthUi,/Business health & data-quality review/);
+ assert.match(healthUi,/Run health review/);
 });
 
 
