@@ -50,6 +50,7 @@ test("deployed assistant-chat retains merged Nova action modules", () => {
     "assistant-global-approval-decision-validation.mjs",
     "assistant-global-expense-validation.mjs",
     "assistant-global-product-validation.mjs",
+    "assistant-global-stock-adjustment-validation.mjs",
     "assistant-expense-workspace-routing.mjs",
     "assistant-tool-registry.mjs",
     "assistant-intent-planner.mjs",
