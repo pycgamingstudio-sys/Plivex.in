@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../../../supabase/migrations/20261129030000_stage2_configurable_crm_pipeline.sql", import.meta.url), "utf8");
+const lifecycleMigration = await readFile(new URL("../../../supabase/migrations/20261129050000_stage2_crm_stage_lifecycle.sql", import.meta.url), "utf8");
 const panel = await readFile(new URL("../../components/workspace/WorkspaceCRMPanel.jsx", import.meta.url), "utf8");
 
 test("CRM pipeline stages are workspace-scoped, ordered, unique and protected by RLS", () => {
@@ -26,15 +27,15 @@ test("Main Workspace CRM loads configured stages and restricts stage creation to
 });
 
 test("CRM stage lifecycle RPC enforces manager roles, workspace scope, safe archive and terminal uniqueness", () => {
-  assert.match(migration, /create or replace function public\.main_workspace_manage_crm_stage/);
-  assert.match(migration, /v_role not in \('admin','manager'\)/);
-  assert.match(migration, /where workspace_id=p_workspace_id and id=p_stage_id for update/);
-  assert.match(migration, /stage_has_leads/);
-  assert.match(migration, /last_active_stage/);
-  assert.match(migration, /terminal_stage_exists/);
-  assert.match(migration, /update public\.leads set stage=btrim\(p_name\)/);
-  assert.match(migration, /crm\.stage_updated/);
-  assert.match(migration, /revoke all on function public\.main_workspace_manage_crm_stage[\s\S]*from public,anon/);
+  assert.match(lifecycleMigration, /create or replace function public\.main_workspace_manage_crm_stage/);
+  assert.match(lifecycleMigration, /has_ws_role\([\s\S]*admin[\s\S]*manager/);
+  assert.match(lifecycleMigration, /where workspace_id=p_workspace_id and id=p_stage_id for update/);
+  assert.match(lifecycleMigration, /stage_has_leads/);
+  assert.match(lifecycleMigration, /last_active_stage/);
+  assert.match(lifecycleMigration, /stage_name_or_terminal_conflict/);
+  assert.match(lifecycleMigration, /update public\.leads set stage=v_name/);
+  assert.match(lifecycleMigration, /crm\.stage_updated/);
+  assert.match(lifecycleMigration, /revoke all on function public\.main_workspace_manage_crm_stage[\s\S]*from public,anon/);
 });
 
 test("CRM pipeline UI supports rename, archive, reorder and Won/Lost terminal configuration", () => {
