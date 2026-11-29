@@ -34,3 +34,15 @@ test("bank accounting UI exposes invoice allocation with currency filtering", ()
   assert.match(panel, /allocationInvoices\.filter\(i=>i\.currency_code===t\.currency_code\)/);
   assert.match(panel, /Allocate payment/);
 });
+
+test("bank debit allocation pays supplier bills using dated FX snapshots", async () => {
+  const vendorMigration = await readFile(new URL("../../../supabase/migrations/20261129110000_stage2_bank_vendor_payment_allocations.sql", import.meta.url), "utf8");
+  assert.match(vendorMigration, /global_record_purchase_payment/);
+  assert.match(vendorMigration, /workspace_fx_rates/);
+  assert.match(vendorMigration, /missing_fx_rate/);
+  assert.match(vendorMigration, /allocation_exceeds_unallocated_bank_amount/);
+  assert.match(vendorMigration, /bank\.transaction_supplier_payment_allocated/);
+  assert.match(panel, /main_workspace_list_bank_allocation_bills/);
+  assert.match(panel, /main_workspace_allocate_bank_debit_to_supplier_bill/);
+  assert.match(panel, /Allocate supplier payment/);
+});
