@@ -224,14 +224,21 @@ END
 $global_invoice_issuance$;
 RESET ROLE;
 
--- Link the legacy invoice workspace to the active Main Workspace membership for the ageing RPC test.
+-- Create a disposable Main Workspace member through the same invite path used by onboarding.
+INSERT INTO public.invite_codes(code,email,role,workspace_id,owner_id,expires_at,created_by)
+VALUES ('BANKTEST-ADMIN-260','bank-match-admin@example.test','admin',
+ 'cccccccc-cccc-4ccc-8ccc-cccccccccccc','66666666-6666-4666-8666-666666666666',
+ now()+interval '1 day','66666666-6666-4666-8666-666666666666')
+ON CONFLICT(code) DO NOTHING;
+INSERT INTO auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
+VALUES ('99999999-9999-4999-8999-999999999993','bank-match-admin@example.test',
+ jsonb_build_object('invite_code','BANKTEST-ADMIN-260','full_name','Bank Match Admin'),'{}'::jsonb)
+ON CONFLICT(id) DO NOTHING;
 INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','GB','en-GB','GBP','66666666-6666-4666-8666-666666666666')
 ON CONFLICT(workspace_id) DO UPDATE SET country_code='GB',locale_code='en-GB',currency_code='GBP';
-INSERT INTO public.workspace_members(membership_key,workspace_id,owner_id,user_id,name,email,role,status)
-VALUES ('ageing-owner-6666','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
- '66666666-6666-4666-8666-666666666666','66666666-6666-4666-8666-666666666666',
- 'Global Data A','global-data-a@example.test','admin','active')
+INSERT INTO global.workspace_members(workspace_id,user_id,role,status)
+VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','99999999-9999-4999-8999-999999999993','owner','active')
 ON CONFLICT DO NOTHING;
 INSERT INTO public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active)
 VALUES ('88888888-8888-4888-8888-000000000005','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
@@ -252,9 +259,9 @@ INSERT INTO global.purchase_bills(
  '88888888-8888-4888-8888-000000000006','SUP-BANK-MATCH-001','2026-11-29','2026-12-29','GBP',
  54321,0,0,'GBP',54321,0,0,1,1,'2026-11-29','integration fixture',
  0,0,54321,'posted','99999999-9999-4999-8999-999999999992',
- md5('bank-match-supplier-bill-fixture'),'66666666-6666-4666-8666-666666666666',now()
+ md5('bank-match-supplier-bill-fixture'),'99999999-9999-4999-8999-999999999993',now()
 ) ON CONFLICT(id) DO NOTHING;
-SELECT set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
+SELECT set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999993',true);
 SELECT set_config('request.jwt.claim.role','authenticated',true);
 
 SET ROLE authenticated;
