@@ -24,8 +24,7 @@ test("all relative assistant-confirm imports resolve", () => {
   for (const specifier of imports) assert.ok(existsSync(resolve(dirname(entrypoint), specifier)), specifier);
 });
 
-
-test("deployed assistant-confirm executes the merged supplier, transfer, branch, permission and approval actions", () => {
+test("deployed assistant-confirm executes merged Main Workspace and CRM workflows", () => {
   const source = readFileSync(entrypoint, "utf8");
   for (const moduleName of [
     "assistant-global-supplier-validation.mjs",
@@ -40,10 +39,14 @@ test("deployed assistant-confirm executes the merged supplier, transfer, branch,
   ]) assert.ok(source.includes(moduleName), "Missing assistant module import: " + moduleName);
   for (const action of [
     "create_global_supplier",
+    "invite_supplier",
+    "invite_staff",
+    "schedule_lead_follow_up",
     "transfer_global_stock",
     "create_global_branch",
     "set_global_member_permission",
     "request_global_approval",
     "decide_global_approval",
-    assert.ok(source.includes(action), "Missing preserved Nova action: " + action);
+  ]) assert.ok(source.includes(action), "Missing preserved Nova action: " + action);
+  assert.ok(source.includes("main_workspace_schedule_lead_follow_up_idempotent"));
 });
