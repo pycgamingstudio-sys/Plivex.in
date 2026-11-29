@@ -233,7 +233,7 @@ begin
   ) then
     raise exception 'Business event payload contains customer PII';
   end if;
-end $;
+end $$;
 
 
 do $stage3_automation$
