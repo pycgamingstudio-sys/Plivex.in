@@ -25,11 +25,11 @@
 | Banking / FX | CSV statement import, review-first matching, reconciliation, manual dated FX rates and currency-scoped reports | Direct bank/Open Banking feeds, provider consent lifecycle, vendor statement matching and realized/unrealized FX close controls |
 | CRM | Customer/lead records, configurable pipelines, ownership, activity/audit, follow-up reminders and conversion | Website lead-capture forms, customer communication history and tested external lead-source adapters |
 | Inventory / procurement | Stock movements, warehouses, serial/batch traceability, transfers, purchase orders, GRN/receipts, returns and supplier onboarding | FIFO/weighted-average valuation, demand-based replenishment, stock forecasting and supplier self-service order/document lifecycle |
-| Team / governance | Role checks, branch scoping, sequential approvals, permission delegation, audit events and controlled exports | Table-by-table RLS and SECURITY DEFINER review; expiry/revocation edge cases and branch-level report regression |
+| Team / governance | Role checks, branch scoping, sequential approvals, permission delegation, audit events and controlled exports; active-branch status is now checked before owner/admin branch bypass, and the trigger uses the signed JWT role claim for service-role handling | Table-by-table RLS and SECURITY DEFINER review; expiry/revocation edge cases and branch-level report regression |
 | Documents | Private OCR worker and review-first extraction; electronic-signature audit record | Secure searchable document vault lifecycle and qualified DSC/eSign integration; current signature record is not a certified signature |
 | API / webhooks / MCP | Scoped public API, rate limits, idempotency, webhook security and MCP JSON-RPC tool surface | Expand resource write scopes, developer onboarding/docs, key rotation and provider-specific integration tests |
 | Nova AI | Text assistant, workspace-scoped context, intent planning, validation, user confirmation, idempotent writes and post-action reads for supported actions | Voice, richer document/image flows, complete tool coverage, provider cost budgets and broader end-to-end evaluations |
-| Automation | Scheduled reminders/follow-ups, event types and webhook delivery foundation | Visual trigger-condition-action builder, execution history, retries, approval gates and safe action catalog |
+| Automation | Scheduled reminders/follow-ups, execution history, retries/dead-letter replay, and a visual event/schedule builder with validated invoice-status, lead-stage and signed-webhook conditions; current action catalog remains limited to review-task creation | Approval-gated actions and an expanded, explicitly safe action catalog; no autonomous financial writes or external messages |
 | Commercial engine | Country/currency price registry, Paddle checkout/webhook contracts and entitlement foundations | Verify each live provider price object, grandfathering and plan-to-feature mapping without changing existing identifiers |
 | Global operations | Seven-country identity/localization foundations, Main Workspace country/currency guards and FX-aware reports | Country-by-country tax/legal verification, consolidated branch/country reporting and localization smoke tests |
 
@@ -89,3 +89,11 @@ A workstream is not complete until its database and server-side behavior, Main W
 - Leaked-password protection remains a project Auth configuration warning. It cannot be certified or fixed by a repository-only change; enable it in Supabase Auth settings and verify with an authentication test.
 - PR #260's latest known CI jobs passed: build/lint/typecheck plus disposable PostgreSQL migration replay, rollback, RLS/event/service-role boundaries, and international invoice/payment/quotation/accounting flow tests. These results validate that CI run only; they do not prove production migration, live provider or every workflow completion.
 - No production migration, provider activation, deployment or PR merge was performed as part of this audit.
+
+
+## Follow-up implementation — 29 November 2026
+
+- Hardened branch access so owner/admin membership bypass is evaluated only after the requested branch is confirmed active. Added regression coverage and a disposable PostgreSQL replay assertion.
+- Updated the branch assignment trigger to use the signed Supabase JWT role claim rather than the deprecated role helper; authenticated execution remains revoked for the trigger function.
+- Expanded the deterministic automation builder to configure supported lead-stage and signed-webhook conditions alongside invoice-status conditions. Dry-run preview now applies the same condition allowlist and validation boundaries as rule creation.
+- Latest combined branch CI on commit `b93f148789180a8afcac77fc7bc01faa1a3a78ba`: CI passed; Global Foundation CI passed. These checks do not certify external provider connectivity or production deployment.
