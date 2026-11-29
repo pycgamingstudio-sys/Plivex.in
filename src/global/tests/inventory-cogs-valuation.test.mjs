@@ -58,7 +58,7 @@ test("COGS is not under-posted when any allocation has untracked cost", () => {
 test("disposable replay checks the deferred COGS trigger and server-only execution privilege", () => {
   assert.match(replay, /invoice_inventory_cogs_journal/);
   assert.match(replay, /post_invoice_inventory_cogs/);
-  assert.match(replay, /tgdeferrable and tginitdeferred/);
+  assert.match(replay, /tgdeferrable\s+AND\s+tginitdeferred/i);
   assert.match(replay, /has_function_privilege\('authenticated','global\.post_invoice_inventory_cogs\(\)','EXECUTE'\)/);
 });
 
