@@ -27,7 +27,8 @@ insert into public.accounting_accounts(
  ('77777777-7777-4777-8777-000000000003','workspace-cash-flow-regression',gen_random_uuid(),'6000','Regression Expense','expense','debit',true,'operating'),
  ('77777777-7777-4777-8777-000000000004','workspace-cash-flow-regression',gen_random_uuid(),'1500','Regression Fixed Asset','asset','debit',true,'investing'),
  ('77777777-7777-4777-8777-000000000005','workspace-cash-flow-regression',gen_random_uuid(),'3000','Regression Equity','equity','credit',true,'financing'),
- ('77777777-7777-4777-8777-000000000006','workspace-cash-flow-regression',gen_random_uuid(),'9999','Regression Unclassified Expense','expense','debit',true,'unclassified')
+ ('77777777-7777-4777-8777-000000000006','workspace-cash-flow-regression',gen_random_uuid(),'9999','Regression Unclassified Expense','expense','debit',true,'unclassified'),
+ ('77777777-7777-4777-8777-000000000007','workspace-cash-flow-regression',gen_random_uuid(),'1590','Regression Accumulated Depreciation','asset','debit',true,'investing')
 on conflict(id) do nothing;
 
 do $$
@@ -39,6 +40,7 @@ declare
  v_fixed_asset uuid:='77777777-7777-4777-8777-000000000004';
  v_equity uuid:='77777777-7777-4777-8777-000000000005';
  v_unclassified uuid:='77777777-7777-4777-8777-000000000006';
+ v_accumulated_depreciation uuid:='77777777-7777-4777-8777-000000000007';
  v_from date:=date_trunc('month',current_date)::date;
  v_to date:=current_date;
  v_result jsonb;
@@ -91,6 +93,15 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Owner contribution journal failed: %',v_result; end if;
  v_result:=public.main_workspace_post_journal_entry(v_workspace,(v_result->>'entry_id')::uuid);
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Owner contribution post failed: %',v_result; end if;
+
+ -- A non-cash depreciation journal must not be misreported as cash movement.
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Non-cash depreciation','INR',
+  jsonb_build_array(jsonb_build_object('account_id',v_expense,'debit',10,'credit',0),
+                    jsonb_build_object('account_id',v_accumulated_depreciation,'debit',0,'credit',10)),
+  '77777777-7777-4777-8777-111111111117');
+ if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Non-cash journal failed: %',v_result; end if;
+ v_result:=public.main_workspace_post_journal_entry(v_workspace,(v_result->>'entry_id')::uuid);
+ if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Non-cash post failed: %',v_result; end if;
 
  -- Unclassified cash outflow -20 must be visible, not silently hidden.
  v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Unclassified cash expense','INR',
