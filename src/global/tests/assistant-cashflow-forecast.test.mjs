@@ -15,6 +15,9 @@ test("Nova loads authenticated Main Workspace cash-flow and sales analytics only
   assert.ok(chat.includes("cashflow_forecast_unavailable"));
   assert.ok(chat.includes("sales_analytics: salesAnalytics?.sales || null"));
   assert.ok(chat.includes("sales_analytics_unavailable"));
+  assert.ok(chat.includes("financial_statements_unavailable: true"));
+  assert.ok(chat.includes("cashflow_forecast_unavailable: true"));
+  assert.ok(chat.includes("sales_analytics_unavailable: true"));
 });
 
 test("forecast keeps currency rows separate and states the rule-based calculation", () => {
