@@ -61,12 +61,15 @@ begin
   if not found then raise exception 'sales_order_item_not_found'; end if;
   v_qty:=coalesce((v_item->>'quantity')::numeric,0);
   select coalesce(sum(dci.quantity),0) into v_done from public.delivery_challan_items dci join public.delivery_challans dc on dc.id=dci.delivery_challan_id where dci.workspace_id=p_workspace_id and dci.sales_order_item_id=v_order_item.id and dc.status in ('draft','dispatched','received');
-  if v_qty::text in ('NaN','Infinity','-Infinity') or v_qty<=0 or v_qty+v_done>v_order_item.quantity then raise exception 'challan_quantity_exceeds_order'; end if;
+  if v_qty::text in ('NaN','Infinity','-Infinity') or v_qty<=0 or round(v_qty,4)<>v_qty then
+   raise exception 'invalid_challan_item';
+  end if;
+  if v_qty+v_done>v_order_item.quantity then raise exception 'challan_quantity_exceeds_order'; end if;
   insert into public.delivery_challan_items(workspace_id,delivery_challan_id,sales_order_item_id,stock_id,description,quantity) values(p_workspace_id,v_challan.id,v_order_item.id,v_order_item.stock_id,v_order_item.description,v_qty);
  end loop;
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata) values(p_workspace_id,v_user,'delivery_challan.created','delivery_challan',v_challan.id::text,jsonb_build_object('challan_number',v_number,'sales_order_id',v_order.id));
  return jsonb_build_object('ok',true,'delivery_challan_id',v_challan.id,'challan_number',v_number);
-exception when others then if sqlerrm in ('sales_order_item_not_found','challan_quantity_exceeds_order') then return jsonb_build_object('ok',false,'reason',sqlerrm); end if; if sqlstate in ('22P02','22003') then return jsonb_build_object('ok',false,'reason','invalid_challan_item'); end if; raise;
+exception when others then if sqlerrm in ('sales_order_item_not_found','challan_quantity_exceeds_order','invalid_challan_item') then return jsonb_build_object('ok',false,'reason',sqlerrm); end if; if sqlstate in ('22P02','22003') then return jsonb_build_object('ok',false,'reason','invalid_challan_item'); end if; raise;
 end; $function$;
 
 create or replace function public.main_workspace_create_credit_debit_note(p_workspace_id text,p_invoice_id uuid,p_note_type text,p_reason text,p_amount numeric,p_idempotency_key uuid)
