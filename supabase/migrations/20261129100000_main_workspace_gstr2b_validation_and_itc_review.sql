@@ -88,11 +88,11 @@ begin
     v_date_text:=btrim(coalesce(v_row->>'invoice_date',''));
     if v_gstin !~ '^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$'
       or v_invoice='' or length(v_invoice)>100
-      or v_date_text !~ '^\\d{4}-\\d{2}-\\d{2}$'
-      or coalesce(v_row->>'taxable_value','') !~ '^\\d{1,14}(\\.\\d{1,4})?$'
-      or coalesce(v_row->>'cgst','0') !~ '^\\d{1,14}(\\.\\d{1,4})?$'
-      or coalesce(v_row->>'sgst','0') !~ '^\\d{1,14}(\\.\\d{1,4})?$'
-      or coalesce(v_row->>'igst','0') !~ '^\\d{1,14}(\\.\\d{1,4})?$' then
+      or v_date_text !~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+      or coalesce(v_row->>'taxable_value','') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
+      or coalesce(v_row->>'cgst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
+      or coalesce(v_row->>'sgst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
+      or coalesce(v_row->>'igst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
       raise exception 'invalid_gstr2b_line';
     end if;
     v_date:=v_date_text::date;
