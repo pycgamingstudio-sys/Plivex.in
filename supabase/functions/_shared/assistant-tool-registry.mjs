@@ -32,6 +32,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
   create_global_invoice: { module: "invoices", approval: "user_confirmation", required: ["client_id", "currency_code", "issue_date", "items"] },
   receive_purchase_order: { module: "purchase_receipts", approval: "user_confirmation", required: ["purchase_order_id", "warehouse_id", "items"] },
   create_purchase_order: { module: "purchase_orders", approval: "user_confirmation", required: ["supplier_name", "items"] },
+  create_global_purchase_order: { module: "purchase_orders", approval: "user_confirmation", required: ["supplier_id", "currency_code", "items"] },
   create_warehouse: { module: "warehouses", approval: "user_confirmation", required: ["name"] },
   record_global_invoice_payment: { module: "payments", approval: "user_confirmation", required: ["invoice_id", "amount", "currency_code", "payment_date"] },
 });
@@ -48,7 +49,7 @@ export const BUSINESS_MODULE_CATALOG = Object.freeze({
   leads: { readContext: true, writeTools: ["create_lead"] },
   services: { readContext: true, writeTools: [] },
   suppliers: { readContext: true, writeTools: ["create_global_supplier", "invite_supplier"], planned: false },
-  purchase_orders: { readContext: true, writeTools: ["create_purchase_order"], planned: false },
+  purchase_orders: { readContext: true, writeTools: ["create_purchase_order", "create_global_purchase_order"], planned: false },
   purchase_receipts: { readContext: true, writeTools: ["receive_purchase_order"], planned: false },
   warehouses: { readContext: true, writeTools: ["create_warehouse"], planned: false },
   stock_transfers: { readContext: true, writeTools: ["transfer_global_stock"], planned: false },
