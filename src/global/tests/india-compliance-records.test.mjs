@@ -222,3 +222,9 @@ test("Quotation money rounds half-up in minor units and rejects overflow or exce
   items:[{quantity:1,unit_price_minor:100}],discountMinor:101,shippingMinor:0,components:[],
  }),/quotation_discount_exceeds_subtotal/);
 });
+
+
+test("India TDS API rejects unsupported section codes instead of accepting regex-shaped values",()=>{
+ assert.match(edge,/const TDS_SECTIONS = new Set\(\[/);
+ assert.match(edge,/!TDS_SECTIONS\.has\(section\)/);
+});
