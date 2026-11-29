@@ -240,6 +240,23 @@ INSERT INTO public.accounting_accounts(id,workspace_id,legacy_global_workspace_i
 VALUES ('88888888-8888-4888-8888-000000000005','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','1099','Refund Matching Bank','asset','debit',true)
 ON CONFLICT(id) DO NOTHING;
+INSERT INTO global.suppliers(id,workspace_id,name,created_by)
+VALUES ('88888888-8888-4888-8888-000000000006','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+ 'Bank Match Supplier','66666666-6666-4666-8666-666666666666')
+ON CONFLICT(id) DO NOTHING;
+INSERT INTO global.purchase_bills(
+ id,workspace_id,supplier_id,supplier_invoice_number,purchase_date,due_date,currency_code,
+ subtotal_minor,tax_minor,tax_recoverable_minor,base_currency_code,base_subtotal_minor,
+ base_tax_minor,base_tax_recoverable_minor,fx_rate_numerator,fx_rate_denominator,
+ fx_rate_date,fx_rate_source,amount_paid_minor,base_amount_paid_minor,base_outstanding_minor,
+ status,idempotency_key,request_fingerprint,created_by,posted_at
+) VALUES (
+ '88888888-8888-4888-8888-000000000007','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+ '88888888-8888-4888-8888-000000000006','SUP-BANK-MATCH-001','2026-11-29','2026-12-29','GBP',
+ 54321,0,0,'GBP',54321,0,0,1,1,'2026-11-29','integration fixture',
+ 0,0,54321,'posted','99999999-9999-4999-8999-999999999992',
+ md5('bank-match-supplier-bill-fixture'),'66666666-6666-4666-8666-666666666666',now()
+) ON CONFLICT(id) DO NOTHING;
 SELECT set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
 SELECT set_config('request.jwt.claim.role','authenticated',true);
 
@@ -318,32 +335,40 @@ BEGIN
 
   v_import:=public.main_workspace_import_bank_statement(
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_bank->>'bank_account_id')::uuid,
-    jsonb_build_array(jsonb_build_object(
-      'date',v_refund.refund_date::text,
-      'description','Customer refund bank debit',
-      'reference',v_refund.reference,
-      'amount',v_refund.amount_minor::numeric/100,
-      'direction','debit'
-    )),
-    0,0,v_refund.refund_date,v_refund.refund_date,
+    jsonb_build_array(
+      jsonb_build_object(
+        'date',v_refund.refund_date::text,
+        'description','Customer refund bank debit',
+        'reference',v_refund.reference,
+        'amount',v_refund.amount_minor::numeric/100,
+        'direction','debit'
+      ),
+      jsonb_build_object(
+        'date','2026-11-29',
+        'description','Supplier bill payment Bank Match Supplier',
+        'reference','SUP-BANK-MATCH-001',
+        'amount',543.21,
+        'direction','debit'
+      )
+    ),
+    0,0,v_refund.refund_date,'2026-11-29'::date,
     '99999999-9999-4999-8999-999999999991'
   );
-  IF v_import->>'ok'<>'true' THEN RAISE EXCEPTION 'Refund statement import failed: %',v_import; END IF;
+  IF v_import->>'ok'<>'true' THEN RAISE EXCEPTION 'Bank statement import failed: %',v_import; END IF;
 
   v_suggestions:=public.main_workspace_suggest_bank_matches(
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid
   );
-  IF v_suggestions->>'ok'<>'true' OR (v_suggestions->>'suggestions')::integer<>1 THEN
-    RAISE EXCEPTION 'Refund bank match was not uniquely suggested: %',v_suggestions;
+  IF v_suggestions->>'ok'<>'true' OR (v_suggestions->>'suggestions')::integer<>2 THEN
+    RAISE EXCEPTION 'Refund and supplier bill matches were not uniquely suggested: %',v_suggestions;
   END IF;
 
   SELECT id,matched_refund_id INTO v_transaction_id,v_matched_refund_id
   FROM public.bank_statement_transactions
-  WHERE import_id=(v_import->>'import_id')::uuid;
+  WHERE import_id=(v_import->>'import_id')::uuid AND matched_refund_id IS NOT NULL;
   IF v_matched_refund_id IS DISTINCT FROM v_refund.id THEN
     RAISE EXCEPTION 'Refund suggestion linked the wrong refund: expected %, got %',v_refund.id,v_matched_refund_id;
   END IF;
-
   v_confirm:=public.main_workspace_confirm_bank_match(
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_transaction_id
   );
@@ -351,6 +376,20 @@ BEGIN
     SELECT 1 FROM public.bank_statement_transactions
     WHERE id=v_transaction_id AND status='matched'
   ) THEN RAISE EXCEPTION 'Refund match confirmation failed: %',v_confirm; END IF;
+
+  SELECT id,matched_purchase_bill_id INTO v_transaction_id,v_matched_refund_id
+  FROM public.bank_statement_transactions
+  WHERE import_id=(v_import->>'import_id')::uuid AND matched_purchase_bill_id IS NOT NULL;
+  IF v_matched_refund_id IS DISTINCT FROM '88888888-8888-4888-8888-000000000007'::uuid THEN
+    RAISE EXCEPTION 'Supplier bill suggestion linked the wrong bill: %',v_matched_refund_id;
+  END IF;
+  v_confirm:=public.main_workspace_confirm_bank_match(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_transaction_id
+  );
+  IF v_confirm->>'ok'<>'true' OR NOT EXISTS(
+    SELECT 1 FROM public.bank_statement_transactions
+    WHERE id=v_transaction_id AND status='matched'
+  ) THEN RAISE EXCEPTION 'Supplier bill match confirmation failed: %',v_confirm; END IF;
 END
 $bank_refund_match$;
 RESET ROLE;
