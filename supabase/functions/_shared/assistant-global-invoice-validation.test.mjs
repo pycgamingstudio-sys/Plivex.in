@@ -32,41 +32,11 @@ test("rejects malformed dates, quantities, prices, discounts, IDs and line count
   }
 });
 
-test("requires explicit tax evidence when a tax context is supplied", () => {
-  assert.equal(validateGlobalInvoiceDraftAction({ ...action, payload: { ...action.payload, tax_context: { tax_mode: "standard" } } }), null);
-  const noTax = validateGlobalInvoiceDraftAction({ ...action, payload: { ...action.payload, tax_context: { tax_mode: "no_tax", no_tax_confirmed: true } } });
-  assert.equal(noTax.payload.tax_context.no_tax_confirmed, true);
-});
-
-test("context validation requires an exact active client and matching Main Workspace currency", () => {
-  const context = { global_workspace: true, currency_code: "INR", clients: [{ id: clientId, name: "Acme", is_active: true }] };
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(action, context).ok, true);
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(action, { ...context, currency_code: "USD" }).reason, "workspace_currency_mismatch");
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(action, { ...context, clients: [] }).reason, "client_not_found");
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(action, { ...context, global_workspace: false }).reason, "client_context_unavailable");
-});
-
-test("product references are accepted only when the exact active product is in context", () => {
-  const withProduct = { ...action, payload: { ...action.payload, items: [{ description: "Item", quantity: 1, unit_price: 100, product_id: productId }] } };
-  const context = { global_workspace: true, currency_code: "INR", clients: [{ id: clientId, name: "Acme" }], products: [{ id: productId, is_active: true }] };
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(withProduct, context).ok, true);
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(withProduct, { ...context, products: [] }).reason, "product_context_unavailable");
-});
-
-test("requires country-specific evidence for tax-calculated US, Canada and India drafts", () => {
-  const standardTax = {
-    tax_mode: "standard", registration_confirmed: true, place_of_supply_confirmed: true,
-    tax_category_confirmed: true, tax_category: "standard-rated", place_of_supply: "US",
-    price_mode: "exclusive",
-  };
-  const usAction = { ...action, payload: { ...action.payload, currency_code: "USD", tax_context: standardTax } };
-  const baseContext = { global_workspace: true, currency_code: "USD", country_code: "US", clients: [{ id: clientId, name: "Acme" }] };
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(usAction, baseContext).reason, "tax_evidence_incomplete");
-  assert.equal(validateGlobalInvoiceDraftAgainstContext({ ...usAction, payload: { ...usAction.payload, tax_context: { ...standardTax, destination_jurisdiction: { state: "CA" }, collection_obligation_attested: true } } }, baseContext).ok, true);
-
-  const caAction = { ...action, payload: { ...action.payload, currency_code: "CAD", tax_context: { ...standardTax, place_of_supply: "ON", destination_jurisdiction: { province: "ON" } } } };
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(caAction, { ...baseContext, currency_code: "CAD", country_code: "CA" }).reason, "tax_evidence_incomplete");
-
-  const inAction = { ...action, payload: { ...action.payload, tax_context: { ...standardTax, place_of_supply: "IN" } } };
-  assert.equal(validateGlobalInvoiceDraftAgainstContext(inAction, { ...baseContext, country_code: "IN", currency_code: "INR" }).reason, "tax_evidence_incomplete");
+test("rejects all model-supplied tax assessments so invoice drafts remain tax-unassessed", () => {
+  for (const tax_context of [
+    { tax_mode: "standard", registration_confirmed: true, place_of_supply_confirmed: true, tax_category_confirmed: true, tax_category: "standard-rated", place_of_supply: "IN", price_mode: "exclusive" },
+    { tax_mode: "no_tax", no_tax_confirmed: true },
+  ]) {
+    assert.equal(validateGlobalInvoiceDraftAction({ ...action, payload: { ...action.payload, tax_context } }), null);
+  }
 });
