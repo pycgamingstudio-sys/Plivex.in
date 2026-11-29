@@ -47,3 +47,9 @@ test("pending approval effective dates are validated and compared as dates", () 
   assert.match(sql, /\(payload->>'effective_date'\)::date/);
   assert.match(sql, /end between v_period\.period_start and v_period\.period_end/);
 });
+
+test("period close migration contains one transaction boundary and a complete open-item guard", () => {
+  assert.equal((sql.match(/\\bcommit;/gi)||[]).length,1);
+  assert.ok(sql.includes("if v_unreconciled>0 or v_draft>0 or v_pending>0 then"));
+  assert.ok(sql.includes("end between v_period.period_start and v_period.period_end;"));
+});
