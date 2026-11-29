@@ -94,7 +94,8 @@ begin
       or coalesce(v_row->>'taxable_value','') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
       or coalesce(v_row->>'cgst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
       or coalesce(v_row->>'sgst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
-      or coalesce(v_row->>'igst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?
+      or coalesce(v_row->>'igst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$' then
+      raise exception 'invalid_gstr2b_line';
     end if;
     v_date:=v_date_text::date;
     v_taxable:=(v_row->>'taxable_value')::numeric;
