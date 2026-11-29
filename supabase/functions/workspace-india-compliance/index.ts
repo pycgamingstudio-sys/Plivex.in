@@ -2,7 +2,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { calculateIndiaInvoiceLines } from "../_shared/tax/india-invoice-math.mjs";
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
-const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.plivex\.pages\.dev$/.test(origin);
+const allowed = (origin: string | null) => !origin || ORIGINS.has(origin)
+  || /^https:\/\/(?:[a-z0-9-]+\.)?plivex-in\.pages\.dev$/.test(origin)
+  || /^https:\/\/[a-z0-9-]+-plivex-in\.plivex-helps\.workers\.dev$/.test(origin);
 const isValidIsoDate = (value: unknown): value is string => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const [year, month, day] = value.split("-").map(Number);
