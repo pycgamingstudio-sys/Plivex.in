@@ -319,6 +319,7 @@ DECLARE
   v_bank jsonb;
   v_import jsonb;
   v_suggestions jsonb;
+  v_reconcile jsonb;
   v_confirm jsonb;
   v_reject jsonb;
   v_transaction_id uuid;
@@ -334,7 +335,7 @@ BEGIN
 
   v_bank:=public.main_workspace_create_bank_account(
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc','Test Bank','Refund Match Account','1234',
-    v_refund.currency_code,'88888888-8888-4888-8888-000000000005',0
+    v_refund.currency_code,'88888888-8888-4888-8888-000000000005',1000
   );
   IF v_bank->>'ok'<>'true' THEN RAISE EXCEPTION 'Bank account fixture failed: %',v_bank; END IF;
 
@@ -356,10 +357,18 @@ BEGIN
         'direction','debit'
       )
     ),
-    0,0,v_refund.refund_date,'2026-11-29'::date,
+    1000,446.79,v_refund.refund_date,'2026-11-29'::date,
     '99999999-9999-4999-8999-999999999991'
   );
   IF v_import->>'ok'<>'true' THEN RAISE EXCEPTION 'Bank statement import failed: %',v_import; END IF;
+
+  v_reconcile:=public.main_workspace_reconcile_bank_import(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid
+  );
+  IF v_reconcile->>'ok'<>'true' OR v_reconcile->>'status'<>'needs_review'
+    OR (v_reconcile->>'unresolved_transactions')::integer<>2 THEN
+    RAISE EXCEPTION 'Balanced statement with unresolved rows must remain in review: %',v_reconcile;
+  END IF;
 
   v_suggestions:=public.main_workspace_suggest_bank_matches(
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid
@@ -429,6 +438,15 @@ BEGIN
   );
   IF v_confirm->>'ok'<>'true' OR v_confirm->>'duplicate'<>'true' THEN
     RAISE EXCEPTION 'Supplier bill match retry was not idempotent: %',v_confirm;
+  END IF;
+
+  v_reconcile:=public.main_workspace_reconcile_bank_import(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid
+  );
+  IF v_reconcile->>'ok'<>'true' OR v_reconcile->>'status'<>'reconciled'
+    OR (v_reconcile->>'unresolved_transactions')::integer<>0
+    OR abs((v_reconcile->>'difference')::numeric)>=0.01 THEN
+    RAISE EXCEPTION 'Fully matched and balanced statement did not reconcile: %',v_reconcile;
   END IF;
 END
 $bank_refund_match$;
