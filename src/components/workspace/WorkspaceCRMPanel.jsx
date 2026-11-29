@@ -32,7 +32,7 @@ export default function WorkspaceCRMPanel({initialTab="leads"}){
    supabase.from("lead_activities").select("id,lead_id,activity_type,body,due_at,completed_at,created_by,created_at").eq("workspace_id",workspaceId).order("created_at",{ascending:false}).limit(1000),
    supabase.rpc("main_workspace_list_crm_stages",{p_workspace_id:workspaceId})
   ]);
-  for(const x of [c,l,a,stageResult])if(x.error)throw x.error;setClients(c.data||[]);setLeads(l.data||[]);setActivities(a.data||[]);if(stageResult.data?.ok){const configured=(stageResult.data.stages||[]).map(v=>v.name);if(configured.length)setStages(configured);}
+  for(const x of [c,l,a])if(x.error)throw x.error;setClients(c.data||[]);setLeads(l.data||[]);setActivities(a.data||[]);if(stageResult.data?.ok){const configured=(stageResult.data.stages||[]).map(v=>v.name);if(configured.length)setStages(configured);}
  },[workspaceId]);
  useEffect(()=>{load().catch(e=>setError(e.message||"CRM could not load."));},[load]);
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();setNotice(msg);await load();}catch(e){setError(e.message||"CRM action failed.");}finally{setBusy(false);}};
