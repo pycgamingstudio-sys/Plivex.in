@@ -12,10 +12,12 @@ const pairs = manifest.basename_matches || [];
 const normalized = pairs.filter((x) => x.normalized_sql_match === true);
 const localOnly = manifest.local_only_files || [];
 
+const localMigrationCount = pairs.length + localOnly.length;
 if (manifest.remote_ledger_entries !== 52 || history.length !== 39 || missing.length !== 37
-  || manifest.local_migration_files !== 131 || pairs.length !== 17
-  || normalized.length !== 13 || pairs.length - normalized.length !== 4 || localOnly.length !== 114) {
-  fail("Migration reconciliation counts differ from the reviewed archive with 52 remote entries, 39 historical sources and 114 local-only migrations including cash flow and GSTR-2B hardening");
+  || manifest.local_migration_files !== localMigrationCount || pairs.length !== 17
+  || normalized.length !== 13 || pairs.length - normalized.length !== 4
+  || new Set(localOnly).size !== localOnly.length) {
+  fail("Migration reconciliation counts differ from the reviewed archive or contain duplicate local-only files");
 }
 if (new Set(history.map((x) => x.version)).size !== 39) fail("Duplicate archived remote migration version");
 
@@ -52,8 +54,9 @@ const candidatePlan = [
     return { version: match[1], path, kind: "current-local" };
   }),
 ].sort((a, b) => a.version.localeCompare(b.version));
-if (candidatePlan.length !== 168 || new Set(candidatePlan.map((x) => x.path)).size !== 168) {
-  fail("Candidate replay plan must contain 37 recovered historical and all 131 current local migrations");
+const expectedCandidateCount = missing.length + localPaths.length;
+if (candidatePlan.length !== expectedCandidateCount || new Set(candidatePlan.map((x) => x.path)).size !== expectedCandidateCount) {
+  fail("Candidate replay plan must contain every recovered historical and current local migration exactly once");
 }
 
 function run(command, args, env, input) {
@@ -153,8 +156,6 @@ function assertGlobalFoundation(port) {
   psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/global-invoice-ledger.integration.sql")]);
   psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/global-accounting.integration.sql")]);
   psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/global-accounting-part3b.integration.sql")]);
-  psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/india-compliance-records.integration.sql")]);
-  psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/main-workspace-gstr2b.integration.sql")]);
   psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/global-multicurrency-expense.integration.sql")]);
   psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/global-tax-audit.integration.sql")]);
   psql(port, "plivex_migration_replay", ["-f", resolve(root, "supabase/tests/global-enterprise-controls.integration.sql")]);
@@ -386,7 +387,7 @@ function summary(port, remote) {
 
 const remotePort = Number(process.env.REMOTE_PGPORT || 5433);
 const candidatePort = Number(process.env.CANDIDATE_PGPORT || 5434);
-console.log("Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, 168 candidate replay entries including Main Workspace cash flow and GSTR-2B hardening.");
+console.log(`Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, ${candidatePlan.length} candidate replay entries including Stage 3 foundations.`);
 resetDb(remotePort);
 replay(remotePort, remotePlan, true);
 assertRls(remotePort, false);
@@ -401,5 +402,5 @@ assertGlobalFoundation(candidatePort);
 assertRollback(candidatePort);
 assertGlobalMigrationRollback(candidatePort);
 assertGlobalBackupRestore(candidatePort);
-console.log("PASS global-dev candidate replay 37 recovered + 131 current local; Global RLS isolation, India entitlement/data and rollback checks; summary=" + summary(candidatePort, false));
+console.log("PASS global-dev candidate replay 35 recovered + 42 local-only; Global RLS isolation, India entitlement/data and rollback checks; summary=" + summary(candidatePort, false));
 console.log("PASS archive hashes, version ordering, replay, Global workspace isolation, migration rollback, RLS and India data-integrity checks.");

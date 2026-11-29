@@ -1,0 +1,28 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(new URL("../../../supabase/migrations/20261129170000_stage2_party_balance_reconciliation.sql", import.meta.url), "utf8");
+const panel = await readFile(new URL("../../components/workspace/WorkspaceBankAccounting.jsx", import.meta.url), "utf8");
+
+test("customer balances reconcile cached invoice payments against the immutable payment ledger", () => {
+  assert.match(migration, /global\.invoice_payments/);
+  assert.match(migration, /global\.invoice_refunds/);
+  assert.match(migration, /ledger_difference_minor/);
+  assert.match(migration, /accounts_receivable/);
+});
+
+test("supplier balances reconcile purchase payments and supplier credit notes by currency", () => {
+  assert.match(migration, /global\.purchase_bill_payments/);
+  assert.match(migration, /global\.supplier_credit_notes/);
+  assert.match(migration, /net_payable_after_credits_minor/);
+  assert.match(migration, /credit_surplus_minor/);
+  assert.match(migration, /accounts_payable/);
+});
+
+test("reconciliation is workspace- and role-scoped and is shown in accounting UI", () => {
+  assert.match(migration, /has_ws_role\(p_workspace_id,array\['admin'::app_role,'manager'::app_role,'accountant'::app_role\]\)/);
+  assert.match(migration, /global\.workspace_members/);
+  assert.match(panel, /main_workspace_party_balance_reconciliation/);
+  assert.match(panel, /Customer & supplier balance reconciliation/);
+});
