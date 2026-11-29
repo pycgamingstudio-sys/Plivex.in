@@ -41,3 +41,9 @@ test("period lifecycle is audited and RPC execution is not public", () => {
   assert.ok(sql.includes("revoke all on function public.main_workspace_close_accounting_period"));
   assert.ok(sql.includes("revoke all on function public.main_workspace_guard_closed_accounting_period() from public,anon,authenticated"));
 });
+
+test("pending approval effective dates are validated and compared as dates", () => {
+  assert.match(sql, /\^\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}\$/);
+  assert.match(sql, /\(payload->>'effective_date'\)::date/);
+  assert.match(sql, /end between v_period\.period_start and v_period\.period_end/);
+});
