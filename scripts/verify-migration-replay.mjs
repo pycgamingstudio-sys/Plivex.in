@@ -13,9 +13,9 @@ const normalized = pairs.filter((x) => x.normalized_sql_match === true);
 const localOnly = manifest.local_only_files || [];
 
 if (manifest.remote_ledger_entries !== 52 || history.length !== 39 || missing.length !== 37
-  || manifest.local_migration_files !== 130 || pairs.length !== 17
-  || normalized.length !== 13 || pairs.length - normalized.length !== 4 || localOnly.length !== 113) {
-  fail("Migration reconciliation counts differ from the reviewed archive with 52 remote entries, 39 historical sources and 107 local-only migrations plus the current cash flow report");
+  || manifest.local_migration_files !== 131 || pairs.length !== 17
+  || normalized.length !== 13 || pairs.length - normalized.length !== 4 || localOnly.length !== 114) {
+  fail("Migration reconciliation counts differ from the reviewed archive with 52 remote entries, 39 historical sources and 108 local-only migrations including cash flow and GSTR-2B hardening");
 }
 if (new Set(history.map((x) => x.version)).size !== 39) fail("Duplicate archived remote migration version");
 
@@ -52,8 +52,8 @@ const candidatePlan = [
     return { version: match[1], path, kind: "current-local" };
   }),
 ].sort((a, b) => a.version.localeCompare(b.version));
-if (candidatePlan.length !== 167 || new Set(candidatePlan.map((x) => x.path)).size !== 167) {
-  fail("Candidate replay plan must contain 37 recovered historical and all 130 current local migrations");
+if (candidatePlan.length !== 168 || new Set(candidatePlan.map((x) => x.path)).size !== 168) {
+  fail("Candidate replay plan must contain 37 recovered historical and all 131 current local migrations");
 }
 
 function run(command, args, env, input) {
