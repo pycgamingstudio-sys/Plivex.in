@@ -113,6 +113,14 @@ jobs:
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-accounting-periods.integration.sql
 
+      - name: Run Main Workspace accounting reports integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-accounting-reports.integration.sql
+
       - name: Run Main Workspace cash flow integration tests
         env:
           PGHOST: 127.0.0.1
