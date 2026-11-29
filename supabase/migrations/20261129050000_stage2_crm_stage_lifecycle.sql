@@ -20,20 +20,20 @@ declare
   v_stage public.workspace_crm_stages%rowtype;
   v_name text := nullif(btrim(p_name), '');
   v_position integer;
-  v_has_leads boolean;
+  v_count integer;
 begin
   if v_user is null or not public.has_ws_role(
     p_workspace_id, array['admin'::app_role,'manager'::app_role]
   ) then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
-
-  if p_is_won and p_is_lost then
-    return jsonb_build_object('ok',false,'reason','invalid_terminal_flags');
+  if v_name is null or length(v_name)>48 or coalesce(p_is_won,false) and coalesce(p_is_lost,false) then
+    return jsonb_build_object('ok',false,'reason','invalid_stage');
   end if;
 
+  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':crm-stages',0));
   if p_stage_id is null then
-    if v_name is null or length(v_name)>48 or p_position is not null or p_is_won or p_is_lost or not p_is_active then
+    if p_position is not null or coalesce(p_is_won,false) or coalesce(p_is_lost,false) or not coalesce(p_is_active,true) then
       return jsonb_build_object('ok',false,'reason','invalid_stage');
     end if;
     select coalesce(max(position)+1,0) into v_position
@@ -46,32 +46,40 @@ begin
       where workspace_id=p_workspace_id and id=p_stage_id for update;
     if not found then return jsonb_build_object('ok',false,'reason','stage_not_found'); end if;
 
-    if not p_is_active then
-      select exists(select 1 from public.leads
-        where workspace_id=p_workspace_id and stage=v_stage.name) into v_has_leads;
-      if v_has_leads then
+    if not coalesce(p_is_active,true) and v_stage.is_active then
+      if exists(select 1 from public.leads where workspace_id=p_workspace_id and stage=v_stage.name) then
         return jsonb_build_object('ok',false,'reason','stage_has_leads');
       end if;
+      select count(*) into v_count from public.workspace_crm_stages
+        where workspace_id=p_workspace_id and is_active and id<>p_stage_id;
+      if v_count=0 then return jsonb_build_object('ok',false,'reason','last_active_stage'); end if;
     end if;
 
-    if v_name is not null and length(v_name)>48 then
-      return jsonb_build_object('ok',false,'reason','invalid_stage_name');
-    end if;
+    update public.workspace_crm_stages
+      set name=v_name,is_won=coalesce(p_is_won,false),is_lost=coalesce(p_is_lost,false),
+          is_active=coalesce(p_is_active,true),updated_at=now()
+      where workspace_id=p_workspace_id and id=p_stage_id
+      returning * into v_stage;
 
-    if v_name is not null and v_name is distinct from v_stage.name then
+    if v_stage.name is distinct from v_name then
       update public.leads set stage=v_name,updated_at=now()
         where workspace_id=p_workspace_id and stage=v_stage.name;
     end if;
 
-    update public.workspace_crm_stages
-      set name=coalesce(v_name,v_stage.name),
-          position=coalesce(p_position,v_stage.position),
-          is_won=p_is_won,
-          is_lost=p_is_lost,
-          is_active=p_is_active,
-          updated_at=now()
-      where workspace_id=p_workspace_id and id=p_stage_id
-      returning * into v_stage;
+    if p_position is not null then
+      select greatest(0,least(p_position,count(*)-1)) into v_position
+        from public.workspace_crm_stages where workspace_id=p_workspace_id and is_active;
+      with ordered as (
+        select id,row_number() over(order by
+          case when id=p_stage_id then v_position else position end,
+          case when id=p_stage_id then 0 else 1 end,position,name
+        )-1 as next_position
+        from public.workspace_crm_stages
+        where workspace_id=p_workspace_id and is_active
+      )
+      update public.workspace_crm_stages st set position=o.next_position,updated_at=now()
+        from ordered o where st.workspace_id=p_workspace_id and st.id=o.id;
+    end if;
   end if;
 
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
