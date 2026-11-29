@@ -14,6 +14,8 @@ test("invoice issuance posts one immutable, balanced journal with receivable, re
   assert.match(migration, /code='2100'[\s\S]*account_type='liability'/);
   assert.match(migration, /v_total-v_tax/);
   assert.match(migration, /source_type='invoice_issued'/);
+  assert.match(migration, /'invoice_issued',new\.id::text,'draft'/);
+  assert.match(migration, /insert into public\.journal_entry_lines[\s\S]*update public\.journal_entries[\s\S]*set status='posted',posted_by=v_actor,posted_at=now\(\)/);
   assert.match(migration, /request_fingerprint/);
   assert.match(migration, /accounting\.invoice_journal_posted/);
   assert.match(migration, /after insert or update of is_draft on public\.invoices/);
