@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const migration = fs.readFileSync(
-  new URL("../../supabase/migrations/20261129050000_stage2_crm_stage_lifecycle.sql", import.meta.url),
+  new URL("../../../supabase/migrations/20261129050000_stage2_crm_stage_lifecycle.sql", import.meta.url),
   "utf8",
 );
 const panel = fs.readFileSync(
