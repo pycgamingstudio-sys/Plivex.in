@@ -232,7 +232,7 @@ async function readPublicApiPage(admin: any, table: string, fields: string, work
   let query = admin.from(table).select(fields).eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
   if (cursor) {
-    query = query.or("created_at.lt." + cursor.created_at + ",and(created_at.eq." + cursor.createdAt + ",id.lt." + cursor.id + ")");
+    query = query.or("created_at.lt." + cursor.created_at + ",and(created_at.eq." + cursor.created_at + ",id.lt." + cursor.id + ")");
   }
   const { data, error } = await query;
   if (error) return { data: null, error, hasMore: false, nextCursor: null };
