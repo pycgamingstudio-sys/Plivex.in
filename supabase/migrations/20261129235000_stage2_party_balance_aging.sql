@@ -50,15 +50,15 @@ begin
     group by workspace_id,invoice_id
   ), invoice_balances as (
     select i.client_id,coalesce(c.name,'Unknown customer') party_name,i.currency_code,i.due_date,
-      greatest(0,i.total_minor-i.amount_paid_minor+i.amount_refunded_minor
+      greatest(0,i.total_minor-i.amount_paid_minor+coalesce(i.amount_refunded_minor,0)
         -coalesce(n.credit_note_minor,0)+coalesce(n.debit_note_minor,0))::bigint outstanding_minor,
-      greatest(0,-(i.total_minor-i.amount_paid_minor+i.amount_refunded_minor
+      greatest(0,-(i.total_minor-i.amount_paid_minor+coalesce(i.amount_refunded_minor,0)
         -coalesce(n.credit_note_minor,0)+coalesce(n.debit_note_minor,0)))::bigint customer_credit_minor,
       coalesce(n.credit_note_minor,0)::bigint credit_note_minor,
       coalesce(n.debit_note_minor,0)::bigint debit_note_minor,
-      i.amount_refunded_minor::bigint refunded_minor,
+      coalesce(i.amount_refunded_minor,0)::bigint refunded_minor,
       (i.amount_paid_minor-coalesce(p.ledger_paid_minor,0))::bigint payment_ledger_difference_minor,
-      (i.amount_refunded_minor-coalesce(r.ledger_refunded_minor,0))::bigint refund_ledger_difference_minor
+      (coalesce(i.amount_refunded_minor,0)-coalesce(r.ledger_refunded_minor,0))::bigint refund_ledger_difference_minor
     from global.invoices i
     left join global.clients c on c.workspace_id=i.workspace_id and c.id=i.client_id
     left join payment_totals p on p.workspace_id=i.workspace_id and p.invoice_id=i.id
