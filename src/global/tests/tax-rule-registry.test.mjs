@@ -201,3 +201,31 @@ test("manual tax calculator uses exact integer arithmetic for fractional basis-p
   assert.equal(result.totalMinor,11498);
   assert.equal(result.components[1].rateUnits,9975);
 });
+
+
+test("database resolver labels draft fallback explicitly and never prefers draft over verified", async () => {
+  const source = "https://www.gov.uk/vat-rates";
+  const makeRow = (status, rateBps) => ({
+    country_code:"GB",jurisdiction_id:"GB",currency_code:"GBP",tax_code:"GB-VAT-STANDARD",
+    version:"test-2026",treatment:"standard",effective_from:"2026-01-01",effective_to:null,
+    reviewed_on:"2026-11-20",reviewed_by:"review",source_url:source,
+    components:[{id:"GB-VAT",name:"VAT",rateBps,source}],status,
+  });
+  const resolve = async (rows, allowDraft) => {
+    const supabase = { schema: () => ({ from: () => {
+      const query = { select(){return this;},eq(){return this;},in(){return this;},lte(){return this;},or(){return this;},order(){return Promise.resolve({data:rows,error:null});} };
+      return query;
+    }})};
+    const { resolveSupabaseTaxRuleAsync } = await import("../tax/tax-rule-registry.js");
+    return resolveSupabaseTaxRuleAsync(supabase,{countryCode:"GB",invoiceDate:"2026-11-20",allowDraft});
+  };
+  const verifiedWins = await resolve([makeRow("draft",2100),makeRow("verified",2000)],true);
+  assert.equal(verifiedWins.ok,true);
+  assert.equal(verifiedWins.mode,"verified");
+  assert.equal(verifiedWins.rule.components[0].rateBps,2000);
+  const draftOnly = await resolve([makeRow("draft",2000)],true);
+  assert.equal(draftOnly.ok,true);
+  assert.equal(draftOnly.mode,"draft_test");
+  assert.equal(draftOnly.rule.status,"draft");
+  assert.equal((await resolve([makeRow("draft",2000)],false)).ok,false);
+});
