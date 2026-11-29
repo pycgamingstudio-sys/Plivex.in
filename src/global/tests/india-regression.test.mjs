@@ -162,3 +162,8 @@ test("Supabase migration versions are unique and subscription priority has a for
   assert.match(convergence, /Unexpected get_access_status startedAt expression after 202610280004/);
   assert.match(convergence, /WHEN 'pro' THEN 2 WHEN 'basic' THEN 1/);
 });
+
+test("GSTR-1 draft reports the post-discount taxable base from persisted invoice totals", async () => {
+  const gstReturns = await read("../../../supabase/migrations/20261123033733_main_workspace_gst_return_preparation.sql");
+  assert.match(gstReturns, /'taxable_value',greatest\(total-tax_value,0\)/);
+});
