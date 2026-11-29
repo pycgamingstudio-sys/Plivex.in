@@ -17,6 +17,9 @@ test("supplier balances reconcile purchase payments and supplier credit notes by
   assert.match(migration, /global\.supplier_credit_notes/);
   assert.match(migration, /net_payable_after_credits_minor/);
   assert.match(migration, /credit_surplus_minor/);
+  assert.ok(migration.includes("cr.supplier_key = case"));
+  assert.ok(migration.includes("when ap.supplier_id is not null then ap.supplier_id::text"));
+  assert.ok(!migration.includes("cr.supplier_key in (ap.supplier_id::text"));
   assert.match(migration, /accounts_payable/);
 });
 
