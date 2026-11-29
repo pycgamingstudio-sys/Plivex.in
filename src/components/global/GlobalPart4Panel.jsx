@@ -20,9 +20,11 @@ const scoreLead = (lead) => Math.min(100,
 export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
   const [section, setSection] = useState(initialSection);
   useEffect(() => {
-    if (["crm", "warehouses", "transfers", "purchasing", "sales_docs", "suppliers", "traceability", "movements"].includes(initialSection)) setSection(initialSection);
+    if (["crm", "warehouses", "transfers", "purchasing", "sales_docs", "suppliers", "traceability", "movements", "aging"].includes(initialSection)) setSection(initialSection);
   }, [initialSection]);
   const [data, setData] = useState({ leads: [], activities: [], warehouses: [], stock: [], batches: [], movements: [], transfers: [], orders: [], orderItems: [], products: [], suppliers: [], salesOrders: [], challans: [], notes: [], clients: [], invoices: [], serials: [] });
+  const [agingData, setAgingData] = useState(null);
+  const [agingAsOf, setAgingAsOf] = useState(dateOnly());
   const [lead, setLead] = useState(blankLead);
   const [warehouse, setWarehouse] = useState(blankWarehouse);
   const [activity, setActivity] = useState({ lead_id: "", activity_type: "note", body: "" });
@@ -106,6 +108,22 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
   }, [account.workspace_id, call]);
 
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+
+  const loadAging = useCallback(async () => {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData?.user?.id) throw new Error("Sign in again to view receivables and payables.");
+    const { data: result, error: rpcError } = await supabase.rpc("global_get_ar_ap_aging", {
+      p_user_id: authData.user.id, p_workspace_id: account.workspace_id, p_as_of: agingAsOf, p_limit: 200,
+    });
+    if (rpcError) throw new Error("Receivables and payables ageing could not be loaded.");
+    if (!result?.ok) throw new Error(result?.reason === "forbidden" ? "Your workspace role cannot view financial ageing." : "Financial ageing is unavailable for this workspace.");
+    setAgingData(result);
+  }, [account.workspace_id, agingAsOf]);
+  useEffect(() => {
+    if (section === "aging" && ["owner", "admin", "accountant", "manager"].includes(account.role)) {
+      loadAging().catch((e) => setError(e.message));
+    }
+  }, [section, account.role, loadAging]);
   useEffect(() => {
     if (section === "suppliers" && ["owner", "admin", "manager"].includes(account.role)) {
       loadSupplierPortal().catch((e) => setError(e.message));
@@ -296,6 +314,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       { id: "transfers", label: "Transfers", icon: ArrowLeftRight },
       { id: "purchasing", label: "Purchase orders", icon: ClipboardList },
       { id: "sales_docs", label: "Sales documents", icon: FileText },
+      ...(["owner", "admin", "accountant", "manager"].includes(account.role) ? [{ id: "aging", label: "AR/AP ageing", icon: ClipboardList }] : []),
       ...(["owner", "admin", "manager"].includes(account.role) ? [{ id: "suppliers", label: "Supplier onboarding", icon: ClipboardList }] : []),
       { id: "traceability", label: "Serials & barcodes", icon: ClipboardList },
       { id: "movements", label: "Movement history", icon: History },
@@ -306,6 +325,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       : section === "transfers" ? "Stock transfers"
         : section === "purchasing" ? "Purchase orders"
           : section === "sales_docs" ? "Sales documents"
+            : section === "aging" ? "Receivables & payables ageing"
             : section === "suppliers" ? "Vendor onboarding & supplier portal"
             : section === "traceability" ? "Serial & barcode traceability"
           : "Movement history";
@@ -314,6 +334,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       : section === "transfers" ? "Move stock between locations with a traceable transfer record."
         : section === "purchasing" ? "Create supplier orders and receive goods into the right warehouse."
           : section === "sales_docs" ? "Prepare sales orders, delivery challans and credit/debit notes."
+            : section === "aging" ? "Track unpaid customer invoices and supplier bills in currency-separated due-date buckets."
             : section === "suppliers" ? "Invite suppliers to submit their business profile through a secure one-time link, then review and approve submissions."
             : section === "traceability" ? "Assign unique product barcodes and track individual serialized units across stock status changes."
           : "A searchable audit trail of receipts, transfers and stock adjustments.";
@@ -326,7 +347,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
           <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{sectionTitle}</h1>
           <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">{sectionDescription}</p>
         </div>
-        <button type="button" className={secondary + " inline-flex items-center gap-2"} onClick={() => (section === "suppliers" ? loadSupplierPortal() : refresh()).catch((e) => setError(e.message))}>
+        <button type="button" className={secondary + " inline-flex items-center gap-2"} onClick={() => (section === "suppliers" ? loadSupplierPortal() : section === "aging" ? loadAging() : refresh()).catch((e) => setError(e.message))}>
           <RefreshCw className="h-4 w-4" /> Refresh data
         </button>
       </div>
@@ -475,6 +496,21 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       <p className="text-xs text-slate-500">Sales orders, delivery challans and credit/debit notes are saved as workspace documents. Issuing a note does not automatically post a journal adjustment; reconcile and review the source invoice before accounting treatment.</p>
     </>}
 
+    {section === "aging" && !["owner", "admin", "accountant", "manager"].includes(account.role) && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Only workspace owners, admins, accountants and managers can view financial ageing.</p>}
+    {section === "aging" && ["owner", "admin", "accountant", "manager"].includes(account.role) && <>
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div><h2 className="text-sm font-bold">Open balances by due date</h2><p className="mt-1 text-xs text-slate-500">Totals include all qualifying records; detail rows are capped at 200 per side.</p></div>
+        <label className="text-xs font-semibold text-slate-600">Ageing as of<input type="date" className={input+" mt-1 block"} value={agingAsOf} onChange={(e)=>setAgingAsOf(e.target.value)}/></label>
+        <button type="button" className={secondary} disabled={busy} onClick={()=>loadAging().catch((e)=>setError(e.message))}>Refresh ageing</button>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {[{title:"Accounts receivable",rows:agingData?.ar_totals_by_currency||[]},{title:"Accounts payable",rows:agingData?.ap_totals_by_currency||[]}].map((group)=><div key={group.title} className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><div className="border-b px-4 py-3"><h3 className="text-sm font-bold">{group.title}</h3></div><table className="w-full min-w-[520px] text-xs"><thead className="bg-slate-50"><tr>{["Currency","Current","1–30 days","31–60 days","61–90 days","90+ days","Undated"].map((label)=><th key={label} className="px-3 py-2 text-right first:text-left">{label}</th>)}</tr></thead><tbody className="divide-y">{group.rows.map((row)=><tr key={row.currency_code}><td className="px-3 py-2 font-semibold">{row.currency_code}</td>{["current_minor","days_1_30_minor","days_31_60_minor","days_61_90_minor","over_90_minor","undated_minor"].map((field)=><td key={field} className="px-3 py-2 text-right tabular-nums">{money(row[field],row.currency_code)}</td>)}</tr>)}</tbody></table>{!group.rows.length&&<p className="p-4 text-center text-xs text-slate-500">No outstanding balances.</p>}</div>)}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {[{title:"Open customer invoices",rows:agingData?.accounts_receivable||[]},{title:"Open supplier bills",rows:agingData?.accounts_payable||[]}].map((group)=><div key={group.title} className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><div className="border-b px-4 py-3"><h3 className="text-sm font-bold">{group.title}</h3></div><table className="w-full min-w-[560px] text-xs"><thead className="bg-slate-50"><tr>{["Reference","Counterparty","Due date","Days overdue","Bucket","Outstanding"].map((label)=><th key={label} className="px-3 py-2 text-left">{label}</th>)}</tr></thead><tbody className="divide-y">{group.rows.map((row)=><tr key={row.id}><td className="px-3 py-2 font-mono">{row.reference||"—"}</td><td className="px-3 py-2">{row.counterparty}</td><td className="px-3 py-2">{row.due_date||"Undated"}</td><td className="px-3 py-2 tabular-nums">{row.overdue_days===null?"—":row.overdue_days}</td><td className="px-3 py-2 capitalize">{String(row.ageing_bucket||"").replaceAll("_"," ")}</td><td className="px-3 py-2 text-right font-semibold">{money(row.outstanding_minor,row.currency_code)}</td></tr>)}</tbody></table>{!group.rows.length&&<p className="p-4 text-center text-xs text-slate-500">No outstanding records in the detail sample.</p>}</div>)}
+      </div>
+      <p className="text-xs text-slate-500">Ageing is calculated from invoice and supplier-bill due dates. Records without a due date are shown separately as Undated, not Current. Monetary totals remain separated by currency.</p>
+    </>}
     {section === "suppliers" && !["owner", "admin", "manager"].includes(account.role) && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Only workspace owners, admins and managers can manage supplier onboarding.</p>}
     {section === "suppliers" && ["owner", "admin", "manager"].includes(account.role) && <>
       <div className="rounded-xl border border-violet-100 bg-violet-50/60 p-4 text-xs leading-relaxed text-violet-900">
