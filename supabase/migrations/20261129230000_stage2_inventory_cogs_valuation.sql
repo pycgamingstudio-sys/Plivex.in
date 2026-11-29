@@ -90,7 +90,7 @@ begin
   where i.workspace_id = new.workspace_id
     and i.id = new.invoice_id;
 
-  if v_currency is null or v_currency !~ '^[A-Z]{3}$' or v_currency <> v_workspace.currency_code then$' then
+  if v_currency is null or v_currency !~ '^[A-Z]{3}$' then
     raise exception 'invoice_currency_missing';
   end if;
   new.currency_code := v_currency;
@@ -202,7 +202,7 @@ begin
 
   select * into v_workspace from global.workspaces where id = new.workspace_id;
   v_currency := upper(coalesce(v_invoice.currency_code, v_workspace.currency_code));
-  if v_currency is null or v_currency !~ '^[A-Z]{3}
+  if v_currency is null or v_currency !~ '^[A-Z]{3}$' or v_currency <> v_workspace.currency_code then
     raise exception using errcode='22023', message='inventory_cogs_currency_mismatch';
   end if;
 
