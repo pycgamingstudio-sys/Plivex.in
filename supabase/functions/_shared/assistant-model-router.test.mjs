@@ -130,6 +130,8 @@ test("OpenRouter free-tier 429 stops before trying another shared-cap model", as
   assert.equal(result.ok, false);
   assert.equal(result.status, 429);
   assert.equal(result.retryAfterSeconds, 86400);
+  assert.equal(result.provider, "openrouter");
+  assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
   assert.deepEqual(calls, ["gemini-3.8-flash", "gemini-3.5-flash-lite", DEFAULT_OPENROUTER_MODELS[0]]);
 });
 
@@ -195,6 +197,8 @@ test("mixed Gemini timeout and OpenRouter 429 are not mislabeled as Gemini quota
   assert.equal(result.ok, false);
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "MIXED_PROVIDER_FAILURES");
+  assert.equal(result.provider, "openrouter");
+  assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
   assert.deepEqual(result.providerFailures.map((failure) => failure.status), [504, 504, 429]);
 });
 
