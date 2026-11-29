@@ -7,7 +7,7 @@ const edge = await readFile(new URL("../../../supabase/functions/global-part4/in
 const returns = await readFile(new URL("../../../supabase/migrations/20261129080000_stage2_purchase_returns.sql", import.meta.url), "utf8");
 
 test("every received purchase line creates a cost layer, including lines without supplier batch numbers", () => {
-  assert.match(migration, /v_batch_number := nullif\(btrim\(v_item->>'batch_number'\),' '\)/i);
+  assert.ok(migration.includes("v_batch_number := nullif(btrim(v_item->>'batch_number'),'');"));
   assert.match(migration, /v_batch_number := 'AUTO-'/i);
   assert.match(migration, /insert into global\.inventory_batches/i);
   assert.match(migration, /v_po_item\.unit_cost_minor/);
