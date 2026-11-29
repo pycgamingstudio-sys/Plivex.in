@@ -232,11 +232,7 @@ Deno.serve(async (req: Request) => {
           : "The Main Workspace record could not be updated. No change was confirmed.";
         return json({ error: message }, reason === "forbidden" ? 403 : reason === "not_found" ? 404 : 400, origin);
       }
-      const { data: listed, error: listError } = await supabase.functions.invoke("global-business-records", {
-        body: { action: "list", table, workspace_id: workspaceId, limit: 100 },
-      });
-      const record = !listError && Array.isArray(listed?.records)
-        ? listed.records.find((item: any) => item?.id === recordId) : null;
+      const record = updated?.record && updated.record.id === recordId ? updated.record : null;
       const verified = Boolean(record && Object.entries(values).every(([key,value]) => {
         if (key === "sale_price_minor" || key === "purchase_cost_minor") return Number(record[key]) === Number(value);
         if (value && typeof value === "object") return JSON.stringify(record[key] || {}) === JSON.stringify(value);
