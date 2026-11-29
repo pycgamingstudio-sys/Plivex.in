@@ -43,7 +43,7 @@ test("period lifecycle is audited and RPC execution is not public", () => {
 });
 
 test("pending approval effective dates are validated and compared as dates", () => {
-  assert.match(sql, /\^\[0-9\]\{4\}-\[0-9\]\{2\}-\[0-9\]\{2\}\$/);
+  assert.ok(sql.includes("'^[0-9]{4}-[0-9]{2}-[0-9]{2}$'"));
   assert.match(sql, /\(payload->>'effective_date'\)::date/);
   assert.match(sql, /end between v_period\.period_start and v_period\.period_end/);
 });
