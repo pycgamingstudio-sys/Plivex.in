@@ -5,6 +5,7 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(new URL("../../../supabase/migrations/20261128130000_stage2_bank_statement_import_traceability.sql", import.meta.url), "utf8");
 const matchMigration = readFileSync(new URL("../../../supabase/migrations/20261129235500_stage2_bank_refund_supplier_matches.sql", import.meta.url), "utf8");
 const reconciliationMigration = readFileSync(new URL("../../../supabase/migrations/20261129235600_stage2_bank_reconciliation_unmatched_guard.sql", import.meta.url), "utf8");
+const adjustmentMigration = readFileSync(new URL("../../../supabase/migrations/20261129235700_stage2_bank_reconciliation_adjustments.sql", import.meta.url), "utf8");
 const bankPanel = readFileSync(new URL("../../components/workspace/WorkspaceBankAccounting.jsx", import.meta.url), "utf8");
 
 test("bank statement imports retain original row provenance", () => {
@@ -56,4 +57,14 @@ test("bank reconciliation remains in review until all statement rows are matched
   assert.ok(reconciliationMigration.includes("status in ('unmatched','suggested')"));
   assert.ok(reconciliationMigration.includes("'unresolved_transactions'"));
   assert.ok(reconciliationMigration.includes("v_status:=case when abs(v_diff)<0.01 and v_unresolved=0 then 'reconciled' else 'needs_review' end"));
+});
+
+test("bank reconciliation adjustments are authorized, idempotent and explicitly non-ledger", () => {
+  assert.ok(adjustmentMigration.includes("public.bank_reconciliation_adjustments"));
+  assert.ok(adjustmentMigration.includes("array['admin'::app_role,'manager'::app_role]"));
+  assert.ok(adjustmentMigration.includes("idempotency_conflict"));
+  assert.ok(adjustmentMigration.includes("bank.reconciliation_adjustment_recorded"));
+  assert.ok(adjustmentMigration.includes("'ledger_posted',false"));
+  assert.ok(adjustmentMigration.includes("v_adjustment_minor::numeric/100"));
+  assert.ok(adjustmentMigration.includes("revoke all on public.bank_reconciliation_adjustments from public,anon,authenticated"));
 });
