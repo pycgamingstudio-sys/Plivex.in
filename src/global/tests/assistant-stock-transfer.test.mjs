@@ -11,7 +11,7 @@ const confirm = read("../../../supabase/functions/assistant-confirm/source/index
 const from = "11111111-1111-4111-8111-111111111111";
 const to = "22222222-2222-4222-8222-222222222222";
 const product = "33333333-3333-4333-8333-333333333333";
-const validAction = { type: "transfer_global_stock", payload: { from_warehouse_id: from, to_warehouse_id: to, items: [{ product_id: product, quantity: 2 }] } };
+const validAction = { type: "transfer_global_stock", payload: { from_warehouse_id: from, to_warehouse_id: to, items: [{ product_id: product, quantity: 2 }], notes: "" } };
 
 test("Nova validates Main Workspace stock transfers and rejects invalid quantities", () => {
   assert.deepEqual(validateGlobalStockTransferAction(validAction), validAction);
