@@ -28,7 +28,7 @@ test("India drafts remain saveable but tax invoice issuance requires verified GS
   assert.match(source, /TAX_RULE_UNVERIFIED/);
   assert.match(source, /GST_RULE_RATE_MISMATCH/);
   assert.match(source, /can_save_as_draft: true/);
-  assert.match(source, /data\\.is_draft = body\\?\\.issue_invoice === true \\? false : true/);
+  assert.match(source, /data\.is_draft = body\?\.issue_invoice === true \? false : true/);
 });
 
 test("India invoice editor exposes same-state and inter-state GST calculation mode", async () => {
