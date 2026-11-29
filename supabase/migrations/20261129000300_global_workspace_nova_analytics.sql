@@ -39,6 +39,7 @@ declare
   v_stock_level_count bigint := 0;
   v_stock_movement_count bigint := 0;
   v_warehouse_stock_count bigint := 0;
+  v_warehouse_stock_movement_count bigint := 0;
   v_purchase_order_count bigint := 0;
   v_bank_transaction_count bigint := 0;
 begin
@@ -223,7 +224,7 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object('movement_type',x.movement_type,'movement_count',x.movement_count) order by x.movement_type),'[]'::jsonb),
     coalesce(sum(x.movement_count),0)::bigint
-  into v_warehouse_movements,v_warehouse_stock_count
+  into v_warehouse_movements,v_warehouse_stock_movement_count
   from (
     select m.movement_type,count(*)::bigint as movement_count
     from global.warehouse_stock_movements m where m.workspace_id=p_workspace_id
@@ -266,7 +267,7 @@ begin
     'invoice_record_count',v_invoice_count,'expense_record_count',v_expense_count,
     'active_product_count',v_active_products,'workspace_stock_record_count',v_stock_level_count,
     'warehouse_stock_record_count',v_warehouse_stock_count,'stock_movement_count',v_stock_movement_count,
-    'warehouse_stock_movement_count',v_warehouse_stock_count,'purchase_order_count',v_purchase_order_count,
+    'warehouse_stock_movement_count',v_warehouse_stock_movement_count,'purchase_order_count',v_purchase_order_count,
     'bank_statement_transaction_count',v_bank_transaction_count,
     'months_requested',v_months,'start_month',v_start_month,'end_month_exclusive',v_next_month
   );
