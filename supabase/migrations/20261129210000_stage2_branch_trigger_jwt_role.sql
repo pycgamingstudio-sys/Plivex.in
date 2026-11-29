@@ -1,4 +1,4 @@
--- Replace deprecated auth.role() use in the branch assignment trigger.
+-- Use the Supabase-signed JWT role claim for the branch assignment trigger.
 begin;
 
 create or replace function global.enforce_branch_assignment()
