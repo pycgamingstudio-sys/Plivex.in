@@ -231,6 +231,21 @@ export function hasPdfAttachmentRequest(body) {
   );
 }
 
+function requestOptionsForAttempt(requestOptions, attempt) {
+  if (attempt.provider !== "gemini" || attempt.model === DEFAULT_GEMINI_MODELS[0]) return requestOptions;
+  const body = JSON.parse(requestOptions.body);
+  if (!body?.generationConfig?.responseSchema) return requestOptions;
+  const fallbackBody = {
+    ...body,
+    generationConfig: { ...body.generationConfig },
+  };
+  // Gemini Flash Lite rejects the full Nova action schema (HTTP 400:
+  // schema has too many states). Keep JSON mode but rely on server-side
+  // action normalization/validation for this compatibility fallback.
+  delete fallbackBody.generationConfig.responseSchema;
+  return { ...requestOptions, body: JSON.stringify(fallbackBody) };
+}
+
 export async function generateWithFallback({
   requestOptions,
   geminiKey,
@@ -273,6 +288,7 @@ export async function generateWithFallback({
     }
     try {
       let result;
+      const attemptRequestOptions = requestOptionsForAttempt(requestOptions, attempt);
       if (attempt.provider === "gemini") {
         // A timeout is already a long wait: fail over immediately instead of
         // spending another full timeout on the same upstream. Retry only a
@@ -283,13 +299,13 @@ export async function generateWithFallback({
         try {
           if (typeof onTextChunk === "function") {
             result = await streamGeminiResponse({
-              requestOptions, geminiKey, model: attempt.model, fetchImpl,
+              requestOptions: attemptRequestOptions, geminiKey, model: attempt.model, fetchImpl,
               timeoutMs: Math.min(attempt.timeoutMs, remaining),
               onTextChunk: (chunk) => { streamedAny = true; onTextChunk(chunk); },
             });
           } else {
             response = await fetchImpl(`${GEMINI_URL_BASE}/${attempt.model}:generateContent`, {
-              ...requestOptions,
+              ...attemptRequestOptions,
               headers: { ...requestOptions.headers, "x-goog-api-key": geminiKey },
               signal: AbortSignal.timeout(Math.min(attempt.timeoutMs, remaining)),
             });
