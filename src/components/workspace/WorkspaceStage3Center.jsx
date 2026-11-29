@@ -59,6 +59,9 @@ export default function WorkspaceStage3Center({ section }) {
   const [preview, setPreview] = useState(null);
   const [preferenceDraft, setPreferenceDraft] = useState(null);
   const [statusCondition, setStatusCondition] = useState("");
+  const [stageCondition, setStageCondition] = useState("");
+  const [providerCondition, setProviderCondition] = useState("");
+  const [webhookEventCondition, setWebhookEventCondition] = useState("");
   const [taskTitle, setTaskTitle] = useState("Review business event");
   const [taskDescription, setTaskDescription] = useState("");
   const [dueHours, setDueHours] = useState("24");
@@ -113,7 +116,12 @@ export default function WorkspaceStage3Center({ section }) {
   };
 
   const automationPayload = () => ({
-    name, triggerType, eventType, conditions: eventType === "invoice.status_changed" && statusCondition ? { status_equals: statusCondition } : {},
+    name, triggerType, eventType, conditions: {
+      ...(eventType === "invoice.status_changed" && statusCondition.trim() ? { status_equals: statusCondition.trim() } : {}),
+      ...(eventType === "lead.stage_changed" && stageCondition ? { stage_equals: stageCondition } : {}),
+      ...(eventType === "integration.webhook_received" && providerCondition ? { provider_key_equals: providerCondition } : {}),
+      ...(eventType === "integration.webhook_received" && webhookEventCondition.trim() ? { webhook_event_type_equals: webhookEventCondition.trim() } : {}),
+    },
     actionType: "create_task", timezone: preferenceDraft?.timezone || preferences.timezone || "UTC",
     scheduleFrequency, scheduleTimeLocal, scheduleDays: scheduleFrequency === "weekly" ? scheduleDays : null,
     actionConfig: { title: taskTitle, description: taskDescription, due_in_hours: dueHours === "" ? null : Number(dueHours) },
@@ -250,7 +258,12 @@ export default function WorkspaceStage3Center({ section }) {
             <label className="text-xs text-slate-600">Local time<input className={field+" mt-1"} type="time" value={scheduleTimeLocal} onChange={(e) => setScheduleTimeLocal(e.target.value)}/></label>
             {scheduleFrequency === "weekly" && <div className="sm:col-span-2 flex flex-wrap gap-3 rounded-lg border p-3">{[[1,"Mon"],[2,"Tue"],[3,"Wed"],[4,"Thu"],[5,"Fri"],[6,"Sat"],[7,"Sun"]].map(([day,label]) => <label key={day} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={scheduleDays.includes(day)} onChange={() => toggleScheduleDay(day)}/>{label}</label>)}</div>}
           </>}
-          {triggerType === "event" && eventType === "invoice.status_changed" && <input className={field+" sm:col-span-2"} maxLength={40} placeholder="Optional invoice status condition (e.g. overdue)" value={statusCondition} onChange={(e) => setStatusCondition(e.target.value)}/>}
+          {triggerType === "event" && eventType === "invoice.status_changed" && <label className="text-xs text-slate-600 sm:col-span-2">Only when invoice status equals (optional)<input className={field+" mt-1"} maxLength={40} placeholder="e.g. overdue" value={statusCondition} onChange={(e) => setStatusCondition(e.target.value)}/></label>}
+          {triggerType === "event" && eventType === "lead.stage_changed" && <label className="text-xs text-slate-600 sm:col-span-2">Only when lead enters stage<select className={field+" mt-1"} value={stageCondition} onChange={(e) => setStageCondition(e.target.value)}><option value="">Any stage</option>{["new","qualified","proposal","negotiation","won","lost"].map((stage) => <option key={stage} value={stage}>{stage}</option>)}</select></label>}
+          {triggerType === "event" && eventType === "integration.webhook_received" && <>
+            <label className="text-xs text-slate-600">Provider<select className={field+" mt-1"} value={providerCondition} onChange={(e) => setProviderCondition(e.target.value)}><option value="">Any configured provider</option><option value="shopify">Shopify</option><option value="custom">Custom signed webhook</option></select></label>
+            <label className="text-xs text-slate-600">Provider event type (optional)<input className={field+" mt-1"} maxLength={120} placeholder="e.g. orders/create" value={webhookEventCondition} onChange={(e) => setWebhookEventCondition(e.target.value)}/></label>
+          </>}
           <input className={field+" sm:col-span-2"} required minLength={2} maxLength={160} placeholder="Task title" value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)}/>
           <input className={field+" sm:col-span-2"} maxLength={2000} placeholder="Task description (optional)" value={taskDescription} onChange={(e) => setTaskDescription(e.target.value)}/>
           <label className="text-xs text-slate-600">Due in hours (optional)<input className={field+" mt-1"} type="number" min="0" max="720" step="1" value={dueHours} onChange={(e) => setDueHours(e.target.value)}/></label>
