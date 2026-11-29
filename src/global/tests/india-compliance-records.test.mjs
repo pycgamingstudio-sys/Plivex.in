@@ -120,8 +120,8 @@ test("E-invoice payload applies invoice discounts and reconciles GST components 
  assert.match(edge,/invoiceMath\.discountMinor/);
  assert.match(edge,/invoiceMath\.taxableMinor/);
  assert.match(indiaMath,/lineDiscountMinor/);
- assert.match(indiaMath,/tax_rate:Number\(line\.rateBps\)\/100/);
- assert.match(indiaMath,/tax_amount:asSafeMinor\(tax,/);
+ assert.match(indiaMath,/tax_rate:\s*Number\(line\.rateBps\)\s*\/\s*100/);
+ assert.match(indiaMath,/tax_amount:\s*asSafeMinor\(tax,/);
  assert.match(edge,/Stored CGST, SGST and IGST do not reconcile/);
  assert.match(edge,/Intra-state invoices must use matching CGST and SGST/);
  assert.match(edge,/Inter-state invoices must use IGST/);
