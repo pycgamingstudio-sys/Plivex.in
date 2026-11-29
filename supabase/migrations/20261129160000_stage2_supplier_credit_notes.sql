@@ -34,6 +34,12 @@ grant all on global.supplier_credit_notes to service_role;
 
 alter table global.purchase_returns
  add column if not exists supplier_credit_note_id uuid;
+alter table global.purchase_returns
+ drop constraint if exists purchase_returns_supplier_credit_note_fkey;
+alter table global.purchase_returns
+ add constraint purchase_returns_supplier_credit_note_fkey
+ foreign key(workspace_id,supplier_credit_note_id)
+ references global.supplier_credit_notes(workspace_id,id) on delete restrict;
 
 create or replace function public.global_part4_create_purchase_return(
  p_user_id uuid,p_workspace_id uuid,p_values jsonb
