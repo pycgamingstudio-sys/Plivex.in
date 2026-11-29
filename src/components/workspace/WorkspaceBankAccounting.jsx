@@ -27,10 +27,8 @@ export default function WorkspaceBankAccounting(){
    ["admin","accountant"].includes(user?.role)?rpc("main_workspace_list_bank_allocation_bills",{p_workspace_id:workspaceId}):Promise.resolve({bills:[]})
   ]);
   if(p.error)throw p.error;setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setAllocationInvoices(a.invoices||[]);setAllocationBills(v.bills||[]);setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);setPeriods(p.data||[]);
-  try{const [reconciliation,aging]=await Promise.all([
-   rpc("main_workspace_party_balance_reconciliation",{p_workspace_id:workspaceId}),
-   rpc("main_workspace_party_balance_aging",{p_workspace_id:workspaceId})
-  ]);setPartyBalances(reconciliation);setPartyAging(aging);}catch{setPartyBalances(null);setPartyAging(null);}
+  try{const reconciliation=await rpc("main_workspace_party_balance_reconciliation",{p_workspace_id:workspaceId});setPartyBalances(reconciliation);}catch{setPartyBalances(null);}
+  try{const aging=await rpc("main_workspace_party_balance_aging",{p_workspace_id:workspaceId});setPartyAging(aging);}catch{setPartyAging(null);}
  },[workspaceId,user?.role]);
  useEffect(()=>{if(["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message));},[load,user?.role]);
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();await load();setNotice(msg);return true;}catch(e){setError(e.message||"Operation failed.");return false;}finally{setBusy(false);}};
