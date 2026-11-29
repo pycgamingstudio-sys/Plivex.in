@@ -27,6 +27,8 @@ test("India compliance records are workspace scoped and inaccessible to browser 
   assert.match(migration,/audit_workspace_india_compliance_change/);
   assert.match(migration,/after insert or update on public\.workspace_tds_entries/);
   assert.match(edge,/updated_by:user\.id/);
+  assert.match(edge,/plivex-helps\.workers\.dev/);
+  assert.match(edge,/plivex-in\\\.pages\\\.dev/);
 });
 
 test("TDS records use server-calculated minor-unit amounts and immutable idempotency fingerprints",()=>{
