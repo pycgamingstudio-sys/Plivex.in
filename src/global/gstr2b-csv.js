@@ -76,7 +76,8 @@ export function parseGstr2bCsv(text, periodStart, periodEnd) {
       if (!AMOUNT_PATTERN.test(raw) || !Number.isFinite(value) || value < 0) {
         throw new Error("GSTR-2B row " + (index + 2) + " has an invalid " + key + ".");
       }
-      amounts[key] = value;
+      // Keep the original decimal text; converting large GST amounts to Number loses paise precision.
+      amounts[key] = raw;
     }
     return {
       supplier_gstin: supplierGstin,
