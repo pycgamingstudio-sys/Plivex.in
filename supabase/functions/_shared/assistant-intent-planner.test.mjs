@@ -88,3 +88,9 @@ test("flags purchase and receipt as separate lifecycle events when both are requ
   const hints = buildBusinessIntentHints("create purchase order and receive stock");
   assert.ok(hints.ambiguities.some((item) => item.field === "purchase_lifecycle"));
 });
+
+test("routes explicit supplier invites, staff invites and CRM follow-ups to distinct write intents", () => {
+  assert.deepEqual(classifyBusinessIntents("invite supplier Acme"), ["invite_supplier"]);
+  assert.deepEqual(classifyBusinessIntents("invite staff member Rahul"), ["invite_staff"]);
+  assert.deepEqual(classifyBusinessIntents("schedule follow-up for lead Rahul"), ["schedule_lead_follow_up"]);
+});
