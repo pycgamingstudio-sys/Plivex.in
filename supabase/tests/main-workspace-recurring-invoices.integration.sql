@@ -34,6 +34,14 @@ $chart_seed$;
 select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
 select set_config('request.jwt.claim.role','authenticated',true);
 
+select tgname, tgfoid::regproc as trigger_function
+from pg_trigger
+where tgrelid='public.invoices'::regclass and not tgisinternal
+order by tgname;
+select proname, left(prosrc,1200) as source
+from pg_proc
+where prosrc ilike '%statement_start%';
+
 insert into public.invoices(
  id,workspace_id,created_by,number,client_name,issue_date,due_date,currency,status,is_draft,
  subtotal,tax_value,cgst,sgst,igst,total,invoice_snapshot
