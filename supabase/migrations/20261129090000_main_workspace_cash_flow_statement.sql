@@ -139,13 +139,26 @@ begin
 
   v_closing:=v_opening+v_net_cash;
 
-  with activity_lines as (
+  with cash_journals as (
+    select j.id
+    from public.journal_entries j
+    join public.journal_entry_lines cash_line on cash_line.workspace_id=j.workspace_id and cash_line.entry_id=j.id
+    join public.accounting_accounts cash_account on cash_account.workspace_id=cash_line.workspace_id and cash_account.id=cash_line.account_id
+    where j.workspace_id=p_workspace_id
+      and j.status='posted' and j.currency_code=v_currency
+      and j.entry_date between p_from and p_to
+      and cash_account.cash_flow_activity='cash'
+    group by j.id
+    having sum(abs(cash_line.debit)+abs(cash_line.credit))>0
+  ),
+  activity_lines as (
     select a.cash_flow_activity,a.code,a.name,
       sum(l.credit-l.debit) as amount,
       sum(abs(l.debit)+abs(l.credit)) as gross_movement
     from public.journal_entry_lines l
     join public.journal_entries j on j.workspace_id=l.workspace_id and j.id=l.entry_id
     join public.accounting_accounts a on a.workspace_id=l.workspace_id and a.id=l.account_id
+    join cash_journals cj on cj.id=j.id
     where l.workspace_id=p_workspace_id
       and j.status='posted' and j.currency_code=v_currency
       and j.entry_date between p_from and p_to
