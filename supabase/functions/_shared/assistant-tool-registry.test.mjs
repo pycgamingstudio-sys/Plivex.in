@@ -67,7 +67,7 @@ test("catalog distinguishes implemented actions from planned modules", () => {
 test("catalog marks the idempotent purchasing and warehouse executors as implemented", () => {
   assert.equal(BUSINESS_MODULE_CATALOG.warehouses.readContext, true);
   assert.deepEqual(BUSINESS_MODULE_CATALOG.warehouses.writeTools, ["create_warehouse"]);
-  assert.deepEqual(BUSINESS_MODULE_CATALOG.purchase_orders.writeTools, ["create_purchase_order"]);
+  assert.deepEqual(BUSINESS_MODULE_CATALOG.purchase_orders.writeTools, ["create_purchase_order", "create_global_purchase_order"]);
   assert.equal(BUSINESS_MODULE_CATALOG.purchase_orders.planned, false);
   assert.deepEqual(BUSINESS_MODULE_CATALOG.purchase_receipts.writeTools, ["receive_purchase_order"]);
   assert.equal(BUSINESS_MODULE_CATALOG.purchase_receipts.planned, false);
