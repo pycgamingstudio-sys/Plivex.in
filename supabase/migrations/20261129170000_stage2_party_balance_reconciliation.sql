@@ -34,7 +34,7 @@ begin
   left join global.clients c on c.workspace_id=i.workspace_id and c.id=i.client_id
   left join payment_totals p on p.workspace_id=i.workspace_id and p.invoice_id=i.id
   left join refund_totals r on r.workspace_id=i.workspace_id and r.invoice_id=i.id
-  where i.workspace_id=v_workspace and i.status<>'draft'
+  where i.workspace_id=v_workspace and lower(coalesce(i.status,'')) not in ('draft','cancelled','void')
   group by i.client_id,c.name,i.currency_code
  )
  select coalesce(jsonb_agg(jsonb_build_object(
@@ -58,7 +58,7 @@ begin
   from global.purchase_bills b
   left join global.suppliers s on s.workspace_id=b.workspace_id and s.id=b.supplier_id
   left join payment_totals p on p.workspace_id=b.workspace_id and p.purchase_bill_id=b.id
-  where b.workspace_id=v_workspace and b.status<>'draft'
+  where b.workspace_id=v_workspace and lower(coalesce(b.status,'')) not in ('draft','cancelled','void')
   group by b.supplier_id,s.name,b.currency_code
  ), credits as(
   select coalesce(supplier_id::text,'name:'||lower(supplier_name)) supplier_key,currency_code,
