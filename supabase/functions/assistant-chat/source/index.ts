@@ -760,7 +760,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const needsGlobalBranchContext = /\b(branch|branches)\b|शाखा/i.test(String(conversationRoutingText));
     const needsGlobalMemberContext = /\b(staff|team|member|employee|permission|access)\b|कर्मचारी|टीम|अनुमति/i.test(String(conversationRoutingText));
     const needsGlobalProductContext = /\b(product|products|item|items|stock|inventory|maal|saman)\b|उत्पाद|सामान|माल|स्टॉक/i.test(String(conversationRoutingText)) || /(?:transfer|move).{0,80}(?:warehouse|item)|(?:warehouse|item).{0,80}(?:transfer|move)/i.test(String(conversationRoutingText));
+    const needsGlobalProcurementContext = /\b(purchase\s*order|procurement|goods\s*receipt|receipt|batch|expiry|warehouse)\b|खरीद|गोदाम|रसीद/i.test(String(conversationRoutingText));
     const needsGlobalExpenseContext = /\b(expense|expenses|kharcha|kharch|spend|spent|spending|business cost|cost|costs|outgoing|debit|business performance|performance review|profit|loss|cash flow|growth)\b|खर्च|व्यय|लाभ|नुकसान|मुनाफा/i.test(String(conversationRoutingText)) || needsGlobalApprovalSourceContext;
+    const needsGlobalOperationalAnalytics = needsGlobalFinanceContext || needsGlobalExpenseContext || needsGlobalProductContext || needsGlobalProcurementContext;
     const requestPolicy = getAssistantRequestPolicy({
       isGlobalWorkspace,
       needsWorkspaceContext,
@@ -769,6 +771,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       needsGlobalClientContext,
       needsGlobalExpenseContext,
       needsGlobalProductContext,
+      needsGlobalProcurementContext,
       needsGlobalSupplierContext,
       needsGlobalTransferContext,
       needsGlobalBranchContext,
@@ -806,26 +809,12 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                     : null).catch(() => null);
                 })()
               : Promise.resolve(null);
-            const cashflowForecastInvocation = needsGlobalFinanceContext && isGlobalWorkspace
-              ? Promise.resolve(supabase.rpc("main_workspace_cashflow_forecast", {
-                  p_workspace_id: profile.workspace_id,
-                })).then(({ data, error }: any) => !error && data?.ok && Array.isArray(data.forecast)
-                  ? { forecast: data.forecast.slice(0, 36), method: String(data.method || ""), verified: true }
-                  : null).catch(() => null)
-              : Promise.resolve(null);
-            const salesAnalyticsInvocation = needsGlobalFinanceContext && isGlobalWorkspace
-              ? Promise.resolve(supabase.rpc("main_workspace_sales_analytics", {
-                  p_workspace_id: profile.workspace_id,
-                })).then(({ data, error }: any) => !error && data?.ok && Array.isArray(data.sales)
-                  ? { sales: data.sales.slice(0, 36), verified: true }
-                  : null).catch(() => null)
-              : Promise.resolve(null);
-            const actualCashMovementsInvocation = needsGlobalFinanceContext && isGlobalWorkspace
-              ? Promise.resolve(supabase.rpc("main_workspace_actual_cash_movements", {
+            const globalWorkspaceAnalyticsInvocation = needsGlobalOperationalAnalytics && isGlobalWorkspace
+              ? Promise.resolve(supabase.rpc("global_workspace_nova_analytics", {
                   p_workspace_id: profile.workspace_id,
                   p_months: 6,
-                })).then(({ data, error }: any) => !error && data?.ok && Array.isArray(data.movements)
-                  ? { movements: data.movements.slice(0, 36), source: String(data.source || ""), caveat: String(data.caveat || ""), verified: true }
+                })).then(({ data, error }: any) => !error && data?.ok
+                  ? { ...data, verified: true }
                   : null).catch(() => null)
               : Promise.resolve(null);
             const clientsInvocation = needsGlobalClientContext
@@ -906,24 +895,30 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                   body: { action: "list", resource: "warehouse_stock_levels", workspace_id: profile.workspace_id, limit: 500 },
                 }).then(({ data, error }: any) => !error && Array.isArray(data?.records) ? data.records.slice(0, 500) : null).catch(() => null)
               : Promise.resolve(null);
-            const combined = Promise.all([financeInvocation, financialStatementsInvocation, cashflowForecastInvocation, salesAnalyticsInvocation, actualCashMovementsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then(([finance, financialStatements, cashflowForecast, salesAnalytics, actualCashMovements, clients, expenses, products, stockLevels, suppliers, transferWarehouses, transferStockLevels, branches, members, approvals]) => {
-              if (!finance && !financialStatements && !cashflowForecast && !salesAnalytics && !actualCashMovements && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
+            const combined = Promise.all([financeInvocation, financialStatementsInvocation, globalWorkspaceAnalyticsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then(([finance, financialStatements, globalAnalytics, clients, expenses, products, stockLevels, suppliers, transferWarehouses, transferStockLevels, branches, members, approvals]) => {
+              if (!finance && !financialStatements && !globalAnalytics && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
               return {
-                global_workspace: isGlobalWorkspace || Boolean(finance || financialStatements || cashflowForecast || salesAnalytics || actualCashMovements || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
+                global_workspace: isGlobalWorkspace || Boolean(finance || financialStatements || globalAnalytics || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
                 country_code: finance?.country_code || globalUser?.country_code || null,
                 currency_code: clients?.currency_code || expenses?.currency_code || products?.currency_code || globalUser?.currency_code || null,
                 invoices: finance?.invoices || [],
                 financial_statements: financialStatements,
                 financial_statements_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !financialStatements,
-                cashflow_forecast: cashflowForecast?.forecast || null,
-                cashflow_forecast_method: cashflowForecast?.method || null,
-                cashflow_forecast_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !cashflowForecast,
-                sales_analytics: salesAnalytics?.sales || null,
-                sales_analytics_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !salesAnalytics,
-                actual_cash_movements: actualCashMovements?.movements || null,
-                actual_cash_movements_source: actualCashMovements?.source || null,
-                actual_cash_movements_caveat: actualCashMovements?.caveat || null,
-                actual_cash_movements_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !actualCashMovements,
+                cashflow_forecast: globalAnalytics?.cashflow_forecast || null,
+                cashflow_forecast_method: globalAnalytics ? "unpaid invoice due dates and trailing three-calendar-month expense average" : null,
+                cashflow_forecast_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
+                sales_analytics: globalAnalytics?.sales?.monthly || null,
+                sales_analytics_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
+                actual_cash_movements: globalAnalytics?.actual_cash_movements || null,
+                actual_cash_movements_source: globalAnalytics?.actual_cash_movements_source || null,
+                actual_cash_movements_caveat: globalAnalytics?.actual_cash_movements_caveat || null,
+                actual_cash_movements_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
+                receivables_analytics: globalAnalytics?.receivables || null,
+                inventory_analytics: globalAnalytics?.inventory || null,
+                procurement_analytics: globalAnalytics?.purchasing || null,
+                analytics_coverage: globalAnalytics?.coverage || null,
+                business_analytics: globalAnalytics || null,
+                business_analytics_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
                 clients: clients?.records || [],
                 expenses: expenses?.records || [],
                 products: products?.records || [],
@@ -934,13 +929,13 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 branches: branches || [],
                 members: members || [],
                 approvals: approvals || [],
-                limits: { invoices: finance ? 100 : 0, clients: clients ? 100 : 0, expenses: expenses ? 100 : 0, products: products ? 100 : 0, stock_levels: stockLevels ? 100 : 0, suppliers: suppliers ? 100 : 0, warehouses: transferWarehouses ? 100 : 0, warehouse_stock_levels: transferStockLevels ? 500 : 0, branches: branches ? 100 : 0, members: members ? 100 : 0, approvals: approvals ? 100 : 0 },
-                context_unavailable: (needsGlobalFinanceContext && !finance) || (needsGlobalClientContext && !clients) || (needsGlobalExpenseContext && !expenses) || (needsGlobalProductContext && (!products || !stockLevels)) || (needsGlobalSupplierContext && !suppliers) || (needsGlobalTransferContext && (!transferWarehouses || !transferStockLevels || !products || !stockLevels)) || (needsGlobalBranchContext && !branches) || (needsGlobalMemberContext && !members) || (needsGlobalApprovalContext && !approvals),
-                source: "authenticated Global workspace records",
+                limits: { invoices: finance ? 100 : 0, clients: clients ? 100 : 0, expenses: expenses ? 100 : 0, products: products ? 100 : 0, stock_levels: stockLevels ? 100 : 0, suppliers: suppliers ? 100 : 0, warehouses: transferWarehouses ? 100 : 0, warehouse_stock_levels: transferStockLevels ? 500 : 0, branches: branches ? 100 : 0, members: members ? 100 : 0, approvals: approvals ? 100 : 0, analytics: globalAnalytics ? "full workspace-scoped aggregates" : 0 },
+                context_unavailable: (needsGlobalFinanceContext && !finance) || (needsGlobalClientContext && !clients) || (needsGlobalExpenseContext && !expenses) || (needsGlobalProductContext && (!products || !stockLevels)) || (needsGlobalSupplierContext && !suppliers) || (needsGlobalTransferContext && (!transferWarehouses || !transferStockLevels || !products || !stockLevels)) || (needsGlobalBranchContext && !branches) || (needsGlobalMemberContext && !members) || (needsGlobalApprovalContext && !approvals) ,
+                source: "authenticated Global workspace records and full workspace-scoped aggregate analytics",
               };
             });
             const timeout = new Promise<any>((resolve) => {
-              timeoutId = setTimeout(() => resolve(isGlobalWorkspace ? { global_workspace: true, country_code: globalUser?.country_code || null, currency_code: globalUser?.currency_code || null, invoices: [], financial_statements: null, financial_statements_unavailable: true, cashflow_forecast: null, cashflow_forecast_unavailable: true, sales_analytics: null, sales_analytics_unavailable: true, clients: [], suppliers: [], warehouses: [], warehouse_stock_levels: [], branches: [], members: [], approvals: [], context_unavailable: true, source: "Global workspace identity; module context timed out" } : null), 4000);
+              timeoutId = setTimeout(() => resolve(isGlobalWorkspace ? { global_workspace: true, country_code: globalUser?.country_code || null, currency_code: globalUser?.currency_code || null, invoices: [], financial_statements: null, financial_statements_unavailable: true, cashflow_forecast: null, cashflow_forecast_unavailable: true, sales_analytics: null, sales_analytics_unavailable: true, actual_cash_movements: null, actual_cash_movements_unavailable: true, receivables_analytics: null, inventory_analytics: null, procurement_analytics: null, analytics_coverage: null, business_analytics: null, business_analytics_unavailable: true, clients: [], suppliers: [], warehouses: [], warehouse_stock_levels: [], branches: [], members: [], approvals: [], context_unavailable: true, source: "Global workspace identity; module context timed out" } : null), 4000);
             });
             return await Promise.race([combined, timeout]);
           } finally {
@@ -959,8 +954,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       "CONVERSATION CONTINUITY: Resolve short follow-ups such as “aur overdue kitne?”, “what about last month?”, “uska status?”, “same customer”, and “explain more” against the recent conversation. Respect corrections as replacements for the corrected field. Do not carry old task details into a clearly new topic or infer that a greeting/thanks is a business data request.",
       "Answer clearly in the user’s language. Use the LIVE DATA JSON below to answer questions about all available workspace business modules: invoices and line items, clients, stock and allocations, expenses, quotations, leads and lead activities, services, business profile, workspace settings, visible team memberships, accounting accounts, reminders, warehouses, purchase orders and lines, goods receipts and receipt items, inventory batches, stock movements and transfers. Access is restricted to the signed-in user’s workspace and existing role/RLS permissions.",
       "ACCOUNTING-GROUNDED FINANCIAL REPORTS: When globalBusinessContext.financial_statements is present, use its posted accounting journal income_statement and balance_sheet as the authoritative source for profit/loss and financial position. All monetary fields ending in _minor are minor currency units; divide by 100 for displayed values for the supported workspace currencies, and always state the workspace currency, period_from and as_of. Only describe this as posted-ledger profit when the financial statement is present and verified=true. If financial_statements_unavailable is true or the object is null, say posted accounting statements could not be loaded and do not estimate net profit from invoice totals minus expense records.",
-      "CASH-FLOW FORECAST: When globalBusinessContext.cashflow_forecast is present, describe it only as a rule-based forecast, never as actual cash flow, cash balance or a bank reconciliation. Expected receivables are unpaid invoice totals grouped by due month; projected expenses are the trailing three-month average. The forecast does not net partial receipts, and every row must retain its currency. If cashflow_forecast_unavailable is true, say the forecast could not be loaded rather than inventing values.",
+      "CASH-FLOW FORECAST: When globalBusinessContext.cashflow_forecast is present, describe it only as a rule-based forecast, never as actual cash flow, cash balance or a bank reconciliation. Expected receivables use each invoice outstanding balance (total minus recorded payments) grouped by due month; projected expenses use the trailing three-calendar-month average and are null when no expense history exists. Every row must retain its currency. If cashflow_forecast_unavailable is true, say the forecast could not be loaded rather than inventing values.",
       "MAIN WORKSPACE SALES ANALYTICS: When globalBusinessContext.sales_analytics is present, use its six-month invoice counts and sales totals grouped by month and currency. These are invoice-issue totals, not collected cash or recognized accounting revenue. Preserve the currency on every row; if sales_analytics_unavailable is true, do not infer zero sales." ,
+      "GLOBAL WORKSPACE AGGREGATE ANALYTICS: When globalBusinessContext.business_analytics is present and verified, use its full workspace-scoped aggregates for sales, receivables, recorded expenses, inventory, procurement, cash-flow forecast and imported bank movements instead of summing the capped 100-row record snapshots. Use analytics_coverage to state source counts and the requested period. Keep every monetary total grouped by currency; never add INR, USD, GBP, AED, CAD, AUD or SGD together. receivables_analytics contains invoice balances after recorded payments and overdue amounts. inventory_analytics.low_stock_count is null when reorder thresholds are not configured; do not call that zero low stock. If actual_cash_movements is empty and analytics_coverage.bank_statement_transaction_count is zero, say no bank statements were imported, not that the business has zero cash. These operational aggregates are not posted-ledger profit or a live bank balance. If business_analytics_unavailable is true, do not estimate these totals from record samples.",
       "PROACTIVE BUSINESS INSIGHTS: Use businessAnalytics.insights to highlight overdue receivables, low stock, expired or soon-to-expire batches, and overdue purchase orders when relevant. Use businessAnalytics.sales.monthlyInvoiceTotals and businessAnalytics.expenses.monthlyRecordedExpenses for historical monthly trends, always state the currency, and disclose that these are loaded-record samples. Invoice totals are not collected cash or recognized profit; expense records do not prove paid cash outflow. These are operational indicators derived only from loaded rows, not guarantees or accounting balances. Never claim an issue is absent when its source module is unavailable.",
       "Do not invent facts or totals. Distinguish an empty result from an unavailable module: if unavailableModules lists a module, its empty records/default zero are NOT evidence that the workspace has no records or a zero balance. Tell the user that module could not be read and do not calculate or assert its totals. The lists are recent samples and summaries are calculated only from successfully loaded rows; disclose the stated limit when relevant.",
       "IMAGE-ONLY REQUESTS: If the user attaches a photo without any instruction, do not assume it is an expense, payment or inventory request. Briefly identify what the image appears to show, extract useful visible business information with uncertainty clearly stated, and ask what the user wants to do next. Never create or propose a record from an image alone unless the user clearly asks for that action.",
@@ -998,7 +994,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       "GLOBAL CLIENT ACTION: When GLOBAL WORKSPACE CONTEXT contains a clients array, this is a Global workspace: create new customers only with create_global_client, not create_client. Check existing clients by normalized name first; if a matching client already exists, do not create a duplicate and ask whether the user meant to use that client. Only propose this write for Global workspace owner/admin/manager roles. Map email, phone, tax_registration_number and notes only when explicitly supplied. In a non-Global workspace with no Global client context, use create_client. Never invent a company name or tax number.",
       "GLOBAL WORKSPACE AUTHORITY: When GLOBAL WORKSPACE CONTEXT is present, use its Global reconciliation records as the authoritative invoice/payment source for that workspace. Do not override Global balances with legacy public invoice summaries. When absent, do not infer Global invoice or payment data from public tables.",
       "GLOBAL PAYMENT ACTION: If the user explicitly asks to record a payment received against a Global invoice, use record_global_invoice_payment only when the exact invoice_id and currency_code exist in GLOBAL WORKSPACE CONTEXT, outstanding_minor is positive, and the user supplied the payment amount and date. amount is expressed in major currency units; never send minor units in amount. Do not use this for outgoing supplier payments, refunds, subscription payments or screenshots alone. Never mark an invoice paid manually; the Global ledger recalculates its balance. This action is one invoice at a time and requires confirmation. If the workspace has no Global reconciliation context, explain that this action is not connected for that workspace.",
-      "GLOBAL WORKSPACE CONTEXT: When present, this is the authenticated Global workspace snapshot. The clients array contains a capped Global client list and suppliers contains a capped supplier list. The expenses array is the recent Global expense ledger snapshot. The products array is the Main Workspace product catalog and stock_levels is a read-only product quantity snapshot keyed by product_id. The branches array is the authenticated Main Workspace branch list. The approvals array contains pending approval requests visible under the caller’s approval.read permission. The members array is visible only to owner/admin users and contains active team member IDs, emails, roles, statuses and current per-member permission overrides; never infer a different member from similar names. The warehouses array and warehouse_stock_levels array are the authoritative current warehouse and per-warehouse stock snapshots; join them by exact IDs before preparing a transfer. The invoices array is the authenticated Global invoice reconciliation snapshot from the workspace's own country context. Match invoices by the visible invoice_number or client_name when the user refers to a customer; if multiple invoices match, ask which invoice. Use invoice_id only from these records when preparing a payment action. Amount fields ending in _minor are minor currency units, not major units; do not display them as whole currency amounts without the currency's correct exponent. Distinguish invoice total, gross payments, refunds, net received and outstanding. This context is read-only; payment/refund writes still require an explicitly supported action and confirmation. " + JSON.stringify(globalBusinessContext),
+      "GLOBAL WORKSPACE CONTEXT: When present, this is the authenticated Global workspace snapshot. The clients array contains a capped Global client list and suppliers contains a capped supplier list. The expenses array is the recent Global expense ledger snapshot. The products array is the Main Workspace product catalog and stock_levels is a read-only product quantity snapshot keyed by product_id. The branches array is the authenticated Main Workspace branch list. The approvals array contains pending approval requests visible under the caller’s approval.read permission. The members array is visible only to owner/admin users and contains active team member IDs, emails, roles, statuses and current per-member permission overrides; never infer a different member from similar names. The business_analytics object is a full workspace-scoped database aggregate for sales, receivables, expenses, inventory, purchasing, forecast and imported bank statement movements; analytics_coverage gives the source record counts. Use it instead of summing capped record arrays for totals. The warehouses array and warehouse_stock_levels array are the authoritative current warehouse and per-warehouse stock snapshots; join them by exact IDs before preparing a transfer. The invoices array is the authenticated Global invoice reconciliation snapshot from the workspace's own country context. Match invoices by the visible invoice_number or client_name when the user refers to a customer; if multiple invoices match, ask which invoice. Use invoice_id only from these records when preparing a payment action. Amount fields ending in _minor are minor currency units, not major units; do not display them as whole currency amounts without the currency's correct exponent. Distinguish invoice total, gross payments, refunds, net received and outstanding. This context is read-only; payment/refund writes still require an explicitly supported action and confirmation. " + JSON.stringify(globalBusinessContext),
       "LIVE DATA JSON: " + JSON.stringify(liveContext),
     ].join("\n");
     const requestOptions = {

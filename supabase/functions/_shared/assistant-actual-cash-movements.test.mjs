@@ -23,7 +23,8 @@ test("actual bank cash movements are currency-separated and distinguish unmatche
 });
 
 test("Nova loads actual bank movements independently of its forecast and reports unavailable data", () => {
-  assert.match(chat, /main_workspace_actual_cash_movements/);
+  assert.match(chat, /rpc\("global_workspace_nova_analytics"/);
+  assert.doesNotMatch(chat, /main_workspace_actual_cash_movements/);
   assert.match(chat, /actual_cash_movements/);
   assert.match(chat, /actual_cash_movements_unavailable/);
 });

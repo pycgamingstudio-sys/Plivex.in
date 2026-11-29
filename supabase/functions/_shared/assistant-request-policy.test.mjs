@@ -105,3 +105,10 @@ test("multi-step purchasing workflows receive the expanded reasoning profile", (
   assert.equal(policy.requestClass, "multi_step");
   assert.equal(policy.maxOutputTokens, 2600);
 });
+
+test("loads Global context for procurement-only analytics requests", () => {
+  const policy = getAssistantRequestPolicy({ isGlobalWorkspace: true, needsGlobalProcurementContext: true });
+  assert.equal(policy.needsGlobalContext, true);
+  assert.equal(policy.loadGlobalContext, true);
+  assert.equal(policy.requestClass, "business");
+});
