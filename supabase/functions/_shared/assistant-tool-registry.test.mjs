@@ -59,6 +59,7 @@ test("catalog distinguishes implemented actions from planned modules", () => {
   assert.equal(BUSINESS_MODULE_CATALOG.global_clients.planned, undefined);
   assert.equal(BUSINESS_MODULE_CATALOG.warehouses.planned, false);
   assert.equal(BUSINESS_MODULE_CATALOG.inventory.writeTools.includes("create_stock"), true);
+  assert.equal(BUSINESS_MODULE_CATALOG.inventory.writeTools.includes("adjust_global_stock"), true);
   assert.equal(describeToolAvailability().length, Object.keys(BUSINESS_MODULE_CATALOG).length);
 });
 
