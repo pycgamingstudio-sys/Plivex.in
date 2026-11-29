@@ -231,7 +231,7 @@ INSERT INTO public.subscriptions(
 ) VALUES (
  '66666666-6666-4666-8666-666666666666','global-data-a@example.test',
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','pro','Pro','pro','active',0,'GBP','payu',
- now()-interval '1 minute',now()+interval '1 year','pro','GB','en-GB','year','paid'
+ now()-interval '1 minute',now()+interval '1 year','pro','GB','en-GB','year','success'
 ) ON CONFLICT DO NOTHING;
 
 -- Create a disposable Main Workspace member through the same invite path used by onboarding.
