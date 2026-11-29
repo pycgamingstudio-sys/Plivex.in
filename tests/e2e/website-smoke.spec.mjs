@@ -69,3 +69,33 @@ for (const route of ["/", "/login", "/register", "/pricing", "/features"]) {
     await page.close();
   });
 }
+
+
+for (const route of ["/", "/login", "/register", "/pricing", "/features"]) {
+  test(`accessibility smoke checks named controls and image alternatives on ${route}`, async ({ page }) => {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    const issues = await page.evaluate(() => {
+      const visible = (element) => {
+        const style = getComputedStyle(element);
+        return style.display !== "none" && style.visibility !== "hidden"
+          && element.getClientRects().length > 0;
+      };
+      const unnamedButtons = [...document.querySelectorAll("button,[role='button']")]
+        .filter(visible)
+        .filter((element) => !(
+          element.getAttribute("aria-label")?.trim()
+          || element.getAttribute("aria-labelledby")
+          || element.getAttribute("title")?.trim()
+          || element.innerText?.trim()
+          || element.querySelector("img[alt]:not([alt='']),svg[aria-label]")
+        ))
+        .map((element) => element.outerHTML.slice(0, 180));
+      const imagesWithoutAlt = [...document.querySelectorAll("img:not([alt])")]
+        .filter(visible)
+        .map((element) => element.outerHTML.slice(0, 180));
+      return { unnamedButtons, imagesWithoutAlt };
+    });
+    expect(issues.unnamedButtons, "Visible buttons must have accessible names").toEqual([]);
+    expect(issues.imagesWithoutAlt, "Images must expose alt text or an explicit empty alt").toEqual([]);
+  });
+}
