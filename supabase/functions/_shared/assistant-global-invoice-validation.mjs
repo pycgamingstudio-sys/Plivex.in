@@ -27,6 +27,7 @@ function normalizeTaxContext(value) {
   return output;
 }
 
+/** @param {any} action */
 export function validateGlobalInvoiceDraftAction(action) {
   if (!action || action.type !== "create_global_invoice") return null;
   const payload = action.payload && typeof action.payload === "object" && !Array.isArray(action.payload) ? action.payload : {};
@@ -61,6 +62,7 @@ export function validateGlobalInvoiceDraftAction(action) {
   };
 }
 
+/** @param {any} action @param {{ global_workspace?: boolean, clients?: Array<Record<string, unknown>>, currency_code?: string, products?: Array<Record<string, unknown>> }} context */
 export function validateGlobalInvoiceDraftAgainstContext(action, context = {}) {
   const validated = validateGlobalInvoiceDraftAction(action);
   if (!validated) return { ok: false, reason: "invalid_action" };
