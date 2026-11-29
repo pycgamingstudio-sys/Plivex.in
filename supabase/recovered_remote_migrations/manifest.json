@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 161,
+  "local_migration_files": 162,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -494,7 +494,8 @@
     "20261129170000_stage2_party_balance_reconciliation.sql",
     "20261129200000_stage2_branch_active_access_guard.sql",
     "20261129210000_stage2_branch_trigger_jwt_role.sql",
-    "20261129220000_stage2_purchase_receipt_cost_layers.sql"
+    "20261129220000_stage2_purchase_receipt_cost_layers.sql",
+    "20261129230000_stage2_inventory_cogs_valuation.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
