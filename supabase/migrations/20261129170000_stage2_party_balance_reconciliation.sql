@@ -29,7 +29,7 @@ begin
    sum(i.amount_paid_minor)::bigint cached_paid_minor,
    sum(coalesce(p.ledger_paid_minor,0))::bigint ledger_paid_minor,
    sum(coalesce(r.refunded_minor,0))::bigint refunded_minor,
-   sum(i.total_minor-i.amount_paid_minor)::bigint outstanding_minor
+   sum(greatest(i.total_minor-i.amount_paid_minor,0))::bigint outstanding_minor
   from global.invoices i
   left join global.clients c on c.workspace_id=i.workspace_id and c.id=i.client_id
   left join payment_totals p on p.workspace_id=i.workspace_id and p.invoice_id=i.id
@@ -54,7 +54,7 @@ begin
    sum(coalesce(b.total_minor,0))::bigint billed_minor,
    sum(b.amount_paid_minor)::bigint cached_paid_minor,
    sum(coalesce(p.ledger_paid_minor,0))::bigint ledger_paid_minor,
-   sum(coalesce(b.total_minor,0)-b.amount_paid_minor)::bigint outstanding_minor
+   sum(greatest(coalesce(b.total_minor,0)-b.amount_paid_minor,0))::bigint outstanding_minor
   from global.purchase_bills b
   left join global.suppliers s on s.workspace_id=b.workspace_id and s.id=b.supplier_id
   left join payment_totals p on p.workspace_id=b.workspace_id and p.purchase_bill_id=b.id
