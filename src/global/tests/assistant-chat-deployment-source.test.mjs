@@ -64,8 +64,8 @@ test("Nova request latency and TTFT metrics avoid business payload logging", () 
 });
 
 test("deployed router and policy mirrors contain the adaptive streaming implementations", () => {
-  const deployedRouter = readFileSync(resolve(functionDir, "_shared/assistant-model-router.mjs"), "utf8");
-  const deployedPolicy = readFileSync(resolve(functionDir, "_shared/assistant-request-policy.mjs"), "utf8");
+  const deployedRouter = readFileSync(resolve(root, "supabase/functions/_shared/assistant-model-router.mjs"), "utf8");
+  const deployedPolicy = readFileSync(resolve(root, "supabase/functions/_shared/assistant-request-policy.mjs"), "utf8");
   assert.match(deployedRouter, /streamGenerateContent\?alt=sse/);
   assert.match(deployedRouter, /onTextChunk/);
   assert.match(deployedRouter, /STREAM_INTERRUPTED/);
