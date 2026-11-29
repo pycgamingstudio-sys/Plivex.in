@@ -157,17 +157,18 @@ begin
       update global.warehouse_stock_levels set quantity=quantity-v_qty,updated_at=now()
         where workspace_id=p_workspace_id and warehouse_id=v_receipt.warehouse_id
           and product_id=v_receipt_item.product_id;
-      update global.stock_levels set quantity=greatest(0,quantity-v_qty),updated_at=now()
+      select quantity into v_stock from global.stock_levels
+        where workspace_id=p_workspace_id and product_id=v_receipt_item.product_id for update;
+      if coalesce(v_stock,0)<v_qty then raise exception 'insufficient_stock'; end if;
+      update global.stock_levels set quantity=quantity-v_qty,updated_at=now()
         where workspace_id=p_workspace_id and product_id=v_receipt_item.product_id;
 
       if v_receipt_item.batch_number is not null then
         select * into v_batch from global.inventory_batches
           where workspace_id=p_workspace_id and warehouse_id=v_receipt.warehouse_id
             and product_id=v_receipt_item.product_id and batch_number=v_receipt_item.batch_number for update;
-        if found then
-          if v_batch.quantity<v_qty then raise exception 'insufficient_batch_stock'; end if;
-          update global.inventory_batches set quantity=quantity-v_qty where id=v_batch.id;
-        end if;
+        if not found or v_batch.quantity<v_qty then raise exception 'insufficient_batch_stock'; end if;
+        update global.inventory_batches set quantity=quantity-v_qty where id=v_batch.id;
       end if;
 
       insert into global.purchase_return_items(workspace_id,purchase_return_id,receipt_item_id,product_id,
