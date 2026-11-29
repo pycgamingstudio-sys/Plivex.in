@@ -61,7 +61,7 @@ begin
     )::text) into v_fingerprint
     from jsonb_array_elements(p_rows) x(value);
   exception when others then
-    return jsonb_build_object('ok',false,'reason','invalid_gstr2b_import');
+    return jsonb_build_object('ok',false,'reason','invalid_gstr2b_line');
   end;
 
   perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||p_import_key::text,0));
