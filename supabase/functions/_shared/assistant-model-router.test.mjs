@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_GEMINI_MODELS,
@@ -11,6 +11,9 @@ import {
   streamGeminiResponse,
   toOpenAiChatPayload,
 } from "./assistant-model-router.mjs";
+import { acquireProviderPermit, recordProviderFailure, recordProviderSuccess, resetProviderCircuitBreakers } from "./assistant-provider-circuit-breaker.mjs";
+
+beforeEach(() => resetProviderCircuitBreakers());
 
 const geminiBody = {
   system_instruction: { parts: [{ text: "Return JSON only." }] },
@@ -247,4 +250,42 @@ test("Gemini SSE streaming surfaces provider stream errors", async () => {
     streamGeminiResponse({ requestOptions, geminiKey: "test", model: "gemini-test", fetchImpl, timeoutMs: 1000 }),
     /stream interrupted/,
   );
+});
+
+
+test("provider circuit breaker opens after consecutive transient failures and allows one half-open probe", () => {
+  assert.equal(acquireProviderPermit("gemini", 1000), true);
+  recordProviderFailure("gemini", 503, 1000);
+  assert.equal(acquireProviderPermit("gemini", 1001), true);
+  recordProviderFailure("gemini", 504, 1001);
+  assert.equal(acquireProviderPermit("gemini", 2000), false);
+  assert.equal(acquireProviderPermit("gemini", 32002), true);
+  assert.equal(acquireProviderPermit("gemini", 32003), false);
+  recordProviderSuccess("gemini");
+  assert.equal(acquireProviderPermit("gemini", 32004), true);
+});
+
+test("provider circuit breaker ignores permanent credential/configuration failures", () => {
+  recordProviderFailure("openrouter", 401, 1000);
+  recordProviderFailure("openrouter", 403, 1001);
+  assert.equal(acquireProviderPermit("openrouter", 1002), true);
+});
+
+test("open provider circuit is bypassed while a healthy fallback answers", async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url.includes("generativelanguage.googleapis.com")) return response(503, { error: { message: "upstream unavailable" } });
+    return response(200, { choices: [{ message: { content: "Recovered by fallback" } }] });
+  };
+  const first = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  assert.equal(first.ok, true);
+  assert.equal(first.provider, "openrouter");
+  const geminiCallsAfterFirst = calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length;
+  assert.equal(geminiCallsAfterFirst, 2);
+  calls.length = 0;
+  const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  assert.equal(second.ok, true);
+  assert.equal(second.provider, "openrouter");
+  assert.equal(calls.some((url) => url.includes("generativelanguage.googleapis.com")), false);
 });
