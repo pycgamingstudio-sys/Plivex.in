@@ -25,3 +25,14 @@ test("CRM stage creation uses the audited lifecycle RPC", () => {
   assert.match(panel, /rpc\("main_workspace_manage_crm_stage"/);
   assert.doesNotMatch(panel, /from\("workspace_crm_stages"\)\.insert/);
 });
+
+test("CRM stage rename preserves lead links and archive/reorder operations are guarded", () => {
+  assert.match(migration, /v_old_name:=v_stage\.name/);
+  assert.match(migration, /where workspace_id=p_workspace_id and stage=v_old_name/);
+  assert.match(migration, /last_active_stage/);
+  assert.match(migration, /greatest\(0,least\(p_position,count\(\)-1\)\)/);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(panel, /const moveStage=/);
+  assert.match(panel, /const setTerminalStage=/);
+  assert.match(panel, /aria-label=\{"Move "\+stage\+" earlier"\}/);
+});
