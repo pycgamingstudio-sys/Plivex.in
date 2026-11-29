@@ -10,7 +10,7 @@
 - `status`: final HTTP status.
 
 ## Reporting
-Filter Supabase Edge Function logs for `event = nova_request_metric`, then calculate p50/p95 over `duration_ms` and `ttft_ms` separately for each request class and stated time window. Do not claim a target is met until enough production samples exist and the measurement window is stated. The application emits samples; it does not yet publish a durable p50/p95 dashboard or SLO alert.
+Filter Supabase Edge Function logs for `event = nova_request_metric`, export the JSON log records, then run `node scripts/report-nova-metrics.mjs exported-edge-logs.jsonl` (or pipe JSONL to stdin). The report calculates p50/p95 for `duration_ms` and `ttft_ms` separately by request class, with sample counts, time window and provider/model/status distributions. Do not claim a target is met until enough production samples exist and the measurement window is stated. The utility reports exported samples; it does not publish a durable p50/p95 dashboard or SLO alert.
 
 ## Streaming contract
 - The client requests SSE only when the streaming UI is active.
