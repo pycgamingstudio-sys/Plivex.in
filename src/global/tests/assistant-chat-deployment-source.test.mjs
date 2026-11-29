@@ -92,7 +92,7 @@ test("deployed router and policy use the central adaptive streaming modules", ()
 
 test("deployed assistant-chat exposes staff, supplier and CRM follow-up workflows", () => {
   const source = readFileSync(entrypoint, "utf8");
-  for (const action of ["invite_supplier", "invite_staff", "schedule_lead_follow_up"]) {
+  for (const action of ["invite_supplier", "invite_staff", "schedule_lead_follow_up", "adjust_global_stock"]) {
     assert.ok(source.includes(action), "Missing preserved Nova action: " + action);
   }
   assert.match(source, /ASSISTANT_WRITE_TOOLS/);
