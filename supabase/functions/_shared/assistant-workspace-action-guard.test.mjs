@@ -10,6 +10,7 @@ test("classifies every Global-only write as Global-only", () => {
     "create_global_expense",
     "create_global_invoice",
     "create_global_product",
+    "create_global_purchase_order",
     "create_global_supplier",
     "decide_global_approval",
     "invite_staff",
