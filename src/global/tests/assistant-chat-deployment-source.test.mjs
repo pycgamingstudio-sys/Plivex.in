@@ -72,3 +72,25 @@ test("deployed router and policy mirrors contain the adaptive streaming implemen
   assert.match(deployedPolicy, /requestClass/);
   assert.match(deployedPolicy, /multiStepTurn/);
 });
+
+
+test("deployed assistant-chat includes the merged supplier, transfer, branch, permission and approval actions", () => {
+  const source = readFileSync(entrypoint, "utf8");
+  for (const moduleName of [
+    "assistant-global-supplier-validation.mjs",
+    "assistant-global-stock-transfer-validation.mjs",
+    "assistant-global-branch-validation.mjs",
+    "assistant-global-member-permission-validation.mjs",
+    "assistant-global-approval-validation.mjs",
+    "assistant-global-approval-decision-validation.mjs",
+    "assistant-expense-workspace-routing.mjs",
+  ]) assert.ok(source.includes(moduleName), `Missing merged Nova runtime module: ${moduleName}`);
+  for (const action of [
+    "create_global_supplier",
+    "transfer_global_stock",
+    "create_global_branch",
+    "set_global_member_permission",
+    "request_global_approval",
+    "decide_global_approval",
+  ]) assert.ok(source.includes(action), `Missing deployed Nova action: ${action}`);
+});
