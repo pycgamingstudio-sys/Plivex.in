@@ -67,6 +67,7 @@ test("COGS posting is workspace-currency scoped and idempotent per invoice", () 
   assert.ok(migration.includes("v_currency !~ '^[A-Z]{3}$' or v_currency <> v_workspace.currency_code"));
   assert.ok(migration.includes("md5('plivex:inventory-cogs:"));
   assert.ok(migration.includes("request_fingerprint"));
+  assert.ok(migration.includes("position('source_type' in pg_get_constraintdef(oid))"));
   assert.ok(migration.includes("pg_advisory_xact_lock"));
   assert.ok(migration.includes("source_id is distinct from new.invoice_id"));
   assert.ok(migration.includes("revoke all on function global.post_invoice_inventory_cogs() from public, anon, authenticated"));
