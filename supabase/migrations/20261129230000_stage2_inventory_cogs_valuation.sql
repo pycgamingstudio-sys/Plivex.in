@@ -90,7 +90,7 @@ begin
   where i.workspace_id = new.workspace_id
     and i.id = new.invoice_id;
 
-  if v_currency is null or v_currency !~ '^[A-Z]{3}$' then
+  if v_currency is null or v_currency !~ '^[A-Z]{3}$' or v_currency <> v_workspace.currency_code then$' then
     raise exception 'invoice_currency_missing';
   end if;
   new.currency_code := v_currency;
