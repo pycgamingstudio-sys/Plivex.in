@@ -37,7 +37,7 @@ export const BUSINESS_MODULE_CATALOG = Object.freeze({
   global_expenses: { readContext: true, writeTools: ["create_global_expense"] },
   global_products: { readContext: true, writeTools: ["create_global_product"] },
   invoices: { readContext: true, writeTools: ["create_invoice"] },
-  inventory: { readContext: true, writeTools: ["create_stock"], relatedTables: ["stock", "warehouses", "stock_movements", "inventory_batches", "stock_transfers", "stock_transfer_items"] },
+  inventory: { readContext: true, writeTools: ["create_stock", "adjust_global_stock"], relatedTables: ["stock", "warehouses", "stock_movements", "inventory_batches", "stock_transfers", "stock_transfer_items"] },
   expenses: { readContext: true, writeTools: ["create_expense"] },
   quotations: { readContext: true, writeTools: ["create_quotation"] },
   leads: { readContext: true, writeTools: ["create_lead"] },
