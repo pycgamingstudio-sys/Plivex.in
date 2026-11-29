@@ -190,9 +190,8 @@ Deno.serve(async(req:Request)=>{
         if(Math.abs(invoiceMath.lineTaxMinor-Math.round(totalTax*100))>lineTaxRoundingTolerance)
           errors.push("Invoice line GST does not reconcile to the stored invoice tax total; review line GST rates and discounts.");
       }
-      if(Math.abs(invoiceSubtotal-(invoiceDiscount>=0?invoiceSubtotal:0))<0) errors.push("Invoice subtotal is invalid.");
-      const discountRounded=invoiceMath?invoiceMath.discountMinor/100:Number.NaN;
-      const taxableTotal=invoiceMath?invoiceMath.taxableMinor/100:Number.NaN;
+      const discountRounded=invoiceMath?invoiceMath.discountMinor/100:0;
+      const taxableTotal=invoiceMath?invoiceMath.taxableMinor/100:0;
       if(!Number.isFinite(taxableTotal)||Math.abs(taxableTotal+totalTax-invoiceTotal)>0.05)
         errors.push("Taxable value plus tax does not reconcile to the invoice total.");
       const payload={document_type:"INV",document_number:invoice.number,document_date:invoice.issue_date,
@@ -230,7 +229,7 @@ Deno.serve(async(req:Request)=>{
       const date=clean(body.document_date,10),distance=body.distance_km,mode=clean(body.transport_mode,10),vehicle=clean(body.vehicle_number,20).toUpperCase(),transporter=clean(body.transporter_id,20).toUpperCase();
       if(!isValidIsoDate(date)||!Number.isInteger(distance)||distance<1||distance>4000||!["road","rail","air","ship"].includes(mode)||(!vehicle&&!transporter)) return json({error:"Document date, distance, transport mode and vehicle or transporter details are required."},400,origin);
       const [{data:invoice,error:invoiceError},{data:seller,error:sellerError}]=await Promise.all([
-        admin.from("invoices").select("id,workspace_id,number,issue_date,status,is_draft,currency,total,client_id,client_name,invoice_snapshot").eq("id",body.invoice_id).eq("workspace_id",workspaceId).maybeSingle(),
+        admin.from("invoices").select("id,workspace_id,number,issue_date,status,is_draft,currency,subtotal,discount_type,discount,tax_rate,tax_value,cgst,sgst,igst,total,client_id,client_name,invoice_snapshot").eq("id",body.invoice_id).eq("workspace_id",workspaceId).maybeSingle(),
         admin.from("business_profile").select("name,address,gstin,tax_registration_number").eq("workspace_id",workspaceId).maybeSingle(),
       ]);
       if(invoiceError||sellerError||!invoice||!seller) return json({error:"Invoice or seller profile not found in this workspace."},404,origin);
