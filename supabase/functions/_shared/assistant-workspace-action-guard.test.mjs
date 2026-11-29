@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { GLOBAL_ONLY_ASSISTANT_ACTIONS, isGlobalOnlyAssistantAction, MAIN_WORKSPACE_ASSISTANT_ACTIONS, isMainWorkspaceAssistantAction } from "./assistant-workspace-action-guard.mjs";
+import { ASSISTANT_WRITE_TOOLS } from "./assistant-tool-registry.mjs";
 
 test("classifies every Global-only write as Global-only", () => {
   assert.deepEqual([...GLOBAL_ONLY_ASSISTANT_ACTIONS].sort(), [
@@ -66,4 +67,10 @@ test("Main Workspace confirmation gate includes every supported Main Workspace w
   for (const type of MAIN_WORKSPACE_ASSISTANT_ACTIONS) {
     assert.equal(isMainWorkspaceAssistantAction(type), true, type);
   }
+});
+
+
+test("Main Workspace gate never exposes an action missing from the server write registry", () => {
+  const unregistered = MAIN_WORKSPACE_ASSISTANT_ACTIONS.filter((type) => !ASSISTANT_WRITE_TOOLS[type]);
+  assert.deepEqual(unregistered, []);
 });
