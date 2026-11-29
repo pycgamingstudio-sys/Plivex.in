@@ -45,3 +45,8 @@ test("CRM pipeline UI supports rename, archive, reorder and Won/Lost terminal co
   assert.match(panel, /aria-pressed=/);
   assert.match(panel, /Archive/);
 });
+
+test("CRM pipeline totals exclude dynamically configured Won and Lost terminal stages", () => {
+  assert.match(panel, /terminalStages=new Set\(stageRecords\.filter\(stage=>stage\.is_won\|\|stage\.is_lost\)/);
+  assert.match(panel, /!terminalStages\.has\(l\.stage\)/);
+});
