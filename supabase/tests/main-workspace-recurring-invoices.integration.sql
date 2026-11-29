@@ -70,6 +70,15 @@ begin
  if v_lines<2 or v_debits<>v_credits or v_debits<>118 then
   raise exception 'Invoice journal is not balanced: lines %, debit %, credit %',v_lines,v_debits,v_credits;
  end if;
+ begin
+  insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit,memo)
+  select v_entry.workspace_id,v_entry.id,id,0,0,'forbidden post-issue append'
+  from public.accounting_accounts
+  where workspace_id=v_entry.workspace_id and code='4000' limit 1;
+  raise exception 'Posted journal line append unexpectedly succeeded';
+ exception when sqlstate '55000' then
+  null;
+ end;
 end;
 $invoice_journal$;
 
