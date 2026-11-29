@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = new URL("../../../supabase/migrations/20261128190000_stage2_ar_ap_aging.sql", import.meta.url);
+const panel = new URL("../../components/global/GlobalPart4Panel.jsx", import.meta.url);
 
 test("AR/AP ageing is workspace-scoped and enforces authenticated membership and accounting roles", async () => {
   const sql = await readFile(migration, "utf8");
@@ -32,4 +33,14 @@ test("AR/AP ageing function is exposed only to authenticated callers", async () 
   const sql = await readFile(migration, "utf8");
   assert.match(sql, /revoke all on function public\.global_get_ar_ap_aging\(uuid, uuid, date, integer\)[\s\S]*from public, anon/i);
   assert.match(sql, /grant execute on function public\.global_get_ar_ap_aging\(uuid, uuid, date, integer\)[\s\S]*to authenticated/i);
+});
+
+test("AR/AP ageing RPC is wired into the Main Workspace finance panel with role gating and currency-safe display", async () => {
+  const source = await readFile(panel, "utf8");
+  assert.match(source, /supabase\.rpc\("global_get_ar_ap_aging"/);
+  assert.match(source, /p_user_id: authData\.user\.id/);
+  assert.match(source, /p_workspace_id: account\.workspace_id/);
+  assert.match(source, /\["owner", "admin", "accountant", "manager"\]/);
+  assert.match(source, /undated_minor/);
+  assert.match(source, /money\(row\[field\],row\.currency_code\)/);
 });
