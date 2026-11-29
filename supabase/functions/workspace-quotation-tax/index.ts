@@ -76,7 +76,7 @@ Deno.serve(async(req:Request)=>{
       if(!isObject(item)||typeof item.description!=="string"||!item.description.trim()||item.description.length>500
         ||!Number.isFinite(quantity)||quantity<=0||quantity>1000000
         ||Math.round(quantity*10000)!==quantity*10000||!safeMinor(unitPrice))
-        return json({error:\`Quotation line \${index+1} has invalid values\`},400,origin);
+        return json({error:`Quotation line ${index+1} has invalid values`},400,origin);
       const line=Math.round(quantity*Number(unitPrice));
       if(!Number.isSafeInteger(line)||line>9000000000000000-subtotalMinor)
         return json({error:"Quotation subtotal exceeds supported limits"},422,origin);
