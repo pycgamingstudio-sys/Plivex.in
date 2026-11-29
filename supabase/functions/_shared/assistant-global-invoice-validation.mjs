@@ -10,21 +10,8 @@ function validDate(value) {
 
 function normalizeTaxContext(value) {
   if (value === undefined || value === null) return null;
-  if (!value || typeof value !== "object" || Array.isArray(value)) return undefined;
-  const allowed = ["tax_mode","tax_treatment","price_mode","registration_confirmed","place_of_supply_confirmed","tax_category_confirmed","tax_category","place_of_supply","collection_obligation_attested","destination_jurisdiction","india_supply_type","no_tax_confirmed","tax_code"];
-  const output = {};
-  for (const key of allowed) if (Object.prototype.hasOwnProperty.call(value,key)) output[key] = value[key];
-  if (!["standard","no_tax"].includes(String(output.tax_mode || ""))) return undefined;
-  if (output.tax_mode === "no_tax") {
-    if (output.no_tax_confirmed !== true) return undefined;
-  } else {
-    if (output.registration_confirmed !== true || output.place_of_supply_confirmed !== true
-      || output.tax_category_confirmed !== true || typeof output.tax_category !== "string" || !output.tax_category.trim()
-      || typeof output.place_of_supply !== "string" || !output.place_of_supply.trim()
-      || !["exclusive","inclusive"].includes(String(output.price_mode || ""))) return undefined;
-    if (output.destination_jurisdiction !== undefined && (!output.destination_jurisdiction || typeof output.destination_jurisdiction !== "object" || Array.isArray(output.destination_jurisdiction))) return undefined;
-  }
-  return output;
+  // Nova can prepare a draft, but tax evidence must be entered and reviewed in the invoice workflow.
+  return undefined;
 }
 
 /** @param {any} action */
