@@ -216,14 +216,50 @@ async function apiManagement(ctx: any, body: any) {
   const label = clean(body.label,80);
   const scopeValues: unknown[] = Array.isArray(body.scopes) ? body.scopes as unknown[] : [];
   const scopes: string[] = [...new Set<string>(scopeValues.filter((scope): scope is string => typeof scope === "string"))];
-  const allowedScopes = ["workspace.read","invoices.read","clients.read","expenses.read","leads.read","inventory.read","suppliers.read","mcp.read"];
-  if (label.length < 2 || !scopes.length || scopes.length > 8 || scopes.some((s:string)=>!allowedScopes.includes(s)) || (scopes.includes("mcp.read") && !scopes.includes("workspace.read"))) throw new Error("INVALID_API_KEY");
+  const allowedScopes = ["workspace.read","invoices.read","clients.read","expenses.read","leads.read","leads.write","inventory.read","suppliers.read","mcp.read"];
+  if (label.length < 2 || !scopes.length || scopes.length > 9 || scopes.some((s:string)=>!allowedScopes.includes(s)) || (scopes.includes("mcp.read") && !scopes.includes("workspace.read"))) throw new Error("INVALID_API_KEY");
   const prefix = "plx_" + crypto.randomUUID().replaceAll("-","").slice(0,6); const secret = prefix + "_" + token(32), keyHash = await sha256(secret);
   const days = Math.min(365,Math.max(1,Number(body.expiryDays)||90));
   const { data, error } = await ctx.admin.from("public_api_keys").insert({ workspace_id:ctx.workspaceId,created_by:ctx.user.id,label,key_hash:keyHash,key_prefix:prefix,scopes,expires_at:new Date(Date.now()+days*86400000).toISOString() }).select("id,label,key_prefix,scopes,expires_at,created_at").single();
   if (error || !data) throw new Error("API_KEY_CREATE_FAILED");
   await ctx.admin.from("workspace_audit_events").insert({ workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"api_key.created",entity_type:"api_key",entity_id:data.id,metadata:{scopes,expires_at:data.expires_at} });
   return { ok:true,key:data,secret };
+}
+type PublicApiCursor = { createdAt: string; id: string };
+function decodePublicApiCursor(value: unknown): PublicApiCursor | null {
+  if (value === undefined || value === null || value === "") return null;
+  const tokenValue = clean(value, 512);
+  if (!/^[A-Za-z0-9_-]{1,512}$/.test(tokenValue)) throw new Error("API_CURSOR_INVALID");
+  try {
+    const base64 = tokenValue.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - tokenValue.length % 4) % 4);
+    const parsed = JSON.parse(atob(base64));
+    const createdAt = String(parsed?.created_at || "");
+    const id = String(parsed?.id || "");
+    if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/.test(createdAt)
+      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+      || !Number.isFinite(Date.parse(createdAt))) throw new Error("API_CURSOR_INVALID");
+    return { createdAt, id };
+  } catch {
+    throw new Error("API_CURSOR_INVALID");
+  }
+}
+function encodePublicApiCursor(row: any): string {
+  return btoa(JSON.stringify({ created_at: row.created_at, id: row.id }))
+    .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
+}
+async function readPublicApiPage(admin: any, table: string, fields: string, workspaceId: string, limit: number, cursor: PublicApiCursor | null) {
+  let query = admin.from(table).select(fields).eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
+  if (cursor) {
+    query = query.or("created_at.lt." + cursor.createdAt + ",and(created_at.eq." + cursor.createdAt + ",id.lt." + cursor.id + ")");
+  }
+  const { data, error } = await query;
+  if (error) return { data: null, error, hasMore: false, nextCursor: null };
+  const rows = Array.isArray(data) ? data : [];
+  const hasMore = rows.length > limit;
+  const pageRows = rows.slice(0, limit);
+  const last = pageRows[pageRows.length - 1];
+  return { data: pageRows, error: null, hasMore, nextCursor: hasMore && last ? encodePublicApiCursor(last) : null };
 }
 async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   const secret = clean(req.headers.get("x-plivex-key"),256);
@@ -256,9 +292,9 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     if (name === "list_invoices") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"invoices.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
     if (name === "list_clients") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"clients.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
     const mcpLists: Record<string,{action:string;table:string;scope:string;fields:string}> = {
-      list_expenses: {action:"expenses.list",table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status"},
-      list_leads: {action:"leads.list",table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code"},
-      list_low_stock: {action:"inventory.low_stock",table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id"}
+      list_expenses: {action:"expenses.list",table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status,created_at"},
+      list_leads: {action:"leads.list",table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code,created_at"},
+      list_low_stock: {action:"inventory.low_stock",table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id,created_at"}
     };
     const listTool = mcpLists[name];
     if (listTool) {
@@ -299,7 +335,7 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     return {ok:true,workspace:settings,metrics:{invoices:invoices||0,clients:clients||0}};
   }
   const listMap: Record<string,{table:string;scope:string;fields:string}> = {
-    "invoices.list":{table:"invoices",scope:"invoices.read",fields:"id,number,client_name,issue_date,due_date,status,total,currency"},
+    "invoices.list":{table:"invoices",scope:"invoices.read",fields:"id,number,client_name,issue_date,due_date,status,total,currency,created_at"},
     "clients.list":{table:"clients",scope:"clients.read",fields:"id,name,company,email,phone,created_at"},
     "expenses.list":{table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status"},
     "leads.list":{table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code"},
@@ -307,11 +343,16 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   };
   const target = listMap[action];
   if (!target || !scope(target.scope)) throw new Error("API_SCOPE_DENIED");
-  const {data,error: readError}=await admin.from(target.table).select(target.fields).eq("workspace_id",key.workspace_id).limit(Math.min(100,Math.max(1,Number(body.limit)||100)));
-  if(readError) throw new Error("API_READ_FAILED");
-  const records = action === "inventory.low_stock" ? (data||[]).filter((x:any)=>Number(x.quantity)<=Number(x.low_stock)) : (data||[]);
+  const requestedLimit = body.limit === undefined ? 50 : Number(body.limit);
+  if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) throw new Error("API_LIMIT_INVALID");
+  const cursor = decodePublicApiCursor(body.cursor);
+  const page = await readPublicApiPage(admin, target.table, target.fields, key.workspace_id, requestedLimit, cursor);
+  if (page.error) throw new Error("API_READ_FAILED");
+  const records = action === "inventory.low_stock"
+    ? (page.data || []).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock))
+    : (page.data || []);
   await admin.from("public_api_keys").update({last_used_at:new Date().toISOString()}).eq("id",key.id);
-  return {ok:true,records};
+  return {ok:true,api_version:"v1",records,pagination:{limit:requestedLimit,has_more:page.hasMore,next_cursor:page.nextCursor}};
 }
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
