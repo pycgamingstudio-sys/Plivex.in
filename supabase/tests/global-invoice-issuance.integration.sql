@@ -226,13 +226,13 @@ RESET ROLE;
 
 -- Create a disposable Main Workspace member through the same invite path used by onboarding.
 INSERT INTO public.invite_codes(code,email,role,workspace_id,owner_id,expires_at,created_by)
-VALUES ('BANKTEST-ADMIN-260','bank-match-admin@example.test','admin',
+VALUES ('BANK2601','bank-match-admin@example.test','admin',
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','66666666-6666-4666-8666-666666666666',
  now()+interval '1 day','66666666-6666-4666-8666-666666666666')
 ON CONFLICT(code) DO NOTHING;
 INSERT INTO auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
 VALUES ('99999999-9999-4999-8999-999999999993','bank-match-admin@example.test',
- jsonb_build_object('invite_code','BANKTEST-ADMIN-260','full_name','Bank Match Admin'),'{}'::jsonb)
+ jsonb_build_object('invite_code','BANK2601','full_name','Bank Match Admin'),'{}'::jsonb)
 ON CONFLICT(id) DO NOTHING;
 INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','GB','en-GB','GBP','66666666-6666-4666-8666-666666666666')
