@@ -19,7 +19,7 @@ test("Nova exposes only the explicitly supported Global client and product updat
 
 test("update confirmation uses Global record update service and re-reads the record", () => {
   assert.match(confirm, /action: "update", table, workspace_id: workspaceId, id: recordId, values/);
-  assert.match(confirm, /action: "list", table, workspace_id: workspaceId, limit: 100/);
+  assert.match(confirm, /updated\?\.record && updated\.record\.id === recordId/);
   assert.match(confirm, /const verified = Boolean\(record && Object\.entries\(values\)/);
 });
 
