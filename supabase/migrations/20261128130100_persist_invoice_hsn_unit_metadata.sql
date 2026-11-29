@@ -51,7 +51,7 @@ begin
   for _it in select * from jsonb_array_elements(_items) loop
     _isub := greatest(0, coalesce((_it->>'quantity')::numeric,0)) * greatest(0, coalesce((_it->>'rate')::numeric,0));
     _tax := _tax + (_isub - case when _subtotal > 0 then _isub / _subtotal * _dv else 0 end)
-      * coalesce(nullif((_it->>'gst_rate')::numeric, 0), _rate) / 100;
+      * (case when nullif(_it->>'gst_rate','') is null then _rate else (_it->>'gst_rate')::numeric end) / 100;
   end loop;
 
   if _invoice_id is null then
