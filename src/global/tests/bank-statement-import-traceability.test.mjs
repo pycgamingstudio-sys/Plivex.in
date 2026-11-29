@@ -35,6 +35,7 @@ test("bank match suggestions include customer refunds and supplier bills with te
   assert.match(matchMigration, /r\\.refund_date between/);
   assert.match(matchMigration, /b\\.supplier_invoice_number=v_tx\\.reference/);
   assert.match(matchMigration, /num_nonnulls\\(v_tx\\.matched_invoice_id,v_tx\\.matched_expense_id,v_tx\\.matched_refund_id,v_tx\\.matched_purchase_bill_id\\)<>1/);
+  assert.match(matchMigration, /duplicate\x27,true/);
   assert.match(matchMigration, /revoke all on function public\\.main_workspace_suggest_bank_matches/);
   assert.match(matchMigration, /grant execute on function public\\.main_workspace_confirm_bank_match/);
 });
