@@ -217,7 +217,7 @@ Deno.serve(async (req: Request) => {
     const safeItems = items.map((raw: Record<string, unknown>) => {
       // HSN/SAC and UQC are explicitly allow-listed and normalized before the
       // workspace-scoped save_invoice RPC validates and persists them.
-      const it = {
+      const it: Record<string, unknown> = {
         ...raw,
         hsn_sac_code: typeof raw?.hsn_sac_code === "string" ? raw.hsn_sac_code.trim() : null,
         unit_code: typeof raw?.unit_code === "string" ? raw.unit_code.trim().toUpperCase() : "OTH",
