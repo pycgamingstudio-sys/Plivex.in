@@ -180,7 +180,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     const rawActions = Array.isArray(body?.actions) ? body.actions : [body?.action];
     if (!rawActions.length || rawActions.length > 10) return json({ error: "Please confirm between 1 and 10 valid actions." }, 400, origin);
-    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "create_global_invoice", "record_global_invoice_payment", "transfer_global_stock"].includes(String(action?.type || "")))) {
+    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "create_global_invoice", "record_global_invoice_payment", "transfer_global_stock", "adjust_global_stock"].includes(String(action?.type || "")))) {
       return json({ error: "This Main Workspace action is not connected yet. No legacy India-table write was attempted." }, 403, origin);
     }
     if (!isGlobalWorkspace && rawActions.some((action: any) => isGlobalOnlyAssistantAction(action?.type))) {
