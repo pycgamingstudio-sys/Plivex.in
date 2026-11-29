@@ -63,6 +63,9 @@ begin
  if not found or v_entry.status<>'posted' then
   raise exception 'Issued invoice did not produce a posted journal entry';
  end if;
+ if v_entry.entry_number<>'AUTO-INV-55555555555545558555000000000001' then
+  raise exception 'Invoice journal number did not retain the full invoice UUID: %',v_entry.entry_number;
+ end if;
  select count(*),coalesce(sum(debit),0),coalesce(sum(credit),0)
  into v_lines,v_debits,v_credits
  from public.journal_entry_lines
