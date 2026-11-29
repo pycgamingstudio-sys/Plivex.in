@@ -23,14 +23,16 @@ export function buildNovaMetricsReport(records = []) {
   const groups = new Map();
   for (const metric of metrics) {
     const requestClass = String(metric.request_class || "unknown").slice(0, 40);
-    const group = groups.get(requestClass) || { duration: [], ttft: [], providers: {}, models: {}, statuses: {} };
+    const group = groups.get(requestClass) || { requests: 0, duration: [], ttft: [], providers: {}, models: {}, statuses: {} };
+    group.requests += 1;
     const duration = Number(metric.duration_ms);
     const ttft = metric.ttft_ms === null || metric.ttft_ms === undefined ? null : Number(metric.ttft_ms);
     if (Number.isFinite(duration) && duration >= 0) group.duration.push(duration);
     if (Number.isFinite(ttft) && ttft >= 0) group.ttft.push(ttft);
     const provider = String(metric.provider || "unknown").slice(0, 80);
     const model = String(metric.model || "unknown").slice(0, 80);
-    const status = String(Number.isInteger(Number(metric.status)) ? Number(metric.status) : 500);
+    const numericStatus = metric.status === null || metric.status === undefined || String(metric.status).trim() === "" ? NaN : Number(metric.status);
+    const status = String(Number.isInteger(numericStatus) && numericStatus >= 100 && numericStatus <= 599 ? numericStatus : 500);
     group.providers[provider] = (group.providers[provider] || 0) + 1;
     group.models[model] = (group.models[model] || 0) + 1;
     group.statuses[status] = (group.statuses[status] || 0) + 1;
@@ -40,7 +42,7 @@ export function buildNovaMetricsReport(records = []) {
   const byRequestClass = {};
   for (const [requestClass, group] of [...groups.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     byRequestClass[requestClass] = {
-      requests: group.duration.length,
+      requests: group.requests,
       duration: summarizeAssistantLatency(group.duration),
       ttft: summarizeAssistantLatency(group.ttft),
       providers: group.providers,
