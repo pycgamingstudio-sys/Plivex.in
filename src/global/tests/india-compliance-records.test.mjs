@@ -142,7 +142,7 @@ test("Main Workspace quotation tax Edge Function keeps its Deno entrypoint synta
  assert.equal(quotationTax.includes("\\${"),false);
  assert.match(quotationTax,/const validDate=/);
  assert.match(quotationTax,/const safeMinor=/);
- assert.match(quotationTax,/body\.discount_minor>subtotalMinor/);
+ assert.match(quotationTax,/calculateQuotationMoney\(/);
  assert.match(quotationTax,/currencyCode\)/);
  assert.match(quotationTax,/resolveSupabaseTaxRule\(admin/);
 });
