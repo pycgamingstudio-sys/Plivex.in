@@ -1,0 +1,81 @@
+# Plivex Blueprint Gap Closure Register
+
+**Review date:** 29 November 2026  
+**Source of scope:** `Plivex_vs_Refrens_Complete_Strategy_Blueprint.pdf`  
+**Target:** PR #260 — consolidated Stages 1–3  
+**Release boundary:** This register is a code-and-test audit. A schema, UI panel, passing unit test, or provider setup screen does not by itself prove a production-ready workflow.
+
+## Guardrails retained
+
+- Keep the Supabase backend and the single **Main Workspace** architecture.
+- Preserve the seven currently supported countries: India, USA, UK, UAE, Canada, Australia and Singapore.
+- Do not alter existing plan prices, Paddle product/price identifiers, customer entitlements, workspace identity or checkout currency without a separately reviewed migration.
+- No production migrations, provider activation, tax filing, payment execution or merge is performed by this PR.
+- External provider capabilities remain labelled as setup-required or inactive until credentials, provider approval and real sandbox/live smoke tests exist.
+
+## Current implementation evidence
+
+| Blueprint area | Present in the consolidated code | Remaining work |
+|---|---|---|
+| Sales documents | Invoices, quotations, sales orders, delivery challans, credit/debit note drafts, recurring invoice drafts and share links | Complete every document-to-ledger lifecycle and real customer self-service |
+| India GST | GST invoice arithmetic, CGST/SGST/IGST classification, HSN/SAC/UQC persistence, GSTR-1 draft/export, GSTR-2B CSV import/matching, GSTR-3B worksheet/calendar | QRMP/IFF, GSTR-9/9C, Form 26AS import/reconciliation, complete statutory ITC utilisation, live GSTIN verification and filing |
+| E-invoice / e-way bill | Internal preparation records, payload validation, idempotency and provider-secret references | Authorized IRP/GSTN adapter, sandbox verification, IRN/acknowledgement lifecycle, cancellation and e-way lifecycle; no government submission is enabled |
+| TDS | Workspace-scoped TDS records, validations and audit | Verified section/rate/threshold registry, threshold alerts, challan/26AS reconciliation and filing adapter |
+| Accounting | Double-entry journal foundation, chart of accounts, trial balance, general ledger, P&L/balance sheet, period close, cash-flow reporting | Verify all source events post exactly once; close adjustments, vendor statement reconciliation and complete receivable/payable ageing |
+| Banking / FX | CSV statement import, review-first matching, reconciliation, manual dated FX rates and currency-scoped reports | Direct bank/Open Banking feeds, provider consent lifecycle, vendor statement matching and realized/unrealized FX close controls |
+| CRM | Customer/lead records, configurable pipelines, ownership, activity/audit, follow-up reminders and conversion | Website lead-capture forms, customer communication history and tested external lead-source adapters |
+| Inventory / procurement | Stock movements, warehouses, serial/batch traceability, transfers, purchase orders, GRN/receipts, returns and supplier onboarding | FIFO/weighted-average valuation, demand-based replenishment, stock forecasting and supplier self-service order/document lifecycle |
+| Team / governance | Role checks, branch scoping, sequential approvals, permission delegation, audit events and controlled exports | Table-by-table RLS and SECURITY DEFINER review; expiry/revocation edge cases and branch-level report regression |
+| Documents | Private OCR worker and review-first extraction; electronic-signature audit record | Secure searchable document vault lifecycle and qualified DSC/eSign integration; current signature record is not a certified signature |
+| API / webhooks / MCP | Scoped public API, rate limits, idempotency, webhook security and MCP JSON-RPC tool surface | Expand resource write scopes, developer onboarding/docs, key rotation and provider-specific integration tests |
+| Nova AI | Text assistant, workspace-scoped context, intent planning, validation, user confirmation, idempotent writes and post-action reads for supported actions | Voice, richer document/image flows, complete tool coverage, provider cost budgets and broader end-to-end evaluations |
+| Automation | Scheduled reminders/follow-ups, event types and webhook delivery foundation | Visual trigger-condition-action builder, execution history, retries, approval gates and safe action catalog |
+| Commercial engine | Country/currency price registry, Paddle checkout/webhook contracts and entitlement foundations | Verify each live provider price object, grandfathering and plan-to-feature mapping without changing existing identifiers |
+| Global operations | Seven-country identity/localization foundations, Main Workspace country/currency guards and FX-aware reports | Country-by-country tax/legal verification, consolidated branch/country reporting and localization smoke tests |
+
+## Differentiators added in this continuation
+
+The analytics engine now includes deterministic, review-only helpers for:
+
+- A transparent, currency-scoped business health score with component explanations.
+- Invoice data-quality findings (duplicate invoice numbers, missing customer/date and invalid due-date ordering).
+- Possible duplicate expenses using exact vendor/date/amount/currency fingerprints.
+- Stock reorder suggestions using configured low-stock thresholds, with optional lead-time and safety-stock inputs.
+
+These are operational heuristics, not autonomous AI decisions, audited financial statements or guarantees. They do not alter records or place purchase orders automatically.
+
+## Explicitly not production-enabled without external prerequisites
+
+1. **GSTN / IRP:** authorized provider agreement, credentials, sandbox evidence and legal review are required for IRN, e-way bill and return filing.
+2. **Direct bank feeds:** bank/Open Banking provider access, consent handling, security review and live account tests are required.
+3. **Shopify, Meta Lead Ads, IndiaMART and TradeIndia:** merchant/app credentials, webhook subscriptions, provider review and mapping tests are required. A catalog entry or generic webhook endpoint is not a live integration.
+4. **WhatsApp and OCR:** owner-managed Meta/Gemini secrets and real delivery/document smoke tests are required.
+5. **Qualified signatures:** a signature audit trail is not DSC, Aadhaar eSign or qualified eIDAS signing.
+6. **Supabase Auth security settings:** leaked-password protection must be enabled and tested in the project Auth configuration; a repository migration cannot honestly certify that dashboard setting.
+7. **Security findings:** the blueprint's 15 RLS and 61 SECURITY DEFINER audit flags require current, per-object inspection. Do not mark them resolved from aggregate counts or broad grants.
+
+## Priority for the next implementation pass
+
+### P0 — correctness and protection
+- Re-run migration replay and the full disposable PostgreSQL business-flow suites.
+- Verify invoice-to-journal, payments/refunds, tax snapshots, period close and Main Workspace country/currency boundaries.
+- Review every flagged RLS policy and SECURITY DEFINER function; test cross-workspace denial and least-privilege execution.
+- Verify plan/entitlement checks at server-side write boundaries.
+
+### P1 — business workflow completeness
+- Vendor statement reconciliation and complete AR/AP ageing.
+- Inventory valuation and reviewed replenishment workflow.
+- Customer portal and supplier self-service completion.
+- TDS threshold alerts and 26AS reconciliation.
+- QRMP/IFF and annual-return preparation worksheets, explicitly labelled as preparation only.
+
+### P2 — external ecosystem and differentiation
+- Provider-backed Shopify and marketplace lead connectors.
+- Direct bank feed adapters.
+- Visual automation builder with approval/idempotency/audit controls.
+- Voice-enabled Nova, product/customer profitability and trend forecasts.
+- Industry onboarding templates and consolidated branch/country dashboards.
+
+## Definition of done
+
+A workstream is not complete until its database and server-side behavior, Main Workspace/country scope, role enforcement, error recovery, idempotency, audit trail, regression tests and realistic end-to-end path are verified. External integrations additionally require provider sandbox/live evidence. No tracker item should be marked complete based only on file presence or a passing source-contract test.
