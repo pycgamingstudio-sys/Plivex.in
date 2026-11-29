@@ -10,7 +10,9 @@ const cashFlowIntegration=readFileSync(new URL("../../../supabase/tests/main-wor
 
 test("Main Workspace journal entries are restricted to the configured base currency",()=>{
   assert.match(migration,/select currency_code into v_base_currency from public\.workspace_settings/);
-  assert.match(migration,/p_currency_code<>v_base_currency/);
+  assert.match(migration,/p_currency_code is distinct from v_base_currency/);
+  assert.match(migration,/p_currency_code is null or p_currency_code !~/);
+  assert.match(migration,/p_lines is null or jsonb_typeof\(p_lines\)<>'array'/);
   assert.match(migration,/reason','currency_mismatch/);
 });
 
