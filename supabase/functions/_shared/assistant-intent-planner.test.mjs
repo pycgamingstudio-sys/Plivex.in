@@ -90,7 +90,7 @@ test("flags purchase and receipt as separate lifecycle events when both are requ
 });
 
 test("routes explicit supplier invites, staff invites and CRM follow-ups to distinct write intents", () => {
-  assert.deepEqual(classifyBusinessIntents("invite supplier Acme"), ["invite_supplier"]);
-  assert.deepEqual(classifyBusinessIntents("invite staff member Rahul"), ["invite_staff"]);
-  assert.deepEqual(classifyBusinessIntents("schedule follow-up for lead Rahul"), ["schedule_lead_follow_up"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("invite supplier Acme"), ["invite_supplier"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("invite staff member Rahul"), ["invite_staff"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("schedule lead follow-up for Rahul"), ["schedule_lead_follow_up"]);
 });
