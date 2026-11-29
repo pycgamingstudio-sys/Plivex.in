@@ -267,8 +267,8 @@ Deno.serve(async (req: Request) => {
         .select("id,reminder_enabled,reminder_schedule_version")
         .eq("workspace_id", profile.workspace_id).eq("id", payload.invoice_id).maybeSingle();
       const verified = !verifyError && Boolean(invoice?.id)
-        && invoice.reminder_enabled === payload.enabled
-        && Number(invoice.reminder_schedule_version) === Number(reminder.scheduleVersion);
+        && invoice?.reminder_enabled === payload.enabled
+        && Number(invoice?.reminder_schedule_version) === Number(reminder.scheduleVersion);
       return json({
         ok: true, verified,
         reply: verified
@@ -276,7 +276,7 @@ Deno.serve(async (req: Request) => {
           : "The reminder service accepted the request, but Plivex could not verify the saved invoice setting. Check the invoice reminder panel before retrying.",
         created: [{ type: "set_invoice_reminders", id: payload.invoice_id }],
         verification: [{ type: "set_invoice_reminders", id: payload.invoice_id, verified }],
-        reminder: verified ? { enabled: invoice.reminder_enabled, schedule_version: invoice.reminder_schedule_version, language: payload.language } : null,
+        reminder: verified ? { enabled: invoice?.reminder_enabled, schedule_version: invoice?.reminder_schedule_version, language: payload.language } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "create_global_invoice")) {
