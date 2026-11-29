@@ -47,7 +47,7 @@ begin
       coalesce(c.name, 'Customer') as counterparty,
       i.currency_code, i.due_date,
       greatest(i.total_minor - i.amount_paid_minor, 0)::bigint as outstanding_minor,
-      case when i.due_date is null then 0 else greatest(v_as_of - i.due_date, 0) end as overdue_days
+      case when i.due_date is null then null else greatest(v_as_of - i.due_date, 0) end as overdue_days
     from global.invoices i
     left join global.clients c
       on c.workspace_id = i.workspace_id and c.id = i.client_id
@@ -78,7 +78,8 @@ begin
   from (
     select id, reference, client_id, counterparty, currency_code, due_date,
       outstanding_minor, overdue_days,
-      case when overdue_days = 0 then 'current'
+      case when overdue_days is null then 'undated'
+        when overdue_days = 0 then 'current'
         when overdue_days <= 30 then '1_30'
         when overdue_days <= 60 then '31_60'
         when overdue_days <= 90 then '61_90'
@@ -91,7 +92,7 @@ begin
       coalesce(s.name, 'Supplier') as counterparty,
       b.currency_code, b.due_date,
       greatest(b.total_minor - b.amount_paid_minor, 0)::bigint as outstanding_minor,
-      case when b.due_date is null then 0 else greatest(v_as_of - b.due_date, 0) end as overdue_days
+      case when b.due_date is null then null else greatest(v_as_of - b.due_date, 0) end as overdue_days
     from global.purchase_bills b
     left join global.suppliers s
       on s.workspace_id = b.workspace_id and s.id = b.supplier_id
@@ -122,7 +123,8 @@ begin
   from (
     select id, reference, supplier_id, counterparty, currency_code, due_date,
       outstanding_minor, overdue_days,
-      case when overdue_days = 0 then 'current'
+      case when overdue_days is null then 'undated'
+        when overdue_days = 0 then 'current'
         when overdue_days <= 30 then '1_30'
         when overdue_days <= 60 then '31_60'
         when overdue_days <= 90 then '61_90'
