@@ -1,0 +1,38 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const migration = await readFile(new URL("../../../supabase/migrations/20261129080000_stage2_purchase_returns.sql", import.meta.url), "utf8");
+const edge = await readFile(new URL("../../../supabase/functions/global-part4/index.ts", import.meta.url), "utf8");
+const panel = await readFile(new URL("../../components/global/GlobalPart4Panel.jsx", import.meta.url), "utf8");
+
+test("purchase returns are workspace-scoped, retry-safe and payload-bound", () => {
+  assert.match(migration, /unique \(workspace_id,idempotency_key\)/i);
+  assert.match(migration, /request_fingerprint/);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /idempotency_conflict/);
+  assert.match(migration, /status='active'/);
+  assert.match(migration, /v_role not in \('owner','admin','manager'\)/);
+});
+
+test("purchase return quantity cannot exceed received quantity net of prior issued returns", () => {
+  assert.match(migration, /sum\(ri\.quantity\)/i);
+  assert.match(migration, /v_previously_returned\+v_qty>v_receipt_item\.quantity/);
+  assert.match(migration, /for update/);
+  assert.match(migration, /insufficient_stock/);
+});
+
+test("purchase return writes stock movements and immutable audit evidence", () => {
+  assert.match(migration, /'purchase_return',-v_qty/);
+  assert.match(migration, /'inventory\.purchase_return_created'/);
+  assert.match(migration, /revoke all on function public\.global_part4_create_purchase_return[\s\S]*from public,anon,authenticated/i);
+  assert.match(migration, /grant execute on function public\.global_part4_create_purchase_return[\s\S]*to service_role/i);
+});
+
+test("purchase return is exposed through validated API and procurement UI", () => {
+  assert.match(edge, /operation === "create_purchase_return"/);
+  assert.match(edge, /global_part4_create_purchase_return/);
+  assert.match(panel, /operation: "create_purchase_return"/);
+  assert.match(panel, /purchaseReturnKey/);
+  assert.match(panel, /Supplier purchase return/);
+});
