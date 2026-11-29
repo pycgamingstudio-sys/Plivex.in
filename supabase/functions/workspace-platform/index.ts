@@ -3,7 +3,7 @@ import { validateOcrExtraction } from "./ocr-validation.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
-const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin && allowed(origin) ? origin : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-plivex-key, x-hub-signature-256", "Access-Control-Allow-Methods": "POST, OPTIONS" });
+const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin && allowed(origin) ? origin : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-plivex-key, x-hub-signature-256, idempotency-key, x-correlation-id, x-plivex-api-version", "Access-Control-Allow-Methods": "POST, OPTIONS" });
 const json = (body: unknown, status = 200, origin: string | null = null) => new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const encoder = new TextEncoder();
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
@@ -273,6 +273,41 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   const businessInsightScopes = ["invoices.read","expenses.read","leads.read","inventory.read"];
   const canReadBusinessInsights = businessInsightScopes.every((requiredScope) => scope(requiredScope));
   const action = clean(body.action,80);
+  if (action === "leads.create") {
+    if (!scope("leads.write")) throw new Error("API_SCOPE_DENIED");
+    const idempotencyKey = clean(req.headers.get("idempotency-key"), 128);
+    if (idempotencyKey.length < 8 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_REQUIRED");
+    const name = clean(body.name, 160);
+    const company = clean(body.company, 160) || null;
+    const email = clean(body.email, 254).toLowerCase() || null;
+    const phone = clean(body.phone, 32) || null;
+    const requirement = clean(body.requirement, 2000) || null;
+    const value = body.value === undefined || body.value === null || body.value === "" ? 0 : Number(body.value);
+    if (name.length < 2 || (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))
+      || (body.value !== undefined && (!Number.isFinite(value) || value < 0 || value > 999999999999))) {
+      throw new Error("INVALID_LEAD_REQUEST");
+    }
+    const normalized = { name, company, email, phone, requirement, value };
+    const requestHash = await sha256(JSON.stringify(normalized));
+    const candidateCorrelation = req.headers.get("x-correlation-id") || "";
+    const correlationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateCorrelation)
+      ? candidateCorrelation : crypto.randomUUID();
+    const { data, error } = await admin.rpc("main_workspace_api_create_lead", {
+      p_api_key_id: key.id,
+      p_idempotency_key: idempotencyKey,
+      p_request_hash: requestHash,
+      p_correlation_id: correlationId,
+      p_name: name,
+      p_company: company,
+      p_email: email,
+      p_phone: phone,
+      p_requirement: requirement,
+      p_value: value,
+    });
+    if (error || !data?.ok) throw new Error(data?.error || "API_WRITE_FAILED");
+    await admin.from("public_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
+    return { api_version: "v1", ...data };
+  }
   if(action.startsWith("mcp.") && (!scope("mcp.read") || !scope("workspace.read"))) throw new Error("API_SCOPE_DENIED");
   if (action === "mcp.initialize") return { jsonrpc:"2.0", id:body.id ?? null, result:{ protocolVersion:"2025-03-26", capabilities:{tools:{}}, serverInfo:{name:"Plivex Main Workspace",version:"1.0.0"} } };
   if (action === "mcp.tools/list") return { jsonrpc:"2.0", id:body.id ?? null, result:{ tools:[
@@ -394,7 +429,8 @@ Deno.serve(async (req: Request) => {
     return json(result,200,origin);
   } catch (error) {
     const code = error instanceof Error ? error.message : "REQUEST_FAILED";
-    const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
+    const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" || code === "API_SCOPE_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
+      : code === "IDEMPOTENCY_KEY_REUSED" || code === "IDEMPOTENCY_IN_PROGRESS" ? 409
       : code.includes("NOT_FOUND") ? 404 : code.includes("INVALID") || code.includes("REQUIRED") ? 400
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503 : 500;
     return json({ok:false,error:code},status,origin);
