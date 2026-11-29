@@ -251,7 +251,31 @@ Deno.serve(async(req:Request)=>{
       for(const [index,item] of (items||[]).entries()) {
         if(!/^\d{4,8}$/.test(String(item.hsn_sac_code||""))) errors.push("Line "+(index+1)+": HSN/SAC code is required for the e-way bill.");
       }
-      const payload={document_type:"INV",document_number:invoice.number,document_date:date,invoice_date:invoice.issue_date,total_value:Number(invoice.total||0),currency:"INR",from_gstin:sellerGstin,from_address:seller.address,to_gstin:buyerDetails?.gstin||null,to_address:buyerDetails?.address||null,distance_km:distance,transport_mode:mode,vehicle_number:vehicle||null,transporter_id:transporter||null,items:(items||[]).map((item:any)=>({description:item.description,hsn_sac_code:item.hsn_sac_code,quantity:item.quantity,unit_code:item.unit_code,taxable_value:Number(item.quantity||0)*Number(item.rate||0)}))};
+      let invoiceMath:any=null;
+      try {
+        invoiceMath=calculateIndiaInvoiceLines({
+          items,invoiceSubtotal:invoice.subtotal,discountType:invoice.discount_type,
+          discount:invoice.discount??0,invoiceTaxRate:invoice.tax_rate??0,
+        });
+      } catch {
+        errors.push("Invoice line amounts, discount allocation or GST rates are invalid for paise-accurate payload preparation.");
+      }
+      const payloadItems=invoiceMath?.lines||[];
+      if(invoiceMath) {
+        if(Math.abs(invoiceMath.computedLineSubtotalMinor-invoiceMath.subtotalMinor)>1)
+          errors.push("Invoice line subtotals do not reconcile to the stored invoice subtotal.");
+        if(Math.abs(invoiceMath.lineTaxableMinor-invoiceMath.taxableMinor)>1)
+          errors.push("Allocated line discounts do not reconcile to the invoice taxable value.");
+        if(Math.abs(invoiceMath.lineTaxMinor-Math.round(Number(invoice.tax_value||0)*100))>Math.max(2,payloadItems.length))
+          errors.push("Invoice line GST does not reconcile to the stored invoice tax total.");
+      }
+      const payload={document_type:"INV",document_number:invoice.number,document_date:date,invoice_date:invoice.issue_date,
+        total_value:Number(invoice.total||0),currency:"INR",from_gstin:sellerGstin,from_address:seller.address,
+        to_gstin:buyerDetails?.gstin||null,to_address:buyerDetails?.address||null,distance_km:distance,
+        transport_mode:mode,vehicle_number:vehicle||null,transporter_id:transporter||null,
+        tax_totals:{taxable_value:invoiceMath?invoiceMath.taxableMinor/100:0,total_tax:Number(invoice.tax_value||0),
+          cgst:Number(invoice.cgst||0),sgst:Number(invoice.sgst||0),igst:Number(invoice.igst||0)},
+        items:payloadItems};
       const fingerprint=await sha256({invoice_id:invoice.id,payload});
       const {data:keyRecord,error:keyError}=await admin.from("workspace_eway_bill_records").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",body.idempotency_key).maybeSingle();
       if(keyError) throw new Error("EWAY_IDEMPOTENCY_LOOKUP_FAILED");
