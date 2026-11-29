@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateSupplierInviteAction as validateChatInvite } from "../../../supabase/functions/assistant-chat/_shared/assistant-supplier-validation.mjs";
-import { validateSupplierInviteAction as validateConfirmInvite } from "../../../supabase/functions/assistant-confirm/_shared/assistant-supplier-validation.mjs";
+import { validateSupplierInviteAction as validateChatInvite } from "../../../supabase/functions/_shared/assistant-supplier-invite-validation.mjs";
+import { validateSupplierInviteAction as validateConfirmInvite } from "../../../supabase/functions/_shared/assistant-supplier-invite-validation.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const registry = read("../../../supabase/functions/assistant-chat/_shared/assistant-tool-registry.mjs");
