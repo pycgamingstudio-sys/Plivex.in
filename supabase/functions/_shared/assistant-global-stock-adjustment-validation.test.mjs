@@ -31,8 +31,8 @@ test("checks current Main Workspace stock and blocks negative resulting quantiti
   assert.equal(blocked.available, 5);
 });
 
-test("treats a missing stock row as zero only when the workspace context loaded", () => {
+test("fails closed when the current stock row is missing or the workspace context did not load", () => {
   const context = { products: [{ id: productId, name: "Sugar", is_active: true }], stock_levels: [] };
-  assert.equal(validateGlobalStockAdjustmentAgainstContext(validAction, context).reason, "insufficient_stock");
+  assert.equal(validateGlobalStockAdjustmentAgainstContext(validAction, context).reason, "stock_context_unavailable");
   assert.equal(validateGlobalStockAdjustmentAgainstContext(validAction, null).reason, "stock_context_unavailable");
 });
