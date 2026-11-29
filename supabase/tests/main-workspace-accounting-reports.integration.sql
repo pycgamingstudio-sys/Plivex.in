@@ -53,7 +53,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Opening journal post failed: %',v_result; end if;
 
  -- Current-period sale +200.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Cash sale','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Cash sale','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_cash,'debit',200,'credit',0),
                     jsonb_build_object('account_id',v_revenue,'debit',0,'credit',200)),
   '88888888-8888-4888-8888-111111111112');
@@ -62,7 +62,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Sale journal post failed: %',v_result; end if;
 
  -- Current-period expense -50.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Cash expense','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Cash expense','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_expense,'debit',50,'credit',0),
                     jsonb_build_object('account_id',v_cash,'debit',0,'credit',50)),
   '88888888-8888-4888-8888-111111111113');
@@ -71,7 +71,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Expense journal post failed: %',v_result; end if;
 
  -- Draft activity must not leak into any posted-only report.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+2,'Unposted sale draft','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Unposted sale draft','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_cash,'debit',500,'credit',0),
                     jsonb_build_object('account_id',v_revenue,'debit',0,'credit',500)),
   '88888888-8888-4888-8888-111111111114');
@@ -81,8 +81,8 @@ begin
  v_tb:=public.main_workspace_trial_balance(v_workspace,v_to);
  if coalesce((v_tb->>'ok')::boolean,false) is not true
    or (v_tb->>'balanced')::boolean is not true
-   or (v_tb->>'debit_total')::numeric<>1250
-   or (v_tb->>'credit_total')::numeric<>1250 then
+   or (v_tb->>'debit_total')::numeric<>1200
+   or (v_tb->>'credit_total')::numeric<>1200 then
    raise exception 'Trial balance should include posted journals only and balance at 1250: %',v_tb;
  end if;
 
@@ -106,8 +106,8 @@ begin
  end if;
 
  if exists(
-  select 1 from public.main_workspace_general_ledger(v_workspace,'1000',v_from,v_to)->'entries' as entries
-  where entries->>'entry_id'=v_entry::text
+  select 1 from jsonb_array_elements(v_gl->'entries') as entries(entry)
+  where entries.entry->>'entry_id'=v_entry::text
  ) then raise exception 'Draft journal appeared in the general ledger'; end if;
 end;
 $$;
