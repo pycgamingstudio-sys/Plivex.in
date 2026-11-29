@@ -82,6 +82,9 @@ BEGIN
      OR result->'coverage'->>'purchase_order_count'<>'1' THEN
     RAISE EXCEPTION 'Analytics coverage leaked or omitted workspace records: %',result->'coverage';
   END IF;
+  IF result->'sales'->'monthlyInvoiceTotals' IS DISTINCT FROM result->'sales'->'monthly' THEN
+    RAISE EXCEPTION 'Sales alias consumed by Nova prompts is inconsistent: %',result->'sales';
+  END IF;
   IF jsonb_array_length(result->'sales'->'monthly')<>1
      OR result->'sales'->'monthly'->0->>'currency'<>'GBP'
      OR result->'sales'->'monthly'->0->>'sales_minor'<>'15000'
@@ -93,6 +96,9 @@ BEGIN
      OR result->'receivables'->0->>'outstanding_minor'<>'8000'
      OR result->'receivables'->0->>'overdue_minor'<>'8000' THEN
     RAISE EXCEPTION 'Receivables aggregation failed: %',result->'receivables';
+  END IF;
+  IF result->'expenses'->'monthlyRecordedExpenses' IS DISTINCT FROM result->'expenses'->'monthly' THEN
+    RAISE EXCEPTION 'Expense trend alias consumed by Nova prompts is inconsistent: %',result->'expenses';
   END IF;
   IF jsonb_array_length(result->'expenses'->'monthly')<>1
      OR result->'expenses'->'monthly'->0->>'expenses_minor'<>'1500' THEN
@@ -108,6 +114,9 @@ BEGIN
      OR result->'purchasing'->0->>'overdue_purchase_order_count'<>'1'
      OR result->'purchasing'->0->>'outstanding_value_minor'<>'8000' THEN
     RAISE EXCEPTION 'Procurement analytics failed: %',result->'purchasing';
+  END IF;
+  IF jsonb_array_length(result->'insights')<4 THEN
+    RAISE EXCEPTION 'Expected overdue, low-stock, expiry and procurement insights: %',result->'insights';
   END IF;
   IF jsonb_array_length(result->'cashflow_forecast')<>3
      OR result->'cashflow_forecast'->0->>'currency'<>'GBP' THEN
