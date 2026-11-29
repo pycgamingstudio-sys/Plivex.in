@@ -1,12 +1,12 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateLeadFollowUpAction as validateChatFollowUp } from "../../../supabase/functions/assistant-chat/_shared/assistant-follow-up-validation.mjs";
-import { validateLeadFollowUpAction as validateConfirmFollowUp } from "../../../supabase/functions/assistant-confirm/_shared/assistant-follow-up-validation.mjs";
+import { validateLeadFollowUpAction as validateChatFollowUp } from "../../../supabase/functions/_shared/assistant-lead-follow-up-validation.mjs";
+import { validateLeadFollowUpAction as validateConfirmFollowUp } from "../../../supabase/functions/_shared/assistant-lead-follow-up-validation.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const registry = read("../../../supabase/functions/assistant-chat/_shared/assistant-tool-registry.mjs");
-const planner = read("../../../supabase/functions/assistant-chat/_shared/assistant-intent-planner.mjs");
+const registry = read("../../../supabase/functions/_shared/assistant-tool-registry.mjs");
+const planner = read("../../../supabase/functions/_shared/assistant-intent-planner.mjs");
 const chat = read("../../../supabase/functions/assistant-chat/index.ts");
 const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
