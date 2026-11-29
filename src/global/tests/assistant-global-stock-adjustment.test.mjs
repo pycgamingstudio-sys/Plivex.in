@@ -19,10 +19,11 @@ test("Nova exposes stock adjustment only as a confirmed Main Workspace write", (
   assert.ok(chat.includes("Nothing has been adjusted."));
 });
 
-test("confirmation calls the idempotent stock ledger twice and verifies the same movement", () => {
-  assert.ok(confirm.includes('rpc("global_record_stock_movement", movementArgs)'));
-  assert.ok(confirm.includes("p_movement_type: \"adjustment\""));
-  assert.ok(confirm.includes("p_idempotency_key: idempotencyKey"));
+test("confirmation delegates stock adjustment to the idempotent movement service twice and verifies the same movement", () => {
+  assert.ok(confirm.includes('supabase.functions.invoke("global-stock-movements", { body: movementBody })'));
+  assert.ok(confirm.includes('const { data: replay, error: replayError } = await supabase.functions.invoke("global-stock-movements", { body: movementBody })'));
+  assert.ok(confirm.includes('movement_type: "adjustment"'));
+  assert.ok(confirm.includes("idempotency_key: idempotencyKey"));
   assert.ok(confirm.includes("replay?.duplicate === true"));
   assert.ok(confirm.includes("replay?.movement_id === movement.movement_id"));
 });
