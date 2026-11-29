@@ -18,6 +18,9 @@ VALUES
  ('a2000000-0000-4000-8000-000000000002','a1000000-0000-4000-8000-000000000002','owner','active'),
  ('a2000000-0000-4000-8000-000000000001','a1000000-0000-4000-8000-000000000003','employee','active');
 
+INSERT INTO global.suppliers(id,workspace_id,name,created_by)
+VALUES ('a9000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','Supplier Analytics A','a1000000-0000-4000-8000-000000000001');
+
 INSERT INTO global.products(id,workspace_id,name,unit,currency_code,created_by)
 VALUES
  ('a3000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','Analytics Product A','kg','GBP','a1000000-0000-4000-8000-000000000001'),
@@ -61,6 +64,18 @@ INSERT INTO global.expenses(workspace_id,category,amount_minor,currency_code,exp
 VALUES
  ('a2000000-0000-4000-8000-000000000001','Office',1500,'GBP',current_date-15,'a1000000-0000-4000-8000-000000000001'),
  ('a2000000-0000-4000-8000-000000000002','Travel',2200,'USD',current_date-15,'a1000000-0000-4000-8000-000000000002');
+
+INSERT INTO global.purchase_bills(
+  id,workspace_id,supplier_id,supplier_invoice_number,purchase_date,due_date,currency_code,
+  subtotal_minor,total_minor,base_currency_code,base_subtotal_minor,base_total_minor,
+  fx_rate_numerator,fx_rate_denominator,fx_rate_date,fx_rate_source,base_outstanding_minor,
+  status,idempotency_key,request_fingerprint,created_by
+) VALUES (
+  'aa000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001',
+  'a9000000-0000-4000-8000-000000000001','SUP-A-001',current_date-10,current_date-1,'GBP',
+  9000,9000,'GBP',9000,9000,1,1,current_date,'same-currency',9000,
+  'posted','ab000000-0000-4000-8000-000000000001',repeat('a',32),'a1000000-0000-4000-8000-000000000001'
+);
 
 INSERT INTO global.purchase_orders(id,workspace_id,supplier_name,status,currency_code,order_date,expected_date,created_by)
 VALUES
@@ -109,6 +124,13 @@ BEGIN
      OR (result->'inventory'->>'expiring_within_30_days_count')::integer<>1
      OR (result->'inventory'->>'active_warehouse_count')::integer<>1 THEN
     RAISE EXCEPTION 'Inventory analytics failed: %',result->'inventory';
+  END IF;
+  IF jsonb_array_length(result->'purchase_bills')<>1
+     OR result->'purchase_bills'->0->>'currency'<>'GBP'
+     OR result->'purchase_bills'->0->>'outstanding_minor'<>'9000'
+     OR result->'purchase_bills'->0->>'overdue_bill_count'<>'1'
+     OR result->'coverage'->>'purchase_bill_count'<>'1' THEN
+    RAISE EXCEPTION 'Supplier purchase-bill analytics failed: %',result->'purchase_bills';
   END IF;
   IF jsonb_array_length(result->'purchasing')<>1
      OR result->'purchasing'->0->>'overdue_purchase_order_count'<>'1'
