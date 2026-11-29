@@ -67,7 +67,7 @@ test("business health score is transparent, currency-isolated and omits unavaila
   expenses:[{amount:300,currency_code:"INR",status:"active"}],
   stock:[{quantity:2,low_stock:5},{quantity:10,low_stock:2}],
  });
- assert.equal(result.score,undefined===result.score?null:result.score);
+ assert.ok(Number.isInteger(result.score)&&result.score>=0&&result.score<=100);
  assert.deepEqual(result.dimensions.map(x=>x.key),["collections","overdue_receivables","inventory","operating_margin"]);
  assert.equal(result.dimensions[0].detail.invoiced,1500);
  assert.equal(result.dimensions[0].detail.collected,1100);
