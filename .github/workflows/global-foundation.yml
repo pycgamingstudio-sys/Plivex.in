@@ -1,6 +1,7 @@
 name: Global Foundation CI
 
 on:
+  workflow_dispatch:
   push:
     branches: [global-dev, feat/part9-approval-gates-unified, feat/unified-international-invoice-issuance-final]
   pull_request:
