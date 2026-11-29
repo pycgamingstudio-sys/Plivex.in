@@ -39,7 +39,7 @@ test("rejects more than ten actions", () => {
 
 test("catalog distinguishes implemented actions from planned modules", () => {
   assert.deepEqual(BUSINESS_MODULE_CATALOG.warehouses.writeTools, ["create_warehouse"]);
-  assert.deepEqual(BUSINESS_MODULE_CATALOG.global_clients.writeTools, ["create_global_client"]);
+  assert.deepEqual(BUSINESS_MODULE_CATALOG.global_clients.writeTools, ["create_global_client", "update_global_client"]);
   assert.deepEqual(BUSINESS_MODULE_CATALOG.suppliers.writeTools, ["create_global_supplier", "invite_supplier"]);
   assert.equal(BUSINESS_MODULE_CATALOG.suppliers.planned, false);
   assert.deepEqual(BUSINESS_MODULE_CATALOG.staff.writeTools, ["invite_staff"]);
@@ -55,7 +55,7 @@ test("catalog distinguishes implemented actions from planned modules", () => {
   assert.equal(BUSINESS_MODULE_CATALOG.approvals.planned, false);
   assert.equal(BUSINESS_MODULE_CATALOG.stock_transfers.planned, false);
   assert.deepEqual(BUSINESS_MODULE_CATALOG.global_expenses.writeTools, ["create_global_expense"]);
-  assert.deepEqual(BUSINESS_MODULE_CATALOG.global_products.writeTools, ["create_global_product"]);
+  assert.deepEqual(BUSINESS_MODULE_CATALOG.global_products.writeTools, ["create_global_product", "update_global_product"]);
   assert.deepEqual(BUSINESS_MODULE_CATALOG.invoices.writeTools, ["create_invoice", "create_global_invoice"]);
   assert.equal(BUSINESS_MODULE_CATALOG.global_clients.planned, undefined);
   assert.equal(BUSINESS_MODULE_CATALOG.warehouses.planned, false);
