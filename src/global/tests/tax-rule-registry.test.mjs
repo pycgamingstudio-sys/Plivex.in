@@ -229,3 +229,17 @@ test("database resolver labels draft fallback explicitly and never prefers draft
   assert.equal(draftOnly.rule.status,"draft");
   assert.equal((await resolve([makeRow("draft",2000)],false)).ok,false);
 });
+
+
+test("save-invoice bundled tax registry accepts the same fractional QST rows", async () => {
+  const { normalizeSupabaseTaxRuleRow: normalizeEdgeRow } = await import("../../../supabase/functions/save-invoice/_shared/tax/tax-rule-registry.js");
+  const row = {
+    country_code:"CA",jurisdiction_id:"QC",currency_code:"CAD",tax_code:"CA-QC-QST",
+    version:"2026.11",treatment:"standard",effective_from:"2025-04-01",effective_to:null,
+    reviewed_on:"2026-11-20",reviewed_by:"review",source_url:"https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/collecting-gst-and-qst/calculating-the-taxes/",
+    components:[{id:"CA-QC-QST",name:"QST",rateBps:997.5}],status:"verified",
+  };
+  const normalized = normalizeEdgeRow(row);
+  assert.ok(normalized);
+  assert.equal(normalized.components[0].rateBps,997.5);
+});
