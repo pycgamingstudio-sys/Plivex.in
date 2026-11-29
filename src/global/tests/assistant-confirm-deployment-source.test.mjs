@@ -25,6 +25,9 @@ test("deployed assistant-confirm executes the merged supplier, transfer, branch,
   const source = readFileSync(entrypoint, "utf8");
   for (const moduleName of [
     "assistant-global-supplier-validation.mjs",
+    "assistant-supplier-invite-validation.mjs",
+    "assistant-staff-invite-validation.mjs",
+    "assistant-lead-follow-up-validation.mjs",
     "assistant-global-stock-transfer-validation.mjs",
     "assistant-global-branch-validation.mjs",
     "assistant-global-member-permission-validation.mjs",
