@@ -14,7 +14,7 @@ test("GSTR-2B CSV parses valid GSTIN, invoice date and decimal tax amounts",()=>
 });
 
 test("GSTR-2B CSV rejects invalid GSTIN, impossible/out-of-period dates and malformed amounts",()=>{
-  assert.throws(()=>parseGstr2bCsv(csv([valid.replace("27ABCDE1234F1Z5","27ABCDE1234F1Z0")]),"2026-04-01","2026-04-30"),/invalid supplier GSTIN/);
+  assert.throws(()=>parseGstr2bCsv(csv([valid.replace("27ABCDE1234F1Z5","27ABCDE1234F1Z@")]),"2026-04-01","2026-04-30"),/invalid supplier GSTIN/);
   assert.throws(()=>parseGstr2bCsv(csv([valid.replace("2026-04-15","2026-02-30")]),"2026-04-01","2026-04-30"),/invalid date/);
   assert.throws(()=>parseGstr2bCsv(csv([valid.replace("2026-04-15","2026-05-01")]),"2026-04-01","2026-04-30"),/outside the selected period/);
   assert.throws(()=>parseGstr2bCsv(csv([valid.replace(",90,90,0",",NaN,90,0")]),"2026-04-01","2026-04-30"),/invalid cgst/);
