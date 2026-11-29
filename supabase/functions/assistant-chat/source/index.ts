@@ -761,8 +761,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const needsGlobalMemberContext = /\b(staff|team|member|employee|permission|access)\b|कर्मचारी|टीम|अनुमति/i.test(String(conversationRoutingText));
     const needsGlobalProductContext = /\b(product|products|item|items|stock|inventory|maal|saman)\b|उत्पाद|सामान|माल|स्टॉक/i.test(String(conversationRoutingText)) || /(?:transfer|move).{0,80}(?:warehouse|item)|(?:warehouse|item).{0,80}(?:transfer|move)/i.test(String(conversationRoutingText));
     const needsGlobalProcurementContext = /\b(purchase\s*order|procurement|goods\s*receipt|receipt|batch|expiry|warehouse)\b|खरीद|गोदाम|रसीद/i.test(String(conversationRoutingText));
-    const needsGlobalOperationalAnalytics = needsGlobalFinanceContext || needsGlobalExpenseContext || needsGlobalProductContext || needsGlobalProcurementContext;
     const needsGlobalExpenseContext = /\b(expense|expenses|kharcha|kharch|spend|spent|spending|business cost|cost|costs|outgoing|debit|business performance|performance review|profit|loss|cash flow|growth)\b|खर्च|व्यय|लाभ|नुकसान|मुनाफा/i.test(String(conversationRoutingText)) || needsGlobalApprovalSourceContext;
+    const needsGlobalOperationalAnalytics = needsGlobalFinanceContext || needsGlobalExpenseContext || needsGlobalProductContext || needsGlobalProcurementContext;
     const requestPolicy = getAssistantRequestPolicy({
       isGlobalWorkspace,
       needsWorkspaceContext,
