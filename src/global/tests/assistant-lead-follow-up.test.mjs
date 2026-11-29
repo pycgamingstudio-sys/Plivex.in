@@ -7,8 +7,8 @@ import { validateLeadFollowUpAction as validateConfirmFollowUp } from "../../../
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const registry = read("../../../supabase/functions/assistant-chat/_shared/assistant-tool-registry.mjs");
 const planner = read("../../../supabase/functions/assistant-chat/_shared/assistant-intent-planner.mjs");
-const chat = read("../../../supabase/functions/assistant-chat/source/index.ts");
-const confirm = read("../../../supabase/functions/assistant-confirm/source/index.ts");
+const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
 const action = { type: "schedule_lead_follow_up", payload: { lead_id: "11111111-1111-4111-8111-111111111111", due_at: "2026-11-26T10:00:00+05:30", body: "Call about the revised quotation", lead_name: "Sharma Traders" } };
 const fixedNow = Date.parse("2026-11-25T00:00:00Z");
