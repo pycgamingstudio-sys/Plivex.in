@@ -16,6 +16,12 @@ DECLARE
   v_payment_id uuid;
   v_invoice global.invoices%rowtype;
   v_line global.invoice_items%rowtype;
+  v_product_id uuid := 'a5555555-5555-4555-8555-555555555555';
+  v_warehouse_id uuid;
+  v_cogs_entry_id uuid;
+  v_cogs_debit bigint;
+  v_cogs_credit bigint;
+  v_cogs_count integer;
   v_rejected boolean;
   v_issue_key uuid := 'a1111111-1111-4111-8111-111111111111';
   v_payment_key uuid := 'a2222222-2222-4222-8222-222222222222';
@@ -27,13 +33,28 @@ BEGIN
       tax_registration_status='registered',tax_registration_effective_from='2026-01-01'
   WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 
+  INSERT INTO global.products(id,workspace_id,name,unit,currency_code,created_by)
+  VALUES (v_product_id,'cccccccc-cccc-4ccc-8ccc-cccccccccccc','COGS Test Product','unit','GBP',
+    '66666666-6666-4666-8666-666666666666');
+  SELECT id INTO v_warehouse_id FROM global.warehouses
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND is_default AND is_active
+  LIMIT 1;
+  IF v_warehouse_id IS NULL THEN RAISE EXCEPTION 'Default warehouse missing for COGS integration test'; END IF;
+  UPDATE global.warehouse_stock_levels SET quantity=20
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    AND warehouse_id=v_warehouse_id AND product_id=v_product_id;
+  UPDATE global.stock_levels SET quantity=20
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND product_id=v_product_id;
+  INSERT INTO global.inventory_batches(workspace_id,warehouse_id,product_id,batch_number,quantity,unit_cost_minor)
+  VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_warehouse_id,v_product_id,'COGS-ISSUE-TEST',20,1500);
+
   v_draft := public.global_create_invoice_draft(
     '66666666-6666-4666-8666-666666666666',
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
     'eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee',
     'GBP','2026-11-15','2026-12-15','Part 5 GB VAT issue test',
     jsonb_build_array(jsonb_build_object(
-      'description','Global invoice test item','quantity',2,'unit_price_minor',5000,'discount_minor',0
+      'description','Global invoice test item','quantity',2,'unit_price_minor',5000,'discount_minor',0,'product_id',v_product_id
     )),
     'a0000000-0000-4000-8000-000000000001'
   );
@@ -58,6 +79,28 @@ BEGIN
     OR v_issued->'invoice'->'invoice_snapshot'->'buyer'->>'name'<>'Client A' THEN
     RAISE EXCEPTION 'GB invoice issuance, numbering or immutable VAT snapshot failed: %',v_issued;
   END IF;
+
+  -- Flush the deferred stock-allocation trigger and verify the immutable COGS journal.
+  SET CONSTRAINTS invoice_inventory_cogs_journal IMMEDIATE;
+  SELECT count(*) INTO v_cogs_count FROM global.journal_entries
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    AND source_type='inventory_cogs' AND source_id=v_invoice_id;
+  IF v_cogs_count<>1 THEN RAISE EXCEPTION 'Expected one invoice COGS journal, found %',v_cogs_count; END IF;
+  SELECT id INTO v_cogs_entry_id FROM global.journal_entries
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    AND source_type='inventory_cogs' AND source_id=v_invoice_id;
+  SELECT coalesce(sum(debit_minor),0),coalesce(sum(credit_minor),0)
+  INTO v_cogs_debit,v_cogs_credit FROM global.journal_entry_lines
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND journal_entry_id=v_cogs_entry_id;
+  IF v_cogs_debit<>3000 OR v_cogs_credit<>3000 THEN
+    RAISE EXCEPTION 'COGS journal must debit and credit the exact batch cost: debit %, credit %',v_cogs_debit,v_cogs_credit;
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM global.invoice_stock_allocations
+    WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND invoice_id=v_invoice_id
+      AND batch_id IS NOT NULL AND unit_cost_minor=1500 AND extended_cost_minor=3000
+      AND valuation_status='valued' AND currency_code='GBP'
+  ) THEN RAISE EXCEPTION 'Invoice stock allocation did not preserve the consumed batch valuation'; END IF;
 
   v_retry := public.global_issue_invoice(
     '66666666-6666-4666-8666-666666666666',
