@@ -35,8 +35,10 @@ begin
   select country_code into v_country from public.workspace_settings where workspace_id=p_workspace_id;
   if upper(coalesce(v_country,''))<>'IN' then return jsonb_build_object('ok',false,'reason','india_workspace_required'); end if;
   if p_period_start is null or p_period_end is null or p_period_end<p_period_start
-    or p_rows is null or jsonb_typeof(p_rows)<>'array' or jsonb_array_length(p_rows)<1
-    or jsonb_array_length(p_rows)>5000 or p_import_key is null then
+    or p_import_key is null
+    or case when jsonb_typeof(p_rows)='array'
+      then jsonb_array_length(p_rows)<1 or jsonb_array_length(p_rows)>5000
+      else true end then
     return jsonb_build_object('ok',false,'reason','invalid_gstr2b_import');
   end if;
 
