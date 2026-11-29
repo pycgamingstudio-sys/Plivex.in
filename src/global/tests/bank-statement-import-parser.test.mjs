@@ -40,3 +40,9 @@ test("statement parser detects repeated bank references without dropping them si
   assert.equal(result.errors[0].sourceRow, 3);
   assert.match(result.errors[0].reason, /Duplicate bank reference/);
 });
+
+test("statement parser accepts valid Indian and western digit grouping but rejects malformed separators", () => {
+  const result = parseBankStatementImport("Date,Description,Amount,Type\n2026-11-01,Indian format,₹1,23,456.78,CR\n2026-11-02,Western format,$1,234.50,CR\n2026-11-03,Malformed grouping,1,2,3,CR\n");
+  assert.equal(result.rows.length, 0);
+  assert.equal(result.errors.length, 3);
+});
