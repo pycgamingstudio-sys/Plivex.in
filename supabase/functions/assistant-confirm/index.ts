@@ -731,36 +731,49 @@ Deno.serve(async (req: Request) => {
     }
     if (actions.some((action: any) => action.type === "schedule_lead_follow_up")) {
       if (actions.length !== 1) return json({ error: "CRM follow-ups must be scheduled one at a time so the lead and due date are verified." }, 400, origin);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The follow-up confirmation key is invalid. Please prepare the follow-up again." }, 400, origin);
+      }
       const payload = actions[0].payload;
+      const canonical = JSON.stringify({ type: "schedule_lead_follow_up", payload });
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+      const requestHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { data: scheduled, error: scheduleError } = await supabase.rpc("main_workspace_schedule_lead_follow_up_idempotent", {
+        p_workspace_id: profile.workspace_id,
+        p_idempotency_key: idempotencyKey,
+        p_request_hash: requestHash,
+        p_lead_id: payload.lead_id,
+        p_due_at: payload.due_at,
+        p_body: payload.body,
+      });
+      if (scheduleError || !scheduled?.ok || !scheduled?.activity_id) {
+        const reason = String(scheduled?.reason || "");
+        const message = reason === "forbidden" ? "Only workspace admins and managers can schedule CRM follow-ups."
+          : reason === "lead_not_found" ? "The selected CRM lead was not found in this workspace."
+          : reason === "idempotency_conflict" ? "This confirmation key was already used for different follow-up details. Prepare the follow-up again."
+          : "The CRM follow-up could not be saved. Check the lead, due date and permissions.";
+        return json({ error: message }, reason === "forbidden" ? 403 : reason === "idempotency_conflict" ? 409 : 400, origin);
+      }
       const { data: lead, error: leadError } = await supabase.from("leads")
         .select("id,name,company_name").eq("workspace_id", profile.workspace_id).eq("id", payload.lead_id).maybeSingle();
-      if (leadError || !lead?.id) return json({ error: "The selected CRM lead was not found in this workspace." }, 404, origin);
-      const { data: activity, error: activityError } = await supabase.from("lead_activities").insert({
-        workspace_id: profile.workspace_id,
-        lead_id: payload.lead_id,
-        activity_type: "follow_up",
-        body: payload.body,
-        due_at: payload.due_at,
-        created_by: user.id,
-      }).select("id,lead_id,activity_type,body,due_at,completed_at").single();
-      if (activityError || !activity?.id) {
-        console.error("Assistant lead follow-up rejected", { code: activityError?.code, userId: user.id });
-        return json({ error: activityError?.code === "42501" ? "Only workspace admins and managers can schedule CRM follow-ups." : "The CRM follow-up could not be saved. Check lead permissions and the due date." }, activityError?.code === "42501" ? 403 : 400, origin);
-      }
       const { data: verifiedActivity, error: verifyError } = await supabase.from("lead_activities")
         .select("id,lead_id,activity_type,body,due_at,completed_at")
-        .eq("workspace_id", profile.workspace_id).eq("id", activity.id).maybeSingle();
-      const verified = !verifyError && verifiedActivity?.lead_id === lead.id
+        .eq("workspace_id", profile.workspace_id).eq("id", scheduled.activity_id)
+        .eq("assistant_idempotency_key", idempotencyKey).maybeSingle();
+      const verified = !leadError && Boolean(lead?.id) && !verifyError
+        && verifiedActivity?.lead_id === lead.id
         && verifiedActivity?.activity_type === "follow_up"
+        && String(verifiedActivity?.body || "") === String(payload.body || "")
         && new Date(verifiedActivity?.due_at || "").getTime() === new Date(payload.due_at).getTime()
         && !verifiedActivity?.completed_at;
       return json({
         ok: true,
         verified,
+        duplicate: Boolean(scheduled.duplicate),
         reply: verified ? "CRM follow-up scheduled and verified for " + (lead.name || lead.company_name || "the selected lead") + ". It will appear in the CRM follow-up list; no customer message was sent."
-          : "The follow-up was saved, but Plivex could not verify the final CRM activity. Check the lead timeline before retrying.",
-        created: [{ type: "schedule_lead_follow_up", id: activity.id }],
-        verification: [{ type: "schedule_lead_follow_up", id: activity.id, verified }],
+          : "The follow-up request was accepted, but Plivex could not verify the final CRM activity. Check the lead timeline before retrying.",
+        created: [{ type: "schedule_lead_follow_up", id: scheduled.activity_id }],
+        verification: [{ type: "schedule_lead_follow_up", id: scheduled.activity_id, verified }],
         follow_up: verified ? { lead_name: lead.name || lead.company_name || null, due_at: verifiedActivity.due_at, body: verifiedActivity.body } : null,
       }, 200, origin);
     }
