@@ -24,7 +24,7 @@ test("The migration replay manifest and source script include all Stage 1 migrat
  // The captured_at field remains the historical source snapshot; the local
  // migration inventory is maintained as new forward-only migrations are added.
  assert.equal(manifest.captured_at,"2026-11-14");
- assert.equal(manifest.local_migration_files,167);
+ assert.equal(manifest.local_migration_files,168);
  assert.equal(manifest.local_migration_files,manifest.local_only_files.length+manifest.basename_matches.length);
  assert.ok(manifest.local_only_files.includes("20261128160000_main_workspace_accounting_period_close.sql"));
  assert.ok(manifest.local_only_files.includes("20261128170000_main_workspace_recurring_schedule_anchor_dates.sql"));
