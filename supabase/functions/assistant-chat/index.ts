@@ -14,6 +14,7 @@ import { validateGlobalApprovalDecisionAction, validateGlobalApprovalDecisionAga
 import { validateGlobalExpenseAction } from "../_shared/assistant-global-expense-validation.mjs";
 import { routeExpenseActionForWorkspace } from "../_shared/assistant-expense-workspace-routing.mjs";
 import { validateGlobalProductAction } from "../_shared/assistant-global-product-validation.mjs";
+import { validateGlobalStockAdjustmentAction, validateGlobalStockAdjustmentAgainstContext } from "../_shared/assistant-global-stock-adjustment-validation.mjs";
 import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../_shared/assistant-tool-registry.mjs";
 import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../_shared/assistant-intent-planner.mjs";
 import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../_shared/assistant-business-analytics.mjs";
@@ -462,6 +463,14 @@ function validateAction(action: any) {
       summary: "Prepare invoice draft for " + payload.client_name + " — " +
         payload.items.length + " item(s), approx. " + payload.currency + " " +
         amount.toLocaleString(locale) + (globalDraft ? " (global tax details must be reviewed before finalizing)" : " (GST and totals will be calculated by Plivex)"),
+    };
+  }
+  if (type === "adjust_global_stock") {
+    const validated = validateGlobalStockAdjustmentAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Adjust Main Workspace stock for product " + validated.payload.product_id + " by " + validated.payload.quantity_delta + " units. Reason: " + validated.payload.notes + ". Current stock will be rechecked before saving.",
     };
   }
   if (type === "create_global_product") {
@@ -1177,7 +1186,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // Enrich every AI-generated invoice draft with the signed-in workspace's saved business defaults.
     // Final write-intent gate: a normal question or unrelated sentence cannot
     // resurrect a create_* action merely because an old command remains in chat history.
-    const invitationOrFollowUpIntent = /\b(invite|invitation|onboard|follow.?up|callback)\b/i.test(currentUserText);
+    const invitationOrFollowUpIntent = /\b(invite|invitation|onboard|follow.?up|callback|adjust(?:ment)? stock|stock adjustment)\b/i.test(currentUserText);
     const hasCurrentWriteIntent = explicitWriteIntent || invitationOrFollowUpIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
     const isRegisteredWriteAction = (item: any) => Object.prototype.hasOwnProperty.call(ASSISTANT_WRITE_TOOLS, String(item?.type || ""));
     if (!hasCurrentWriteIntent) {
@@ -1266,8 +1275,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const uniqueRawActions = [...new Map(rawActions.map((item: any) => [JSON.stringify(item), item])).values()];
     const normalizedBatch = normalizeAssistantActionBatch(uniqueRawActions, validateAction);
     const proposedActions = normalizedBatch.actions;
-    if (proposedActions.some((item: any) => ["invite_supplier", "invite_staff", "schedule_lead_follow_up"].includes(item.type)) && proposedActions.length > 1) {
-      return json({ reply: "Supplier invitations, staff invitations and CRM follow-ups must each be confirmed separately. Nothing has been saved." });
+    if (proposedActions.some((item: any) => ["invite_supplier", "invite_staff", "schedule_lead_follow_up", "adjust_global_stock"].includes(item.type)) && proposedActions.length > 1) {
+      return json({ reply: "Supplier invitations, staff invitations, CRM follow-ups and stock adjustments must each be confirmed separately. Nothing has been saved." });
     }
     if (proposedActions.some((item: any) => item.type === "create_warehouse") && proposedActions.length > 1) {
       return json({ reply: "Warehouse creation is a separate, permission-checked operation. Please prepare it in a separate message from other changes. Nothing has been saved." });
@@ -1353,6 +1362,21 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
           return json({ reply: explanation + " Nothing has been created." });
         }
         action.summary = branchCheck.summary;
+        continue;
+      }
+      if (action.type === "adjust_global_stock") {
+        const adjustmentCheck = validateGlobalStockAdjustmentAgainstContext(action, globalBusinessContext);
+        if (!adjustmentCheck.ok) {
+          const explanation = adjustmentCheck.reason === "stock_context_unavailable"
+            ? "I cannot verify the current Main Workspace stock balance right now."
+            : adjustmentCheck.reason === "insufficient_stock"
+            ? "The adjustment would make stock negative. Current recorded stock for " + (adjustmentCheck.product_name || "this product") + " is " + adjustmentCheck.available + "."
+            : adjustmentCheck.reason === "product_not_found"
+            ? "I could not match that product to the active Main Workspace catalog."
+            : "The stock adjustment details are incomplete or invalid.";
+          return json({ reply: explanation + " Nothing has been adjusted." });
+        }
+        action.summary = adjustmentCheck.summary;
         continue;
       }
       if (action.type === "transfer_global_stock") {
