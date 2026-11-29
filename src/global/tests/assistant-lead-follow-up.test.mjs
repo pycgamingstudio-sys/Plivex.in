@@ -30,13 +30,13 @@ test("CRM follow-up scheduling is an allow-listed user-confirmed automation acti
 });
 
 test("follow-up confirmation uses the idempotent Main Workspace RPC and post-verifies the record", () => {
-  assert.match(confirm, /main_workspace_schedule_lead_follow_up_idempotent/);
-  assert.match(confirm, /p_workspace_id: profile\\.workspace_id/);
-  assert.match(confirm, /p_idempotency_key: idempotencyKey/);
-  assert.match(confirm, /p_request_hash: requestHash/);
-  assert.match(confirm, /p_lead_id: payload\\.lead_id/);
-  assert.match(confirm, /p_due_at: payload\\.due_at/);
-  assert.match(confirm, /p_body: payload\\.body/);
-  assert.match(confirm, /assistant_idempotency_key/);
-  assert.match(confirm, /verifiedActivity\\?\\.activity_type === "follow_up"/);
+  assert.ok(confirm.includes("main_workspace_schedule_lead_follow_up_idempotent"));
+  assert.ok(confirm.includes("p_workspace_id: profile.workspace_id"));
+  assert.ok(confirm.includes("p_idempotency_key: idempotencyKey"));
+  assert.ok(confirm.includes("p_request_hash: requestHash"));
+  assert.ok(confirm.includes("p_lead_id: payload.lead_id"));
+  assert.ok(confirm.includes("p_due_at: payload.due_at"));
+  assert.ok(confirm.includes("p_body: payload.body"));
+  assert.ok(confirm.includes("assistant_idempotency_key"));
+  assert.ok(confirm.includes('verifiedActivity?.activity_type === "follow_up"'));
 });
