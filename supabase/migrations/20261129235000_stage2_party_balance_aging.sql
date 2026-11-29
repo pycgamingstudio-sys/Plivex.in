@@ -68,25 +68,42 @@ begin
       and lower(coalesce(i.status,'')) not in ('draft','cancelled','canceled','void')
       and i.total_minor>0
   )
+  ), ar_groups as (
+    select client_id,party_name,currency_code,
+      sum(outstanding_minor) filter(where due_date is not null and due_date>=p_as_of)::bigint current_minor,
+      sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date between 1 and 30)::bigint overdue_1_30_minor,
+      sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date between 31 and 60)::bigint overdue_31_60_minor,
+      sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date between 61 and 90)::bigint overdue_61_90_minor,
+      sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date>90)::bigint overdue_91_plus_minor,
+      sum(outstanding_minor) filter(where due_date is null)::bigint undated_minor,
+      sum(outstanding_minor)::bigint outstanding_minor,
+      sum(customer_credit_minor)::bigint customer_credit_minor,
+      sum(credit_note_minor)::bigint credit_note_minor,
+      sum(debit_note_minor)::bigint debit_note_minor,
+      sum(refunded_minor)::bigint refunded_minor,
+      sum(payment_ledger_difference_minor)::bigint payment_ledger_difference_minor,
+      sum(refund_ledger_difference_minor)::bigint refund_ledger_difference_minor
+    from invoice_balances
+    group by client_id,party_name,currency_code
+  )
   select coalesce(jsonb_agg(jsonb_build_object(
     'party_id',client_id,'party_name',party_name,'currency_code',currency_code,
-    'current_minor',sum(outstanding_minor) filter(where due_date is not null and due_date>=p_as_of),
-    'overdue_1_30_minor',sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date between 1 and 30),
-    'overdue_31_60_minor',sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date between 31 and 60),
-    'overdue_61_90_minor',sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date between 61 and 90),
-    'overdue_91_plus_minor',sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date>90),
-    'undated_minor',sum(outstanding_minor) filter(where due_date is null),
-    'outstanding_minor',sum(outstanding_minor),
-    'customer_credit_minor',sum(customer_credit_minor),
-    'credit_note_minor',sum(credit_note_minor),
-    'debit_note_minor',sum(debit_note_minor),
-    'refunded_minor',sum(refunded_minor),
-    'payment_ledger_difference_minor',sum(payment_ledger_difference_minor),
-    'refund_ledger_difference_minor',sum(refund_ledger_difference_minor)
+    'current_minor',coalesce(current_minor,0),
+    'overdue_1_30_minor',coalesce(overdue_1_30_minor,0),
+    'overdue_31_60_minor',coalesce(overdue_31_60_minor,0),
+    'overdue_61_90_minor',coalesce(overdue_61_90_minor,0),
+    'overdue_91_plus_minor',coalesce(overdue_91_plus_minor,0),
+    'undated_minor',coalesce(undated_minor,0),
+    'outstanding_minor',outstanding_minor,
+    'customer_credit_minor',customer_credit_minor,
+    'credit_note_minor',credit_note_minor,
+    'debit_note_minor',debit_note_minor,
+    'refunded_minor',refunded_minor,
+    'payment_ledger_difference_minor',payment_ledger_difference_minor,
+    'refund_ledger_difference_minor',refund_ledger_difference_minor
   ) order by currency_code,party_name),'[]'::jsonb)
   into v_ar
-  from invoice_balances
-  group by client_id,party_name,currency_code;
+  from ar_groups;
 
   with payment_totals as (
     select workspace_id,purchase_bill_id,sum(amount_minor)::bigint ledger_paid_minor
