@@ -261,7 +261,7 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     const rawIdempotencyKey = req.headers.get("idempotency-key") || "";
     const idempotencyKey = clean(rawIdempotencyKey, 129);
     if (!idempotencyKey) throw new Error("API_IDEMPOTENCY_KEY_REQUIRED");
-    if (idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_INVALID");
+    if (idempotencyKey.length < 8 || idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_INVALID");
     const normalized = normalizePublicApiLead(body);
     if (!normalized.ok) throw new Error(normalized.code);
     const leadInput = normalized.value;
