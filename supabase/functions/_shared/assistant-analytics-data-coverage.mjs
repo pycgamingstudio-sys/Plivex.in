@@ -9,6 +9,7 @@ const SOURCES = Object.freeze({
   purchase_receipts: { plan: "purchasing", limit: 100 },
 });
 
+/** @param {{ plan?: Record<string, boolean>, errors?: string[], counts?: Record<string, number> }} input */
 export function buildNovaAnalyticsDataCoverage({ plan = {}, errors = [], counts = {} } = {}) {
   const failed = new Set(Array.isArray(errors) ? errors : []);
   const sources = Object.fromEntries(Object.entries(SOURCES).map(([name, config]) => {
