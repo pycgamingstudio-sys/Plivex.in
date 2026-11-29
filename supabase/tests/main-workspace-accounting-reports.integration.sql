@@ -56,6 +56,12 @@ begin
   raise exception 'Null journal lines must be rejected: %',v_result;
  end if;
 
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from,'Object lines must fail','INR',
+  jsonb_build_object('not','an array'),'88888888-8888-4888-8888-111111111117');
+ if v_result->>'reason' is distinct from 'invalid_journal_entry' then
+  raise exception 'Non-array journal lines must be rejected without raising a SQL error: %',v_result;
+ end if;
+
  -- Prior-period opening balance.
  v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from-1,'Opening cash','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_cash,'debit',1000,'credit',0),
