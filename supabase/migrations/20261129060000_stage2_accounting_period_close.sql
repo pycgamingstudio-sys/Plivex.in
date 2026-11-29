@@ -113,13 +113,20 @@ create or replace function public.main_workspace_guard_closed_accounting_period(
 returns trigger language plpgsql security definer
 set search_path=pg_catalog,public
 as $function$
-declare v_workspace text;v_date date;
+declare v_workspace text;v_new_date date;v_old_date date;
 begin
-  v_workspace:=coalesce(new.workspace_id,old.workspace_id);
-  v_date:=case when tg_table_name='journal_entries' then coalesce(new.entry_date,old.entry_date)
-               else coalesce(new.statement_start,old.statement_start) end;
+  v_workspace:=new.workspace_id;
+  if tg_table_name='journal_entries' then
+    v_new_date:=new.entry_date;
+    if tg_op='UPDATE' then v_old_date:=old.entry_date; end if;
+  else
+    v_new_date:=new.statement_start;
+    if tg_op='UPDATE' then v_old_date:=old.statement_start; end if;
+  end if;
   if exists(select 1 from public.workspace_accounting_periods p
-    where p.workspace_id=v_workspace and p.status='closed' and v_date between p.period_start and p.period_end) then
+    where p.workspace_id=v_workspace and p.status='closed'
+      and (v_new_date between p.period_start and p.period_end
+        or v_old_date between p.period_start and p.period_end)) then
     raise exception using errcode='55000',message='accounting_period_closed';
   end if;
   return new;
