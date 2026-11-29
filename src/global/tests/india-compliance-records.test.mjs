@@ -145,3 +145,33 @@ test("Main Workspace quotation tax Edge Function keeps its Deno entrypoint synta
  assert.match(quotationTax,/currencyCode\)/);
  assert.match(quotationTax,/resolveSupabaseTaxRule\(admin/);
 });
+
+
+test("Quotation money uses exact BigInt minor-unit arithmetic for large values and fractional quantities",()=>{
+ const {calculateQuotationMoney}=await import("../../../supabase/functions/_shared/tax/quotation-tax-math.mjs");
+ const result=calculateQuotationMoney({
+  items:[{quantity:0.3333,unit_price_minor:9000000000000000}],
+  discountMinor:0,shippingMinor:0,components:[{rateBps:1800}],
+ });
+ assert.deepEqual(result,{
+  subtotalMinor:2999700000000000,
+  taxableMinor:2999700000000000,
+  taxMinor:539946000000000,
+  shippingMinor:0,
+  totalMinor:3539646000000000,
+  totalRateBps:1800,
+ });
+});
+
+test("Quotation money rounds half-up in minor units and rejects overflow or excessive discounts",async()=>{
+ const {calculateQuotationMoney}=await import("../../../supabase/functions/_shared/tax/quotation-tax-math.mjs");
+ assert.equal(calculateQuotationMoney({
+  items:[{quantity:1,unit_price_minor:1}],discountMinor:0,shippingMinor:0,components:[{rateBps:5000}],
+ }).taxMinor,1);
+ assert.throws(()=>calculateQuotationMoney({
+  items:[{quantity:1,unit_price_minor:9000000000000000}],discountMinor:0,shippingMinor:0,components:[{rateBps:1}],
+ }),/quotation_total_exceeds_limit/);
+ assert.throws(()=>calculateQuotationMoney({
+  items:[{quantity:1,unit_price_minor:100}],discountMinor:101,shippingMinor:0,components:[],
+ }),/quotation_discount_exceeds_subtotal/);
+});
