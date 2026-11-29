@@ -1156,7 +1156,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // Enrich every AI-generated invoice draft with the signed-in workspace's saved business defaults.
     // Final write-intent gate: a normal question or unrelated sentence cannot
     // resurrect a create_* action merely because an old command remains in chat history.
-    const invitationOrFollowUpIntent = /\b(invite|invitation|onboard|schedule|follow.?up|callback)\b/i.test(currentUserText);
+    const invitationOrFollowUpIntent = /\b(invite|invitation|onboard|follow.?up|callback)\b/i.test(currentUserText);
     const hasCurrentWriteIntent = explicitWriteIntent || invitationOrFollowUpIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
     const isRegisteredWriteAction = (item: any) => Object.prototype.hasOwnProperty.call(ASSISTANT_WRITE_TOOLS, String(item?.type || ""));
     if (!hasCurrentWriteIntent) {
