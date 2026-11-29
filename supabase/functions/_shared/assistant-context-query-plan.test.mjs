@@ -47,3 +47,8 @@ test("invoice creation can access client, stock, service and business details", 
   assert.equal(plan.services, true);
   assert.equal(plan.businessProfile, true);
 });
+
+test("loads invoice records for reminder-only requests", () => {
+  const plan = getLiveContextQueryPlan("turn on reminders for invoice INV-001");
+  assert.equal(plan.invoices, true);
+});
