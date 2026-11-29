@@ -250,6 +250,7 @@ Deno.serve(async(req:Request)=>{
       if(!items?.length) errors.push("At least one invoice line is required.");
       for(const [index,item] of (items||[]).entries()) {
         if(!/^\d{4,8}$/.test(String(item.hsn_sac_code||""))) errors.push("Line "+(index+1)+": HSN/SAC code is required for the e-way bill.");
+        if(!/^[A-Z0-9]{2,8}$/.test(String(item.unit_code||""))) errors.push("Line "+(index+1)+": valid unit code is required for the e-way bill.");
       }
       let invoiceMath:any=null;
       try {
