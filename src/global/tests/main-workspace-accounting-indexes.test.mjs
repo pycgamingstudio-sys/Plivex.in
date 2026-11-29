@@ -21,7 +21,7 @@ test("Index additions are non-destructive and safe to replay",()=>{
 test("The migration replay manifest and source script include all Stage 1 migration additions",()=>{
  const manifest=JSON.parse(readFileSync(new URL("../../../supabase/recovered_remote_migrations/manifest.json",import.meta.url),"utf8"));
  const script=readFileSync(new URL("../../../scripts/verify-migration-replay.mjs",import.meta.url),"utf8");
- assert.equal(manifest.local_migration_files,130);
+ assert.equal(manifest.local_migration_files,131);
  assert.ok(manifest.local_only_files.includes("20261128160000_main_workspace_accounting_period_close.sql"));
  assert.ok(manifest.local_only_files.includes("20261128170000_main_workspace_recurring_schedule_anchor_dates.sql"));
  assert.ok(manifest.local_only_files.includes("20261128180000_main_workspace_accounting_sales_fk_indexes.sql"));
