@@ -3,6 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../../../supabase/migrations/20261128130000_stage2_bank_statement_import_traceability.sql", import.meta.url), "utf8");
+const matchMigration = readFileSync(new URL("../../../supabase/migrations/20261129235500_stage2_bank_refund_supplier_matches.sql", import.meta.url), "utf8");
+const bankPanel = readFileSync(new URL("../../components/workspace/WorkspaceBankAccounting.jsx", import.meta.url), "utf8");
 
 test("bank statement imports retain original row provenance", () => {
   assert.match(migration, /add column if not exists source_row integer/);
@@ -23,4 +25,24 @@ test("bank statement RPC enforces workspace roles and statement date bounds", ()
   assert.match(migration, /p_end is not null and v_date > p_end/);
   assert.match(migration, /revoke all on function public\.main_workspace_import_bank_statement/);
   assert.match(migration, /grant execute on function public\.main_workspace_import_bank_statement/);
+});
+
+test("bank match suggestions include customer refunds and supplier bills with tenant-safe links", () => {
+  assert.match(matchMigration, /global\\.invoice_refunds/);
+  assert.match(matchMigration, /global\\.purchase_bills/);
+  assert.match(matchMigration, /matched_refund_workspace_id/);
+  assert.match(matchMigration, /matched_purchase_bill_workspace_id/);
+  assert.match(matchMigration, /r\\.refund_date between/);
+  assert.match(matchMigration, /b\\.supplier_invoice_number=v_tx\\.reference/);
+  assert.match(matchMigration, /num_nonnulls\\(v_tx\\.matched_invoice_id,v_tx\\.matched_expense_id,v_tx\\.matched_refund_id,v_tx\\.matched_purchase_bill_id\\)<>1/);
+  assert.match(matchMigration, /revoke all on function public\\.main_workspace_suggest_bank_matches/);
+  assert.match(matchMigration, /grant execute on function public\\.main_workspace_confirm_bank_match/);
+});
+
+test("bank accounting UI shows refund and supplier bill suggestions without auto-posting", () => {
+  assert.match(bankPanel, /matched_refund_id/);
+  assert.match(bankPanel, /matched_purchase_bill_id/);
+  assert.match(bankPanel, /refund suggested/);
+  assert.match(bankPanel, /supplier bill suggested/);
+  assert.match(bankPanel, /payment allocations are separate and do not auto-post a journal/);
 });
