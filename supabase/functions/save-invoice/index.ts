@@ -247,6 +247,9 @@ Deno.serve(async (req: Request) => {
       }
     }
     const { items, id, invoiceId: _ignored, issue_invoice: _issueInvoice, issue_idempotency_key: _issueKey, ...data } = body;
+    // The explicit issue intent is authoritative; clients cannot bypass tax guards
+    // by sending is_draft=false while issue_invoice is absent or false.
+    data.is_draft = body?.issue_invoice === true ? false : true;
     const isNonIndiaInvoice = countryCode !== "IN";
     const safeItems = items.map((raw: Record<string, unknown>) => {
       // HSN/SAC and UQC are explicitly allow-listed and normalized before the
