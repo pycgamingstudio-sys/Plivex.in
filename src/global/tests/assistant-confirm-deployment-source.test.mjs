@@ -19,3 +19,24 @@ test("all relative assistant-confirm imports resolve", () => {
   assert.ok(imports.length >= 8);
   for (const specifier of imports) assert.ok(existsSync(resolve(dirname(entrypoint), specifier)), specifier);
 });
+
+
+test("deployed assistant-confirm executes the merged supplier, transfer, branch, permission and approval actions", () => {
+  const source = readFileSync(entrypoint, "utf8");
+  for (const moduleName of [
+    "assistant-global-supplier-validation.mjs",
+    "assistant-global-stock-transfer-validation.mjs",
+    "assistant-global-branch-validation.mjs",
+    "assistant-global-member-permission-validation.mjs",
+    "assistant-global-approval-validation.mjs",
+    "assistant-global-approval-decision-validation.mjs",
+  ]) assert.ok(source.includes(moduleName), `Missing confirmation runtime module: ${moduleName}`);
+  for (const action of [
+    "create_global_supplier",
+    "transfer_global_stock",
+    "create_global_branch",
+    "set_global_member_permission",
+    "request_global_approval",
+    "decide_global_approval",
+  ]) assert.ok(source.includes(action), `Missing confirmation action: ${action}`);
+});
