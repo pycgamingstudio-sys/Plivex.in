@@ -184,10 +184,13 @@ Deno.serve(async (req: Request) => {
       const taxConfig = body.invoice_snapshot.globalTax && typeof body.invoice_snapshot.globalTax === "object"
         ? body.invoice_snapshot.globalTax : {};
       const explicitSupplyType = String(taxConfig.indiaSupplyType || taxConfig.supplyType || "").toUpperCase();
-      const sellerState = String(businessProfile?.tax_jurisdiction_code || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
-      const placeState = String(taxConfig.placeOfSupplyState || taxConfig.placeOfSupply || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
+      const indiaStateCodePattern = /^(?:[0-9]{2}|[A-Z]{2})$/;
+      const sellerStateCandidate = String(businessProfile?.tax_jurisdiction_code || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
+      const placeStateCandidate = String(taxConfig.placeOfSupplyState || taxConfig.placeOfSupply || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
+      const sellerState = indiaStateCodePattern.test(sellerStateCandidate) ? sellerStateCandidate : "";
+      const placeState = indiaStateCodePattern.test(placeStateCandidate) ? placeStateCandidate : "";
       const supplyType = ["INTRA","INTER"].includes(explicitSupplyType) ? explicitSupplyType
-        : /^[A-Z]{2}$/.test(sellerState) && /^[A-Z]{2}$/.test(placeState) ? (sellerState === placeState ? "INTRA" : "INTER") : null;
+        : Boolean(sellerState && placeState) ? (sellerState === placeState ? "INTRA" : "INTER") : null;
       if (supplyType) body.tax_mode = supplyType === "INTRA" ? "split" : "igst";
       body.invoice_snapshot = {
         ...body.invoice_snapshot,
