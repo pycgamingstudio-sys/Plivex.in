@@ -188,3 +188,37 @@ test("does not combine monthly invoice totals across different currencies or cou
   assert.equal(result.sales.monthlyInvoiceTotals.reduce((sum, row) => sum + row.amount, 0), 120);
   assert.deepEqual(result.sales.monthlyInvoiceTotals.map(row => row.currency), ["INR", "USD"]);
 });
+
+
+test("rejects impossible calendar dates in reference, invoice, PO and batch analytics", () => {
+  const result = buildAssistantBusinessAnalytics({
+    asOfDate: "2026-02-30",
+    invoices: [{ number: "BAD-ASOF", status: "pending", due_date: "2026-02-01" }],
+    purchaseOrders: [{ status: "ordered", expected_date: "2026-02-01" }],
+    inventoryBatches: [{ quantity: 2, expires_on: "2026-02-01" }],
+  });
+  assert.equal(result.receivables.overdueInvoiceCount, 0);
+  assert.equal(result.purchasing.overdueExpectedOrderCount, 0);
+  assert.equal(result.inventory.expiredBatchCount, 0);
+});
+
+test("ignores impossible due, expected, expiry and monthly trend dates", () => {
+  const result = buildAssistantBusinessAnalytics({
+    asOfDate: "2026-03-01",
+    invoices: [
+      { number: "BAD-DUE", status: "pending", due_date: "2026-02-30", issue_date: "2026-02-30", total: 100, currency: "INR" },
+      { number: "GOOD", status: "pending", due_date: "2026-02-28", issue_date: "2026-02-28", total: 50, currency: "INR" },
+    ],
+    expenses: [{ date: "2026-02-30", amount: 25, currency_code: "INR" }],
+    purchaseOrders: [{ status: "ordered", expected_date: "2026-02-30" }],
+    inventoryBatches: [{ quantity: 1, expires_on: "2026-02-30" }],
+  });
+  assert.equal(result.receivables.overdueInvoiceCount, 1);
+  assert.equal(result.receivables.oldestOverdueDays, 1);
+  assert.equal(result.purchasing.overdueExpectedOrderCount, 0);
+  assert.equal(result.inventory.expiredBatchCount, 0);
+  assert.deepEqual(result.sales.monthlyInvoiceTotals, [
+    { month: "2026-02", currency: "INR", amount: 50, recordCount: 1 },
+  ]);
+  assert.deepEqual(result.expenses.monthlyRecordedExpenses, []);
+});
