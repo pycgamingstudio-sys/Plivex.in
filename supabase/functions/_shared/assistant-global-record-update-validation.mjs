@@ -1,7 +1,7 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const CLIENT_FIELDS = new Set(["name","email","phone","tax_registration_number","billing_address","shipping_address","notes","status"]);
-const PRODUCT_FIELDS = new Set(["name","sku","barcode","description","unit","sale_price","purchase_cost","currency_code","tax_code","is_active"]);
+const PRODUCT_FIELDS = new Set(["name","sku","description","unit","sale_price","purchase_cost","currency_code","tax_code","is_active"]);
 
 function normalizePatch(type, raw) {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
@@ -13,9 +13,9 @@ function normalizePatch(type, raw) {
     if (["billing_address","shipping_address"].includes(key)) {
       if (!value || typeof value !== "object" || Array.isArray(value)) return null;
       values[key] = value;
-    } else if (["name","email","phone","tax_registration_number","notes","sku","barcode","description","unit","currency_code","tax_code"].includes(key)) {
+    } else if (["name","email","phone","tax_registration_number","notes","sku","description","unit","currency_code","tax_code"].includes(key)) {
       if (value !== null && typeof value !== "string") return null;
-      const limits = { name: 200, email: 254, phone: 40, tax_registration_number: 80, notes: 4000, sku: 80, barcode: 100, description: 4000, unit: 32, currency_code: 3, tax_code: 64 };
+      const limits = { name: 200, email: 254, phone: 40, tax_registration_number: 80, notes: 4000, sku: 80, description: 4000, unit: 32, currency_code: 3, tax_code: 64 };
       const limit = limits[key] || 200;
       const clean = value === null ? null : value.trim();
       if (clean !== null && (!clean || clean.length > limit)) return null;
