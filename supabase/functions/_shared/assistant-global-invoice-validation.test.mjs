@@ -52,3 +52,21 @@ test("product references are accepted only when the exact active product is in c
   assert.equal(validateGlobalInvoiceDraftAgainstContext(withProduct, context).ok, true);
   assert.equal(validateGlobalInvoiceDraftAgainstContext(withProduct, { ...context, products: [] }).reason, "product_context_unavailable");
 });
+
+test("requires country-specific evidence for tax-calculated US, Canada and India drafts", () => {
+  const standardTax = {
+    tax_mode: "standard", registration_confirmed: true, place_of_supply_confirmed: true,
+    tax_category_confirmed: true, tax_category: "standard-rated", place_of_supply: "US",
+    price_mode: "exclusive",
+  };
+  const usAction = { ...action, payload: { ...action.payload, currency_code: "USD", tax_context: standardTax } };
+  const baseContext = { global_workspace: true, currency_code: "USD", country_code: "US", clients: [{ id: clientId, name: "Acme" }] };
+  assert.equal(validateGlobalInvoiceDraftAgainstContext(usAction, baseContext).reason, "tax_evidence_incomplete");
+  assert.equal(validateGlobalInvoiceDraftAgainstContext({ ...usAction, payload: { ...usAction.payload, tax_context: { ...standardTax, destination_jurisdiction: { state: "CA" }, collection_obligation_attested: true } } }, baseContext).ok, true);
+
+  const caAction = { ...action, payload: { ...action.payload, currency_code: "CAD", tax_context: { ...standardTax, place_of_supply: "ON", destination_jurisdiction: { province: "ON" } } } };
+  assert.equal(validateGlobalInvoiceDraftAgainstContext(caAction, { ...baseContext, currency_code: "CAD", country_code: "CA" }).reason, "tax_evidence_incomplete");
+
+  const inAction = { ...action, payload: { ...action.payload, tax_context: { ...standardTax, place_of_supply: "IN" } } };
+  assert.equal(validateGlobalInvoiceDraftAgainstContext(inAction, { ...baseContext, country_code: "IN", currency_code: "INR" }).reason, "tax_evidence_incomplete");
+});
