@@ -115,7 +115,7 @@ begin
     from generate_series(0,2) as g(n)
   ), currencies as (
     select i.currency_code from global.invoices i
-    where i.workspace_id=p_workspace_id and i.status not in ('draft','cancelled')
+    where i.workspace_id=p_workspace_id and lower(coalesce(i.status,'')) not in ('draft','cancelled','void','written_off')
     union
     select e.currency_code from global.expenses e where e.workspace_id=p_workspace_id
     union select v_workspace_currency
@@ -123,7 +123,7 @@ begin
     select date_trunc('month',i.due_date)::date as month,i.currency_code,
       sum(greatest(i.total_minor-i.amount_paid_minor,0))::bigint as expected_receivables_minor
     from global.invoices i
-    where i.workspace_id=p_workspace_id and i.status not in ('draft','cancelled')
+    where i.workspace_id=p_workspace_id and lower(coalesce(i.status,'')) not in ('draft','cancelled','void','written_off')
       and i.due_date>=date_trunc('month',current_date)::date
       and i.due_date<(date_trunc('month',current_date)+interval '3 months')::date
     group by date_trunc('month',i.due_date)::date,i.currency_code
@@ -322,8 +322,8 @@ begin
   return jsonb_build_object(
     'ok',true,'source','Global Main Workspace database aggregates',
     'workspace_currency',v_workspace_currency,'as_of_date',current_date,
-    'sales',jsonb_build_object('monthly',v_sales),
-    'expenses',jsonb_build_object('monthly',v_expenses),
+    'sales',jsonb_build_object('monthly',v_sales,'monthlyInvoiceTotals',v_sales),
+    'expenses',jsonb_build_object('monthly',v_expenses,'monthlyRecordedExpenses',v_expenses),
     'receivables',v_receivables,
     'cashflow_forecast',v_cashflow,
     'actual_cash_movements',v_actual_cash,
