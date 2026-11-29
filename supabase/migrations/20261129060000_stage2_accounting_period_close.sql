@@ -96,8 +96,8 @@ begin
   select count(*) into v_pending from public.workspace_approval_requests
     where workspace_id=p_workspace_id and status='pending'
       and case
-        when (payload->>'effective_date') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' then
-  if v_unreconciled>0 or v_draft>0 or v_pending>0 then
+        when (payload->>'effective_date') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
+          then (payload->>'effective_date')::date
     return jsonb_build_object('ok',false,'reason','period_has_open_items',
       'unreconciled_statements',v_unreconciled,'draft_journals',v_draft,'pending_approvals',v_pending);
   end if;
