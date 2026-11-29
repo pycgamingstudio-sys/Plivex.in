@@ -292,6 +292,11 @@ test("open provider circuit is bypassed while a healthy fallback answers", async
   const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(second.ok, true);
   assert.equal(second.provider, "openrouter");
+  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 2);
+  calls.length = 0;
+  const third = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  assert.equal(third.ok, true);
+  assert.equal(third.provider, "openrouter");
   assert.equal(calls.some((url) => url.includes("generativelanguage.googleapis.com")), false);
 });
 
