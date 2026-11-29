@@ -269,10 +269,11 @@ test("provider circuit breaker opens after consecutive transient failures and al
   assert.equal(acquireProviderPermit("gemini", 32004), true);
 });
 
-test("provider circuit breaker ignores permanent credential/configuration failures", () => {
+test("provider circuit breaker cools down after permanent credential/configuration failures", () => {
   recordProviderFailure("openrouter", 401, 1000);
   recordProviderFailure("openrouter", 403, 1001);
-  assert.equal(acquireProviderPermit("openrouter", 1002), true);
+  assert.equal(acquireProviderPermit("openrouter", 1002), false);
+  assert.equal(acquireProviderPermit("openrouter", 301002), true);
 });
 
 test("open provider circuit is bypassed while a healthy fallback answers", async () => {
