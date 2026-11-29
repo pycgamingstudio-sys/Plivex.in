@@ -51,7 +51,7 @@ const RULES = [
   { type: "invite_staff", pattern: /\b(invite|add|onboard)\b.{0,45}\b(staff|employee|team member)\b|\b(staff|employee)\b.{0,45}\b(invite|add|onboard)\b|स्टाफ\s*(?:को\s*)?(?:जोड़|निमंत्रण)/iu },
   { type: "schedule_lead_follow_up", pattern: /\b(schedule|set|create|add)\b.{0,45}\b(follow.?up|call back|callback|lead reminder)\b|\b(follow.?up|call back|callback)\b.{0,45}\b(schedule|set|create)\b|फॉलो.?अप\s*(?:लगाओ|शेड्यूल|बना)/iu },
   { type: "supplier", pattern: /\b(add|create|save|register|new)\b.{0,45}\b(supplier|vendor)\b|\b(supplier|vendor)\b.{0,45}\b(add|create|save|register|new)\b|नया\s*(?:सप्लायर|विक्रेता)/iu },
-  { type: "staff", pattern: /\b(add|create|register|hire|onboard)\b.{0,45}\b(staff|employee|worker|team member)\b|\b(staff|employee|worker)\b.{0,45}\b(add|create|register|hire|onboard)\b|कर्मचारी\s*(?:जोड़|रख)|स्टाफ\s*जोड़/iu },
+  { type: "staff", pattern: /\b(list|show|view|search|count)\b.{0,45}\b(staff|employee|worker|team member)\b|\b(staff|employee|worker)\s+(?:list|directory|count)\b|कर्मचारी\s*(?:सूची|दिखाओ)|स्टाफ\s*(?:सूची|दिखाओ)/iu },
   { type: "branch", pattern: /\b(add|create|open|register)\b.{0,45}\b(branch|outlet|location)\b|\b(branch|outlet)\b.{0,45}\b(add|create|open|register)\b|नई\s*(?:ब्रांच|शाखा)/iu },
   { type: "automation", pattern: /\b(automate|schedule|set up|create)\b.{0,45}\b(reminder|recurring|workflow|automation)\b|\b(reminder|workflow|automation)\b.{0,45}\b(automate|schedule|set up|create)\b|ऑटोमेट|रिमाइंडर\s*लग/iu },
 ];
