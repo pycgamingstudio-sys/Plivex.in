@@ -24,3 +24,23 @@ test("Main Workspace CRM loads configured stages and restricts stage creation to
   assert.match(panel, /maxLength=\{48\}/);
   assert.match(panel, /const grouped=useMemo\(\(\)=>Object\.fromEntries\(stages\.map/);
 });
+
+test("CRM stage lifecycle RPC enforces manager roles, workspace scope, safe archive and terminal uniqueness", () => {
+  assert.match(migration, /create or replace function public\.main_workspace_manage_crm_stage/);
+  assert.match(migration, /v_role not in \('admin','manager'\)/);
+  assert.match(migration, /where workspace_id=p_workspace_id and id=p_stage_id for update/);
+  assert.match(migration, /stage_has_leads/);
+  assert.match(migration, /last_active_stage/);
+  assert.match(migration, /terminal_stage_exists/);
+  assert.match(migration, /update public\.leads set stage=btrim\(p_name\)/);
+  assert.match(migration, /crm\.stage_updated/);
+  assert.match(migration, /revoke all on function public\.main_workspace_manage_crm_stage[\s\S]*from public,anon/);
+});
+
+test("CRM pipeline UI supports rename, archive, reorder and Won/Lost terminal configuration", () => {
+  assert.match(panel, /const moveStage=/);
+  assert.match(panel, /const setTerminalStage=/);
+  assert.match(panel, /Move .* earlier/);
+  assert.match(panel, /aria-pressed=/);
+  assert.match(panel, /Archive/);
+});
