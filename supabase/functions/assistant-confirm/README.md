@@ -6,4 +6,4 @@ The sibling `source/index.ts` is a parity snapshot used by regression tests. Kee
 
 The deployed entrypoint imports authenticated workspace validators, idempotent executors, approval decisions and post-action verification from `supabase/functions/_shared/*.mjs`. Deploy those shared modules together with the function.
 
-Regression tests verify root-entrypoint import resolution, tenant-scoped supplier/staff/CRM actions, and Main Workspace transfer, branch, member-permission and approval confirmations.
+Regression tests verify root-entrypoint import resolution, tenant-scoped supplier/staff/CRM actions, and Main Workspace stock-adjustment, transfer, branch, member-permission and approval confirmations.
