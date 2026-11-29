@@ -21,7 +21,7 @@ insert into public.workspace_settings(workspace_id,country_code,locale_code,curr
 values ('workspace-recurring-regression','IN','en-IN','INR','55555555-5555-4555-8555-555555555555')
 on conflict(workspace_id) do nothing;
 
-do $
+do $chart_seed$
 begin
  if not exists(select 1 from public.accounting_accounts where workspace_id='workspace-recurring-regression' and code='1100' and account_type='asset' and is_active)
    or not exists(select 1 from public.accounting_accounts where workspace_id='workspace-recurring-regression' and code='4000' and account_type='revenue' and is_active)
@@ -29,7 +29,7 @@ begin
   raise exception 'Main Workspace provisioning did not seed the required invoice chart accounts';
  end if;
 end;
-$;
+$chart_seed$;
 
 select set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555555',true);
 select set_config('request.jwt.claim.role','authenticated',true);
