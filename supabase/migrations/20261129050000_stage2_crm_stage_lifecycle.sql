@@ -81,6 +81,8 @@ begin
       )
       update public.workspace_crm_stages st set position=o.next_position,updated_at=now()
         from ordered o where st.workspace_id=p_workspace_id and st.id=o.id;
+      select * into v_stage from public.workspace_crm_stages
+        where workspace_id=p_workspace_id and id=p_stage_id;
     end if;
   end if;
 
