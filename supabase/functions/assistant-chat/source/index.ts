@@ -1075,6 +1075,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       groqKey,
       openRouterKey,
       enableGroq,
+      preferredGeminiModel: requestPolicy.requestClass === "simple" ? "gemini-3.5-flash-lite" : "gemini-3.8-flash",
+      simplifySchema: requestPolicy.requestClass === "simple",
       onTextChunk: onTextChunk ? (chunk) => {
         if (typeof metricContext.ttftMs !== "number") metricContext.ttftMs = Math.max(0, Date.now() - Number(metricContext.startedAt || Date.now()));
         onTextChunk(chunk);
