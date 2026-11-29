@@ -29,3 +29,26 @@ Filter Supabase Edge Function logs for `event = nova_request_metric`, export the
 
 ## Deployment status and limitation
 The connected Supabase project reported deployed function metadata for `assistant-chat` version 96 and `assistant-confirm` version 30 on 29 November 2026. Version metadata alone does not prove that the live function contains the current repository code or that authenticated SSE acceptance passed. Production content verification and a measured p50/p95 sample window remain open. A successful CI run is not a substitute for authenticated production acceptance.
+
+## Durable metric samples
+
+New requests are also written to `public.nova_request_metrics` by the Edge Function using its server-only service-role key and a background task. The table stores only request ID, request class, provider/model labels, HTTP status, duration, TTFT and timestamp. RLS is enabled and all access is revoked from `anon` and `authenticated`; only `service_role` can write/read it. It intentionally has no workspace ID, customer identity, prompt or response columns.
+
+A simple seven-day sample query for the Supabase SQL editor:
+
+```sql
+select
+  request_class,
+  count(*) as sample_count,
+  percentile_cont(0.50) within group (order by duration_ms) as p50_duration_ms,
+  percentile_cont(0.95) within group (order by duration_ms) as p95_duration_ms,
+  percentile_cont(0.50) within group (order by ttft_ms) filter (where ttft_ms is not null) as p50_ttft_ms,
+  percentile_cont(0.95) within group (order by ttft_ms) filter (where ttft_ms is not null) as p95_ttft_ms,
+  count(*) filter (where status >= 500) as http_5xx_count
+from public.nova_request_metrics
+where created_at >= now() - interval '7 days'
+group by request_class
+order by request_class;
+```
+
+This provides durable samples for measured latency reporting after the migration and matching Edge Function code are deployed. It does not itself create a dashboard, scheduled alert delivery or retention policy; those remain separate operational work.
