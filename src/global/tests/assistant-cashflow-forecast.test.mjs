@@ -44,5 +44,5 @@ test("Nova distinguishes operational forecasts and imported bank movements from 
   assert.ok(chat.includes("MAIN WORKSPACE SALES ANALYTICS"));
   assert.ok(chat.includes("invoice-issue totals, not collected cash or recognized accounting revenue"));
   assert.ok(chat.includes("imported bank statement movements"));
-  assert.ok(chat.includes("not a live bank feed or guaranteed current bank balance"));
+  assert.ok(migration.includes("not a live bank feed or a guarantee of the current bank balance"));
 });
