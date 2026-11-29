@@ -553,16 +553,15 @@ Deno.serve(async (req: Request) => {
         return json({ error: "The stock adjustment confirmation key is invalid. Prepare the adjustment again." }, 400, origin);
       }
       const payload = actions[0].payload;
-      const movementArgs = {
-        p_user_id: user.id,
-        p_workspace_id: profile.workspace_id,
-        p_product_id: payload.product_id,
-        p_movement_type: "adjustment",
-        p_quantity_delta: payload.quantity_delta,
-        p_notes: payload.notes,
-        p_idempotency_key: idempotencyKey,
+      const movementBody = {
+        workspace_id: profile.workspace_id,
+        product_id: payload.product_id,
+        movement_type: "adjustment",
+        quantity_delta: payload.quantity_delta,
+        notes: payload.notes,
+        idempotency_key: idempotencyKey,
       };
-      const { data: movement, error: movementError } = await supabase.rpc("global_record_stock_movement", movementArgs);
+      const { data: movement, error: movementError } = await supabase.functions.invoke("global-stock-movements", { body: movementBody });
       if (movementError || !movement?.ok || !movement?.movement_id) {
         const reason = String(movement?.reason || "");
         const message = reason === "access_denied" ? "You do not have access to this Main Workspace."
@@ -574,7 +573,7 @@ Deno.serve(async (req: Request) => {
         const status = reason === "access_denied" || reason === "forbidden" ? 403 : reason === "product_not_found" ? 404 : reason === "insufficient_stock" || reason === "idempotency_conflict" ? 409 : 400;
         return json({ error: message }, status, origin);
       }
-      const { data: replay, error: replayError } = await supabase.rpc("global_record_stock_movement", movementArgs);
+      const { data: replay, error: replayError } = await supabase.functions.invoke("global-stock-movements", { body: movementBody });
       const verified = !replayError && replay?.ok === true && replay?.duplicate === true && replay?.movement_id === movement.movement_id;
       return json({
         ok: true,
