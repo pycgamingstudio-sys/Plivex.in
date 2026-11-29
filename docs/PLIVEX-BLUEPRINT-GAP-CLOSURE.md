@@ -82,11 +82,11 @@ A workstream is not complete until its database and server-side behavior, Main W
 
 ## Fresh Supabase verification — 29 November 2026
 
-- Security advisor re-run: 15 `rls_enabled_no_policy` findings (INFO), 71 `authenticated_security_definer_function_executable` findings (WARN), and 1 `auth_leaked_password_protection` finding (WARN).
-- The 15 RLS-without-policy tables were checked against live table ACLs. The reviewed ACLs grant table privileges to `postgres` and/or `service_role`; no `authenticated` or `anon` table grants were present in this check. This reduces direct PostgREST exposure for these tables, but does not replace review of service-role call paths, views, functions or future grants.
-- The 71 SECURITY DEFINER findings include Nova/assistant functions and non-AI workspace functions. A finding means authenticated execution is granted; it is not by itself proof of an exploit. The non-AI functions still require argument-tampering, cross-workspace denial, role and least-privilege tests. Do not mass-revoke execution because application RPC flows may depend on these functions.
+- Security advisor re-run at `2026-11-29T07:29:28Z`: 16 `rls_enabled_no_policy` findings (INFO), 72 `authenticated_security_definer_function_executable` findings (WARN), and 1 `auth_leaked_password_protection` finding (WARN).
+- All 16 RLS-without-policy tables were checked against live table ACLs. None grants table privileges to `authenticated` or `anon`; the listed grants are restricted to `service_role` (and platform ownership). This reduces direct PostgREST exposure for these tables, but does not replace review of service-role call paths, views, functions or future grants.
+- The 72 SECURITY DEFINER findings include Nova/assistant functions and non-AI workspace functions. A finding means authenticated execution is granted; it is not by itself proof of an exploit. The non-AI functions still require argument-tampering, cross-workspace denial, role and least-privilege tests. Do not mass-revoke execution because application RPC flows may depend on these functions.
 - Leaked-password protection remains a project Auth configuration warning. It cannot be certified or fixed by a repository-only change; enable it in Supabase Auth settings and verify with an authentication test.
-- A prior combined CI run on commit `b93f1487891808aafcac77fc7bc01faa1a3a78ba` passed build/lint/typecheck and disposable PostgreSQL migration replay, rollback, RLS/event/service-role boundaries, and international invoice/payment/quotation/accounting flow tests. This is an older commit, not verification of the current PR head.
+- A prior combined CI run on commit `b93f1487891808aafcac77fc7bc01faa1a3a78ba` passed build/lint/typecheck and disposable PostgreSQL migration replay, rollback, RLS/event/service-role boundaries, and international invoice/payment/quotation/accounting flow tests. This is an older commit, not verification of the current PR head. Current-head CI is being rerun after the branch reconciliation and COGS/API regression fixes.
 - No production migration, provider activation, deployment or PR merge was performed as part of this audit.
 
 
