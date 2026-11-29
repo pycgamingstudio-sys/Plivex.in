@@ -6,7 +6,7 @@ const MONEY_SCALE = 1_000_000n;
 
 function scaledDecimal(value, scaleDigits, code) {
   const raw = typeof value === "number" ? String(value) : String(value ?? "");
-  if (!/^\\d+(?:\\.\\d+)?$/.test(raw)) throw new Error(code);
+  if (!/^\d+(?:\.\d+)?$/.test(raw)) throw new Error(code);
   const [whole, fraction = ""] = raw.split(".");
   if (fraction.length > scaleDigits) throw new Error(code);
   return BigInt(whole) * (10n ** BigInt(scaleDigits))
