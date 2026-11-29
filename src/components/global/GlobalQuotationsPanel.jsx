@@ -46,7 +46,7 @@ export default function GlobalQuotationsPanel({ account }) {
   });
 
   const request = useCallback(async (payload) => {
-    if (!account?.workspace_id) throw new Error("Your Global workspace is not ready.");
+    if (!account?.workspace_id) throw new Error("Your Main Workspace is not ready.");
     const { data, error: invokeError } = await supabase.functions.invoke("global-quotations", {
       body: { ...payload, workspace_id: account.workspace_id },
     });
@@ -221,7 +221,7 @@ export default function GlobalQuotationsPanel({ account }) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-bold text-slate-900">Quotation register</h2><p className="text-xs text-slate-500">Your latest quotations, scoped to this Global workspace.</p></div>
+          <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-bold text-slate-900">Quotation register</h2><p className="text-xs text-slate-500">Your latest quotations, scoped to this Main Workspace.</p></div>
           {records.length === 0 ? <div className="p-10 text-center"><FileText className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">No quotations yet</p><p className="mt-1 text-xs text-slate-500">Create your first estimate to get started.</p></div> : (
             <div className="divide-y divide-slate-100">
               {records.map((entry) => {
