@@ -98,6 +98,15 @@ begin
 
   v_result:=public.main_workspace_create_delivery_challan(
     v_workspace,v_order_id,
+    jsonb_build_array(jsonb_build_object('sales_order_item_id',v_order_item_id,'quantity',1.00001)),
+    '66666666-6666-4666-8666-000000000006','Excess fractional precision'
+  );
+  if v_result->>'reason' is distinct from 'invalid_challan_item' then
+    raise exception 'Expected challan quantity precision beyond four decimals to be rejected, got %',v_result;
+  end if;
+
+  v_result:=public.main_workspace_create_delivery_challan(
+    v_workspace,v_order_id,
     jsonb_build_array(jsonb_build_object('sales_order_item_id',v_order_item_id,'quantity',5)),
     v_second_challan_key,'Would exceed remaining quantity'
   );
