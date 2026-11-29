@@ -737,16 +737,16 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // Keep model spend bounded per authenticated workspace member. The RPC is
     // server-role-only; its key is a SHA-256 digest of workspace + user IDs.
     const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-    if (!serviceRoleKey) return json({ error: "Nova usage protection is temporarily unavailable. Please retry shortly." }, 503);
+    if (!serviceRoleKey) return json({ error: "Nova usage protection is temporarily unavailable. Please retry shortly.", reply: "Nova is temporarily unavailable because usage protection is not ready. Please retry shortly." }, 503);
     const quotaAdmin = createClient(supabaseUrl, serviceRoleKey, {
       auth: { persistSession: false, autoRefreshToken: false },
     });
     const quota = await consumeNovaRequestQuota(quotaAdmin, { workspaceId, userId: user.id });
     if (!quota.ok) {
       if (quota.reason === "rate_limited") {
-        return json({ error: "Nova request limit reached. Please wait before trying again.", retry_after_seconds: quota.retryAfterSeconds }, 429);
+        return json({ error: "Nova request limit reached. Please wait before trying again.", reply: "Nova request limit reached. Please wait " + quota.retryAfterSeconds + " seconds before trying again.", retry_after_seconds: quota.retryAfterSeconds }, 429);
       }
-      return json({ error: "Nova usage protection could not be checked. Please retry shortly." }, 503);
+      return json({ error: "Nova usage protection could not be checked. Please retry shortly.", reply: "Nova is temporarily unavailable because usage protection could not be checked. Please retry shortly." }, 503);
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
