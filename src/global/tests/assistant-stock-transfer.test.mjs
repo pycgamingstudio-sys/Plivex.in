@@ -31,7 +31,7 @@ test("stock transfer requires live workspace stock and warehouse context", () =>
 });
 
 test("Nova confirms transfer through the Main Workspace service and verifies ledger records", () => {
-  assert.match(registry, /transfer_global_stock: \\{ module: "stock_transfers", approval: "user_confirmation"/);
+  assert.ok(registry.includes('transfer_global_stock: { module: "stock_transfers", approval: "user_confirmation"'));
   assert.match(chat, /validateGlobalStockTransferAction/);
   assert.match(confirm, /action: "transfer"/);
   assert.match(confirm, /global-part4/);
