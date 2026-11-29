@@ -20,7 +20,7 @@ test("all supported Nova write actions map to a workspace refresh key", () => {
     "create_global_branch", "set_global_member_permission", "invite_staff", "request_global_approval",
     "decide_global_approval", "create_lead", "schedule_lead_follow_up", "create_quotation",
   ];
-  assert.equal(getAffectedWorkspaceKeys(actions.map((type) => ({ type })).concat([{ type: "unknown_future_action" }])).length, 9);
+  assert.equal(getAffectedWorkspaceKeys(actions.map((type) => ({ type })).concat([{ type: "unknown_future_action" }])).length, 10);
 });
 
 test("refresh keys are deduplicated and unknown actions are ignored", () => {
