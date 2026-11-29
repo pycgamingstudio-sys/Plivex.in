@@ -9,7 +9,7 @@ create table if not exists public.workspace_crm_stages (
   is_won boolean not null default false,
   is_lost boolean not null default false,
   is_active boolean not null default true,
-  created_by uuid not null default auth.uid(),
+  created_by uuid default auth.uid(),
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint workspace_crm_stages_terminal_check check (not (is_won and is_lost))
