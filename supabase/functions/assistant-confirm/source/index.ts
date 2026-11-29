@@ -14,9 +14,9 @@ import { validateGoodsReceiptAction } from "../../_shared/assistant-goods-receip
 import { validatePurchaseOrderAction } from "../../_shared/assistant-purchase-order-validation.mjs";
 import { validateWarehouseAction } from "../../_shared/assistant-warehouse-validation.mjs";
 import { isGlobalOnlyAssistantAction } from "../../_shared/assistant-workspace-action-guard.mjs";
-import { validateLeadFollowUpAction } from "../_shared/assistant-follow-up-validation.mjs";
-import { validateStaffInviteAction } from "../_shared/assistant-staff-validation.mjs";
-import { validateSupplierInviteAction } from "../_shared/assistant-supplier-validation.mjs";
+import { validateLeadFollowUpAction } from "../../_shared/assistant-lead-follow-up-validation.mjs";
+import { validateStaffInviteAction } from "../../_shared/assistant-staff-invite-validation.mjs";
+import { validateSupplierInviteAction } from "../../_shared/assistant-supplier-invite-validation.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://plivex.in",
