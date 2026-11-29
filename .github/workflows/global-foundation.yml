@@ -139,10 +139,12 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-business-data.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-ledger.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-issuance.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-approval-gates.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-quotations.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-accounting.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-accounting-part3b.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-multicurrency-expense.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-tax-audit.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-enterprise-controls.integration.sql
 
       - name: Always stop disposable databases
