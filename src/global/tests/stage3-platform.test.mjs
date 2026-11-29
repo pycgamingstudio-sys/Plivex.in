@@ -133,3 +133,31 @@ test("expired document retention is archived by a private scheduled worker witho
   assert.ok(vaultEdge.includes("archived_at,created_at,created_by"));
   assert.ok(vaultUi.includes("document.archived_at"));
 });
+
+
+test("automation builder exposes supported lead and signed-webhook conditions", () => {
+  const ui = read("../../components/workspace/WorkspaceStage3Center.jsx");
+  const edge = read("../../../supabase/functions/workspace-stage3/index.ts");
+  assert.ok(ui.includes("stageCondition"));
+  assert.ok(ui.includes("providerCondition"));
+  assert.ok(ui.includes("webhookEventCondition"));
+  assert.ok(ui.includes("Only when lead enters stage"));
+  assert.ok(ui.includes("Provider event type (optional)"));
+  assert.ok(edge.includes('conditions.stage_equals'));
+  assert.ok(edge.includes('conditions.provider_key_equals'));
+  assert.ok(edge.includes('conditions.webhook_event_type_equals'));
+  assert.ok(edge.includes('throw new Error("INVALID_AUTOMATION_CONDITIONS")'));
+});
+
+test("automation dry-run rejects unsupported or malformed conditions before previewing side effects", () => {
+  const edge = read("../../../supabase/functions/workspace-stage3/index.ts");
+  const previewStart = edge.indexOf('if (body.action === "automation.preview")');
+  const createStart = edge.indexOf('if (body.action === "automation.create")');
+  assert.ok(previewStart >= 0 && createStart > previewStart);
+  const preview = edge.slice(previewStart, createStart);
+  assert.ok(preview.includes('!["status_equals","stage_equals","provider_key_equals","webhook_event_type_equals"].includes(key)'));
+  assert.ok(preview.includes('!["new","qualified","proposal","negotiation","won","lost"].includes(String(conditions.stage_equals))'));
+  assert.ok(preview.includes('!["shopify","custom"].includes(String(conditions.provider_key_equals))'));
+  assert.ok(preview.includes('conditions.webhook_event_type_equals.length > 120'));
+  assert.ok(preview.includes("INVALID_AUTOMATION_CONDITIONS"));
+});
