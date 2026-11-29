@@ -292,6 +292,11 @@ test("open provider circuit is bypassed while a healthy fallback answers", async
   const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(second.ok, true);
   assert.equal(second.provider, "openrouter");
+  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 2);
+  calls.length = 0;
+  const third = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  assert.equal(third.ok, true);
+  assert.equal(third.provider, "openrouter");
   assert.equal(calls.some((url) => url.includes("generativelanguage.googleapis.com")), false);
 });
 
@@ -364,4 +369,39 @@ test("simple conversational requests prefer Flash Lite and remove the complex ac
   assert.match(calls[0].url, /gemini-3\.5-flash-lite/);
   assert.equal(calls[0].body.generationConfig.responseSchema, undefined);
   assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
+});
+
+
+test("a healthy fallback model does not reset a failing primary model circuit", () => {
+  recordProviderFailure("gemini", 503, 1000, null, "gemini-3.8-flash");
+  recordProviderFailure("gemini", 503, 1001, null, "gemini-3.8-flash");
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.8-flash", 1002), false);
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.5-flash-lite", 1002), true);
+  recordProviderSuccess("gemini", "gemini-3.5-flash-lite");
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.8-flash", 1003), false);
+});
+
+test("provider-wide quota circuit blocks sibling OpenRouter models", () => {
+  recordProviderFailure("openrouter", 429, 1000, null, "google/gemma-4-31b-it:free");
+  recordProviderFailure("openrouter", 429, 1001, null, "google/gemma-4-31b-it:free");
+  assert.equal(acquireProviderPermit("openrouter", "google/gemma-4-26b-a4b-it:free", 1002), false);
+});
+
+
+test("blocked model does not strand a provider-wide half-open probe", () => {
+  recordProviderFailure("groq", 429, 1000);
+  recordProviderFailure("groq", 429, 1001);
+  recordProviderFailure("groq", 503, 1000, 3600, "openai/gpt-oss-120b");
+  recordProviderFailure("groq", 503, 1001, 3600, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 901002), false);
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-20b", 901003), true);
+});
+
+
+test("provider-wide quota failure clears a model half-open probe reservation", () => {
+  recordProviderFailure("groq", 503, 1000, null, "openai/gpt-oss-120b");
+  recordProviderFailure("groq", 503, 1001, null, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 31002), true);
+  recordProviderFailure("groq", 429, 31003, null, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 931004), true);
 });
