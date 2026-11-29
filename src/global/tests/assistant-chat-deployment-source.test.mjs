@@ -59,7 +59,7 @@ test("deployed assistant-chat retains merged Nova action modules", () => {
     "assistant-goods-receipt-validation.mjs",
     "assistant-purchase-order-validation.mjs",
     "assistant-warehouse-validation.mjs",
-  ]) assert.ok(source.includes(moduleName), \`Missing assistant module import: \${moduleName}\`);
+  ]) assert.ok(source.includes(moduleName), "Missing assistant module import: " + moduleName);
 });
 
 test("assistant-chat supports real SSE deltas and final action envelope", () => {
