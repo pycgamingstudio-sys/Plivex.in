@@ -13,6 +13,7 @@ export default function WorkspaceRecurringInvoices(){
  const [invoices,setInvoices]=useState([]);const [schedules,setSchedules]=useState([]);
  const [form,setForm]=useState({invoiceId:"",frequency:"monthly",interval:"1",nextRun:today(),endOn:""});
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const [creationKey,setCreationKey]=useState(()=>crypto.randomUUID());
  const load=useCallback(async()=>{
   if(!workspaceId)return;
   const [i,s]=await Promise.all([
@@ -24,9 +25,9 @@ export default function WorkspaceRecurringInvoices(){
   setSchedules(s.data?.schedules||[]);
  },[workspaceId]);
  useEffect(()=>{load().catch(e=>setError(e.message||"Could not load recurring invoices."));},[load]);
- const run=async(fn,message)=>{setBusy(true);setError("");setNotice("");try{await fn();setNotice(message);await load();}catch(e){setError(e.message||"Operation failed.");}finally{setBusy(false);}};
+ const run=async(fn,message)=>{setBusy(true);setError("");setNotice("");try{await fn();setNotice(message);await load();return true;}catch(e){setError(e.message||"Operation failed.");return false;}finally{setBusy(false);}};
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Request rejected.");return data;};
- const create=e=>{e.preventDefault();return run(()=>rpc("main_workspace_create_recurring_invoice_schedule",{p_workspace_id:workspaceId,p_source_invoice_id:form.invoiceId,p_frequency:form.frequency,p_interval_count:Number(form.interval),p_next_run_on:form.nextRun,p_end_on:form.endOn||null}),"Recurring invoice schedule created. Future invoices will be created as drafts for review.");};
+ const create=async e=>{e.preventDefault();const ok=await run(()=>rpc("main_workspace_create_recurring_invoice_schedule",{p_workspace_id:workspaceId,p_source_invoice_id:form.invoiceId,p_frequency:form.frequency,p_interval_count:Number(form.interval),p_next_run_on:form.nextRun,p_end_on:form.endOn||null,p_idempotency_key:creationKey}),"Recurring invoice schedule created. Future invoices will be created as drafts for review.");if(ok)setCreationKey(crypto.randomUUID());};
  const setStatus=(id,status)=>run(()=>rpc("main_workspace_recurring_schedule_set_status",{p_workspace_id:workspaceId,p_schedule_id:id,p_status:status}),"Schedule updated.");
  if(!["admin","manager"].includes(user?.role))return null;
  return <section className="rounded-2xl border bg-white p-4 sm:p-5">
