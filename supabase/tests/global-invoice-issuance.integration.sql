@@ -376,6 +376,12 @@ BEGIN
     SELECT 1 FROM public.bank_statement_transactions
     WHERE id=v_transaction_id AND status='matched'
   ) THEN RAISE EXCEPTION 'Refund match confirmation failed: %',v_confirm; END IF;
+  v_confirm:=public.main_workspace_confirm_bank_match(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_transaction_id
+  );
+  IF v_confirm->>'ok'<>'true' OR v_confirm->>'duplicate'<>'true' THEN
+    RAISE EXCEPTION 'Refund match retry was not idempotent: %',v_confirm;
+  END IF;
 
   SELECT id,matched_purchase_bill_id INTO v_transaction_id,v_matched_refund_id
   FROM public.bank_statement_transactions
@@ -390,6 +396,12 @@ BEGIN
     SELECT 1 FROM public.bank_statement_transactions
     WHERE id=v_transaction_id AND status='matched'
   ) THEN RAISE EXCEPTION 'Supplier bill match confirmation failed: %',v_confirm; END IF;
+  v_confirm:=public.main_workspace_confirm_bank_match(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_transaction_id
+  );
+  IF v_confirm->>'ok'<>'true' OR v_confirm->>'duplicate'<>'true' THEN
+    RAISE EXCEPTION 'Supplier bill match retry was not idempotent: %',v_confirm;
+  END IF;
 END
 $bank_refund_match$;
 RESET ROLE;
