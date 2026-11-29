@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 164,
+  "local_migration_files": 165,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -497,7 +497,8 @@
     "20261129220000_stage2_purchase_receipt_cost_layers.sql",
     "20261129230000_stage2_inventory_cogs_valuation.sql",
     "20261129233000_stage2_quotation_legacy_rpc_privileges.sql",
-    "20261129235000_stage2_party_balance_aging.sql"
+    "20261129235000_stage2_party_balance_aging.sql",
+    "20261129235500_stage2_bank_refund_supplier_matches.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
@@ -524,7 +525,8 @@
     "Recovered the exact production migration statements for 20261122065537 quotation_workspace_tax_snapshots and 20261122070000 carry_quotation_tax_to_invoice from supabase_migrations.schema_migrations; these are required for clean tax-aware quotation replay.",
     "A–Z replay refresh: include every non-duplicate tracked local migration plus the 37 exact recovered remote-only sources; the byte-identical 20261115072000 country-change duplicate remains excluded.",
     "20261129233000_stage2_quotation_legacy_rpc_privileges.sql revokes browser execution of the legacy quotation RPC that trusts a caller-supplied user id; the Edge Function service-role wrapper remains the supported entry point.",
-    "20261129235000_stage2_party_balance_aging.sql adds Main Workspace AR/AP ageing buckets with due-date bands, issued credit-note/refund treatment and payment-ledger difference reporting."
+    "20261129235000_stage2_party_balance_aging.sql adds Main Workspace AR/AP ageing buckets with due-date bands, issued credit-note/refund treatment and payment-ledger difference reporting.",
+    "20261129235500_stage2_bank_refund_supplier_matches.sql adds tenant-checked refund and supplier-bill bank match suggestions; confirming a match only links the row and does not post a payment."
   ],
   "recovered_historical_sources": [
     {
