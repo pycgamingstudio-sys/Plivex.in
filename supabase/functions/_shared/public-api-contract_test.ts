@@ -42,4 +42,6 @@ Deno.test("public API errors have stable machine codes and request correlation",
   assertEquals(result.body.error.code, "API_RATE_LIMITED");
   assertEquals(result.body.error.retryable, true);
   assertEquals(result.body.error.request_id, "123e4567-e89b-42d3-a456-426614174000");
+  assertEquals(publicApiError("INVALID_JSON", "123e4567-e89b-42d3-a456-426614174000").status, 400);
+  assertEquals(publicApiError("REQUEST_TOO_LARGE", "123e4567-e89b-42d3-a456-426614174000").status, 413);
 });
