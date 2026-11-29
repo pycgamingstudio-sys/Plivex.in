@@ -94,6 +94,7 @@ declare
   v_investing numeric:=0;
   v_financing numeric:=0;
   v_unclassified numeric:=0;
+  v_unclassified_count integer:=0;
   v_operating_rows jsonb:='[]'::jsonb;
   v_investing_rows jsonb:='[]'::jsonb;
   v_financing_rows jsonb:='[]'::jsonb;
@@ -140,7 +141,8 @@ begin
 
   with activity_lines as (
     select a.cash_flow_activity,a.code,a.name,
-      sum(l.credit-l.debit) as amount
+      sum(l.credit-l.debit) as amount,
+      sum(abs(l.debit)+abs(l.credit)) as gross_movement
     from public.journal_entry_lines l
     join public.journal_entries j on j.workspace_id=l.workspace_id and j.id=l.entry_id
     join public.accounting_accounts a on a.workspace_id=l.workspace_id and a.id=l.account_id
@@ -162,7 +164,8 @@ begin
     coalesce(sum(amount) filter(where cash_flow_activity='operating'),0),
     coalesce(sum(amount) filter(where cash_flow_activity='investing'),0),
     coalesce(sum(amount) filter(where cash_flow_activity='financing'),0),
-    coalesce(sum(amount) filter(where cash_flow_activity='unclassified'),0)
+    coalesce(sum(amount) filter(where cash_flow_activity='unclassified'),0),
+    count(*) filter(where cash_flow_activity='unclassified' and gross_movement>0)
   into v_operating_rows,v_investing_rows,v_financing_rows,v_unclassified_rows,
     v_operating,v_investing,v_financing,v_unclassified
   from activity_lines;
@@ -175,7 +178,8 @@ begin
     'financing',jsonb_build_object('accounts',v_financing_rows,'net_cash_flow',v_financing),
     'unclassified',jsonb_build_object('accounts',v_unclassified_rows,'net_cash_flow',v_unclassified),
     'classified_net_change',v_operating+v_investing+v_financing,
-    'classification_complete',abs(v_unclassified)<0.0001,
+    'classification_complete',v_unclassified_count=0,
+    'unclassified_account_count',v_unclassified_count,
     'reconciled',abs(v_net_cash-(v_operating+v_investing+v_financing+v_unclassified))<0.0001,
     'cash_accounts',v_cash_accounts
   );
