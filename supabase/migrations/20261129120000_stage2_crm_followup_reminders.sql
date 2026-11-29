@@ -113,6 +113,31 @@ select cron.schedule(
  $job$
 );
 
+
+create or replace function public.main_workspace_set_lead_activity_reminder_opt_out(
+ p_workspace_id text,p_activity_id uuid,p_opt_out boolean
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_user uuid:=auth.uid();v_role app_role;v_activity public.lead_activities%rowtype;v_owner uuid;
+begin
+ if v_user is null or p_opt_out is null then return jsonb_build_object('ok',false,'reason','invalid_request'); end if;
+ select role into v_role from public.profiles where id=v_user and workspace_id=p_workspace_id;
+ if v_role is null or v_role not in ('admin','manager','employee') then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ select a.* into v_activity from public.lead_activities a
+  where a.workspace_id=p_workspace_id and a.id=p_activity_id for update;
+ if not found then return jsonb_build_object('ok',false,'reason','activity_not_found'); end if;
+ select owner_id into v_owner from public.leads where workspace_id=p_workspace_id and id=v_activity.lead_id;
+ if v_role='employee' and v_activity.created_by<>v_user and v_owner is distinct from v_user then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ update public.lead_activities set reminder_opt_out=p_opt_out where workspace_id=p_workspace_id and id=p_activity_id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+  values(p_workspace_id,v_user,'crm.follow_up_reminder_preference_updated','lead_activity',p_activity_id::text,
+   jsonb_build_object('reminder_opt_out',p_opt_out));
+ return jsonb_build_object('ok',true,'reminder_opt_out',p_opt_out);
+end;$function$;
+revoke all on function public.main_workspace_set_lead_activity_reminder_opt_out(text,uuid,boolean) from public,anon;
+grant execute on function public.main_workspace_set_lead_activity_reminder_opt_out(text,uuid,boolean) to authenticated;
+
 revoke all on function public.main_workspace_bump_crm_followup_reminder_version() from public,anon,authenticated;
 revoke all on function public.main_workspace_sync_crm_followup_reminder() from public,anon,authenticated;
 commit;
