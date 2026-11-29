@@ -87,7 +87,7 @@ function validateMutation(operation: string, values: Record<string, unknown>): s
       ||!validMinor(values.total_minor)||values.total_minor!==values.taxable_minor+values.tax_minor) return "Credit/debit note details are invalid.";
   } else if (operation === "update_credit_debit_note_status") {
     if(typeof values.note_id!=="string"||!UUID.test(values.note_id)||!["issued","void"].includes(String(values.status||""))) return "Credit/debit note status update is invalid.";
-  } else if (operation === "receive_purchase_order") {
+  } else if (operation === "create_purchase_return") {\n    if (typeof values.receipt_id !== "string" || !UUID.test(values.receipt_id)\n      || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)\n      || typeof values.supplier_name !== "string" || !values.supplier_name.trim() || values.supplier_name.length > 200\n      || typeof values.reason !== "string" || !values.reason.trim() || values.reason.length > 1000\n      || (values.return_date !== undefined && !validDate(values.return_date))\n      || !Array.isArray(values.items) || values.items.length < 1 || values.items.length > 200) return "Purchase return details are invalid.";\n    if (values.items.some(item => !object(item) || typeof item.receipt_item_id !== "string" || !UUID.test(item.receipt_item_id)\n      || typeof item.quantity !== "number" || !Number.isFinite(item.quantity) || item.quantity <= 0\n      || Math.round(item.quantity * 10000) !== item.quantity * 10000)) return "Purchase return lines are invalid.";\n  } else if (operation === "receive_purchase_order") {
     if (typeof values.purchase_order_id !== "string" || !UUID.test(values.purchase_order_id)
       || typeof values.warehouse_id !== "string" || !UUID.test(values.warehouse_id)
       || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)
@@ -172,7 +172,7 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "mutate") {
-      const allowed = new Set(["create_warehouse","create_lead","update_lead","add_lead_activity","create_purchase_order","receive_purchase_order","create_sales_order","update_sales_order_status","create_delivery_challan","update_delivery_challan_status","create_credit_debit_note","update_credit_debit_note_status","set_product_barcode","register_inventory_serial","update_inventory_serial_status"]);
+      const allowed = new Set(["create_warehouse","create_lead","update_lead","add_lead_activity","create_purchase_order","create_purchase_return","receive_purchase_order","create_sales_order","update_sales_order_status","create_delivery_challan","update_delivery_challan_status","create_credit_debit_note","update_credit_debit_note_status","set_product_barcode","register_inventory_serial","update_inventory_serial_status"]);
       if (typeof body.operation !== "string" || !allowed.has(body.operation) || !object(body.values)) {
         return globalJson({ error: "Unsupported Part 4 operation or invalid values." }, 400, origin);
       }
@@ -192,12 +192,12 @@ Deno.serve(async (req: Request) => {
         const reason = String(data?.reason || "request_failed");
         const status = reason === "access_denied" || reason === "forbidden" ? 403
           : reason === "purchase_order_not_found" || reason === "warehouse_not_found" || reason === "lead_not_found" || reason === "client_not_found" || reason === "invoice_not_found" || reason === "sales_order_not_found" || reason === "delivery_challan_not_found" || reason === "credit_debit_note_not_found" || reason === "product_not_found" || reason === "warehouse_not_found" || reason === "batch_not_found" || reason === "serial_not_found" ? 404
-          : reason === "idempotency_conflict" || reason === "receipt_quantity_exceeded" ? 409 : 400;
+          : reason === "idempotency_conflict" || reason === "receipt_quantity_exceeded" || reason === "return_quantity_exceeded" || reason === "insufficient_stock" || reason === "insufficient_batch_stock" ? 409 : 400;
         const messages: Record<string,string> = {
           access_denied: "You do not have access to this workspace.",
           forbidden: "Your workspace role cannot perform this operation.",
           invalid_currency: "Purchase order currency must match the workspace currency.",
-          purchase_order_not_found: "Purchase order not found.",
+          purchase_order_not_found: "Purchase order not found.",\n          receipt_not_found: "Purchase receipt not found.",\n          return_quantity_exceeded: "Returned quantity cannot exceed the received quantity less previous returns.",\n          insufficient_stock: "The selected warehouse no longer has enough stock for this return.",\n          insufficient_batch_stock: "The selected batch no longer has enough stock for this return.",\n          idempotency_conflict: "This request ID was already used for a different purchase return.",
           warehouse_not_found: "Choose an active warehouse.",
           lead_not_found: "Lead not found.",
           invalid_lead: "Lead details are invalid.",
