@@ -50,7 +50,7 @@ begin
   ) then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
-  if p_account_id is null or p_activity not in ('cash','operating','investing','financing','unclassified') then
+  if p_account_id is null or p_activity is null or p_activity not in ('cash','operating','investing','financing','unclassified') then
     return jsonb_build_object('ok',false,'reason','invalid_cash_flow_classification');
   end if;
   select * into v_account
