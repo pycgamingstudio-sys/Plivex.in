@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { createAssistantRequestMetric } from "../../_shared/assistant-observability.mjs";
+import { createAssistantSloAlert } from "../../_shared/assistant-observability.mjs";
 import { persistNovaRequestMetric } from "../../_shared/assistant-metric-persistence.mjs";
 import { validateInvoiceAction } from "../../_shared/assistant-invoice-validation.mjs";
 import { validateInvoiceReminderAction, validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
@@ -1595,7 +1596,7 @@ Deno.serve(async (req: Request) => {
               requestId, startedAt, finishedAt, status, ttftMs: metricContext.ttftMs,
               requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
             });
-            if (req.method === "POST") { console.info(JSON.stringify(metric)); persistNovaMetricInBackground(metric); }
+            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
             try { controller.close(); } catch { /* already closed */ }
           }
         })();
@@ -1609,7 +1610,7 @@ Deno.serve(async (req: Request) => {
     requestId, startedAt, finishedAt, status: response.status, ttftMs: metricContext.ttftMs,
     requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
   });
-  if (req.method === "POST") { console.info(JSON.stringify(metric)); persistNovaMetricInBackground(metric); }
+  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
   const headers = new Headers(response.headers);
   headers.set("X-Request-ID", requestId);
   headers.set("Server-Timing", "app;dur=" + metric.duration_ms);
