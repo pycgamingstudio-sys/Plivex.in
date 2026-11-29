@@ -396,3 +396,12 @@ test("blocked model does not strand a provider-wide half-open probe", () => {
   assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 901002), false);
   assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-20b", 901003), true);
 });
+
+
+test("provider-wide quota failure clears a model half-open probe reservation", () => {
+  recordProviderFailure("groq", 503, 1000, null, "openai/gpt-oss-120b");
+  recordProviderFailure("groq", 503, 1001, null, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 31002), true);
+  recordProviderFailure("groq", 429, 31003, null, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 931004), true);
+});
