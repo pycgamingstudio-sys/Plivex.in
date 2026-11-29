@@ -43,6 +43,19 @@ declare
  v_fs jsonb;
  v_entry uuid;
 begin
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from,'Null currency must fail',null,
+  jsonb_build_array(jsonb_build_object('account_id',v_cash,'debit',1,'credit',0),
+                    jsonb_build_object('account_id',v_equity,'debit',0,'credit',1)),
+  '88888888-8888-4888-8888-111111111115');
+ if v_result->>'reason' is distinct from 'invalid_journal_entry' then
+  raise exception 'Null journal currency must be rejected: %',v_result;
+ end if;
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from,'Null lines must fail','INR',
+  null,'88888888-8888-4888-8888-111111111116');
+ if v_result->>'reason' is distinct from 'invalid_journal_entry' then
+  raise exception 'Null journal lines must be rejected: %',v_result;
+ end if;
+
  -- Prior-period opening balance.
  v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from-1,'Opening cash','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_cash,'debit',1000,'credit',0),
