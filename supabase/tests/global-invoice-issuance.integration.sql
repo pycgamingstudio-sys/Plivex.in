@@ -225,9 +225,6 @@ $global_invoice_issuance$;
 RESET ROLE;
 
 -- Link the legacy invoice workspace to the active Main Workspace membership for the ageing RPC test.
-INSERT INTO public.profiles(id,email,full_name,role,workspace_id)
-VALUES ('66666666-6666-4666-8666-666666666666','global-data-a@example.test','Global Data A','admin','cccccccc-cccc-4ccc-8ccc-cccccccccccc')
-ON CONFLICT(id) DO UPDATE SET role='admin',workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
 INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','GB','en-GB','GBP','66666666-6666-4666-8666-666666666666')
 ON CONFLICT(workspace_id) DO UPDATE SET country_code='GB',locale_code='en-GB',currency_code='GBP';
