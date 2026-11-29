@@ -275,8 +275,8 @@ declare
  v_entry_date date;
  v_period_start date;
 begin
- if tg_op='UPDATE' then
-  if old.workspace_id is distinct from new.workspace_id or old.entry_id is distinct from new.entry_id then
+ if tg_op in ('UPDATE','DELETE') then
+  if tg_op='UPDATE' and (old.workspace_id is distinct from new.workspace_id or old.entry_id is distinct from new.entry_id) then
    raise exception using errcode='55000',message='Journal lines cannot be moved between entries';
   end if;
   v_workspace:=old.workspace_id;
