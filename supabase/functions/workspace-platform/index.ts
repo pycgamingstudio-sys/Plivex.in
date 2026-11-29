@@ -289,11 +289,11 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   if (action === "mcp.initialize") return { jsonrpc:"2.0", id:body.id ?? null, result:{ protocolVersion:"2025-03-26", capabilities:{tools:{}}, serverInfo:{name:"Plivex Main Workspace",version:"1.0.0"} } };
   if (action === "mcp.tools/list") return { jsonrpc:"2.0", id:body.id ?? null, result:{ tools:[
     {name:"workspace_summary",description:"Read aggregate workspace settings and counts",inputSchema:{type:"object",properties:{},additionalProperties:false}},
-    ...(key.scopes.includes("invoices.read") ? [{name:"list_invoices",description:"List recent workspace invoices",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("clients.read") ? [{name:"list_clients",description:"List workspace clients",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("expenses.read") ? [{name:"list_expenses",description:"List recent workspace expenses",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("leads.read") ? [{name:"list_leads",description:"List workspace CRM leads",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("inventory.read") ? [{name:"list_low_stock",description:"List workspace low-stock inventory items",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("invoices.read") ? [{name:"list_invoices",description:"List recent workspace invoices",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("clients.read") ? [{name:"list_clients",description:"List workspace clients",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("expenses.read") ? [{name:"list_expenses",description:"List recent workspace expenses",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("leads.read") ? [{name:"list_leads",description:"List workspace CRM leads",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("inventory.read") ? [{name:"list_low_stock",description:"List workspace low-stock inventory items",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
     ...(canReadBusinessInsights ? [{name:"business_insights",description:"Generate aggregate AI business insights without customer PII",inputSchema:{type:"object",properties:{},additionalProperties:false}}] : [])
   ] } };
   if (action === "mcp.tools/call") {
@@ -301,8 +301,8 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     const args = isObject(body.arguments) ? body.arguments : (isObject(body.params?.arguments) ? body.params.arguments : {});
     if (!key.scopes.includes("mcp.read") || !key.scopes.includes("workspace.read")) throw new Error("API_SCOPE_DENIED");
     if (name === "workspace_summary") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"workspace.summary",_workspaceId:key.workspace_id}))}]}};
-    if (name === "list_invoices") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"invoices.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
-    if (name === "list_clients") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"clients.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
+    if (name === "list_invoices") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"invoices.list",_workspaceId:key.workspace_id,limit:args.limit,cursor:args.cursor}))}]}};
+    if (name === "list_clients") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"clients.list",_workspaceId:key.workspace_id,limit:args.limit,cursor:args.cursor}))}]}};
     const mcpLists: Record<string,{action:string;table:string;scope:string;fields:string}> = {
       list_expenses: {action:"expenses.list",table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status,created_at"},
       list_leads: {action:"leads.list",table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code,created_at"},
@@ -311,11 +311,18 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     const listTool = mcpLists[name];
     if (listTool) {
       if (!key.scopes.includes(listTool.scope)) throw new Error("API_SCOPE_DENIED");
-      const limit = Math.min(100, Math.max(1, Number(args.limit) || 50));
-      const {data,error} = await admin.from(listTool.table).select(listTool.fields).eq("workspace_id",key.workspace_id).limit(limit);
-      if (error) throw new Error("API_READ_FAILED");
-      const records = name === "list_low_stock" ? (data||[]).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock)) : (data||[]);
-      return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify({ok:true,records})}]}};
+      const limit = parsePublicApiLimit(args.limit);
+      if (limit === null) throw new Error("API_LIMIT_INVALID");
+      const cursor = decodePublicApiCursor(args.cursor);
+      if (args.cursor !== undefined && args.cursor !== null && args.cursor !== "" && !cursor) throw new Error("API_CURSOR_INVALID");
+      const page = await readPublicApiPage(admin, listTool.table, listTool.fields, key.workspace_id, limit, cursor);
+      if (page.error) throw new Error("API_READ_FAILED");
+      const records = name === "list_low_stock"
+        ? (page.data||[]).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock))
+        : (page.data||[]);
+      return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify({
+        ok:true,records,pagination:{limit,has_more:page.hasMore,next_cursor:page.nextCursor}
+      })}]}};
     }
     if (name === "business_insights") {
       if (!canReadBusinessInsights) throw new Error("API_SCOPE_DENIED");
@@ -349,9 +356,9 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   const listMap: Record<string,{table:string;scope:string;fields:string}> = {
     "invoices.list":{table:"invoices",scope:"invoices.read",fields:"id,number,client_name,issue_date,due_date,status,total,currency,created_at"},
     "clients.list":{table:"clients",scope:"clients.read",fields:"id,name,company,email,phone,created_at"},
-    "expenses.list":{table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status"},
-    "leads.list":{table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code"},
-    "inventory.low_stock":{table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id"},
+    "expenses.list":{table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status,created_at"},
+    "leads.list":{table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code,created_at"},
+    "inventory.low_stock":{table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id,created_at"},
   };
   const target = listMap[action];
   if (!target || !scope(target.scope)) throw new Error("API_SCOPE_DENIED");
