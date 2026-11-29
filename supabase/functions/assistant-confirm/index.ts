@@ -10,6 +10,7 @@ import { validateGlobalApprovalRequestAction } from "../_shared/assistant-global
 import { validateGlobalApprovalDecisionAction } from "../_shared/assistant-global-approval-decision-validation.mjs";
 import { validateGlobalExpenseAction } from "../_shared/assistant-global-expense-validation.mjs";
 import { validateGlobalProductAction } from "../_shared/assistant-global-product-validation.mjs";
+import { validateGlobalStockAdjustmentAction } from "../_shared/assistant-global-stock-adjustment-validation.mjs";
 import { validateGoodsReceiptAction } from "../_shared/assistant-goods-receipt-validation.mjs";
 import { validatePurchaseOrderAction } from "../_shared/assistant-purchase-order-validation.mjs";
 import { validateWarehouseAction } from "../_shared/assistant-warehouse-validation.mjs";
@@ -54,6 +55,11 @@ function validateAction(action: unknown) {
   const candidate = action as Record<string, unknown>;
   const type = text(candidate.type, 40);
   const raw = candidate.payload && typeof candidate.payload === "object" ? candidate.payload as Record<string, unknown> : {};
+  if (type === "adjust_global_stock") {
+    const validated = validateGlobalStockAdjustmentAction(action);
+    if (!validated) return null;
+    return { ...validated, summary: "Adjust Main Workspace stock by " + validated.payload.quantity_delta + " units. Reason: " + validated.payload.notes + "." };
+  }
   if (type === "create_global_product") {
     return validateGlobalProductAction(action);
   }
@@ -539,6 +545,47 @@ Deno.serve(async (req: Request) => {
         created: [{ type: "create_global_branch", id: branch.branchId }],
         verification: [{ type: "create_global_branch", id: branch.branchId, verified }],
         branch: verified ? { id: record.id, name: record.name, branch_code: record.branch_code } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "adjust_global_stock")) {
+      if (actions.length !== 1) return json({ error: "Stock adjustments must be confirmed one at a time." }, 400, origin);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The stock adjustment confirmation key is invalid. Prepare the adjustment again." }, 400, origin);
+      }
+      const payload = actions[0].payload;
+      const movementArgs = {
+        p_user_id: user.id,
+        p_workspace_id: profile.workspace_id,
+        p_product_id: payload.product_id,
+        p_movement_type: "adjustment",
+        p_quantity_delta: payload.quantity_delta,
+        p_notes: payload.notes,
+        p_idempotency_key: idempotencyKey,
+      };
+      const { data: movement, error: movementError } = await supabase.rpc("global_record_stock_movement", movementArgs);
+      if (movementError || !movement?.ok || !movement?.movement_id) {
+        const reason = String(movement?.reason || "");
+        const message = reason === "access_denied" ? "You do not have access to this Main Workspace."
+          : reason === "forbidden" ? "Only Main Workspace owners, admins and managers can adjust stock."
+          : reason === "product_not_found" ? "The selected product is not active in this Main Workspace."
+          : reason === "insufficient_stock" ? "This adjustment would make stock negative. Available recorded stock is " + String(movement?.available ?? "unknown") + "."
+          : reason === "idempotency_conflict" ? "This confirmation key was already used for different stock adjustment details. Prepare the adjustment again."
+          : "The stock adjustment could not be recorded. Check the product, quantity and reason.";
+        const status = reason === "access_denied" || reason === "forbidden" ? 403 : reason === "product_not_found" ? 404 : reason === "insufficient_stock" || reason === "idempotency_conflict" ? 409 : 400;
+        return json({ error: message }, status, origin);
+      }
+      const { data: replay, error: replayError } = await supabase.rpc("global_record_stock_movement", movementArgs);
+      const verified = !replayError && replay?.ok === true && replay?.duplicate === true && replay?.movement_id === movement.movement_id;
+      return json({
+        ok: true,
+        verified,
+        duplicate: Boolean(movement.duplicate),
+        reply: verified
+          ? "Stock adjustment recorded and verified. Current recorded Main Workspace quantity is " + String(replay.quantity) + "."
+          : "The stock adjustment was accepted, but the final ledger replay could not be verified. Check Stock Movements before retrying.",
+        created: [{ type: "adjust_global_stock", id: movement.movement_id }],
+        verification: [{ type: "adjust_global_stock", id: movement.movement_id, verified }],
+        stock_adjustment: verified ? { quantity_delta: payload.quantity_delta, current_quantity: replay.quantity, notes: payload.notes } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "transfer_global_stock")) {
