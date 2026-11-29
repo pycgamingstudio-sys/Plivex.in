@@ -55,6 +55,13 @@ test("COGS is not under-posted when any allocation has untracked cost", () => {
   assert.match(migration, /if coalesce\(v_untracked, 0\) > 0 or v_total_cost <= 0 then return new/i);
 });
 
+test("disposable replay checks the deferred COGS trigger and server-only execution privilege", () => {
+  assert.match(replay, /invoice_inventory_cogs_journal/);
+  assert.match(replay, /post_invoice_inventory_cogs/);
+  assert.match(replay, /tgdeferrable and tginitdeferred/);
+  assert.match(replay, /has_function_privilege\('authenticated','global\.post_invoice_inventory_cogs\(\)','EXECUTE'\)/);
+});
+
 test("COGS posting is workspace-currency scoped and idempotent per invoice", () => {
   assert.ok(migration.includes("v_currency <> v_workspace.currency_code"));
   assert.ok(migration.includes("v_currency !~ '^[A-Z]{3}$' or v_currency <> v_workspace.currency_code"));
