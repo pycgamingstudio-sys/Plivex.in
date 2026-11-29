@@ -87,7 +87,17 @@ function validateMutation(operation: string, values: Record<string, unknown>): s
       ||!validMinor(values.total_minor)||values.total_minor!==values.taxable_minor+values.tax_minor) return "Credit/debit note details are invalid.";
   } else if (operation === "update_credit_debit_note_status") {
     if(typeof values.note_id!=="string"||!UUID.test(values.note_id)||!["issued","void"].includes(String(values.status||""))) return "Credit/debit note status update is invalid.";
-  } else if (operation === "create_purchase_return") {\n    if (typeof values.receipt_id !== "string" || !UUID.test(values.receipt_id)\n      || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)\n      || typeof values.supplier_name !== "string" || !values.supplier_name.trim() || values.supplier_name.length > 200\n      || typeof values.reason !== "string" || !values.reason.trim() || values.reason.length > 1000\n      || (values.return_date !== undefined && !validDate(values.return_date))\n      || !Array.isArray(values.items) || values.items.length < 1 || values.items.length > 200) return "Purchase return details are invalid.";\n    if (values.items.some(item => !object(item) || typeof item.receipt_item_id !== "string" || !UUID.test(item.receipt_item_id)\n      || typeof item.quantity !== "number" || !Number.isFinite(item.quantity) || item.quantity <= 0\n      || Math.round(item.quantity * 10000) !== item.quantity * 10000)) return "Purchase return lines are invalid.";\n  } else if (operation === "receive_purchase_order") {
+  } else if (operation === "create_purchase_return") {
+    if (typeof values.receipt_id !== "string" || !UUID.test(values.receipt_id)
+      || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)
+      || typeof values.supplier_name !== "string" || !values.supplier_name.trim() || values.supplier_name.length > 200
+      || typeof values.reason !== "string" || !values.reason.trim() || values.reason.length > 1000
+      || (values.return_date !== undefined && !validDate(values.return_date))
+      || !Array.isArray(values.items) || values.items.length < 1 || values.items.length > 200) return "Purchase return details are invalid.";
+    if (values.items.some(item => !object(item) || typeof item.receipt_item_id !== "string" || !UUID.test(item.receipt_item_id)
+      || typeof item.quantity !== "number" || !Number.isFinite(item.quantity) || item.quantity <= 0
+      || Math.round(item.quantity * 10000) !== item.quantity * 10000)) return "Purchase return lines are invalid.";
+  } else if (operation === "receive_purchase_order") {
     if (typeof values.purchase_order_id !== "string" || !UUID.test(values.purchase_order_id)
       || typeof values.warehouse_id !== "string" || !UUID.test(values.warehouse_id)
       || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)
@@ -197,7 +207,12 @@ Deno.serve(async (req: Request) => {
           access_denied: "You do not have access to this workspace.",
           forbidden: "Your workspace role cannot perform this operation.",
           invalid_currency: "Purchase order currency must match the workspace currency.",
-          purchase_order_not_found: "Purchase order not found.",\n          receipt_not_found: "Purchase receipt not found.",\n          return_quantity_exceeded: "Returned quantity cannot exceed the received quantity less previous returns.",\n          insufficient_stock: "The selected warehouse no longer has enough stock for this return.",\n          insufficient_batch_stock: "The selected batch no longer has enough stock for this return.",\n          idempotency_conflict: "This request ID was already used for a different purchase return.",
+          purchase_order_not_found: "Purchase order not found.",
+          receipt_not_found: "Purchase receipt not found.",
+          return_quantity_exceeded: "Returned quantity cannot exceed the received quantity less previous returns.",
+          insufficient_stock: "The selected warehouse no longer has enough stock for this return.",
+          insufficient_batch_stock: "The selected batch no longer has enough stock for this return.",
+          idempotency_conflict: "This request ID was already used for a different purchase return.",
           warehouse_not_found: "Choose an active warehouse.",
           lead_not_found: "Lead not found.",
           invalid_lead: "Lead details are invalid.",
