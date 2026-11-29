@@ -334,6 +334,76 @@ begin
 end;
 $function$;
 
+-- Every Main Workspace receives a standard chart before invoice issuance can post
+-- receivable, revenue and tax journals. Existing custom accounts are preserved.
+create or replace function public.main_workspace_seed_default_chart_accounts(p_workspace_id text)
+returns void
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $function$
+begin
+  if p_workspace_id is null or length(btrim(p_workspace_id))=0 then
+    return;
+  end if;
+
+  perform pg_advisory_xact_lock(hashtextextended('main-workspace-chart:'||p_workspace_id,0));
+
+  insert into public.accounting_accounts(
+    id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active
+  )
+  select gen_random_uuid(),p_workspace_id,gen_random_uuid(),v.code,v.name,v.account_type,v.normal_balance,true
+  from (values
+    ('1000','Cash on Hand','asset','debit'),
+    ('1010','Bank Account','asset','debit'),
+    ('1100','Accounts Receivable','asset','debit'),
+    ('1200','Inventory','asset','debit'),
+    ('2000','Accounts Payable','liability','credit'),
+    ('2100','Tax Payable','liability','credit'),
+    ('3000','Owner Equity','equity','credit'),
+    ('3100','Retained Earnings','equity','credit'),
+    ('4000','Sales Revenue','revenue','credit'),
+    ('4100','Other Income','revenue','credit'),
+    ('5000','Cost of Goods Sold','expense','debit'),
+    ('6000','Operating Expenses','expense','debit'),
+    ('6100','Bank & Payment Fees','expense','debit')
+  ) as v(code,name,account_type,normal_balance)
+  where not exists(
+    select 1 from public.accounting_accounts a
+    where a.workspace_id=p_workspace_id and a.code=v.code
+  );
+end;
+$function$;
+
+create or replace function public.main_workspace_seed_chart_after_settings_insert()
+returns trigger
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $function$
+begin
+  perform public.main_workspace_seed_default_chart_accounts(new.workspace_id);
+  return new;
+end;
+$function$;
+
+revoke all on function public.main_workspace_seed_default_chart_accounts(text) from public,anon,authenticated;
+revoke all on function public.main_workspace_seed_chart_after_settings_insert() from public,anon,authenticated;
+drop trigger if exists main_workspace_seed_default_chart_after_insert on public.workspace_settings;
+create trigger main_workspace_seed_default_chart_after_insert
+after insert on public.workspace_settings
+for each row execute function public.main_workspace_seed_chart_after_settings_insert();
+
+-- Backfill existing workspaces idempotently without overwriting customized accounts.
+do $backfill$
+declare v_workspace_id text;
+begin
+  for v_workspace_id in select workspace_id from public.workspace_settings loop
+    perform public.main_workspace_seed_default_chart_accounts(v_workspace_id);
+  end loop;
+end;
+$backfill$;
+
 revoke all on function public.main_workspace_trial_balance(text,date) from public,anon;
 revoke all on function public.main_workspace_general_ledger(text,text,date,date) from public,anon;
 revoke all on function public.main_workspace_financial_statements(text,date,date) from public,anon;
