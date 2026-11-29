@@ -228,9 +228,9 @@ export default function AssistantWidget() {
           ? { ...message, pendingAction: null, pendingActions: null, actionStatus: data?.verified ? "done" : "unverified" }
           : message);
         const invitationDetails = data?.staff_invitation?.invite_url
-          ? "\\nStaff invite link: " + data.staff_invitation.invite_url
+          ? "\nStaff invite link: " + data.staff_invitation.invite_url
           : data?.invitation?.url
-            ? "\\nSupplier onboarding link: " + data.invitation.url
+            ? "\nSupplier onboarding link: " + data.invitation.url
             : "";
         const successMessage = data?.verified && actions.some((action) => action?.type === "create_invoice")
           ? "Invoice draft saved and verified. Open Invoice History → Drafts to find and download it."
