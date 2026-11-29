@@ -6,12 +6,20 @@ import { fileURLToPath } from "node:url";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../../../");
 const functionDir = resolve(root, "supabase/functions/assistant-chat");
-const entrypoint = resolve(functionDir, "source/index.ts");
+const entrypoint = resolve(functionDir, "index.ts");
+const sourceSnapshot = resolve(functionDir, "source/index.ts");
 const config = readFileSync(resolve(root, "supabase/config.toml"), "utf8");
 
 test("deployed assistant-chat entrypoint is versioned in the repository", () => {
-  assert.ok(existsSync(entrypoint), "Missing deployed source/index.ts snapshot");
+  assert.ok(existsSync(entrypoint), "Missing deployed assistant-chat/index.ts entrypoint");
+  assert.ok(existsSync(sourceSnapshot), "Missing assistant-chat source parity snapshot");
   assert.match(config, /\[functions\.assistant-chat\][\s\S]*?verify_jwt\s*=\s*true/);
+});
+
+test("source snapshot matches the deployed assistant-chat entrypoint", () => {
+  const deployed = readFileSync(entrypoint, "utf8");
+  const snapshot = readFileSync(sourceSnapshot, "utf8").replaceAll("../../_shared/", "../_shared/");
+  assert.equal(snapshot, deployed);
 });
 
 test("all relative imports from the deployed assistant-chat entrypoint resolve", () => {
