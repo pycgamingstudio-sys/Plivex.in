@@ -13,6 +13,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
   request_global_approval: { module: "approvals", approval: "user_confirmation", required: ["action_type", "resource_type", "resource_id", "details"] },
   decide_global_approval: { module: "approvals", approval: "user_confirmation", required: ["request_id", "decision"] },
   create_global_client: { module: "global_clients", approval: "user_confirmation", required: ["name"] },
+  update_global_client: { module: "global_clients", approval: "user_confirmation", required: ["client_id", "values"] },
   create_global_supplier: { module: "suppliers", approval: "user_confirmation", required: ["name"] },
   invite_supplier: { module: "suppliers", approval: "user_confirmation", required: ["supplier_name", "email"] },
   invite_staff: { module: "staff", approval: "user_confirmation", required: ["email", "role"] },
@@ -35,9 +36,9 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
   clients: { readContext: true, writeTools: ["create_client"] },
-  global_clients: { readContext: true, writeTools: ["create_global_client"] },
+  global_clients: { readContext: true, writeTools: ["create_global_client", "update_global_client"] },
   global_expenses: { readContext: true, writeTools: ["create_global_expense"] },
-  global_products: { readContext: true, writeTools: ["create_global_product"] },
+  global_products: { readContext: true, writeTools: ["create_global_product", "update_global_product"] },
   invoices: { readContext: true, writeTools: ["create_invoice", "create_global_invoice"] },
   inventory: { readContext: true, writeTools: ["create_stock", "adjust_global_stock"], relatedTables: ["stock", "warehouses", "stock_movements", "inventory_batches", "stock_transfers", "stock_transfer_items"] },
   expenses: { readContext: true, writeTools: ["create_expense"] },
