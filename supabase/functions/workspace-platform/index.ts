@@ -235,7 +235,7 @@ function decodePublicApiCursor(value: unknown): PublicApiCursor | null {
     const parsed = JSON.parse(atob(base64));
     const createdAt = String(parsed?.created_at || "");
     const id = String(parsed?.id || "");
-    if (!/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/.test(createdAt)
+    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(createdAt)
       || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
       || !Number.isFinite(Date.parse(createdAt))) throw new Error("API_CURSOR_INVALID");
     return { createdAt, id };
