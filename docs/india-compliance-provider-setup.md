@@ -6,6 +6,7 @@ Plivex now contains workspace-scoped records and a Main Workspace workbench for:
 - TDS deduction records, server-calculated in integer paise, with financial-year/quarter tagging and challan/status tracking.
 - IRN e-invoice payload preparation with seller/buyer GSTIN checks and per-line HSN/SAC + UQC validation.
 - E-way bill payload preparation with GSTIN, dispatch/delivery address and transport-detail validation.
+- Invoice-level discounts are allocated across lines with an exact final-line remainder; taxable values and GST are calculated in integer paise, preserving zero-rated line items and rejecting unsupported decimal precision or unreconciled totals.
 - Provider setup metadata that stores only a Supabase secret-name reference. No credential values are stored in PostgreSQL or browser code.
 
 This is **not** a live GSTN/IRP connection. No IRN is generated, no e-way bill is generated, and no GST/TDS return is filed by these workflows. Records remain in draft/ready/manual states until a real provider adapter is connected and verified.
