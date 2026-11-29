@@ -77,7 +77,7 @@ begin
   'ledger_difference_minor',ap.cached_paid_minor-ap.ledger_paid_minor
  ) order by ap.currency_code,ap.party_name),'[]'::jsonb)
  into v_ap from ap
- left join credits cr on cr.supplier_key=coalesce(ap.supplier_id::text,'name:'||lower(ap.party_name))
+ left join credits cr on cr.supplier_key in (ap.supplier_id::text,'name:'||lower(ap.party_name))
   and cr.currency_code=ap.currency_code;
 
  select coalesce(jsonb_agg(jsonb_build_object('currency_code',currency_code,
