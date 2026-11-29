@@ -94,7 +94,94 @@ begin
       or coalesce(v_row->>'taxable_value','') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
       or coalesce(v_row->>'cgst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
       or coalesce(v_row->>'sgst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
-      or coalesce(v_row->>'igst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
+      or coalesce(v_row->>'igst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?
+    end if;
+    v_date:=v_date_text::date;
+    v_taxable:=(v_row->>'taxable_value')::numeric;
+    v_cgst:=coalesce((v_row->>'cgst')::numeric,0);
+    v_sgst:=coalesce((v_row->>'sgst')::numeric,0);
+    v_igst:=coalesce((v_row->>'igst')::numeric,0);
+    if v_date<p_period_start or v_date>p_period_end
+      or v_taxable<0 or v_cgst<0 or v_sgst<0 or v_igst<0 then
+      raise exception 'invalid_gstr2b_line';
+    end if;
+    insert into public.workspace_gstr2b_lines(
+      workspace_id,import_id,supplier_gstin,invoice_number,invoice_date,
+      taxable_value,cgst,sgst,igst,itc_eligible,match_status
+    ) values (
+      p_workspace_id,v_import.id,v_gstin,v_invoice,v_date,
+      v_taxable,v_cgst,v_sgst,v_igst,false,'unmatched'
+    ) on conflict(import_id,supplier_gstin,invoice_number,invoice_date) do nothing;
+    get diagnostics v_inserted=row_count;
+    v_count:=v_count+v_inserted;
+  end loop;
+
+  update public.workspace_gstr2b_imports set imported_rows=v_count where id=v_import.id;
+  insert into public.workspace_audit_events(
+    workspace_id,actor_id,action,entity_type,entity_id,metadata
+  ) values (
+    p_workspace_id,v_user,'gst.gstr2b_imported','gstr2b_import',v_import.id::text,
+    jsonb_build_object('rows',v_count,'period_start',p_period_start,'period_end',p_period_end)
+  );
+  return jsonb_build_object('ok',true,'import_id',v_import.id,'imported_rows',v_count);
+exception
+  when sqlstate '22007' or sqlstate '22008' then
+    return jsonb_build_object('ok',false,'reason','invalid_gstr2b_line');
+  when others then
+    if sqlerrm='invalid_gstr2b_line' then
+      return jsonb_build_object('ok',false,'reason','invalid_gstr2b_line');
+    end if;
+    raise;
+end;
+$function$;
+
+create or replace function public.main_workspace_match_gstr2b_line(
+  p_workspace_id text,p_line_id uuid,p_expense_id uuid,p_itc_eligible boolean default false
+) returns jsonb
+language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare
+  v_user uuid:=auth.uid();
+  v_line public.workspace_gstr2b_lines%rowtype;
+  v_expense public.expenses%rowtype;
+begin
+  if v_user is null or not public.has_ws_role(
+    p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]
+  ) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+  if p_itc_eligible is null then return jsonb_build_object('ok',false,'reason','itc_review_required'); end if;
+  select * into v_line from public.workspace_gstr2b_lines
+  where workspace_id=p_workspace_id and id=p_line_id for update;
+  if not found then return jsonb_build_object('ok',false,'reason','gstr2b_line_not_found'); end if;
+  if p_expense_id is not null then
+    select * into v_expense from public.expenses
+    where workspace_id=p_workspace_id and id=p_expense_id;
+    if not found or v_expense.currency_code<>'INR'
+      or abs(v_expense.amount-(v_line.taxable_value+v_line.total_tax))>0.01 then
+      return jsonb_build_object('ok',false,'reason','expense_amount_mismatch');
+    end if;
+  end if;
+  update public.workspace_gstr2b_lines
+  set matched_expense_id=p_expense_id,
+      match_status=case when p_expense_id is null then 'review' else 'matched' end,
+      itc_eligible=p_itc_eligible
+  where id=p_line_id and workspace_id=p_workspace_id;
+  insert into public.workspace_audit_events(
+    workspace_id,actor_id,action,entity_type,entity_id,metadata
+  ) values (
+    p_workspace_id,v_user,'gst.gstr2b_line_reviewed','gstr2b_line',p_line_id::text,
+    jsonb_build_object('expense_id',p_expense_id,'itc_eligible',p_itc_eligible)
+  );
+  return jsonb_build_object('ok',true);
+end;
+$function$;
+
+revoke all on function public.main_workspace_import_gstr2b(text,date,date,text,jsonb,uuid) from public,anon;
+revoke all on function public.main_workspace_match_gstr2b_line(text,uuid,uuid,boolean) from public,anon;
+grant execute on function public.main_workspace_import_gstr2b(text,date,date,text,jsonb,uuid) to authenticated;
+grant execute on function public.main_workspace_match_gstr2b_line(text,uuid,uuid,boolean) to authenticated;
+
+commit;
+ then
       raise exception 'invalid_gstr2b_line';
     end if;
     v_date:=v_date_text::date;
