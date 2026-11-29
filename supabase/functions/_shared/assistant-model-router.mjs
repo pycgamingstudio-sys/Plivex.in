@@ -368,8 +368,11 @@ export async function generateWithFallback({
   }
   const allProvidersRateLimited = providerFailures.length > 0 && providerFailures.every((failure) => failure.status === 429);
   const hadTimeout = providerFailures.some((failure) => failure.status === 504);
+  const lastProviderFailure = providerFailures[providerFailures.length - 1] || null;
   return {
     ok: false,
+    provider: lastProviderFailure?.provider || "unknown",
+    model: lastProviderFailure?.model || "unknown",
     status: allProvidersRateLimited ? 429 : hadTimeout ? 503 : lastStatus === 504 ? 504 : 503,
     failureCode: allProvidersRateLimited ? "ALL_PROVIDERS_RATE_LIMITED" : hadTimeout ? "MIXED_PROVIDER_FAILURES" : "PROVIDERS_UNAVAILABLE",
     providerFailures,
