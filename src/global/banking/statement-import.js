@@ -27,9 +27,12 @@ function parseAmount(value) {
   const raw = String(value ?? "").trim();
   if (!raw) return null;
   const negative = /^\(.*\)$/.test(raw);
-  const cleaned = raw.replace(/[(),₹$£€\s]/g, "").replace(/,/g, "");
-  if (!/^-?\d+(\.\d{1,4})?$/.test(cleaned)) return null;
-  const amount = Number(cleaned);
+  const unwrapped = negative ? raw.slice(1, -1) : raw;
+  const cleaned = unwrapped.replace(/[₹$£€\s]/g, "");
+  const groupedNumber = /^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,4})?$/;
+  const signedNumber = /^[+-]?(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d{1,4})?$/;
+  if (!(negative ? groupedNumber.test(cleaned) : signedNumber.test(cleaned))) return null;
+  const amount = Number(cleaned.replace(/,/g, ""));
   if (!Number.isFinite(amount)) return null;
   return negative ? -Math.abs(amount) : amount;
 }
