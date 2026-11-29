@@ -164,7 +164,6 @@ test("Quotation money uses exact BigInt minor-unit arithmetic for large values a
 });
 
 test("Quotation money rounds half-up in minor units and rejects overflow or excessive discounts",()=>{
- const {calculateQuotationMoney}=await import("../../../supabase/functions/_shared/tax/quotation-tax-math.mjs");
  assert.equal(calculateQuotationMoney({
   items:[{quantity:1,unit_price_minor:1}],discountMinor:0,shippingMinor:0,components:[{rateBps:5000}],
  }).taxMinor,1);
