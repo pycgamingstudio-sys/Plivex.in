@@ -1,17 +1,19 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { validateInvoiceAction } from "../_shared/assistant-invoice-validation.mjs";
-import { validateGlobalInvoicePaymentAction, majorToMinorUnits } from "../_shared/assistant-global-payment-validation.mjs";
-import { validateGlobalClientAction } from "../_shared/assistant-global-client-validation.mjs";
-import { validateGlobalExpenseAction } from "../_shared/assistant-global-expense-validation.mjs";
-import { validateGlobalProductAction } from "../_shared/assistant-global-product-validation.mjs";
-import { validateGoodsReceiptAction } from "../_shared/assistant-goods-receipt-validation.mjs";
-import { validatePurchaseOrderAction } from "../_shared/assistant-purchase-order-validation.mjs";
-import { validateWarehouseAction, validateStockTransferAction } from "../_shared/assistant-warehouse-validation.mjs";
-import { validateSupplierInviteAction } from "../_shared/assistant-supplier-validation.mjs";
-import { validateStaffInviteAction } from "../_shared/assistant-staff-validation.mjs";
-import { validateCreateBranchAction } from "../_shared/assistant-branch-validation.mjs";
-import { validateLeadFollowUpAction } from "../_shared/assistant-follow-up-validation.mjs";
-import { isGlobalOnlyAssistantAction } from "../_shared/assistant-workspace-action-guard.mjs";
+import { validateInvoiceAction } from "../../_shared/assistant-invoice-validation.mjs";
+import { validateGlobalInvoicePaymentAction, majorToMinorUnits } from "../../_shared/assistant-global-payment-validation.mjs";
+import { validateGlobalClientAction } from "../../_shared/assistant-global-client-validation.mjs";
+import { validateGlobalSupplierAction } from "../../_shared/assistant-global-supplier-validation.mjs";
+import { validateGlobalStockTransferAction } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
+import { validateGlobalBranchAction } from "../../_shared/assistant-global-branch-validation.mjs";
+import { validateGlobalMemberPermissionAction } from "../../_shared/assistant-global-member-permission-validation.mjs";
+import { validateGlobalApprovalRequestAction } from "../../_shared/assistant-global-approval-validation.mjs";
+import { validateGlobalApprovalDecisionAction } from "../../_shared/assistant-global-approval-decision-validation.mjs";
+import { validateGlobalExpenseAction } from "../../_shared/assistant-global-expense-validation.mjs";
+import { validateGlobalProductAction } from "../../_shared/assistant-global-product-validation.mjs";
+import { validateGoodsReceiptAction } from "../../_shared/assistant-goods-receipt-validation.mjs";
+import { validatePurchaseOrderAction } from "../../_shared/assistant-purchase-order-validation.mjs";
+import { validateWarehouseAction } from "../../_shared/assistant-warehouse-validation.mjs";
+import { isGlobalOnlyAssistantAction } from "../../_shared/assistant-workspace-action-guard.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://plivex.in",
@@ -63,21 +65,6 @@ function validateAction(action: unknown) {
   }
   if (type === "create_warehouse") {
     return validateWarehouseAction(action);
-  }
-  if (type === "stock_transfer") {
-    return validateStockTransferAction(action);
-  }
-  if (type === "invite_supplier") {
-    return validateSupplierInviteAction(action);
-  }
-  if (type === "invite_staff") {
-    return validateStaffInviteAction(action);
-  }
-  if (type === "create_branch") {
-    return validateCreateBranchAction(action);
-  }
-  if (type === "schedule_lead_follow_up") {
-    return validateLeadFollowUpAction(action);
   }
   if (type === "create_purchase_order") {
     return validatePurchaseOrderAction(action);
@@ -173,8 +160,8 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     const rawActions = Array.isArray(body?.actions) ? body.actions : [body?.action];
     if (!rawActions.length || rawActions.length > 10) return json({ error: "Please confirm between 1 and 10 valid actions." }, 400, origin);
-    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_client", "create_global_expense", "create_global_product", "record_global_invoice_payment"].includes(String(action?.type || "")))) {
-      return json({ error: "This Global workspace action is not connected yet. No legacy India-table write was attempted." }, 403, origin);
+    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "record_global_invoice_payment", "transfer_global_stock"].includes(String(action?.type || "")))) {
+      return json({ error: "This Main Workspace action is not connected yet. No legacy India-table write was attempted." }, 403, origin);
     }
     if (!isGlobalWorkspace && rawActions.some((action: any) => isGlobalOnlyAssistantAction(action?.type))) {
       return json({ error: "This Global-only action is not available in the current workspace." }, 403, origin);
@@ -216,7 +203,7 @@ Deno.serve(async (req: Request) => {
         const reason = String(product?.reason || "");
         const message = reason === "duplicate_sku" ? "A product with this SKU already exists in the Global catalog. Use the existing product or choose a different SKU."
           : reason === "forbidden" ? "Your Global workspace role cannot create products."
-          : reason === "access_denied" ? "You do not have access to this Global workspace."
+          : reason === "access_denied" ? "You do not have access to this Main Workspace."
           : "The Global product details were rejected. Nothing was saved.";
         return json({ error: message }, reason === "forbidden" || reason === "access_denied" ? 403 : 409, origin);
       }
@@ -328,6 +315,268 @@ Deno.serve(async (req: Request) => {
         created: [{ type: "create_global_client", id: client.client_id }],
         verification: [{ type: "create_global_client", id: client.client_id, verified }],
         client: verified ? { name: verifiedClient.name, email: verifiedClient.email || null } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "create_global_supplier")) {
+      if (actions.length !== 1) return json({ error: "Global supplier creation must be confirmed separately so its record and audit event remain atomic." }, 400, origin);
+      const payload = actions[0].payload;
+      const canonical = JSON.stringify({ type: "create_global_supplier", payload });
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+      const requestHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { data: supplier, error: supplierError } = await supabase.rpc("assistant_create_global_supplier_idempotent", {
+        p_workspace_id: workspaceId, p_idempotency_key: idempotencyKey,
+        p_request_hash: requestHash, p_values: payload,
+      });
+      if (supplierError) {
+        const message = String(supplierError.message || "");
+        if (message.includes("PERMISSION_DENIED")) return json({ error: "Only a Main Workspace owner, admin or manager can create suppliers." }, 403, origin);
+        if (message.includes("IDEMPOTENCY_PAYLOAD_MISMATCH")) return json({ error: "This confirmation key was already used for different supplier details. Prepare the supplier again." }, 409, origin);
+        console.error("Global supplier creation rejected", { code: supplierError.code, userId: user.id });
+        return json({ error: "The Global supplier could not be created. Check the details and try again." }, 400, origin);
+      }
+      if (!supplier?.ok || !supplier?.supplier_id || !supplier?.record) {
+        const reason = String(supplier?.reason || "");
+        const message = reason === "duplicate_supplier" ? "A supplier with this name already exists in this workspace. Use the existing supplier instead."
+          : reason === "forbidden" ? "Your Main Workspace role cannot create suppliers."
+          : reason === "access_denied" ? "You do not have access to this Global workspace."
+          : "The Global supplier details were rejected. Nothing was saved.";
+        return json({ error: message }, reason === "forbidden" || reason === "access_denied" ? 403 : 409, origin);
+      }
+      const record = supplier.record;
+      const verified = Boolean(record.id === supplier.supplier_id && record.name === payload.name
+        && (record.email || null) === (payload.email || null)
+        && (record.phone || null) === (payload.phone || null)
+        && (record.tax_registration_number || null) === (payload.tax_registration_number || null));
+      return json({
+        ok: true, verified, duplicate: Boolean(supplier.duplicate),
+        reply: verified ? "Global supplier created and verified in your workspace; an audit event was recorded."
+          : "The supplier service accepted the request, but Plivex could not verify every field. Check the supplier list before retrying.",
+        created: [{ type: "create_global_supplier", id: supplier.supplier_id }],
+        verification: [{ type: "create_global_supplier", id: supplier.supplier_id, verified }],
+        supplier: verified ? { name: record.name, email: record.email || null, phone: record.phone || null } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "decide_global_approval")) {
+      if (actions.length !== 1) return json({ error: "Approval decisions must be confirmed one at a time." }, 400, origin);
+      const payload = actions[0].payload;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The approval decision confirmation key is invalid. Prepare the decision again." }, 400, origin);
+      }
+      const canonical = JSON.stringify({ type: "decide_global_approval", payload });
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+      const requestHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { data: decision, error: decisionError } = await supabase.rpc("assistant_decide_global_approval_idempotent", {
+        p_user_id: user.id, p_workspace_id: workspaceId, p_idempotency_key: idempotencyKey,
+        p_request_hash: requestHash,
+        p_payload: { requestId: payload.request_id, decision: payload.decision, note: payload.note || null },
+      });
+      if (decisionError) {
+        const message = String(decisionError.message || "");
+        if (message.includes("IDEMPOTENCY_PAYLOAD_MISMATCH")) return json({ error: "This confirmation key was already used for a different approval decision. Prepare the decision again." }, 409, origin);
+        console.error("Main Workspace approval decision rejected", { code: decisionError.code, userId: user.id });
+        return json({ error: "The approval decision could not be submitted. Check the request and your approver permission." }, 400, origin);
+      }
+      if (!decision?.ok || !decision?.requestId || !["pending", "approved", "rejected"].includes(decision.status)) {
+        const code = String(decision?.code || "");
+        const message = code === "SELF_APPROVAL_BLOCKED" ? "You cannot approve or reject your own request."
+          : code === "APPROVER_ROLE_REQUIRED" || code === "PERMISSION_DENIED" ? "Your Main Workspace role is not authorized to decide this approval."
+          : code === "REQUEST_NOT_DECIDABLE" ? "This approval request is no longer pending and cannot be decided again."
+          : "The approval decision was not accepted.";
+        return json({ error: message }, code === "SELF_APPROVAL_BLOCKED" || code === "APPROVER_ROLE_REQUIRED" || code === "PERMISSION_DENIED" ? 403 : 409, origin);
+      }
+      let verified = Boolean(decision.status === "approved" || decision.status === "rejected"
+        || (decision.status === "pending" && Number.isInteger(decision.currentLevel)
+          && Number.isInteger(decision.totalLevels) && decision.currentLevel >= 1
+          && decision.currentLevel <= decision.totalLevels));
+      if (verified && decision.status === "pending") {
+        const { data: list, error: listError } = await supabase.functions.invoke("global-enterprise", {
+          body: { action: "approval.list", workspaceId },
+        });
+        if (!listError && Array.isArray(list?.requests)) {
+          const current = list.requests.find((item: any) => item?.id === decision.requestId);
+          verified = Boolean(current && current.status === "pending" && current.current_level === decision.currentLevel);
+        }
+      }
+      return json({
+        ok: true, verified, duplicate: Boolean(decision.duplicate),
+        reply: verified
+          ? "Main Workspace approval decision recorded: " + decision.status + ". The approval engine recorded the decision and audit event."
+          : "The approval engine accepted the decision, but Plivex could not verify the next pending workflow level. Check the approval queue before retrying.",
+        created: [{ type: "decide_global_approval", id: decision.requestId }],
+        verification: [{ type: "decide_global_approval", id: decision.requestId, verified }],
+        approval: verified ? { id: decision.requestId, decision: payload.decision, status: decision.status, current_level: decision.currentLevel, total_levels: decision.totalLevels } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "request_global_approval")) {
+      if (actions.length !== 1) return json({ error: "Approval requests must be confirmed one at a time." }, 400, origin);
+      const payload = actions[0].payload;
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The approval request confirmation key is invalid. Prepare the request again." }, 400, origin);
+      }
+      const canonical = JSON.stringify({ type: "request_global_approval", payload });
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+      const requestHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { data: approval, error: approvalError } = await supabase.rpc("assistant_create_global_approval_request_idempotent", {
+        p_user_id: user.id, p_workspace_id: workspaceId, p_idempotency_key: idempotencyKey,
+        p_request_hash: requestHash,
+        p_payload: {
+          actionType: payload.action_type, resourceType: payload.resource_type,
+          resourceId: payload.resource_id, branchId: payload.branch_id || null,
+          payload: payload.details,
+        },
+      });
+      if (approvalError) {
+        const message = String(approvalError.message || "");
+        if (message.includes("IDEMPOTENCY_PAYLOAD_MISMATCH")) return json({ error: "This confirmation key was already used for different approval details. Prepare the request again." }, 409, origin);
+        console.error("Main Workspace approval request rejected", { code: approvalError.code, userId: user.id });
+        return json({ error: "The approval request could not be submitted. Check the source record and your approval.request permission." }, 400, origin);
+      }
+      if (!approval?.ok || !approval?.requestId) {
+        const code = String(approval?.code || "");
+        return json({ error: code === "PERMISSION_DENIED" ? "Your Main Workspace role cannot request this approval."
+          : code === "INVALID_REQUEST" ? "The approval request details or source record are invalid."
+          : "The approval request was not accepted." }, code === "PERMISSION_DENIED" ? 403 : 400, origin);
+      }
+      const { data: list, error: listError } = await supabase.functions.invoke("global-enterprise", {
+        body: { action: "approval.list", workspaceId },
+      });
+      const record = !listError && Array.isArray(list?.requests)
+        ? list.requests.find((item: any) => item?.id === approval.requestId) : null;
+      const verified = Boolean(record && record.status === "pending"
+        && record.action_type === payload.action_type && record.resource_type === payload.resource_type
+        && record.resource_id === payload.resource_id);
+      return json({
+        ok: true, verified, duplicate: Boolean(approval.duplicate),
+        reply: verified ? "Main Workspace approval request submitted and verified in the pending approval queue. The underlying business action has not been executed."
+          : "The approval service accepted the request, but Plivex could not verify it in the pending queue. Check approvals before retrying.",
+        created: [{ type: "request_global_approval", id: approval.requestId }],
+        verification: [{ type: "request_global_approval", id: approval.requestId, verified }],
+        approval: verified ? { id: record.id, action_type: record.action_type, resource_type: record.resource_type, status: record.status } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "set_global_member_permission")) {
+      if (actions.length !== 1) return json({ error: "A Main Workspace member permission change must be confirmed separately." }, 400, origin);
+      const payload = actions[0].payload;
+      const { data: permission, error: permissionError } = await supabase.functions.invoke("global-enterprise", {
+        body: {
+          action: "permission.set", workspaceId,
+          memberId: payload.member_id, permissionKey: payload.permission_key, effect: payload.effect,
+        },
+      });
+      if (permissionError || !permission?.ok || !permission?.overrideId) {
+        const code = String(permission?.error || permission?.code || "");
+        return json({ error: code === "ADMIN_REQUIRED" || code === "PERMISSION_DENIED"
+          ? "Only a Main Workspace owner or admin can change member permissions."
+          : "The Main Workspace permission change was not accepted. Check the member and permission key." },
+          code === "ADMIN_REQUIRED" || code === "PERMISSION_DENIED" ? 403 : 400, origin);
+      }
+      const { data: directory, error: directoryError } = await supabase.rpc("assistant_list_global_members", {
+        p_workspace_id: workspaceId, p_limit: 100,
+      });
+      const member = !directoryError && directory?.ok && Array.isArray(directory.members)
+        ? directory.members.find((item: any) => item?.id === payload.member_id) : null;
+      const override = Array.isArray(member?.permission_overrides)
+        ? member.permission_overrides.find((item: any) => item?.permission_key === payload.permission_key) : null;
+      const verified = Boolean(override?.effect === payload.effect);
+      return json({
+        ok: true, verified,
+        reply: verified ? "Main Workspace member permission updated and verified."
+          : "The permission service accepted the change, but Plivex could not verify the saved override. Check member permissions before retrying.",
+        created: [{ type: "set_global_member_permission", id: permission.overrideId }],
+        verification: [{ type: "set_global_member_permission", id: permission.overrideId, verified }],
+        permission: verified ? { member_id: payload.member_id, permission_key: payload.permission_key, effect: payload.effect } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "create_global_branch")) {
+      if (actions.length !== 1) return json({ error: "Main Workspace branch creation must be confirmed separately." }, 400, origin);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The branch confirmation key is invalid. Please prepare the branch again." }, 400, origin);
+      }
+      const payload = actions[0].payload;
+      const canonical = JSON.stringify({ type: "create_global_branch", payload });
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+      const requestHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { data: branch, error: branchError } = await supabase.rpc("assistant_create_global_branch_idempotent", {
+        p_user_id: user.id, p_workspace_id: workspaceId, p_idempotency_key: idempotencyKey,
+        p_request_hash: requestHash,
+        p_payload: { branchCode: payload.branch_code, name: payload.name, address: payload.address || {} },
+      });
+      if (branchError) {
+        const message = String(branchError.message || "");
+        if (message.includes("PERMISSION_DENIED")) return json({ error: "Only a Main Workspace owner or admin can create branches." }, 403, origin);
+        if (message.includes("IDEMPOTENCY_PAYLOAD_MISMATCH")) return json({ error: "This confirmation key was already used for different branch details. Prepare the branch again." }, 409, origin);
+        console.error("Main Workspace branch creation rejected", { code: branchError.code, userId: user.id });
+        return json({ error: "The branch could not be created. Check its code and details before retrying." }, 400, origin);
+      }
+      if (!branch?.ok || !branch?.branchId) {
+        const code = String(branch?.code || "");
+        return json({ error: code === "ADMIN_REQUIRED" ? "Only a Main Workspace owner or admin can create branches."
+          : code === "INVALID_BRANCH" ? "The branch name, code or address is invalid."
+          : "The Main Workspace branch could not be created." }, code === "ADMIN_REQUIRED" ? 403 : 400, origin);
+      }
+      const { data: list, error: listError } = await supabase.functions.invoke("global-enterprise", {
+        body: { action: "branch.list", workspaceId },
+      });
+      const record = !listError && Array.isArray(list?.branches)
+        ? list.branches.find((item: any) => item?.id === branch.branchId) : null;
+      const verified = Boolean(record && record.branch_code === payload.branch_code && record.name === payload.name);
+      return json({
+        ok: true, verified, duplicate: Boolean(branch.duplicate),
+        reply: verified ? "Main Workspace branch created and verified; its creation was recorded in the audit log."
+          : "The branch service accepted the request, but Plivex could not verify the saved branch. Check the branch list before retrying.",
+        created: [{ type: "create_global_branch", id: branch.branchId }],
+        verification: [{ type: "create_global_branch", id: branch.branchId, verified }],
+        branch: verified ? { id: record.id, name: record.name, branch_code: record.branch_code } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "transfer_global_stock")) {
+      if (actions.length !== 1) return json({ error: "A Main Workspace stock transfer must be confirmed separately so the inventory ledger remains atomic." }, 400, origin);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The stock transfer confirmation key is invalid. Please prepare the transfer again." }, 400, origin);
+      }
+      const payload = actions[0].payload;
+      const { data: transfer, error: transferError } = await supabase.functions.invoke("global-part4", {
+        body: {
+          action: "transfer", workspace_id: workspaceId,
+          from_warehouse_id: payload.from_warehouse_id,
+          to_warehouse_id: payload.to_warehouse_id,
+          items: payload.items, idempotency_key: idempotencyKey,
+          notes: payload.notes || null,
+        },
+      });
+      if (transferError || !transfer?.ok || !transfer?.transfer_id) {
+        const reason = String(transfer?.reason || "");
+        const message = reason === "forbidden" ? "Your Main Workspace role cannot transfer stock."
+          : reason === "insufficient_stock" ? "The source warehouse no longer has enough stock. No transfer was completed."
+          : reason === "warehouse_not_found" ? "One of the selected warehouses is no longer available."
+          : reason === "idempotency_conflict" ? "This confirmation key was already used for a different stock transfer."
+          : "The stock transfer service could not complete the transfer. Check inventory before retrying.";
+        return json({ error: message }, reason === "forbidden" ? 403 : reason === "insufficient_stock" || reason === "idempotency_conflict" ? 409 : 400, origin);
+      }
+      const [transfersResult, movementsResult] = await Promise.all([
+        supabase.functions.invoke("global-part4", { body: { action: "list", resource: "stock_transfers", workspace_id: workspaceId, limit: 500 } }),
+        supabase.functions.invoke("global-part4", { body: { action: "list", resource: "warehouse_stock_movements", workspace_id: workspaceId, limit: 500 } }),
+      ]);
+      const transferRecord = !transfersResult.error && Array.isArray(transfersResult.data?.records)
+        ? transfersResult.data.records.find((item: any) => item?.id === transfer.transfer_id) : null;
+      const movements = !movementsResult.error && Array.isArray(movementsResult.data?.records)
+        ? movementsResult.data.records.filter((item: any) => item?.reference_type === "stock_transfer" && item?.reference_id === transfer.transfer_id)
+        : [];
+      const expectedMovements = payload.items.length * 2;
+      const verified = Boolean(transferRecord
+        && transferRecord.from_warehouse_id === payload.from_warehouse_id
+        && transferRecord.to_warehouse_id === payload.to_warehouse_id
+        && movements.length >= expectedMovements
+        && movements.filter((item: any) => item.movement_type === "transfer_out").length >= payload.items.length
+        && movements.filter((item: any) => item.movement_type === "transfer_in").length >= payload.items.length);
+      return json({
+        ok: true, verified, duplicate: Boolean(transfer.duplicate),
+        reply: verified
+          ? "Main Workspace stock transfer completed and verified in the warehouse movement ledger."
+          : "The transfer service accepted the request, but Plivex could not verify every inventory movement. Check both warehouses before retrying.",
+        created: [{ type: "transfer_global_stock", id: transfer.transfer_id }],
+        verification: [{ type: "transfer_global_stock", id: transfer.transfer_id, verified }],
+        transfer: verified ? { from_warehouse_id: payload.from_warehouse_id, to_warehouse_id: payload.to_warehouse_id, product_lines: payload.items.length } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "record_global_invoice_payment")) {
@@ -449,183 +698,6 @@ Deno.serve(async (req: Request) => {
         verification: [{ type: "create_warehouse", id: warehouse.warehouse_id, verified }],
         duplicate: Boolean(warehouse.duplicate),
         warehouse: verifiedWarehouse ? { code: verifiedWarehouse.code, name: verifiedWarehouse.name } : null,
-      }, 200, origin);
-    }
-    if (actions.some((action: any) => action.type === "schedule_lead_follow_up")) {
-      if (actions.length !== 1) return json({ error: "CRM follow-ups must be scheduled one at a time so the lead and due date are verified." }, 400, origin);
-      const payload = actions[0].payload;
-      const { data: lead, error: leadError } = await supabase.from("leads")
-        .select("id,name,company_name").eq("workspace_id", profile.workspace_id).eq("id", payload.lead_id).maybeSingle();
-      if (leadError || !lead?.id) return json({ error: "The selected CRM lead was not found in this workspace." }, 404, origin);
-      const { data: activity, error: activityError } = await supabase.from("lead_activities").insert({
-        workspace_id: profile.workspace_id,
-        lead_id: payload.lead_id,
-        activity_type: "follow_up",
-        body: payload.body,
-        due_at: payload.due_at,
-        created_by: user.id,
-      }).select("id,lead_id,activity_type,body,due_at,completed_at").single();
-      if (activityError || !activity?.id) {
-        console.error("Assistant lead follow-up rejected", { code: activityError?.code, userId: user.id });
-        return json({ error: activityError?.code === "42501" ? "Only workspace admins and managers can schedule CRM follow-ups." : "The CRM follow-up could not be saved. Check lead permissions and the due date." }, activityError?.code === "42501" ? 403 : 400, origin);
-      }
-      const { data: verifiedActivity, error: verifyError } = await supabase.from("lead_activities")
-        .select("id,lead_id,activity_type,body,due_at,completed_at")
-        .eq("workspace_id", profile.workspace_id).eq("id", activity.id).maybeSingle();
-      const verified = !verifyError && verifiedActivity?.lead_id === lead.id
-        && verifiedActivity?.activity_type === "follow_up"
-        && new Date(verifiedActivity?.due_at || "").getTime() === new Date(payload.due_at).getTime()
-        && !verifiedActivity?.completed_at;
-      return json({
-        ok: true,
-        verified,
-        reply: verified ? "CRM follow-up scheduled and verified for " + (lead.name || lead.company_name || "the selected lead") + ". It will appear in the CRM follow-up list; no customer message was sent."
-          : "The follow-up was saved, but Plivex could not verify the final CRM activity. Check the lead timeline before retrying.",
-        created: [{ type: "schedule_lead_follow_up", id: activity.id }],
-        verification: [{ type: "schedule_lead_follow_up", id: activity.id, verified }],
-        follow_up: verified ? { lead_name: lead.name || lead.company_name || null, due_at: verifiedActivity.due_at, body: verifiedActivity.body } : null,
-      }, 200, origin);
-    }
-    if (actions.some((action: any) => action.type === "create_branch")) {
-      if (actions.length !== 1) return json({ error: "Branch creation must be confirmed separately so the workspace structure is auditable." }, 400, origin);
-      const payload = actions[0].payload;
-      const globalDb = supabase.schema("global");
-      const { data: branch, error: branchError } = await globalDb.from("workspace_branches").insert({
-        workspace_id: profile.workspace_id,
-        branch_code: payload.branch_code,
-        name: payload.name,
-        address: payload.address || {},
-        status: "active",
-        created_by: user.id,
-      }).select("id,branch_code,name,address,status").single();
-      if (branchError || !branch?.id) {
-        const duplicate = branchError?.code === "23505";
-        console.error("Assistant branch creation rejected", { code: branchError?.code, userId: user.id });
-        return json({ error: duplicate ? "That branch code is already used in this workspace. Choose a different code." : "The branch could not be created. Check administrator permissions and branch details." }, duplicate ? 409 : branchError?.code === "42501" ? 403 : 400, origin);
-      }
-      const { data: verifiedBranch, error: verifyError } = await globalDb.from("workspace_branches")
-        .select("id,branch_code,name,status").eq("workspace_id", profile.workspace_id).eq("id", branch.id).maybeSingle();
-      const verified = !verifyError && verifiedBranch?.status === "active"
-        && verifiedBranch?.branch_code === payload.branch_code && verifiedBranch?.name === payload.name;
-      return json({
-        ok: true,
-        verified,
-        reply: verified ? "Workspace branch created and verified. It is active and ready for branch-specific operations."
-          : "The branch was created, but Plivex could not verify its final record. Check workspace branch settings before retrying.",
-        created: [{ type: "create_branch", id: branch.id }],
-        verification: [{ type: "create_branch", id: branch.id, verified }],
-        branch: verified ? verifiedBranch : null,
-      }, 200, origin);
-    }
-    if (actions.some((action: any) => action.type === "invite_staff")) {
-      if (actions.length !== 1) return json({ error: "Staff invitations must be confirmed separately so each role and quota check is auditable." }, 400, origin);
-      const payload = actions[0].payload;
-      const { data: invitation, error: inviteError } = await supabase.functions.invoke("send-team-invite", {
-        body: { to: payload.email, role: payload.role, name: payload.name },
-      });
-      if (inviteError || !invitation?.ok || !invitation?.membershipId || !invitation?.code) {
-        const reason = String(invitation?.error || inviteError?.message || "");
-        const message = reason.includes("PLAN_FEATURE_LOCKED") ? "Staff invitations are locked on the current workspace plan."
-          : reason.includes("PLAN_LIMIT_REACHED") ? "The workspace has reached its current staff-member limit."
-          : reason.includes("Admin only") ? "Only the workspace owner or an authorized administrator can invite staff."
-          : reason.includes("Already an active member") ? "This email already belongs to an active workspace member."
-          : "The staff invitation could not be created. Check the email, role, workspace plan and team permissions.";
-        return json({ error: message }, reason.includes("PLAN_LIMIT_REACHED") ? 409 : reason.includes("Admin only") ? 403 : 400, origin);
-      }
-      const { data: member, error: memberVerifyError } = await supabase.from("workspace_members")
-        .select("id,email,role,status").eq("workspace_id", profile.workspace_id).eq("id", invitation.membershipId).maybeSingle();
-      const verified = !memberVerifyError && member?.status === "invited"
-        && member?.role === payload.role && String(member?.email || "").toLowerCase() === payload.email;
-      const inviteUrl = "https://plivex.in/register?invite_token=" + encodeURIComponent(invitation.code);
-      return json({
-        ok: true,
-        verified,
-        reply: verified ? (invitation.emailSent ? "Staff invitation created and email delivery confirmed." : "Staff invitation created. Email delivery was not confirmed; share the invite code manually.")
-          : "The invite was created, but Plivex could not verify the workspace membership record. Check Team Management before retrying.",
-        created: [{ type: "invite_staff", id: invitation.membershipId }],
-        verification: [{ type: "invite_staff", id: invitation.membershipId, verified }],
-        staff_invitation: verified ? { email: member.email, role: member.role, invite_code: invitation.code, invite_url: inviteUrl, email_sent: Boolean(invitation.emailSent), warning: invitation.warning || null } : null,
-      }, 200, origin);
-    }
-    if (actions.some((action: any) => action.type === "invite_supplier")) {
-      if (actions.length !== 1) return json({ error: "Supplier invitations must be confirmed separately so each invitation is auditable." }, 400, origin);
-      const payload = actions[0].payload;
-      const { data: invitation, error: inviteError } = await supabase.functions.invoke("workspace-supplier-portal", {
-        body: { action: "invite.create", supplierName: payload.supplier_name, email: payload.email },
-      });
-      if (inviteError || !invitation?.ok || !invitation?.supplierId) {
-        const reason = String(invitation?.error || inviteError?.message || "");
-        const message = reason.includes("SUPPLIER_ALREADY_EXISTS")
-          ? "This supplier is already approved or archived in this workspace."
-          : "The supplier invitation could not be created. Check the supplier email and workspace permissions.";
-        return json({ error: message }, reason.includes("SUPPLIER_ALREADY_EXISTS") ? 409 : 400, origin);
-      }
-      const { data: supplierRow, error: supplierVerifyError } = await supabase.from("suppliers")
-        .select("id,supplier_name,contact_email,status")
-        .eq("workspace_id", profile.workspace_id).eq("id", invitation.supplierId).maybeSingle();
-      const verified = !supplierVerifyError && supplierRow?.status === "invited"
-        && String(supplierRow?.contact_email || "").toLowerCase() === payload.email;
-      return json({
-        ok: true,
-        verified,
-        reply: verified ? "Supplier invitation created and verified. The secure onboarding link expires in 7 days."
-          : "The supplier invitation was accepted, but Plivex could not verify the supplier record. Check the Supplier Portal before retrying.",
-        created: [{ type: "invite_supplier", id: invitation.supplierId }],
-        verification: [{ type: "invite_supplier", id: invitation.supplierId, verified }],
-        supplier: verified ? { name: supplierRow.supplier_name, email: supplierRow.contact_email, status: supplierRow.status } : null,
-        invitation: verified ? { url: invitation.inviteUrl, email_provider: invitation.emailProvider, expires_at: invitation.expiresAt } : null,
-      }, 200, origin);
-    }
-    if (actions.some((action: any) => action.type === "stock_transfer")) {
-      if (actions.length !== 1) return json({ error: "Stock transfers must be confirmed separately so inventory movements remain atomic." }, 400, origin);
-      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) return json({ error: "The stock transfer confirmation key is invalid. Please prepare the action again." }, 400, origin);
-      const payload = actions[0].payload;
-      const { data: transfer, error: transferError } = await supabase.rpc("india_part4_transfer_stock", {
-        p_stock_id: payload.stock_id,
-        p_to_warehouse_id: payload.to_warehouse_id,
-        p_quantity: payload.quantity,
-        p_idempotency_key: idempotencyKey,
-      });
-      if (transferError) {
-        console.error("Assistant stock transfer rejected", { code: transferError.code, userId: user.id });
-        return json({ error: "The stock transfer could not be completed. Check source stock, destination warehouse and your inventory permissions." }, 400, origin);
-      }
-      if (!transfer?.ok || !transfer?.transfer_id) {
-        const reason = String(transfer?.reason || "");
-        const message = reason === "forbidden" ? "Only a workspace admin, manager or storekeeper can transfer stock."
-          : reason === "insufficient_stock" ? "There is not enough stock at the source warehouse for this transfer."
-          : reason === "warehouse_not_found" ? "The destination warehouse is unavailable or inactive."
-          : reason === "idempotency_conflict" ? "This confirmation key was already used for a different stock transfer. Prepare the action again."
-          : reason === "stock_item_not_found" ? "The source stock item was not found, or it is already in the destination warehouse."
-          : "The stock transfer details were rejected. No stock was moved.";
-        return json({ error: message }, reason === "forbidden" ? 403 : reason === "insufficient_stock" || reason === "idempotency_conflict" ? 409 : 400, origin);
-      }
-      const [transferCheck, itemCheck, movementCheck] = await Promise.all([
-        supabase.from("stock_transfers").select("id,from_warehouse_id,to_warehouse_id")
-          .eq("workspace_id", profile.workspace_id).eq("id", transfer.transfer_id).maybeSingle(),
-        supabase.from("stock_transfer_items").select("id,source_stock_id,destination_stock_id,quantity")
-          .eq("workspace_id", profile.workspace_id).eq("transfer_id", transfer.transfer_id).maybeSingle(),
-        supabase.from("stock_movements").select("movement_type,quantity_delta")
-          .eq("workspace_id", profile.workspace_id).eq("reference_type", "stock_transfer").eq("reference_id", transfer.transfer_id),
-      ]);
-      const movements = movementCheck.data || [];
-      const verified = !transferCheck.error && Boolean(transferCheck.data?.id)
-        && transferCheck.data?.to_warehouse_id === payload.to_warehouse_id
-        && !itemCheck.error && itemCheck.data?.source_stock_id === payload.stock_id
-        && itemCheck.data?.destination_stock_id === transfer.destination_stock_id
-        && Number(itemCheck.data?.quantity) === Number(payload.quantity)
-        && !movementCheck.error && movements.length === 2
-        && movements.some((item: any) => item.movement_type === "transfer_out" && Number(item.quantity_delta) === -Number(payload.quantity))
-        && movements.some((item: any) => item.movement_type === "transfer_in" && Number(item.quantity_delta) === Number(payload.quantity));
-      return json({
-        ok: true,
-        verified,
-        duplicate: Boolean(transfer.duplicate),
-        reply: verified ? "Stock transfer completed and verified. Both warehouse movements are recorded."
-          : "The transfer was accepted, but Plivex could not verify both stock movements. Check the transfer register and stock ledger before retrying.",
-        created: [{ type: "stock_transfer", id: transfer.transfer_id }],
-        verification: [{ type: "stock_transfer", id: transfer.transfer_id, verified }],
-        transfer: verified ? { quantity: payload.quantity, stock_name: payload.stock_name || null, destination_name: payload.destination_name || null } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "create_purchase_order")) {
