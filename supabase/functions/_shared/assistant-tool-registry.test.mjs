@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { BUSINESS_MODULE_CATALOG, ASSISTANT_WRITE_TOOLS, normalizeAssistantActionBatch, describeToolAvailability } from "./assistant-tool-registry.mjs";
 
 const validator = (action) => action && ASSISTANT_WRITE_TOOLS[action.type] && action.payload
@@ -120,6 +121,20 @@ test("catalog exposes no unimplemented write action even when a module is readab
   for (const [moduleName, config] of Object.entries(BUSINESS_MODULE_CATALOG)) {
     for (const action of config.writeTools) {
       assert.ok(ASSISTANT_WRITE_TOOLS[action], moduleName + " cannot expose " + action);
+    }
+  }
+});
+
+
+test("every registered Nova write action has a server confirmation executor in both source snapshots", () => {
+  const entrypoints = [
+    new URL("../assistant-confirm/index.ts", import.meta.url),
+    new URL("../assistant-confirm/source/index.ts", import.meta.url),
+  ];
+  for (const entrypoint of entrypoints) {
+    const source = readFileSync(entrypoint, "utf8");
+    for (const action of Object.keys(ASSISTANT_WRITE_TOOLS)) {
+      assert.ok(source.includes('"' + action + '"') || source.includes("'" + action + "'"), entrypoint.pathname + " missing executor for " + action);
     }
   }
 });
