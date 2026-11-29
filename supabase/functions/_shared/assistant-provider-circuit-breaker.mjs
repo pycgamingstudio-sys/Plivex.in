@@ -62,6 +62,7 @@ export function acquireProviderPermit(provider, modelOrNow = null, maybeNow = Da
 export function recordProviderFailure(provider, status, now = Date.now(), retryAfterSeconds = null, model = null) {
   const code = Number(status);
   const providerWide = [401, 402, 403, 429].includes(code);
+  if (providerWide && model) circuits.delete(getCircuitKey(provider, model));
   recordFailureForKey(getCircuitKey(provider, providerWide ? null : model), code, now, retryAfterSeconds);
 }
 
