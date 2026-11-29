@@ -25,8 +25,7 @@ create table if not exists public.bank_transaction_payment_allocations (
     references public.bank_statement_transactions(workspace_id,id) on delete restrict,
   foreign key(global_workspace_id,invoice_id)
     references global.invoices(workspace_id,id) on delete restrict,
-  foreign key(global_workspace_id,invoice_payment_id)
-    references global.invoice_payments(workspace_id,id) on delete restrict
+  foreign key(invoice_payment_id) references global.invoice_payments(id) on delete restrict
 );
 
 create index if not exists bank_transaction_payment_allocations_txn_idx
@@ -41,6 +40,37 @@ create policy bank_transaction_payment_allocations_read on public.bank_transacti
   using (public.has_ws_role(workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]));
 revoke insert,update,delete on public.bank_transaction_payment_allocations from anon,authenticated;
 grant select on public.bank_transaction_payment_allocations to authenticated;
+
+
+create or replace function public.main_workspace_list_bank_allocation_invoices(p_workspace_id text)
+returns jsonb
+language plpgsql security definer
+set search_path=pg_catalog,public,global
+as $function$
+declare v_user uuid:=auth.uid(); v_invoices jsonb;
+begin
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'id',i.id,'invoice_number',i.invoice_number,'client_name',coalesce(c.name,''),
+    'currency_code',i.currency_code,'total_minor',i.total_minor,
+    'amount_paid_minor',i.amount_paid_minor,
+    'outstanding_minor',i.total_minor-i.amount_paid_minor,
+    'due_date',i.due_date
+  ) order by i.due_date nulls last,i.issue_date), '[]'::jsonb)
+  into v_invoices
+  from global.invoices i
+  left join global.clients c on c.workspace_id=i.workspace_id and c.id=i.client_id
+  where i.workspace_id=p_workspace_id::uuid
+    and i.status in ('issued','partially_paid','overdue')
+    and i.total_minor>i.amount_paid_minor;
+  return jsonb_build_object('ok',true,'invoices',v_invoices);
+end;
+$function$;
+
+revoke all on function public.main_workspace_list_bank_allocation_invoices(text) from public,anon;
+grant execute on function public.main_workspace_list_bank_allocation_invoices(text) to authenticated;
 
 create or replace function public.main_workspace_allocate_bank_credit_to_invoice(
   p_workspace_id text,
