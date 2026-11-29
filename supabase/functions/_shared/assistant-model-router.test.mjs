@@ -381,3 +381,13 @@ test("provider-wide quota circuit blocks sibling OpenRouter models", () => {
   recordProviderFailure("openrouter", 429, 1001, null, "google/gemma-4-31b-it:free");
   assert.equal(acquireProviderPermit("openrouter", "google/gemma-4-26b-a4b-it:free", 1002), false);
 });
+
+
+test("blocked model does not strand a provider-wide half-open probe", () => {
+  recordProviderFailure("groq", 429, 1000);
+  recordProviderFailure("groq", 429, 1001);
+  recordProviderFailure("groq", 503, 1000, 3600, "openai/gpt-oss-120b");
+  recordProviderFailure("groq", 503, 1001, 3600, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 901002), false);
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-20b", 901003), true);
+});
