@@ -21,6 +21,7 @@ declare
   v_name text := nullif(btrim(p_name), '');
   v_position integer;
   v_count integer;
+  v_old_name text;
 begin
   if v_user is null or not public.has_ws_role(
     p_workspace_id, array['admin'::app_role,'manager'::app_role]
@@ -45,6 +46,7 @@ begin
     select * into v_stage from public.workspace_crm_stages
       where workspace_id=p_workspace_id and id=p_stage_id for update;
     if not found then return jsonb_build_object('ok',false,'reason','stage_not_found'); end if;
+    v_old_name:=v_stage.name;
 
     if not coalesce(p_is_active,true) and v_stage.is_active then
       if exists(select 1 from public.leads where workspace_id=p_workspace_id and stage=v_stage.name) then
@@ -61,9 +63,9 @@ begin
       where workspace_id=p_workspace_id and id=p_stage_id
       returning * into v_stage;
 
-    if v_stage.name is distinct from v_name then
+    if v_old_name is distinct from v_name then
       update public.leads set stage=v_name,updated_at=now()
-        where workspace_id=p_workspace_id and stage=v_stage.name;
+        where workspace_id=p_workspace_id and stage=v_old_name;
     end if;
 
     if p_position is not null then
