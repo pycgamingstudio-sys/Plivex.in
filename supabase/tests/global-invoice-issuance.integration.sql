@@ -247,6 +247,9 @@ DECLARE
   v_bucket_total bigint;
 BEGIN
   v_aging:=public.main_workspace_party_balance_aging('cccccccc-cccc-4ccc-8ccc-cccccccccccc','2026-11-29'::date);
+  IF (public.main_workspace_party_balance_aging('dddddddd-dddd-4ddd-8ddd-dddddddddddd','2026-11-29'::date)->>'reason')<>'forbidden' THEN
+    RAISE EXCEPTION 'Party ageing must deny access to another workspace';
+  END IF;
   IF v_aging->>'ok'<>'true'
     OR v_aging->>'as_of'<>'2026-11-29'
     OR jsonb_typeof(v_aging->'accounts_receivable')<>'array'
