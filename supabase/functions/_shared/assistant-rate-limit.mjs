@@ -3,7 +3,7 @@ export const NOVA_REQUEST_LIMITS = Object.freeze({
   minute: Object.freeze({ limit: 15, windowSeconds: 60 }),
 });
 
-export async function buildNovaRateLimitKey(workspaceId, userId, cryptoApi = globalThis.crypto) {
+export async function buildNovaRateLimitKey(workspaceId: unknown, userId: unknown, cryptoApi: Crypto = globalThis.crypto) {
   const workspace = String(workspaceId || "").trim();
   const user = String(userId || "").trim();
   if (!workspace || !user || !cryptoApi?.subtle?.digest) return null;
@@ -12,7 +12,7 @@ export async function buildNovaRateLimitKey(workspaceId, userId, cryptoApi = glo
   return "nova:" + [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-export async function consumeNovaRequestQuota(admin, { workspaceId, userId, cryptoApi = globalThis.crypto } = {}) {
+export async function consumeNovaRequestQuota(admin: any, { workspaceId, userId, cryptoApi = globalThis.crypto }: { workspaceId?: unknown; userId?: unknown; cryptoApi?: Crypto } = {}) {
   if (!admin || typeof admin.rpc !== "function") return { ok: false, reason: "rate_limit_unavailable" };
   const key = await buildNovaRateLimitKey(workspaceId, userId, cryptoApi);
   if (!key) return { ok: false, reason: "rate_limit_unavailable" };
