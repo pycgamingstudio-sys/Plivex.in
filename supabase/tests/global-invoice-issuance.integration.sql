@@ -236,6 +236,10 @@ VALUES ('ageing-owner-6666','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
  '66666666-6666-4666-8666-666666666666','66666666-6666-4666-8666-666666666666',
  'Global Data A','global-data-a@example.test','admin','active')
 ON CONFLICT DO NOTHING;
+INSERT INTO public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active)
+VALUES ('88888888-8888-4888-8888-000000000005','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+ 'cccccccc-cccc-4ccc-8ccc-cccccccccccc','1099','Refund Matching Bank','asset','debit',true)
+ON CONFLICT(id) DO NOTHING;
 SELECT set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
 SELECT set_config('request.jwt.claim.role','authenticated',true);
 
@@ -287,6 +291,68 @@ BEGIN
   END LOOP;
 END
 $party_balance_aging$;
+
+DO $bank_refund_match$
+DECLARE
+  v_refund record;
+  v_bank jsonb;
+  v_import jsonb;
+  v_suggestions jsonb;
+  v_confirm jsonb;
+  v_transaction_id uuid;
+  v_matched_refund_id uuid;
+BEGIN
+  SELECT id,amount_minor,currency_code,refund_date,reference
+  INTO v_refund
+  FROM global.invoice_refunds
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+  ORDER BY created_at DESC
+  LIMIT 1;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Refund fixture is required for bank matching integration'; END IF;
+
+  v_bank:=public.main_workspace_create_bank_account(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc','Test Bank','Refund Match Account','1234',
+    v_refund.currency_code,'88888888-8888-4888-8888-000000000005',0
+  );
+  IF v_bank->>'ok'<>'true' THEN RAISE EXCEPTION 'Bank account fixture failed: %',v_bank; END IF;
+
+  v_import:=public.main_workspace_import_bank_statement(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_bank->>'bank_account_id')::uuid,
+    jsonb_build_array(jsonb_build_object(
+      'date',v_refund.refund_date::text,
+      'description','Customer refund bank debit',
+      'reference',v_refund.reference,
+      'amount',v_refund.amount_minor::numeric/100,
+      'direction','debit'
+    )),
+    0,0,v_refund.refund_date,v_refund.refund_date,
+    '99999999-9999-4999-8999-999999999991'
+  );
+  IF v_import->>'ok'<>'true' THEN RAISE EXCEPTION 'Refund statement import failed: %',v_import; END IF;
+
+  v_suggestions:=public.main_workspace_suggest_bank_matches(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid
+  );
+  IF v_suggestions->>'ok'<>'true' OR (v_suggestions->>'suggestions')::integer<>1 THEN
+    RAISE EXCEPTION 'Refund bank match was not uniquely suggested: %',v_suggestions;
+  END IF;
+
+  SELECT id,matched_refund_id INTO v_transaction_id,v_matched_refund_id
+  FROM public.bank_statement_transactions
+  WHERE import_id=(v_import->>'import_id')::uuid;
+  IF v_matched_refund_id IS DISTINCT FROM v_refund.id THEN
+    RAISE EXCEPTION 'Refund suggestion linked the wrong refund: expected %, got %',v_refund.id,v_matched_refund_id;
+  END IF;
+
+  v_confirm:=public.main_workspace_confirm_bank_match(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',v_transaction_id
+  );
+  IF v_confirm->>'ok'<>'true' OR NOT EXISTS(
+    SELECT 1 FROM public.bank_statement_transactions
+    WHERE id=v_transaction_id AND status='matched'
+  ) THEN RAISE EXCEPTION 'Refund match confirmation failed: %',v_confirm; END IF;
+END
+$bank_refund_match$;
 RESET ROLE;
 
 SET ROLE authenticated;
