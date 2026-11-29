@@ -289,3 +289,31 @@ test("open provider circuit is bypassed while a healthy fallback answers", async
   assert.equal(second.provider, "openrouter");
   assert.equal(calls.some((url) => url.includes("generativelanguage.googleapis.com")), false);
 });
+
+
+test("Gemini Flash Lite fallback omits the unsupported complex schema but keeps JSON mode", async () => {
+  const bodyWithSchema = {
+    ...geminiBody,
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: { type: "OBJECT", properties: { reply: { type: "STRING" }, actions: { type: "ARRAY", items: { type: "OBJECT", properties: { type: { type: "STRING", enum: ["create_invoice", "create_purchase_order"] }, payload: { type: "OBJECT", properties: { amount: { type: "NUMBER" }, details: { type: "OBJECT", properties: { note: { type: "STRING" } } } } } } } } } },
+    },
+  };
+  const requestWithSchema = { ...requestOptions, body: JSON.stringify(bodyWithSchema) };
+  const attempts = [];
+  const fetchImpl = async (url, options) => {
+    const sent = JSON.parse(options.body);
+    attempts.push({ url, sent });
+    if (url.includes("gemini-3.8-flash:")) return response(503, { error: { message: "primary capacity" } });
+    assert.equal(sent.generationConfig.responseMimeType, "application/json");
+    if (sent.generationConfig.responseSchema) return response(400, { error: { message: "schema has too many states" } });
+    return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Backup model recovered", actions: [] }) }] } }] });
+  };
+  const result = await generateWithFallback({ requestOptions: requestWithSchema, geminiKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  assert.equal(result.ok, true);
+  assert.equal(result.provider, "gemini");
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.ok(attempts[0].sent.generationConfig.responseSchema);
+  assert.equal(attempts[1].sent.generationConfig.responseSchema, undefined);
+  assert.equal(attempts[1].sent.generationConfig.responseMimeType, "application/json");
+});
