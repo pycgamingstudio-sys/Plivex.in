@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBusinessIntentHints, classifyBusinessIntents, parseBusinessAmount, parseBusinessQuantity } from "./assistant-intent-planner.mjs";
+import { buildBusinessIntentHints, classifyBusinessIntents, classifyNovaExtendedWriteActions, parseBusinessAmount, parseBusinessQuantity } from "./assistant-intent-planner.mjs";
 
 test("parses Indian and abbreviated amounts without guessing malformed values", () => {
   assert.equal(parseBusinessAmount("₹50,000"), 50000);
