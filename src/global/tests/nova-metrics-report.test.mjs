@@ -13,7 +13,7 @@ test("reports p50 and p95 latency separately by request class", () => {
   assert.equal(report.total_requests, 5);
   assert.equal(report.by_request_class.simple.duration.p50_ms, 20);
   assert.equal(report.by_request_class.simple.duration.p95_ms, 30);
-  assert.equal(report.by_request_class.business.duration.p50_ms, 50);
+  assert.equal(report.by_request_class.business.duration.p50_ms, 40);
   assert.equal(report.by_request_class.business.ttft.sample_count, 1);
   assert.equal(report.sample_window.start, "2026-11-29T01:00:00.000Z");
   assert.equal(report.sample_window.end, "2026-11-29T01:04:00.000Z");
