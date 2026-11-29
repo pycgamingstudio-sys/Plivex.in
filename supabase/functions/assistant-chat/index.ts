@@ -775,6 +775,14 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                   ? { sales: data.sales.slice(0, 36), verified: true }
                   : null).catch(() => null)
               : Promise.resolve(null);
+            const actualCashMovementsInvocation = needsGlobalFinanceContext && isGlobalWorkspace
+              ? Promise.resolve(supabase.rpc("main_workspace_actual_cash_movements", {
+                  p_workspace_id: profile.workspace_id,
+                  p_months: 6,
+                })).then(({ data, error }: any) => !error && data?.ok && Array.isArray(data.movements)
+                  ? { movements: data.movements.slice(0, 36), source: String(data.source || ""), caveat: String(data.caveat || ""), verified: true }
+                  : null).catch(() => null)
+              : Promise.resolve(null);
             const clientsInvocation = needsGlobalClientContext
               ? supabase.functions.invoke("global-business-records", {
                   body: { action: "list", table: "clients", workspace_id: profile.workspace_id, limit: 100 },
@@ -853,10 +861,10 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                   body: { action: "list", resource: "warehouse_stock_levels", workspace_id: profile.workspace_id, limit: 500 },
                 }).then(({ data, error }: any) => !error && Array.isArray(data?.records) ? data.records.slice(0, 500) : null).catch(() => null)
               : Promise.resolve(null);
-            const combined = Promise.all([financeInvocation, financialStatementsInvocation, cashflowForecastInvocation, salesAnalyticsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then(([finance, financialStatements, cashflowForecast, salesAnalytics, clients, expenses, products, stockLevels, suppliers, transferWarehouses, transferStockLevels, branches, members, approvals]) => {
-              if (!finance && !financialStatements && !cashflowForecast && !salesAnalytics && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
+            const combined = Promise.all([financeInvocation, financialStatementsInvocation, cashflowForecastInvocation, salesAnalyticsInvocation, actualCashMovementsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then(([finance, financialStatements, cashflowForecast, salesAnalytics, actualCashMovements, clients, expenses, products, stockLevels, suppliers, transferWarehouses, transferStockLevels, branches, members, approvals]) => {
+              if (!finance && !financialStatements && !cashflowForecast && !salesAnalytics && !actualCashMovements && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
               return {
-                global_workspace: isGlobalWorkspace || Boolean(finance || financialStatements || cashflowForecast || salesAnalytics || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
+                global_workspace: isGlobalWorkspace || Boolean(finance || financialStatements || cashflowForecast || salesAnalytics || actualCashMovements || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
                 country_code: finance?.country_code || globalUser?.country_code || null,
                 currency_code: clients?.currency_code || expenses?.currency_code || products?.currency_code || globalUser?.currency_code || null,
                 invoices: finance?.invoices || [],
@@ -867,6 +875,10 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 cashflow_forecast_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !cashflowForecast,
                 sales_analytics: salesAnalytics?.sales || null,
                 sales_analytics_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !salesAnalytics,
+                actual_cash_movements: actualCashMovements?.movements || null,
+                actual_cash_movements_source: actualCashMovements?.source || null,
+                actual_cash_movements_caveat: actualCashMovements?.caveat || null,
+                actual_cash_movements_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !actualCashMovements,
                 clients: clients?.records || [],
                 expenses: expenses?.records || [],
                 products: products?.records || [],
