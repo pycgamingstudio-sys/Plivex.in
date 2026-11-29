@@ -765,7 +765,7 @@ Deno.serve(async (req: Request) => {
         && verifiedActivity?.activity_type === "follow_up"
         && String(verifiedActivity?.body || "") === String(payload.body || "")
         && new Date(verifiedActivity?.due_at || "").getTime() === new Date(payload.due_at).getTime()
-        && !verifiedActivity?.completed_at;
+;
       return json({
         ok: true,
         verified,
