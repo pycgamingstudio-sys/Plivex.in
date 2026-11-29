@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { calculateIndiaInvoiceLines } from "../_shared/tax/india-invoice-math.mjs";
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.plivex\.pages\.dev$/.test(origin);
@@ -157,10 +158,6 @@ Deno.serve(async(req:Request)=>{
       }
       const invoiceSubtotal=Number(invoice.subtotal||0);
       const invoiceDiscount=Number(invoice.discount||0);
-      const discountAmount=invoice.discount_type==="percent"
-        ? invoiceSubtotal*invoiceDiscount/100
-        : Math.min(invoiceDiscount,invoiceSubtotal);
-      const taxableTotal=Math.max(0,invoiceSubtotal-discountAmount);
       const cgst=Number(invoice.cgst||0),sgst=Number(invoice.sgst||0),igst=Number(invoice.igst||0);
       const totalTax=Number(invoice.tax_value||0),invoiceTotal=Number(invoice.total||0);
       if(!Number.isFinite(invoiceSubtotal)||!Number.isFinite(invoiceDiscount)||invoiceDiscount<0
@@ -169,41 +166,41 @@ Deno.serve(async(req:Request)=>{
       if(Math.abs(cgst+sgst+igst-totalTax)>0.02) errors.push("Stored CGST, SGST and IGST do not reconcile to the invoice tax total.");
       if(supplyType==="INTRA"&&(Math.abs(igst)>0.02||Math.abs(cgst-sgst)>0.02)) errors.push("Intra-state invoices must use matching CGST and SGST, not IGST.");
       if(supplyType==="INTER"&&(Math.abs(cgst)>0.02||Math.abs(sgst)>0.02)) errors.push("Inter-state invoices must use IGST, not CGST/SGST.");
-      if(gstin(sellerGstin)&&/^\d{2}$/.test(placeOfSupply)) {
+      if(gstin(sellerGstin)&&/^\\d{2}$/.test(placeOfSupply)) {
         const sellerState=sellerGstin.slice(0,2);
         if((supplyType==="INTRA"&&sellerState!==placeOfSupply)||(supplyType==="INTER"&&sellerState===placeOfSupply))
           errors.push("Supply type does not match the seller GSTIN state and place of supply.");
       }
-      const discountRounded=Number(discountAmount.toFixed(2));
-      let allocatedDiscount=0;
-      const payloadItems=(items||[]).map((item:any,index:number)=>{
-        const lineSubtotal=Number(item.quantity||0)*Number(item.rate||0);
-        const lineDiscount=index===(items||[]).length-1
-          ? Number(Math.max(0,discountRounded-allocatedDiscount).toFixed(2))
-          : Math.floor((invoiceSubtotal>0?lineSubtotal/invoiceSubtotal*discountRounded:0)*100+1e-8)/100;
-        allocatedDiscount+=lineDiscount;
-        const taxableValue=Number(Math.max(0,lineSubtotal-lineDiscount).toFixed(2));
-        const lineRate=Number(item.gst_rate||0)||Number(invoice.tax_rate||0);
-        return {description:item.description,hsn_sac_code:item.hsn_sac_code,unit_code:item.unit_code,
-          quantity:item.quantity,unit_price:item.rate,discount_amount:lineDiscount,
-          taxable_value:taxableValue,tax_rate:lineRate,
-          tax_amount:Number((taxableValue*lineRate/100).toFixed(2))};
-      });
-      const lineTaxTotal=payloadItems.reduce((sum:number,item:any)=>sum+Number(item.tax_amount||0),0);
-      const lineRoundingTolerance=Math.max(0.02,payloadItems.length*0.005+0.01);
-      const lineTaxableTotal=payloadItems.reduce((sum:number,item:any)=>sum+Number(item.taxable_value||0),0);
-      if(Math.abs(lineTaxTotal-Number(totalTax.toFixed(2)))>lineRoundingTolerance)
-        errors.push("Invoice line tax does not reconcile to the stored tax total; review discount and GST rates.");
-      if(Math.abs(lineTaxableTotal-Number(taxableTotal.toFixed(2)))>lineRoundingTolerance)
-        errors.push("Allocated line discounts do not reconcile to the invoice taxable value.");
-      if(Math.abs(taxableTotal+totalTax-invoiceTotal)>0.05)
+      let invoiceMath:any=null;
+      try {
+        invoiceMath=calculateIndiaInvoiceLines({
+          items,invoiceSubtotal:invoice.subtotal,discountType:invoice.discount_type,
+          discount:invoice.discount??0,invoiceTaxRate:invoice.tax_rate??0,
+        });
+      } catch {
+        errors.push("Invoice line amounts, discount allocation or GST rates are invalid for paise-accurate payload preparation.");
+      }
+      const payloadItems=invoiceMath?.lines||[];
+      if(invoiceMath) {
+        if(Math.abs(invoiceMath.computedLineSubtotalMinor-invoiceMath.subtotalMinor)>1)
+          errors.push("Invoice line subtotals do not reconcile to the stored invoice subtotal.");
+        if(Math.abs(invoiceMath.lineTaxableMinor-invoiceMath.taxableMinor)>1)
+          errors.push("Allocated line discounts do not reconcile to the invoice taxable value.");
+        const lineTaxRoundingTolerance=Math.max(2,payloadItems.length);
+        if(Math.abs(invoiceMath.lineTaxMinor-Math.round(totalTax*100))>lineTaxRoundingTolerance)
+          errors.push("Invoice line GST does not reconcile to the stored invoice tax total; review line GST rates and discounts.");
+      }
+      if(Math.abs(invoiceSubtotal-(invoiceDiscount>=0?invoiceSubtotal:0))<0) errors.push("Invoice subtotal is invalid.");
+      const discountRounded=invoiceMath?invoiceMath.discountMinor/100:Number.NaN;
+      const taxableTotal=invoiceMath?invoiceMath.taxableMinor/100:Number.NaN;
+      if(!Number.isFinite(taxableTotal)||Math.abs(taxableTotal+totalTax-invoiceTotal)>0.05)
         errors.push("Taxable value plus tax does not reconcile to the invoice total.");
       const payload={document_type:"INV",document_number:invoice.number,document_date:invoice.issue_date,
         supply_type:supplyType,place_of_supply_state:placeOfSupply,
         seller:{legal_name:seller.name,address:seller.address,gstin:sellerGstin},
         buyer:{name:buyerDetails?.name||invoice.client_name,gstin:buyerDetails?.gstin||null,address:buyerDetails?.address||null},
         currency:"INR",discount_amount:discountRounded,
-        tax_totals:{taxable_value:Number(taxableTotal.toFixed(2)),cgst:Number(cgst.toFixed(2)),sgst:Number(sgst.toFixed(2)),igst:Number(igst.toFixed(2)),total_tax:Number(totalTax.toFixed(2))},
+        tax_totals:{taxable_value:taxableTotal,cgst:Number(cgst.toFixed(2)),sgst:Number(sgst.toFixed(2)),igst:Number(igst.toFixed(2)),total_tax:Number(totalTax.toFixed(2))},
         total:Number(invoiceTotal.toFixed(2)),items:payloadItems};
       const fingerprint=await sha256({invoice_id:invoice.id,payload});
       const {data:keyRecord,error:keyError}=await admin.from("workspace_einvoice_records").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",body.idempotency_key).maybeSingle();
