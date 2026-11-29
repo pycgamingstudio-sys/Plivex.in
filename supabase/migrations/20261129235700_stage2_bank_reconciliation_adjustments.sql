@@ -5,7 +5,7 @@ create table if not exists public.bank_reconciliation_adjustments (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null,
   import_id uuid not null references public.bank_statement_imports(id) on delete restrict,
-  adjustment_minor bigint not null check(adjustment_minor<>0 and abs(adjustment_minor)<=1000000000000),
+  adjustment_minor bigint not null check(adjustment_minor<>0 and adjustment_minor between -1000000000000 and 1000000000000),
   currency_code text not null check(currency_code ~ '^[A-Z]{3}$'),
   reason text not null check(char_length(btrim(reason)) between 5 and 500),
   status text not null default 'approved' check(status='approved'),
@@ -44,7 +44,7 @@ begin
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   if p_import_id is null or p_adjustment_minor is null or p_adjustment_minor=0
-    or abs(p_adjustment_minor)>1000000000000
+    or p_adjustment_minor < -1000000000000 or p_adjustment_minor > 1000000000000
     or p_idempotency_key is null or p_reason is null
     or char_length(btrim(p_reason)) not between 5 and 500 then
     return jsonb_build_object('ok',false,'reason','invalid_adjustment');
