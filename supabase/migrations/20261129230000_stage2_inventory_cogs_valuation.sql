@@ -70,6 +70,18 @@ begin
       add constraint invoice_stock_allocations_valuation_status
       check (valuation_status in ('valued','untracked'));
   end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conname = 'invoice_stock_allocations_valuation_consistency'
+      and conrelid = 'global.invoice_stock_allocations'::regclass
+  ) then
+    alter table global.invoice_stock_allocations
+      add constraint invoice_stock_allocations_valuation_consistency
+      check (
+        (valuation_status = 'valued' and unit_cost_minor is not null and extended_cost_minor is not null)
+        or (valuation_status = 'untracked' and unit_cost_minor is null and extended_cost_minor is null)
+      );
+  end if;
 end
 $$;
 
