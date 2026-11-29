@@ -94,4 +94,6 @@ test("routes explicit supplier invites, staff invites and CRM follow-ups to dist
   assert.deepEqual(classifyNovaExtendedWriteActions("invite staff member Rahul"), ["invite_staff"]);
   assert.deepEqual(classifyNovaExtendedWriteActions("schedule lead follow-up for Rahul"), ["schedule_lead_follow_up"]);
   assert.deepEqual(classifyNovaExtendedWriteActions("adjust stock for Sugar"), ["adjust_global_stock"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("stock adjust kar do"), ["adjust_global_stock"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("स्टॉक एडजस्ट करो"), ["adjust_global_stock"]);
 });
