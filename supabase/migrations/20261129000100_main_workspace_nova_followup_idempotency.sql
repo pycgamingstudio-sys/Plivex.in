@@ -31,6 +31,7 @@ begin
   end if;
 
   if p_idempotency_key is null
+    or p_request_hash is null
     or p_request_hash !~ '^[0-9a-f]{64}$'
     or p_body is null
     or length(btrim(p_body)) < 1
