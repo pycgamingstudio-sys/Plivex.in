@@ -24,10 +24,10 @@
 | Accounting | Double-entry journal foundation, chart of accounts, trial balance, general ledger, P&L/balance sheet, period close, cash-flow reporting | Verify all source events post exactly once; close adjustments, vendor statement reconciliation and complete receivable/payable ageing |
 | Banking / FX | CSV statement import, review-first matching, reconciliation, manual dated FX rates and currency-scoped reports | Direct bank/Open Banking feeds, provider consent lifecycle, vendor statement matching and realized/unrealized FX close controls |
 | CRM | Customer/lead records, configurable pipelines, ownership, activity/audit, follow-up reminders and conversion | Website lead-capture forms, customer communication history and tested external lead-source adapters |
-| Inventory / procurement | Stock movements, warehouses, serial/batch traceability, transfers, purchase orders, GRN/receipts, returns, supplier onboarding, batch cost layers, invoice-level immutable stock-cost snapshots and deferred idempotent COGS journals (debit COGS / credit inventory; untracked allocations block posting rather than inventing cost) | COGS reconciliation/retry operations and reversal lifecycle, demand-based replenishment, stock forecasting and supplier self-service order/document lifecycle |
-| Team / governance | Role checks, branch scoping, sequential approvals, permission delegation, audit events and controlled exports; active-branch status is now checked before owner/admin branch bypass, and the trigger uses the signed JWT role claim for service-role handling | Table-by-table RLS and SECURITY DEFINER review; expiry/revocation edge cases and branch-level report regression |
+| Inventory / procurement | Stock movements, warehouses, serial/batch traceability, transfers, purchase orders, GRN/receipts, returns, supplier onboarding, batch cost layers, invoice-level immutable stock-cost snapshots and deferred idempotent COGS journals; disposable PostgreSQL invoice-issue coverage verifies exact batch valuation, balanced journal posting and no duplicate journal on an idempotent retry | COGS reconciliation/retry operations and reversal lifecycle, demand-based replenishment, stock forecasting and supplier self-service order/document lifecycle |
+| Team / governance | Role checks, branch scoping, sequential approvals, permission delegation, audit events and controlled exports; active-branch status is checked before owner/admin branch bypass, the trigger uses the signed JWT role claim, and the legacy quotation RPC is restricted to the service role behind the authenticated Edge Function boundary | Table-by-table RLS and SECURITY DEFINER review; expiry/revocation edge cases and branch-level report regression |
 | Documents | Private OCR worker and review-first extraction; electronic-signature audit record | Secure searchable document vault lifecycle and qualified DSC/eSign integration; current signature record is not a certified signature |
-| API / webhooks / MCP | Scoped public API, rate limits, idempotency, webhook security and MCP JSON-RPC tool surface | Expand resource write scopes, developer onboarding/docs, key rotation and provider-specific integration tests |
+| API / webhooks / MCP | Scoped public API with stable cursor pagination, bounded request bodies, structured errors, idempotent `leads.create` write scope, rate limits, webhook security and cursor-paginated MCP JSON-RPC read tools | Additional reviewed resource write scopes, developer onboarding/docs, key rotation and provider-specific integration tests |
 | Automation | Scheduled reminders/follow-ups, execution history, retries/dead-letter replay, and a visual event/schedule builder with validated invoice-status, lead-stage and signed-webhook conditions; current action catalog remains limited to review-task creation | Approval-gated actions and an expanded, explicitly safe action catalog; no autonomous financial writes or external messages |
 | Commercial engine | Country/currency price registry, Paddle checkout/webhook contracts and entitlement foundations | Verify each live provider price object, grandfathering and plan-to-feature mapping without changing existing identifiers |
 | Global operations | Seven-country identity/localization foundations, Main Workspace country/currency guards and FX-aware reports | Country-by-country tax/legal verification, consolidated branch/country reporting and localization smoke tests |
@@ -86,7 +86,7 @@ A workstream is not complete until its database and server-side behavior, Main W
 - All 16 RLS-without-policy tables were checked against live table ACLs. None grants table privileges to `authenticated` or `anon`; the listed grants are restricted to `service_role` (and platform ownership). This reduces direct PostgREST exposure for these tables, but does not replace review of service-role call paths, views, functions or future grants.
 - The 72 SECURITY DEFINER findings include Nova/assistant functions and non-AI workspace functions. A finding means authenticated execution is granted; it is not by itself proof of an exploit. The non-AI functions still require argument-tampering, cross-workspace denial, role and least-privilege tests. Do not mass-revoke execution because application RPC flows may depend on these functions.
 - Leaked-password protection remains a project Auth configuration warning. It cannot be certified or fixed by a repository-only change; enable it in Supabase Auth settings and verify with an authentication test.
-- A prior combined CI run on commit `b93f1487891808aafcac77fc7bc01faa1a3a78ba` passed build/lint/typecheck and disposable PostgreSQL migration replay, rollback, RLS/event/service-role boundaries, and international invoice/payment/quotation/accounting flow tests. This is an older commit, not verification of the current PR head. Current-head CI is being rerun after the branch reconciliation and COGS/API regression fixes.
+- Combined PR #260 code commit `60a30df2a491f1770073ad5d82c1e3d54479f4d2` passed the CI build, isolated Global Foundation tests, disposable PostgreSQL migration replay/integration (including invoice COGS posting and quotation RPC privilege checks), and migration-branch validation. A documentation-only refresh follows this tested code commit and triggers a final CI rerun.
 - No production migration, provider activation, deployment or PR merge was performed as part of this audit.
 
 
@@ -100,11 +100,17 @@ A workstream is not complete until its database and server-side behavior, Main W
 
 ## Inventory accounting follow-up — 29 November 2026
 
-- The existing invoice stock-cost snapshot migration now also posts a deferred `inventory_cogs` journal after invoice issuance has finished allocating stock.
+- The existing invoice stock-cost snapshot migration now also posts a deferred `inventory_cogs` journal after invoice issuance has finished allocating stock. The source-type CHECK is replaced by discovering all existing `source_type` checks, avoiding PostgreSQL's generated constraint-name mismatch.
 - Posting requires every allocation to have a known batch cost, uses the workspace's seeded Inventory (1200) and Cost of Goods Sold (5000) accounts, matches the workspace currency, and is idempotent per workspace/invoice.
 - Untracked allocations remain visible in `global.invoice_stock_valuation` and deliberately prevent partial/understated COGS posting. If allocation valuation is later corrected, the deferred update trigger can retry the posting.
-- Added source-contract regression coverage. Disposable PostgreSQL replay and full CI for the current PR head still need to be confirmed; no production migration or deployment was performed.
+- Added source-contract and disposable PostgreSQL integration coverage for the batch-cost snapshot, balanced COGS journal, and idempotent invoice retry. Migration replay and CI passed on the tested code commit noted above; no production migration or deployment was performed.
 
+
+## Public API follow-up — 29 November 2026
+
+- Added stable keyset pagination ordered by `created_at` and `id` to public API and MCP read tools, with validated opaque cursors and bounded page sizes.
+- Added an idempotent `leads.create` endpoint using the `leads.write` scope, normalized inputs, request hashing, correlation IDs and the existing server-side idempotency RPC.
+- Enforced a 6 MiB request-body ceiling and structured malformed/oversized request errors. These write capabilities remain limited to lead creation; no financial writes are exposed.
 
 ## Scope clarification — non-AI blueprint
 
