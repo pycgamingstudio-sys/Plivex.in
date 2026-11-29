@@ -56,7 +56,8 @@ begin
  into v_rows
  from global.purchase_bills b
  left join global.suppliers s on s.workspace_id=b.workspace_id and s.id=b.supplier_id
- where b.workspace_id=p_workspace_id::uuid and b.status<>'draft'
+ where b.workspace_id=p_workspace_id::uuid
+   and lower(coalesce(b.status,'')) not in ('draft','cancelled','canceled','void','paid')
    and b.total_minor>b.amount_paid_minor;
  return jsonb_build_object('ok',true,'bills',v_rows);
 end;$function$;
@@ -105,7 +106,9 @@ begin
  end if;
  select * into v_bill from global.purchase_bills
   where workspace_id=p_workspace_id::uuid and id=p_purchase_bill_id for update;
- if not found or v_bill.status='draft' then return jsonb_build_object('ok',false,'reason','purchase_not_payable'); end if;
+ if not found or lower(coalesce(v_bill.status,'')) in ('draft','cancelled','canceled','void','paid') then
+  return jsonb_build_object('ok',false,'reason','purchase_not_payable');
+ end if;
  if v_bill.currency_code<>v_currency then return jsonb_build_object('ok',false,'reason','currency_mismatch'); end if;
  if v_tx.transaction_date<v_bill.purchase_date then return jsonb_build_object('ok',false,'reason','invalid_payment_date'); end if;
  if v_bill.currency_code=v_bill.base_currency_code then
