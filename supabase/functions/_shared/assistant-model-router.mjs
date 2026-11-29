@@ -231,10 +231,11 @@ export function hasPdfAttachmentRequest(body) {
   );
 }
 
-function requestOptionsForAttempt(requestOptions, attempt) {
-  if (attempt.provider !== "gemini" || attempt.model === DEFAULT_GEMINI_MODELS[0]) return requestOptions;
+function requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema) {
+  if (attempt.provider !== "gemini") return requestOptions;
   const body = JSON.parse(requestOptions.body);
-  if (!body?.generationConfig?.responseSchema) return requestOptions;
+  const shouldStripSchema = simplifySchema || attempt.model !== preferredGeminiModel;
+  if (!shouldStripSchema || !body?.generationConfig?.responseSchema) return requestOptions;
   const fallbackBody = {
     ...body,
     generationConfig: { ...body.generationConfig },
@@ -252,6 +253,8 @@ export async function generateWithFallback({
   groqKey,
   openRouterKey,
   enableGroq = false,
+  preferredGeminiModel = DEFAULT_GEMINI_MODELS[0],
+  simplifySchema = false,
   fetchImpl = fetch,
   totalTimeoutMs = 45000,
   onTextChunk = /** @type {((chunk: string) => void) | null} */ (null),
@@ -261,7 +264,8 @@ export async function generateWithFallback({
   const attempts = [];
   const hasPdfAttachment = hasPdfAttachmentRequest(body);
   if (geminiKey) {
-    for (const [index, model] of DEFAULT_GEMINI_MODELS.entries()) {
+    const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
+    for (const [index, model] of orderedGeminiModels.entries()) {
       attempts.push({ provider: "gemini", model, timeoutMs: index === 0 ? 12000 : 8000 });
     }
   }
@@ -288,7 +292,7 @@ export async function generateWithFallback({
     }
     try {
       let result;
-      const attemptRequestOptions = requestOptionsForAttempt(requestOptions, attempt);
+      const attemptRequestOptions = requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema);
       if (attempt.provider === "gemini") {
         // A timeout is already a long wait: fail over immediately instead of
         // spending another full timeout on the same upstream. Retry only a
