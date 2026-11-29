@@ -202,68 +202,7 @@ begin
 
   select * into v_workspace from global.workspaces where id = new.workspace_id;
   v_currency := upper(coalesce(v_invoice.currency_code, v_workspace.currency_code));
-  if v_currency is null or v_currency !~ '^[A-Z]{3} then
-    raise exception using errcode='22023', message='inventory_cogs_currency_mismatch';
-  end if;
-
-  select id into v_inventory_account from global.accounting_accounts
-  where workspace_id = new.workspace_id and code = '1200'
-    and account_type = 'asset' and normal_balance = 'debit' and is_active = true;
-  select id into v_cogs_account from global.accounting_accounts
-  where workspace_id = new.workspace_id and code = '5000'
-    and account_type = 'expense' and normal_balance = 'debit' and is_active = true;
-  if v_inventory_account is null or v_cogs_account is null then
-    raise exception using errcode='P0001', message='inventory_cogs_chart_account_missing';
-  end if;
-
-  v_actor := v_invoice.created_by;
-  if v_actor is null then raise exception using errcode='23502', message='inventory_cogs_actor_required'; end if;
-  v_key := md5('plivex:inventory-cogs:' || new.workspace_id::text || ':' || new.invoice_id::text)::uuid;
-  v_fingerprint := md5(jsonb_build_object(
-    'invoice_id', new.invoice_id, 'currency_code', v_currency,
-    'cost_minor', v_total_cost, 'source', 'invoice_stock_allocations'
-  )::text);
-
-  perform pg_advisory_xact_lock(hashtextextended(new.workspace_id::text || ':' || v_key::text, 0));
-  select * into v_entry from global.journal_entries
-  where workspace_id = new.workspace_id and idempotency_key = v_key for update;
-  if found then
-    if v_entry.request_fingerprint is distinct from v_fingerprint
-      or v_entry.source_type <> 'inventory_cogs'
-      or v_entry.source_id is distinct from new.invoice_id then
-      raise exception using errcode='23505', message='inventory_cogs_idempotency_conflict';
-    end if;
-    return new;
-  end if;
-
-  insert into global.journal_entries(
-    workspace_id, entry_date, currency_code, memo, source_type, source_id,
-    idempotency_key, request_fingerprint, posted_by
-  ) values (
-    new.workspace_id, v_invoice.issue_date, v_currency,
-    left('Cost of goods sold for invoice ' || coalesce(v_invoice.invoice_number, new.invoice_id::text), 500),
-    'inventory_cogs', new.invoice_id, v_key, v_fingerprint, v_actor
-  ) returning * into v_entry;
-
-  insert into global.journal_entry_lines(
-    workspace_id, journal_entry_id, account_id, description, debit_minor, credit_minor
-  ) values
-    (new.workspace_id, v_entry.id, v_cogs_account, 'Cost of goods sold', v_total_cost, 0),
-    (new.workspace_id, v_entry.id, v_inventory_account, 'Inventory relieved on sale', 0, v_total_cost);
-  return new;
-end;
-$function$;
-
-drop trigger if exists invoice_inventory_cogs_journal on global.invoice_stock_allocations;
-create constraint trigger invoice_inventory_cogs_journal
-after insert or update on global.invoice_stock_allocations
-deferrable initially deferred
-for each row execute function global.post_invoice_inventory_cogs();
-
-revoke all on function global.post_invoice_inventory_cogs() from public, anon, authenticated;
-
-commit;
- or v_currency <> v_workspace.currency_code then
+  if v_currency is null or v_currency !~ '^[A-Z]{3}
     raise exception using errcode='22023', message='inventory_cogs_currency_mismatch';
   end if;
 
