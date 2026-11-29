@@ -54,6 +54,7 @@ export function validateGlobalRecordUpdateAction(action) {
 export function validateGlobalRecordUpdateAgainstContext(action, context = {}) {
   const validated = validateGlobalRecordUpdateAction(action);
   if (!validated) return { ok: false, reason: "invalid_action" };
+  if (!context || typeof context !== "object") return { ok: false, reason: "client_context_unavailable" };
   const isClient = validated.type === "update_global_client";
   const id = isClient ? validated.payload.client_id : validated.payload.product_id;
   const records = isClient ? context.clients : context.products;
