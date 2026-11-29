@@ -67,4 +67,7 @@ test("bank reconciliation adjustments are authorized, idempotent and explicitly 
   assert.ok(adjustmentMigration.includes("'ledger_posted',false"));
   assert.ok(adjustmentMigration.includes("v_adjustment_minor::numeric/100"));
   assert.ok(adjustmentMigration.includes("revoke all on public.bank_reconciliation_adjustments from public,anon,authenticated"));
+  assert.ok(bankPanel.includes('from("bank_reconciliation_adjustments")'));
+  assert.ok(bankPanel.includes("Record adjustment"));
+  assert.ok(bankPanel.includes("does not post a journal entry"));
 });
