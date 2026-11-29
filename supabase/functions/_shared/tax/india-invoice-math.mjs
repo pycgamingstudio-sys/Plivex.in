@@ -58,7 +58,7 @@ export function calculateIndiaInvoiceLines({ items, invoiceSubtotal, discountTyp
     const rateValue = item?.gst_rate === null || item?.gst_rate === undefined || item?.gst_rate === ""
       ? invoiceTaxRate
       : item.gst_rate;
-    const rateBps = scaledDecimal(rateValue ?? "0", 2, "invalid_invoice_tax_rate");
+    const rateBps = roundHalfUp(scaledDecimal(rateValue ?? "0", 6, "invalid_invoice_tax_rate"), 10_000n);
     if (rateBps > 10000n) throw new Error("invalid_invoice_tax_rate");
     return { index, description: item.description, hsn_sac_code: item.hsn_sac_code,
       unit_code: item.unit_code, quantity: item.quantity, unit_price: item.rate,
