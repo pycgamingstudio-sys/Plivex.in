@@ -170,3 +170,34 @@ test("Canadian province rule snapshots accept official provincial sources and fr
   });
   assert.equal(bcSnapshot.ok, true, bcSnapshot.code);
 });
+
+
+test("Supabase tax-rule resolver preserves fractional Canadian QST components", async () => {
+  const source = "https://www.canada.ca/en/revenue-agency/services/tax/businesses/topics/gst-hst-businesses/charge-collect-which-rate.html";
+  const rows = [
+    { country_code:"CA", jurisdiction_id:"QC", currency_code:"CAD", tax_code:"CA-QC-GST", version:"2026.11", treatment:"standard", effective_from:"2025-04-01", effective_to:null, reviewed_on:"2026-11-20", reviewed_by:"review", source_url:source, components:[{id:"CA-QC-GST",name:"GST",rateBps:500,source}], status:"verified" },
+    { country_code:"CA", jurisdiction_id:"QC", currency_code:"CAD", tax_code:"CA-QC-QST", version:"2026.11", treatment:"standard", effective_from:"2025-04-01", effective_to:null, reviewed_on:"2026-11-20", reviewed_by:"review", source_url:"https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/collecting-gst-and-qst/calculating-the-taxes/", components:[{id:"CA-QC-QST",name:"QST",rateBps:997.5,source:"https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/collecting-gst-and-qst/calculating-the-taxes/"}], status:"verified" },
+  ];
+  const supabase = { schema: () => ({ from: () => {
+    const query = { select(){return this;}, eq(){return this;}, in(){return this;}, lte(){return this;}, or(){return this;}, order(){return Promise.resolve({data:rows,error:null});} };
+    return query;
+  }})};
+  const { resolveSupabaseTaxRuleAsync } = await import("../tax/tax-rule-registry.js");
+  const result = await resolveSupabaseTaxRuleAsync(supabase,{countryCode:"CA",jurisdictionId:"QC",invoiceDate:"2026-11-20"});
+  assert.equal(result.ok,true,result.code);
+  assert.equal(result.rule.components[1].rateBps,997.5);
+  assert.deepEqual(result.rule.components.map(x=>x.name),["GST","QST"]);
+});
+
+test("manual tax calculator uses exact integer arithmetic for fractional basis-point rates", async () => {
+  const { calculateManualTax } = await import("../tax/manual-tax-calculator.js");
+  const result = calculateManualTax({
+    countryCode:"CA",currencyCode:"CAD",currencyMinorUnits:2,amountMinor:10000,
+    priceMode:"exclusive",taxTreatment:"standard-rated",jurisdictionConfirmed:true,
+    components:[{id:"GST",name:"GST",rateBps:500},{id:"QST",name:"QST",rateBps:997.5}],
+  });
+  assert.equal(result.ok,true,result.code);
+  assert.equal(result.taxMinor,1498);
+  assert.equal(result.totalMinor,11498);
+  assert.equal(result.components[1].rateUnits,9975);
+});
