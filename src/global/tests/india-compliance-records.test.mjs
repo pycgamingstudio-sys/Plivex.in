@@ -134,6 +134,7 @@ test("E-invoice and e-way bill payloads share exact paise arithmetic and reconci
  assert.match(edge,/lineTaxMinor-Math\.round\(totalTax\*100\)/);
  assert.match(edge,/lineTaxMinor-Math\.round\(invoiceTax\*100\)/);
  assert.match(edge,/valid unit code is required for the e-way bill/);
+ assert.match(edge,/select\("description,quantity,rate,gst_rate,hsn_sac_code,unit_code"\)/);
  assert.match(edge,/discountType:invoice\.discount_type,\s*discount:invoice\.discount\?\?0/);
 });
 
