@@ -27,6 +27,9 @@ import { validateWarehouseAction } from "../../_shared/assistant-warehouse-valid
 import { detectPurchasingWriteIntent } from "../../_shared/assistant-purchasing-write-intent.mjs";
 import { validatePurchaseOrderAgainstContext } from "../../_shared/assistant-purchase-order-context.mjs";
 import { validateGoodsReceiptAgainstContext } from "../../_shared/assistant-goods-receipt-context.mjs";
+import { validateLeadFollowUpAction } from "../_shared/assistant-follow-up-validation.mjs";
+import { validateStaffInviteAction } from "../_shared/assistant-staff-validation.mjs";
+import { validateSupplierInviteAction } from "../_shared/assistant-supplier-validation.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://plivex.in",
@@ -485,6 +488,30 @@ function validateAction(action: any) {
     return {
       ...validated,
       summary: "Add Global client: " + validated.payload.name + (validated.payload.email ? " · " + validated.payload.email : "") + ". This creates a client in the authenticated Global workspace.",
+    };
+  }
+  if (type === "invite_supplier") {
+    const validated = validateSupplierInviteAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Invite supplier " + validated.payload.supplier_name + " at " + validated.payload.email + " to complete the secure Plivex supplier onboarding form. The invitation expires in 7 days; Brevo is tried first, then Resend, with a copyable link if email delivery is unavailable.",
+    };
+  }
+  if (type === "invite_staff") {
+    const validated = validateStaffInviteAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Invite " + (validated.payload.name || validated.payload.email) + " (" + validated.payload.email + ") to this workspace as " + validated.payload.role + ". The workspace plan, team quota and admin permissions will be checked before an invitation code is created.",
+    };
+  }
+  if (type === "schedule_lead_follow_up") {
+    const validated = validateLeadFollowUpAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Schedule a CRM follow-up for " + validated.payload.lead_id + " at " + validated.payload.due_at + ". It will appear in the workspace CRM follow-up list; no customer message is sent automatically.",
     };
   }
   if (type === "create_global_supplier") {
