@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
+import { calculateQuotationMoney } from "../_shared/tax/quotation-tax-math.mjs";
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.plivex\.pages\.dev$/.test(origin);
@@ -70,20 +71,13 @@ Deno.serve(async(req:Request)=>{
       return json({error:"Main Workspace country or currency is not supported"},409,origin);
     if(body.currency_code!==currencyCode)return json({error:"Quotation currency must match the Main Workspace base currency"},422,origin);
 
-    let subtotalMinor=0;
     for(const [index,item] of body.items.entries()){
       const quantity=Number(item?.quantity),unitPrice=item?.unit_price_minor;
       if(!isObject(item)||typeof item.description!=="string"||!item.description.trim()||item.description.length>500
         ||!Number.isFinite(quantity)||quantity<=0||quantity>1000000
         ||Math.round(quantity*10000)!==quantity*10000||!safeMinor(unitPrice))
         return json({error:`Quotation line ${index+1} has invalid values`},400,origin);
-      const line=Math.round(quantity*Number(unitPrice));
-      if(!Number.isSafeInteger(line)||line>9000000000000000-subtotalMinor)
-        return json({error:"Quotation subtotal exceeds supported limits"},422,origin);
-      subtotalMinor+=line;
     }
-    if(body.discount_minor>subtotalMinor)return json({error:"Quotation discount cannot exceed its subtotal"},422,origin);
-    const taxableMinor=subtotalMinor-body.discount_minor;
     const countryJurisdiction=String(business?.tax_jurisdiction_code||"").trim().toUpperCase();
     const jurisdictionId=countryCode==="US"||countryCode==="CA"
       ? String(body.tax_jurisdiction_id||countryJurisdiction||"").trim().toUpperCase()
@@ -110,11 +104,23 @@ Deno.serve(async(req:Request)=>{
         components=[{id:"IGST",name:"IGST",rateBps:totalRateBps,source:resolved.rule.source}];
       }else return json({error:"Choose same-state CGST + SGST or inter-state IGST supply"},422,origin);
     }
-    const taxMinor=components.reduce((sum:number,component:any)=>sum+Math.floor((taxableMinor*component.rateBps+5000)/10000),0);
-    const totalRateBps=components.reduce((sum:number,component:any)=>sum+component.rateBps,0);
-    const totalMinor=taxableMinor+taxMinor+body.shipping_minor;
-    if(!Number.isSafeInteger(taxMinor)||!Number.isSafeInteger(totalMinor)||totalMinor>9000000000000000)
-      return json({error:"Quotation total exceeds supported limits"},422,origin);
+    let money;
+    try{
+      money=calculateQuotationMoney({
+        items:body.items,discountMinor:body.discount_minor,
+        shippingMinor:body.shipping_minor,components,
+      });
+    }catch(error){
+      const code=error instanceof Error?error.message:"quotation_money_calculation_failed";
+      const messages:Record<string,string>={
+        quotation_discount_exceeds_subtotal:"Quotation discount cannot exceed its subtotal",
+        quotation_subtotal_exceeds_limit:"Quotation subtotal exceeds supported limits",
+        quotation_tax_exceeds_limit:"Quotation tax exceeds supported limits",
+        quotation_total_exceeds_limit:"Quotation total exceeds supported limits",
+      };
+      return json({error:messages[code]||"Quotation amounts or tax components are invalid",code},422,origin);
+    }
+    const {subtotalMinor,taxableMinor,taxMinor,totalMinor,totalRateBps}=money;
     const taxSnapshot={
       countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
       effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
