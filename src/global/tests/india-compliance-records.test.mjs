@@ -130,7 +130,7 @@ test("E-invoice and e-way bill payloads share exact paise arithmetic and reconci
  assert.equal((edge.match(/calculateIndiaInvoiceLines\(/g)||[]).length,2);
  assert.match(edge,/lineTaxMinor-Math\.round\(totalTax\*100\)/);
  assert.match(edge,/lineTaxMinor-Math\.round\(Number\(invoice\.tax_value\|\|0\)\*100\)/);
- assert.match(edge,/invoice\.discount_type,discount:invoice\.discount\?\?0/);
+ assert.match(edge,/discountType:invoice\.discount_type,\\s*discount:invoice\.discount\?\?0/);
 });
 
 test("India invoice math allocates flat discounts exactly and preserves zero-rated lines",()=>{
