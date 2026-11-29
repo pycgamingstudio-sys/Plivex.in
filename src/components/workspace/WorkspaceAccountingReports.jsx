@@ -16,17 +16,21 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
  const [statements,setStatements]=useState(null);
  const [accountCode,setAccountCode]=useState("");
  const [ledger,setLedger]=useState(null);
+ const [cashFlow,setCashFlow]=useState(null);
+ const [classificationDraft,setClassificationDraft]=useState({});
+ const [classifying,setClassifying]=useState("");
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
   const load=useCallback(async()=>{
   if(!workspaceId)return;
   setBusy(true);setError("");
   try{
-   const [tb,fs]=await Promise.all([
+   const [tb,fs,cf]=await Promise.all([
     rpc("main_workspace_trial_balance",{p_workspace_id:workspaceId,p_as_of:asOf}),
     rpc("main_workspace_financial_statements",{p_workspace_id:workspaceId,p_from:period.from,p_to:period.to}),
+    rpc("main_workspace_cash_flow_statement",{p_workspace_id:workspaceId,p_from:period.from,p_to:period.to}),
    ]);
-   setTrial(tb);setStatements(fs);
+   setTrial(tb);setStatements(fs);setCashFlow(cf);
   }catch(e){setError(e.message||"Accounting reports are unavailable.");}
   finally{setBusy(false);}
  },[workspaceId,asOf,period.from,period.to]);
@@ -37,6 +41,18 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
   try{setLedger(await rpc("main_workspace_general_ledger",{p_workspace_id:workspaceId,p_account_code:accountCode,p_from:period.from,p_to:period.to}));}
   catch(e){setError(e.message||"General ledger could not be loaded.");}
   finally{setBusy(false);}
+ };
+
+ const updateCashFlowClassification=async(accountId,activity)=>{
+  setClassifying(accountId);setError("");
+  try{
+   await rpc("main_workspace_set_account_cash_flow_activity",{
+    p_workspace_id:workspaceId,p_account_id:accountId,p_activity:activity,
+   });
+   setClassificationDraft(v=>({...v,[accountId]:activity}));
+   await load();
+  }catch(e){setError(e.message||"Cash-flow classification could not be saved.");}
+  finally{setClassifying("");}
  };
  const rows=(value)=>Array.isArray(value)?value:[];
  const lineTable=(title,data,totalLabel,totalValue)=> <div className="rounded-xl border p-3">
@@ -78,6 +94,48 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
    <div className="flex flex-wrap justify-between rounded-lg border p-3 text-sm"><span>Total equity & liabilities</span><strong className="tabular-nums">{currency} {amount(statements.balance_sheet?.total_equity_and_liabilities)}</strong></div>
    <div className="flex flex-wrap justify-between rounded-lg border p-3 text-sm"><span>Balance sheet difference</span><strong className={"tabular-nums "+(statements.balance_sheet?.balanced?"text-emerald-700":"text-red-700")}>{currency} {amount(statements.balance_sheet?.balance_check)} · {statements.balance_sheet?.balanced?"Balanced":"Needs review"}</strong></div>
   </div>}
+  <div className="mt-5 border-t pt-4">
+   <h3 className="text-sm font-semibold">Cash flow statement · {cashFlow?.from} to {cashFlow?.to}</h3>
+   {cashFlow&&<>
+    <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
+     {[
+      ["Opening cash",cashFlow.opening_cash],
+      ["Operating",cashFlow.operating?.net_cash_flow],
+      ["Investing",cashFlow.investing?.net_cash_flow],
+      ["Financing",cashFlow.financing?.net_cash_flow],
+     ].map(([label,value])=><div key={label} className="rounded-lg border p-3"><p className="text-xs text-slate-500">{label}</p><strong className="text-sm tabular-nums">{currency} {amount(value)}</strong></div>)}
+    </div>
+    <div className="mt-3 grid gap-3 md:grid-cols-2">
+     {[
+      ["Operating activities",cashFlow.operating?.accounts,cashFlow.operating?.net_cash_flow],
+      ["Investing activities",cashFlow.investing?.accounts,cashFlow.investing?.net_cash_flow],
+      ["Financing activities",cashFlow.financing?.accounts,cashFlow.financing?.net_cash_flow],
+      ["Unclassified movements",cashFlow.unclassified?.accounts,cashFlow.unclassified?.net_cash_flow],
+     ].map(([title,data,total])=><div key={title} className="rounded-xl border p-3">
+      <div className="flex justify-between gap-2"><h4 className="text-xs font-semibold">{title}</h4><strong className="text-xs tabular-nums">{amount(total)}</strong></div>
+      <div className="mt-2 space-y-1">{rows(data).map((x)=><div key={x.code} className="flex justify-between gap-2 border-b py-1 text-xs"><span>{x.code} · {x.name}</span><span className="tabular-nums">{amount(x.net_cash_flow)}</span></div>)}
+       {!rows(data).length&&<p className="text-xs text-slate-500">No posted movements.</p>}
+      </div>
+     </div>)}
+    </div>
+    <div className="mt-3 flex flex-wrap justify-between gap-2 rounded-lg border p-3 text-sm">
+     <span>Closing cash · {cashFlow.reconciled?"Reconciled":"Difference detected"}</span>
+     <strong className="tabular-nums">{currency} {amount(cashFlow.closing_cash)}</strong>
+    </div>
+    {!cashFlow.classification_complete&&<p role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">Some accounts are still unclassified. Assign each account below so the operating, investing and financing sections are complete.</p>}
+    {!cashFlow.reconciled&&<p role="alert" className="mt-2 rounded-lg bg-red-50 p-2 text-xs text-red-700">Cash-flow categories do not reconcile to the posted cash-account movement. Review the chart classifications and journals.</p>}
+   </>}
+   <div className="mt-4">
+    <h4 className="text-xs font-semibold">Chart-of-accounts cash-flow mapping</h4>
+    <p className="mt-1 text-xs text-slate-500">Cash accounts are included in opening and closing cash. Classify other accounts by their cash-flow purpose; custom accounts default to unclassified.</p>
+    <div className="mt-2 space-y-2">{accounts.map(a=><div key={a.id} className="flex flex-wrap items-center justify-between gap-2 border-b pb-2 text-xs">
+     <span>{a.code} · {a.name}</span>
+     <select className={field+" max-w-[190px]"} value={classificationDraft[a.id]??a.cash_flow_activity??"unclassified"} disabled={classifying===a.id||busy} onChange={e=>updateCashFlowClassification(a.id,e.target.value)}>
+      <option value="cash">Cash / bank</option><option value="operating">Operating</option><option value="investing">Investing</option><option value="financing">Financing</option><option value="unclassified">Unclassified</option>
+     </select>
+    </div>)}</div>
+   </div>
+  </div>
   <div className="mt-5 border-t pt-4">
    <h3 className="text-sm font-semibold">General ledger</h3>
    <div className="mt-2 flex flex-wrap gap-2"><select className={field+" min-w-[220px] flex-1"} value={accountCode} onChange={e=>setAccountCode(e.target.value)}><option value="">Choose account code</option>{accounts.map(a=><option key={a.id} value={a.code}>{a.code} · {a.name}</option>)}</select><button className={outline} disabled={busy||!accountCode||period.to<period.from} onClick={loadLedger}>Load ledger</button></div>
