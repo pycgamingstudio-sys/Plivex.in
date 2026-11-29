@@ -224,6 +224,68 @@ END
 $global_invoice_issuance$;
 RESET ROLE;
 
+-- Link the legacy invoice workspace to the active Main Workspace membership for the ageing RPC test.
+INSERT INTO public.profiles(id,email,full_name,role,workspace_id)
+VALUES ('66666666-6666-4666-8666-666666666666','global-data-a@example.test','Global Data A','admin','cccccccc-cccc-4ccc-8ccc-cccccccccccc')
+ON CONFLICT(id) DO UPDATE SET role='admin',workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','GB','en-GB','GBP','66666666-6666-4666-8666-666666666666')
+ON CONFLICT(workspace_id) DO UPDATE SET country_code='GB',locale_code='en-GB',currency_code='GBP';
+INSERT INTO public.workspace_members(membership_key,workspace_id,owner_id,user_id,name,email,role,status)
+VALUES ('ageing-owner-6666','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
+ '66666666-6666-4666-8666-666666666666','66666666-6666-4666-8666-666666666666',
+ 'Global Data A','global-data-a@example.test','admin','active')
+ON CONFLICT DO NOTHING;
+SELECT set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+
+SET ROLE authenticated;
+DO $party_balance_aging$
+DECLARE
+  v_aging jsonb;
+  v_row jsonb;
+  v_bucket_total bigint;
+BEGIN
+  v_aging:=public.main_workspace_party_balance_aging('cccccccc-cccc-4ccc-8ccc-cccccccccccc','2026-11-29'::date);
+  IF v_aging->>'ok'<>'true'
+    OR v_aging->>'as_of'<>'2026-11-29'
+    OR jsonb_typeof(v_aging->'accounts_receivable')<>'array'
+    OR jsonb_typeof(v_aging->'accounts_payable')<>'array'
+    OR jsonb_array_length(v_aging->'accounts_receivable')=0 THEN
+    RAISE EXCEPTION 'Party ageing result or Main Workspace access guard failed: %',v_aging;
+  END IF;
+  FOR v_row IN SELECT value FROM jsonb_array_elements(v_aging->'accounts_receivable') AS rows(value) LOOP
+    v_bucket_total:=coalesce((v_row->>'current_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_1_30_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_31_60_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_61_90_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_91_plus_minor')::bigint,0)
+      +coalesce((v_row->>'undated_minor')::bigint,0);
+    IF v_bucket_total<>coalesce((v_row->>'outstanding_minor')::bigint,0)
+      OR v_row->>'currency_code' IS NULL
+      OR v_row->>'payment_ledger_difference_minor' IS NULL
+      OR v_row->>'refund_ledger_difference_minor' IS NULL THEN
+      RAISE EXCEPTION 'Receivables ageing buckets or ledger differences do not reconcile: %',v_row;
+    END IF;
+  END LOOP;
+  FOR v_row IN SELECT value FROM jsonb_array_elements(v_aging->'accounts_payable') AS rows(value) LOOP
+    v_bucket_total:=coalesce((v_row->>'current_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_1_30_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_31_60_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_61_90_minor')::bigint,0)
+      +coalesce((v_row->>'overdue_91_plus_minor')::bigint,0)
+      +coalesce((v_row->>'undated_minor')::bigint,0);
+    IF v_bucket_total<>coalesce((v_row->>'outstanding_minor')::bigint,0)
+      OR v_row->>'currency_code' IS NULL
+      OR v_row->>'supplier_credit_minor' IS NULL
+      OR v_row->>'payment_ledger_difference_minor' IS NULL THEN
+      RAISE EXCEPTION 'Payables ageing buckets or supplier credit reconciliation do not balance: %',v_row;
+    END IF;
+  END LOOP;
+END
+$party_balance_aging$;
+RESET ROLE;
+
 SET ROLE authenticated;
 DO $invoice_rpc_privileges$
 BEGIN
