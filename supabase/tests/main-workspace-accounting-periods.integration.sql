@@ -217,6 +217,31 @@ begin
   end;
   if not v_blocked then raise exception 'Closed period accepted a new line on an existing draft'; end if;
 
+  -- Existing draft journal headers and lines remain protected even if the
+  -- journal was created before the period was closed.
+  v_blocked:=false;
+  begin
+    update public.journal_entry_lines set memo='closed-period mutation'
+    where workspace_id=v_workspace and entry_id=v_draft limit 1;
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Closed period allowed updating an existing draft journal line'; end if;
+
+  v_blocked:=false;
+  begin
+    delete from public.journal_entry_lines
+    where workspace_id=v_workspace and entry_id=v_draft;
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Closed period allowed deleting an existing draft journal line'; end if;
+
+  v_blocked:=false;
+  begin
+    delete from public.journal_entries where workspace_id=v_workspace and id=v_draft;
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Closed period allowed deleting an existing draft journal header'; end if;
+
   v_blocked:=false;
   begin
     insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
@@ -224,6 +249,22 @@ begin
   exception when sqlstate '55000' then v_blocked:=true;
   end;
   if not v_blocked then raise exception 'Posted journal accepted an appended line'; end if;
+
+  v_blocked:=false;
+  begin
+    update public.journal_entry_lines set memo='posted mutation'
+    where workspace_id=v_workspace and entry_id=v_balanced;
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Posted journal lines were mutable'; end if;
+
+  v_blocked:=false;
+  begin
+    delete from public.journal_entry_lines
+    where workspace_id=v_workspace and entry_id=v_balanced;
+  exception when sqlstate '55000' then v_blocked:=true;
+  end;
+  if not v_blocked then raise exception 'Posted journal lines could be deleted'; end if;
 
   v_blocked:=false;
   begin
