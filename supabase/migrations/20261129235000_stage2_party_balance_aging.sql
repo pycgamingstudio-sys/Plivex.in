@@ -114,7 +114,7 @@ begin
     select sc.workspace_id,coalesce(sc.supplier_id,s.id) supplier_id,sc.currency_code,
       sum(sc.amount_minor)::bigint supplier_credit_minor
     from global.supplier_credit_notes sc
-    left join global.suppliers s on s.workspace_id=sc.workspace_id
+    left join global.suppliers s on sc.supplier_id is null and s.workspace_id=sc.workspace_id
       and lower(btrim(s.name))=lower(btrim(sc.supplier_name))
     where sc.workspace_id=v_workspace and sc.status='issued'
     group by sc.workspace_id,coalesce(sc.supplier_id,s.id),sc.currency_code
