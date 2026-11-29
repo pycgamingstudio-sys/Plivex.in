@@ -15,14 +15,14 @@ test("AR/AP ageing is workspace-scoped and enforces authenticated membership and
 
 test("AR/AP ageing reports currency-separated current and overdue buckets using minor units", async () => {
   const sql = await readFile(migration, "utf8");
-  for (const bucket of ["current_minor", "days_1_30_minor", "days_31_60_minor", "days_61_90_minor", "over_90_minor"]) {
+  for (const bucket of ["current_minor", "days_1_30_minor", "days_31_60_minor", "days_61_90_minor", "over_90_minor", "undated_minor"]) {
     assert.ok(sql.includes(bucket), `missing ageing bucket: ${bucket}`);
   }
   assert.match(sql, /group by currency_code/i);
   assert.match(sql, /total_minor - i\.amount_paid_minor/i);
   assert.match(sql, /total_minor - b\.amount_paid_minor/i);
-  assert.match(sql, /case when i\.due_date is null then 0/i);
-  assert.match(sql, /case when b\.due_date is null then 0/i);
+  assert.match(sql, /case when i\.due_date is null then null/i);
+  assert.match(sql, /case when b\.due_date is null then null/i);
   assert.match(sql, /greatest\(1, least\(coalesce\(p_limit, 200\), 500\)\)/i);
 });
 
