@@ -37,7 +37,7 @@ test("deployed assistant-confirm executes the merged supplier, transfer, branch,
     "assistant-global-member-permission-validation.mjs",
     "assistant-global-approval-validation.mjs",
     "assistant-global-approval-decision-validation.mjs",
-  ]) assert.ok(source.includes(moduleName), `Missing confirmation runtime module: ${moduleName}`);
+  ]) assert.ok(source.includes(moduleName), "Missing assistant module import: " + moduleName);
   for (const action of [
     "create_global_supplier",
     "transfer_global_stock",
@@ -45,5 +45,5 @@ test("deployed assistant-confirm executes the merged supplier, transfer, branch,
     "set_global_member_permission",
     "request_global_approval",
     "decide_global_approval",
-  ]) assert.ok(source.includes(action), `Missing confirmation action: ${action}`);
+    assert.ok(source.includes(action), "Missing preserved Nova action: " + action);
 });
