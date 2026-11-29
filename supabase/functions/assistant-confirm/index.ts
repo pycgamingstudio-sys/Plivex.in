@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateInvoiceAction } from "../_shared/assistant-invoice-validation.mjs";
+import { validateGlobalInvoiceDraftAction } from "../_shared/assistant-global-invoice-validation.mjs";
 import { validateGlobalInvoicePaymentAction, majorToMinorUnits } from "../_shared/assistant-global-payment-validation.mjs";
 import { validateGlobalClientAction } from "../_shared/assistant-global-client-validation.mjs";
 import { validateGlobalSupplierAction } from "../_shared/assistant-global-supplier-validation.mjs";
@@ -55,6 +56,7 @@ function validateAction(action: unknown) {
   const candidate = action as Record<string, unknown>;
   const type = text(candidate.type, 40);
   const raw = candidate.payload && typeof candidate.payload === "object" ? candidate.payload as Record<string, unknown> : {};
+  if (type === "create_global_invoice") return validateGlobalInvoiceDraftAction(action);
   if (type === "adjust_global_stock") {
     const validated = validateGlobalStockAdjustmentAction(action);
     if (!validated) return null;
@@ -178,7 +180,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     const rawActions = Array.isArray(body?.actions) ? body.actions : [body?.action];
     if (!rawActions.length || rawActions.length > 10) return json({ error: "Please confirm between 1 and 10 valid actions." }, 400, origin);
-    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "record_global_invoice_payment", "transfer_global_stock"].includes(String(action?.type || "")))) {
+    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "create_global_invoice", "record_global_invoice_payment", "transfer_global_stock"].includes(String(action?.type || "")))) {
       return json({ error: "This Main Workspace action is not connected yet. No legacy India-table write was attempted." }, 403, origin);
     }
     if (!isGlobalWorkspace && rawActions.some((action: any) => isGlobalOnlyAssistantAction(action?.type))) {
@@ -188,6 +190,68 @@ Deno.serve(async (req: Request) => {
     if (actions.some((action: unknown) => !action)) return json({ error: "Some action details are missing or invalid. Nothing was saved." }, 400, origin);
     const idempotencyKey = text(body?.idempotencyKey,160);
     if (idempotencyKey.length < 16) return json({ error: "Confirmation key is missing. Please refresh the pending action and try again." }, 400, origin);
+    if (actions.some((action: any) => action.type === "create_global_invoice")) {
+      if (actions.length !== 1) return json({ error: "A Main Workspace invoice draft must be confirmed separately." }, 400, origin);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The invoice draft confirmation key is invalid. Prepare the draft again." }, 400, origin);
+      }
+      const payload = actions[0].payload;
+      const toMinor = (value: number) => value === 0 ? 0 : majorToMinorUnits(value, payload.currency_code);
+      const items = payload.items.map((item: any) => ({
+        description: item.description,
+        quantity: item.quantity,
+        unit_price_minor: toMinor(item.unit_price),
+        discount_minor: toMinor(item.discount || 0),
+        product_id: item.product_id || null,
+      }));
+      if (items.some((item: any) => item.unit_price_minor === null || item.discount_minor === null)) {
+        return json({ error: "An invoice line amount has more decimal places than the workspace currency supports." }, 422, origin);
+      }
+      const { data: created, error: createError } = await supabase.functions.invoke("global-invoices", {
+        body: {
+          action: "create_draft",
+          workspace_id: workspaceId,
+          client_id: payload.client_id,
+          currency_code: payload.currency_code,
+          issue_date: payload.issue_date,
+          due_date: payload.due_date,
+          notes: payload.notes || null,
+          items,
+          tax_context: payload.tax_context || undefined,
+          idempotency_key: idempotencyKey,
+        },
+      });
+      if (createError || !created?.ok || !created?.invoice?.id) {
+        const reason = String(created?.reason || "");
+        const message = reason === "forbidden" ? "Your Main Workspace role cannot create invoices."
+          : reason === "client_not_found" ? "The selected Main Workspace client is no longer active."
+          : reason === "invalid_currency" ? "Invoice currency must match the saved Main Workspace currency."
+          : reason === "idempotency_conflict" ? "This confirmation key was already used for different invoice details. Prepare the draft again."
+          : "The Main Workspace invoice draft could not be created. Nothing was issued or sent.";
+        return json({ error: message }, reason === "forbidden" ? 403 : reason === "idempotency_conflict" ? 409 : 400, origin);
+      }
+      const invoiceId = String(created.invoice.id);
+      const { data: listed, error: listError } = await supabase.functions.invoke("global-business-records", {
+        body: { action: "list", table: "invoices", workspace_id: workspaceId, limit: 100 },
+      });
+      const record = !listError && Array.isArray(listed?.records)
+        ? listed.records.find((item: any) => item?.id === invoiceId) : null;
+      const verified = Boolean(record && record.client_id === payload.client_id
+        && record.currency_code === payload.currency_code
+        && String(record.status || "").toLowerCase() === "draft");
+      const taxPending = !payload.tax_context;
+      return json({
+        ok: true,
+        verified,
+        duplicate: Boolean(created.duplicate),
+        reply: verified
+          ? "Main Workspace invoice draft created and verified. It has not been issued or sent." + (taxPending ? " Tax has not been assessed; review tax details before issuing." : " Review the saved tax snapshot before any issuance.")
+          : "The invoice draft service accepted the request, but Plivex could not verify the saved draft. Check Main Workspace invoices before retrying.",
+        created: [{ type: "create_global_invoice", id: invoiceId }],
+        verification: [{ type: "create_global_invoice", id: invoiceId, verified }],
+        invoice: verified ? { id: invoiceId, client_id: record.client_id, currency_code: record.currency_code, status: record.status, total_minor: record.total_minor ?? null, tax_minor: record.tax_minor ?? null } : null,
+      }, 200, origin);
+    }
     if (actions.some((action: any) => action.type === "create_global_product")) {
       if (actions.length !== 1) return json({ error: "Global product creation must be confirmed separately so its catalog record remains idempotent." }, 400, origin);
       const payload = actions[0].payload;
