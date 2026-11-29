@@ -321,3 +321,16 @@ test("Gemini Flash Lite fallback omits the unsupported complex schema but keeps 
   assert.equal(attempts[1].sent.generationConfig.responseSchema, undefined);
   assert.equal(attempts[1].sent.generationConfig.responseMimeType, "application/json");
 });
+
+
+test("provider circuit breaker respects Retry-After and backs off quota failures", () => {
+  recordProviderFailure("openrouter", 429, 1000);
+  recordProviderFailure("openrouter", 429, 1001);
+  assert.equal(acquireProviderPermit("openrouter", 900000), false);
+  assert.equal(acquireProviderPermit("openrouter", 901002), true);
+  resetProviderCircuitBreakers();
+  recordProviderFailure("groq", 429, 1000);
+  recordProviderFailure("groq", 429, 1001, 3600);
+  assert.equal(acquireProviderPermit("groq", 3_000_000), false);
+  assert.equal(acquireProviderPermit("groq", 3_601_002), true);
+});
