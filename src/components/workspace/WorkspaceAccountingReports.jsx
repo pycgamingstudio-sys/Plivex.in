@@ -17,6 +17,7 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
  const [accountCode,setAccountCode]=useState("");
  const [ledger,setLedger]=useState(null);
  const [cashFlow,setCashFlow]=useState(null);
+ const [cashFlowError,setCashFlowError]=useState("");
  const [classificationDraft,setClassificationDraft]=useState({});
  const [classifying,setClassifying]=useState("");
  const [busy,setBusy]=useState(false);
@@ -25,12 +26,18 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
   if(!workspaceId)return;
   setBusy(true);setError("");
   try{
-   const [tb,fs,cf]=await Promise.all([
+   const [tb,fs]=await Promise.all([
     rpc("main_workspace_trial_balance",{p_workspace_id:workspaceId,p_as_of:asOf}),
     rpc("main_workspace_financial_statements",{p_workspace_id:workspaceId,p_from:period.from,p_to:period.to}),
-    rpc("main_workspace_cash_flow_statement",{p_workspace_id:workspaceId,p_from:period.from,p_to:period.to}),
    ]);
-   setTrial(tb);setStatements(fs);setCashFlow(cf);
+   setTrial(tb);setStatements(fs);
+   try{
+    setCashFlow(await rpc("main_workspace_cash_flow_statement",{p_workspace_id:workspaceId,p_from:period.from,p_to:period.to}));
+    setCashFlowError("");
+   }catch(cashError){
+    setCashFlow(null);
+    setCashFlowError(cashError.message||"Cash flow report is unavailable until a cash account is configured.");
+   }
   }catch(e){setError(e.message||"Accounting reports are unavailable.");}
   finally{setBusy(false);}
  },[workspaceId,asOf,period.from,period.to]);
@@ -96,6 +103,7 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
   </div>}
   <div className="mt-5 border-t pt-4">
    <h3 className="text-sm font-semibold">Cash flow statement · {cashFlow?.from} to {cashFlow?.to}</h3>
+   {cashFlowError&&<p role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{cashFlowError}</p>}
    {cashFlow&&<>
     <div className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
      {[
