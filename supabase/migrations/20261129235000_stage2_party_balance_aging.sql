@@ -68,7 +68,7 @@ begin
       and lower(coalesce(i.status,'')) not in ('draft','cancelled','canceled','void')
       and i.total_minor>0
   )
-  ), ar_groups as (
+  , ar_groups as (
     select client_id,party_name,currency_code,
       sum(outstanding_minor) filter(where due_date is not null and due_date>=p_as_of)::bigint current_minor,
       sum(outstanding_minor) filter(where due_date<p_as_of and p_as_of-due_date between 1 and 30)::bigint overdue_1_30_minor,
