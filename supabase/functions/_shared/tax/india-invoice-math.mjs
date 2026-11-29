@@ -25,6 +25,25 @@ function rupeesToMinor(value, code) {
   return roundHalfUp(scaledDecimal(value, 6, code), 10_000n);
 }
 
+function allocateMinor(totalMinor, weights) {
+  if (totalMinor < 0n) throw new Error("invalid_invoice_allocation");
+  if (totalMinor === 0n) return weights.map(() => 0n);
+  const denominator = weights.reduce((sum, weight) => sum + weight, 0n);
+  if (denominator <= 0n) throw new Error("invalid_invoice_allocation");
+  const shares = weights.map((weight, index) => {
+    const numerator = weight * totalMinor;
+    return { index, amount: numerator / denominator, remainder: numerator % denominator };
+  });
+  const allocated = shares.reduce((sum, share) => sum + share.amount, 0n);
+  const remaining = Number(totalMinor - allocated);
+  const order = [...shares].sort((a, b) => {
+    if (a.remainder === b.remainder) return a.index - b.index;
+    return a.remainder > b.remainder ? -1 : 1;
+  });
+  for (let i = 0; i < remaining; i += 1) shares[order[i].index].amount += 1n;
+  return shares.sort((a, b) => a.index - b.index).map((share) => share.amount);
+}
+
 /**
  * Reconcile invoice lines, invoice-level discount and GST entirely in integer paise.
  * Quantity supports four decimal places; unit prices and rupee amounts support six.
@@ -71,23 +90,13 @@ export function calculateIndiaInvoiceLines({ items, invoiceSubtotal, discountTyp
     throw new Error("invoice_lines_do_not_reconcile");
   }
 
-  let allocatedSubtotal = 0n;
-  const subtotalAllocatedLines = lines.map((line, index) => {
-    const lineSubtotalMinor = index === lines.length - 1
-      ? subtotalMinor - allocatedSubtotal
-      : computedSubtotalNumerator > 0n
-        ? (line.lineSubtotalNumerator * subtotalMinor) / computedSubtotalNumerator
-        : 0n;
-    allocatedSubtotal += lineSubtotalMinor;
-    return { ...line, lineSubtotalMinor };
-  });
-
-  let allocatedDiscount = 0n;
+  const subtotalShares = allocateMinor(subtotalMinor, lines.map((line) => line.lineSubtotalNumerator));
+  const subtotalAllocatedLines = lines.map((line, index) => ({
+    ...line, lineSubtotalMinor: subtotalShares[index],
+  }));
+  const discountShares = allocateMinor(discountMinor, subtotalAllocatedLines.map((line) => line.lineSubtotalMinor));
   const allocatedLines = subtotalAllocatedLines.map((line, index) => {
-    const lineDiscount = index === subtotalAllocatedLines.length - 1
-      ? discountMinor - allocatedDiscount
-      : subtotalMinor > 0n ? (line.lineSubtotalMinor * discountMinor) / subtotalMinor : 0n;
-    allocatedDiscount += lineDiscount;
+    const lineDiscount = discountShares[index];
     const taxable = line.lineSubtotalMinor > lineDiscount ? line.lineSubtotalMinor - lineDiscount : 0n;
     const tax = roundHalfUp(taxable * line.rateBps, 10000n);
     return {
