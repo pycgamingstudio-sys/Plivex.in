@@ -166,6 +166,7 @@ from global.invoice_stock_allocations
 group by workspace_id, invoice_id, currency_code;
 
 grant select on global.invoice_stock_valuation to authenticated;
+grant select on global.invoice_stock_allocations to service_role;
 
 
 -- Post immutable, idempotent COGS journals only after every stock allocation is valued.
