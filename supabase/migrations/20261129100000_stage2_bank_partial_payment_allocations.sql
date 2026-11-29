@@ -7,6 +7,9 @@ alter table public.bank_statement_transactions
   add constraint bank_statement_transactions_status_check
   check (status = any(array['unmatched','suggested','partially_matched','matched','excluded']));
 
+create unique index if not exists bank_statement_transactions_workspace_id_id_uidx
+  on public.bank_statement_transactions(workspace_id,id);
+
 create table if not exists public.bank_transaction_payment_allocations (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
