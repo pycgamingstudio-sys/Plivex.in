@@ -5,7 +5,7 @@ alter table public.workspace_gstr2b_lines
   alter column itc_eligible set default false;
 update public.workspace_gstr2b_lines
 set itc_eligible=false
-where match_status<>'matched' and itc_eligible=true;
+where match_status='unmatched' and itc_eligible=true;
 
 create or replace function public.main_workspace_import_gstr2b(
   p_workspace_id text,p_period_start date,p_period_end date,p_file_name text,p_rows jsonb,p_import_key uuid
@@ -89,11 +89,14 @@ begin
     jsonb_build_object('rows',v_count,'period_start',p_period_start,'period_end',p_period_end)
   );
   return jsonb_build_object('ok',true,'import_id',v_import.id,'imported_rows',v_count);
-exception when others then
-  if sqlerrm='invalid_gstr2b_line' or sqlerrm='date/time field value out of range' then
+exception
+  when sqlstate '22007' or sqlstate '22008' then
     return jsonb_build_object('ok',false,'reason','invalid_gstr2b_line');
-  end if;
-  raise;
+  when others then
+    if sqlerrm='invalid_gstr2b_line' then
+      return jsonb_build_object('ok',false,'reason','invalid_gstr2b_line');
+    end if;
+    raise;
 end;
 $function$;
 
