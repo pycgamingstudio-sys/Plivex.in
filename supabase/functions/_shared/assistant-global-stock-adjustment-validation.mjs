@@ -23,7 +23,7 @@ export function validateGlobalStockAdjustmentAgainstContext(action, context) {
   if (!context || !Array.isArray(context.products) || !Array.isArray(context.stock_levels)) {
     return { ok: false, reason: "stock_context_unavailable" };
   }
-  const product = context.products.find((item) => item?.id === validated.payload.product_id && item?.is_active !== false);
+  const product = context.products.find((item) => item?.id === validated.payload.product_id && item?.is_active === true);
   if (!product) return { ok: false, reason: "product_not_found" };
   const stock = context.stock_levels.find((item) => item?.product_id === validated.payload.product_id);
   if (!stock) return { ok: false, reason: "stock_context_unavailable" };
