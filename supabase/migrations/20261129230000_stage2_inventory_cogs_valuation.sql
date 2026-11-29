@@ -11,25 +11,27 @@ alter table global.invoice_stock_allocations
 
 update global.invoice_stock_allocations a
 set currency_code = coalesce(i.currency_code, w.currency_code),
-    unit_cost_minor = case when b.id is not null then b.unit_cost_minor else null end,
-    extended_cost_minor = case
-      when b.id is not null and b.unit_cost_minor is not null
-        then round(a.quantity * b.unit_cost_minor)::bigint
-      else null
-    end,
-    valuation_status = case
-      when b.id is not null and b.unit_cost_minor is not null then 'valued'
-      else 'untracked'
-    end
+    unit_cost_minor = (
+      select b.unit_cost_minor from global.inventory_batches b
+      where b.id = a.batch_id and b.workspace_id = a.workspace_id
+        and b.product_id = a.product_id and b.warehouse_id = a.warehouse_id
+    ),
+    extended_cost_minor = (
+      select round(a.quantity * b.unit_cost_minor)::bigint
+      from global.inventory_batches b
+      where b.id = a.batch_id and b.workspace_id = a.workspace_id
+        and b.product_id = a.product_id and b.warehouse_id = a.warehouse_id
+        and b.unit_cost_minor is not null
+    ),
+    valuation_status = case when exists (
+      select 1 from global.inventory_batches b
+      where b.id = a.batch_id and b.workspace_id = a.workspace_id
+        and b.product_id = a.product_id and b.warehouse_id = a.warehouse_id
+        and b.unit_cost_minor is not null
+    ) then 'valued' else 'untracked' end
 from global.invoices i
 join global.workspaces w on w.id = i.workspace_id
-left join global.inventory_batches b
-  on b.id = a.batch_id
- and b.workspace_id = a.workspace_id
- and b.product_id = a.product_id
- and b.warehouse_id = a.warehouse_id
-where i.workspace_id = a.workspace_id
-  and i.id = a.invoice_id;
+where i.workspace_id = a.workspace_id and i.id = a.invoice_id;
 
 alter table global.invoice_stock_allocations
   alter column currency_code set not null,
