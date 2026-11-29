@@ -1186,8 +1186,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // Enrich every AI-generated invoice draft with the signed-in workspace's saved business defaults.
     // Final write-intent gate: a normal question or unrelated sentence cannot
     // resurrect a create_* action merely because an old command remains in chat history.
-    const invitationOrFollowUpIntent = /\b(invite|invitation|onboard|follow.?up|callback|adjust(?:ment)? stock|stock adjustment)\b/i.test(currentUserText);
-    const hasCurrentWriteIntent = explicitWriteIntent || invitationOrFollowUpIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
+    const explicitNovaWriteIntent = /(\b(invite|invitation|onboard|follow.?up|callback|adjust(?:ment)? stock|stock (?:adjustment|adjust)|(?:adjust|adjustment) inventory|inventory adjustment)\b|स्टॉक\s*(?:एडजस्ट|सुधार))/iu.test(currentUserText);
+    const hasCurrentWriteIntent = explicitWriteIntent || explicitNovaWriteIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
     const isRegisteredWriteAction = (item: any) => Object.prototype.hasOwnProperty.call(ASSISTANT_WRITE_TOOLS, String(item?.type || ""));
     if (!hasCurrentWriteIntent) {
       parsed.actions = (Array.isArray(parsed.actions) ? parsed.actions : []).filter((item: any) => !isRegisteredWriteAction(item));
