@@ -28,16 +28,16 @@ test("bank statement RPC enforces workspace roles and statement date bounds", ()
 });
 
 test("bank match suggestions include customer refunds and supplier bills with tenant-safe links", () => {
-  assert.match(matchMigration, /global\\.invoice_refunds/);
-  assert.match(matchMigration, /global\\.purchase_bills/);
+  assert.match(matchMigration, /global\.invoice_refunds/);
+  assert.match(matchMigration, /global\.purchase_bills/);
   assert.match(matchMigration, /matched_refund_workspace_id/);
   assert.match(matchMigration, /matched_purchase_bill_workspace_id/);
-  assert.match(matchMigration, /r\\.refund_date between/);
-  assert.match(matchMigration, /b\\.supplier_invoice_number=v_tx\\.reference/);
-  assert.match(matchMigration, /num_nonnulls\\(v_tx\\.matched_invoice_id,v_tx\\.matched_expense_id,v_tx\\.matched_refund_id,v_tx\\.matched_purchase_bill_id\\)<>1/);
+  assert.match(matchMigration, /r\.refund_date between/);
+  assert.match(matchMigration, /b\.supplier_invoice_number=v_tx\.reference/);
+  assert.match(matchMigration, /num_nonnulls\(v_tx\.matched_invoice_id,v_tx\.matched_expense_id,v_tx\.matched_refund_id,v_tx\.matched_purchase_bill_id\)<>1/);
   assert.match(matchMigration, /duplicate\x27,true/);
-  assert.match(matchMigration, /revoke all on function public\\.main_workspace_suggest_bank_matches/);
-  assert.match(matchMigration, /grant execute on function public\\.main_workspace_confirm_bank_match/);
+  assert.match(matchMigration, /revoke all on function public\.main_workspace_suggest_bank_matches/);
+  assert.match(matchMigration, /grant execute on function public\.main_workspace_confirm_bank_match/);
 });
 
 test("bank accounting UI shows refund and supplier bill suggestions without auto-posting", () => {
