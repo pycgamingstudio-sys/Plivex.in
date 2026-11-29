@@ -72,7 +72,7 @@ export function calculateIndiaInvoiceLines({ items, invoiceSubtotal, discountTyp
   const allocatedLines = lines.map((line, index) => {
     const lineDiscount = index === lines.length - 1
       ? discountMinor - allocatedDiscount
-      : subtotalMinor > 0n ? (line.lineSubtotalMinor * discountMinor) / subtotalMinor : 0n;
+      : computedSubtotal > 0n ? (line.lineSubtotalMinor * discountMinor) / computedSubtotal : 0n;
     allocatedDiscount += lineDiscount;
     const taxable = line.lineSubtotalMinor > lineDiscount ? line.lineSubtotalMinor - lineDiscount : 0n;
     const tax = roundHalfUp(taxable * line.rateBps, 10000n);
