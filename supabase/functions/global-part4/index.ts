@@ -188,9 +188,10 @@ Deno.serve(async (req: Request) => {
       }
       const validationError = validateMutation(body.operation, body.values);
       if (validationError) return globalJson({ error: validationError }, 400, origin);
-      const rpcName = body.operation === "create_purchase_order"
-        ? "global_part4_create_purchase_order" : "global_part4_mutate";
-      const rpcArgs = body.operation === "create_purchase_order"
+      const dedicatedRpc = body.operation === "create_purchase_order" || body.operation === "create_purchase_return";
+      const rpcName = body.operation === "create_purchase_order" ? "global_part4_create_purchase_order"
+        : body.operation === "create_purchase_return" ? "global_part4_create_purchase_return" : "global_part4_mutate";
+      const rpcArgs = dedicatedRpc
         ? { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_values: body.values }
         : { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_action: body.operation, p_values: body.values };
       const { data, error } = await auth.admin.rpc(rpcName, rpcArgs);
@@ -231,8 +232,8 @@ Deno.serve(async (req: Request) => {
           serial_count_exceeds_batch: "Registered serials cannot exceed the selected batch quantity.",
           invalid_serial_status: "Serial status details are invalid.",
           invalid_serial_transition: "This serial status transition is not allowed.",
-          insufficient_stock: "There is not enough stock to make this serial status change.",
-          insufficient_batch_stock: "There is not enough quantity in the selected batch.",
+          insufficient_stock: "The selected warehouse does not have enough stock for this operation.",
+          insufficient_batch_stock: "The selected batch does not have enough stock for this operation.",
           invalid_note_amount: "The note taxable value, tax and total do not match.",
           credit_note_exceeds_invoice: "Total credit notes cannot exceed the source invoice amount.",
         };
