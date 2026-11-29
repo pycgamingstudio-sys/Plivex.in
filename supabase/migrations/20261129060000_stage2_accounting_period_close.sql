@@ -98,6 +98,8 @@ begin
       and case
         when (payload->>'effective_date') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'
           then (payload->>'effective_date')::date
+        else v_period.period_start
+      end between v_period.period_start and v_period.period_end;
     return jsonb_build_object('ok',false,'reason','period_has_open_items',
       'unreconciled_statements',v_unreconciled,'draft_journals',v_draft,'pending_approvals',v_pending);
   end if;
