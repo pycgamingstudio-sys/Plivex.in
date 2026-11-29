@@ -232,8 +232,6 @@ Deno.serve(async (req: Request) => {
           serial_count_exceeds_batch: "Registered serials cannot exceed the selected batch quantity.",
           invalid_serial_status: "Serial status details are invalid.",
           invalid_serial_transition: "This serial status transition is not allowed.",
-          insufficient_stock: "The selected warehouse does not have enough stock for this operation.",
-          insufficient_batch_stock: "The selected batch does not have enough stock for this operation.",
           invalid_note_amount: "The note taxable value, tax and total do not match.",
           credit_note_exceeds_invoice: "Total credit notes cannot exceed the source invoice amount.",
         };
