@@ -83,6 +83,30 @@ drop trigger if exists crm_followup_reminder_sync on public.lead_activities;
 create trigger crm_followup_reminder_sync after insert or update on public.lead_activities
  for each row execute function public.main_workspace_sync_crm_followup_reminder();
 
+create or replace function public.main_workspace_set_lead_activity_reminder_opt_out(
+ p_workspace_id text,p_activity_id uuid,p_opt_out boolean
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_user uuid:=auth.uid();v_lead_id uuid;v_previous boolean;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'employee'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ if p_activity_id is null or p_opt_out is null then
+  return jsonb_build_object('ok',false,'reason','invalid_request');
+ end if;
+ update public.lead_activities set reminder_opt_out=p_opt_out
+  where workspace_id=p_workspace_id and id=p_activity_id
+  returning lead_id into v_lead_id;
+ if not found then return jsonb_build_object('ok',false,'reason','activity_not_found'); end if;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,v_user,'crm.follow_up_reminder_preference_updated','lead_activity',p_activity_id::text,
+  jsonb_build_object('reminder_opt_out',p_opt_out));
+ return jsonb_build_object('ok',true,'reminder_opt_out',p_opt_out);
+end;$function$;
+
+revoke all on function public.main_workspace_set_lead_activity_reminder_opt_out(text,uuid,boolean) from public,anon;
+grant execute on function public.main_workspace_set_lead_activity_reminder_opt_out(text,uuid,boolean) to authenticated;
+
 create table if not exists public.crm_followup_reminder_cron_config(
  singleton boolean primary key default true check(singleton),
  secret text not null,
