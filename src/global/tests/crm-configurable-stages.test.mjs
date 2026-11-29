@@ -18,7 +18,7 @@ test("CRM pipeline stages are workspace-scoped, ordered, unique and protected by
 
 test("Main Workspace CRM loads configured stages and restricts stage creation to managers/admins", () => {
   assert.match(panel, /main_workspace_list_crm_stages/);
-  assert.match(panel, /workspace_crm_stages/);
+  assert.match(panel, /main_workspace_manage_crm_stage/);
   assert.match(panel, /\["admin","manager"\]\.includes\(user\?\.role\)/);
   assert.match(panel, /New stage/);
   assert.match(panel, /maxLength=\{48\}/);
