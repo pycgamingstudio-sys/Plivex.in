@@ -65,7 +65,7 @@ test("deployed and source confirmation entrypoints share the Main Workspace gate
   ];
   for (const entrypoint of entrypoints) {
     const source = readFileSync(entrypoint, "utf8");
-    assert.match(source, /isMainWorkspaceAssistantAction\\(action\\?\\.type\\)/);
-    assert.match(source, /isGlobalWorkspace && rawActions\\.some/);
+    assert.match(source, /isMainWorkspaceAssistantAction\(action\?\.type\)/);
+    assert.match(source, /isGlobalWorkspace && rawActions\.some/);
   }
 });
