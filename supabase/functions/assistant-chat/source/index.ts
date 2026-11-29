@@ -874,7 +874,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
               };
             });
             const timeout = new Promise<any>((resolve) => {
-              timeoutId = setTimeout(() => resolve(isGlobalWorkspace ? { global_workspace: true, country_code: globalUser?.country_code || null, currency_code: globalUser?.currency_code || null, invoices: [], clients: [], suppliers: [], warehouses: [], warehouse_stock_levels: [], branches: [], members: [], approvals: [], context_unavailable: true, source: "Global workspace identity; module context timed out" } : null), 4000);
+              timeoutId = setTimeout(() => resolve(isGlobalWorkspace ? { global_workspace: true, country_code: globalUser?.country_code || null, currency_code: globalUser?.currency_code || null, invoices: [], financial_statements: null, financial_statements_unavailable: true, cashflow_forecast: null, cashflow_forecast_unavailable: true, sales_analytics: null, sales_analytics_unavailable: true, clients: [], suppliers: [], warehouses: [], warehouse_stock_levels: [], branches: [], members: [], approvals: [], context_unavailable: true, source: "Global workspace identity; module context timed out" } : null), 4000);
             });
             return await Promise.race([combined, timeout]);
           } finally {
