@@ -349,29 +349,66 @@ begin
 
   perform pg_advisory_xact_lock(hashtextextended('main-workspace-chart:'||p_workspace_id,0));
 
-  insert into public.accounting_accounts(
-    id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active
-  )
-  select gen_random_uuid(),p_workspace_id,gen_random_uuid(),v.code,v.name,v.account_type,v.normal_balance,true
-  from (values
-    ('1000','Cash on Hand','asset','debit'),
-    ('1010','Bank Account','asset','debit'),
-    ('1100','Accounts Receivable','asset','debit'),
-    ('1200','Inventory','asset','debit'),
-    ('2000','Accounts Payable','liability','credit'),
-    ('2100','Tax Payable','liability','credit'),
-    ('3000','Owner Equity','equity','credit'),
-    ('3100','Retained Earnings','equity','credit'),
-    ('4000','Sales Revenue','revenue','credit'),
-    ('4100','Other Income','revenue','credit'),
-    ('5000','Cost of Goods Sold','expense','debit'),
-    ('6000','Operating Expenses','expense','debit'),
-    ('6100','Bank & Payment Fees','expense','debit')
-  ) as v(code,name,account_type,normal_balance)
-  where not exists(
-    select 1 from public.accounting_accounts a
-    where a.workspace_id=p_workspace_id and a.code=v.code
-  );
+  if exists(
+    select 1 from information_schema.columns
+    where table_schema='public' and table_name='accounting_accounts' and column_name='cash_flow_activity'
+  ) then
+    execute $seed$
+      insert into public.accounting_accounts(
+        id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active,cash_flow_activity
+      )
+      select gen_random_uuid(),$1,gen_random_uuid(),v.code,v.name,v.account_type,v.normal_balance,true,
+        case
+          when v.code in ('1000','1010') then 'cash'
+          when v.code in ('3000','3100') then 'financing'
+          when v.code in ('1100','1200','2000','2100','4000','4100','5000','6000','6100') then 'operating'
+          else 'unclassified'
+        end
+      from (values
+        ('1000','Cash on Hand','asset','debit'),
+        ('1010','Bank Account','asset','debit'),
+        ('1100','Accounts Receivable','asset','debit'),
+        ('1200','Inventory','asset','debit'),
+        ('2000','Accounts Payable','liability','credit'),
+        ('2100','Tax Payable','liability','credit'),
+        ('3000','Owner Equity','equity','credit'),
+        ('3100','Retained Earnings','equity','credit'),
+        ('4000','Sales Revenue','revenue','credit'),
+        ('4100','Other Income','revenue','credit'),
+        ('5000','Cost of Goods Sold','expense','debit'),
+        ('6000','Operating Expenses','expense','debit'),
+        ('6100','Bank & Payment Fees','expense','debit')
+      ) as v(code,name,account_type,normal_balance)
+      where not exists(
+        select 1 from public.accounting_accounts a
+        where a.workspace_id=$1 and a.code=v.code
+      )
+    $seed$ using p_workspace_id;
+  else
+    insert into public.accounting_accounts(
+      id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active
+    )
+    select gen_random_uuid(),p_workspace_id,gen_random_uuid(),v.code,v.name,v.account_type,v.normal_balance,true
+    from (values
+      ('1000','Cash on Hand','asset','debit'),
+      ('1010','Bank Account','asset','debit'),
+      ('1100','Accounts Receivable','asset','debit'),
+      ('1200','Inventory','asset','debit'),
+      ('2000','Accounts Payable','liability','credit'),
+      ('2100','Tax Payable','liability','credit'),
+      ('3000','Owner Equity','equity','credit'),
+      ('3100','Retained Earnings','equity','credit'),
+      ('4000','Sales Revenue','revenue','credit'),
+      ('4100','Other Income','revenue','credit'),
+      ('5000','Cost of Goods Sold','expense','debit'),
+      ('6000','Operating Expenses','expense','debit'),
+      ('6100','Bank & Payment Fees','expense','debit')
+    ) as v(code,name,account_type,normal_balance)
+    where not exists(
+      select 1 from public.accounting_accounts a
+      where a.workspace_id=p_workspace_id and a.code=v.code
+    );
+  end if;
 end;
 $function$;
 
