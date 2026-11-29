@@ -140,6 +140,14 @@ jobs:
           # accounting, FX, tax-audit and enterprise suites. Add the missing full issue/pay/refund flow.
           psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-issuance.integration.sql
 
+      - name: Run Main Workspace recurring invoice integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-recurring-invoices.integration.sql
+
       - name: Always stop disposable databases
         if: always()
         run: |
