@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { calculateQuotationMoney } from "../../../supabase/functions/_shared/tax/quotation-tax-math.mjs";
 import { readFileSync } from "node:fs";
 
 const read=(path)=>readFileSync(new URL(path,import.meta.url),"utf8");
@@ -148,7 +149,6 @@ test("Main Workspace quotation tax Edge Function keeps its Deno entrypoint synta
 
 
 test("Quotation money uses exact BigInt minor-unit arithmetic for large values and fractional quantities",()=>{
- const {calculateQuotationMoney}=await import("../../../supabase/functions/_shared/tax/quotation-tax-math.mjs");
  const result=calculateQuotationMoney({
   items:[{quantity:0.3333,unit_price_minor:9000000000000000}],
   discountMinor:0,shippingMinor:0,components:[{rateBps:1800}],
@@ -163,7 +163,7 @@ test("Quotation money uses exact BigInt minor-unit arithmetic for large values a
  });
 });
 
-test("Quotation money rounds half-up in minor units and rejects overflow or excessive discounts",async()=>{
+test("Quotation money rounds half-up in minor units and rejects overflow or excessive discounts",()=>{
  const {calculateQuotationMoney}=await import("../../../supabase/functions/_shared/tax/quotation-tax-math.mjs");
  assert.equal(calculateQuotationMoney({
   items:[{quantity:1,unit_price_minor:1}],discountMinor:0,shippingMinor:0,components:[{rateBps:5000}],
