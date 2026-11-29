@@ -87,7 +87,8 @@ begin
 
   select count(*) into v_unreconciled from public.bank_statement_imports
     where workspace_id=p_workspace_id
-      and statement_start<=v_period.period_end and statement_end>=v_period.period_start
+      and (statement_start is null or statement_end is null
+        or (statement_start<=v_period.period_end and statement_end>=v_period.period_start))
       and coalesce(status,'')<>'reconciled';
   select count(*) into v_draft from public.journal_entries
     where workspace_id=p_workspace_id and entry_date between v_period.period_start and v_period.period_end
@@ -128,6 +129,21 @@ declare
   v_period public.workspace_accounting_periods%rowtype;
 begin
   v_workspace:=new.workspace_id;
+  if tg_table_name<>'journal_entries'
+    and (new.statement_start is null or new.statement_end is null) then
+    -- Undated statements cannot be assigned to a period; lock all existing
+    -- workspace periods and reject writes if any period is already closed.
+    for v_period in
+      select * from public.workspace_accounting_periods
+      where workspace_id=v_workspace
+      for share
+    loop
+      if v_period.status='closed' then
+        raise exception using errcode='55000',message='accounting_period_closed';
+      end if;
+    end loop;
+    return new;
+  end if;
   if tg_table_name='journal_entries' then
     v_new_range:=daterange(new.entry_date,new.entry_date,'[]');
     if tg_op='UPDATE' then v_old_range:=daterange(old.entry_date,old.entry_date,'[]'); end if;
