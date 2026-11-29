@@ -26,7 +26,8 @@ export function validateGlobalStockAdjustmentAgainstContext(action, context) {
   const product = context.products.find((item) => item?.id === validated.payload.product_id && item?.is_active !== false);
   if (!product) return { ok: false, reason: "product_not_found" };
   const stock = context.stock_levels.find((item) => item?.product_id === validated.payload.product_id);
-  const currentQuantity = stock ? Number(stock.quantity) : 0;
+  if (!stock) return { ok: false, reason: "stock_context_unavailable" };
+  const currentQuantity = Number(stock.quantity);
   if (!Number.isFinite(currentQuantity) || currentQuantity < 0) {
     return { ok: false, reason: "stock_context_unavailable" };
   }
