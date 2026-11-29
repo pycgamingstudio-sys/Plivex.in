@@ -96,10 +96,97 @@ begin
   select count(*) into v_pending from public.workspace_approval_requests
     where workspace_id=p_workspace_id and status='pending'
       and case
-        when (payload->>'effective_date') ~ '^\\d{4}-\\d{2}-\\d{2}$'
-          then payload->>'effective_date'
-        else v_period.period_start::text
-      end between v_period.period_start::text and v_period.period_end::text;
+        when (payload->>'effective_date') ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}
+
+  if v_unreconciled>0 or v_draft>0 or v_pending>0 then
+    return jsonb_build_object('ok',false,'reason','period_has_open_items',
+      'unreconciled_statements',v_unreconciled,'draft_journals',v_draft,'pending_approvals',v_pending);
+  end if;
+
+  update public.workspace_accounting_periods set status='closed',closed_by=v_user,
+    closed_at=now(),close_note=nullif(btrim(p_close_note),''),updated_at=now()
+    where id=p_period_id returning * into v_period;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+    values(p_workspace_id,v_user,'accounting.period_closed','accounting_period',p_period_id::text,
+      jsonb_build_object('period_start',v_period.period_start,'period_end',v_period.period_end,'close_note',v_period.close_note));
+  return jsonb_build_object('ok',true,'period_id',p_period_id,'closed_at',v_period.closed_at);
+end;
+$function$;
+
+create or replace function public.main_workspace_guard_closed_accounting_period()
+returns trigger
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+  v_workspace text;
+  v_new_range daterange;
+  v_old_range daterange;
+  v_period public.workspace_accounting_periods%rowtype;
+begin
+  v_workspace:=new.workspace_id;
+  if tg_table_name<>'journal_entries'
+    and (new.statement_start is null or new.statement_end is null) then
+    -- Undated statements cannot be assigned to a period; lock all existing
+    -- workspace periods and reject writes if any period is already closed.
+    for v_period in
+      select * from public.workspace_accounting_periods
+      where workspace_id=v_workspace
+      for share
+    loop
+      if v_period.status='closed' then
+        raise exception using errcode='55000',message='accounting_period_closed';
+      end if;
+    end loop;
+    return new;
+  end if;
+  if tg_table_name='journal_entries' then
+    v_new_range:=daterange(new.entry_date,new.entry_date,'[]');
+    if tg_op='UPDATE' then v_old_range:=daterange(old.entry_date,old.entry_date,'[]'); end if;
+  else
+    v_new_range:=daterange(new.statement_start,new.statement_end,'[]');
+    if tg_op='UPDATE' then v_old_range:=daterange(old.statement_start,old.statement_end,'[]'); end if;
+  end if;
+
+  -- Share-lock matching periods so a concurrent close waits for this write,
+  -- and this write rechecks the period state after a concurrent close.
+  for v_period in
+    select * from public.workspace_accounting_periods
+    where workspace_id=v_workspace
+      and (daterange(period_start,period_end,'[]') && v_new_range
+        or (v_old_range is not null and daterange(period_start,period_end,'[]') && v_old_range))
+    for share
+  loop
+    if v_period.status='closed' then
+      raise exception using errcode='55000',message='accounting_period_closed';
+    end if;
+  end loop;
+  return new;
+end;
+$function$;
+
+drop trigger if exists guard_closed_period_journal_entries on public.journal_entries;
+create trigger guard_closed_period_journal_entries
+  before insert or update on public.journal_entries
+  for each row execute function public.main_workspace_guard_closed_accounting_period();
+
+drop trigger if exists guard_closed_period_bank_imports on public.bank_statement_imports;
+create trigger guard_closed_period_bank_imports
+  before insert or update on public.bank_statement_imports
+  for each row execute function public.main_workspace_guard_closed_accounting_period();
+
+revoke all on function public.main_workspace_create_accounting_period(text,text,date,date) from public,anon;
+revoke all on function public.main_workspace_close_accounting_period(text,uuid,text) from public,anon;
+revoke all on function public.main_workspace_guard_closed_accounting_period() from public,anon,authenticated;
+grant execute on function public.main_workspace_create_accounting_period(text,text,date,date) to authenticated;
+grant execute on function public.main_workspace_close_accounting_period(text,uuid,text) to authenticated;
+
+commit;
+
+          then (payload->>'effective_date')::date
+        else v_period.period_start
+      end between v_period.period_start and v_period.period_end;
 
   if v_unreconciled>0 or v_draft>0 or v_pending>0 then
     return jsonb_build_object('ok',false,'reason','period_has_open_items',
