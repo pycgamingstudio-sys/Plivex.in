@@ -341,9 +341,9 @@ grant execute on function public.main_workspace_financial_statements(text,date,d
 commit;
 
     or p_idempotency_key is null
-    or p_lines is null or jsonb_typeof(p_lines)<>'array'
-    or jsonb_array_length(p_lines)<2
-    or jsonb_array_length(p_lines)>100 then
+    or case when jsonb_typeof(p_lines)='array'
+      then jsonb_array_length(p_lines)<2 or jsonb_array_length(p_lines)>100
+      else true end then
     return jsonb_build_object('ok',false,'reason','invalid_journal_entry');
   end if;
 
