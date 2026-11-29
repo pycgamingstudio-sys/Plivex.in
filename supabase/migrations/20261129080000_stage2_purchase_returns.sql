@@ -13,7 +13,7 @@ alter table global.warehouse_stock_movements
   add constraint warehouse_stock_movements_reference_type_check
   check (reference_type = any (array['purchase_receipt','stock_transfer','manual_adjustment','sales_invoice','purchase_return']));
 
-create table if not exists global.purchase_returns (
+create unique index if not exists purchase_receipt_items_workspace_id_id_uidx\n  on global.purchase_receipt_items(workspace_id,id);\n\ncreate table if not exists global.purchase_returns (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null references global.workspaces(id) on delete cascade,
   receipt_id uuid not null references global.purchase_receipts(id) on delete restrict,
@@ -40,13 +40,13 @@ create table if not exists global.purchase_return_items (
   id uuid primary key default gen_random_uuid(),
   workspace_id uuid not null,
   purchase_return_id uuid not null,
-  receipt_item_id uuid not null references global.purchase_receipt_items(id) on delete restrict,
+  receipt_item_id uuid not null,
   product_id uuid not null,
   quantity numeric(18,4) not null check (quantity > 0),
   unit_cost_minor bigint not null check (unit_cost_minor >= 0),
   line_total_minor bigint not null check (line_total_minor >= 0),
   created_at timestamptz not null default now(),
-  foreign key (workspace_id,purchase_return_id) references global.purchase_returns(workspace_id,id) on delete cascade,
+  foreign key (workspace_id,purchase_return_id) references global.purchase_returns(workspace_id,id) on delete cascade,\n  foreign key (workspace_id,receipt_item_id) references global.purchase_receipt_items(workspace_id,id) on delete restrict,
   foreign key (workspace_id,product_id) references global.products(workspace_id,id) on delete restrict
 );
 
