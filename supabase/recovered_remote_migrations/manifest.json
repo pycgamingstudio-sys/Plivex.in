@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 158,
+  "local_migration_files": 159,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -491,7 +491,8 @@
     "20261129140000_stage2_bank_journal_approval_gates.sql",
     "20261129150000_stage2_global_branch_data_scope.sql",
     "20261129160000_stage2_supplier_credit_notes.sql",
-    "20261129170000_stage2_party_balance_reconciliation.sql"
+    "20261129170000_stage2_party_balance_reconciliation.sql",
+    "20261129200000_stage2_branch_active_access_guard.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
