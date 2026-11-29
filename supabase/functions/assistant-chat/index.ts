@@ -754,13 +754,13 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const needsGlobalApprovalContext = /\b(approval|approvals|approve|pending approval)\b|अनुमोदन/i.test(String(conversationRoutingText));
     const needsGlobalApprovalSourceContext = /(?:request|create|submit|raise).{0,40}approval|approval.{0,40}(?:request|for invoice|for expense)/i.test(String(conversationRoutingText));
     const needsGlobalFinanceContext = deterministicIntentHints.intents.includes("payment_incoming") || /invoice|bill|payment|paid|received|refund|reconcil|ledger|balance|outstanding|due|receivable|payable|paise|jama|bhugtan|पेमेंट|भुगतान|पैसे|रकम|overdue|last month|previous month|pichle|sales|revenue|business performance|performance review|profit|loss|cash flow|growth/i.test(String(conversationRoutingText)) || needsGlobalApprovalSourceContext;
+    const needsGlobalProcurementContext = /\b(purchase\s*order|procurement|goods\s*receipt|receipt|batch|expiry|warehouse)\b|खरीद|गोदाम|रसीद/i.test(String(conversationRoutingText));
     const needsGlobalClientContext = /\b(client|customer|grahak)\b|ग्राहक|कस्टमर/i.test(String(conversationRoutingText));
-    const needsGlobalSupplierContext = /\b(supplier|suppliers|vendor|vendors)\b|आपूर्तिकर्ता/i.test(String(conversationRoutingText));
+    const needsGlobalSupplierContext = /\b(supplier|suppliers|vendor|vendors)\b|आपूर्तिकर्ता/i.test(String(conversationRoutingText)) || needsGlobalProcurementContext;
     const needsGlobalTransferContext = /(?:stock|inventory|product|warehouse|item).{0,80}(?:transfer|move)|(?:transfer|move).{0,80}(?:stock|inventory|product|warehouse|item)|स्टॉक ट्रांसफर/i.test(String(conversationRoutingText));
     const needsGlobalBranchContext = /\b(branch|branches)\b|शाखा/i.test(String(conversationRoutingText));
     const needsGlobalMemberContext = /\b(staff|team|member|employee|permission|access)\b|कर्मचारी|टीम|अनुमति/i.test(String(conversationRoutingText));
-    const needsGlobalProductContext = /\b(product|products|item|items|stock|inventory|maal|saman)\b|उत्पाद|सामान|माल|स्टॉक/i.test(String(conversationRoutingText)) || /(?:transfer|move).{0,80}(?:warehouse|item)|(?:warehouse|item).{0,80}(?:transfer|move)/i.test(String(conversationRoutingText));
-    const needsGlobalProcurementContext = /\b(purchase\s*order|procurement|goods\s*receipt|receipt|batch|expiry|warehouse)\b|खरीद|गोदाम|रसीद/i.test(String(conversationRoutingText));
+    const needsGlobalProductContext = /\b(product|products|item|items|stock|inventory|maal|saman)\b|उत्पाद|सामान|माल|स्टॉक/i.test(String(conversationRoutingText)) || /(?:transfer|move).{0,80}(?:warehouse|item)|(?:warehouse|item).{0,80}(?:transfer|move)/i.test(String(conversationRoutingText)) || needsGlobalProcurementContext;
     const needsGlobalExpenseContext = /\b(expense|expenses|kharcha|kharch|spend|spent|spending|business cost|cost|costs|outgoing|debit|business performance|performance review|profit|loss|cash flow|growth)\b|खर्च|व्यय|लाभ|नुकसान|मुनाफा/i.test(String(conversationRoutingText)) || needsGlobalApprovalSourceContext;
     const needsGlobalOperationalAnalytics = needsGlobalFinanceContext || needsGlobalExpenseContext || needsGlobalProductContext || needsGlobalProcurementContext;
     const requestPolicy = getAssistantRequestPolicy({
