@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { validateOcrExtraction } from "./ocr-validation.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -151,8 +152,7 @@ async function processOcr(ctx: any, body: any) {
       const payload = await response.json();
       const raw = payload?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "";
       const parsed = JSON.parse(raw);
-      if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("OCR_INVALID_RESPONSE");
-      extracted = parsed as Record<string, unknown>;
+      extracted = validateOcrExtraction(parsed);
       break;
     } catch (error) {
       lastError = error instanceof SyntaxError ? "OCR_INVALID_RESPONSE" : error instanceof Error && error.message === "OCR_INVALID_RESPONSE" ? "OCR_INVALID_RESPONSE" : "OCR_PROVIDER_ERROR";
