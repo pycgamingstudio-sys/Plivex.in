@@ -1158,7 +1158,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // resurrect a create_* action merely because an old command remains in chat history.
     const invitationOrFollowUpIntent = /\b(invite|invitation|onboard|schedule|follow.?up|callback)\b/i.test(currentUserText);
     const hasCurrentWriteIntent = explicitWriteIntent || invitationOrFollowUpIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
-    const isRegisteredWriteAction = (item: any) => Boolean(ASSISTANT_WRITE_TOOLS[String(item?.type || "")]);
+    const isRegisteredWriteAction = (item: any) => Object.prototype.hasOwnProperty.call(ASSISTANT_WRITE_TOOLS, String(item?.type || ""));
     if (!hasCurrentWriteIntent) {
       parsed.actions = (Array.isArray(parsed.actions) ? parsed.actions : []).filter((item: any) => !isRegisteredWriteAction(item));
       if (parsed.action && isRegisteredWriteAction(parsed.action)) parsed.action = { type: "none", payload: {} };
