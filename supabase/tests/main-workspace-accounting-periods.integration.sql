@@ -197,6 +197,10 @@ begin
   insert into public.journal_entries(workspace_id,entry_number,entry_date,description,currency_code,status,idempotency_key,created_by)
   values(v_workspace,'REG-CLOSED-DRAFT',v_test_start+5,'Regression closed-period draft','INR','draft',gen_random_uuid(),v_user)
   returning id into v_draft;
+  -- Seed a draft line before closing the period so UPDATE/DELETE guards are
+  -- exercised against a pre-existing row, not an empty result set.
+  insert into public.journal_entry_lines(workspace_id,entry_id,account_id,debit,credit)
+  values(v_workspace,v_draft,v_cash,10,0);
   insert into public.workspace_accounting_periods(
     workspace_id,period_start,period_end,status,posted_entry_count,debit_total,credit_total,closed_by,closed_at
   ) values(v_workspace,v_test_start,v_test_end,'closed',0,0,0,v_user,now());
