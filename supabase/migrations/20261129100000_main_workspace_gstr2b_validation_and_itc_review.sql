@@ -31,44 +31,36 @@ declare
 begin
   if v_user is null or not public.has_ws_role(
     p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]
-  ) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
-  select country_code into v_country from public.workspace_settings where workspace_id=p_workspace_id;
-  if upper(coalesce(v_country,''))<>'IN' then return jsonb_build_object('ok',false,'reason','india_workspace_required'); end if;
+  ) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+
+  select country_code into v_country
+  from public.workspace_settings
+  where workspace_id=p_workspace_id;
+  if upper(coalesce(v_country,''))<>'IN' then
+    return jsonb_build_object('ok',false,'reason','india_workspace_required');
+  end if;
+
   if p_period_start is null or p_period_end is null or p_period_end<p_period_start
-    or p_import_key is null
-    or case when jsonb_typeof(p_rows)='array'
-      then jsonb_array_length(p_rows)<1 or jsonb_array_length(p_rows)>5000
-      else true end then
+    or p_import_key is null or p_rows is null or jsonb_typeof(p_rows)<>'array' then
+    return jsonb_build_object('ok',false,'reason','invalid_gstr2b_import');
+  end if;
+  if jsonb_array_length(p_rows)<1 or jsonb_array_length(p_rows)>5000 then
     return jsonb_build_object('ok',false,'reason','invalid_gstr2b_import');
   end if;
 
-  -- Bind each idempotency key to the normalized period and full row payload.
-  begin
-    select md5(jsonb_build_object(
-      'period_start',p_period_start,'period_end',p_period_end,
-      'rows',coalesce(jsonb_agg(jsonb_build_object(
-        'supplier_gstin',upper(btrim(x.value->>'supplier_gstin')),
-        'invoice_number',btrim(x.value->>'invoice_number'),
-        'invoice_date',(x.value->>'invoice_date')::date,
-        'taxable_value',coalesce((x.value->>'taxable_value')::numeric,0),
-        'cgst',coalesce((x.value->>'cgst')::numeric,0),
-        'sgst',coalesce((x.value->>'sgst')::numeric,0),
-        'igst',coalesce((x.value->>'igst')::numeric,0)
-      ) order by upper(btrim(x.value->>'supplier_gstin')),
-        btrim(x.value->>'invoice_number'),(x.value->>'invoice_date')::date,
-        coalesce((x.value->>'taxable_value')::numeric,0),
-        coalesce((x.value->>'cgst')::numeric,0),
-        coalesce((x.value->>'sgst')::numeric,0),
-        coalesce((x.value->>'igst')::numeric,0)),'[]'::jsonb)
-    )::text) into v_fingerprint
-    from jsonb_array_elements(p_rows) x(value);
-  exception when others then
-    return jsonb_build_object('ok',false,'reason','invalid_gstr2b_line');
-  end;
+  -- JSONB canonicalizes object keys; array order remains significant for retries.
+  v_fingerprint:=md5(jsonb_build_object(
+    'period_start',p_period_start,'period_end',p_period_end,'rows',p_rows
+  )::text);
 
   perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||p_import_key::text,0));
-  select * into v_import from public.workspace_gstr2b_imports
-  where workspace_id=p_workspace_id and import_key=p_import_key for update;
+  select * into v_import
+  from public.workspace_gstr2b_imports
+  where workspace_id=p_workspace_id and import_key=p_import_key
+  for update;
+
   if found then
     if v_import.request_fingerprint is distinct from v_fingerprint then
       return jsonb_build_object('ok',false,'reason','idempotency_conflict');
@@ -83,8 +75,10 @@ begin
     p_import_key,v_fingerprint,v_user
   ) returning * into v_import;
 
-  for v_row in select value from jsonb_array_elements(p_rows) loop
-    if jsonb_typeof(v_row)<>'object' then raise exception 'invalid_gstr2b_line'; end if;
+  for v_row in select value from jsonb_array_elements(p_rows) as x(value) loop
+    if jsonb_typeof(v_row)<>'object' then
+      raise exception 'invalid_gstr2b_line';
+    end if;
     v_gstin:=upper(btrim(coalesce(v_row->>'supplier_gstin','')));
     v_invoice:=btrim(coalesce(v_row->>'invoice_number',''));
     v_date_text:=btrim(coalesce(v_row->>'invoice_date',''));
@@ -97,6 +91,7 @@ begin
       or coalesce(v_row->>'igst','0') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$' then
       raise exception 'invalid_gstr2b_line';
     end if;
+
     v_date:=v_date_text::date;
     v_taxable:=(v_row->>'taxable_value')::numeric;
     v_cgst:=coalesce((v_row->>'cgst')::numeric,0);
@@ -106,6 +101,7 @@ begin
       or v_taxable<0 or v_cgst<0 or v_sgst<0 or v_igst<0 then
       raise exception 'invalid_gstr2b_line';
     end if;
+
     insert into public.workspace_gstr2b_lines(
       workspace_id,import_id,supplier_gstin,invoice_number,invoice_date,
       taxable_value,cgst,sgst,igst,itc_eligible,match_status
@@ -117,13 +113,17 @@ begin
     v_count:=v_count+v_inserted;
   end loop;
 
-  update public.workspace_gstr2b_imports set imported_rows=v_count where id=v_import.id;
+  update public.workspace_gstr2b_imports
+  set imported_rows=v_count
+  where id=v_import.id;
+
   insert into public.workspace_audit_events(
     workspace_id,actor_id,action,entity_type,entity_id,metadata
   ) values (
     p_workspace_id,v_user,'gst.gstr2b_imported','gstr2b_import',v_import.id::text,
     jsonb_build_object('rows',v_count,'period_start',p_period_start,'period_end',p_period_end)
   );
+
   return jsonb_build_object('ok',true,'import_id',v_import.id,'imported_rows',v_count);
 exception
   when invalid_datetime_format or datetime_field_overflow then
