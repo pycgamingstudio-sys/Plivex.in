@@ -109,8 +109,8 @@ begin
   ) x;
 
   with forecast_months as (
-    select (date_trunc('month',current_date)+make_interval(months=>n))::date as month
-    from generate_series(0,2) as n
+    select (date_trunc('month',current_date)+make_interval(months=>g.n))::date as month
+    from generate_series(0,2) as g(n)
   ), currencies as (
     select i.currency_code from global.invoices i
     where i.workspace_id=p_workspace_id and i.status not in ('draft','cancelled')
