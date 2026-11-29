@@ -25,6 +25,7 @@ declare
   v_stock_movements jsonb := '[]'::jsonb;
   v_warehouse_movements jsonb := '[]'::jsonb;
   v_purchase_orders jsonb := '{}'::jsonb;
+  v_purchase_bills jsonb := '[]'::jsonb;
   v_inventory jsonb := '{}'::jsonb;
   v_coverage jsonb := '{}'::jsonb;
   v_insights jsonb := '[]'::jsonb;
@@ -252,6 +253,24 @@ begin
     group by po.currency_code
   ) x;
 
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'currency',x.currency_code,
+    'open_bill_count',x.open_bill_count,
+    'overdue_bill_count',x.overdue_bill_count,
+    'outstanding_minor',x.outstanding_minor
+  ) order by x.currency_code),'[]'::jsonb)
+  into v_purchase_bills
+  from (
+    select coalesce(b.base_currency_code,b.currency_code) as currency_code,
+      count(*) filter(where greatest(coalesce(b.base_outstanding_minor,b.total_minor-b.amount_paid_minor),0)>0)::bigint as open_bill_count,
+      count(*) filter(where b.due_date<current_date and greatest(coalesce(b.base_outstanding_minor,b.total_minor-b.amount_paid_minor),0)>0)::bigint as overdue_bill_count,
+      sum(greatest(coalesce(b.base_outstanding_minor,b.total_minor-b.amount_paid_minor),0))::bigint as outstanding_minor
+    from global.purchase_bills b
+    where b.workspace_id=p_workspace_id
+      and lower(coalesce(b.status,'')) not in ('draft','cancelled','void','paid')
+    group by coalesce(b.base_currency_code,b.currency_code)
+  ) x;
+
   select count(*)::bigint into v_invoice_count from global.invoices where workspace_id=p_workspace_id;
   select count(*)::bigint into v_expense_count from global.expenses where workspace_id=p_workspace_id;
   select count(*)::bigint into v_stock_level_count from global.stock_levels where workspace_id=p_workspace_id;
@@ -315,6 +334,7 @@ begin
     'active_product_count',v_active_products,'workspace_stock_record_count',v_stock_level_count,
     'warehouse_stock_record_count',v_warehouse_stock_count,'stock_movement_count',v_stock_movement_count,
     'warehouse_stock_movement_count',v_warehouse_stock_movement_count,'purchase_order_count',v_purchase_order_count,
+    'purchase_bill_count',(select count(*)::bigint from global.purchase_bills where workspace_id=p_workspace_id),
     'bank_statement_transaction_count',v_bank_transaction_count,
     'months_requested',v_months,'start_month',v_start_month,'end_month_exclusive',v_next_month
   );
@@ -331,6 +351,7 @@ begin
     'actual_cash_movements_caveat','Imported statement movements only; not a live bank feed or guaranteed current bank balance. Amounts remain separated by currency and excluded rows are omitted.',
     'inventory',v_inventory,
     'purchasing',v_purchase_orders,
+    'purchase_bills',v_purchase_bills,
     'insights',v_insights,
     'coverage',v_coverage,
     'limitations',jsonb_build_array(
