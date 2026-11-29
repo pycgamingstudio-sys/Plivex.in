@@ -188,9 +188,10 @@ Deno.serve(async (req: Request) => {
       }
       const validationError = validateMutation(body.operation, body.values);
       if (validationError) return globalJson({ error: validationError }, 400, origin);
-      const dedicatedRpc = body.operation === "create_purchase_order" || body.operation === "create_purchase_return";
+      const dedicatedRpc = ["create_purchase_order","create_purchase_return","receive_purchase_order"].includes(body.operation);
       const rpcName = body.operation === "create_purchase_order" ? "global_part4_create_purchase_order"
-        : body.operation === "create_purchase_return" ? "global_part4_create_purchase_return" : "global_part4_mutate";
+        : body.operation === "create_purchase_return" ? "global_part4_create_purchase_return"
+        : body.operation === "receive_purchase_order" ? "global_part4_receive_purchase_order" : "global_part4_mutate";
       const rpcArgs = dedicatedRpc
         ? { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_values: body.values }
         : { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_action: body.operation, p_values: body.values };
