@@ -70,7 +70,8 @@ begin
           sum(case when overdue_days between 1 and 30 then outstanding_minor else 0 end)::bigint as days_1_30_minor,
           sum(case when overdue_days between 31 and 60 then outstanding_minor else 0 end)::bigint as days_31_60_minor,
           sum(case when overdue_days between 61 and 90 then outstanding_minor else 0 end)::bigint as days_61_90_minor,
-          sum(case when overdue_days > 90 then outstanding_minor else 0 end)::bigint as over_90_minor
+          sum(case when overdue_days > 90 then outstanding_minor else 0 end)::bigint as over_90_minor,
+          sum(case when overdue_days is null then outstanding_minor else 0 end)::bigint as undated_minor
         from outstanding group by currency_code
       ) t
     ), '[]'::jsonb)
@@ -115,7 +116,8 @@ begin
           sum(case when overdue_days between 1 and 30 then outstanding_minor else 0 end)::bigint as days_1_30_minor,
           sum(case when overdue_days between 31 and 60 then outstanding_minor else 0 end)::bigint as days_31_60_minor,
           sum(case when overdue_days between 61 and 90 then outstanding_minor else 0 end)::bigint as days_61_90_minor,
-          sum(case when overdue_days > 90 then outstanding_minor else 0 end)::bigint as over_90_minor
+          sum(case when overdue_days > 90 then outstanding_minor else 0 end)::bigint as over_90_minor,
+          sum(case when overdue_days is null then outstanding_minor else 0 end)::bigint as undated_minor
         from outstanding group by currency_code
       ) t
     ), '[]'::jsonb)
