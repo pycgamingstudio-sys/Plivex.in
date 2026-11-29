@@ -41,8 +41,8 @@ test("bank debit allocation pays supplier bills using dated FX snapshots", async
   assert.match(vendorMigration, /workspace_fx_rates/);
   assert.match(vendorMigration, /missing_fx_rate/);
   assert.match(vendorMigration, /allocation_exceeds_unallocated_bank_amount/);
-  assert.match(vendorMigration, /not in \\(\x27draft\x27,\x27cancelled\x27,\x27canceled\x27,\x27void\x27,\x27paid\x27\\)/);
-  assert.match(vendorMigration, /v_bill\.status,''\)\) in \\(\x27draft\x27,\x27cancelled\x27,\x27canceled\x27,\x27void\x27,\x27paid\x27\\)/);
+  assert.ok(vendorMigration.includes("not in ('draft','cancelled','canceled','void','paid')"));
+  assert.ok(vendorMigration.includes("lower(coalesce(v_bill.status,'')) in ('draft','cancelled','canceled','void','paid')"));
   assert.match(vendorMigration, /bank\.transaction_supplier_payment_allocated/);
   assert.match(panel, /main_workspace_list_bank_allocation_bills/);
   assert.match(panel, /main_workspace_allocate_bank_debit_to_supplier_bill/);
