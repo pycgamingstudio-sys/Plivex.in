@@ -20,6 +20,13 @@ test("Global invoice draft tax supports all seven workspace countries and safe n
   assert.match(source, /tax\.india_supply_type/);
 });
 
+test("India tax invoices cannot issue from draft-only registry rules", async () => {
+  const source = await read("../../../supabase/functions/save-invoice/index.ts");
+  assert.match(source, /countryCode === "IN"[\\s\\S]{0,220}indiaTaxRuleMode === "draft_test"/);
+  assert.match(source, /TAX_RULE_DRAFT_ONLY/);
+  assert.match(source, /can_save_as_draft: true/);
+});
+
 test("India invoice editor exposes same-state and inter-state GST calculation mode", async () => {
   const editor = await read("../../components/invoice/GlobalTaxEditor.jsx");
   const panel = await read("../../components/global/GlobalInvoicesPanel.jsx");
