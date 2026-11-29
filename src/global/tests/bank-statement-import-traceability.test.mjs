@@ -50,7 +50,7 @@ test("bank accounting UI shows refund and supplier bill suggestions without auto
   assert.match(bankPanel, /refund suggested/);
   assert.match(bankPanel, /supplier bill suggested/);
   assert.match(bankPanel, /Reject suggestion/);
-  assert.match(bankPanel, /payment allocations are separate and do not auto-post a journal/);
+  assert.match(bankPanel, /does not automatically mark an invoice paid; payment allocations are separate/);
 });
 
 test("bank reconciliation remains in review until all statement rows are matched or excluded", () => {
