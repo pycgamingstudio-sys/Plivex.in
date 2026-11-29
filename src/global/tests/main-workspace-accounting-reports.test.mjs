@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 const migration=readFileSync(new URL("../../../supabase/migrations/20261128150000_main_workspace_accounting_reports.sql",import.meta.url),"utf8");
 const panel=readFileSync(new URL("../../components/workspace/WorkspaceAccountingReports.jsx",import.meta.url),"utf8");
 const bank=readFileSync(new URL("../../components/workspace/WorkspaceBankAccounting.jsx",import.meta.url),"utf8");
+const cashFlowMigration=readFileSync(new URL("../../../supabase/migrations/20261129090000_main_workspace_cash_flow_statement.sql",import.meta.url),"utf8");
+const cashFlowIntegration=readFileSync(new URL("../../../supabase/tests/main-workspace-cash-flow.integration.sql",import.meta.url),"utf8");
 
 test("Main Workspace journal entries are restricted to the configured base currency",()=>{
   assert.match(migration,/select currency_code into v_base_currency from public\.workspace_settings/);
@@ -186,4 +188,25 @@ test("Journal line loop treats each JSONB array element as a JSONB value, not a 
   assert.match(migration,/for v_line in select value from jsonb_array_elements\(p_lines\) loop/);
   assert.match(migration,/v_account:=\(v_line->>'account_id'\)::uuid/);
   assert.doesNotMatch(migration,/v_line\.value->>/);
+});
+
+
+test("Cash flow report classifies posted cash movements and reconciles to opening and closing balances",()=>{
+ assert.match(cashFlowMigration,/main_workspace_cash_flow_statement/);
+ assert.match(cashFlowMigration,/cash_flow_activity/);
+ assert.match(cashFlowMigration,/j\.status='posted'/);
+ assert.match(cashFlowMigration,/opening_cash/);
+ assert.match(cashFlowMigration,/closing_cash/);
+ assert.match(cashFlowMigration,/reconciled/);
+ assert.match(cashFlowMigration,/main_workspace_set_account_cash_flow_activity/);
+});
+
+test("Cash flow integration covers operating, investing, financing, unclassified and account mapping",()=>{
+ assert.match(cashFlowIntegration,/operating/);
+ assert.match(cashFlowIntegration,/investing/);
+ assert.match(cashFlowIntegration,/financing/);
+ assert.match(cashFlowIntegration,/classification_complete/);
+ assert.match(cashFlowIntegration,/cash_account_must_be_asset/);
+ assert.match(panel,/main_workspace_cash_flow_statement/);
+ assert.match(panel,/Chart-of-accounts cash-flow mapping/);
 });
