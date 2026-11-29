@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getAffectedWorkspaceKeys } from "../../lib/assistant-affected-workspace-keys.mjs";
+import { ASSISTANT_WRITE_TOOLS } from "../../../supabase/functions/_shared/assistant-tool-registry.mjs";
 
 test("Main Workspace invoice, client and product actions refresh their owning modules", () => {
   assert.deepEqual(getAffectedWorkspaceKeys([
@@ -9,6 +10,11 @@ test("Main Workspace invoice, client and product actions refresh their owning mo
     { type: "update_global_client" },
     { type: "update_global_product" },
   ]), ["history", "clients", "stock"]);
+});
+
+test("every server-allow-listed Nova write action has a client refresh mapping", () => {
+  const unmapped = Object.keys(ASSISTANT_WRITE_TOOLS).filter((type) => getAffectedWorkspaceKeys([{ type }]).length === 0);
+  assert.deepEqual(unmapped, []);
 });
 
 test("all supported Nova write actions map to a workspace refresh key", () => {
