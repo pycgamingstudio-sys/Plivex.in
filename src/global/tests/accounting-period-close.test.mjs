@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const sql = fs.readFileSync(
-  new URL("../../supabase/migrations/20261129060000_stage2_accounting_period_close.sql", import.meta.url),
+  new URL("../../../supabase/migrations/20261129060000_stage2_accounting_period_close.sql", import.meta.url),
   "utf8",
 );
 
