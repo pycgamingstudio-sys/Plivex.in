@@ -13,15 +13,17 @@ declare
   v_valid jsonb;
   v_invalid_gstin jsonb;
   v_invalid_date jsonb;
+  v_duplicate jsonb;
+  v_conflict jsonb;
+  v_rows jsonb;
   v_line_id uuid;
   v_import_id uuid;
   v_eligible boolean;
   v_key uuid:='99999999-9999-4999-8999-000000000001';
 begin
+  v_rows:='[{"supplier_gstin":"27ABCDE1234F1Z5","invoice_number":"INV-001","invoice_date":"2026-04-15","taxable_value":1000,"cgst":90,"sgst":90,"igst":0},{"supplier_gstin":"27ABCDE1234F1Z5","invoice_number":"INV-001","invoice_date":"2026-04-15","taxable_value":1000,"cgst":90,"sgst":90,"igst":0}]'::jsonb;
   v_valid:=public.main_workspace_import_gstr2b(
-    'workspace-india-regression','2026-04-01','2026-04-30','valid.csv',
-    '[{"supplier_gstin":"27ABCDE1234F1Z5","invoice_number":"INV-001","invoice_date":"2026-04-15","taxable_value":1000,"cgst":90,"sgst":90,"igst":0}]'::jsonb,
-    v_key
+    'workspace-india-regression','2026-04-01','2026-04-30','valid.csv',v_rows,v_key
   );
   if coalesce((v_valid->>'ok')::boolean,false) is not true then
     raise exception 'Valid GSTR-2B import failed: %',v_valid;
@@ -30,6 +32,11 @@ begin
   select id into v_line_id from public.workspace_gstr2b_lines
   where import_id=v_import_id and invoice_number='INV-001';
   if v_line_id is null then raise exception 'Valid GSTR-2B line was not persisted'; end if;
+  if (v_valid->>'imported_rows')::integer<>1 then raise exception 'Duplicate invoice rows must be counted only once: %',v_valid; end if;
+  v_duplicate:=public.main_workspace_import_gstr2b('workspace-india-regression','2026-04-01','2026-04-30','retry.csv',v_rows,v_key);
+  if coalesce((v_duplicate->>'duplicate')::boolean,false) is not true then raise exception 'Identical GSTR-2B retry must be idempotent: %',v_duplicate; end if;
+  v_conflict:=public.main_workspace_import_gstr2b('workspace-india-regression','2026-04-01','2026-04-30','conflict.csv',jsonb_set(v_rows,'{0,taxable_value}','1001'::jsonb),v_key);
+  if v_conflict->>'reason' is distinct from 'idempotency_conflict' then raise exception 'Reused GSTR-2B key with different payload must conflict: %',v_conflict; end if;
   select itc_eligible into v_eligible from public.workspace_gstr2b_lines where id=v_line_id;
   if v_eligible is distinct from false then raise exception 'Imported ITC must default to review-required false'; end if;
 
@@ -41,7 +48,7 @@ begin
 
   v_invalid_gstin:=public.main_workspace_import_gstr2b(
     'workspace-india-regression','2026-04-01','2026-04-30','invalid-gstin.csv',
-    '[{"supplier_gstin":"27ABCDE1234F1Z0","invoice_number":"INV-002","invoice_date":"2026-04-15","taxable_value":1000,"cgst":90,"sgst":90,"igst":0}]'::jsonb,
+    '[{"supplier_gstin":"27ABCDE1234F1Z@","invoice_number":"INV-002","invoice_date":"2026-04-15","taxable_value":1000,"cgst":90,"sgst":90,"igst":0}]'::jsonb,
     '99999999-9999-4999-8999-000000000002'
   );
   if v_invalid_gstin->>'reason' is distinct from 'invalid_gstr2b_line' then
