@@ -8,7 +8,7 @@ const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-whit
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 export default function WorkspaceBankAccounting(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;const baseCurrency=user?.currency_code||"";
- const [data,setData]=useState({bank_accounts:[],imports:[],transactions:[],chart_accounts:[]});const [journals,setJournals]=useState([]);const [rates,setRates]=useState([]);const [fx,setFx]=useState([]);
+ const [data,setData]=useState({bank_accounts:[],imports:[],transactions:[],chart_accounts:[]});const [journals,setJournals]=useState([]);const [rates,setRates]=useState([]);const [fx,setFx]=useState([]);const [periods,setPeriods]=useState([]);const [periodForm,setPeriodForm]=useState({name:"",start:"",end:""});
  const [accountForm,setAccountForm]=useState({bank:"",name:"",last4:"",currency:baseCurrency,chart:"",opening:"0"});
  const [statement,setStatement]=useState({account:"",start:"",end:"",opening:"0",closing:"0"});const [file,setFile]=useState(null);const [importRequestKey,setImportRequestKey]=useState(null);
  const [journal,setJournal]=useState({date:new Date().toISOString().slice(0,10),description:"Manual journal entry",debitAccount:"",creditAccount:"",amount:"",currency:baseCurrency});
@@ -17,13 +17,14 @@ export default function WorkspaceBankAccounting(){
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Accounting request failed.");return data;};
  const load=useCallback(async()=>{
   if(!workspaceId)return;
-  const [b,j,r,f]=await Promise.all([
+  const [b,j,r,f,p]=await Promise.all([
    rpc("main_workspace_list_bank_data",{p_workspace_id:workspaceId}),
    rpc("main_workspace_list_journal_entries",{p_workspace_id:workspaceId}),
    rpc("main_workspace_list_fx_rates",{p_workspace_id:workspaceId}),
-   rpc("main_workspace_fx_reconciliation",{p_workspace_id:workspaceId})
+   rpc("main_workspace_fx_reconciliation",{p_workspace_id:workspaceId}),
+   supabase.from("workspace_accounting_periods").select("id,period_name,period_start,period_end,status,closed_at,close_note").eq("workspace_id",workspaceId).order("period_start",{ascending:false}).limit(100)
   ]);
-  setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);
+  if(p.error)throw p.error;setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);setPeriods(p.data||[]);
  },[workspaceId]);
  useEffect(()=>{if(["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message));},[load,user?.role]);
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();await load();setNotice(msg);return true;}catch(e){setError(e.message||"Operation failed.");return false;}finally{setBusy(false);}};
@@ -35,6 +36,8 @@ export default function WorkspaceBankAccounting(){
  const createJournal=e=>{e.preventDefault();const amount=Number(journal.amount);return run(()=>rpc("main_workspace_create_journal_entry",{p_workspace_id:workspaceId,p_entry_date:journal.date,p_description:journal.description,p_currency_code:journal.currency,p_idempotency_key:crypto.randomUUID(),p_lines:[{account_id:journal.debitAccount,debit:amount,credit:0,memo:"Debit"},{account_id:journal.creditAccount,debit:0,credit:amount,memo:"Credit"}]}),"Balanced journal draft created. Post it after review.");};
  const postJournal=id=>run(()=>rpc("main_workspace_post_journal_entry",{p_workspace_id:workspaceId,p_entry_id:id}),"Journal entry posted.");
  const saveFx=e=>{e.preventDefault();return run(()=>rpc("main_workspace_save_fx_rate",{p_workspace_id:workspaceId,p_from_currency:fxForm.from,p_to_currency:fxForm.to,p_rate:Number(fxForm.rate),p_effective_date:fxForm.date,p_source:fxForm.source}),"FX rate snapshot saved.");};
+ const createPeriod=e=>{e.preventDefault();return run(async()=>{const result=await rpc("main_workspace_create_accounting_period",{p_workspace_id:workspaceId,p_period_name:periodForm.name,p_period_start:periodForm.start,p_period_end:periodForm.end});if(result?.ok===false)throw new Error(result.reason||"Could not create accounting period.");setPeriodForm({name:"",start:"",end:""});},"Accounting period created.");};
+ const closePeriod=id=>run(async()=>{const result=await rpc("main_workspace_close_accounting_period",{p_workspace_id:workspaceId,p_period_id:id,p_close_note:"Reviewed and closed from Main Workspace accounting."});if(result?.ok===false)throw new Error(result.reason==="period_has_open_items"?("Close blocked: "+(result.unreconciled_statements||0)+" unreconciled statements, "+(result.draft_journals||0)+" draft journals, "+(result.pending_approvals||0)+" pending approvals."):result.reason||"Could not close period.");},"Accounting period closed and audit record saved.");
  if(!["admin","manager","accountant"].includes(user?.role))return null;
  return <div className="space-y-5">
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
@@ -55,6 +58,12 @@ export default function WorkspaceBankAccounting(){
    <p className="mt-1 text-xs text-slate-500">Manual journal drafts require at least two valid chart accounts and equal debits/credits before posting. Posted entries are immutable through this workflow.</p>
    <form onSubmit={createJournal} className="mt-4 grid gap-2 sm:grid-cols-2"><input className={field} required value={journal.description} onChange={e=>setJournal(v=>({...v,description:e.target.value}))} placeholder="Journal description"/><input className={field} type="date" required value={journal.date} onChange={e=>setJournal(v=>({...v,date:e.target.value}))}/><select className={field} required value={journal.debitAccount} onChange={e=>setJournal(v=>({...v,debitAccount:e.target.value}))}><option value="">Debit account</option>{data.chart_accounts.map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select><select className={field} required value={journal.creditAccount} onChange={e=>setJournal(v=>({...v,creditAccount:e.target.value}))}><option value="">Credit account</option>{data.chart_accounts.map(a=><option key={a.id} value={a.id}>{a.code} · {a.name}</option>)}</select><input className={field} type="number" min="0.01" step="0.01" required placeholder={"Amount ("+journal.currency+")"} value={journal.amount} onChange={e=>setJournal(v=>({...v,amount:e.target.value}))}/><select className={field} value={journal.currency} onChange={e=>setJournal(v=>({...v,currency:e.target.value}))}>{["INR","USD","GBP","AED","CAD","AUD","SGD"].map(x=><option key={x}>{x}</option>)}</select><button className={button} disabled={busy||!journal.debitAccount||!journal.creditAccount||journal.debitAccount===journal.creditAccount}>Create balanced draft</button></form>
    <div className="mt-4 space-y-2">{journals.map(j=><div key={j.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{j.entry_number} · {j.entry_date} · {j.description} · {j.currency_code} · Dr {j.debits} / Cr {j.credits} · {j.status}</span>{j.status==="draft"&&<button className={outline} disabled={busy} onClick={()=>postJournal(j.id)}>Post journal</button>}</div>)}</div>
+  </section>
+  <section className="rounded-2xl border bg-white p-4 sm:p-5">
+   <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Accounting period control</h2></div>
+   <p className="mt-1 text-xs text-slate-500">Close periods only after every statement is reconciled, draft journals are resolved and pending approvals are cleared. Closed periods reject later journal and statement writes at the database boundary.</p>
+   <form onSubmit={createPeriod} className="mt-4 grid gap-2 sm:grid-cols-4"><input className={field} required maxLength={80} placeholder="Period name (e.g. FY 2026)" value={periodForm.name} onChange={e=>setPeriodForm(v=>({...v,name:e.target.value}))}/><input className={field} required type="date" value={periodForm.start} onChange={e=>setPeriodForm(v=>({...v,start:e.target.value}))}/><input className={field} required type="date" value={periodForm.end} min={periodForm.start||undefined} onChange={e=>setPeriodForm(v=>({...v,end:e.target.value}))}/><button className={button} disabled={busy}>Create period</button></form>
+   <div className="mt-3 space-y-2">{periods.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span><strong>{p.period_name}</strong> · {p.period_start} to {p.period_end} · {p.status}{p.closed_at?" · closed "+new Date(p.closed_at).toLocaleString():""}</span>{p.status==="open"&&<button className={outline} disabled={busy} onClick={()=>closePeriod(p.id)}>Review & close</button>}</div>)}{!periods.length&&<p className="text-xs text-slate-500">No accounting periods created yet.</p>}</div>
   </section>
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">FX rates & reconciliation</h2></div>
