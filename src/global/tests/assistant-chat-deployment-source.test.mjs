@@ -46,20 +46,20 @@ test("the deployed assistant-chat source retains all supported tool modules", ()
   }
 });
 
-test("assistant-chat supports real SSE deltas and final action envelope", () => {
+  assert.match(source, /\(chunk\)\s*=>\s*send\("delta",\s*\{\s*text:\s*chunk\s*\}\)/);
   const source = readFileSync(entrypoint, "utf8");
   assert.match(source, /accept[\s\S]{0,80}text\/event-stream/);
-  assert.match(source, /onTextChunk:\\s*onTextChunk \\?/);
-  assert.match(source, /emit\("delta",\s*\{\s*text:\s*chunk\s*\}\)/);
-  assert.match(source, /emit\("complete",\s*payload\)/);
-  assert.match(source, /streamHeaders\\.set\\("Content-Type",\\s*"text\\/event-stream/);
+  assert.match(source, /onTextChunk:\s*onTextChunk\s*\?/);
+  assert.match(source, /\(chunk\)\s*=>\s*send\("delta",\s*\{\s*text:\s*chunk\s*\}\)/);
+  assert.match(source, /send\("complete",\s*data\)/);
+  assert.match(source, /streamHeaders\.set\("Content-Type",\s*"text\/event-stream/);
 });
 
 test("Nova request latency and TTFT metrics avoid business payload logging", () => {
   const source = readFileSync(entrypoint, "utf8");
   assert.match(source, /createAssistantRequestMetric/);
-  assert.match(source, /ttftMs:\\s*metricContext\\.ttftMs/);
-  assert.match(source, /requestClass:\\s*metricContext\\.requestClass/);
+  assert.match(source, /ttftMs:\s*metricContext\.ttftMs/);
+  assert.match(source, /requestClass:\s*metricContext\.requestClass/);
   assert.doesNotMatch(source, /console\.(?:info|log)\([^\n]*(?:prompt|workspace_id|invoice_number)/i);
 });
 
