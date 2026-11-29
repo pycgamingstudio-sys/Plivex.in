@@ -111,13 +111,11 @@ begin
     where workspace_id=v_workspace
     group by workspace_id,purchase_bill_id
   ), supplier_credits as (
-    select sc.workspace_id,coalesce(sc.supplier_id,s.id) supplier_id,sc.currency_code,
-      sum(sc.amount_minor)::bigint supplier_credit_minor
-    from global.supplier_credit_notes sc
-    left join global.suppliers s on sc.supplier_id is null and s.workspace_id=sc.workspace_id
-      and lower(btrim(s.name))=lower(btrim(sc.supplier_name))
-    where sc.workspace_id=v_workspace and sc.status='issued'
-    group by sc.workspace_id,coalesce(sc.supplier_id,s.id),sc.currency_code
+    select workspace_id,supplier_id,currency_code,
+      sum(amount_minor)::bigint supplier_credit_minor
+    from global.supplier_credit_notes
+    where workspace_id=v_workspace and status='issued'
+    group by workspace_id,supplier_id,currency_code
   ), bill_balances as (
     select b.supplier_id,coalesce(s.name,'Unknown supplier') party_name,b.currency_code,b.due_date,
       greatest(0,coalesce(b.total_minor,0)-b.amount_paid_minor)::bigint outstanding_minor,
