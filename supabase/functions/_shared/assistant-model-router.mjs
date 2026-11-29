@@ -314,7 +314,7 @@ export async function generateWithFallback({
           lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
           retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
           providerFailures.push({ provider: "gemini", model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
-          recordProviderFailure("gemini", lastStatus);
+          recordProviderFailure("gemini", lastStatus, Date.now(), retryAfterSeconds);
           if ([401, 402, 403].includes(lastStatus)) disabledProviders.add("gemini");
           if (streamedAny) return { ok: false, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
           console.warn("Nova Gemini request failed; switching provider", {
@@ -331,7 +331,7 @@ export async function generateWithFallback({
           const detail = String(providerError.message || providerError.status || "upstream_error").slice(0, 180);
           lastStatus = response.status;
           providerFailures.push({ provider: "gemini", model: attempt.model, status: response.status, reason: detail });
-          recordProviderFailure("gemini", response.status);
+          recordProviderFailure("gemini", response.status, Date.now(), retryAfterSeconds);
           if ([401, 402, 403].includes(response.status)) disabledProviders.add("gemini");
           console.warn("Nova provider unavailable; switching provider", {
             provider: "gemini", model: attempt.model, status: response.status, retryAfterSeconds, reason: detail,
@@ -350,7 +350,7 @@ export async function generateWithFallback({
       lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
       retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
       providerFailures.push({ provider: attempt.provider, model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
-      recordProviderFailure(attempt.provider, lastStatus);
+      recordProviderFailure(attempt.provider, lastStatus, Date.now(), retryAfterSeconds);
       if ([401, 402, 403].includes(lastStatus)) disabledProviders.add(attempt.provider);
       if (streamedAny) return { ok: false, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
       console.warn("Nova provider attempt failed", {
