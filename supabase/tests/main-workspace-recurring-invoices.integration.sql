@@ -200,6 +200,11 @@ begin
    and invoice_snapshot->>'workspaceCountryCode'='IN') then
   raise exception 'Recurring output was not a country-bound draft invoice';
  end if;
+ if exists(select 1 from public.journal_entries
+   where workspace_id=v_workspace and source_type='invoice_issued'
+    and source_id=v_generated_invoice::text) then
+  raise exception 'Recurring draft was prematurely posted to the accounting ledger';
+ end if;
  if not exists(select 1 from public.invoice_items where invoice_id=v_generated_invoice
    and hsn_sac_code='9983' and unit_code='OTH') then
   raise exception 'Recurring draft lost source HSN/SAC or unit metadata';
