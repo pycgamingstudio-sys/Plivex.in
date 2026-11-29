@@ -20,6 +20,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
   transfer_global_stock: { module: "stock_transfers", approval: "user_confirmation", required: ["from_warehouse_id", "to_warehouse_id", "items"] },
   create_global_expense: { module: "global_expenses", approval: "user_confirmation", required: ["category", "amount", "currency_code"] },
   create_global_product: { module: "global_products", approval: "user_confirmation", required: ["name", "currency_code"] },
+  adjust_global_stock: { module: "inventory", approval: "user_confirmation", required: ["product_id", "quantity_delta", "notes"] },
   create_expense: { module: "expenses", approval: "user_confirmation", required: ["amount"] },
   create_lead: { module: "leads", approval: "user_confirmation", required: ["name"] },
   create_stock: { module: "inventory", approval: "user_confirmation", required: ["name", "quantity", "price"] },
