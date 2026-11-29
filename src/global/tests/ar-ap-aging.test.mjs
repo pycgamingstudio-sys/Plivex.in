@@ -23,6 +23,8 @@ test("AR/AP ageing reports currency-separated current and overdue buckets using 
   assert.match(sql, /total_minor - b\.amount_paid_minor/i);
   assert.match(sql, /case when i\.due_date is null then null/i);
   assert.match(sql, /case when b\.due_date is null then null/i);
+  assert.match(sql, /case when overdue_days is null then 'undated'/i);
+  assert.match(sql, /sum\(case when overdue_days is null then outstanding_minor else 0 end\)/i);
   assert.match(sql, /greatest\(1, least\(coalesce\(p_limit, 200\), 500\)\)/i);
 });
 
