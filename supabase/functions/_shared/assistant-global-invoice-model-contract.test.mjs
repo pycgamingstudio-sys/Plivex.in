@@ -12,7 +12,7 @@ test("Nova exposes Global invoice draft as an explicit Main Workspace write acti
   assert.match(chat, /create_global_invoice action may prepare only a draft Main Workspace invoice/);
   assert.match(chat, /client_id:\{type:"STRING"\}/);
   assert.match(chat, /unit_price:\{type:"NUMBER"\}/);
-  assert.match(chat, /tax_context:\{type:"OBJECT"/);
+  assert.doesNotMatch(chat, /tax_context:\s*\{\s*type:\s*"OBJECT"/);
   assert.match(registry, /create_global_invoice:\s*\{ module: "invoices", approval: "user_confirmation"/);
   assert.match(confirm, /"create_global_invoice", "record_global_invoice_payment"/);
 });
