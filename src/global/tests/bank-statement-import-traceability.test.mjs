@@ -38,6 +38,8 @@ test("bank match suggestions include customer refunds and supplier bills with te
   assert.match(matchMigration, /duplicate\x27,true/);
   assert.match(matchMigration, /revoke all on function public\.main_workspace_suggest_bank_matches/);
   assert.match(matchMigration, /grant execute on function public\.main_workspace_confirm_bank_match/);
+  assert.match(matchMigration, /main_workspace_reject_bank_match/);
+  assert.match(matchMigration, /bank\.transaction_match_rejected/);
 });
 
 test("bank accounting UI shows refund and supplier bill suggestions without auto-posting", () => {
@@ -45,5 +47,6 @@ test("bank accounting UI shows refund and supplier bill suggestions without auto
   assert.match(bankPanel, /matched_purchase_bill_id/);
   assert.match(bankPanel, /refund suggested/);
   assert.match(bankPanel, /supplier bill suggested/);
+  assert.match(bankPanel, /Reject suggestion/);
   assert.match(bankPanel, /payment allocations are separate and do not auto-post a journal/);
 });
