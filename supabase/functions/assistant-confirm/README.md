@@ -1,7 +1,7 @@
 # assistant-confirm deployed source
 
-This directory contains the exact deployed Supabase Edge Function v24 source snapshot.
+Supabase is configured to use `source/index.ts` as the Edge Function entrypoint.
 
-The deployed entrypoint is `source/index.ts`; its local `_shared/*.mjs` imports are required. The root `index.ts` is a legacy repository version and must not be used to replace the deployed function without a reviewed migration of behavior.
+The deployment entrypoint is synchronized with the reviewed repository implementation in the sibling `index.ts`. It imports the shared validators and authenticated workspace action guard from `../../_shared/*.mjs`; those central shared modules are part of the deployment source and must be deployed together.
 
-Deploy only with explicit `source/index.ts` entrypoint and all local shared files included.
+Do not deploy the legacy local helper mirror as a substitute for the central shared modules. The deployment-source tests verify import resolution and parity for supplier, stock-transfer, branch, permission and approval confirmations.
