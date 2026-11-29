@@ -201,6 +201,14 @@ Deno.serve(async (req: Request) => {
         indiaTaxRuleMode:!snapshots.length ? "unresolved" : snapshots.some((rule)=>rule.status === "draft_test") ? "draft_test" : "verified",
       };
     }
+    if (countryCode === "IN" && body?.issue_invoice === true
+      && body?.invoice_snapshot?.indiaTaxRuleMode === "draft_test") {
+      return json({
+        error: "India GST rules are draft-only and not legally verified. Save this invoice as a draft; tax issuance requires verified rules.",
+        code: "TAX_RULE_DRAFT_ONLY",
+        can_save_as_draft: true,
+      }, 409, origin);
+    }
     const invoiceId = body.invoiceId ?? body.id ?? null;
     if (invoiceId !== null && (typeof invoiceId !== "string" || !/^[0-9a-f-]{36}$/i.test(invoiceId))) return json({ error: "Invalid invoice id." }, 400, origin);
     if (invoiceId !== null) {
