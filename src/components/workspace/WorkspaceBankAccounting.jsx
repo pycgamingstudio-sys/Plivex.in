@@ -17,7 +17,7 @@ export default function WorkspaceBankAccounting(){
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Accounting request failed.");return data;};
  const load=useCallback(async()=>{
   if(!workspaceId)return;
-  const [b,j,r,f,p,a]=await Promise.all([
+  const [b,j,r,f,p,a,v]=await Promise.all([
    rpc("main_workspace_list_bank_data",{p_workspace_id:workspaceId}),
    rpc("main_workspace_list_journal_entries",{p_workspace_id:workspaceId}),
    rpc("main_workspace_list_fx_rates",{p_workspace_id:workspaceId}),
