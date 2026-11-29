@@ -77,7 +77,7 @@ declare
   v_qty numeric(18,4); v_previously_returned numeric(18,4);
   v_stock numeric(18,4); v_batch global.inventory_batches%rowtype;
   v_total numeric(20,0):=0; v_fingerprint text; v_number text;
-  v_supplier text; v_reason text; v_date date; v_currency text;
+  v_supplier text; v_reason text; v_date date; v_currency text; v_po_supplier text;
 begin
   if p_user_id is null or p_workspace_id is null or jsonb_typeof(p_values) is distinct from 'object'
     or jsonb_typeof(p_values->'items') is distinct from 'array'
@@ -117,9 +117,12 @@ begin
     select * into v_receipt from global.purchase_receipts
       where workspace_id=p_workspace_id and id=(p_values->>'receipt_id')::uuid for update;
     if not found then return jsonb_build_object('ok',false,'reason','receipt_not_found'); end if;
-    v_currency:= (select currency_code from global.purchase_orders
-      where workspace_id=p_workspace_id and id=v_receipt.purchase_order_id);
-    if v_currency is null then return jsonb_build_object('ok',false,'reason','purchase_order_not_found'); end if;
+    select currency_code,supplier_name into v_currency,v_po_supplier from global.purchase_orders
+      where workspace_id=p_workspace_id and id=v_receipt.purchase_order_id;
+    if not found or v_currency is null then return jsonb_build_object('ok',false,'reason','purchase_order_not_found'); end if;
+    if lower(btrim(coalesce(v_po_supplier,'')))<>lower(v_supplier) then
+      return jsonb_build_object('ok',false,'reason','supplier_mismatch');
+    end if;
 
     v_number:='PR-'||to_char(v_date,'YYYYMMDD')||'-'||upper(substr(gen_random_uuid()::text,1,8));
     insert into global.purchase_returns(workspace_id,receipt_id,warehouse_id,return_number,return_date,
