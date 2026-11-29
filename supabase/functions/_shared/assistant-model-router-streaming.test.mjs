@@ -49,6 +49,7 @@ test("Gemini stream interruption after visible output does not switch providers"
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "backup", fetchImpl, onTextChunk: (chunk) => chunks.push(chunk), totalTimeoutMs: 10000 });
   assert.equal(result.ok, false);
   assert.equal(result.failureCode, "STREAM_INTERRUPTED");
+  assert.equal(result.provider, "gemini");
   assert.equal(chunks.join(""), '{"reply":"Part');
   assert.equal(calls.length, 1);
 });
