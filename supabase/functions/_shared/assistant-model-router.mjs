@@ -320,7 +320,7 @@ export async function generateWithFallback({
           providerFailures.push({ provider: "gemini", model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
           recordProviderFailure("gemini", lastStatus, Date.now(), retryAfterSeconds);
           if ([401, 402, 403].includes(lastStatus)) disabledProviders.add("gemini");
-          if (streamedAny) return { ok: false, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
+          if (streamedAny) return { ok: false, provider: "gemini", model: attempt.model, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
           console.warn("Nova Gemini request failed; switching provider", {
             provider: "gemini", model: attempt.model, status: lastStatus,
             reason: error?.message || "network_error",
@@ -356,7 +356,7 @@ export async function generateWithFallback({
       providerFailures.push({ provider: attempt.provider, model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
       recordProviderFailure(attempt.provider, lastStatus, Date.now(), retryAfterSeconds);
       if ([401, 402, 403].includes(lastStatus)) disabledProviders.add(attempt.provider);
-      if (streamedAny) return { ok: false, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
+      if (streamedAny) return { ok: false, provider: attempt.provider, model: attempt.model, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
       console.warn("Nova provider attempt failed", {
         provider: attempt.provider,
         model: attempt.model,
