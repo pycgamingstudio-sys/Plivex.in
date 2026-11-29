@@ -261,13 +261,20 @@ Deno.serve(async(req:Request)=>{
         errors.push("Invoice line amounts, discount allocation or GST rates are invalid for paise-accurate payload preparation.");
       }
       const payloadItems=invoiceMath?.lines||[];
+      const invoiceTax=Number(invoice.tax_value||0),invoiceTotal=Number(invoice.total||0);
+      const invoiceCgst=Number(invoice.cgst||0),invoiceSgst=Number(invoice.sgst||0),invoiceIgst=Number(invoice.igst||0);
+      if(![invoiceTax,invoiceTotal,invoiceCgst,invoiceSgst,invoiceIgst].every(Number.isFinite)
+        ||Math.abs(invoiceCgst+invoiceSgst+invoiceIgst-invoiceTax)>0.02)
+        errors.push("Stored GST components do not reconcile to the invoice tax total.");
       if(invoiceMath) {
         if(Math.abs(invoiceMath.computedLineSubtotalMinor-invoiceMath.subtotalMinor)>1)
           errors.push("Invoice line subtotals do not reconcile to the stored invoice subtotal.");
         if(Math.abs(invoiceMath.lineTaxableMinor-invoiceMath.taxableMinor)>1)
           errors.push("Allocated line discounts do not reconcile to the invoice taxable value.");
-        if(Math.abs(invoiceMath.lineTaxMinor-Math.round(Number(invoice.tax_value||0)*100))>Math.max(2,payloadItems.length))
+        if(Math.abs(invoiceMath.lineTaxMinor-Math.round(invoiceTax*100))>Math.max(2,payloadItems.length))
           errors.push("Invoice line GST does not reconcile to the stored invoice tax total.");
+        if(Math.abs(invoiceMath.taxableMinor/100+invoiceTax-invoiceTotal)>0.05)
+          errors.push("Taxable value plus GST does not reconcile to the invoice total.");
       }
       const payload={document_type:"INV",document_number:invoice.number,document_date:date,invoice_date:invoice.issue_date,
         total_value:Number(invoice.total||0),currency:"INR",from_gstin:sellerGstin,from_address:seller.address,
