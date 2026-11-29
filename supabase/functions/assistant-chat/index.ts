@@ -1080,7 +1080,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         onTextChunk(chunk);
       } : null,
     });
-    if (routed.ok) { metricContext.provider = routed.provider; metricContext.model = routed.model; }
+    const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
+    metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
+    metricContext.model = routed.model || lastProviderFailure?.model || "unknown";
     if (!routed.ok) {
       const message = routed.failureCode === "STREAM_INTERRUPTED"
         ? "Nova response stream was interrupted. Please retry; your request was not saved."
