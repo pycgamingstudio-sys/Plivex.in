@@ -62,7 +62,7 @@ export function validateGlobalInvoiceDraftAction(action) {
   };
 }
 
-/** @param {any} action @param {{ global_workspace?: boolean, clients?: Array<Record<string, unknown>>, currency_code?: string, products?: Array<Record<string, unknown>> }} context */
+/** @param {any} action @param {{ global_workspace?: boolean, clients?: Array<Record<string, unknown>>, currency_code?: string, country_code?: string, products?: Array<Record<string, unknown>> }} context */
 export function validateGlobalInvoiceDraftAgainstContext(action, context = {}) {
   const validated = validateGlobalInvoiceDraftAction(action);
   if (!validated) return { ok: false, reason: "invalid_action" };
@@ -74,6 +74,13 @@ export function validateGlobalInvoiceDraftAgainstContext(action, context = {}) {
   if (validated.payload.items.some((item) => item.product_id)
     && (!Array.isArray(context.products) || validated.payload.items.some((item) => item.product_id && !context.products.some((product) => product?.id === item.product_id && product?.is_active !== false)))) {
     return { ok: false, reason: "product_context_unavailable" };
+  }
+  const country = String(context.country_code || "").trim().toUpperCase();
+  const tax = validated.payload.tax_context;
+  if (tax && tax.tax_mode !== "no_tax") {
+    if (country === "IN" && !["INTRA", "INTER"].includes(String(tax.india_supply_type || "").toUpperCase())) return { ok: false, reason: "tax_evidence_incomplete" };
+    if (country === "US" && (!String(tax.destination_jurisdiction?.state || "").trim() || tax.collection_obligation_attested !== true)) return { ok: false, reason: "tax_evidence_incomplete" };
+    if (country === "CA" && (!String(tax.destination_jurisdiction?.province || "").trim() || tax.collection_obligation_attested !== true)) return { ok: false, reason: "tax_evidence_incomplete" };
   }
   return {
     ok: true,
