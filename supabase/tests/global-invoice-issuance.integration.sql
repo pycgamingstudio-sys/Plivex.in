@@ -320,6 +320,7 @@ DECLARE
   v_import jsonb;
   v_suggestions jsonb;
   v_reconcile jsonb;
+  v_adjustment jsonb;
   v_confirm jsonb;
   v_reject jsonb;
   v_transaction_id uuid;
@@ -357,10 +358,25 @@ BEGIN
         'direction','debit'
       )
     ),
-    1000,446.79,v_refund.refund_date,'2026-11-29'::date,
+    1000,447.79,v_refund.refund_date,'2026-11-29'::date,
     '99999999-9999-4999-8999-999999999991'
   );
   IF v_import->>'ok'<>'true' THEN RAISE EXCEPTION 'Bank statement import failed: %',v_import; END IF;
+
+  v_adjustment:=public.main_workspace_record_bank_reconciliation_adjustment(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid,
+    100,'Unlisted bank interest credit','99999999-9999-4999-8999-999999999994'
+  );
+  IF v_adjustment->>'ok'<>'true' OR v_adjustment->>'ledger_posted'<>'false' THEN
+    RAISE EXCEPTION 'Authorized reconciliation-only adjustment failed: %',v_adjustment;
+  END IF;
+  v_adjustment:=public.main_workspace_record_bank_reconciliation_adjustment(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid,
+    100,'Unlisted bank interest credit','99999999-9999-4999-8999-999999999994'
+  );
+  IF v_adjustment->>'ok'<>'true' OR v_adjustment->>'duplicate'<>'true' THEN
+    RAISE EXCEPTION 'Reconciliation adjustment retry was not idempotent: %',v_adjustment;
+  END IF;
 
   v_reconcile:=public.main_workspace_reconcile_bank_import(
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',(v_import->>'import_id')::uuid
