@@ -20,6 +20,9 @@ test("purchase return quantity cannot exceed received quantity net of prior issu
   assert.match(migration, /v_previously_returned\+v_qty>v_receipt_item\.quantity/);
   assert.match(migration, /for update/);
   assert.match(migration, /insufficient_stock/);
+  assert.match(migration, /select quantity into v_stock from global\.stock_levels[\s\S]*for update/);
+  assert.match(migration, /if coalesce\(v_stock,0\)<v_qty then raise exception 'insufficient_stock'/);
+  assert.match(migration, /if not found or v_batch\.quantity<v_qty then raise exception 'insufficient_batch_stock'/);
 });
 
 test("purchase return writes stock movements and immutable audit evidence", () => {
