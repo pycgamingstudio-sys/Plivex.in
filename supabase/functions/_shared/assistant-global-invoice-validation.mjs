@@ -1,6 +1,6 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
-const CURRENCIES = new Set(["INR","USD","GBP","AED","CAD","AUD","SGD","EUR"]);
+const CURRENCIES = new Set(["INR","USD","GBP","AED","CAD","AUD","SGD"]);
 
 function validDate(value) {
   if (typeof value !== "string" || !DATE.test(value)) return false;
