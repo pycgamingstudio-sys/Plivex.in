@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../../../supabase/migrations/20261129230000_stage2_inventory_cogs_valuation.sql", import.meta.url), "utf8");
 const stockIssue = await readFile(new URL("../../../supabase/migrations/202611160006_global_invoice_stock_atomicity.sql", import.meta.url), "utf8");
+const replay = await readFile(new URL("../../../scripts/verify-migration-replay.mjs", import.meta.url), "utf8");
 
 test("invoice stock allocations snapshot the cost from the exact consumed inventory batch", () => {
   assert.match(migration, /add column if not exists unit_cost_minor bigint/i);
