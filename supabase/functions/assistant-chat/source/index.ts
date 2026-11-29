@@ -35,6 +35,7 @@ import { validatePurchaseOrderAgainstContext } from "../../_shared/assistant-pur
 import { validateGoodsReceiptAgainstContext } from "../../_shared/assistant-goods-receipt-context.mjs";
 import { validateLeadFollowUpAction } from "../../_shared/assistant-lead-follow-up-validation.mjs";
 import { validateStaffInviteAction } from "../../_shared/assistant-staff-invite-validation.mjs";
+import { consumeNovaRequestQuota } from "../../_shared/assistant-rate-limit.mjs";
 import { validateSupplierInviteAction } from "../../_shared/assistant-supplier-invite-validation.mjs";
 
 function persistNovaMetricInBackground(metric: Record<string, unknown>) {
@@ -732,6 +733,21 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       return { role: item?.role === "assistant" ? "model" : "user", parts };
     }).filter((item: any) => item.parts.some((part: any) => Boolean(part.text?.trim()) || Boolean(part.inline_data)));
     if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Please enter a message." }, 400);
+
+    // Keep model spend bounded per authenticated workspace member. The RPC is
+    // server-role-only; its key is a SHA-256 digest of workspace + user IDs.
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!serviceRoleKey) return json({ error: "Nova usage protection is temporarily unavailable. Please retry shortly." }, 503);
+    const quotaAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const quota = await consumeNovaRequestQuota(quotaAdmin, { workspaceId, userId: user.id });
+    if (!quota.ok) {
+      if (quota.reason === "rate_limited") {
+        return json({ error: "Nova request limit reached. Please wait before trying again.", retry_after_seconds: quota.retryAfterSeconds }, 429);
+      }
+      return json({ error: "Nova usage protection could not be checked. Please retry shortly." }, 503);
+    }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const conversationRoutingText = buildConversationRoutingText(incoming);
