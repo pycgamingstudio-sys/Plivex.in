@@ -47,13 +47,10 @@ const RULES = [
   { type: "stock_transfer", pattern: /\b(transfer|move|shift|send|relocate)\b.{0,55}\b(stock|inventory|warehouse|godown|items)\b|\b(stock|inventory|items)\b.{0,55}\b(transfer|move|shift|relocate|send)\b|स्टॉक\s*(?:ट्रांसफर|भेज)|माल\s*(?:दूसरे गोदाम|एक गोदाम)/iu },
   { type: "payment_incoming", pattern: /\b(customer paid|payment received|received payment|money received|amount received|got paid|paise mile|payment aaya|payment aa gaya|jama hua|credit received)\b|पेमेंट\s*(?:मिला|आया)|पैसे\s*(?:मिले|आए)|रकम\s*जमा/iu },
   { type: "payment_outgoing", pattern: /\b(paid|payment made|paid to|sent payment|money sent|amount paid|i paid|we paid|paise diye|payment kiya|debit paid)\b|भुगतान\s*(?:किया|दिया)|पैसे\s*(?:दिए|भेजे)/iu },
-  { type: "invite_supplier", pattern: /\b(invite|onboard|send invite)\b.{0,45}\b(supplier|vendor)\b|\b(supplier|vendor)\b.{0,45}\b(invite|onboard)\b|सप्लायर\s*को\s*निमंत्रण/iu },
-  { type: "invite_staff", pattern: /\b(invite|add|onboard)\b.{0,45}\b(staff|employee|team member)\b|\b(staff|employee)\b.{0,45}\b(invite|add|onboard)\b|स्टाफ\s*(?:को\s*)?(?:जोड़|निमंत्रण)/iu },
-  { type: "schedule_lead_follow_up", pattern: /\b(schedule|set|create|add)\b.{0,45}\b(follow.?up|call back|callback|lead reminder)\b|\b(follow.?up|call back|callback)\b.{0,45}\b(schedule|set|create)\b|फॉलो.?अप\s*(?:लगाओ|शेड्यूल|बना)/iu },
   { type: "supplier", pattern: /\b(add|create|save|register|new)\b.{0,45}\b(supplier|vendor)\b|\b(supplier|vendor)\b.{0,45}\b(add|create|save|register|new)\b|नया\s*(?:सप्लायर|विक्रेता)/iu },
-  { type: "staff", pattern: /\b(list|show|view|search|count)\b.{0,45}\b(staff|employee|worker|team member)\b|\b(staff|employee|worker)\s+(?:list|directory|count)\b|कर्मचारी\s*(?:सूची|दिखाओ)|स्टाफ\s*(?:सूची|दिखाओ)/iu },
+  { type: "staff", pattern: /\b(add|create|register|hire|onboard)\b.{0,45}\b(staff|employee|worker|team member)\b|\b(staff|employee|worker)\b.{0,45}\b(add|create|register|hire|onboard)\b|कर्मचारी\s*(?:जोड़|रख)|स्टाफ\s*जोड़/iu },
   { type: "branch", pattern: /\b(add|create|open|register)\b.{0,45}\b(branch|outlet|location)\b|\b(branch|outlet)\b.{0,45}\b(add|create|open|register)\b|नई\s*(?:ब्रांच|शाखा)/iu },
-  { type: "automation", pattern: /\b(automate|schedule|set up|create)\b.{0,45}\b(reminder|recurring|workflow|automation)\b|\b(reminder|workflow|automation)\b.{0,45}\b(automate|schedule|set up|create)\b|ऑटोमेट|रिमाइंडर\s*लग/iu },
+  { type: "automation", pattern: /\b(automate|schedule|set up|create)\b.{0,45}\b(reminder|recurring|workflow|automation|follow.?up)\b|\b(reminder|workflow|automation)\b.{0,45}\b(automate|schedule|set up|create)\b|ऑटोमेट|रिमाइंडर\s*लग/iu },
 ];
 
 export function classifyBusinessIntents(value) {
@@ -62,6 +59,19 @@ export function classifyBusinessIntents(value) {
   const found = [];
   for (const rule of RULES) if (rule.pattern.test(source)) found.push(rule.type);
   return [...new Set(found)];
+}
+
+
+const EXTENDED_WRITE_ACTION_RULES = [
+  { type: "invite_supplier", pattern: /\\b(invite|send invite)\\b.{0,35}\\b(supplier|vendor)\\b|\\b(supplier|vendor)\\b.{0,35}\\b(invite|send invite)\\b|सप्लायर\\s*को\\s*निमंत्रण/iu },
+  { type: "invite_staff", pattern: /\\b(invite|send invite)\\b.{0,35}\\b(staff|employee|team member)\\b|\\b(staff|employee|team member)\\b.{0,35}\\b(invite|send invite)\\b|स्टाफ\\s*को\\s*निमंत्रण/iu },
+  { type: "schedule_lead_follow_up", pattern: /\\b(schedule|set up|create)\\b.{0,35}\\b(lead follow.?up|follow.?up with (?:the )?lead)\\b|\\b(lead follow.?up|follow.?up with (?:the )?lead)\\b.{0,35}\\b(schedule|set up|create)\\b|लीड\\s*(?:के लिए|पर)\\s*फॉलो.?अप/iu },
+];
+
+export function classifyNovaExtendedWriteActions(value) {
+  const source = String(value ?? "").normalize("NFKC").replace(/[’‘]/g, "'").trim();
+  if (!source) return [];
+  return EXTENDED_WRITE_ACTION_RULES.filter((rule) => rule.pattern.test(source)).map((rule) => rule.type);
 }
 
 export function buildBusinessIntentHints(value) {
@@ -85,7 +95,7 @@ export function buildBusinessIntentHints(value) {
     });
   }
   return {
-    intents, quantity, amount, ambiguities,
+    intents, extendedWriteActions: classifyNovaExtendedWriteActions(source), quantity, amount, ambiguities,
     policy: "Advisory only: hints do not authorize or validate any write. Ask when the operation is ambiguous; use only server-allow-listed tools and require the normal confirmation flow.",
   };
 }
