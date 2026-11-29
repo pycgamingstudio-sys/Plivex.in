@@ -123,7 +123,7 @@ jobs:
           PGUSER: supabase_admin
           PGPASSWORD: postgres
           PGPORT: "5434"
-        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-foundation.integration.sql\n          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-retention-archive.integration.sql
+        run: psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-foundation.integration.sql\n          psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-retention-archive.integration.sql
 
       - name: Always stop disposable databases
         if: always()
