@@ -97,3 +97,12 @@ test("deployed assistant-chat exposes staff, supplier and CRM follow-up workflow
   }
   assert.match(source, /ASSISTANT_WRITE_TOOLS/);
 });
+
+
+test("simple Nova turns prefer the fast Gemini fallback model and simplified JSON schema", () => {
+  const source = readFileSync(entrypoint, "utf8");
+  assert.match(source, /preferredGeminiModel:\s*requestPolicy\.requestClass\s*===\s*"simple"\s*\?/);
+  assert.match(source, /simplifySchema:\s*requestPolicy\.requestClass\s*===\s*"simple"/);
+  assert.match(source, /metricContext\.provider\s*=\s*routed\.provider/);
+  assert.match(source, /metricContext\.model\s*=\s*routed\.model/);
+});
