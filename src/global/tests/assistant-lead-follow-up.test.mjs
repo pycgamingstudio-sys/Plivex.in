@@ -29,10 +29,14 @@ test("CRM follow-up scheduling is an allow-listed user-confirmed automation acti
   assert.match(chat, /validateLeadFollowUpAction/);
 });
 
-test("follow-up confirmation scopes the lead and activity to the current workspace and verifies the due date", () => {
-  assert.match(confirm, /from\("leads"\)/);
-  assert.match(confirm, /from\("lead_activities"\)/);
-  assert.match(confirm, /activity_type: "follow_up"/);
-  assert.match(confirm, /created_by: user\.id/);
-  assert.match(confirm, /verifiedActivity\?\.activity_type === "follow_up"/);
+test("follow-up confirmation uses the idempotent Main Workspace RPC and post-verifies the record", () => {
+  assert.match(confirm, /main_workspace_schedule_lead_follow_up_idempotent/);
+  assert.match(confirm, /p_workspace_id: profile\\.workspace_id/);
+  assert.match(confirm, /p_idempotency_key: idempotencyKey/);
+  assert.match(confirm, /p_request_hash: requestHash/);
+  assert.match(confirm, /p_lead_id: payload\\.lead_id/);
+  assert.match(confirm, /p_due_at: payload\\.due_at/);
+  assert.match(confirm, /p_body: payload\\.body/);
+  assert.match(confirm, /assistant_idempotency_key/);
+  assert.match(confirm, /verifiedActivity\\?\\.activity_type === "follow_up"/);
 });
