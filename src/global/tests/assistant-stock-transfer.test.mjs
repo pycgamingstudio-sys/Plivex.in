@@ -5,8 +5,8 @@ import { validateGlobalStockTransferAction, validateGlobalStockTransferAgainstCo
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const registry = read("../../../supabase/functions/_shared/assistant-tool-registry.mjs");
-const chat = read("../../../supabase/functions/assistant-chat/source/index.ts");
-const confirm = read("../../../supabase/functions/assistant-confirm/source/index.ts");
+const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
 const from = "11111111-1111-4111-8111-111111111111";
 const to = "22222222-2222-4222-8222-222222222222";
