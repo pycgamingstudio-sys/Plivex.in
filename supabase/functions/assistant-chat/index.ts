@@ -1,6 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { createAssistantRequestMetric } from "../_shared/assistant-observability.mjs";
-import { createAssistantSloAlert } from "../_shared/assistant-observability.mjs";
+import { createAssistantRequestMetric, createAssistantSloAlert } from "../_shared/assistant-observability.mjs";
 import { persistNovaRequestMetric } from "../_shared/assistant-metric-persistence.mjs";
 import { validateInvoiceAction } from "../_shared/assistant-invoice-validation.mjs";
 import { validateInvoiceReminderAction, validateInvoiceReminderAgainstContext } from "../_shared/assistant-invoice-reminder-validation.mjs";
