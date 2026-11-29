@@ -23,6 +23,8 @@ declare
   v_match_count integer:=0;
   v_won_stage text;
   v_lost_stage text;
+  v_lock_key text;
+  v_lock_keys text[]:=array[]::text[];
 begin
   if v_user is null or not public.has_ws_role(
     p_workspace_id,array['admin'::app_role,'manager'::app_role,'employee'::app_role]
@@ -64,14 +66,18 @@ begin
   if v_phone is not null and length(v_phone)<7 then v_phone:=null; end if;
 
   if v_email is not null then
-    perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':client-email:'||v_email,0));
+    v_lock_keys:=array_append(v_lock_keys,p_workspace_id||':client-email:'||v_email);
   end if;
   if v_phone is not null then
-    perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':client-phone:'||v_phone,0));
+    v_lock_keys:=array_append(v_lock_keys,p_workspace_id||':client-phone:'||v_phone);
   end if;
-  if v_email is null and v_phone is null then
-    perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':lead-convert:'||p_lead_id::text,0));
+  if cardinality(v_lock_keys)=0 then
+    v_lock_keys:=array_append(v_lock_keys,p_workspace_id||':lead-convert:'||p_lead_id::text);
   end if;
+  -- Acquire identity locks in a stable order to avoid crossed-email/phone deadlocks.
+  for v_lock_key in select unnest(v_lock_keys) order by 1 loop
+    perform pg_advisory_xact_lock(hashtextextended(v_lock_key,0));
+  end loop;
 
   select count(distinct c.id)::integer into v_match_count
   from public.clients c
