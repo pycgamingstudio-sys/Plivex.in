@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { getAffectedWorkspaceKeys } from "../../lib/assistant-affected-workspace-keys.mjs";
+import { ASSISTANT_WRITE_TOOLS } from "../../../supabase/functions/_shared/assistant-tool-registry.mjs";
 
 test("Main Workspace invoice, client and product actions refresh their owning modules", () => {
   assert.deepEqual(getAffectedWorkspaceKeys([
@@ -21,6 +22,17 @@ test("all supported Nova write actions map to a workspace refresh key", () => {
     "decide_global_approval", "create_lead", "schedule_lead_follow_up", "create_quotation",
   ];
   assert.equal(getAffectedWorkspaceKeys(actions.map((type) => ({ type })).concat([{ type: "unknown_future_action" }])).length, 10);
+});
+
+test("every server-allow-listed Nova write action has a client refresh target", () => {
+  const actionTypes = Object.keys(ASSISTANT_WRITE_TOOLS);
+  const mappedKeys = getAffectedWorkspaceKeys(actionTypes.map((type) => ({ type })));
+  assert.ok(mappedKeys.length > 0);
+  assert.deepEqual(
+    actionTypes.filter((type) => !getAffectedWorkspaceKeys([{ type }]).length),
+    [],
+    "add a workspace refresh mapping whenever a confirmed write tool is added",
+  );
 });
 
 test("refresh keys are deduplicated and unknown actions are ignored", () => {
