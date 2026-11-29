@@ -37,3 +37,18 @@ test("writes metrics through an idempotent request ID upsert", async () => {
   assert.equal(received.options.onConflict, "request_id");
   assert.equal(received.options.ignoreDuplicates, true);
 });
+
+test("Edge Function persists both streamed and non-streamed request metrics in the background", () => {
+  const chat = readFileSync(new URL("../assistant-chat/index.ts", import.meta.url), "utf8");
+  assert.match(chat, /SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(chat, /EdgeRuntime/);
+  assert.equal((chat.match(/persistNovaMetricInBackground\(metric\)/g) || []).length, 3);
+});
+
+test("metrics table is private to the service role and has no tenant or business payload columns", () => {
+  const migration = readFileSync(new URL("../../migrations/20261129000200_nova_persistent_request_metrics.sql", import.meta.url), "utf8");
+  assert.match(migration, /enable row level security/i);
+  assert.match(migration, /revoke all on public\.nova_request_metrics from public, anon, authenticated/i);
+  assert.match(migration, /grant all on public\.nova_request_metrics to service_role/i);
+  assert.doesNotMatch(migration, /workspace_id|customer|prompt|response_text/i);
+});
