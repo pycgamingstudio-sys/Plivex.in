@@ -214,8 +214,9 @@ export default function AssistantWidget() {
       setRetryAction(null);
       const affectedKeys = [...new Set(actions.map((action) => ({
         create_invoice: "history", create_expense: "expenses", create_global_expense: "expenses", create_stock: "stock",
-        create_global_product: "stock", create_client: "clients", create_global_client: "clients", create_global_supplier: "suppliers", create_global_branch: "branches", set_global_member_permission: "members", request_global_approval: "approvals", transfer_global_stock: "stock",
+        create_global_product: "stock", adjust_global_stock: "stock", create_client: "clients", create_global_client: "clients", create_global_supplier: "suppliers", create_global_branch: "branches", set_global_member_permission: "members", request_global_approval: "approvals", transfer_global_stock: "stock",
         record_global_invoice_payment: "history", create_lead: "leads", create_quotation: "quotations",
+        invite_supplier: "suppliers", invite_staff: "members", schedule_lead_follow_up: "leads",
         create_purchase_order: "stock",
         create_warehouse: "stock",
         receive_purchase_order: "stock",
@@ -226,9 +227,14 @@ export default function AssistantWidget() {
         const updated = current.map((message, index) => index === messageIndex
           ? { ...message, pendingAction: null, pendingActions: null, actionStatus: data?.verified ? "done" : "unverified" }
           : message);
+        const invitationDetails = data?.staff_invitation?.invite_url
+          ? "\nStaff invite link: " + data.staff_invitation.invite_url
+          : data?.invitation?.url
+            ? "\nSupplier onboarding link: " + data.invitation.url
+            : "";
         const successMessage = data?.verified && actions.some((action) => action?.type === "create_invoice")
           ? "Invoice draft saved and verified. Open Invoice History → Drafts to find and download it."
-          : (data?.reply || "The save operation status is unclear. Check the relevant module before retrying.");
+          : (data?.reply || "The save operation status is unclear. Check the relevant module before retrying.") + invitationDetails;
         return [...updated, { role: "assistant", content: successMessage }];
       });
     } catch (err) {

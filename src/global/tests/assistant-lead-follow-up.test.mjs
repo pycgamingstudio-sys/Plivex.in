@@ -1,14 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateLeadFollowUpAction as validateChatFollowUp } from "../../../supabase/functions/assistant-chat/_shared/assistant-follow-up-validation.mjs";
-import { validateLeadFollowUpAction as validateConfirmFollowUp } from "../../../supabase/functions/assistant-confirm/_shared/assistant-follow-up-validation.mjs";
+import { validateLeadFollowUpAction as validateChatFollowUp } from "../../../supabase/functions/_shared/assistant-lead-follow-up-validation.mjs";
+import { validateLeadFollowUpAction as validateConfirmFollowUp } from "../../../supabase/functions/_shared/assistant-lead-follow-up-validation.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const registry = read("../../../supabase/functions/assistant-chat/_shared/assistant-tool-registry.mjs");
-const planner = read("../../../supabase/functions/assistant-chat/_shared/assistant-intent-planner.mjs");
-const chat = read("../../../supabase/functions/assistant-chat/source/index.ts");
-const confirm = read("../../../supabase/functions/assistant-confirm/source/index.ts");
+const registry = read("../../../supabase/functions/_shared/assistant-tool-registry.mjs");
+const planner = read("../../../supabase/functions/_shared/assistant-intent-planner.mjs");
+const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
 const action = { type: "schedule_lead_follow_up", payload: { lead_id: "11111111-1111-4111-8111-111111111111", due_at: "2026-11-26T10:00:00+05:30", body: "Call about the revised quotation", lead_name: "Sharma Traders" } };
 const fixedNow = Date.parse("2026-11-25T00:00:00Z");
@@ -29,10 +29,14 @@ test("CRM follow-up scheduling is an allow-listed user-confirmed automation acti
   assert.match(chat, /validateLeadFollowUpAction/);
 });
 
-test("follow-up confirmation scopes the lead and activity to the current workspace and verifies the due date", () => {
-  assert.match(confirm, /from\("leads"\)/);
-  assert.match(confirm, /from\("lead_activities"\)/);
-  assert.match(confirm, /activity_type: "follow_up"/);
-  assert.match(confirm, /created_by: user\.id/);
-  assert.match(confirm, /verifiedActivity\?\.activity_type === "follow_up"/);
+test("follow-up confirmation uses the idempotent Main Workspace RPC and post-verifies the record", () => {
+  assert.ok(confirm.includes("main_workspace_schedule_lead_follow_up_idempotent"));
+  assert.ok(confirm.includes("p_workspace_id: profile.workspace_id"));
+  assert.ok(confirm.includes("p_idempotency_key: idempotencyKey"));
+  assert.ok(confirm.includes("p_request_hash: requestHash"));
+  assert.ok(confirm.includes("p_lead_id: payload.lead_id"));
+  assert.ok(confirm.includes("p_due_at: payload.due_at"));
+  assert.ok(confirm.includes("p_body: payload.body"));
+  assert.ok(confirm.includes("assistant_idempotency_key"));
+  assert.ok(confirm.includes('verifiedActivity?.activity_type === "follow_up"'));
 });

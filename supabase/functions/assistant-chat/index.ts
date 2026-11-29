@@ -14,8 +14,9 @@ import { validateGlobalApprovalDecisionAction, validateGlobalApprovalDecisionAga
 import { validateGlobalExpenseAction } from "../_shared/assistant-global-expense-validation.mjs";
 import { routeExpenseActionForWorkspace } from "../_shared/assistant-expense-workspace-routing.mjs";
 import { validateGlobalProductAction } from "../_shared/assistant-global-product-validation.mjs";
-import { normalizeAssistantActionBatch } from "../_shared/assistant-tool-registry.mjs";
-import { buildBusinessIntentHints } from "../_shared/assistant-intent-planner.mjs";
+import { validateGlobalStockAdjustmentAction, validateGlobalStockAdjustmentAgainstContext } from "../_shared/assistant-global-stock-adjustment-validation.mjs";
+import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../_shared/assistant-tool-registry.mjs";
+import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../_shared/assistant-intent-planner.mjs";
 import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../_shared/assistant-business-analytics.mjs";
 import { detectSupplementaryContextNeeds } from "../_shared/assistant-context-intent.mjs";
 import { buildConversationRoutingText } from "../_shared/assistant-conversation-context.mjs";
@@ -27,6 +28,9 @@ import { validateWarehouseAction } from "../_shared/assistant-warehouse-validati
 import { detectPurchasingWriteIntent } from "../_shared/assistant-purchasing-write-intent.mjs";
 import { validatePurchaseOrderAgainstContext } from "../_shared/assistant-purchase-order-context.mjs";
 import { validateGoodsReceiptAgainstContext } from "../_shared/assistant-goods-receipt-context.mjs";
+import { validateLeadFollowUpAction } from "../_shared/assistant-lead-follow-up-validation.mjs";
+import { validateStaffInviteAction } from "../_shared/assistant-staff-invite-validation.mjs";
+import { validateSupplierInviteAction } from "../_shared/assistant-supplier-invite-validation.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://plivex.in",
@@ -461,6 +465,14 @@ function validateAction(action: any) {
         amount.toLocaleString(locale) + (globalDraft ? " (global tax details must be reviewed before finalizing)" : " (GST and totals will be calculated by Plivex)"),
     };
   }
+  if (type === "adjust_global_stock") {
+    const validated = validateGlobalStockAdjustmentAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Adjust Main Workspace stock for product " + validated.payload.product_id + " by " + validated.payload.quantity_delta + " units. Reason: " + validated.payload.notes + ". Current stock will be rechecked before saving.",
+    };
+  }
   if (type === "create_global_product") {
     const validated = validateGlobalProductAction(action);
     if (!validated) return null;
@@ -485,6 +497,30 @@ function validateAction(action: any) {
     return {
       ...validated,
       summary: "Add Global client: " + validated.payload.name + (validated.payload.email ? " · " + validated.payload.email : "") + ". This creates a client in the authenticated Global workspace.",
+    };
+  }
+  if (type === "invite_supplier") {
+    const validated = validateSupplierInviteAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Invite supplier " + validated.payload.supplier_name + " at " + validated.payload.email + " to complete the secure Plivex supplier onboarding form. The invitation expires in 7 days; Brevo is tried first, then Resend, with a copyable link if email delivery is unavailable.",
+    };
+  }
+  if (type === "invite_staff") {
+    const validated = validateStaffInviteAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Invite " + (validated.payload.name || validated.payload.email) + " (" + validated.payload.email + ") to this workspace as " + validated.payload.role + ". The workspace plan, team quota and admin permissions will be checked before an invitation code is created.",
+    };
+  }
+  if (type === "schedule_lead_follow_up") {
+    const validated = validateLeadFollowUpAction(action);
+    if (!validated) return null;
+    return {
+      ...validated,
+      summary: "Schedule a CRM follow-up for " + validated.payload.lead_id + " at " + validated.payload.due_at + ". It will appear in the workspace CRM follow-up list; no customer message is sent automatically.",
     };
   }
   if (type === "create_global_supplier") {
@@ -654,7 +690,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const conversationRoutingText = buildConversationRoutingText(incoming);
-    const deterministicIntentHints = buildBusinessIntentHints(latestUserText);
+    const deterministicIntentHints = { ...buildBusinessIntentHints(latestUserText), extendedWriteActions: classifyNovaExtendedWriteActions(latestUserText) };
     // Follow-up questions inherit only a bounded recent user-turn context for
     // data routing; the model still receives the full bounded chat history.
     const hasReadQueryIntent = /(due|balance|ledger|pending|kitna|kitne|baki|baaki|outstanding|total|report|dikha|bata|show|list|how many|how much|overdue|last month|previous month|pichle)/i.test(String(conversationRoutingText));
@@ -724,6 +760,20 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                     ? { ...data, source: "posted global accounting journal", verified: true }
                     : null).catch(() => null);
                 })()
+              : Promise.resolve(null);
+            const cashflowForecastInvocation = needsGlobalFinanceContext && isGlobalWorkspace
+              ? Promise.resolve(supabase.rpc("main_workspace_cashflow_forecast", {
+                  p_workspace_id: profile.workspace_id,
+                })).then(({ data, error }: any) => !error && data?.ok && Array.isArray(data.forecast)
+                  ? { forecast: data.forecast.slice(0, 36), method: String(data.method || ""), verified: true }
+                  : null).catch(() => null)
+              : Promise.resolve(null);
+            const salesAnalyticsInvocation = needsGlobalFinanceContext && isGlobalWorkspace
+              ? Promise.resolve(supabase.rpc("main_workspace_sales_analytics", {
+                  p_workspace_id: profile.workspace_id,
+                })).then(({ data, error }: any) => !error && data?.ok && Array.isArray(data.sales)
+                  ? { sales: data.sales.slice(0, 36), verified: true }
+                  : null).catch(() => null)
               : Promise.resolve(null);
             const clientsInvocation = needsGlobalClientContext
               ? supabase.functions.invoke("global-business-records", {
@@ -803,15 +853,20 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                   body: { action: "list", resource: "warehouse_stock_levels", workspace_id: profile.workspace_id, limit: 500 },
                 }).then(({ data, error }: any) => !error && Array.isArray(data?.records) ? data.records.slice(0, 500) : null).catch(() => null)
               : Promise.resolve(null);
-            const combined = Promise.all([financeInvocation, financialStatementsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then(([finance, financialStatements, clients, expenses, products, stockLevels, suppliers, transferWarehouses, transferStockLevels, branches, members, approvals]) => {
-              if (!finance && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
+            const combined = Promise.all([financeInvocation, financialStatementsInvocation, cashflowForecastInvocation, salesAnalyticsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then(([finance, financialStatements, cashflowForecast, salesAnalytics, clients, expenses, products, stockLevels, suppliers, transferWarehouses, transferStockLevels, branches, members, approvals]) => {
+              if (!finance && !financialStatements && !cashflowForecast && !salesAnalytics && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
               return {
-                global_workspace: isGlobalWorkspace || Boolean(finance || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
+                global_workspace: isGlobalWorkspace || Boolean(finance || financialStatements || cashflowForecast || salesAnalytics || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
                 country_code: finance?.country_code || globalUser?.country_code || null,
                 currency_code: clients?.currency_code || expenses?.currency_code || products?.currency_code || globalUser?.currency_code || null,
                 invoices: finance?.invoices || [],
                 financial_statements: financialStatements,
                 financial_statements_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !financialStatements,
+                cashflow_forecast: cashflowForecast?.forecast || null,
+                cashflow_forecast_method: cashflowForecast?.method || null,
+                cashflow_forecast_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !cashflowForecast,
+                sales_analytics: salesAnalytics?.sales || null,
+                sales_analytics_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !salesAnalytics,
                 clients: clients?.records || [],
                 expenses: expenses?.records || [],
                 products: products?.records || [],
@@ -828,7 +883,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
               };
             });
             const timeout = new Promise<any>((resolve) => {
-              timeoutId = setTimeout(() => resolve(isGlobalWorkspace ? { global_workspace: true, country_code: globalUser?.country_code || null, currency_code: globalUser?.currency_code || null, invoices: [], clients: [], suppliers: [], warehouses: [], warehouse_stock_levels: [], branches: [], members: [], approvals: [], context_unavailable: true, source: "Global workspace identity; module context timed out" } : null), 4000);
+              timeoutId = setTimeout(() => resolve(isGlobalWorkspace ? { global_workspace: true, country_code: globalUser?.country_code || null, currency_code: globalUser?.currency_code || null, invoices: [], financial_statements: null, financial_statements_unavailable: true, cashflow_forecast: null, cashflow_forecast_unavailable: true, sales_analytics: null, sales_analytics_unavailable: true, clients: [], suppliers: [], warehouses: [], warehouse_stock_levels: [], branches: [], members: [], approvals: [], context_unavailable: true, source: "Global workspace identity; module context timed out" } : null), 4000);
             });
             return await Promise.race([combined, timeout]);
           } finally {
@@ -846,7 +901,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       "BUSINESS DISCUSSION: When asked to discuss growth, sales, profit, cash flow, GST, customer retention, pricing, inventory or business strategy, explain the topic conversationally. Use verified workspace data when relevant and available; separate observed facts from assumptions and general suggestions. Offer practical next steps, explain why they may help, and state when a recommendation needs more data. Do not fabricate business figures or claim a guaranteed outcome.",
       "CONVERSATION CONTINUITY: Resolve short follow-ups such as “aur overdue kitne?”, “what about last month?”, “uska status?”, “same customer”, and “explain more” against the recent conversation. Respect corrections as replacements for the corrected field. Do not carry old task details into a clearly new topic or infer that a greeting/thanks is a business data request.",
       "Answer clearly in the user’s language. Use the LIVE DATA JSON below to answer questions about all available workspace business modules: invoices and line items, clients, stock and allocations, expenses, quotations, leads and lead activities, services, business profile, workspace settings, visible team memberships, accounting accounts, reminders, warehouses, purchase orders and lines, goods receipts and receipt items, inventory batches, stock movements and transfers. Access is restricted to the signed-in user’s workspace and existing role/RLS permissions.",
-      "ACCOUNTING-GROUNDED FINANCIAL REPORTS: When globalBusinessContext.financial_statements is present, use its posted accounting journal income_statement and balance_sheet as the authoritative source for profit/loss and financial position. All monetary fields ending in _minor are minor currency units; divide by 100 for displayed values for the supported workspace currencies, and always state the workspace currency, period_from and as_of. Only describe this as posted-ledger profit when the financial statement is present and verified=true. If financial_statements_unavailable is true or the object is null, say posted accounting statements could not be loaded and do not estimate net profit from invoice totals minus expense records. Never treat the forecast as actual cash flow." ,
+      "ACCOUNTING-GROUNDED FINANCIAL REPORTS: When globalBusinessContext.financial_statements is present, use its posted accounting journal income_statement and balance_sheet as the authoritative source for profit/loss and financial position. All monetary fields ending in _minor are minor currency units; divide by 100 for displayed values for the supported workspace currencies, and always state the workspace currency, period_from and as_of. Only describe this as posted-ledger profit when the financial statement is present and verified=true. If financial_statements_unavailable is true or the object is null, say posted accounting statements could not be loaded and do not estimate net profit from invoice totals minus expense records.",
+      "CASH-FLOW FORECAST: When globalBusinessContext.cashflow_forecast is present, describe it only as a rule-based forecast, never as actual cash flow, cash balance or a bank reconciliation. Expected receivables are unpaid invoice totals grouped by due month; projected expenses are the trailing three-month average. The forecast does not net partial receipts, and every row must retain its currency. If cashflow_forecast_unavailable is true, say the forecast could not be loaded rather than inventing values.",
+      "MAIN WORKSPACE SALES ANALYTICS: When globalBusinessContext.sales_analytics is present, use its six-month invoice counts and sales totals grouped by month and currency. These are invoice-issue totals, not collected cash or recognized accounting revenue. Preserve the currency on every row; if sales_analytics_unavailable is true, do not infer zero sales." ,
       "PROACTIVE BUSINESS INSIGHTS: Use businessAnalytics.insights to highlight overdue receivables, low stock, expired or soon-to-expire batches, and overdue purchase orders when relevant. Use businessAnalytics.sales.monthlyInvoiceTotals and businessAnalytics.expenses.monthlyRecordedExpenses for historical monthly trends, always state the currency, and disclose that these are loaded-record samples. Invoice totals are not collected cash or recognized profit; expense records do not prove paid cash outflow. These are operational indicators derived only from loaded rows, not guarantees or accounting balances. Never claim an issue is absent when its source module is unavailable.",
       "Do not invent facts or totals. Distinguish an empty result from an unavailable module: if unavailableModules lists a module, its empty records/default zero are NOT evidence that the workspace has no records or a zero balance. Tell the user that module could not be read and do not calculate or assert its totals. The lists are recent samples and summaries are calculated only from successfully loaded rows; disclose the stated limit when relevant.",
       "IMAGE-ONLY REQUESTS: If the user attaches a photo without any instruction, do not assume it is an expense, payment or inventory request. Briefly identify what the image appears to show, extract useful visible business information with uncertainty clearly stated, and ask what the user wants to do next. Never create or propose a record from an image alone unless the user clearly asks for that action.",
@@ -1129,10 +1186,12 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // Enrich every AI-generated invoice draft with the signed-in workspace's saved business defaults.
     // Final write-intent gate: a normal question or unrelated sentence cannot
     // resurrect a create_* action merely because an old command remains in chat history.
-    const hasCurrentWriteIntent = explicitWriteIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
+    const explicitNovaWriteIntent = /(\b(invite|invitation|onboard|follow.?up|callback|adjust(?:ment)? stock|stock (?:adjustment|adjust)|(?:adjust|adjustment) inventory|inventory adjustment)\b|स्टॉक\s*(?:एडजस्ट|सुधार))/iu.test(currentUserText);
+    const hasCurrentWriteIntent = explicitWriteIntent || explicitNovaWriteIntent || invoiceClarificationActive || expenseClarificationActive || stockClarificationActive || clientClarificationActive || explicitCorrectionIntent;
+    const isRegisteredWriteAction = (item: any) => Object.prototype.hasOwnProperty.call(ASSISTANT_WRITE_TOOLS, String(item?.type || ""));
     if (!hasCurrentWriteIntent) {
-      parsed.actions = (Array.isArray(parsed.actions) ? parsed.actions : []).filter((item: any) => !/^create_/.test(String(item?.type || "")));
-      if (parsed.action && /^create_/.test(String(parsed.action.type || ""))) parsed.action = { type: "none", payload: {} };
+      parsed.actions = (Array.isArray(parsed.actions) ? parsed.actions : []).filter((item: any) => !isRegisteredWriteAction(item));
+      if (parsed.action && isRegisteredWriteAction(parsed.action)) parsed.action = { type: "none", payload: {} };
     }
     const candidateActions = Array.isArray(parsed.actions) ? parsed.actions : (parsed.action && parsed.action.type !== "none" ? [parsed.action] : []);
     const enrichedActions = candidateActions.map((candidate: any) => {
@@ -1216,6 +1275,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const uniqueRawActions = [...new Map(rawActions.map((item: any) => [JSON.stringify(item), item])).values()];
     const normalizedBatch = normalizeAssistantActionBatch(uniqueRawActions, validateAction);
     const proposedActions = normalizedBatch.actions;
+    if (proposedActions.some((item: any) => ["invite_supplier", "invite_staff", "schedule_lead_follow_up", "adjust_global_stock"].includes(item.type)) && proposedActions.length > 1) {
+      return json({ reply: "Supplier invitations, staff invitations, CRM follow-ups and stock adjustments must each be confirmed separately. Nothing has been saved." });
+    }
     if (proposedActions.some((item: any) => item.type === "create_warehouse") && proposedActions.length > 1) {
       return json({ reply: "Warehouse creation is a separate, permission-checked operation. Please prepare it in a separate message from other changes. Nothing has been saved." });
     }
@@ -1300,6 +1362,21 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
           return json({ reply: explanation + " Nothing has been created." });
         }
         action.summary = branchCheck.summary;
+        continue;
+      }
+      if (action.type === "adjust_global_stock") {
+        const adjustmentCheck = validateGlobalStockAdjustmentAgainstContext(action, globalBusinessContext);
+        if (!adjustmentCheck.ok) {
+          const explanation = adjustmentCheck.reason === "stock_context_unavailable"
+            ? "I cannot verify the current Main Workspace stock balance right now."
+            : adjustmentCheck.reason === "insufficient_stock"
+            ? "The adjustment would make stock negative. Current recorded stock for " + (adjustmentCheck.product_name || "this product") + " is " + adjustmentCheck.available + "."
+            : adjustmentCheck.reason === "product_not_found"
+            ? "I could not match that product to the active Main Workspace catalog."
+            : "The stock adjustment details are incomplete or invalid.";
+          return json({ reply: explanation + " Nothing has been adjusted." });
+        }
+        action.summary = adjustmentCheck.summary;
         continue;
       }
       if (action.type === "transfer_global_stock") {

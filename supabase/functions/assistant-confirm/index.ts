@@ -10,10 +10,14 @@ import { validateGlobalApprovalRequestAction } from "../_shared/assistant-global
 import { validateGlobalApprovalDecisionAction } from "../_shared/assistant-global-approval-decision-validation.mjs";
 import { validateGlobalExpenseAction } from "../_shared/assistant-global-expense-validation.mjs";
 import { validateGlobalProductAction } from "../_shared/assistant-global-product-validation.mjs";
+import { validateGlobalStockAdjustmentAction } from "../_shared/assistant-global-stock-adjustment-validation.mjs";
 import { validateGoodsReceiptAction } from "../_shared/assistant-goods-receipt-validation.mjs";
 import { validatePurchaseOrderAction } from "../_shared/assistant-purchase-order-validation.mjs";
 import { validateWarehouseAction } from "../_shared/assistant-warehouse-validation.mjs";
 import { isGlobalOnlyAssistantAction } from "../_shared/assistant-workspace-action-guard.mjs";
+import { validateLeadFollowUpAction } from "../_shared/assistant-lead-follow-up-validation.mjs";
+import { validateStaffInviteAction } from "../_shared/assistant-staff-invite-validation.mjs";
+import { validateSupplierInviteAction } from "../_shared/assistant-supplier-invite-validation.mjs";
 
 const ALLOWED_ORIGINS = new Set([
   "https://plivex.in",
@@ -51,6 +55,11 @@ function validateAction(action: unknown) {
   const candidate = action as Record<string, unknown>;
   const type = text(candidate.type, 40);
   const raw = candidate.payload && typeof candidate.payload === "object" ? candidate.payload as Record<string, unknown> : {};
+  if (type === "adjust_global_stock") {
+    const validated = validateGlobalStockAdjustmentAction(action);
+    if (!validated) return null;
+    return { ...validated, summary: "Adjust Main Workspace stock by " + validated.payload.quantity_delta + " units. Reason: " + validated.payload.notes + "." };
+  }
   if (type === "create_global_product") {
     return validateGlobalProductAction(action);
   }
@@ -65,6 +74,15 @@ function validateAction(action: unknown) {
   }
   if (type === "create_warehouse") {
     return validateWarehouseAction(action);
+  }
+  if (type === "invite_supplier") {
+    return validateSupplierInviteAction(action);
+  }
+  if (type === "invite_staff") {
+    return validateStaffInviteAction(action);
+  }
+  if (type === "schedule_lead_follow_up") {
+    return validateLeadFollowUpAction(action);
   }
   if (type === "create_purchase_order") {
     return validatePurchaseOrderAction(action);
@@ -529,6 +547,46 @@ Deno.serve(async (req: Request) => {
         branch: verified ? { id: record.id, name: record.name, branch_code: record.branch_code } : null,
       }, 200, origin);
     }
+    if (actions.some((action: any) => action.type === "adjust_global_stock")) {
+      if (actions.length !== 1) return json({ error: "Stock adjustments must be confirmed one at a time." }, 400, origin);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The stock adjustment confirmation key is invalid. Prepare the adjustment again." }, 400, origin);
+      }
+      const payload = actions[0].payload;
+      const movementBody = {
+        workspace_id: profile.workspace_id,
+        product_id: payload.product_id,
+        movement_type: "adjustment",
+        quantity_delta: payload.quantity_delta,
+        notes: payload.notes,
+        idempotency_key: idempotencyKey,
+      };
+      const { data: movement, error: movementError } = await supabase.functions.invoke("global-stock-movements", { body: movementBody });
+      if (movementError || !movement?.ok || !movement?.movement_id) {
+        const reason = String(movement?.reason || "");
+        const message = reason === "access_denied" ? "You do not have access to this Main Workspace."
+          : reason === "forbidden" ? "Only Main Workspace owners, admins and managers can adjust stock."
+          : reason === "product_not_found" ? "The selected product is not active in this Main Workspace."
+          : reason === "insufficient_stock" ? "This adjustment would make stock negative. Available recorded stock is " + String(movement?.available ?? "unknown") + "."
+          : reason === "idempotency_conflict" ? "This confirmation key was already used for different stock adjustment details. Prepare the adjustment again."
+          : "The stock adjustment could not be recorded. Check the product, quantity and reason.";
+        const status = reason === "access_denied" || reason === "forbidden" ? 403 : reason === "product_not_found" ? 404 : reason === "insufficient_stock" || reason === "idempotency_conflict" ? 409 : 400;
+        return json({ error: message }, status, origin);
+      }
+      const { data: replay, error: replayError } = await supabase.functions.invoke("global-stock-movements", { body: movementBody });
+      const verified = !replayError && replay?.ok === true && replay?.duplicate === true && replay?.movement_id === movement.movement_id;
+      return json({
+        ok: true,
+        verified,
+        duplicate: Boolean(movement.duplicate),
+        reply: verified
+          ? "Stock adjustment recorded and verified. Current recorded Main Workspace quantity is " + String(replay.quantity) + "."
+          : "The stock adjustment was accepted, but the final ledger replay could not be verified. Check Stock Movements before retrying.",
+        created: [{ type: "adjust_global_stock", id: movement.movement_id }],
+        verification: [{ type: "adjust_global_stock", id: movement.movement_id, verified }],
+        stock_adjustment: verified ? { quantity_delta: payload.quantity_delta, current_quantity: replay.quantity, notes: payload.notes } : null,
+      }, 200, origin);
+    }
     if (actions.some((action: any) => action.type === "transfer_global_stock")) {
       if (actions.length !== 1) return json({ error: "A Main Workspace stock transfer must be confirmed separately so the inventory ledger remains atomic." }, 400, origin);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
@@ -656,6 +714,113 @@ Deno.serve(async (req: Request) => {
         created: [{ type: "record_global_invoice_payment", id: payment.payment.id, invoice_id: payload.invoice_id }],
         verification: [{ type: "record_global_invoice_payment", id: payment.payment.id, verified }],
         payment: verified ? { amount: payload.amount, currency_code: payload.currency_code, payment_date: payload.payment_date } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "invite_supplier")) {
+      if (actions.length !== 1) return json({ error: "Supplier invitations must be confirmed separately so each invitation is auditable." }, 400, origin);
+      const payload = actions[0].payload;
+      const { data: invitation, error: inviteError } = await supabase.functions.invoke("workspace-supplier-portal", {
+        body: { action: "invite.create", supplierName: payload.supplier_name, email: payload.email },
+      });
+      if (inviteError || !invitation?.ok || !invitation?.supplierId) {
+        const reason = String(invitation?.error || inviteError?.message || "");
+        const message = reason.includes("SUPPLIER_ALREADY_EXISTS")
+          ? "This supplier is already approved or archived in this workspace."
+          : "The supplier invitation could not be created. Check the supplier email and workspace permissions.";
+        return json({ error: message }, reason.includes("SUPPLIER_ALREADY_EXISTS") ? 409 : 400, origin);
+      }
+      const { data: supplierRow, error: supplierVerifyError } = await supabase.from("suppliers")
+        .select("id,supplier_name,contact_email,status")
+        .eq("workspace_id", profile.workspace_id).eq("id", invitation.supplierId).maybeSingle();
+      const verified = !supplierVerifyError && supplierRow?.status === "invited"
+        && String(supplierRow?.contact_email || "").toLowerCase() === payload.email;
+      return json({
+        ok: true,
+        verified,
+        reply: verified ? "Supplier invitation created and verified. The secure onboarding link expires in 7 days."
+          : "The supplier invitation was accepted, but Plivex could not verify the supplier record. Check the Supplier Portal before retrying.",
+        created: [{ type: "invite_supplier", id: invitation.supplierId }],
+        verification: [{ type: "invite_supplier", id: invitation.supplierId, verified }],
+        supplier: verified ? { name: supplierRow.supplier_name, email: supplierRow.contact_email, status: supplierRow.status } : null,
+        invitation: verified ? { url: invitation.inviteUrl, email_provider: invitation.emailProvider, expires_at: invitation.expiresAt } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "invite_staff")) {
+      if (actions.length !== 1) return json({ error: "Staff invitations must be confirmed separately so each role and quota check is auditable." }, 400, origin);
+      const payload = actions[0].payload;
+      const { data: invitation, error: inviteError } = await supabase.functions.invoke("send-team-invite", {
+        body: { to: payload.email, role: payload.role, name: payload.name },
+      });
+      if (inviteError || !invitation?.ok || !invitation?.membershipId || !invitation?.code) {
+        const reason = String(invitation?.error || inviteError?.message || "");
+        const message = reason.includes("PLAN_FEATURE_LOCKED") ? "Staff invitations are locked on the current workspace plan."
+          : reason.includes("PLAN_LIMIT_REACHED") ? "The workspace has reached its current staff-member limit."
+          : reason.includes("Admin only") ? "Only the workspace owner or an authorized administrator can invite staff."
+          : reason.includes("Already an active member") ? "This email already belongs to an active workspace member."
+          : "The staff invitation could not be created. Check the email, role, workspace plan and team permissions.";
+        return json({ error: message }, reason.includes("PLAN_LIMIT_REACHED") ? 409 : reason.includes("Admin only") ? 403 : 400, origin);
+      }
+      const { data: member, error: memberVerifyError } = await supabase.from("workspace_members")
+        .select("id,email,role,status").eq("workspace_id", profile.workspace_id).eq("id", invitation.membershipId).maybeSingle();
+      const verified = !memberVerifyError && member?.status === "invited"
+        && member?.role === payload.role && String(member?.email || "").toLowerCase() === payload.email;
+      const inviteUrl = "https://plivex.in/register?invite_token=" + encodeURIComponent(invitation.code);
+      return json({
+        ok: true,
+        verified,
+        reply: verified ? (invitation.emailSent ? "Staff invitation created and email delivery confirmed." : "Staff invitation created. Email delivery was not confirmed; share the invite code manually.")
+          : "The invite was created, but Plivex could not verify the workspace membership record. Check Team Management before retrying.",
+        created: [{ type: "invite_staff", id: invitation.membershipId }],
+        verification: [{ type: "invite_staff", id: invitation.membershipId, verified }],
+        staff_invitation: verified ? { email: member.email, role: member.role, invite_code: invitation.code, invite_url: inviteUrl, email_sent: Boolean(invitation.emailSent), warning: invitation.warning || null } : null,
+      }, 200, origin);
+    }
+    if (actions.some((action: any) => action.type === "schedule_lead_follow_up")) {
+      if (actions.length !== 1) return json({ error: "CRM follow-ups must be scheduled one at a time so the lead and due date are verified." }, 400, origin);
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "The follow-up confirmation key is invalid. Please prepare the follow-up again." }, 400, origin);
+      }
+      const payload = actions[0].payload;
+      const canonical = JSON.stringify({ type: "schedule_lead_follow_up", payload });
+      const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(canonical));
+      const requestHash = [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
+      const { data: scheduled, error: scheduleError } = await supabase.rpc("main_workspace_schedule_lead_follow_up_idempotent", {
+        p_workspace_id: profile.workspace_id,
+        p_idempotency_key: idempotencyKey,
+        p_request_hash: requestHash,
+        p_lead_id: payload.lead_id,
+        p_due_at: payload.due_at,
+        p_body: payload.body,
+      });
+      if (scheduleError || !scheduled?.ok || !scheduled?.activity_id) {
+        const reason = String(scheduled?.reason || "");
+        const message = reason === "forbidden" ? "Only workspace admins and managers can schedule CRM follow-ups."
+          : reason === "lead_not_found" ? "The selected CRM lead was not found in this workspace."
+          : reason === "idempotency_conflict" ? "This confirmation key was already used for different follow-up details. Prepare the follow-up again."
+          : "The CRM follow-up could not be saved. Check the lead, due date and permissions.";
+        return json({ error: message }, reason === "forbidden" ? 403 : reason === "idempotency_conflict" ? 409 : 400, origin);
+      }
+      const { data: lead, error: leadError } = await supabase.from("leads")
+        .select("id,name,company_name").eq("workspace_id", profile.workspace_id).eq("id", payload.lead_id).maybeSingle();
+      const { data: verifiedActivity, error: verifyError } = await supabase.from("lead_activities")
+        .select("id,lead_id,activity_type,body,due_at,completed_at")
+        .eq("workspace_id", profile.workspace_id).eq("id", scheduled.activity_id)
+        .eq("assistant_idempotency_key", idempotencyKey).maybeSingle();
+      const verified = !leadError && Boolean(lead?.id) && !verifyError
+        && verifiedActivity?.lead_id === lead?.id
+        && verifiedActivity?.activity_type === "follow_up"
+        && String(verifiedActivity?.body || "") === String(payload.body || "")
+        && new Date(verifiedActivity?.due_at || "").getTime() === new Date(payload.due_at).getTime()
+;
+      return json({
+        ok: true,
+        verified,
+        duplicate: Boolean(scheduled.duplicate),
+        reply: verified ? "CRM follow-up scheduled and verified for " + (lead?.name || lead?.company_name || "the selected lead") + ". It will appear in the CRM follow-up list; no customer message was sent."
+          : "The follow-up request was accepted, but Plivex could not verify the final CRM activity. Check the lead timeline before retrying.",
+        created: [{ type: "schedule_lead_follow_up", id: scheduled.activity_id }],
+        verification: [{ type: "schedule_lead_follow_up", id: scheduled.activity_id, verified }],
+        follow_up: verified ? { lead_name: lead?.name || lead?.company_name || null, due_at: verifiedActivity.due_at, body: verifiedActivity.body } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "create_warehouse")) {

@@ -4,14 +4,18 @@ import { GLOBAL_ONLY_ASSISTANT_ACTIONS, isGlobalOnlyAssistantAction } from "./as
 
 test("classifies every Global-only write as Global-only", () => {
   assert.deepEqual([...GLOBAL_ONLY_ASSISTANT_ACTIONS].sort(), [
+    "adjust_global_stock",
     "create_global_branch",
     "create_global_client",
     "create_global_expense",
     "create_global_product",
     "create_global_supplier",
     "decide_global_approval",
+    "invite_staff",
+    "invite_supplier",
     "record_global_invoice_payment",
     "request_global_approval",
+    "schedule_lead_follow_up",
     "set_global_member_permission",
     "transfer_global_stock",
   ]);

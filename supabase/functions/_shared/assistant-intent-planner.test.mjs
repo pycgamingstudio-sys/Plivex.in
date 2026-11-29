@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildBusinessIntentHints, classifyBusinessIntents, parseBusinessAmount, parseBusinessQuantity } from "./assistant-intent-planner.mjs";
+import { buildBusinessIntentHints, classifyBusinessIntents, classifyNovaExtendedWriteActions, parseBusinessAmount, parseBusinessQuantity } from "./assistant-intent-planner.mjs";
 
 test("parses Indian and abbreviated amounts without guessing malformed values", () => {
   assert.equal(parseBusinessAmount("₹50,000"), 50000);
@@ -87,4 +87,13 @@ test("asks before choosing an inventory operation from quantity-only language", 
 test("flags purchase and receipt as separate lifecycle events when both are requested", () => {
   const hints = buildBusinessIntentHints("create purchase order and receive stock");
   assert.ok(hints.ambiguities.some((item) => item.field === "purchase_lifecycle"));
+});
+
+test("routes explicit supplier invites, staff invites and CRM follow-ups to distinct write intents", () => {
+  assert.deepEqual(classifyNovaExtendedWriteActions("invite supplier Acme"), ["invite_supplier"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("invite staff member Rahul"), ["invite_staff"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("schedule lead follow-up for Rahul"), ["schedule_lead_follow_up"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("adjust stock for Sugar"), ["adjust_global_stock"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("stock adjust kar do"), ["adjust_global_stock"]);
+  assert.deepEqual(classifyNovaExtendedWriteActions("स्टॉक एडजस्ट करो"), ["adjust_global_stock"]);
 });

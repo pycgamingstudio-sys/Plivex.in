@@ -61,6 +61,20 @@ export function classifyBusinessIntents(value) {
   return [...new Set(found)];
 }
 
+
+const EXTENDED_WRITE_ACTION_RULES = [
+  { type: "adjust_global_stock", pattern: /\b(adjust|adjustment|correct|correction)\b.{0,35}\b(stock|inventory)\b|\b(stock|inventory)\b.{0,35}\b(adjust|adjustment|correct|correction)\b|स्टॉक\s*(?:एडजस्ट|सुधार)/iu },
+  { type: "invite_supplier", pattern: /\b(invite|send invite)\b.{0,35}\b(supplier|vendor)\b|\b(supplier|vendor)\b.{0,35}\b(invite|send invite)\b|सप्लायर\s*को\s*निमंत्रण/iu },
+  { type: "invite_staff", pattern: /\b(invite|send invite)\b.{0,35}\b(staff|employee|team member)\b|\b(staff|employee|team member)\b.{0,35}\b(invite|send invite)\b|स्टाफ\s*को\s*निमंत्रण/iu },
+  { type: "schedule_lead_follow_up", pattern: /\b(schedule|set up|create)\b.{0,35}\b(lead follow.?up|follow.?up with (?:the )?lead)\b|\b(lead follow.?up|follow.?up with (?:the )?lead)\b.{0,35}\b(schedule|set up|create)\b|लीड\s*(?:के लिए|पर)\s*फॉलो.?अप/iu },
+];
+
+export function classifyNovaExtendedWriteActions(value) {
+  const source = String(value ?? "").normalize("NFKC").replace(/[’‘]/g, "'").trim();
+  if (!source) return [];
+  return EXTENDED_WRITE_ACTION_RULES.filter((rule) => rule.pattern.test(source)).map((rule) => rule.type);
+}
+
 export function buildBusinessIntentHints(value) {
   const source = String(value ?? "").normalize("NFKC").trim();
   const intents = classifyBusinessIntents(source);

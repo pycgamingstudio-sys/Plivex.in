@@ -1,7 +1,9 @@
-# assistant-confirm deployed source
+# assistant-confirm Edge Function
 
-This directory contains the exact deployed Supabase Edge Function v24 source snapshot.
+Supabase deploys `supabase/functions/assistant-confirm/index.ts` as the Edge Function entrypoint (the default Supabase Functions convention; `supabase/config.toml` enables JWT verification).
 
-The deployed entrypoint is `source/index.ts`; its local `_shared/*.mjs` imports are required. The root `index.ts` is a legacy repository version and must not be used to replace the deployed function without a reviewed migration of behavior.
+The sibling `source/index.ts` is a parity snapshot used by regression tests. Keep it byte-for-byte aligned with the deployed entrypoint after normalizing central shared imports from `../../_shared/` to `../_shared/`.
 
-Deploy only with explicit `source/index.ts` entrypoint and all local shared files included.
+The deployed entrypoint imports authenticated workspace validators, idempotent executors, approval decisions and post-action verification from `supabase/functions/_shared/*.mjs`. Deploy those shared modules together with the function.
+
+Regression tests verify root-entrypoint import resolution, tenant-scoped supplier/staff/CRM actions, and Main Workspace stock-adjustment, transfer, branch, member-permission and approval confirmations.
