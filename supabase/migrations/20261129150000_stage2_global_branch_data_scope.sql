@@ -49,15 +49,15 @@ revoke all on function global.has_branch_access(uuid,uuid,uuid) from public,anon
 grant execute on function global.has_branch_access(uuid,uuid,uuid) to authenticated,service_role;
 
 create or replace function public.global_set_branch_member(
- p_user_id uuid,p_workspace_id uuid,p_branch_id uuid,p_target_user_id uuid,p_active boolean
+ p_workspace_id uuid,p_branch_id uuid,p_target_user_id uuid,p_active boolean
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,global,public as $function$
-declare v_role text;v_id uuid;
+declare v_user uuid:=auth.uid();v_role text;v_id uuid;
 begin
- if p_user_id is null or p_workspace_id is null or p_branch_id is null or p_target_user_id is null or p_active is null then
+ if v_user is null or p_workspace_id is null or p_branch_id is null or p_target_user_id is null or p_active is null then
   return jsonb_build_object('ok',false,'reason','invalid_request');
  end if;
  select role into v_role from global.workspace_members
-  where workspace_id=p_workspace_id and user_id=p_user_id and status='active';
+  where workspace_id=p_workspace_id and user_id=v_user and status='active';
  if v_role not in ('owner','admin') then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
  if not exists(select 1 from global.workspace_members where workspace_id=p_workspace_id
   and user_id=p_target_user_id and status='active') then
@@ -67,16 +67,16 @@ begin
   return jsonb_build_object('ok',false,'reason','branch_not_found');
  end if;
  insert into global.workspace_branch_members(workspace_id,branch_id,user_id,status,created_by)
- values(p_workspace_id,p_branch_id,p_target_user_id,case when p_active then 'active' else 'inactive' end,p_user_id)
+ values(p_workspace_id,p_branch_id,p_target_user_id,case when p_active then 'active' else 'inactive' end,v_user)
  on conflict(workspace_id,branch_id,user_id) do update set status=excluded.status,updated_at=now()
  returning id into v_id;
  insert into global.audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
- values(p_workspace_id,p_user_id,'branch.membership.updated','workspace_branch_member',v_id::text,
+ values(p_workspace_id,v_user,'branch.membership.updated','workspace_branch_member',v_id::text,
   jsonb_build_object('branch_id',p_branch_id,'user_id',p_target_user_id,'active',p_active));
  return jsonb_build_object('ok',true,'membership_id',v_id);
 end;$function$;
-revoke all on function public.global_set_branch_member(uuid,uuid,uuid,uuid,boolean) from public,anon,authenticated;
-grant execute on function public.global_set_branch_member(uuid,uuid,uuid,uuid,boolean) to service_role;
+revoke all on function public.global_set_branch_member(uuid,uuid,uuid,boolean) from public,anon;
+grant execute on function public.global_set_branch_member(uuid,uuid,uuid,boolean) to authenticated;
 
 create or replace function global.enforce_branch_assignment()
 returns trigger language plpgsql security definer set search_path=pg_catalog,global as $function$
