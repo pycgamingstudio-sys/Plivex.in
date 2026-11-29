@@ -137,7 +137,7 @@ test("E-invoice discount allocation uses a final-line remainder so rounded line 
 test("Main Workspace quotation tax Edge Function keeps its Deno entrypoint syntactically valid and validates money/date inputs",()=>{
  const quotationTax=read("../../../supabase/functions/workspace-quotation-tax/index.ts");
  assert.match(quotationTax,/return json\(\{error:`Quotation line \$\{index\+1\} has invalid values`\},400,origin\)/);
- assert.doesNotMatch(quotationTax,/\\\\`|\\\\\$\{/);
+ assert.equal(quotationTax.includes("\\`"),false);\n assert.equal(quotationTax.includes("\\${"),false);
  assert.match(quotationTax,/const validDate=/);
  assert.match(quotationTax,/const safeMinor=/);
  assert.match(quotationTax,/body\.discount_minor>subtotalMinor/);
