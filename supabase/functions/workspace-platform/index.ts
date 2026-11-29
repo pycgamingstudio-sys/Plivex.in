@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
+import { decodePublicApiCursor, encodePublicApiCursor, normalizePublicApiLead, parsePublicApiLimit, publicApiError } from "../_shared/public-api-contract.ts";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -226,33 +227,12 @@ async function apiManagement(ctx: any, body: any) {
   await ctx.admin.from("workspace_audit_events").insert({ workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"api_key.created",entity_type:"api_key",entity_id:data.id,metadata:{scopes,expires_at:data.expires_at} });
   return { ok:true,key:data,secret };
 }
-type PublicApiCursor = { createdAt: string; id: string };
-function decodePublicApiCursor(value: unknown): PublicApiCursor | null {
-  if (value === undefined || value === null || value === "") return null;
-  const tokenValue = clean(value, 512);
-  if (!/^[A-Za-z0-9_-]{1,512}$/.test(tokenValue)) throw new Error("API_CURSOR_INVALID");
-  try {
-    const base64 = tokenValue.replaceAll("-", "+").replaceAll("_", "/") + "=".repeat((4 - tokenValue.length % 4) % 4);
-    const parsed = JSON.parse(atob(base64));
-    const createdAt = String(parsed?.created_at || "");
-    const id = String(parsed?.id || "");
-    if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/.test(createdAt)
-      || !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
-      || !Number.isFinite(Date.parse(createdAt))) throw new Error("API_CURSOR_INVALID");
-    return { createdAt, id };
-  } catch {
-    throw new Error("API_CURSOR_INVALID");
-  }
-}
-function encodePublicApiCursor(row: any): string {
-  return btoa(JSON.stringify({ created_at: row.created_at, id: row.id }))
-    .replaceAll("+", "-").replaceAll("/", "_").replaceAll("=", "");
-}
+type PublicApiCursor = { created_at: string; id: string };
 async function readPublicApiPage(admin: any, table: string, fields: string, workspaceId: string, limit: number, cursor: PublicApiCursor | null) {
   let query = admin.from(table).select(fields).eq("workspace_id", workspaceId)
     .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
   if (cursor) {
-    query = query.or("created_at.lt." + cursor.createdAt + ",and(created_at.eq." + cursor.createdAt + ",id.lt." + cursor.id + ")");
+    query = query.or("created_at.lt." + cursor.created_at + ",and(created_at.eq." + cursor.createdAt + ",id.lt." + cursor.id + ")");
   }
   const { data, error } = await query;
   if (error) return { data: null, error, hasMore: false, nextCursor: null };
@@ -263,6 +243,8 @@ async function readPublicApiPage(admin: any, table: string, fields: string, work
   return { data: pageRows, error: null, hasMore, nextCursor: hasMore && last ? encodePublicApiCursor(last) : null };
 }
 async function publicApi(req: Request, admin: any, body: any): Promise<any> {
+  const apiVersion = clean(req.headers.get("x-plivex-api-version") || body.apiVersion, 10);
+  if (apiVersion !== "v1") throw new Error("API_VERSION_UNSUPPORTED");
   const secret = clean(req.headers.get("x-plivex-key"),256);
   if (!secret) throw new Error("API_KEY_REQUIRED");
   const hash = await sha256(secret);
@@ -276,20 +258,14 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   const action = clean(body.action,80);
   if (action === "leads.create") {
     if (!scope("leads.write")) throw new Error("API_SCOPE_DENIED");
-    const idempotencyKey = clean(req.headers.get("idempotency-key"), 128);
-    if (idempotencyKey.length < 8 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_REQUIRED");
-    const name = clean(body.name, 160);
-    const company = clean(body.company, 160) || null;
-    const email = clean(body.email, 254).toLowerCase() || null;
-    const phone = clean(body.phone, 32) || null;
-    const requirement = clean(body.requirement, 2000) || null;
-    const value = body.value === undefined || body.value === null || body.value === "" ? 0 : Number(body.value);
-    if (name.length < 2 || (email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email))
-      || (body.value !== undefined && (!Number.isFinite(value) || value < 0 || value > 999999999999))) {
-      throw new Error("INVALID_LEAD_REQUEST");
-    }
-    const normalized = { name, company, email, phone, requirement, value };
-    const requestHash = await sha256(JSON.stringify(normalized));
+    const rawIdempotencyKey = req.headers.get("idempotency-key") || "";
+    const idempotencyKey = clean(rawIdempotencyKey, 129);
+    if (!idempotencyKey) throw new Error("API_IDEMPOTENCY_KEY_REQUIRED");
+    if (idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_INVALID");
+    const normalized = normalizePublicApiLead(body);
+    if (!normalized.ok) throw new Error(normalized.code);
+    const leadInput = normalized.value;
+    const requestHash = await sha256(JSON.stringify(leadInput));
     const candidateCorrelation = req.headers.get("x-correlation-id") || "";
     const correlationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateCorrelation)
       ? candidateCorrelation : crypto.randomUUID();
@@ -298,12 +274,12 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
       p_idempotency_key: idempotencyKey,
       p_request_hash: requestHash,
       p_correlation_id: correlationId,
-      p_name: name,
-      p_company: company,
-      p_email: email,
-      p_phone: phone,
-      p_requirement: requirement,
-      p_value: value,
+      p_name: leadInput.name,
+      p_company: leadInput.company,
+      p_email: leadInput.email,
+      p_phone: leadInput.phone,
+      p_requirement: leadInput.requirement,
+      p_value: leadInput.value,
     });
     if (error || !data?.ok) throw new Error(data?.error || "API_WRITE_FAILED");
     await admin.from("public_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
@@ -379,9 +355,10 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   };
   const target = listMap[action];
   if (!target || !scope(target.scope)) throw new Error("API_SCOPE_DENIED");
-  const requestedLimit = body.limit === undefined ? 50 : Number(body.limit);
-  if (!Number.isInteger(requestedLimit) || requestedLimit < 1 || requestedLimit > 100) throw new Error("API_LIMIT_INVALID");
+  const requestedLimit = parsePublicApiLimit(body.limit);
+  if (requestedLimit === null) throw new Error("API_LIMIT_INVALID");
   const cursor = decodePublicApiCursor(body.cursor);
+  if (body.cursor !== undefined && body.cursor !== null && body.cursor !== "" && !cursor) throw new Error("API_CURSOR_INVALID");
   const page = await readPublicApiPage(admin, target.table, target.fields, key.workspace_id, requestedLimit, cursor);
   if (page.error) throw new Error("API_READ_FAILED");
   const records = action === "inventory.low_stock"
@@ -433,6 +410,13 @@ Deno.serve(async (req: Request) => {
     return json(result,200,origin);
   } catch (error) {
     const code = error instanceof Error ? error.message : "REQUEST_FAILED";
+    if (req.headers.get("x-plivex-key")) {
+      const candidateRequestId = req.headers.get("x-correlation-id") || "";
+      const requestId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateRequestId)
+        ? candidateRequestId : crypto.randomUUID();
+      const apiError = publicApiError(code, requestId);
+      return json(apiError.body, apiError.status, origin);
+    }
     const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" || code === "API_SCOPE_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
       : code === "IDEMPOTENCY_KEY_REUSED" || code === "IDEMPOTENCY_IN_PROGRESS" ? 409
       : code.includes("NOT_FOUND") ? 404 : code.includes("INVALID") || code.includes("REQUIRED") ? 400
