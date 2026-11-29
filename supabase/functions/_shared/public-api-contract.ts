@@ -78,6 +78,8 @@ export function normalizePublicApiLead(input: unknown): { ok: true; value: Publi
 export function publicApiError(code: string, requestId: string) {
   const definitions: Record<string, { status: number; message: string; retryable: boolean }> = {
     API_KEY_REQUIRED: { status: 401, message: "An API key is required.", retryable: false },
+    INVALID_JSON: { status: 400, message: "The request body must be valid JSON.", retryable: false },
+    REQUEST_TOO_LARGE: { status: 413, message: "The request body exceeds the allowed size.", retryable: false },
     API_KEY_INVALID: { status: 401, message: "The API key is invalid, expired or revoked.", retryable: false },
     API_KEY_OR_SCOPE_INVALID: { status: 401, message: "The API key is invalid or lacks the required write scope.", retryable: false },
     API_SCOPE_DENIED: { status: 403, message: "The API key does not have the required scope.", retryable: false },
