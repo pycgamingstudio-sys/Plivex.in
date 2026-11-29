@@ -62,7 +62,7 @@ begin
   where workspace_id=p_workspace_id and action_type=p_action_type
    and entity_type=p_entity_type and entity_id=p_entity_id
    and status='approved' and consumed_at is null
-   and currency_code=p_currency_code and amount=p_amount
+   and currency_code=p_currency_code and amount=p_amount and requested_by=p_user_id
    and payload @> coalesce(p_payload,'{}'::jsonb)
   order by created_at desc limit 1 for update;
  if not found then raise exception using errcode='42501',message='approval_required'; end if;
