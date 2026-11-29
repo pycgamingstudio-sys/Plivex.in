@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { createAssistantRequestMetric } from "../../_shared/assistant-observability.mjs";
+import { createAssistantRequestMetric, createAssistantSloAlert } from "../../_shared/assistant-observability.mjs";
 import { persistNovaRequestMetric } from "../../_shared/assistant-metric-persistence.mjs";
 import { validateInvoiceAction } from "../../_shared/assistant-invoice-validation.mjs";
 import { validateInvoiceReminderAction, validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
@@ -35,6 +35,7 @@ import { validatePurchaseOrderAgainstContext } from "../../_shared/assistant-pur
 import { validateGoodsReceiptAgainstContext } from "../../_shared/assistant-goods-receipt-context.mjs";
 import { validateLeadFollowUpAction } from "../../_shared/assistant-lead-follow-up-validation.mjs";
 import { validateStaffInviteAction } from "../../_shared/assistant-staff-invite-validation.mjs";
+import { consumeNovaRequestQuota } from "../../_shared/assistant-rate-limit.mjs";
 import { validateSupplierInviteAction } from "../../_shared/assistant-supplier-invite-validation.mjs";
 
 function persistNovaMetricInBackground(metric: Record<string, unknown>) {
@@ -733,6 +734,21 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }).filter((item: any) => item.parts.some((part: any) => Boolean(part.text?.trim()) || Boolean(part.inline_data)));
     if (!messages.length || messages[messages.length - 1].role !== "user") return json({ error: "Please enter a message." }, 400);
 
+    // Keep model spend bounded per authenticated workspace member. The RPC is
+    // server-role-only; its key is a SHA-256 digest of workspace + user IDs.
+    const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+    if (!serviceRoleKey) return json({ error: "Nova usage protection is temporarily unavailable. Please retry shortly.", reply: "Nova is temporarily unavailable because usage protection is not ready. Please retry shortly." }, 503);
+    const quotaAdmin = createClient(supabaseUrl, serviceRoleKey, {
+      auth: { persistSession: false, autoRefreshToken: false },
+    });
+    const quota = await consumeNovaRequestQuota(quotaAdmin, { workspaceId, userId: user.id });
+    if (!quota.ok) {
+      if (quota.reason === "rate_limited") {
+        return json({ error: "Nova request limit reached. Please wait before trying again.", reply: "Nova request limit reached. Please wait " + quota.retryAfterSeconds + " seconds before trying again.", retry_after_seconds: quota.retryAfterSeconds }, 429);
+      }
+      return json({ error: "Nova usage protection could not be checked. Please retry shortly.", reply: "Nova is temporarily unavailable because usage protection could not be checked. Please retry shortly." }, 503);
+    }
+
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const conversationRoutingText = buildConversationRoutingText(incoming);
     const deterministicIntentHints = { ...buildBusinessIntentHints(latestUserText), extendedWriteActions: classifyNovaExtendedWriteActions(latestUserText) };
@@ -916,6 +932,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 receivables_analytics: globalAnalytics?.receivables || null,
                 inventory_analytics: globalAnalytics?.inventory || null,
                 procurement_analytics: globalAnalytics?.purchasing || null,
+                purchase_bills_analytics: globalAnalytics?.purchase_bills || null,
                 analytics_coverage: globalAnalytics?.coverage || null,
                 business_analytics: globalAnalytics || null,
                 business_analytics_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
@@ -952,11 +969,11 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       "ENTITY AND NAME EXTRACTION: Never treat an entire sentence, question, or paragraph as a person, client, vendor, product, or business name. A name is only the smallest clearly supported name span, identified by a label or grammatical role (for example, “client name is Yash”, “add client Yash”, or a single-word answer to a pending name question). Stop the name span before amount/date/quantity/action details. “Mera naam Yash hai” identifies the speaker, not a new client. In “Yash ka expense add karo”, do not assume whether Yash is the vendor, employee, or another reference if the context does not make the role clear; ask one focused question. Never fill a required name field with the full user utterance.",
       "BUSINESS DISCUSSION: When asked to discuss growth, sales, profit, cash flow, GST, customer retention, pricing, inventory or business strategy, explain the topic conversationally. Use verified workspace data when relevant and available; separate observed facts from assumptions and general suggestions. Offer practical next steps, explain why they may help, and state when a recommendation needs more data. Do not fabricate business figures or claim a guaranteed outcome.",
       "CONVERSATION CONTINUITY: Resolve short follow-ups such as “aur overdue kitne?”, “what about last month?”, “uska status?”, “same customer”, and “explain more” against the recent conversation. Respect corrections as replacements for the corrected field. Do not carry old task details into a clearly new topic or infer that a greeting/thanks is a business data request.",
-      "Answer clearly in the user’s language. Use the LIVE DATA JSON below to answer questions about all available workspace business modules: invoices and line items, clients, stock and allocations, expenses, quotations, leads and lead activities, services, business profile, workspace settings, visible team memberships, accounting accounts, reminders, warehouses, purchase orders and lines, goods receipts and receipt items, inventory batches, stock movements and transfers. Access is restricted to the signed-in user’s workspace and existing role/RLS permissions.",
+      "Answer clearly in the user’s language. Use the LIVE DATA JSON below to answer questions about all available workspace business modules: invoices and line items, clients, stock and allocations, expenses, quotations, leads and lead activities, services, business profile, workspace settings, visible team memberships, accounting accounts, reminders, warehouses, purchase orders and lines, supplier purchase bills and bill payments, goods receipts and receipt items, inventory batches, stock movements and transfers. Access is restricted to the signed-in user’s workspace and existing role/RLS permissions.",
       "ACCOUNTING-GROUNDED FINANCIAL REPORTS: When globalBusinessContext.financial_statements is present, use its posted accounting journal income_statement and balance_sheet as the authoritative source for profit/loss and financial position. All monetary fields ending in _minor are minor currency units; divide by 100 for displayed values for the supported workspace currencies, and always state the workspace currency, period_from and as_of. Only describe this as posted-ledger profit when the financial statement is present and verified=true. If financial_statements_unavailable is true or the object is null, say posted accounting statements could not be loaded and do not estimate net profit from invoice totals minus expense records.",
       "CASH-FLOW FORECAST: When globalBusinessContext.cashflow_forecast is present, describe it only as a rule-based forecast, never as actual cash flow, cash balance or a bank reconciliation. Expected receivables use each invoice outstanding balance (total minus recorded payments) grouped by due month; projected expenses use the trailing three-calendar-month average and are null when no expense history exists. Every row must retain its currency. If cashflow_forecast_unavailable is true, say the forecast could not be loaded rather than inventing values.",
       "MAIN WORKSPACE SALES ANALYTICS: When globalBusinessContext.sales_analytics is present, use its six-month invoice counts and sales totals grouped by month and currency. These are invoice-issue totals, not collected cash or recognized accounting revenue. Preserve the currency on every row; if sales_analytics_unavailable is true, do not infer zero sales." ,
-      "GLOBAL WORKSPACE AGGREGATE ANALYTICS: When globalBusinessContext.business_analytics is present and verified, use its full workspace-scoped aggregates for sales, receivables, recorded expenses, inventory, procurement, cash-flow forecast and imported bank movements instead of summing the capped 100-row record snapshots. Use analytics_coverage to state source counts and the requested period. Keep every monetary total grouped by currency; never add INR, USD, GBP, AED, CAD, AUD or SGD together. receivables_analytics contains invoice balances after recorded payments and overdue amounts. inventory_analytics.low_stock_count is null when reorder thresholds are not configured; do not call that zero low stock. If actual_cash_movements is empty and analytics_coverage.bank_statement_transaction_count is zero, say no bank statements were imported, not that the business has zero cash. These operational aggregates are not posted-ledger profit or a live bank balance. If business_analytics_unavailable is true, do not estimate these totals from record samples.",
+      "GLOBAL WORKSPACE AGGREGATE ANALYTICS: When globalBusinessContext.business_analytics is present and verified, use its full workspace-scoped aggregates for sales, receivables, recorded expenses, inventory, procurement, cash-flow forecast and imported bank movements instead of summing the capped 100-row record snapshots. Use analytics_coverage to state source counts and the requested period. Keep every monetary total grouped by currency; never add INR, USD, GBP, AED, CAD, AUD or SGD together. receivables_analytics contains invoice balances after recorded payments and overdue amounts; purchase_bills_analytics contains open/overdue supplier bill liabilities grouped by currency. inventory_analytics.low_stock_count is null when reorder thresholds are not configured; do not call that zero low stock. If actual_cash_movements is empty and analytics_coverage.bank_statement_transaction_count is zero, say no bank statements were imported, not that the business has zero cash. These operational aggregates are not posted-ledger profit or a live bank balance. If business_analytics_unavailable is true, do not estimate these totals from record samples.",
       "PROACTIVE BUSINESS INSIGHTS: Use businessAnalytics.insights to highlight overdue receivables, low stock, expired or soon-to-expire batches, and overdue purchase orders when relevant. Use businessAnalytics.sales.monthlyInvoiceTotals and businessAnalytics.expenses.monthlyRecordedExpenses for historical monthly trends, always state the currency, and disclose that these are loaded-record samples. Invoice totals are not collected cash or recognized profit; expense records do not prove paid cash outflow. These are operational indicators derived only from loaded rows, not guarantees or accounting balances. Never claim an issue is absent when its source module is unavailable.",
       "Do not invent facts or totals. Distinguish an empty result from an unavailable module: if unavailableModules lists a module, its empty records/default zero are NOT evidence that the workspace has no records or a zero balance. Tell the user that module could not be read and do not calculate or assert its totals. The lists are recent samples and summaries are calculated only from successfully loaded rows; disclose the stated limit when relevant.",
       "IMAGE-ONLY REQUESTS: If the user attaches a photo without any instruction, do not assume it is an expense, payment or inventory request. Briefly identify what the image appears to show, extract useful visible business information with uncertainty clearly stated, and ask what the user wants to do next. Never create or propose a record from an image alone unless the user clearly asks for that action.",
@@ -1579,7 +1596,7 @@ Deno.serve(async (req: Request) => {
               requestId, startedAt, finishedAt, status, ttftMs: metricContext.ttftMs,
               requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
             });
-            if (req.method === "POST") { console.info(JSON.stringify(metric)); persistNovaMetricInBackground(metric); }
+            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
             try { controller.close(); } catch { /* already closed */ }
           }
         })();
@@ -1593,7 +1610,7 @@ Deno.serve(async (req: Request) => {
     requestId, startedAt, finishedAt, status: response.status, ttftMs: metricContext.ttftMs,
     requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
   });
-  if (req.method === "POST") { console.info(JSON.stringify(metric)); persistNovaMetricInBackground(metric); }
+  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
   const headers = new Headers(response.headers);
   headers.set("X-Request-ID", requestId);
   headers.set("Server-Timing", "app;dur=" + metric.duration_ms);

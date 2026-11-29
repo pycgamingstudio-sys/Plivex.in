@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { BUSINESS_MODULE_CATALOG, ASSISTANT_WRITE_TOOLS, normalizeAssistantActionBatch, describeToolAvailability } from "./assistant-tool-registry.mjs";
 
 const validator = (action) => action && ASSISTANT_WRITE_TOOLS[action.type] && action.payload
@@ -92,4 +93,48 @@ test("stock transfer is an allow-listed confirmed action, not a direct write", (
     { type: "transfer_global_stock", payload: { from_warehouse_id: "a", to_warehouse_id: "b", items: [] } },
   ], validator);
   assert.equal(allowed.error, null);
+});
+
+
+test("every registered write has a confirmation contract and appears in exactly one module catalog", () => {
+  const catalogOccurrences = new Map();
+  for (const [moduleName, config] of Object.entries(BUSINESS_MODULE_CATALOG)) {
+    assert.ok(Array.isArray(config.writeTools), moduleName + " must declare writeTools");
+    for (const action of config.writeTools) {
+      assert.ok(ASSISTANT_WRITE_TOOLS[action], moduleName + " references unregistered action " + action);
+      catalogOccurrences.set(action, (catalogOccurrences.get(action) || 0) + 1);
+    }
+  }
+
+  for (const [action, definition] of Object.entries(ASSISTANT_WRITE_TOOLS)) {
+    assert.equal(definition.approval, "user_confirmation", action + " must require explicit user confirmation");
+    assert.ok(typeof definition.module === "string" && definition.module.length > 0, action + " must declare its module");
+    assert.ok(Array.isArray(definition.required) && definition.required.length > 0, action + " must declare required fields");
+    assert.ok(definition.required.every((field) => typeof field === "string" && field.length > 0), action + " has invalid required fields");
+    assert.equal(catalogOccurrences.get(action), 1, action + " must appear in exactly one module catalog entry");
+  }
+
+  assert.equal(catalogOccurrences.size, Object.keys(ASSISTANT_WRITE_TOOLS).length);
+});
+
+test("catalog exposes no unimplemented write action even when a module is readable", () => {
+  for (const [moduleName, config] of Object.entries(BUSINESS_MODULE_CATALOG)) {
+    for (const action of config.writeTools) {
+      assert.ok(ASSISTANT_WRITE_TOOLS[action], moduleName + " cannot expose " + action);
+    }
+  }
+});
+
+
+test("every registered Nova write action has a server confirmation executor in both source snapshots", () => {
+  const entrypoints = [
+    new URL("../assistant-confirm/index.ts", import.meta.url),
+    new URL("../assistant-confirm/source/index.ts", import.meta.url),
+  ];
+  for (const entrypoint of entrypoints) {
+    const source = readFileSync(entrypoint, "utf8");
+    for (const action of Object.keys(ASSISTANT_WRITE_TOOLS)) {
+      assert.ok(source.includes('"' + action + '"') || source.includes("'" + action + "'"), entrypoint.pathname + " missing executor for " + action);
+    }
+  }
 });

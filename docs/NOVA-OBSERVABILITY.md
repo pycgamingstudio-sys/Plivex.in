@@ -52,3 +52,10 @@ order by request_class;
 ```
 
 This provides durable samples for measured latency reporting after the migration and matching Edge Function code are deployed. It does not itself create a dashboard, scheduled alert delivery or retention policy; those remain separate operational work.
+
+
+## Structured SLO breach events
+
+The assistant-chat Edge Function emits a separate `nova_slo_breach` JSON log record when a request exceeds the current per-request thresholds (15 seconds total duration or 5 seconds time-to-first-token), or returns a server error (HTTP 5xx). The record contains only request ID, request class, provider/model labels, status, timings, thresholds and breach labels. It excludes prompts, response text, workspace IDs, customer data and credentials.
+
+These are searchable operational log events, not an external notification channel. Pager/email/Slack delivery and a durable SLO dashboard remain separate operational work. Rate-limited HTTP 429 responses are not classified as server errors.

@@ -11,6 +11,7 @@ test("Nova reads complete Global aggregates instead of legacy public-table sampl
   assert.match(chat, /cashflow_forecast: globalAnalytics\?\.cashflow_forecast/);
   assert.match(chat, /sales_analytics: globalAnalytics\?\.sales\?\.monthly/);
   assert.match(chat, /actual_cash_movements: globalAnalytics\?\.actual_cash_movements/);
+  assert.match(chat, /purchase_bills_analytics: globalAnalytics\?\.purchase_bills/);
   assert.match(chat, /receivables_analytics: globalAnalytics\?\.receivables/);
   assert.match(chat, /inventory_analytics: globalAnalytics\?\.inventory/);
   assert.doesNotMatch(chat, /rpc\("main_workspace_sales_analytics"|rpc\("main_workspace_cashflow_forecast"|rpc\("main_workspace_actual_cash_movements"/);
@@ -28,6 +29,9 @@ test("analytics RPC is membership-gated and aggregates full tenant-scoped Global
   assert.match(migration, /'low_stock_count',case when v_low_stock_threshold_count>0 then v_low_stock_count else null end/);
   assert.match(migration, /'actual_cash_movements_caveat'/);
   assert.match(migration, /Amounts remain separated by currency/);
+  assert.match(migration, /global\.purchase_bills/);
+  assert.match(migration, /\x27purchase_bills\x27,v_purchase_bills/);
+  assert.match(migration, /\x27purchase_bill_count\x27/);
 });
 
 test("disposable SQL integration covers full aggregates, currency separation and cross-workspace denial", () => {
@@ -35,5 +39,7 @@ test("disposable SQL integration covers full aggregates, currency separation and
   assert.match(integration, /cross-workspace access/);
   assert.match(integration, /low_stock_count/);
   assert.match(integration, /outstanding_value_minor/);
+  assert.match(integration, /purchase_bills/);
+  assert.match(integration, /overdue_bill_count/);
   assert.match(integration, /bank statement movements/);
 });

@@ -3,6 +3,7 @@ import { Send, X, Sparkles, CheckCircle2, Loader2, PlusCircle, ImagePlus, Mic, M
 import { assistantEnabled, supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { refreshWorkspaceKey } from "@/lib/stores";
+import { getAffectedWorkspaceKeys } from "@/lib/assistant-affected-workspace-keys.mjs";
 import { isAffirmativeConfirmation } from "@/lib/assistant-confirmation-intent";
 import { streamAssistantChat } from "@/lib/assistant-streaming.mjs";
 import { getAssistantSpeechLanguage, mergeAssistantVoiceTranscript, normalizeAssistantSpeechText } from "@/lib/assistant-speech.mjs";
@@ -212,15 +213,7 @@ export default function AssistantWidget() {
       if (invokeError) throw invokeError;
       if (!data?.ok) throw new Error(data?.error || data?.reply || "Plivex did not confirm that these records were saved. Check the module before retrying.");
       setRetryAction(null);
-      const affectedKeys = [...new Set(actions.map((action) => ({
-        create_invoice: "history", create_expense: "expenses", create_global_expense: "expenses", create_stock: "stock",
-        create_global_product: "stock", adjust_global_stock: "stock", create_client: "clients", create_global_client: "clients", create_global_supplier: "suppliers", create_global_branch: "branches", set_global_member_permission: "members", request_global_approval: "approvals", transfer_global_stock: "stock",
-        record_global_invoice_payment: "history", create_lead: "leads", create_quotation: "quotations",
-        invite_supplier: "suppliers", invite_staff: "members", schedule_lead_follow_up: "leads",
-        create_purchase_order: "stock",
-        create_warehouse: "stock",
-        receive_purchase_order: "stock",
-      }[action?.type])).filter(Boolean))];
+      const affectedKeys = getAffectedWorkspaceKeys(actions);
       await Promise.all(affectedKeys.map((key) => refreshWorkspaceKey(key)));
       window.dispatchEvent(new CustomEvent("plivex-workspace-data-updated", { detail: { keys: affectedKeys } }));
       setMessages((current) => {
