@@ -54,8 +54,7 @@ test("free fallback list is explicit and Groq remains opt-in", () => {
 
 test("OpenRouter requests preserve the deny-data-collection policy", () => {
   const payload = toOpenAiChatPayload(geminiBody, "test-model");
-  assert.deepEqual(payload.provider, { data_collection: "deny" });
-  assert.equal("zdr" in payload.provider, false);
+  assert.deepEqual(payload.provider, { data_collection: "deny", zdr: true });
 });
 
 test("Gemini content and image parts map to OpenAI-compatible messages", () => {
