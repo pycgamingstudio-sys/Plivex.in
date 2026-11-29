@@ -111,7 +111,7 @@ begin
   from jsonb_array_elements(v_documents->'sales_orders') as orders(order_row)
   cross join jsonb_array_elements(orders.order_row->'items') as items(item)
   where orders.order_row->>'id'=v_order_id::text;
-  if v_reserved<>6 or v_delivered<>0 then
+  if v_reserved is distinct from 6 or v_delivered is distinct from 0 then
     raise exception 'Expected draft quantity 6 to be reserved and delivered quantity 0, got reserved %, delivered %',v_reserved,v_delivered;
   end if;
 
@@ -124,7 +124,7 @@ begin
   from jsonb_array_elements(v_documents->'sales_orders') as orders(order_row)
   cross join jsonb_array_elements(orders.order_row->'items') as items(item)
   where orders.order_row->>'id'=v_order_id::text;
-  if v_reserved<>0 then raise exception 'Cancelled draft challan did not release its reservation'; end if;
+  if v_reserved is distinct from 0 then raise exception 'Cancelled draft challan did not release its reservation'; end if;
 
   v_challan_result:=public.main_workspace_create_delivery_challan(
     v_workspace,v_order_id,
