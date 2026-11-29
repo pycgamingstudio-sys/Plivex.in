@@ -1,3 +1,5 @@
+import { acquireProviderPermit, recordProviderFailure, recordProviderSuccess } from "./assistant-provider-circuit-breaker.mjs";
+
 const GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 export const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
@@ -229,12 +231,30 @@ export function hasPdfAttachmentRequest(body) {
   );
 }
 
+function requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema) {
+  if (attempt.provider !== "gemini") return requestOptions;
+  const body = JSON.parse(requestOptions.body);
+  const shouldStripSchema = simplifySchema || attempt.model !== preferredGeminiModel;
+  if (!shouldStripSchema || !body?.generationConfig?.responseSchema) return requestOptions;
+  const fallbackBody = {
+    ...body,
+    generationConfig: { ...body.generationConfig },
+  };
+  // Gemini Flash Lite rejects the full Nova action schema (HTTP 400:
+  // schema has too many states). Keep JSON mode but rely on server-side
+  // action normalization/validation for this compatibility fallback.
+  delete fallbackBody.generationConfig.responseSchema;
+  return { ...requestOptions, body: JSON.stringify(fallbackBody) };
+}
+
 export async function generateWithFallback({
   requestOptions,
   geminiKey,
   groqKey,
   openRouterKey,
   enableGroq = false,
+  preferredGeminiModel = DEFAULT_GEMINI_MODELS[0],
+  simplifySchema = false,
   fetchImpl = fetch,
   totalTimeoutMs = 45000,
   onTextChunk = /** @type {((chunk: string) => void) | null} */ (null),
@@ -244,8 +264,9 @@ export async function generateWithFallback({
   const attempts = [];
   const hasPdfAttachment = hasPdfAttachmentRequest(body);
   if (geminiKey) {
-    for (const [index, model] of DEFAULT_GEMINI_MODELS.entries()) {
-      attempts.push({ provider: "gemini", model, timeoutMs: index === 0 ? 12000 : 8000 });
+    const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
+    for (const [index, model] of orderedGeminiModels.entries()) {
+      attempts.push({ provider: "gemini", model, timeoutMs: model === DEFAULT_GEMINI_MODELS[1] ? 8000 : 12000 });
     }
   }
   // Groq's current GPT-OSS endpoints are metered. Keep them off unless the
@@ -260,10 +281,18 @@ export async function generateWithFallback({
   let retryAfterSeconds = null;
   const providerFailures = [];
   let streamedAny = false;
+  const disabledProviders = new Set();
   for (const attempt of attempts) {
     if (Date.now() >= deadline) break;
+    if (disabledProviders.has(attempt.provider)) continue;
+    if (!acquireProviderPermit(attempt.provider)) {
+      providerFailures.push({ provider: attempt.provider, model: attempt.model, status: 503, reason: "provider_circuit_open" });
+      lastStatus = 503;
+      continue;
+    }
     try {
       let result;
+      const attemptRequestOptions = requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema);
       if (attempt.provider === "gemini") {
         // A timeout is already a long wait: fail over immediately instead of
         // spending another full timeout on the same upstream. Retry only a
@@ -274,13 +303,13 @@ export async function generateWithFallback({
         try {
           if (typeof onTextChunk === "function") {
             result = await streamGeminiResponse({
-              requestOptions, geminiKey, model: attempt.model, fetchImpl,
+              requestOptions: attemptRequestOptions, geminiKey, model: attempt.model, fetchImpl,
               timeoutMs: Math.min(attempt.timeoutMs, remaining),
               onTextChunk: (chunk) => { streamedAny = true; onTextChunk(chunk); },
             });
           } else {
             response = await fetchImpl(`${GEMINI_URL_BASE}/${attempt.model}:generateContent`, {
-              ...requestOptions,
+              ...attemptRequestOptions,
               headers: { ...requestOptions.headers, "x-goog-api-key": geminiKey },
               signal: AbortSignal.timeout(Math.min(attempt.timeoutMs, remaining)),
             });
@@ -289,7 +318,9 @@ export async function generateWithFallback({
           lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
           retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
           providerFailures.push({ provider: "gemini", model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
-          if (streamedAny) return { ok: false, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
+          recordProviderFailure("gemini", lastStatus, Date.now(), retryAfterSeconds);
+          if ([401, 402, 403].includes(lastStatus)) disabledProviders.add("gemini");
+          if (streamedAny) return { ok: false, provider: "gemini", model: attempt.model, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
           console.warn("Nova Gemini request failed; switching provider", {
             provider: "gemini", model: attempt.model, status: lastStatus,
             reason: error?.message || "network_error",
@@ -304,6 +335,8 @@ export async function generateWithFallback({
           const detail = String(providerError.message || providerError.status || "upstream_error").slice(0, 180);
           lastStatus = response.status;
           providerFailures.push({ provider: "gemini", model: attempt.model, status: response.status, reason: detail });
+          recordProviderFailure("gemini", response.status, Date.now(), retryAfterSeconds);
+          if ([401, 402, 403].includes(response.status)) disabledProviders.add("gemini");
           console.warn("Nova provider unavailable; switching provider", {
             provider: "gemini", model: attempt.model, status: response.status, retryAfterSeconds, reason: detail,
           });
@@ -315,12 +348,15 @@ export async function generateWithFallback({
         result = await callOpenAiProvider({ ...attempt, key: attempt.provider === "groq" ? groqKey : openRouterKey, body, fetchImpl, deadline });
       }
       result = assertJsonModelResult(result);
+      recordProviderSuccess(attempt.provider);
       return { ok: true, provider: attempt.provider, model: attempt.model, result };
     } catch (error) {
       lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
       retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
       providerFailures.push({ provider: attempt.provider, model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
-      if (streamedAny) return { ok: false, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
+      recordProviderFailure(attempt.provider, lastStatus, Date.now(), retryAfterSeconds);
+      if ([401, 402, 403].includes(lastStatus)) disabledProviders.add(attempt.provider);
+      if (streamedAny) return { ok: false, provider: attempt.provider, model: attempt.model, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
       console.warn("Nova provider attempt failed", {
         provider: attempt.provider,
         model: attempt.model,
@@ -336,8 +372,11 @@ export async function generateWithFallback({
   }
   const allProvidersRateLimited = providerFailures.length > 0 && providerFailures.every((failure) => failure.status === 429);
   const hadTimeout = providerFailures.some((failure) => failure.status === 504);
+  const lastProviderFailure = providerFailures[providerFailures.length - 1] || null;
   return {
     ok: false,
+    provider: lastProviderFailure?.provider || "unknown",
+    model: lastProviderFailure?.model || "unknown",
     status: allProvidersRateLimited ? 429 : hadTimeout ? 503 : lastStatus === 504 ? 504 : 503,
     failureCode: allProvidersRateLimited ? "ALL_PROVIDERS_RATE_LIMITED" : hadTimeout ? "MIXED_PROVIDER_FAILURES" : "PROVIDERS_UNAVAILABLE",
     providerFailures,
