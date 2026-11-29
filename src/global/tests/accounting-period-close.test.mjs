@@ -16,6 +16,7 @@ test("accounting periods are workspace-scoped and cannot overlap", () => {
 });
 
 test("period close blocks unreconciled statements, draft journals and pending approvals", () => {
+  assert.match(sql, /statement_start is null or statement_end is null/);
   assert.match(sql, /coalesce\\(status,''\\)<>'reconciled'/);
   assert.match(sql, /status='draft'/);
   assert.match(sql, /status='pending'/);
@@ -29,6 +30,7 @@ test("closed periods prevent writes across the full old and new accounting date 
   assert.match(sql, /guard_closed_period_bank_imports/);
   assert.match(sql, /daterange\\(new\\.statement_start,new\\.statement_end,'\\[\\]'\\)/);
   assert.match(sql, /v_old_range/);
+  assert.match(sql, /Undated statements cannot be assigned to a period/);
   assert.match(sql, /for share/);
   assert.match(sql, /accounting_period_closed/);
 });
