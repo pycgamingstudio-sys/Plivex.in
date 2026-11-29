@@ -15,7 +15,8 @@ function normalizePatch(type, raw) {
       values[key] = value;
     } else if (["name","email","phone","tax_registration_number","notes","sku","barcode","description","unit","currency_code","tax_code"].includes(key)) {
       if (value !== null && typeof value !== "string") return null;
-      const limit = key === "email" ? 254 : key === "notes" ? 4000 : key === "description" ? 4000 : 200;
+      const limits = { name: 200, email: 254, phone: 40, tax_registration_number: 80, notes: 4000, sku: 80, barcode: 100, description: 4000, unit: 32, currency_code: 3, tax_code: 64 };
+      const limit = limits[key] || 200;
       const clean = value === null ? null : value.trim();
       if (clean !== null && (!clean || clean.length > limit)) return null;
       if (key === "email" && clean && !EMAIL.test(clean)) return null;
@@ -32,7 +33,8 @@ function normalizePatch(type, raw) {
     }
   }
   if (values.name !== undefined && (typeof values.name !== "string" || !values.name.trim())) return null;
-  if (values.currency_code !== undefined && !/^[A-Z]{3}$/.test(values.currency_code)) return null;
+  if (values.currency_code !== undefined && (typeof values.currency_code !== "string" || !/^[A-Z]{3}$/.test(values.currency_code))) return null;
+  if ((values.sale_price !== undefined || values.purchase_cost !== undefined) && !values.currency_code) return null;
   return values;
 }
 
