@@ -8,6 +8,39 @@ values ('workspace-india-compliance-regression','IN','en-IN','INR','11111111-111
 on conflict (workspace_id) do update
 set country_code='IN',locale_code='en-IN',currency_code='INR';
 
+insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+values ('workspace-india-regression','IN','en-IN','INR','11111111-1111-4111-8111-111111111111')
+on conflict (workspace_id) do update set country_code='IN',currency_code='INR';
+
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+
+do $
+declare
+  v_invoice public.invoices%rowtype;
+begin
+  v_invoice:=public.save_invoice(
+    jsonb_build_object(
+      'client_name','Zero-rate regression','issue_date','2026-04-15','currency','INR',
+      'tax_rate',18,'discount_type','percent','discount',0,'tax_mode','split',
+      'is_draft',true,'status','Draft'
+    ),
+    jsonb_build_array(
+      jsonb_build_object('description','Zero-rated line','quantity',1,'rate',100,'gst_rate',0),
+      jsonb_build_object('description','Standard-rated line','quantity',1,'rate',100,'gst_rate',18)
+    ),
+    null
+  );
+  if abs(v_invoice.subtotal-200)>0.01 or abs(v_invoice.tax_value-18)>0.01
+    or abs(v_invoice.total-218)>0.01 then
+    raise exception 'Explicit zero-rated line was incorrectly charged invoice default GST: subtotal %, tax %, total %',
+      v_invoice.subtotal,v_invoice.tax_value,v_invoice.total;
+  end if;
+  if not exists(select 1 from public.invoice_items where invoice_id=v_invoice.id and gst_rate=0)
+    or not exists(select 1 from public.invoice_items where invoice_id=v_invoice.id and gst_rate=18) then
+    raise exception 'Per-line GST rates were not persisted';
+  end if;
+end $;
+
 insert into public.workspace_tds_entries(
   workspace_id,source_type,deductee_name,deductee_pan,section_code,deduction_date,
   currency_code,gross_amount_minor,tds_rate_bps,tds_amount_minor,financial_year,quarter,
