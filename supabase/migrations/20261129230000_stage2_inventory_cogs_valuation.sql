@@ -233,7 +233,7 @@ begin
     raise exception using errcode='P0001', message='inventory_cogs_chart_account_missing';
   end if;
 
-  v_actor := v_invoice.created_by;
+  v_actor := coalesce(nullif(v_invoice.invoice_snapshot->>'issued_by', '')::uuid, v_invoice.created_by);
   if v_actor is null then raise exception using errcode='23502', message='inventory_cogs_actor_required'; end if;
   v_key := md5('plivex:inventory-cogs:' || new.workspace_id::text || ':' || new.invoice_id::text)::uuid;
   v_fingerprint := md5(jsonb_build_object(
