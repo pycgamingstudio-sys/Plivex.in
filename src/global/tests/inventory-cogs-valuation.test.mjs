@@ -42,24 +42,24 @@ test("disposable migration replay asserts valuation view security and trigger pr
 });
 
 test("fully valued invoice allocations post one balanced immutable COGS journal", () => {
-  assert.match(migration, /create constraint trigger invoice_inventory_cogs_journal[\\s\\S]*deferrable initially deferred/i);
-  assert.match(migration, /v_invoice\\.status <> 'issued'/i);
-  assert.match(migration, /code = '1200'[\\s\\S]*account_type = 'asset'[\\s\\S]*normal_balance = 'debit'/i);
-  assert.match(migration, /code = '5000'[\\s\\S]*account_type = 'expense'[\\s\\S]*normal_balance = 'debit'/i);
+  assert.match(migration, /create constraint trigger invoice_inventory_cogs_journal[\s\S]*deferrable initially deferred/i);
+  assert.match(migration, /v_invoice\.status <> 'issued'/i);
+  assert.match(migration, /code = '1200'[\s\S]*account_type = 'asset'[\s\S]*normal_balance = 'debit'/i);
+  assert.match(migration, /code = '5000'[\s\S]*account_type = 'expense'[\s\S]*normal_balance = 'debit'/i);
   assert.match(migration, /'inventory_cogs'/);
-  assert.match(migration, /debit_minor, credit_minor[\\s\\S]*v_total_cost, 0[\\s\\S]*0, v_total_cost/i);
+  assert.match(migration, /debit_minor, credit_minor[\s\S]*v_total_cost, 0[\s\S]*0, v_total_cost/i);
 });
 
 test("COGS is not under-posted when any allocation has untracked cost", () => {
-  assert.match(migration, /sum\\(quantity\\) filter \\(where valuation_status = 'untracked'\\)/i);
-  assert.match(migration, /if coalesce\\(v_untracked, 0\\) > 0 or v_total_cost <= 0 then return new/i);
+  assert.match(migration, /sum\(quantity\) filter \(where valuation_status = 'untracked'\)/i);
+  assert.match(migration, /if coalesce\(v_untracked, 0\) > 0 or v_total_cost <= 0 then return new/i);
 });
 
 test("COGS posting is workspace-currency scoped and idempotent per invoice", () => {
-  assert.match(migration, /v_currency <> v_workspace\\.currency_code/i);
-  assert.match(migration, /md5\\('plivex:inventory-cogs:'/i);
+  assert.match(migration, /v_currency <> v_workspace\.currency_code/i);
+  assert.match(migration, /md5\('plivex:inventory-cogs:'/i);
   assert.match(migration, /request_fingerprint/);
   assert.match(migration, /pg_advisory_xact_lock/);
-  assert.match(migration, /source_id is distinct from new\\.invoice_id/i);
-  assert.match(migration, /revoke all on function global\\.post_invoice_inventory_cogs\\(\\) from public, anon, authenticated/i);
+  assert.match(migration, /source_id is distinct from new\.invoice_id/i);
+  assert.match(migration, /revoke all on function global\.post_invoice_inventory_cogs\(\) from public, anon, authenticated/i);
 });
