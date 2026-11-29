@@ -17,7 +17,7 @@ import { validateGlobalStockAdjustmentAction } from "../../_shared/assistant-glo
 import { validateGoodsReceiptAction } from "../../_shared/assistant-goods-receipt-validation.mjs";
 import { validatePurchaseOrderAction } from "../../_shared/assistant-purchase-order-validation.mjs";
 import { validateWarehouseAction } from "../../_shared/assistant-warehouse-validation.mjs";
-import { isGlobalOnlyAssistantAction } from "../../_shared/assistant-workspace-action-guard.mjs";
+import { isGlobalOnlyAssistantAction, isMainWorkspaceAssistantAction } from "../../_shared/assistant-workspace-action-guard.mjs";
 import { validateLeadFollowUpAction } from "../../_shared/assistant-lead-follow-up-validation.mjs";
 import { validateStaffInviteAction } from "../../_shared/assistant-staff-invite-validation.mjs";
 import { validateSupplierInviteAction } from "../../_shared/assistant-supplier-invite-validation.mjs";
@@ -184,7 +184,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     const rawActions = Array.isArray(body?.actions) ? body.actions : [body?.action];
     if (!rawActions.length || rawActions.length > 10) return json({ error: "Please confirm between 1 and 10 valid actions." }, 400, origin);
-    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "create_global_invoice", "update_global_client", "update_global_product", "record_global_invoice_payment", "transfer_global_stock", "adjust_global_stock"].includes(String(action?.type || "")))) {
+    if (isGlobalWorkspace && rawActions.some((action: any) => !isMainWorkspaceAssistantAction(action?.type))) {
       return json({ error: "This Main Workspace action is not connected yet. No legacy India-table write was attempted." }, 403, origin);
     }
     if (!isGlobalWorkspace && rawActions.some((action: any) => isGlobalOnlyAssistantAction(action?.type))) {
