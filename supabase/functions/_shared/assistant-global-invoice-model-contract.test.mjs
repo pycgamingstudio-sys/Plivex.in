@@ -14,7 +14,8 @@ test("Nova exposes Global invoice draft as an explicit Main Workspace write acti
   assert.match(chat, /unit_price:\{type:"NUMBER"\}/);
   assert.doesNotMatch(chat, /tax_context:\s*\{\s*type:\s*"OBJECT"/);
   assert.match(registry, /create_global_invoice:\s*\{ module: "invoices", approval: "user_confirmation"/);
-  assert.match(confirm, /"create_global_invoice", "record_global_invoice_payment"/);
+  assert.match(confirm, /"create_global_invoice"/);
+  assert.match(confirm, /"record_global_invoice_payment"/);
 });
 
 test("confirmation routes only to the idempotent draft endpoint and verifies the saved invoice", () => {

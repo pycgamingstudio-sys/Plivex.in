@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateInvoiceAction } from "../_shared/assistant-invoice-validation.mjs";
 import { validateGlobalInvoiceDraftAction } from "../_shared/assistant-global-invoice-validation.mjs";
+import { validateGlobalRecordUpdateAction } from "../_shared/assistant-global-record-update-validation.mjs";
 import { validateGlobalInvoicePaymentAction, majorToMinorUnits } from "../_shared/assistant-global-payment-validation.mjs";
 import { validateGlobalClientAction } from "../_shared/assistant-global-client-validation.mjs";
 import { validateGlobalSupplierAction } from "../_shared/assistant-global-supplier-validation.mjs";
@@ -56,6 +57,7 @@ function validateAction(action: unknown) {
   const candidate = action as Record<string, unknown>;
   const type = text(candidate.type, 40);
   const raw = candidate.payload && typeof candidate.payload === "object" ? candidate.payload as Record<string, unknown> : {};
+  if (type === "update_global_client" || type === "update_global_product") return validateGlobalRecordUpdateAction(action);
   if (type === "create_global_invoice") return validateGlobalInvoiceDraftAction(action);
   if (type === "adjust_global_stock") {
     const validated = validateGlobalStockAdjustmentAction(action);
@@ -180,7 +182,7 @@ Deno.serve(async (req: Request) => {
     const body = await req.json().catch(() => null);
     const rawActions = Array.isArray(body?.actions) ? body.actions : [body?.action];
     if (!rawActions.length || rawActions.length > 10) return json({ error: "Please confirm between 1 and 10 valid actions." }, 400, origin);
-    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "create_global_invoice", "record_global_invoice_payment", "transfer_global_stock", "adjust_global_stock"].includes(String(action?.type || "")))) {
+    if (isGlobalWorkspace && rawActions.some((action: any) => !["create_global_branch", "create_global_client", "create_global_supplier", "set_global_member_permission", "request_global_approval", "decide_global_approval", "create_global_expense", "create_global_product", "create_global_invoice", "update_global_client", "update_global_product", "record_global_invoice_payment", "transfer_global_stock", "adjust_global_stock"].includes(String(action?.type || "")))) {
       return json({ error: "This Main Workspace action is not connected yet. No legacy India-table write was attempted." }, 403, origin);
     }
     if (!isGlobalWorkspace && rawActions.some((action: any) => isGlobalOnlyAssistantAction(action?.type))) {
@@ -190,6 +192,62 @@ Deno.serve(async (req: Request) => {
     if (actions.some((action: unknown) => !action)) return json({ error: "Some action details are missing or invalid. Nothing was saved." }, 400, origin);
     const idempotencyKey = text(body?.idempotencyKey,160);
     if (idempotencyKey.length < 16) return json({ error: "Confirmation key is missing. Please refresh the pending action and try again." }, 400, origin);
+    if (actions.some((action: any) => action.type === "update_global_client" || action.type === "update_global_product")) {
+      if (actions.length !== 1) return json({ error: "A Main Workspace client or product update must be confirmed separately." }, 400, origin);
+      const action = actions[0];
+      const isClient = action.type === "update_global_client";
+      const payload = action.payload;
+      const table = isClient ? "clients" : "products";
+      const recordId = isClient ? payload.client_id : payload.product_id;
+      const values: Record<string, unknown> = { ...payload.values };
+      if (!isClient) {
+        const currency = String(values.currency_code || globalUser?.currency_code || "").toUpperCase();
+        if ((Object.prototype.hasOwnProperty.call(values, "sale_price") || Object.prototype.hasOwnProperty.call(values, "purchase_cost")) && !currency) {
+          return json({ error: "The saved Main Workspace currency could not be verified. No product price was changed." }, 409, origin);
+        }
+        if (Object.prototype.hasOwnProperty.call(values, "sale_price")) {
+          const minor = values.sale_price === 0 ? 0 : majorToMinorUnits(values.sale_price, currency);
+          if (minor === null) return json({ error: "Sale price has more decimal places than the workspace currency supports." }, 422, origin);
+          values.sale_price_minor = minor;
+          delete values.sale_price;
+        }
+        if (Object.prototype.hasOwnProperty.call(values, "purchase_cost")) {
+          const minor = values.purchase_cost === 0 ? 0 : majorToMinorUnits(values.purchase_cost, currency);
+          if (minor === null) return json({ error: "Purchase cost has more decimal places than the workspace currency supports." }, 422, origin);
+          values.purchase_cost_minor = minor;
+          delete values.purchase_cost;
+        }
+        if (Object.keys(values).some((key) => ["sale_price_minor","purchase_cost_minor"].includes(key)) && !values.currency_code) {
+          values.currency_code = currency;
+        }
+      }
+      const { data: updated, error: updateError } = await supabase.functions.invoke("global-business-records", {
+        body: { action: "update", table, workspace_id: workspaceId, id: recordId, values },
+      });
+      if (updateError || !updated?.ok) {
+        const reason = String(updated?.reason || "");
+        const message = reason === "forbidden" ? "Your Main Workspace role cannot update this record."
+          : reason === "not_found" ? "The selected Main Workspace record was not found."
+          : reason === "invalid_currency" ? "Product currency must match the saved Main Workspace currency."
+          : "The Main Workspace record could not be updated. No change was confirmed.";
+        return json({ error: message }, reason === "forbidden" ? 403 : reason === "not_found" ? 404 : 400, origin);
+      }
+      const record = updated?.record && updated.record.id === recordId ? updated.record : null;
+      const verified = Boolean(record && Object.entries(values).every(([key,value]) => {
+        if (key === "sale_price_minor" || key === "purchase_cost_minor") return Number(record[key]) === Number(value);
+        if (value && typeof value === "object") return JSON.stringify(record[key] || {}) === JSON.stringify(value);
+        return record[key] === value;
+      }));
+      return json({
+        ok: true, verified,
+        reply: verified
+          ? "Main Workspace " + (isClient ? "client" : "product") + " update saved and verified."
+          : "The update service accepted the request, but Plivex could not verify the saved record. Check the Main Workspace record before retrying.",
+        created: [{ type: action.type, id: recordId }],
+        verification: [{ type: action.type, id: recordId, verified }],
+        record: verified ? record : null,
+      }, 200, origin);
+    }
     if (actions.some((action: any) => action.type === "create_global_invoice")) {
       if (actions.length !== 1) return json({ error: "A Main Workspace invoice draft must be confirmed separately." }, 400, origin);
       if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {

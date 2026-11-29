@@ -19,6 +19,8 @@ test("classifies every Global-only write as Global-only", () => {
     "schedule_lead_follow_up",
     "set_global_member_permission",
     "transfer_global_stock",
+    "update_global_client",
+    "update_global_product",
   ]);
   for (const type of GLOBAL_ONLY_ASSISTANT_ACTIONS) {
     assert.equal(isGlobalOnlyAssistantAction(type), true, type);
