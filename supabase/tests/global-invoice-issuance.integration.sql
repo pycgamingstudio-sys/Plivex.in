@@ -102,6 +102,14 @@ BEGIN
       AND valuation_status='valued' AND currency_code='GBP'
   ) THEN RAISE EXCEPTION 'Invoice stock allocation did not preserve the consumed batch valuation'; END IF;
 
+  -- A repeated deferred evaluation with the same allocation fingerprint must not duplicate COGS.
+  UPDATE global.invoice_stock_allocations SET unit_cost_minor=unit_cost_minor
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' AND invoice_id=v_invoice_id;
+  SELECT count(*) INTO v_cogs_count FROM global.journal_entries
+  WHERE workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc'
+    AND source_type='inventory_cogs' AND source_id=v_invoice_id;
+  IF v_cogs_count<>1 THEN RAISE EXCEPTION 'COGS journal idempotency failed after repeated allocation evaluation'; END IF;
+
   v_retry := public.global_issue_invoice(
     '66666666-6666-4666-8666-666666666666',
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc',
