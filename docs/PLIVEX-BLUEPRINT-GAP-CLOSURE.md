@@ -22,7 +22,7 @@
 | E-invoice / e-way bill | Internal preparation records, payload validation, idempotency and provider-secret references | Authorized IRP/GSTN adapter, sandbox verification, IRN/acknowledgement lifecycle, cancellation and e-way lifecycle; no government submission is enabled |
 | TDS | Workspace-scoped TDS records, validations and audit | Verified section/rate/threshold registry, threshold alerts, challan/26AS reconciliation and filing adapter |
 | Accounting | Double-entry journal foundation, chart of accounts, trial balance, general ledger, P&L/balance sheet, period close, cash-flow reporting | Verify all source events post exactly once; close adjustments, vendor statement reconciliation and complete receivable/payable ageing |
-| Banking / FX | CSV statement import, review-first matching, reconciliation, manual dated FX rates and currency-scoped reports | Direct bank/Open Banking feeds, provider consent lifecycle, vendor statement matching and realized/unrealized FX close controls |
+| Banking / FX | CSV statement import with idempotent retries and review-first matching, partial/split customer and supplier payment allocations, reconciliation, manual dated FX rates, currency-scoped reports, and AR/AP ageing with due-date buckets, issued credit/debit notes, refunds, supplier credits and payment-ledger difference checks | Direct bank/Open Banking feeds, provider consent lifecycle, vendor statement import/matching and realized/unrealized FX close controls |
 | CRM | Customer/lead records, configurable pipelines, ownership, activity/audit, follow-up reminders and conversion | Website lead-capture forms, customer communication history and tested external lead-source adapters |
 | Inventory / procurement | Stock movements, warehouses, serial/batch traceability, transfers, purchase orders, GRN/receipts, returns, supplier onboarding, batch cost layers, invoice-level immutable stock-cost snapshots and deferred idempotent COGS journals; disposable PostgreSQL invoice-issue coverage verifies exact batch valuation, balanced journal posting and no duplicate journal on an idempotent retry | COGS reconciliation/retry operations and reversal lifecycle, demand-based replenishment, stock forecasting and supplier self-service order/document lifecycle |
 | Team / governance | Role checks, branch scoping, sequential approvals, permission delegation, audit events and controlled exports; active-branch status is checked before owner/admin branch bypass, the trigger uses the signed JWT role claim, and the legacy quotation RPC is restricted to the service role behind the authenticated Edge Function boundary | Table-by-table RLS and SECURITY DEFINER review; expiry/revocation edge cases and branch-level report regression |
@@ -109,6 +109,12 @@ A workstream is not complete until its database and server-side behavior, Main W
 - Untracked allocations remain visible in `global.invoice_stock_valuation` and deliberately prevent partial/understated COGS posting. If allocation valuation is later corrected, the deferred update trigger can retry the posting.
 - Added source-contract and disposable PostgreSQL integration coverage for the batch-cost snapshot, balanced COGS journal, and idempotent invoice retry. Migration replay and CI passed on the tested code commit noted above; no production migration or deployment was performed.
 
+
+## Banking and party ageing follow-up — 29 November 2026
+
+- Added a Main Workspace AR/AP ageing RPC with current, 1–30, 31–60, 61–90, 91+ and undated buckets, grouped by party and currency.
+- Receivables account for issued credit/debit notes and refunds; payables show supplier credits separately and net payable after credits. Both sides expose cached-versus-ledger payment differences; receivables also expose refund-ledger differences.
+- Added responsive receivables/payables ageing tables to the banking/accounting screen and disposable PostgreSQL integration coverage for bucket reconciliation and cross-workspace denial.
 
 ## Public API follow-up — 29 November 2026
 
