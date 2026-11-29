@@ -15,3 +15,9 @@ export function normalizeAssistantSpeechText(value, maxLength = 4000) {
   const limit = Number.isFinite(maxLength) ? Math.max(0, Math.min(12000, Math.floor(maxLength))) : 4000;
   return String(value ?? "").replaceAll(String.fromCharCode(0), "").trim().slice(0, limit);
 }
+
+export function mergeAssistantVoiceTranscript(baseDraft, results) {
+  const base = String(baseDraft ?? "").trimEnd();
+  const transcript = Array.from(results || [], (result) => String(result?.[0]?.transcript ?? "").trim()).filter(Boolean).join(" ");
+  return [base, transcript].filter(Boolean).join(" ");
+}

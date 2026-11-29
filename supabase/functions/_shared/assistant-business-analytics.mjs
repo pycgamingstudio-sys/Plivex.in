@@ -8,7 +8,14 @@ const finite = (value, fallback = 0) => {
   return Number.isFinite(number) ? number : fallback;
 };
 
+function isValidCalendarDate(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
 function daysBetween(later, earlier) {
+  if (!isValidCalendarDate(later) || !isValidCalendarDate(earlier)) return null;
   const a = Date.parse(later + "T00:00:00Z");
   const b = Date.parse(earlier + "T00:00:00Z");
   if (!Number.isFinite(a) || !Number.isFinite(b)) return null;
@@ -44,8 +51,7 @@ function monthlyCurrencyTrend(items, { dateField, valueField, currencyField, inc
   for (const item of Array.isArray(items) ? items : []) {
     if (include && !include(item)) continue;
     const date = String(item?.[dateField] || "");
-    const parsedDate = new Date(date + "T00:00:00Z");
-    if (date.length !== 10 || date[4] !== "-" || date[7] !== "-" || !Number.isFinite(parsedDate.getTime()) || parsedDate.toISOString().slice(0, 10) !== date) continue;
+    if (!isValidCalendarDate(date)) continue;
     const month = date.slice(0, 7);
     const currency = String(item?.[currencyField] || "UNKNOWN").trim().toUpperCase() || "UNKNOWN";
     const amount = finite(item?.[valueField], NaN);
@@ -72,7 +78,7 @@ function monthlyCurrencyTrend(items, { dateField, valueField, currencyField, inc
  */
 export function buildAssistantBusinessAnalytics(input = {}) {
   const { invoices = [], expenses = [], stock = [], stockMovements = [], purchaseOrders = [], inventoryBatches = [], asOfDate } = input;
-  const validDate = /^\d{4}-\d{2}-\d{2}$/.test(String(asOfDate || ""));
+  const validDate = isValidCalendarDate(asOfDate);
   const openInvoices = invoices.filter((item) => {
     const status = String(item?.status || "").toLowerCase();
     return !item?.is_draft && !["paid", "cancelled", "void", "written_off"].includes(status);
@@ -103,11 +109,11 @@ export function buildAssistantBusinessAnalytics(input = {}) {
   const positiveBatches = inventoryBatches.filter((batch) => finite(batch?.quantity, 0) > 0);
   const expiredBatches = validDate ? positiveBatches.filter((batch) => {
     const expiry = String(batch?.expires_on || "");
-    return /^\d{4}-\d{2}-\d{2}$/.test(expiry) && daysBetween(asOfDate, expiry) > 0;
+    return isValidCalendarDate(expiry) && daysBetween(asOfDate, expiry) > 0;
   }) : [];
   const expiringBatches = validDate ? positiveBatches.filter((batch) => {
     const expiry = String(batch?.expires_on || "");
-    if (!/^\d{4}-\d{2}-\d{2}$/.test(expiry)) return false;
+    if (!isValidCalendarDate(expiry)) return false;
     const daysUntilExpiry = daysBetween(expiry, asOfDate);
     return daysUntilExpiry !== null && daysUntilExpiry >= 0 && daysUntilExpiry <= 30;
   }) : [];

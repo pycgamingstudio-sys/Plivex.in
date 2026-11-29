@@ -4,20 +4,20 @@
 
 ## Fields
 - `duration_ms`: end-to-end Edge Function time, including context reads and model response.
-- `ttft_ms`: time to the first upstream model chunk for eligible streamed simple-chat turns; `null` for non-streamed requests.
-- `request_class`: `simple` or `business`, derived from the existing request policy.
+- `ttft_ms`: time from request start to the first upstream model text chunk for streamed requests; `null` when no chunk is emitted.
+- `request_class`: `simple`, `business` or `multi_step`, derived from the request policy.
 - `provider` / `model`: selected model route when generation succeeds.
 - `status`: final HTTP status.
 
 ## Reporting
-Filter Supabase Edge Function logs for `event = nova_request_metric`, then calculate p50/p95 over `duration_ms` separately for `request_class` and by time window. Do not claim a target is met until enough production samples exist and the measurement window is stated.
+Filter Supabase Edge Function logs for `event = nova_request_metric`, export the JSON log records, then run `node scripts/report-nova-metrics.mjs exported-edge-logs.jsonl` (or pipe JSONL to stdin). The report calculates p50/p95 for `duration_ms` and `ttft_ms` separately by request class, with sample counts, time window and provider/model/status distributions. Do not claim a target is met until enough production samples exist and the measurement window is stated. The utility reports exported samples; it does not publish a durable p50/p95 dashboard or SLO alert.
 
-## Current streaming scope
+## Streaming contract
 - The client requests SSE only when the streaming UI is active.
-- The Edge Function emits upstream Gemini text deltas only for simple conversational turns.
-- Business/action/image requests keep the structured, validated final-response path; they do not expose speculative tool actions.
-- A provider failure before the first emitted token can use the configured fallback. Once visible output has started, the request stops on interruption rather than switching providers and duplicating text.
-- The final `complete` event carries the validated reply and pending-action/idempotency metadata. A streamed partial reply is never an authorization to write business data.
+- The Edge Function emits upstream text deltas for streamed conversational and business requests; the final structured response is still produced by the validated request pipeline.
+- Provider fallback is permitted before the first visible token. Once visible output has started, an interruption stops the request rather than switching providers and duplicating text.
+- The final `complete` event carries the validated reply and pending-action/idempotency metadata. A streamed partial reply is never authorization to write business data.
+- Non-streamed requests retain the JSON response contract.
 
 ## Release acceptance gates
 1. Deploy the matching `assistant-chat` Edge Function and frontend build as one coordinated release.
@@ -27,5 +27,35 @@ Filter Supabase Edge Function logs for `event = nova_request_metric`, then calcu
 5. Verify a stream interruption after visible output does not trigger a second provider or duplicate visible text.
 6. Collect a documented production sample window before evaluating p50/p95 or quality targets.
 
-## Limitation
-The code and CI tests cover the streaming path, but the live deployed Edge Function is still version 84 and does not yet expose this SSE contract. TTFT/p50/p95 production targets are therefore not yet demonstrated. A successful CI run is not a substitute for authenticated production acceptance.
+## Deployment status and limitation
+The connected Supabase project reported deployed function metadata for `assistant-chat` version 96 and `assistant-confirm` version 30 on 29 November 2026. Version metadata alone does not prove that the live function contains the current repository code or that authenticated SSE acceptance passed. Production content verification and a measured p50/p95 sample window remain open. A successful CI run is not a substitute for authenticated production acceptance.
+
+## Durable metric samples
+
+New requests are also written to `public.nova_request_metrics` by the Edge Function using its server-only service-role key and a background task. The table stores only request ID, request class, provider/model labels, HTTP status, duration, TTFT and timestamp. RLS is enabled and all access is revoked from `anon` and `authenticated`; only `service_role` can write/read it. It intentionally has no workspace ID, customer identity, prompt or response columns.
+
+A simple seven-day sample query for the Supabase SQL editor:
+
+```sql
+select
+  request_class,
+  count(*) as sample_count,
+  percentile_cont(0.50) within group (order by duration_ms) as p50_duration_ms,
+  percentile_cont(0.95) within group (order by duration_ms) as p95_duration_ms,
+  percentile_cont(0.50) within group (order by ttft_ms) filter (where ttft_ms is not null) as p50_ttft_ms,
+  percentile_cont(0.95) within group (order by ttft_ms) filter (where ttft_ms is not null) as p95_ttft_ms,
+  count(*) filter (where status >= 500) as http_5xx_count
+from public.nova_request_metrics
+where created_at >= now() - interval '7 days'
+group by request_class
+order by request_class;
+```
+
+This provides durable samples for measured latency reporting after the migration and matching Edge Function code are deployed. It does not itself create a dashboard, scheduled alert delivery or retention policy; those remain separate operational work.
+
+
+## Structured SLO breach events
+
+The assistant-chat Edge Function emits a separate `nova_slo_breach` JSON log record when a request exceeds the current per-request thresholds (15 seconds total duration or 5 seconds time-to-first-token), or returns a server error (HTTP 5xx). The record contains only request ID, request class, provider/model labels, status, timings, thresholds and breach labels. It excludes prompts, response text, workspace IDs, customer data and credentials.
+
+These are searchable operational log events, not an external notification channel. Pager/email/Slack delivery and a durable SLO dashboard remain separate operational work. Rate-limited HTTP 429 responses are not classified as server errors.

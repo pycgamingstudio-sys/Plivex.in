@@ -7,6 +7,7 @@
  *  needsGlobalClientContext?: boolean,
  *  needsGlobalExpenseContext?: boolean,
  *  needsGlobalProductContext?: boolean,
+ *  needsGlobalProcurementContext?: boolean,
  *  needsGlobalSupplierContext?: boolean,
  *  needsGlobalTransferContext?: boolean,
  *  needsGlobalBranchContext?: boolean,
@@ -27,6 +28,7 @@ export function getAssistantRequestPolicy({
   needsGlobalClientContext = false,
   needsGlobalExpenseContext = false,
   needsGlobalProductContext = false,
+  needsGlobalProcurementContext = false,
   needsGlobalSupplierContext = false,
   needsGlobalTransferContext = false,
   needsGlobalBranchContext = false,
@@ -43,6 +45,7 @@ export function getAssistantRequestPolicy({
     needsGlobalClientContext ||
     needsGlobalExpenseContext ||
     needsGlobalProductContext ||
+    needsGlobalProcurementContext ||
     needsGlobalSupplierContext ||
     needsGlobalTransferContext ||
     needsGlobalBranchContext ||

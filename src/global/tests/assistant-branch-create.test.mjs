@@ -1,38 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { validateCreateBranchAction as validateChatBranch } from "../../../supabase/functions/assistant-chat/_shared/assistant-branch-validation.mjs";
-import { validateCreateBranchAction as validateConfirmBranch } from "../../../supabase/functions/assistant-confirm/_shared/assistant-branch-validation.mjs";
+import { validateGlobalBranchAction, validateGlobalBranchAgainstContext } from "../../../supabase/functions/_shared/assistant-global-branch-validation.mjs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
-const registry = read("../../../supabase/functions/assistant-chat/_shared/assistant-tool-registry.mjs");
-const planner = read("../../../supabase/functions/assistant-chat/_shared/assistant-intent-planner.mjs");
-const chat = read("../../../supabase/functions/assistant-chat/source/index.ts");
-const confirm = read("../../../supabase/functions/assistant-confirm/source/index.ts");
+const registry = read("../../../supabase/functions/_shared/assistant-tool-registry.mjs");
+const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
-const validAction = { type: "create_branch", payload: { name: "Delhi North", branch_code: "DEL-N", address: { city: "Delhi", country_code: "IN" } } };
+const validAction = { type: "create_global_branch", payload: { name: "Delhi North", branch_code: "DEL-N", address: { city: "Delhi", country_code: "IN" } } };
 
-test("Nova validates branch names, unique-format codes and safe address fields", () => {
-  const expected = { type: "create_branch", payload: { name: "Delhi North", branch_code: "DEL-N", address: { city: "Delhi", country_code: "IN" } } };
-  assert.deepEqual(validateChatBranch(validAction), expected);
-  assert.deepEqual(validateConfirmBranch(validAction), expected);
-  assert.equal(validateChatBranch({ ...validAction, payload: { ...validAction.payload, branch_code: "bad code" } }), null);
-  assert.equal(validateChatBranch({ ...validAction, payload: { ...validAction.payload, address: { city: 3 } } }), null);
+test("Nova validates and normalizes Main Workspace branch details", () => {
+  const result = validateGlobalBranchAction(validAction);
+  assert.equal(result.payload.name, "Delhi North");
+  assert.equal(result.payload.branch_code, "DEL-N");
+  assert.equal(validateGlobalBranchAction({ ...validAction, payload: { ...validAction.payload, branch_code: "bad code" } }), null);
 });
 
-test("branch creation is an allow-listed, user-confirmed Nova action with workspace branch context", () => {
-  assert.match(registry, /create_branch: \{ module: "branches", approval: "user_confirmation"/);
-  assert.match(registry, /branches: \{ readContext: true, writeTools: \["create_branch"\], planned: false \}/);
-  assert.match(planner, /type: "create_branch"/);
-  assert.match(chat, /validateCreateBranchAction/);
-  assert.match(chat, /type === "create_branch"/);
-  assert.doesNotMatch(chat, /workspace_branches/); // Chat only validates/plans; the confirmation endpoint performs the database write.
+test("branch creation is allow-listed and checked against live workspace context", () => {
+  const result = validateGlobalBranchAction(validAction);
+  assert.equal(validateGlobalBranchAgainstContext(result, { branches: [] }).ok, true);
+  assert.equal(validateGlobalBranchAgainstContext(result, { branches: [{ name: "Other", branch_code: "DEL-N" }] }).reason, "duplicate_code");
+  assert.ok(registry.includes('create_global_branch: { module: "branches", approval: "user_confirmation"'));
+  assert.match(chat, /validateGlobalBranchAction/);
+  assert.match(chat, /type === "create_global_branch"/);
 });
 
-test("branch creation uses the active workspace, current user and RLS-backed global schema", () => {
-  assert.match(confirm, /supabase\.schema\("global"\)/);
-  assert.match(confirm, /workspace_id: profile\.workspace_id/);
-  assert.match(confirm, /created_by: user\.id/);
-  assert.match(confirm, /workspace_branches/);
-  assert.match(confirm, /verifiedBranch\?\.status === "active"/);
+test("branch confirmation is idempotent, Main Workspace scoped and post-verified", () => {
+  assert.match(confirm, /assistant_create_global_branch_idempotent/);
+  assert.match(confirm, /p_workspace_id: workspaceId/);
+  assert.ok(confirm.includes("branch.branchId"));
+  assert.match(confirm, /verified/);
 });

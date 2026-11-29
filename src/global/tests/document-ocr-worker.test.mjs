@@ -50,18 +50,44 @@ test("OCR provider attempts are bounded, timed out, and failures update the job 
   assert.match(ocr, /OCR_RETRY_CLAIM_FAILED/);
 });
 
-test("Main Workspace MCP read tools enforce scopes, workspace isolation and bounded cursor pagination", () => {
+test("Main Workspace MCP read tools enforce scopes, workspace isolation and bounded limits", () => {
   const start = endpoint.indexOf("const mcpLists");
   const end = endpoint.indexOf('if (name === "business_insights")', start);
   const mcp = endpoint.slice(start, end);
-  const pageStart = endpoint.indexOf("async function readPublicApiPage");
-  const pageEnd = endpoint.indexOf("async function publicApi", pageStart);
-  const page = endpoint.slice(pageStart, pageEnd);
   for (const tool of ["list_expenses", "list_leads", "list_low_stock"]) assert.ok(mcp.includes(tool));
   assert.match(mcp, /key\.scopes\.includes\(listTool\.scope\)/);
-  assert.match(page, /\.eq\("workspace_id", key\.workspace_id\)/);
-  assert.match(page, /parsePublicApiLimit\(body\.limit\)/);
-  assert.match(page, /limit \+ 1/);
-  assert.match(page, /decodePublicApiCursor\(body\.cursor\)/);
-  assert.match(page, /Number\(item\.quantity\) <= Number\(item\.low_stock\)/);
+  assert.match(mcp, /\.eq\("workspace_id",key\.workspace_id\)/);
+  assert.match(mcp, /Math\.min\(100, Math\.max\(1, Number\(args\.limit\) \|\| 50\)\)/);
+  assert.match(mcp, /Number\(x\.quantity\)<=Number\(x\.low_stock\)/);
+});
+
+test("OCR extraction validates untrusted fields and flags inconsistent totals for human review", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  const result = validateOcrExtraction({
+    document_type: "invoice", supplier_name: "Supplier", document_date: "2026-02-30",
+    due_date: "2026-03-15", currency: "inr", subtotal: "100", tax_total: 18, total: 125,
+    line_items: [{ description: "Item", quantity: "2", unit_price: "50", tax_rate: 18, line_total: 100 }],
+    confidence: 1.4,
+  });
+  assert.equal(result.document_date, null);
+  assert.equal(result.currency, "INR");
+  assert.equal(result.subtotal, 100);
+  assert.equal(result.confidence, null);
+  assert.ok(result.review_notes.some((note) => note.includes("invalid")));
+  assert.ok(result.review_notes.some((note) => note.includes("does not match")));
+});
+
+test("OCR extraction rejects non-object payloads and bounds oversized line-item arrays", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  assert.throws(() => validateOcrExtraction([]), /OCR_INVALID_RESPONSE/);
+  assert.throws(() => validateOcrExtraction({ line_items: Array(201).fill({}) }), /OCR_INVALID_RESPONSE/);
+});
+
+test("OCR extraction preserves missing values as null and marks unsupported document types", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  const result = validateOcrExtraction({ document_type: "bank_statement", total: "NaN", currency: "US" });
+  assert.equal(result.document_type, "other");
+  assert.equal(result.total, null);
+  assert.equal(result.supplier_name, null);
+  assert.ok(result.review_notes.length >= 3);
 });

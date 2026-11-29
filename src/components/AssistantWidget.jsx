@@ -3,9 +3,10 @@ import { Send, X, Sparkles, CheckCircle2, Loader2, PlusCircle, ImagePlus, Mic, M
 import { assistantEnabled, supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { refreshWorkspaceKey } from "@/lib/stores";
+import { getAffectedWorkspaceKeys } from "@/lib/assistant-affected-workspace-keys.mjs";
 import { isAffirmativeConfirmation } from "@/lib/assistant-confirmation-intent";
 import { streamAssistantChat } from "@/lib/assistant-streaming.mjs";
-import { getAssistantSpeechLanguage, normalizeAssistantSpeechText } from "@/lib/assistant-speech.mjs";
+import { getAssistantSpeechLanguage, mergeAssistantVoiceTranscript, normalizeAssistantSpeechText } from "@/lib/assistant-speech.mjs";
 
 const STARTERS = [
   "Mere business ki performance review karo",
@@ -24,10 +25,9 @@ async function readableError(error) {
   return error?.message || "Could not connect to the assistant. Please try again.";
 }
 
-export default function AssistantWidget({ openOnMount = false }) {
+export default function AssistantWidget() {
   const { isAuthenticated, isLoadingAuth } = useAuth();
-  const [open, setOpen] = useState(openOnMount);
-  useEffect(() => { if (openOnMount) setOpen(true); }, [openOnMount]);
+  const [open, setOpen] = useState(false);
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState("");
   const [attachment, setAttachment] = useState(null);
@@ -213,23 +213,21 @@ export default function AssistantWidget({ openOnMount = false }) {
       if (invokeError) throw invokeError;
       if (!data?.ok) throw new Error(data?.error || data?.reply || "Plivex did not confirm that these records were saved. Check the module before retrying.");
       setRetryAction(null);
-      const affectedKeys = [...new Set(actions.map((action) => ({
-        create_invoice: "history", create_expense: "expenses", create_global_expense: "expenses", create_stock: "stock",
-        create_global_product: "stock", create_client: "clients", create_global_client: "clients", create_global_supplier: "suppliers", transfer_global_stock: "stock",
-        record_global_invoice_payment: "history", create_lead: "leads", create_quotation: "quotations",
-        create_purchase_order: "stock",
-        create_warehouse: "stock",
-        receive_purchase_order: "stock",
-      }[action?.type])).filter(Boolean))];
+      const affectedKeys = getAffectedWorkspaceKeys(actions);
       await Promise.all(affectedKeys.map((key) => refreshWorkspaceKey(key)));
       window.dispatchEvent(new CustomEvent("plivex-workspace-data-updated", { detail: { keys: affectedKeys } }));
       setMessages((current) => {
         const updated = current.map((message, index) => index === messageIndex
           ? { ...message, pendingAction: null, pendingActions: null, actionStatus: data?.verified ? "done" : "unverified" }
           : message);
+        const invitationDetails = data?.staff_invitation?.invite_url
+          ? "\nStaff invite link: " + data.staff_invitation.invite_url
+          : data?.invitation?.url
+            ? "\nSupplier onboarding link: " + data.invitation.url
+            : "";
         const successMessage = data?.verified && actions.some((action) => action?.type === "create_invoice")
           ? "Invoice draft saved and verified. Open Invoice History → Drafts to find and download it."
-          : (data?.reply || "The save operation status is unclear. Check the relevant module before retrying.");
+          : (data?.reply || "The save operation status is unclear. Check the relevant module before retrying.") + invitationDetails;
         return [...updated, { role: "assistant", content: successMessage }];
       });
     } catch (err) {
@@ -349,9 +347,9 @@ export default function AssistantWidget({ openOnMount = false }) {
     recognition.lang = scriptHint ? "hi-IN" : (browserLanguage.startsWith("hi") ? "hi-IN" : browserLanguage.startsWith("en") ? "en-IN" : browserLanguage);
     recognition.interimResults = true;
     recognition.continuous = false;
+    const baseDraft = draft.trimEnd();
     recognition.onresult = (event) => {
-      const transcript = Array.from(event.results).map((result) => result[0]?.transcript || "").join(" ");
-      setDraft((current) => (current ? current + " " : "") + transcript);
+      setDraft(mergeAssistantVoiceTranscript(baseDraft, event.results));
     };
     recognition.onerror = () => {
       setListening(false);
