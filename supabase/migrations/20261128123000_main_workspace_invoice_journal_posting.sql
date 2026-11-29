@@ -99,8 +99,8 @@ begin
   ) values (
     new.workspace_id,v_entry_number,new.issue_date,
     left('Invoice issued '||coalesce(new.number,new.id::text),300),
-    upper(new.currency),'invoice_issued',new.id::text,'posted',
-    v_idempotency_key,v_fingerprint,v_actor,v_actor,now()
+    upper(new.currency),'invoice_issued',new.id::text,'draft',
+    v_idempotency_key,v_fingerprint,v_actor,null,null
   )
   on conflict (workspace_id,source_type,source_id)
     where source_type='invoice_issued' and source_id is not null
@@ -143,6 +143,16 @@ begin
       new.workspace_id,v_entry_id,v_tax_account,0,v_tax,
       left('Tax payable for invoice '||coalesce(new.number,new.id::text),300)
     );
+  end if;
+
+  -- Build all lines while the journal is still draft. The posted-line
+  -- immutability guard intentionally rejects inserts into an already-posted
+  -- journal; transition to posted only after the balanced lines exist.
+  update public.journal_entries
+  set status='posted',posted_by=v_actor,posted_at=now()
+  where workspace_id=new.workspace_id and id=v_entry_id and status='draft';
+  if not found then
+    raise exception using errcode='55000',message='invoice_journal_post_transition_failed';
   end if;
 
   insert into public.workspace_audit_events(
