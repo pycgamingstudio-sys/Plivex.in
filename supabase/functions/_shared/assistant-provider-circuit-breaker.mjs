@@ -10,12 +10,14 @@ function getCircuitKey(provider, model = null) {
   return model ? `${String(provider)}:${String(model)}` : String(provider);
 }
 
+function canAcquireKey(key, now) {
+  const state = circuits.get(key);
+  return !state?.openUntil || (now >= state.openUntil && !state.probeInFlight);
+}
+
 function acquireKey(key, now) {
   const state = circuits.get(key);
-  if (!state?.openUntil) return true;
-  if (now < state.openUntil || state.probeInFlight) return false;
-  state.probeInFlight = true;
-  return true;
+  if (state?.openUntil && now >= state.openUntil) state.probeInFlight = true;
 }
 
 function recordFailureForKey(key, status, now, retryAfterSeconds) {
@@ -49,8 +51,12 @@ function recordFailureForKey(key, status, now, retryAfterSeconds) {
 export function acquireProviderPermit(provider, modelOrNow = null, maybeNow = Date.now()) {
   const model = typeof modelOrNow === "string" ? modelOrNow : null;
   const now = typeof modelOrNow === "number" ? modelOrNow : maybeNow;
-  if (!acquireKey(getCircuitKey(provider), now)) return false;
-  return model ? acquireKey(getCircuitKey(provider, model), now) : true;
+  const keys = [getCircuitKey(provider), ...(model ? [getCircuitKey(provider, model)] : [])];
+  // Check every scope before reserving any half-open probe. A model-level
+  // cooldown must not strand the provider-wide probe reservation.
+  if (keys.some((key) => !canAcquireKey(key, now))) return false;
+  for (const key of keys) acquireKey(key, now);
+  return true;
 }
 
 export function recordProviderFailure(provider, status, now = Date.now(), retryAfterSeconds = null, model = null) {
