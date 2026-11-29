@@ -334,3 +334,33 @@ test("provider circuit breaker respects Retry-After and backs off quota failures
   assert.equal(acquireProviderPermit("groq", 3_000_000), false);
   assert.equal(acquireProviderPermit("groq", 3_601_002), true);
 });
+
+
+test("simple conversational requests prefer Flash Lite and remove the complex action schema", async () => {
+  const bodyWithSchema = {
+    ...geminiBody,
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: { type: "OBJECT", properties: { reply: { type: "STRING" }, actions: { type: "ARRAY" } } },
+    },
+  };
+  const requestWithSchema = { ...requestOptions, body: JSON.stringify(bodyWithSchema) };
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Hello", actions: [] }) }] } }] });
+  };
+  const result = await generateWithFallback({
+    requestOptions: requestWithSchema,
+    geminiKey: "test",
+    preferredGeminiModel: DEFAULT_GEMINI_MODELS[1],
+    simplifySchema: true,
+    fetchImpl,
+    totalTimeoutMs: 8000,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.match(calls[0].url, /gemini-3\.5-flash-lite/);
+  assert.equal(calls[0].body.generationConfig.responseSchema, undefined);
+  assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
+});
