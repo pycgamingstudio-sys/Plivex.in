@@ -761,7 +761,7 @@ Deno.serve(async (req: Request) => {
         .eq("workspace_id", profile.workspace_id).eq("id", scheduled.activity_id)
         .eq("assistant_idempotency_key", idempotencyKey).maybeSingle();
       const verified = !leadError && Boolean(lead?.id) && !verifyError
-        && verifiedActivity?.lead_id === lead.id
+        && verifiedActivity?.lead_id === lead?.id
         && verifiedActivity?.activity_type === "follow_up"
         && String(verifiedActivity?.body || "") === String(payload.body || "")
         && new Date(verifiedActivity?.due_at || "").getTime() === new Date(payload.due_at).getTime()
@@ -770,11 +770,11 @@ Deno.serve(async (req: Request) => {
         ok: true,
         verified,
         duplicate: Boolean(scheduled.duplicate),
-        reply: verified ? "CRM follow-up scheduled and verified for " + (lead.name || lead.company_name || "the selected lead") + ". It will appear in the CRM follow-up list; no customer message was sent."
+        reply: verified ? "CRM follow-up scheduled and verified for " + (lead?.name || lead?.company_name || "the selected lead") + ". It will appear in the CRM follow-up list; no customer message was sent."
           : "The follow-up request was accepted, but Plivex could not verify the final CRM activity. Check the lead timeline before retrying.",
         created: [{ type: "schedule_lead_follow_up", id: scheduled.activity_id }],
         verification: [{ type: "schedule_lead_follow_up", id: scheduled.activity_id, verified }],
-        follow_up: verified ? { lead_name: lead.name || lead.company_name || null, due_at: verifiedActivity.due_at, body: verifiedActivity.body } : null,
+        follow_up: verified ? { lead_name: lead?.name || lead?.company_name || null, due_at: verifiedActivity.due_at, body: verifiedActivity.body } : null,
       }, 200, origin);
     }
     if (actions.some((action: any) => action.type === "create_warehouse")) {
