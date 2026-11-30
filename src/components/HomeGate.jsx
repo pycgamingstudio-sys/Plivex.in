@@ -62,7 +62,6 @@ export default function HomeGate({ initialTab: routeInitialTab }) {
     { to: "/workspace/dashboard", label: "Home", Icon: LayoutDashboard, active: ["/", "/dashboard", "/workspace/dashboard"].includes(location.pathname) },
     { to: "/workspace/sales", label: "Sales", Icon: ReceiptText, active: location.pathname === "/workspace/sales" },
     { to: "/workspace/books", label: "Books", Icon: BookOpen, active: location.pathname === "/workspace/books" },
-    { to: "/workspace/ai", label: "AI", Icon: Sparkles, active: location.pathname === "/workspace/ai" },
     { to: "/workspace/more", label: "More", Icon: MoreHorizontal, active: location.pathname === "/workspace/more" },
   ];
   const visibleMobileItems = mobileItems.filter((item) => {
