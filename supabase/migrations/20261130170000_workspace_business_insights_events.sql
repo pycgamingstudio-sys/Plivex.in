@@ -89,6 +89,8 @@ begin
      and not exists(select 1 from jsonb_array_elements(p_insights) x where x->>'id'=b.signal_key);
    get diagnostics v_resolved=row_count;
  end if;
+ delete from public.workspace_business_insights
+ where status='resolved' and resolved_at<now()-interval '90 days';
  return jsonb_build_object('ok',true,'active_written',v_written,'resolved',v_resolved,'coverage_limited',p_coverage_limited);
 end; $function$;
 
