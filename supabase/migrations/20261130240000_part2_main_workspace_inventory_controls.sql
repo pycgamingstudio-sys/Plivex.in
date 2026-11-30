@@ -97,7 +97,7 @@ begin
     v_delta := new.quantity - old.quantity;
     if v_delta = 0 then return new; end if;
     v_type := nullif(current_setting('plivex.inventory_movement_type',true),'');
-    if v_type not in (
+    if coalesce(v_type,'') not in (
       'purchase_receipt','sales_dispatch','transfer_out','transfer_in',
       'customer_return','supplier_return','production_consumption','production_output',
       'adjustment','write_off','stock_count_adjustment'
@@ -447,7 +447,7 @@ set search_path=pg_catalog,public
 as $function$
 declare v_quality text;v_expiry date;
 begin
-  if new.batch_number is null or new.status not in ('in_stock','reserved') then return new; end if;
+  if new.batch_number is null or new.status not in ('in_stock','reserved','sold') then return new; end if;
   select quality_status,expires_on into v_quality,v_expiry
   from public.inventory_batch_controls
   where workspace_id=new.workspace_id and stock_id=new.stock_id
