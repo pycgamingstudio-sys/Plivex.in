@@ -63,7 +63,7 @@ begin
   select p.purchase_cost_minor,p.currency_code into v_product_cost,v_product_currency
   from global.products p
   where p.workspace_id=new.workspace_id and p.id=new.product_id;
-  if v_product_cost is not null and v_product_cost>=0 and v_product_currency=v_invoice_currency then
+  if v_product_cost is not null and v_product_cost>0 and v_product_currency=v_invoice_currency then
     new.unit_cost_minor:=v_product_cost;
     new.cost_currency_code:=v_product_currency;
     new.cost_snapshot_source:='product_purchase_cost';
