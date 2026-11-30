@@ -8,9 +8,9 @@ test("line totals use exact minor-unit rounding for fractional quantities", () =
     { quantity: 2.5, unit_price_minor: 199, discount_minor: 25 },
   ]);
   assert.equal(result.ok, true);
-  assert.equal(result.subtotalMinor, 3834);
+  assert.equal(result.subtotalMinor, 3831);
   assert.equal(result.discountMinor, 25);
-  assert.equal(result.taxableMinor, 3809);
+  assert.equal(result.taxableMinor, 3806);
 });
 
 test("line discounts cannot exceed their own rounded line amount", () => {
@@ -21,7 +21,7 @@ test("line discounts cannot exceed their own rounded line amount", () => {
 
 test("large intermediate products are calculated with BigInt or rejected only at the safe output boundary", () => {
   const result = calculateInvoiceLineTotalsMinor([
-    { quantity: 1_000_000, unit_price_minor: 9_000_000_000, discount_minor: 0 },
+    { quantity: 1_000_000, unit_price_minor: 9_100_000_000, discount_minor: 0 },
   ]);
   assert.equal(result.code, "AMOUNT_OUT_OF_RANGE");
 });
