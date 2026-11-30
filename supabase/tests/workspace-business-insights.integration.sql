@@ -15,6 +15,10 @@ BEGIN
   IF NOT has_table_privilege('service_role','public.workspace_business_insights','INSERT')
     OR NOT has_table_privilege('service_role','public.workspace_business_insights','SELECT')
   THEN RAISE EXCEPTION 'Service role must persist and inspect insights'; END IF;
+  IF has_table_privilege('anon','public.workspace_business_insights_cron_config','SELECT')
+    OR has_table_privilege('authenticated','public.workspace_business_insights_cron_config','SELECT')
+    OR NOT has_table_privilege('service_role','public.workspace_business_insights_cron_config','SELECT')
+  THEN RAISE EXCEPTION 'Cron token must be private from clients and readable only by the trusted scheduler role'; END IF;
   IF NOT has_function_privilege('service_role','public.persist_workspace_business_insights(text,date,jsonb,boolean)','EXECUTE')
     OR has_function_privilege('authenticated','public.persist_workspace_business_insights(text,date,jsonb,boolean)','EXECUTE')
   THEN RAISE EXCEPTION 'Insight persistence must be service-role-only'; END IF;
