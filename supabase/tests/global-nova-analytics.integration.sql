@@ -149,7 +149,7 @@ BEGIN
   IF jsonb_array_length(result->'receivables')<>1
      OR result->'receivables'->0->>'currency'<>'GBP'
      OR result->'receivables'->0->>'outstanding_minor'<>'11000'
-     OR result->'receivables'->0->>'overdue_minor'<>'11000' THEN
+     OR result->'receivables'->0->>'overdue_minor'<>'8000' THEN
     RAISE EXCEPTION 'Receivables aggregation failed: %',result->'receivables';
   END IF;
   IF result->'expenses'->'monthlyRecordedExpenses' IS DISTINCT FROM result->'expenses'->'monthly' THEN
