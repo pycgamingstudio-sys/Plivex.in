@@ -18,6 +18,7 @@ export default function WorkspaceSupplierPortal(){
  const [globalPaymentsAvailable,setGlobalPaymentsAvailable]=useState(false),[globalSuppliers,setGlobalSuppliers]=useState([]);
  const [paymentForm,setPaymentForm]=useState({supplierId:"",providerCode:"bank_vault",destinationRef:"",maskedAccount:"",bankName:"",countryCode:user?.country_code||"IN",currencyCode:user?.currency_code||"INR"});
  const [decisionReason,setDecisionReason]=useState(""),[paymentError,setPaymentError]=useState(""),[paymentNotice,setPaymentNotice]=useState("");
+ const [mfaChallenge,setMfaChallenge]=useState(null),[mfaCode,setMfaCode]=useState(""),[mfaBusy,setMfaBusy]=useState(false);
  const invoke=useCallback(async(body)=>{const {data,error}=await supabase.functions.invoke("workspace-supplier-portal",{body});if(error)throw error;if(data?.ok===false)throw new Error(data.error||"Supplier portal request failed.");return data;},[]);
  const load=useCallback(async()=>{const d=await invoke({action:"invite.list"});setSuppliers(d.suppliers||[]);},[invoke]);
  const loadGlobalPayments=useCallback(async()=>{
@@ -31,6 +32,36 @@ export default function WorkspaceSupplierPortal(){
  useEffect(()=>{if(canManage){load().catch(e=>setError(e.message));loadGlobalPayments();}},[load,loadGlobalPayments,canManage]);
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();setNotice(msg);await load();}catch(e){setError(e.message||"Operation failed.");}finally{setBusy(false);}};
  const create=e=>{e.preventDefault();return run(async()=>{const d=await invoke({action:"invite.create",supplierName:name,email});setInviteUrl(d.inviteUrl);setProvider(d.emailProvider);setName("");setEmail("");},"Supplier invitation created.");};
+ const startMfaStepUp=async()=>{
+  setMfaBusy(true);setPaymentError("");setPaymentNotice("");
+  try{
+   const {data:assurance,error:assuranceError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+   if(assuranceError)throw assuranceError;
+   if(assurance?.currentLevel==="aal2"){setPaymentNotice("MFA step-up is already verified for this session.");return;}
+   const {data:factors,error:factorsError}=await supabase.auth.mfa.listFactors();
+   if(factorsError)throw factorsError;
+   const factor=(factors?.totp||[]).find(item=>item.status==="verified");
+   if(!factor)throw new Error("No verified authenticator is enrolled. Enable TOTP MFA in account security before changing supplier payout details.");
+   const {data:challenge,error:challengeError}=await supabase.auth.mfa.challenge({factorId:factor.id});
+   if(challengeError)throw challengeError;
+   setMfaChallenge({factorId:factor.id,challengeId:challenge.id});
+   setPaymentNotice("Enter the current code from your authenticator app to complete step-up verification.");
+  }catch(e){setPaymentError(e.message||"Could not start MFA step-up.");}
+  finally{setMfaBusy(false);}
+ };
+ const verifyMfaStepUp=async()=>{
+  if(!mfaChallenge||!mfaCode.trim())return;
+  setMfaBusy(true);setPaymentError("");setPaymentNotice("");
+  try{
+   const {error}=await supabase.auth.mfa.verify({factorId:mfaChallenge.factorId,challengeId:mfaChallenge.challengeId,code:mfaCode.trim()});
+   if(error)throw error;
+   const {data:assurance,error:assuranceError}=await supabase.auth.mfa.getAuthenticatorAssuranceLevel();
+   if(assuranceError)throw assuranceError;
+   if(assurance?.currentLevel!=="aal2")throw new Error("MFA verification did not elevate this session to AAL2.");
+   setMfaChallenge(null);setMfaCode("");setPaymentNotice("MFA step-up verified. You can now submit or approve a payout destination change.");
+  }catch(e){setPaymentError(e.message||"MFA verification failed.");}
+  finally{setMfaBusy(false);}
+ };
  const submitPaymentRequest=async(e)=>{
   e.preventDefault();setBusy(true);setPaymentError("");setPaymentNotice("");
   try{const {data,error}=await supabase.rpc("global_request_supplier_payment_destination",{
@@ -64,6 +95,9 @@ export default function WorkspaceSupplierPortal(){
   {globalPaymentsAvailable&&<div className="border-t border-slate-200 pt-5">
    <div className="flex flex-wrap items-center gap-2"><Landmark className="h-5 w-5 text-violet-700"/><h3 className="font-semibold">Supplier payout destination controls</h3><span className="rounded-full bg-violet-50 px-2 py-1 text-[10px] font-bold text-violet-700">MFA + 2-person approval</span></div>
    <p className="mt-1 text-xs text-slate-500">Only masked account details and opaque vault/provider references are stored. Never enter raw bank account numbers. A change requires an AAL2 MFA session and approval by a different owner/admin.</p>
+   <div className="mt-3 flex flex-wrap items-center gap-2"><button type="button" className={outline} disabled={mfaBusy} onClick={startMfaStepUp}><ShieldCheck className="mr-1 inline h-3.5 w-3.5"/>Verify MFA step-up</button>
+    {mfaChallenge&&<><input className={input+" max-w-48"} inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={mfaCode} onChange={e=>setMfaCode(e.target.value)} placeholder="Authenticator code"/><button type="button" className={button} disabled={mfaBusy||!mfaCode.trim()} onClick={verifyMfaStepUp}>Confirm code</button></>}
+   </div>
    {canManagePayments&&<form onSubmit={submitPaymentRequest} className="mt-4 grid gap-2 sm:grid-cols-2">
     <select className={input} required value={paymentForm.supplierId} onChange={e=>setPaymentForm(o=>({...o,supplierId:e.target.value}))}><option value="">Select Global supplier</option>{globalSuppliers.map(s=><option key={s.supplier_id} value={s.supplier_id}>{s.supplier_name}</option>)}</select>
     <input className={input} required maxLength={32} value={paymentForm.providerCode} onChange={e=>setPaymentForm(o=>({...o,providerCode:e.target.value}))} placeholder="Provider code (e.g. bank_vault)"/>

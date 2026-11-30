@@ -18,4 +18,5 @@ test("supplier payout UI enforces AAL2 backend workflow and two-person approval 
  assert.match(ui,/global_decide_supplier_payment_destination/);
  assert.match(ui,/vault:/);assert.match(ui,/MFA \+ 2-person approval/);
  assert.match(ui,/Approve change/);assert.match(ui,/Reject change/);
+ assert.match(ui,/mfa\.challenge/);assert.match(ui,/mfa\.verify/);
 });
