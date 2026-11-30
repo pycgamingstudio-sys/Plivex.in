@@ -37,12 +37,16 @@ begin
       where n.nspname=r.schema_name and c.relname=r.table_name and c.relrowsecurity
     ) then raise exception 'RLS disabled on %',v_relation; end if;
     select count(*) into v_policy_count
-    from pg_policies
-    where schemaname=r.schema_name and tablename=r.table_name
-      and policyname='plivex_deny_api_roles' and cmd='ALL'
-      and roles @> array['anon'::name,'authenticated'::name]
-      and regexp_replace(coalesce(qual,''),'[()]','','g')='false'
-      and regexp_replace(coalesce(with_check,''),'[()]','','g')='false';
+    from pg_policy p
+    where p.polrelid=to_regclass(v_relation)
+      and p.polname='plivex_deny_api_roles'
+      and p.polcmd='*'
+      and p.polroles @> array[
+        (select oid from pg_roles where rolname='anon'),
+        (select oid from pg_roles where rolname='authenticated')
+      ]::oid[]
+      and pg_get_expr(p.polqual,p.polrelid)='false'
+      and pg_get_expr(p.polwithcheck,p.polrelid)='false';
     if v_policy_count<>1 then raise exception 'Missing deny-all API policy on %',v_relation; end if;
     foreach v_privilege in array array['SELECT','INSERT','UPDATE','DELETE','TRUNCATE','REFERENCES','TRIGGER'] loop
       if has_table_privilege('anon',v_relation,v_privilege)
