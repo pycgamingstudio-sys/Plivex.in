@@ -255,7 +255,8 @@ async function handleVault(ctx: any, body: any) {
   if (!canUseVault(ctx.role)) throw new Error("ACCESS_DENIED");
   const permission = body.action === "vault.upload" ? "document.upload"
     : body.action === "vault.delete" ? "document.delete"
-      : body.action === "vault.legal_hold" ? "document.retention_manage" : "document.read";
+      : body.action === "vault.legal_hold" ? "document.retention_manage"
+        : body.action === "vault.cleanup.retry" ? "document.delete" : "document.read";
   await requirePermission(ctx, permission);
   const bucket = await ensureVaultBucket(ctx.admin);
   if (body.action === "vault.list") {
@@ -351,6 +352,33 @@ async function handleVault(ctx: any, body: any) {
     if (error || !data?.ok) throw new Error(data?.error || "LEGAL_HOLD_UPDATE_FAILED");
     return { ok: true, documentId: data.document_id, legalHold: data.legal_hold };
   }
+  if (body.action === "vault.cleanup.list") {
+    if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+    const { data, error } = await ctx.admin.from("workspace_document_storage_cleanup")
+      .select("id,document_id,storage_path,status,attempts,last_error,created_at,updated_at")
+      .eq("workspace_id", ctx.workspaceId).eq("status", "pending").order("created_at").limit(100);
+    if (error) throw new Error("DOCUMENT_CLEANUP_LIST_FAILED");
+    return { ok: true, pending: data || [] };
+  }
+  if (body.action === "vault.cleanup.retry") {
+    if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+    const { data: pending, error } = await ctx.admin.from("workspace_document_storage_cleanup")
+      .select("id,bucket_id,storage_path").eq("workspace_id", ctx.workspaceId).eq("status", "pending").order("created_at").limit(100);
+    if (error) throw new Error("DOCUMENT_CLEANUP_LIST_FAILED");
+    let completed = 0, failed = 0;
+    for (const item of pending || []) {
+      const { error: storageError } = await ctx.admin.storage.from(item.bucket_id).remove([item.storage_path]);
+      if (storageError) {
+        failed++;
+        await ctx.admin.from("workspace_document_storage_cleanup").update({ attempts: (item.attempts || 0) + 1, last_error: clean(storageError.message, 500), updated_at: new Date().toISOString() }).eq("workspace_id", ctx.workspaceId).eq("id", item.id);
+      } else {
+        completed++;
+        await ctx.admin.from("workspace_document_storage_cleanup").update({ status: "completed", attempts: (item.attempts || 0) + 1, last_error: null, updated_at: new Date().toISOString() }).eq("workspace_id", ctx.workspaceId).eq("id", item.id);
+      }
+    }
+    await writeAudit(ctx, "document.storage_cleanup_retried", "workspace_document", null, { completed, failed });
+    return { ok: true, completed, failed, storageCleanupPending: failed > 0 };
+  }
   if (body.action === "vault.delete") {
     if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
     if (typeof body.documentId !== "string") throw new Error("INVALID_DOCUMENT_ID");
@@ -363,12 +391,28 @@ async function handleVault(ctx: any, body: any) {
     if (document.legal_hold) throw new Error("DOCUMENT_LEGAL_HOLD_ACTIVE");
     if (document.retention_until && document.retention_until >= new Date().toISOString().slice(0, 10)) throw new Error("DOCUMENT_RETENTION_ACTIVE");
     if (["tax","invoice","purchase"].includes(document.category) && !document.retention_until) throw new Error("DOCUMENT_RETENTION_REQUIRED");
+    const { data: cleanup, error: queueError } = await ctx.admin.from("workspace_document_storage_cleanup")
+      .insert({ workspace_id: ctx.workspaceId, document_id: document.id, bucket_id: bucket, storage_path: document.storage_path })
+      .select("id").single();
+    if (queueError || !cleanup) throw new Error("DOCUMENT_CLEANUP_QUEUE_FAILED");
+    const { error: deleteError } = await ctx.admin.from("workspace_documents").delete()
+      .eq("workspace_id", ctx.workspaceId).eq("id", document.id);
+    if (deleteError) {
+      await ctx.admin.from("workspace_document_storage_cleanup").delete().eq("workspace_id", ctx.workspaceId).eq("id", cleanup.id);
+      throw new Error(deleteError.message?.includes("DOCUMENT_") ? deleteError.message : "DOCUMENT_METADATA_DELETE_FAILED");
+    }
     const { error: storageError } = await ctx.admin.storage.from(bucket).remove([document.storage_path]);
-    if (storageError) throw new Error("DOCUMENT_STORAGE_DELETE_FAILED");
-    const { error: deleteError } = await ctx.admin.from("workspace_documents").delete().eq("workspace_id", ctx.workspaceId).eq("id", document.id);
-    if (deleteError) throw new Error(deleteError.message?.includes("DOCUMENT_") ? deleteError.message : "DOCUMENT_METADATA_DELETE_FAILED");
-    await writeAudit(ctx, "document.vault_deleted", "workspace_document", document.id, { category: document.category });
-    return { ok: true };
+    if (storageError) {
+      await ctx.admin.from("workspace_document_storage_cleanup").update({
+        attempts: 1, last_error: clean(storageError.message, 500), updated_at: new Date().toISOString(),
+      }).eq("workspace_id", ctx.workspaceId).eq("id", cleanup.id);
+    } else {
+      await ctx.admin.from("workspace_document_storage_cleanup").update({
+        status: "completed", attempts: 1, last_error: null, updated_at: new Date().toISOString(),
+      }).eq("workspace_id", ctx.workspaceId).eq("id", cleanup.id);
+    }
+    await writeAudit(ctx, "document.vault_deleted", "workspace_document", document.id, { category: document.category, storage_cleanup_pending: Boolean(storageError) });
+    return { ok: true, storageCleanupPending: Boolean(storageError) };
   }
   throw new Error("UNKNOWN_VAULT_ACTION");
 }
