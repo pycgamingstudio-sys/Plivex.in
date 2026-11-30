@@ -12,11 +12,11 @@ as $function$
 declare
   v_user uuid:=auth.uid();
   v_workspace uuid;
+  v_global_role text;
   v_ar jsonb;
   v_ap jsonb;
 begin
-  if v_user is null or p_as_of is null
-    or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
+  if v_user is null or p_as_of is null then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   begin
@@ -24,11 +24,22 @@ begin
   exception when others then
     return jsonb_build_object('ok',false,'reason','workspace_not_found');
   end;
-  if not exists (
-    select 1 from global.workspace_members
-    where workspace_id=v_workspace and user_id=v_user and status='active'
-  ) then
-    return jsonb_build_object('ok',false,'reason','workspace_membership_required');
+
+  -- Main Workspace identity is canonical in public.workspace_settings for
+  -- India-style workspaces and in global.workspace_members for Global editions.
+  -- Prefer an active Global membership when present; do not let a legacy public
+  -- profile override an explicitly insufficient Global role.
+  select wm.role::text into v_global_role
+  from global.workspace_members wm
+  where wm.workspace_id=v_workspace and wm.user_id=v_user and wm.status='active'
+  limit 1;
+
+  if v_global_role is not null then
+    if v_global_role not in ('owner','admin','manager','accountant') then
+      return jsonb_build_object('ok',false,'reason','forbidden');
+    end if;
+  elsif not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
 
   with payment_totals as (
