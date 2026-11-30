@@ -40,16 +40,23 @@ insert into public.workspace_permission_catalog(permission_key,label,description
  ('workspace.configure','Configure workspace','Change workspace business configuration',array['admin','manager']::app_role[],true),
  ('workspace.administer','Administer workspace','Manage owners, security and privileged settings',array['admin']::app_role[],true),
  ('tax.activate','Activate tax rules','Approve tax rule activation',array['admin']::app_role[],true),
- ('period.reopen','Reopen accounting period','Reopen a closed accounting period',array['admin']::app_role[],true)
+ ('period.reopen','Reopen accounting period','Reopen a closed accounting period',array['admin']::app_role[],true),
+ ('document.read','Read private documents','View and download workspace-scoped documents',array['admin','manager','accountant']::app_role[],false),
+ ('document.upload','Upload private documents','Upload and version private workspace documents',array['admin','manager','accountant']::app_role[],false),
+ ('document.retention_manage','Manage document retention','Set legal holds and retention controls',array['admin','manager']::app_role[],true),
+ ('document.sign','Create signature requests','Create expiring document signature requests',array['admin','manager','accountant']::app_role[],true),
+ ('document.ocr','Run document OCR','Submit documents for OCR extraction',array['admin','manager','accountant','employee']::app_role[],false),
+ ('message.send','Send approved messages','Send provider-approved customer messages',array['admin','manager']::app_role[],true),
+ ('api.manage','Manage API keys','Create, rotate and revoke scoped API keys',array['admin','manager']::app_role[],true)
 on conflict(permission_key) do update set label=excluded.label,description=excluded.description,default_roles=excluded.default_roles,elevated=excluded.elevated;
 
 alter table public.workspace_permission_overrides drop constraint if exists workspace_permission_overrides_permission_key_check;
 alter table public.workspace_permission_overrides add constraint workspace_permission_overrides_permission_key_check
-  check(permission_key in ('approval.request','approval.decide','approval.read','audit.read','export.request','fx.convert','branch.read','invoice.read','invoice.create','invoice.edit','invoice.issue','invoice.refund','invoice.delete_deactivate','ledger.post','bank.pay','document.export','document.delete','team.manage','integration.configure','workspace.configure','workspace.administer','tax.activate','period.reopen'));
+  check(permission_key in ('approval.request','approval.decide','approval.read','audit.read','export.request','fx.convert','branch.read','invoice.read','invoice.create','invoice.edit','invoice.issue','invoice.refund','invoice.delete_deactivate','ledger.post','bank.pay','document.export','document.delete','team.manage','integration.configure','workspace.configure','workspace.administer','tax.activate','period.reopen','document.read','document.upload','document.retention_manage','document.sign','document.ocr','message.send','api.manage'));
 alter table public.workspace_permission_delegations drop constraint if exists workspace_permission_delegations_permission_keys_check;
 alter table public.workspace_permission_delegations drop constraint if exists workspace_permission_delegations_permission_keys_check1;
 alter table public.workspace_permission_delegations add constraint workspace_permission_delegations_permission_keys_check
-  check(cardinality(permission_keys) between 1 and 24);
+  check(cardinality(permission_keys) between 1 and 32);
 alter table public.workspace_permission_delegations add constraint workspace_permission_delegations_permission_keys_check1
   check(permission_keys <@ array['approval.request','approval.decide','approval.read','audit.read','export.request','fx.convert','branch.read','invoice.read','invoice.create','invoice.edit','invoice.issue','invoice.refund','invoice.delete_deactivate','ledger.post','bank.pay','document.export','document.delete','team.manage','integration.configure','workspace.configure','workspace.administer','tax.activate','period.reopen']::text[]);
 
@@ -113,7 +120,7 @@ begin
  select id into v_delegator from public.workspace_members where workspace_id=p_workspace_id and user_id=v_user and status='active' limit 1;
  select * into v_delegate from public.workspace_members where workspace_id=p_workspace_id and id=p_delegate_member_id and status='active';
  if v_delegator is null or not found or v_delegate.id is null or v_delegate.user_id=v_user then return jsonb_build_object('ok',false,'reason','member_not_found'); end if;
- if p_permission_keys is null or cardinality(p_permission_keys) not between 1 and 24
+ if p_permission_keys is null or cardinality(p_permission_keys) not between 1 and 32
   or cardinality(p_permission_keys)<>(select count(distinct x) from unnest(p_permission_keys) x)
   or exists(select 1 from unnest(p_permission_keys) k where not exists(select 1 from public.workspace_permission_catalog c where c.permission_key=k))
   or p_expires_at<=now() or p_expires_at>now()+interval '90 days' then return jsonb_build_object('ok',false,'reason','invalid_delegation'); end if;
