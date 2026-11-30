@@ -44,6 +44,14 @@ begin
  end if;
  if (select expires_at from public.workspace_approval_requests where id=v_request)<=now() then raise exception 'Expiry not set'; end if;
 
+ update public.workspace_approval_group_steps set due_at=now()
+ where request_id=v_request and group_no=1 and approver_role='manager';
+ perform public.escalate_main_workspace_parallel_approval_steps(20);
+ if (select status from public.workspace_approval_requests where id=v_request)<>'pending'
+  or (select escalated_to_role from public.workspace_approval_group_steps where request_id=v_request and group_no=1 and approver_role='manager')<>'admin' then
+  raise exception 'Approval escalation must notify the next role without approving or skipping the request';
+ end if;
+
  update public.workspace_approval_requests set amount=501 where id=v_request;
  if (select status from public.workspace_approval_requests where id=v_request)<>'stale' then raise exception 'Material snapshot edit did not stale approval'; end if;
  if exists(select 1 from public.workspace_approval_group_steps where request_id=v_request and status='pending') then
@@ -70,6 +78,10 @@ begin
  if has_function_privilege('authenticated','public.main_workspace_request_approval_v2(text,uuid,text,text,text,numeric,text,jsonb,jsonb)','EXECUTE')
   or not has_function_privilege('service_role','public.main_workspace_request_approval_v2(text,uuid,text,text,text,numeric,text,jsonb,jsonb)','EXECUTE') then
   raise exception 'Approval request v2 must remain server-only';
+ end if;
+ if has_function_privilege('authenticated','public.escalate_main_workspace_parallel_approval_steps(integer)','EXECUTE')
+  or not has_function_privilege('service_role','public.escalate_main_workspace_parallel_approval_steps(integer)','EXECUTE') then
+  raise exception 'Approval escalation worker must remain server-only';
  end if;
  
  insert into auth.users(id,aud,role,email,created_at,updated_at)
