@@ -11,7 +11,6 @@ import StockTab from "@/components/dashboard/StockTab";
 import IndiaPart4Tab from "@/components/dashboard/IndiaPart4Tab";
 import TeamManagement from "@/pages/TeamManagement";
 import ChatWidget from "@/components/dashboard/ChatWidget";
-import AssistantWidget from "@/components/AssistantWidget";
 import ReconciliationTab from "@/components/dashboard/ReconciliationTab";
 import WelcomePopup from "@/components/WelcomePopup";
 import { seedDashboard } from "@/lib/dashboardData";
@@ -222,7 +221,6 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
       <PresenceBeacon />
       <WelcomePopup userId={user?.id} planName={planName} plan={plan} planLoading={planLoading} />
       <ChatWidget />
-      <AssistantWidget />
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => setMoreOpen(false)}>

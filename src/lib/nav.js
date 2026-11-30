@@ -15,12 +15,14 @@ import {
   History,
   Store,
   ShieldCheck,
+  Sparkles,
 } from "lucide-react";
 
 const ALL = ["admin", "employee", "accountant"];
 
 export const navItems = [
   { to: "/", label: "Invoice desk", icon: FilePenLine, roles: ALL },
+  { to: "/nova", label: "Nova AI", icon: Sparkles, roles: ALL },
   { to: "/client-database", label: "Client database", icon: Users, roles: ["admin", "employee"] },
   { to: "/crm", label: "CRM & leads", icon: Handshake, roles: ["admin", "manager", "employee"] },
   { to: "/inventory-procurement", label: "Inventory & procurement", icon: Warehouse, roles: ["admin", "manager", "storekeeper"] },

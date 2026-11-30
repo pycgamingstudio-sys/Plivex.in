@@ -1,6 +1,6 @@
 # Exact duplicate-content review register
 
-**Snapshot:** Main baseline `e089acd457f125adeb500e560af1d75dcd4d9028` plus this AI-readiness refactor (2026-11-30). The 27 groups below were identified by identical Git blob SHA, meaning exact byte-for-byte file contents in the reviewed branch snapshot.
+**Snapshot:** Main baseline `e089acd457f125adeb500e560af1d75dcd4d9028` plus this AI-readiness refactor (2026-11-30). The 28 groups below were identified by identical Git blob SHA, meaning exact byte-for-byte file contents in the reviewed branch snapshot.
 
 **Important:** An identical hash is an investigation clue, not permission to delete or consolidate. No files in this register are deleted by this refactor.
 
@@ -44,6 +44,8 @@ These groups include canonical root `supabase/functions/_shared/` files and func
 | `supabase/functions/_shared/assistant-supplier-invite-validation.mjs`, `supabase/functions/assistant-chat/_shared/assistant-supplier-validation.mjs`, `supabase/functions/assistant-confirm/_shared/assistant-supplier-validation.mjs` | Snapshot / legacy copy | Same; file names differ but contents match. |
 | `supabase/functions/assistant-chat/_shared/assistant-branch-validation.mjs`, `supabase/functions/assistant-confirm/_shared/assistant-branch-validation.mjs` | Snapshot / legacy copy | Preserve until nested entrypoint snapshots are retired. |
 | `supabase/functions/assistant-chat/_shared/assistant-warehouse-validation.mjs`, `supabase/functions/assistant-confirm/_shared/assistant-warehouse-validation.mjs` | Snapshot / legacy copy | Same. |
+
+| `supabase/functions/_shared/nova-scheduled-tasks.mjs`, `supabase/functions/nova-scheduled-runner/nova-scheduled-tasks.mjs` | Runtime/deployment bundle copy | Keep byte-identical; the Edge Function packages its helper beside the entrypoint while the frontend and Node tests import the canonical shared module. Update both in the same change and run the shared helper tests. |
 
 ## Function endpoint and migration copies
 
