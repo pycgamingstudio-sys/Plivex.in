@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, ArrowUp, Bot, BriefcaseBusiness, CalendarClock, Check, CheckCircle2, ChevronDown, FileText, FolderPlus, MessageSquare, Plus, Search, Send, Sparkles, Trash2, X } from "lucide-react";
+import { ArrowLeft, Bot, CalendarClock, CheckCircle2, FileText, FolderPlus, MessageSquare, Plus, Search, Send, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { createNovaAdapter } from "@/lib/novaAdapter";
 
@@ -18,7 +18,6 @@ export default function NovaPage() {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
   const [memories, setMemories] = useState([]);
-  const [schedules, setSchedules] = useState([]);
   const [view, setView] = useState("chats");
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
@@ -39,11 +38,6 @@ export default function NovaPage() {
     const items = await adapter.listChats();
     setChats(items);
     return items;
-  }, [adapter]);
-
-  const refreshSideData = useCallback(async () => {
-    const [p, m] = await Promise.all([adapter.listProjects(), adapter.listMemory()]);
-    setProjects(p); setMemories(m);
   }, [adapter]);
 
   useEffect(() => {
@@ -87,9 +81,9 @@ export default function NovaPage() {
   async function openChat(id, targetMessageId) {
     const selected = chats.find((item) => item.id === id);
     if (!selected) {
-      const all = await refreshChats();
-      const found = all.find((item) => item.id === id);
+      const found = await adapter.getChat(id);
       if (!found) return;
+      setChats((current) => [found, ...current.filter((item) => item.id !== found.id)]);
       setActiveId(found.id); setMessages(found.messages || []);
     } else {
       setActiveId(selected.id); setMessages(selected.messages || []);
