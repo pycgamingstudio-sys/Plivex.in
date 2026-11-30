@@ -565,7 +565,7 @@ begin
  if tg_op='DELETE' then return old; else return new; end if;
 end;
 $function$;
-do $ begin
+do $block$ begin
  if to_regclass('public.invoices') is not null then
   drop trigger if exists invoices_invalidate_pending_approvals on public.invoices;
   create trigger invoices_invalidate_pending_approvals after update or delete on public.invoices
@@ -581,7 +581,7 @@ do $ begin
   create trigger purchase_orders_invalidate_pending_approvals after update or delete on public.purchase_orders
    for each row execute function public.invalidate_main_workspace_approval_on_record_change();
  end if;
-end $;
+end $block$;
 revoke all on function public.invalidate_main_workspace_approval_on_record_change() from public,anon,authenticated;
 
 -- 3) Document scope, version history and scan state. A version group is scoped to one workspace.
