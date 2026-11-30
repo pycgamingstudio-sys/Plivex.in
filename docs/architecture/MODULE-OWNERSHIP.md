@@ -32,5 +32,6 @@ Before creating a module, identify its existing owner and confirm whether a cano
 | Capability | Additional focused owner | Ownership rule |
 | --- | --- | --- |
 | Dashboard sales and quotations | `src/components/dashboard/SalesTab.jsx`, `src/components/dashboard/sales/QuotationModal.jsx` | SalesTab owns list actions and orchestration; QuotationModal owns quotation creation form state/UI. Keep save authorization and persistence in the parent callback. |
-| Nova conversation parsing | `supabase/functions/_shared/assistant-conversation-parsers.mjs` | Pure conversation-to-draft parsing only; never writes records. The deployed assistant-chat entrypoint remains the request orchestrator. |
+| Nova conversation parsing | `supabase/functions/_shared/assistant-conversation-parsers.mjs` | Pure conversation-to-draft parsing only; never writes records. |
+| Nova action validation and summaries | `supabase/functions/_shared/assistant-action-validation.mjs` | Pure proposal validation/summary normalization only; it does not authorize or write. `assistant-chat` still applies context checks and `assistant-confirm` remains the write boundary. |
 | Nova confirmation validation | `supabase/functions/assistant-confirm/index.ts`, `supabase/functions/_shared/assistant-*-validation.mjs` | Confirmation re-validates draft actions on the server before writes. Do not move authorization or persistence into browser code. |
