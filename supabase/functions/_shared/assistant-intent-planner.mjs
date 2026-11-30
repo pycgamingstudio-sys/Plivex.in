@@ -2,8 +2,8 @@
  * Deterministic, advisory business-intent hints for Plivex AI.
  * These hints never authorize writes; server validators and confirmation remain authoritative.
  */
-const AMOUNT_RE = /^\s*(?:₹|rs\.?\s*|inr\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)?\s*$/i;
-const MULTIPLIERS = Object.freeze({ k: 1000, thousand: 1000, lakh: 100000, lac: 100000, cr: 10000000, crore: 10000000 });
+const AMOUNT_RE = /^\s*(?:₹|rs\.?\s*|inr\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)?\s*$/i;
+const MULTIPLIERS = Object.freeze({ k: 1000, thousand: 1000, हजार: 1000, हज़ार: 1000, lakh: 100000, lac: 100000, लाख: 100000, cr: 10000000, crore: 10000000, करोड़: 10000000, करोड: 10000000 });
 
 // Hindi users commonly enter quantities and money with Devanagari numerals.
 // Normalize those digits before parsing; this changes representation only and
@@ -17,8 +17,8 @@ export function normalizeBusinessDigits(value) {
 export function parseBusinessAmount(value) {
   const source = normalizeBusinessDigits(value).trim();
   const match = source.match(AMOUNT_RE)
-    || source.match(/(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)?/i)
-    || source.match(/(?:rate|price|amount|total|rakam|keemat|kimat|daam|रकम|कीमत|दाम)\s*(?:is|hai|है|[:=])?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)?/i)
+    || source.match(/(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)?/i)
+    || source.match(/(?:rate|price|amount|total|rakam|keemat|kimat|daam|रकम|कीमत|दाम)\s*(?:is|hai|है|[:=])?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)?/i)
     || source.match(/([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)\b/i);
   if (!match) return null;
   const base = Number(match[1].replace(/,/g, ""));
@@ -28,15 +28,16 @@ export function parseBusinessAmount(value) {
 }
 
 const UNIT_ALIASES = Object.freeze({
-  kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", kilogram: "kg", kilograms: "kg",
-  g: "g", gm: "g", gram: "g", grams: "g",
-  l: "litre", lt: "litre", ltr: "litre", litre: "litre", liter: "litre", liters: "litre", litres: "litre",
-  pc: "pcs", pcs: "pcs", piece: "pcs", pieces: "pcs", packet: "packet", packets: "packet",
-  box: "box", boxes: "box", dozen: "dozen",
+  kg: "kg", kgs: "kg", kilo: "kg", kilos: "kg", kilogram: "kg", kilograms: "kg", किलो: "kg", किलोग्राम: "kg",
+  g: "g", gm: "g", gram: "g", grams: "g", ग्राम: "g",
+  l: "litre", lt: "litre", ltr: "litre", litre: "litre", liter: "litre", liters: "litre", litres: "litre", लीटर: "litre", लिटर: "litre",
+  pc: "pcs", pcs: "pcs", piece: "pcs", pieces: "pcs", पीस: "pcs", नग: "pcs", packet: "packet", packets: "packet", पैकेट: "packet",
+  box: "box", boxes: "box", बॉक्स: "box", डिब्बा: "box", dozen: "dozen", दर्जन: "dozen",
+  किलो: "kg", किलोग्राम: "kg", ग्राम: "g", लीटर: "litre", लिटर: "litre",
 });
 
 export function parseBusinessQuantity(value) {
-  const match = normalizeBusinessDigits(value).trim().match(/([0-9]+(?:\.[0-9]+)?)\s*(kilograms|kilogram|kilos|kilo|kgs|kg|grams|gram|gm|g|liters|litres|liter|litre|ltr|lt|l|pieces|piece|pcs|pc|packets|packet|boxes|box|dozen)\b/i);
+  const match = normalizeBusinessDigits(value).trim().match(/([0-9]+(?:\.[0-9]+)?)\s*(kilograms|kilogram|kilos|kilo|kgs|kg|grams|gram|gm|g|liters|litres|liter|litre|ltr|lt|l|pieces|piece|pcs|pc|packets|packet|boxes|box|dozen|किलोग्राम|किलो|ग्राम|लीटर|लिटर|पीस|नग|पैकेट|बॉक्स|डिब्बा|दर्जन)(?=$|[\s.,;:!?])/i);
   if (!match) return null;
   const quantity = Number(match[1]);
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
