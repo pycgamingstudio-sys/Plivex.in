@@ -13,9 +13,9 @@ const normalized = pairs.filter((x) => x.normalized_sql_match === true);
 const localOnly = manifest.local_only_files || [];
 
 if (manifest.remote_ledger_entries !== 52 || history.length !== 39 || missing.length !== 37
-  || manifest.local_migration_files !== 112 || pairs.length !== 17
-  || normalized.length !== 13 || pairs.length - normalized.length !== 4 || localOnly.length !== 95) {
-  fail("Migration reconciliation counts differ from the reviewed archive with 52 remote entries, 39 historical sources and 95 local-only migrations");
+  || manifest.local_migration_files !== 113 || pairs.length !== 17
+  || normalized.length !== 13 || pairs.length - normalized.length !== 4 || localOnly.length !== 96) {
+  fail("Migration reconciliation counts differ from the reviewed archive with 52 remote entries, 39 historical sources and 96 local-only migrations");
 }
 if (new Set(history.map((x) => x.version)).size !== 39) fail("Duplicate archived remote migration version");
 
@@ -52,8 +52,8 @@ const candidatePlan = [
     return { version: match[1], path, kind: "current-local" };
   }),
 ].sort((a, b) => a.version.localeCompare(b.version));
-if (candidatePlan.length !== 149 || new Set(candidatePlan.map((x) => x.path)).size !== 149) {
-  fail("Candidate replay plan must contain 37 recovered historical and all 112 current local migrations");
+if (candidatePlan.length !== 150 || new Set(candidatePlan.map((x) => x.path)).size !== 150) {
+  fail("Candidate replay plan must contain 37 recovered historical and all 113 current local migrations");
 }
 
 function run(command, args, env, input) {
@@ -395,7 +395,7 @@ function summary(port, remote) {
 
 const remotePort = Number(process.env.REMOTE_PGPORT || 5433);
 const candidatePort = Number(process.env.CANDIDATE_PGPORT || 5434);
-console.log("Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, 149 candidate replay entries including Priority 3 integration credentials.");
+console.log("Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, 150 candidate replay entries including the integration registry and Vault credentials.");
 resetDb(remotePort);
 replay(remotePort, remotePlan, true);
 assertRls(remotePort, false);
