@@ -79,17 +79,18 @@ Material decisions must be recorded under `docs/architecture/decisions/` with:
 - Tests and operational consequences
 - Reversal strategy
 
-## Initial audit findings (repository tree inspection)
+## Initial audit findings (2026-11-30 repository tree inspection)
 
-The initial tree inspection identified investigation candidates:
-- 905 tracked file entries and 110 directories in the inspected tree.
-- 25 groups of identical blob content; these are not all safe-to-delete duplicates.
-- 13 unusual root-level paths containing `@@`, likely misplaced exports or snapshots.
-- Large React and Edge Function modules that may contain multiple responsibilities.
-- 130 primary migration files and 43 recovered-remote migration files.
-- Multiple deployment configuration files whose active ownership needs confirmation.
+The inspected `main` tree contained 1,005 entries (including directories), with 387 paths under `src/`, 57 Edge Function `index.ts` entrypoints, 130 SQL migration files, and 176 test files. These counts are a point-in-time inventory, not a quality score. The tree also contains several deploy workflows and multiple application/configuration surfaces; their active ownership and deployment references must be confirmed before consolidation.
 
-These counts are a point-in-time inventory, not a quality score. Re-run the inventory before each cleanup batch.
+The following remain explicit audit tasks rather than assumed defects:
+- Compare duplicated content by behavior, import graph, Git history, and deployment packaging before removal.
+- Reconcile migration version collisions and recovered-remote migration history without rewriting applied migrations.
+- Verify all exposed-schema RLS, storage policies, RPC grants, views, and `SECURITY DEFINER` functions against the live schema and disposable replay.
+- Confirm production deployment source, Cloudflare account/site ownership, and rollback behavior.
+- Inventory oversized React components and Edge Functions before extracting domain services.
+
+These findings do not establish that the full application has passed a security or architecture audit.
 
 ## Definition of done
 
