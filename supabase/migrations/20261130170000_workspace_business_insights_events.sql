@@ -157,7 +157,6 @@ begin
  if not exists(select 1 from public.workspace_business_insights_cron_config where singleton=true) then
    v_secret:=encode(gen_random_bytes(32),'hex');
    insert into public.workspace_business_insights_cron_config(singleton,secret) values(true,v_secret);
-   perform vault.create_secret(v_secret,'plivex_workspace_business_insights_cron','Private authentication token for scheduled Main Workspace business insight refresh');
  end if;
 end $cron_secret$;
 
@@ -168,7 +167,7 @@ begin
      select net.http_post(
        url := 'https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/sweep-workspace-business-insights',
        headers := jsonb_build_object('Content-Type','application/json',
-         'x-cron-secret',(select decrypted_secret from vault.decrypted_secrets where name='plivex_workspace_business_insights_cron')),
+         'x-cron-secret',(select secret from public.workspace_business_insights_cron_config where singleton=true)),
        body := '{}'::jsonb,timeout_milliseconds := 120000
      );
    $job$);
