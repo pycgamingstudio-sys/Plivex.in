@@ -33,8 +33,8 @@ function walk(root, directory, output = []) {
 function sourceImports(source) {
   const values = [];
   const patterns = [
-    /\b(?:import|export)\s+(?:type\s+)?[^;]*?\s+from\s*["']([^"']+)["']/g,
-    /\bimport\s*["']([^"']+)["']/g,
+    /^\s*(?:import|export)\s+(?:type\s+)?[^;]*?\s+from\s*["']([^"']+)["']/gm,
+    /^\s*import\s*["']([^"']+)["']/gm,
     /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
   ];
   for (const pattern of patterns) {
@@ -88,7 +88,10 @@ export function verifyAiNavigation({ root = ROOT } = {}) {
   const edgeCatalog = fs.existsSync(edgeCatalogPath) ? fs.readFileSync(edgeCatalogPath, "utf8") : "";
   const entrypoints = allFiles.filter((file) => /^supabase\/functions\/[^/]+\/index\.ts$/.test(file));
   for (const entrypoint of entrypoints) {
-    if (!edgeCatalog.includes(entrypoint)) errors.push(`Edge Function catalog is missing entrypoint: ${entrypoint}`);
+    const functionName = entrypoint.split("/")[2];
+    if (!edgeCatalog.includes(`| \`${functionName}\` |`)) {
+      errors.push(`Edge Function catalog is missing entrypoint: ${entrypoint}`);
+    }
   }
 
   for (const file of sourceFiles) {
