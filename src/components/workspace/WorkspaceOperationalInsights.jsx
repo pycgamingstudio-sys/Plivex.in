@@ -38,23 +38,25 @@ export default function WorkspaceOperationalInsights(){
    const canInventory=["admin","manager","storekeeper"].includes(user?.role);
    const canCrm=["admin","manager","employee"].includes(user?.role);
    const empty={data:[],error:null};
-   const [i,e,st,l,po]=await Promise.all([
+   const [i,e,st,l,po,ta,ib]=await Promise.all([
     canFinancial?supabase.from("invoices").select("number,issue_date,due_date,currency,total,status,is_draft").eq("workspace_id",workspaceId).eq("is_draft",false).limit(1000):Promise.resolve(empty),
     canFinancial?supabase.from("expenses").select("date,amount,currency_code,status").eq("workspace_id",workspaceId).gte("date",startDate(150)).limit(1500):Promise.resolve(empty),
     canInventory?supabase.from("stock").select("name,sku,quantity,low_stock,unit").eq("workspace_id",workspaceId).limit(1500):Promise.resolve(empty),
     canCrm?supabase.from("leads").select("name,company,next_follow_up_at").eq("workspace_id",workspaceId).not("next_follow_up_at","is",null).lt("next_follow_up_at",today+"T00:00:00Z").limit(500):Promise.resolve(empty),
-    ["admin","manager","accountant","storekeeper"].includes(user?.role)?supabase.from("purchase_orders").select("id,supplier_name,supplier_reference,status,expected_date").eq("workspace_id",workspaceId).not("expected_date","is",null).lt("expected_date",today).limit(500):Promise.resolve(empty)
+    ["admin","manager","accountant","storekeeper"].includes(user?.role)?supabase.from("purchase_orders").select("id,supplier_name,supplier_reference,status,expected_date").eq("workspace_id",workspaceId).not("expected_date","is",null).lt("expected_date",today).limit(500):Promise.resolve(empty),
+    canCrm?supabase.from("lead_activities").select("id,activity_type,body,due_at,completed_at").eq("workspace_id",workspaceId).is("completed_at",null).not("due_at","is",null).lt("due_at",today+"T00:00:00Z").limit(500):Promise.resolve(empty),
+    canInventory?supabase.from("inventory_batches").select("id,batch_number,quantity,expires_on").eq("workspace_id",workspaceId).gt("quantity",0).not("expires_on","is",null).lte("expires_on",new Date(Date.parse(today+"T00:00:00Z")+30*86400000).toISOString().slice(0,10)).limit(1000):Promise.resolve(empty)
    ]);
-   for(const result of [i,e,st,l,po])if(result.error)throw result.error;
-   const datasets=[i.data||[],e.data||[],st.data||[],l.data||[],po.data||[]];
-   const limits=[1000,1500,1500,500,500];
+   for(const result of [i,e,st,l,po,ta,ib])if(result.error)throw result.error;
+   const datasets=[i.data||[],e.data||[],st.data||[],l.data||[],po.data||[],ta.data||[],ib.data||[]];
+   const limits=[1000,1500,1500,500,500,500,1000];
    const restricted=(!canFinancial)||(!canInventory)||(!canCrm);
    const truncated=datasets.some((rows,index)=>rows.length>=limits[index]);
    const warnings=[];
    if(restricted)warnings.push("Some modules are hidden by your role. Signals cover only the records your role is allowed to read.");
    if(truncated)warnings.push("A source reached its safety row limit; results may be incomplete.");
    if(warnings.length)setCoverageWarning(warnings.join(" "));
-   setInsights(buildWorkspaceOperationalInsights({asOf:today,invoices:datasets[0],expenses:datasets[1],stock:datasets[2],leads:datasets[3],purchaseOrders:datasets[4]}));
+   setInsights(buildWorkspaceOperationalInsights({asOf:today,invoices:datasets[0],expenses:datasets[1],stock:datasets[2],leads:datasets[3],purchaseOrders:datasets[4],leadActivities:datasets[5],inventoryBatches:datasets[6]}));
    const {data:feedData,error:feedLoadError}=await supabase.rpc("main_workspace_list_business_insights",{p_workspace_id:workspaceId,p_limit:30});
    if(feedLoadError)throw feedLoadError;
    if(!feedData?.ok)throw new Error(feedData?.reason||"Saved business alerts are unavailable.");
