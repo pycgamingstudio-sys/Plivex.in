@@ -109,14 +109,14 @@ export function buildNovaScheduledReport(mode, data = {}) {
   const stock = data.stock || [];
   if (mode === "sales") {
     const rows = invoices.filter((row) => !row.is_draft);
-    return { title: "Sales summary", text: "Invoices: " + rows.length + "\nTotal invoiced: " + formatTotals(totalsByCurrency(rows, "total")) };
+    return { title: "Sales summary", text: "Last 7 days · invoices: " + rows.length + "\nTotal invoiced: " + formatTotals(totalsByCurrency(rows, "total")) };
   }
   if (mode === "pending_invoices") {
     const rows = invoices.filter((row) => !row.is_draft && !/paid|cancelled|void/i.test(String(row.status || "")));
     return { title: "Pending invoices", text: "Pending invoices: " + rows.length + "\nOutstanding total (invoice totals, not payment-ledger balance): " + formatTotals(totalsByCurrency(rows, "total")) };
   }
   if (mode === "expenses") {
-    return { title: "Expense summary", text: "Expense records: " + expenses.length + "\nRecorded expenses: " + formatTotals(totalsByCurrency(expenses, "amount")) };
+    return { title: "Expense summary", text: "Last 7 days · expense records: " + expenses.length + "\nRecorded expenses: " + formatTotals(totalsByCurrency(expenses, "amount")) };
   }
   if (mode === "low_stock") {
     const rows = stock.filter((row) => row.low_stock === true || (typeof row.low_stock === "number" && Number(row.quantity) <= row.low_stock));
@@ -125,7 +125,7 @@ export function buildNovaScheduledReport(mode, data = {}) {
   if (mode === "overview") {
     const sales = invoices.filter((row) => !row.is_draft);
     const pending = sales.filter((row) => !/paid|cancelled|void/i.test(String(row.status || "")));
-    return { title: "Business overview", text: "Invoices: " + sales.length + "\nInvoiced: " + formatTotals(totalsByCurrency(sales, "total")) + "\nPending invoices: " + pending.length + "\nExpenses: " + expenses.length + " records · " + formatTotals(totalsByCurrency(expenses, "amount")) + "\nLow-stock items: " + stock.filter((row) => row.low_stock === true || (typeof row.low_stock === "number" && Number(row.quantity) <= row.low_stock)).length };
+    return { title: "Business overview", text: "Last 7 days · invoices: " + sales.length + "\nInvoiced: " + formatTotals(totalsByCurrency(sales, "total")) + "\nPending invoices in this 7-day invoice window: " + pending.length + "\nExpenses: " + expenses.length + " records · " + formatTotals(totalsByCurrency(expenses, "amount")) + "\nLow-stock items: " + stock.filter((row) => row.low_stock === true || (typeof row.low_stock === "number" && Number(row.quantity) <= row.low_stock)).length };
   }
   return null;
 }
