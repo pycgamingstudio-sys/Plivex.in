@@ -44,6 +44,8 @@ jobs:
       - name: Test invoice document utility extraction
         run: npm run test:invoice-utils
       - run: npm run test:global
+      - name: Test provider integration adapters
+        run: npm run test:integrations
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
       - run: npm run lint
