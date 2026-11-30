@@ -33,10 +33,28 @@ test("Main Workspace signing is one-time, expiring and atomically audited",()=>{
   assert.match(app,/path="\/sign\/:token"/);
 });
 
-test("OCR uses private storage, Gemini extraction and human review",()=>{
+test("OCR creates and enforces a private, bounded MIME-restricted storage bucket",()=>{
+  const start=platform.indexOf("async function ensureBucket");
+  const end=platform.indexOf("async function signatureCreate",start);
+  const ensure=platform.slice(start,end);
+  assert.match(ensure,/listBuckets\(\)/);
+  assert.ok(ensure.includes("existing.public !== false"));
+  assert.ok(ensure.includes("createBucket(name, { public: false, fileSizeLimit: MAX_FILE_BYTES, allowedMimeTypes: mimeTypes }"));
+  assert.ok(ensure.includes("fileSizeLimit: MAX_FILE_BYTES"));
+  assert.ok(ensure.includes("allowedMimeTypes: mimeTypes"));
+  const startOcr=platform.indexOf("async function processOcr");
+  const endOcr=platform.indexOf("async function whatsappSend",startOcr);
+  const ocr=platform.slice(startOcr,endOcr);
+  assert.ok(ocr.includes('await ensureBucket(ctx.admin, "main-workspace-ocr"'));
+  assert.ok(ocr.includes('ctx.admin.storage.from("main-workspace-ocr").upload'));
+  assert.doesNotMatch(ocr,/getPublicUrl|createSignedUrl/);
+});
+
+test("OCR uses Gemini extraction with bounded retries and mandatory human review",()=>{
   assert.match(platform,/main-workspace-ocr/);
   assert.match(platform,/GEMINI_API_KEY/);
   assert.match(platform,/requiresHumanReview/);
+  assert.match(platform,/attempt\s*<\s*3/);
   assert.match(page,/Document OCR & AI extraction/);
   assert.match(page,/files\.length>10/);
 });
