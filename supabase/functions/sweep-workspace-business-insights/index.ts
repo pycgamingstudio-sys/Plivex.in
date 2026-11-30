@@ -8,6 +8,16 @@ const safeEqual=(left:string,right:string)=>{
 };
 const dateDaysAgo=(days:number)=>{const d=new Date();d.setUTCDate(d.getUTCDate()-days);return d.toISOString().slice(0,10);};
 const EMPTY={data:[],error:null};
+const ALLOWED_ORIGINS=new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://deploy-preview-139--plivex.netlify.app"]);
+const corsHeaders=(origin:string)=>({
+ "Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(origin)?origin:"https://plivex.in",
+ "Vary":"Origin",
+ "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-cron-secret",
+ "Access-Control-Allow-Methods":"POST, OPTIONS"
+});
+const respond=(body:unknown,status=200,origin="")=>new Response(JSON.stringify(body),{
+ status,headers:{...corsHeaders(origin),"Content-Type":"application/json"}
+});
 
 async function scanWorkspace(admin:any,workspaceId:string,role:string,today:string){
  const canFinancial=["admin","manager","accountant"].includes(role);
@@ -39,9 +49,12 @@ async function scanWorkspace(admin:any,workspaceId:string,role:string,today:stri
 }
 
 Deno.serve(async(req:Request)=>{
- if(req.method!=="POST")return Response.json({error:"Method not allowed"},{status:405});
+ const origin=req.headers.get("Origin")||"";
+ if(origin&&!ALLOWED_ORIGINS.has(origin))return new Response("Forbidden",{status:403,headers:corsHeaders(origin)});
+ if(req.method==="OPTIONS")return new Response("ok",{headers:corsHeaders(origin)});
+ if(req.method!=="POST")return respond({error:"Method not allowed"},405,origin);
  const url=Deno.env.get("SUPABASE_URL"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
- if(!url||!service)return Response.json({error:"Scheduler is not configured."},{status:503});
+ if(!url||!service)return respond({error:"Scheduler is not configured."},503,origin);
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  try{
   const today=new Date().toISOString().slice(0,10);
@@ -62,25 +75,25 @@ Deno.serve(async(req:Request)=>{
     }
     offset+=batch.length;if(batch.length<500)break;
    }
-   return Response.json({ok:failed===0,mode:"scheduled",as_of:today,workspaces_scanned:scanned,signals_persisted:signals,resolved,failed,errors:errors.slice(0,20)});
+   return respond({ok:failed===0,mode:"scheduled",as_of:today,workspaces_scanned:scanned,signals_persisted:signals,resolved,failed,errors:errors.slice(0,20)},200,origin);
   }
 
   const authorization=req.headers.get("Authorization")||"";
   const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
-  if(!authorization.startsWith("Bearer ")||!anonKey)return Response.json({error:"Unauthorized."},{status:401});
+  if(!authorization.startsWith("Bearer ")||!anonKey)return respond({error:"Unauthorized."},401,origin);
   const userClient=createClient(url,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:{user},error:userError}=await userClient.auth.getUser();
   if(userError||!user)return Response.json({error:"Unauthorized."},{status:401});
   const body=await req.json().catch(()=>({}));
   const workspaceId=String(body?.workspace_id||"").trim();
-  if(!workspaceId||workspaceId.length>200)return Response.json({error:"A valid workspace is required."},{status:400});
+  if(!workspaceId||workspaceId.length>200)return respond({error:"A valid workspace is required."},400,origin);
   const {data:membership,error:membershipError}=await admin.from("workspace_members").select("role,status").eq("workspace_id",workspaceId).eq("user_id",user.id).eq("status","active").maybeSingle();
   if(membershipError||!membership||!["admin","manager","accountant","storekeeper"].includes(String(membership.role)))
-   return Response.json({error:"You do not have access to business insights in this workspace."},{status:403});
+   return respond({error:"You do not have access to business insights in this workspace."},403,origin);
   const result=await scanWorkspace(admin,workspaceId,String(membership.role),today);
-  return Response.json({ok:true,mode:"workspace",as_of:today,workspace_id:workspaceId,...result});
+  return respond({ok:true,mode:"workspace",as_of:today,workspace_id:workspaceId,...result},200,origin);
  }catch(error){
   console.error("business insight sweep failed",(error as Error)?.message||"unknown");
-  return Response.json({error:"Business insight refresh failed."},{status:500});
+  return respond({error:"Business insight refresh failed."},500,origin);
  }
 });
