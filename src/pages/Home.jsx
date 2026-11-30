@@ -6,7 +6,7 @@ import { SignatureModal, Toast, WhatsAppNumberModal } from "@/components/invoice
 import { PricingModal } from "@/components/invoice/InvoicePricingModal.jsx";
 import { InvoiceEditor } from "@/components/invoice/InvoiceEditor.jsx";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { KEYS, pushItem, genId, deductStockForInvoice, loadList, loadState, removeState, tenantKey, saveInvoiceToServer } from "@/lib/stores";
+import { KEYS, pushItem, genId, deductStockForInvoice, loadState, removeState, tenantKey, saveInvoiceToServer } from "@/lib/stores";
 import { useAuth } from "@/lib/AuthContext";
 import { startCashfreeCheckout } from "@/lib/cashfree";
 import { usePaywall } from "@/lib/paywall";
@@ -23,7 +23,6 @@ import { getBillingForCountry, formatPlanPrice } from "@/global/billing/pricing.
 import { getCountryExperience } from "@/global/countries/country-experience.js";
 import { getGlobalInvoiceTaxValidationError } from "@/global/tax/invoice-export-policy.js";
 import {
-  Check,
   Download,
   FilePenLine,
   FilePlus2,
@@ -38,7 +37,6 @@ import {
   MessageSquareText,
   Moon,
   MoreHorizontal,
-  Send,
   Share2,
   Settings2,
   Sparkles,

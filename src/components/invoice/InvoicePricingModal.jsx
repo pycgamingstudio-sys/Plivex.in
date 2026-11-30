@@ -1,5 +1,5 @@
 import CurrentPlanCard from "@/components/CurrentPlanCard";
-import { getBillingForCountry, formatPlanPrice } from "@/global/billing/pricing.js";
+import { getBillingForCountry } from "@/global/billing/pricing.js";
 import { getCountryByCode } from "@/global/countries/country-registry.js";
 import { Check, Info, LockKeyhole, ShieldCheck, Sparkles, X, Zap } from "lucide-react";
 
