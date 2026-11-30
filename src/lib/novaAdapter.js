@@ -138,6 +138,56 @@ export function createNovaAdapter({ workspaceId, userId }) {
     if (error) throw asError(error, "Could not delete this memory.");
   }
 
+  async function listSchedules() {
+    requireScope();
+    const { data: tasks, error } = await supabase.from("nova_scheduled_tasks")
+      .select("id,prompt,schedule_kind,timezone,enabled,approval_required,next_run_at,last_run_at,last_status,metadata,project_id,created_at")
+      .eq("workspace_id", workspaceId).eq("created_by", userId)
+      .order("created_at", { ascending: false }).limit(100);
+    if (error) throw asError(error, "Could not load Nova scheduled tasks.");
+    if (!tasks?.length) return [];
+    const ids = tasks.map((task) => task.id);
+    const { data: runs, error: runError } = await supabase.from("nova_task_runs")
+      .select("id,task_id,status,result,error_code,started_at,completed_at,created_at")
+      .eq("workspace_id", workspaceId).eq("created_by", userId)
+      .in("task_id", ids).order("created_at", { ascending: false }).limit(200);
+    if (runError) throw asError(runError, "Could not load scheduled task history.");
+    const grouped = new Map();
+    for (const run of runs || []) {
+      const list = grouped.get(run.task_id) || [];
+      if (list.length < 5) list.push(run);
+      grouped.set(run.task_id, list);
+    }
+    return tasks.map((task) => ({ ...task, runs: grouped.get(task.id) || [] }));
+  }
+
+  async function saveSchedule(task) {
+    requireScope();
+    const { error } = await supabase.from("nova_scheduled_tasks").upsert({
+      id: task.id, workspace_id: workspaceId, created_by: userId,
+      project_id: task.project_id || task.projectId || null,
+      prompt: String(task.prompt || "").trim().slice(0, 2000),
+      schedule_kind: task.schedule_kind || "daily",
+      cron_expression: task.cron_expression || null,
+      run_at: task.run_at || null,
+      timezone: task.timezone || "UTC",
+      enabled: task.enabled !== false,
+      approval_required: task.approval_required !== false,
+      next_run_at: task.next_run_at || null,
+      last_run_at: task.last_run_at || null,
+      last_status: task.last_status || "scheduled",
+      metadata: task.metadata || {},
+      updated_at: nowIso(),
+    }, { onConflict: "id" });
+    if (error) throw asError(error, "Could not save this scheduled task.");
+  }
+
+  async function deleteSchedule(id) {
+    requireScope();
+    const { error } = await supabase.from("nova_scheduled_tasks").delete().eq("id", id).eq("workspace_id", workspaceId);
+    if (error) throw asError(error, "Could not delete this scheduled task.");
+  }
+
   async function searchMessages(query, limit = 30) {
     requireScope();
     const { data, error } = await supabase.rpc("nova_search_messages", { p_query: query, p_limit: limit });
@@ -193,5 +243,5 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return data || { ok: false, error: "No confirmation result was returned." };
   }
 
-  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, searchMessages, ask, confirm };
+  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, searchMessages, ask, confirm };
 }
