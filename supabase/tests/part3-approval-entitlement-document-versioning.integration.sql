@@ -29,6 +29,11 @@ begin
  values(v_workspace||':'||v_user::text,v_workspace,v_user,v_user,'part3-approval-v2@example.test','Part 3 Approval Owner','admin','active')
  on conflict(membership_key) do nothing;
 
+ -- The scope-isolation test needs a second active member; seed the highest
+ -- existing plan only inside this disposable test transaction.
+ insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,status,started_at,expires_at)
+ values(v_user,'part3-approval-v2@example.test',v_workspace,'pro','pro','active',now()-interval '1 day',now()+interval '1 year');
+
  v_result:=public.main_workspace_set_approval_policy_v2(
   v_workspace,v_user,'expense.create',true,100,'INR',
   '[{"mode":"all","roles":["manager","accountant"]},{"mode":"any","roles":["admin"]}]'::jsonb,
