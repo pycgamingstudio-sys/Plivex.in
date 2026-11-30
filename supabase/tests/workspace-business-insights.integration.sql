@@ -30,10 +30,10 @@ BEGIN
   IF position('coverage_limited' in v_def)=0 OR position('service_role_required' in v_def)=0 THEN
     RAISE EXCEPTION 'Persistence must reject non-service callers and preserve limited-coverage status';
   END IF;
-  IF position('has_ws_role' in v_list_def)=0 OR position('workspace_id = p_workspace_id' in v_list_def)=0 THEN
+  IF position('has_ws_role' in v_list_def)=0 OR position('workspace_id=p_workspace_id' in v_list_def)=0 THEN
     RAISE EXCEPTION 'Insight feed must enforce workspace membership and scope';
   END IF;
-  IF position('has_ws_role' in v_ack_def)=0 OR position('workspace_id = p_workspace_id' in v_ack_def)=0 THEN
+  IF position('has_ws_role' in v_ack_def)=0 OR position('workspace_id=p_workspace_id' in v_ack_def)=0 THEN
     RAISE EXCEPTION 'Acknowledgement must enforce workspace membership and scope';
   END IF;
   IF position('status=''resolved''' in v_def)=0 THEN
