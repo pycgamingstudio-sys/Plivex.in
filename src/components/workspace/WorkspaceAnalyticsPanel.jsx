@@ -3,6 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 import { buildBusinessHealthScore,buildInvoiceAuditFindings,buildExpenseDuplicateCandidates,buildInventoryReorderSuggestions } from "@/global/analytics/business-insights";
 import { BarChart3,RefreshCw,Save,Trash2 } from "lucide-react";
+import WorkspaceOperationalInsights from "@/components/workspace/WorkspaceOperationalInsights";
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
@@ -12,6 +13,7 @@ export default function WorkspaceAnalyticsPanel(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;
  const [reports,setReports]=useState([]);const [reportName,setReportName]=useState("");const [metrics,setMetrics]=useState(["invoice_count","invoice_total","expense_total"]);const [groupBy,setGroupBy]=useState("month");const [days,setDays]=useState("90");const [rows,setRows]=useState([]);
  const [forecast,setForecast]=useState([]);const [sales,setSales]=useState([]);
+
  const [healthReview,setHealthReview]=useState(null);const [reviewBusy,setReviewBusy]=useState(false);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Analytics request failed.");return data;};
@@ -71,6 +73,7 @@ export default function WorkspaceAnalyticsPanel(){
  return <section className="rounded-2xl border bg-white p-4 sm:p-5">
   <div className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Business intelligence & cash-flow analytics</h2></div>
   <p className="mt-1 text-xs text-slate-500">Build saved reports from Workspace invoices, expenses, leads and stock. Amounts stay grouped by currency; no FX totals are mixed.</p>
+  <WorkspaceOperationalInsights/>
   <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-3">
    <div className="flex flex-wrap items-center justify-between gap-2">
     <div><h3 className="text-sm font-semibold text-slate-900">Business health & data-quality review</h3><p className="mt-1 text-xs text-slate-600">Currency-scoped operational signals and review candidates. Nothing is changed automatically.</p></div>
