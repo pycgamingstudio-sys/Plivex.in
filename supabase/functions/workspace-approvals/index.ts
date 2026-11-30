@@ -192,7 +192,7 @@ async function handle(ctx: any, body: any) {
       ctx.admin.from("workspace_approval_steps").select("id,request_id,level,approver_role,status,due_at,escalated_at,decision_note").eq("workspace_id", ctx.workspaceId).in("request_id", ids),
     ]) : [{ data: [], error: null }, { data: [], error: null }];
     if (parallel.error || sequential.error) throw new Error("APPROVAL_QUEUE_UNAVAILABLE");
-    const byId = new Map((requests || []).map((item: any) => [item.id, { ...item, parallel_steps: [], steps: [] }]));
+    const byId = new Map<string, any>((requests || []).map((item: any) => [item.id, { ...item, parallel_steps: [], steps: [] }]));
     for (const step of parallel.data || []) byId.get(step.request_id)?.parallel_steps.push(step);
     for (const step of sequential.data || []) byId.get(step.request_id)?.steps.push(step);
     return { ok: true, requests: [...byId.values()] };
