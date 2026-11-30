@@ -5,7 +5,7 @@ create table if not exists public.workspace_business_insights (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
   signal_key text not null check (length(signal_key) between 1 and 80),
-  insight_type text not null check (insight_type in ('low_stock','overdue_invoices','overdue_purchase_orders','overdue_followups','unusual_expenses','falling_sales')),
+  insight_type text not null check (insight_type in ('low_stock','overdue_invoices','overdue_purchase_orders','overdue_followups','overdue_tasks','expired_inventory','expiring_inventory','unusual_expenses','falling_sales')),
   severity text not null check (severity in ('high','medium','low')),
   title text not null check (length(title) between 1 and 160),
   summary text not null check (length(summary) between 1 and 2000),
