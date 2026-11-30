@@ -1,6 +1,6 @@
 const finite=(value)=>{if(value===null||value===undefined||value==="")return null;const n=Number(value);return Number.isFinite(n)?n:null;};
 const dateKey=value=>String(value||"").slice(0,10);
-const validDate=value=>/^\\d{4}-\\d{2}-\\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T00:00:00Z"));
+const validDate=value=>/^\d{4}-\d{2}-\d{2}$/.test(value)&&Number.isFinite(Date.parse(value+"T00:00:00Z"));
 const monthKey=value=>dateKey(value).slice(0,7);
 const monthStart=(year,offset)=>new Date(Date.UTC(year,offset,1)).toISOString().slice(0,7);
 const daysBetween=(from,to)=>Math.floor((Date.parse(to+"T00:00:00Z")-Date.parse(from+"T00:00:00Z"))/86400000);
