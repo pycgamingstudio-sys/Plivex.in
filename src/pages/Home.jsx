@@ -1,6 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { money, dateLabel, computeTotal, normalizePhone } from "@/lib/invoice-document-utils.js";
+import { InvoicePreview } from "@/components/invoice/InvoicePreview.jsx";
+export { InvoicePreview } from "@/components/invoice/InvoicePreview.jsx";
+import { SignatureModal, Toast, WhatsAppNumberModal } from "@/components/invoice/InvoiceDialogs.jsx";
+import { PricingModal } from "@/components/invoice/InvoicePricingModal.jsx";
+import { InvoiceEditor } from "@/components/invoice/InvoiceEditor.jsx";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { KEYS, pushItem, genId, deductStockForInvoice, loadList, loadState, removeState, tenantKey, saveInvoiceToServer } from "@/lib/stores";
+import { KEYS, pushItem, genId, deductStockForInvoice, loadState, removeState, tenantKey, saveInvoiceToServer } from "@/lib/stores";
 import { useAuth } from "@/lib/AuthContext";
 import { startCashfreeCheckout } from "@/lib/cashfree";
 import { usePaywall } from "@/lib/paywall";
@@ -8,31 +14,19 @@ import { createInvoiceShareLink } from "@/lib/invoiceShare";
 import { trackStaffAction } from "@/lib/staffTracking";
 import PresenceBeacon from "@/components/PresenceBeacon";
 import Logo from "@/components/Logo";
-import HSNAutocomplete from "@/components/HSNAutocomplete";
-import CurrentPlanCard from "@/components/CurrentPlanCard";
-import DesignPicker from "@/components/invoice/DesignPicker";
-import { DEFAULT_DESIGN_ID, InvoiceDesign, isPremiumDesign } from "@/components/invoice/designs";
-import { SUPPORTED_CURRENCIES, formatMoney, amountInWords } from "@/lib/currency";
+import { DEFAULT_DESIGN_ID, isPremiumDesign } from "@/components/invoice/designs";
+import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { backend } from "@/api/backendClient";
-import GlobalTaxEditor from "@/components/invoice/GlobalTaxEditor";
 import { calculateInvoiceGlobalTax, resolveInvoiceCurrencyForWorkspace } from "@/global/tax/invoice-tax-integration.js";
 import { getCountryByCode } from "@/global/countries/country-registry.js";
 import { getBillingForCountry, formatPlanPrice } from "@/global/billing/pricing.js";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
 import { getGlobalInvoiceTaxValidationError } from "@/global/tax/invoice-export-policy.js";
 import {
-  AlertCircle,
-  BadgeCheck,
-  BriefcaseBusiness,
-  CalendarDays,
-  Check,
-  Copy,
   Download,
   FilePenLine,
   FilePlus2,
   FileText,
-  ImagePlus,
-  Info,
   History,
   Layers3,
   LayoutDashboard,
@@ -43,18 +37,10 @@ import {
   MessageSquareText,
   Moon,
   MoreHorizontal,
-  Pencil,
-  Plus,
-  RotateCcw,
-  Scissors,
-  Send,
   Share2,
   Settings2,
-  ShieldCheck,
   Sparkles,
   Sun,
-  Trash2,
-  WalletCards,
   X,
   Zap,
 } from "lucide-react";
@@ -71,14 +57,6 @@ const initialInvoice = {
   notes: "", terms: "", upiId: "", shareUpiPayment: false, design: "classic",
 };
 
-const inputClass = "plivex-form-field mt-1.5 min-h-10 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-[13px] leading-5 text-foreground shadow-[0_1px_2px_rgba(15,23,42,.025)] transition-[border-color,box-shadow] placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10";
-const smallInputClass = "plivex-form-field min-h-9 w-full rounded-lg border border-border bg-card px-2.5 py-2 text-[13px] text-foreground focus:border-primary focus:ring-2 focus:ring-primary/10";
-const descInputClass = "plivex-form-field min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3.5 py-3 text-[14px] text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10";
-const itemDescInputClass = "block w-full min-w-0 max-w-full rounded-lg border bg-card px-3 text-[14px] text-black transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10 sm:px-3.5";
-const dateInputClass = "plivex-form-field mt-1.5 block h-11 w-full min-w-0 cursor-pointer rounded-xl border border-border bg-card px-3 text-[14px] font-medium text-foreground transition-colors focus:border-primary focus:ring-2 focus:ring-primary/10 sm:min-w-[150px]";
-const invalidInputClass = "border-destructive focus:border-destructive focus:ring-destructive/10";
-const withErrorClass = (baseClass, error) => `${baseClass} ${error ? invalidInputClass : ""}`;
-
 function useStored(key, fallback, resetMarker) {
   const scopedKey = tenantKey(key);
   const [value, setValue] = useState(() => {
@@ -94,36 +72,6 @@ function useStored(key, fallback, resetMarker) {
   });
   useEffect(() => { try { localStorage.setItem(scopedKey, JSON.stringify(value)); } catch { /* local persistence is best effort */ } }, [scopedKey, value]);
   return [value, setValue];
-}
-
-function Field({ label, children, hint, error }) {
-  return (
-    <label className="block min-w-0 text-[12px] font-semibold leading-5 text-slate-600">
-      <span className="flex items-center justify-between">{label}{hint && <span className="font-normal opacity-70">{hint}</span>}</span>
-      {children}
-      {error && <span className="mt-1 flex items-center gap-1 text-[11px] font-medium text-destructive"><AlertCircle className="h-3 w-3" />{error}</span>}
-    </label>
-  );
-}
-
-function openPicker(event) {
-  // Open the native calendar straight away on tap/click (no need to aim at the tiny icon).
-  try { if (typeof event.currentTarget.showPicker === "function") event.currentTarget.showPicker(); } catch { /* some browsers need a user gesture; typing still works */ }
-}
-
-function SectionCard({ icon: Icon, title, eyebrow, children, action }) {
-  return (
-    <section className="rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)] transition-colors sm:p-5">
-      <div className="mb-4 flex items-start justify-between gap-3">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-100 to-indigo-100 text-primary ring-1 ring-violet-200/60"><Icon className="h-4 w-4" /></div>
-          <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary/70">{eyebrow || "Invoice details"}</p><h2 className="mt-0.5 text-[15px] font-bold tracking-[-0.025em] text-slate-900">{title}</h2></div>
-        </div>
-        {action}
-      </div>
-      {children}
-    </section>
-  );
 }
 
 function Sidebar({ onNew, onPricing }) {
@@ -184,132 +132,6 @@ function MobileMenu({ open, onClose, onNew, onPricing }) {
   );
 }
 
-function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalTaxCalculation, errors, onClearError, onToast, onSignature, canAccess = () => true, onLocked = () => {}, design }) {
-  const stockItems = loadList(KEYS.stock);
-  const activeWorkspaceCountry = workspaceTaxProfile?.countryCode || user?.country_code || "";
-  const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
-  const baseCurrencyCode = workspaceTaxProfile?.currencyCode || user?.currency_code || invoice.currency || "";
-  const countryExperience = getCountryExperience(activeWorkspaceCountry);
-  const canUseMultiCurrency = activeWorkspaceCountry === "IN" && canAccess("multi_currency");
-  const setBusiness = (key, value) => { setInvoice((old) => ({ ...old, business: { ...old.business, [key]: value } })); if (key === "name") onClearError("businessName"); };
-  const setClient = (key, value) => { setInvoice((old) => ({ ...old, client: { ...old.client, [key]: value } })); if (key === "name") onClearError("clientName"); };
-  const updateItem = (id, key, value) => {
-    setInvoice((old) => ({ ...old, items: old.items.map((item) => item.id === id ? { ...item, [key]: key === "quantity" || key === "rate" ? (value === "" ? "" : Number(value)) : value } : item) }));
-    if (key === "description") onClearError(`item.${id}.description`);
-    if (key === "rate") onClearError(`item.${id}.rate`);
-  };
-  const addItem = () => { const id = `item-${Date.now()}`; setInvoice((old) => ({ ...old, items: [...old.items, { id, description: "", quantity: "", rate: "", gstRate: old.taxRate, unitCode: "OTH" }] })); onToast("Line item added"); };
-  const duplicateItem = (item) => { const id = `item-${Date.now()}`; setInvoice((old) => ({ ...old, items: [...old.items, { ...item, id, description: `${item.description} (copy)` }] })); onToast("Line item duplicated"); };
-  const deleteItem = (id) => { if (invoice.items.length === 1) { onToast("Keep at least one line item", "info"); return; } setInvoice((old) => ({ ...old, items: old.items.filter((item) => item.id !== id) })); onToast("Line item removed", "info"); };
-  const uploadImage = (event, key) => { const file = event.target.files?.[0]; if (!file) return; const reader = new FileReader(); reader.onload = () => { setInvoice((old) => ({ ...old, [key]: String(reader.result) })); onToast(`${key === "logo" ? "Logo" : "Signature"} added`); }; reader.readAsDataURL(file); };
-  return (
-    <div className="space-y-4">
-      <SectionCard icon={Sparkles} eyebrow="Look & feel" title="Invoice design" action={<span className="font-mono-ui text-[10px] text-muted-foreground">2 free · 3 pro</span>}>
-        <DesignPicker value={design} onChange={(id) => setInvoice((old) => ({ ...old, design: id }))} canPremium={canAccess("premium_designs")} onLocked={onLocked} />
-      </SectionCard>
-      <SectionCard icon={BriefcaseBusiness} eyebrow="From" title="Your business" action={<span className="flex items-center gap-1 text-[10px] text-emerald-600"><BadgeCheck className="h-3 w-3" />Ready to send</span>}>
-        <div className="grid gap-3 sm:grid-cols-2"><Field label="Your Business Name" error={errors.businessName}><input required data-testid="input-business-name" className={withErrorClass(inputClass, errors.businessName)} value={invoice.business.name} onChange={(e) => setBusiness("name", e.target.value)} placeholder="Your Business Name (required)" /></Field><Field label={isGlobalWorkspace ? (countryExperience?.business.registrationLabel || "Tax registration number") : "GSTIN"} hint="Optional"><input data-testid="input-gstin" className={inputClass} value={invoice.business.gstin} onChange={(e) => setBusiness("gstin", e.target.value)} placeholder={isGlobalWorkspace ? `Enter ${countryExperience?.business.registrationLabel || "local tax registration number"}` : "22AAAAA0000A1Z5"} /></Field><Field label="Email"><input data-testid="input-business-email" type="email" className={inputClass} value={invoice.business.email} onChange={(e) => setBusiness("email", e.target.value)} placeholder="you@studio.in" /></Field><Field label="Phone"><input data-testid="input-business-phone" className={inputClass} value={invoice.business.phone} onChange={(e) => setBusiness("phone", e.target.value)} placeholder={getCountryByCode(activeWorkspaceCountry)?.phoneCode || ""} /></Field></div>
-        <Field label="Business address"><textarea data-testid="input-business-address" className={`${inputClass} min-h-[68px]`} value={invoice.business.address} onChange={(e) => setBusiness("address", e.target.value)} placeholder="Enter address (optional)" /></Field>
-        <div className="mt-4 flex flex-wrap items-center gap-2.5 border-t pt-4">{canAccess("custom_logo") ? (<label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"><ImagePlus className="h-3.5 w-3.5" />{invoice.logo ? "Replace logo" : "Add logo"}<input data-testid="input-logo-upload" type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => uploadImage(e, "logo")} /></label>) : (<button type="button" onClick={onLocked} className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"><LockKeyhole className="h-3.5 w-3.5" />{invoice.logo ? "Replace logo" : "Add logo"}<span className="rounded bg-primary/15 px-1.5 py-0.5 font-mono-ui text-[9px] font-bold uppercase text-primary">Pro</span></button>)}<button data-testid="button-draw-signature" onClick={onSignature} className="flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"><Pencil className="h-3.5 w-3.5" />{invoice.signature ? "Edit signature" : "Draw signature"}</button><label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-[11px] font-semibold text-muted-foreground transition-colors hover:border-primary/50 hover:text-primary"><ImagePlus className="h-3.5 w-3.5" />Upload signature<input data-testid="input-signature-upload" type="file" accept="image/png,image/jpeg" className="hidden" onChange={(e) => uploadImage(e, "signature")} /></label><span className="text-[10px] text-muted-foreground">Optional · shown on the final page</span></div>
-      </SectionCard>
-      <SectionCard icon={WalletCards} eyebrow="Bill to" title="Client details">
-        <div className="grid gap-3 sm:grid-cols-2"><Field label="Client Business Name" error={errors.clientName}><input required data-testid="input-client-name" className={withErrorClass(inputClass, errors.clientName)} value={invoice.client.name} onChange={(e) => setClient("name", e.target.value)} placeholder="Client Business Name (required)" /></Field><Field label="Company" hint="Optional"><input data-testid="input-client-company" className={inputClass} value={invoice.client.company} onChange={(e) => setClient("company", e.target.value)} placeholder="Company name (optional)" /></Field><Field label="Email"><input data-testid="input-client-email" type="email" className={inputClass} value={invoice.client.email} onChange={(e) => setClient("email", e.target.value)} placeholder="accounts@client.com" /></Field><Field label="Phone"><input data-testid="input-client-phone" className={inputClass} value={invoice.client.phone} onChange={(e) => setClient("phone", e.target.value)} placeholder={getCountryByCode(activeWorkspaceCountry)?.phoneCode || ""} /></Field><Field label={isGlobalWorkspace ? "Client tax registration number" : "GSTIN"} hint="Optional"><input data-testid="input-client-gstin" className={inputClass} value={invoice.client.gstin} onChange={(e) => setClient("gstin", e.target.value)} placeholder={isGlobalWorkspace ? "Enter local tax number (optional)" : "22AAAAA0000A1Z5"} /></Field></div><Field label="Client address"><textarea data-testid="input-client-address" className={`${inputClass} min-h-[68px]`} value={invoice.client.address} onChange={(e) => setClient("address", e.target.value)} placeholder="Enter address (optional)" /></Field>
-      </SectionCard>
-      <SectionCard icon={CalendarDays} eyebrow="Control the details" title="Invoice settings">
-        <div className="grid gap-3 sm:grid-cols-2"><Field label="Invoice no."><input data-testid="input-invoice-number" className={inputClass} value={invoice.number} onChange={(e) => setInvoice((old) => ({ ...old, number: e.target.value }))} placeholder="INV-0001 (optional)" /></Field>{!canUseMultiCurrency ? <Field label={`Workspace base currency · ${baseCurrencyCode || invoice.currency}`}><div data-testid="workspace-base-currency" className={`${inputClass} flex min-h-10 items-center justify-between gap-2 bg-muted/40`}><span className="font-semibold">{baseCurrencyCode || invoice.currency}</span><span className="text-[10px] text-muted-foreground">Included on every plan</span></div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Invoices always use your Workspace's verified base currency. Additional currencies are a separate feature.</p>{!isGlobalWorkspace && <button type="button" onClick={onLocked} className="mt-1 flex items-center gap-1 text-[10px] font-semibold text-primary hover:underline"><LockKeyhole className="h-3 w-3" />Unlock additional currencies</button>}</Field> : <Field label="Currency"><select data-testid="select-currency" className={inputClass} value={invoice.currency} onChange={(e) => setInvoice((old) => ({ ...old, currency: e.target.value }))}>{SUPPORTED_CURRENCIES.map((currency) => <option key={currency.code} value={currency.code}>{currency.label}</option>)}</select></Field>}<Field label="Issue date" error={errors.issueDate}><input data-testid="input-issue-date" type="date" onClick={openPicker} className={withErrorClass(dateInputClass, errors.issueDate)} value={invoice.issueDate} onChange={(e) => { setInvoice((old) => ({ ...old, issueDate: e.target.value })); if (e.target.value) onClearError("issueDate"); }} /></Field><Field label="Due date"><input data-testid="input-due-date" type="date" min={invoice.issueDate || undefined} onClick={openPicker} className={dateInputClass} value={invoice.dueDate} onChange={(e) => setInvoice((old) => ({ ...old, dueDate: e.target.value }))} /></Field></div>
-        {!isGlobalWorkspace && <div className="mt-3"><Field label="Your UPI ID / VPA" hint="Optional · adds a pay QR"><input data-testid="input-upi-id" className={inputClass} value={invoice.upiId || ""} onChange={(e) => setInvoice((old) => ({ ...old, upiId: e.target.value }))} placeholder="9876543210@paytm" /></Field><label className="mt-2 flex items-start gap-2 text-xs text-muted-foreground"><input type="checkbox" checked={invoice.shareUpiPayment === true} onChange={(e) => setInvoice((old) => ({ ...old, shareUpiPayment: e.target.checked }))} /><span>Show UPI pay link and QR on the customer invoice-share page</span></label></div>}
-      </SectionCard>
-      <SectionCard icon={FileText} eyebrow="What you did" title="Line items" action={<span className="font-mono-ui text-[10px] text-muted-foreground">{invoice.items.length.toString().padStart(2, "0")} items</span>}>
-        <div className="space-y-3">
-          {invoice.items.map((item, index) => (
-            <div data-testid={`row-line-item-${item.id}`} key={item.id} className="rounded-lg border bg-background/50 p-3 transition-colors hover:border-primary/30 flex flex-col" style={{ gap: "12px", width: "100%" }}>
-              <div className="flex items-start gap-2 w-full">
-                <span className="pt-3 font-mono-ui text-[10px] text-muted-foreground shrink-0">{String(index + 1).padStart(2, "0")}</span>
-                <div className="min-w-0 flex-1 w-full">
-                  <Field label="" error={errors[`item.${item.id}.description`]}>
-                    {isGlobalWorkspace ? <input value={item.description} onChange={(event) => { updateItem(item.id, "description", event.target.value); onClearError(`item.${item.id}.description`); }} placeholder="Product or service description" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} /> : <HSNAutocomplete value={item.description} onChange={(v) => { updateItem(item.id, "description", v); onClearError(`item.${item.id}.description`); }} onSelect={(s) => { updateItem(item.id, "description", s.description); updateItem(item.id, "gstRate", s.gst_rate); updateItem(item.id, "hsnSac", s.hsn_code); onToast(`HSN ${s.hsn_code} · ${s.gst_rate}% applied`); }} placeholder="Item name — type to search HSN" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} style={{ flex: "1 1 auto", minHeight: "42px", width: "100%" }} />}
-                  </Field>
-                  {!isGlobalWorkspace && item.hsnSac && <p className="mt-1 text-[10px] text-muted-foreground">HSN/SAC: {item.hsnSac}</p>}
-                  {!isGlobalWorkspace && <label className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground">Unit<select className="rounded-md border border-border bg-background px-2 py-1 text-[10px]" value={item.unitCode || "OTH"} onChange={(e) => updateItem(item.id, "unitCode", e.target.value)}>{["OTH","NOS","KGS","GMS","LTR","MLT","MTR","MTS","PCS","BOX","SET","HRS","DZN"].map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>}
-                </div>
-              </div>
-              <div className="flex items-center gap-2 w-full">
-                <span className="w-10 shrink-0 text-[10px] font-semibold text-muted-foreground">Qty</span>
-                <input data-testid={`input-item-quantity-${item.id}`} type="number" min="0" className={`${smallInputClass} flex-1`} value={item.quantity} onChange={(e) => updateItem(item.id, "quantity", e.target.value)} placeholder="Qty" aria-label="Quantity" />
-              </div>
-              <div className="flex items-center gap-2 w-full">
-                <span className="w-10 shrink-0 text-[10px] font-semibold text-muted-foreground">Rate</span>
-                <div className="flex-1">
-                  <Field label="" error={errors[`item.${item.id}.rate`]}><div data-testid={`currency-rate-field-${item.id}`} className={withErrorClass("flex min-w-0 w-full items-stretch overflow-hidden rounded-md border bg-background focus-within:border-primary", errors[`item.${item.id}.rate`])}><span className="flex shrink-0 items-center border-r bg-muted/50 px-2.5 text-[10px] font-semibold text-muted-foreground">{invoice.currency || baseCurrencyCode || "Currency"}</span><input required data-testid={`input-item-rate-${item.id}`} type="number" min="0" className={`${smallInputClass} min-w-0 flex-1 border-0 bg-transparent px-2.5 focus-visible:ring-0`} value={item.rate} onChange={(e) => updateItem(item.id, "rate", e.target.value)} placeholder="0.00" aria-label="Rate or amount" /></div></Field>
-                </div>
-              </div>
-              <div className="flex items-center gap-2 w-full">
-                {isGlobalWorkspace ? (
-                  <span className="w-10 shrink-0 text-[10px] font-semibold text-muted-foreground">Tax</span>
-                ) : (
-                  <>
-                    <span className="w-10 shrink-0 text-[10px] font-semibold text-muted-foreground">GST</span>
-                    <select data-testid={`select-item-gst-${item.id}`} className={`${smallInputClass} flex-1`} value={item.gstRate ?? invoice.taxRate} onChange={(e) => updateItem(item.id, "gstRate", e.target.value)}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select>
-                  </>
-                )}
-              </div>
-              <div className="flex items-center justify-end gap-2 pt-1">
-                <button data-testid={`button-duplicate-item-${item.id}`} onClick={() => duplicateItem(item)} className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-secondary hover:text-primary" aria-label="Duplicate line item"><Copy className="h-3.5 w-3.5" /></button>
-                <button data-testid={`button-delete-item-${item.id}`} onClick={() => deleteItem(item.id)} className="rounded-md p-2 text-muted-foreground transition-colors hover:bg-destructive/10 hover:text-destructive" aria-label="Delete line item"><Trash2 className="h-3.5 w-3.5" /></button>
-              </div>
-            </div>
-          ))}
-        </div>
-        <button data-testid="button-add-line-item" onClick={addItem} className="mt-4 flex items-center gap-2 rounded-lg border border-dashed px-3 py-2 text-[11px] font-bold text-primary transition-colors hover:bg-secondary"><Plus className="h-3.5 w-3.5" />Add line item</button>
-        <datalist id="stock-suggestions">{stockItems.map((p) => <option key={p.id} value={p.name} />)}</datalist>
-      </SectionCard>
-      <SectionCard icon={Scissors} eyebrow="Tune the total" title="Tax & discount">
-        {isGlobalWorkspace ? (
-          <GlobalTaxEditor invoice={invoice} setInvoice={setInvoice} workspaceProfile={workspaceTaxProfile} calculation={globalTaxCalculation} />
-        ) : (
-          <div className="grid gap-3 sm:grid-cols-2">
-            <Field label="Default GST rate"><div className="relative"><select data-testid="input-tax-rate" className={inputClass} value={invoice.taxRate} onChange={(e) => { const rate = Number(e.target.value); setInvoice((old) => ({ ...old, taxRate: rate, items: old.items.map((item) => ({ ...item, gstRate: rate })) })); }}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></div></Field>
-            <div className="sm:col-span-2"><Field label="GST breakdown"><div className="flex gap-1 rounded-lg border bg-background p-1"><button type="button" data-testid="button-tax-split" onClick={() => setInvoice((old) => ({ ...old, taxMode: "split" }))} className={`flex-1 rounded-md px-2 py-2 text-[10px] font-bold transition-colors ${invoice.taxMode === "split" ? "bg-secondary text-primary" : "text-muted-foreground"}`}>CGST + SGST</button><button type="button" data-testid="button-tax-igst" onClick={() => setInvoice((old) => ({ ...old, taxMode: "igst" }))} className={`flex-1 rounded-md px-2 py-2 text-[10px] font-bold transition-colors ${invoice.taxMode === "igst" ? "bg-secondary text-primary" : "text-muted-foreground"}`}>IGST</button></div></Field></div>
-          </div>
-        )}
-        <div className="mt-3">
-          <Field label="Discount"><div className="grid grid-cols-[minmax(0,1fr)_76px] items-start gap-2"><input data-testid="input-discount" aria-label="Discount amount" type="number" inputMode="decimal" min="0" className={`${inputClass} mt-1.5 w-full min-w-0 px-3 text-[16px] font-semibold tabular-nums`} value={invoice.discount} placeholder="0" onChange={(e) => setInvoice((old) => ({ ...old, discount: e.target.value === "" ? "" : Number(e.target.value) }))} /><select data-testid="select-discount-type" aria-label="Discount type" className={`${inputClass} mt-1.5 w-full min-w-0 px-2 text-[15px] font-semibold`} value={invoice.discountType} onChange={(e) => setInvoice((old) => ({ ...old, discountType: e.target.value }))}><option value="percent">%</option><option value="flat">{invoice.currency || baseCurrencyCode || "Currency"}</option></select></div></Field>
-        </div>
-      </SectionCard>
-      <SectionCard icon={Send} eyebrow="A little context" title="Notes & terms">
-        <div className="grid gap-3 sm:grid-cols-2"><Field label="Note to client" hint="Warm and human"><textarea data-testid="input-notes" className={`${inputClass} min-h-[96px] resize-y`} value={invoice.notes} onChange={(e) => setInvoice((old) => ({ ...old, notes: e.target.value }))} /></Field><Field label="Payment terms"><textarea data-testid="input-terms" className={`${inputClass} min-h-[96px] resize-y`} value={invoice.terms} onChange={(e) => setInvoice((old) => ({ ...old, terms: e.target.value }))} /></Field></div>
-      </SectionCard>
-    </div>
-  );
-}
-
-function money(value, currency) { return formatMoney(value, currency); }
-function dateLabel(value, locale = "en-IN") { if (!value) return "—"; return new Date(`${value}T00:00:00`).toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" }); }
-
-function computeTotal(invoice) {
-  const subtotal = invoice.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.rate) || 0), 0);
-  const discount = Number(invoice.discount) || 0;
-  const discountValue = invoice.discountType === "percent" ? subtotal * Math.max(0, discount) / 100 : Math.max(0, discount);
-  const taxable = Math.max(0, subtotal - discountValue);
-  const taxValue = invoice.items.reduce((sum, item) => {
-    const itemSubtotal = Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.rate) || 0);
-    const itemDiscount = subtotal > 0 ? discountValue * (itemSubtotal / subtotal) : 0;
-    return sum + Math.max(0, itemSubtotal - itemDiscount) * Math.max(0, item.gstRate ?? invoice.taxRate) / 100;
-  }, 0);
-  if (invoice.globalTaxCalculation && invoice.globalTaxCalculation.status !== "india_legacy") return invoice.globalTaxCalculation.ok ? invoice.globalTaxCalculation.totalMinor / 100 : Math.max(0, taxable);
-  return Math.max(0, taxable + taxValue);
-}
-
-function normalizePhone(raw) {
-  const digits = String(raw || "").replace(/\D/g, "");
-  // Accept Indian local numbers and international E.164 numbers (without the +).
-  if (digits.length === 10) return `91${digits}`;
-  if (digits.length === 11 && digits.startsWith("0")) return `91${digits.slice(1)}`;
-  if (digits.length >= 11 && digits.length <= 15 && !digits.startsWith("0")) return digits;
-  return null;
-}
-
-const INVOICE_WIDTH = 794; // A4 at 96dpi
 let pdfLibraryPromise;
 const loadPdfLibraries = () => {
   if (!pdfLibraryPromise) {
@@ -351,221 +173,6 @@ async function waitForInvoicePreview(timeoutMs = 5000) {
 
 // Draws the invoice at its true A4 width and shrinks it to fit whatever space is available,
 // so the whole preview is always visible without sideways scrolling.
-function ScaledPreview({ children }) {
-  const wrapRef = useRef(null);
-  const innerRef = useRef(null);
-  const [scale, setScale] = useState(1);
-  const [height, setHeight] = useState(undefined);
-  useEffect(() => {
-    const wrap = wrapRef.current;
-    const inner = innerRef.current;
-    if (!wrap || !inner) return undefined;
-    const update = () => {
-      const available = wrap.clientWidth;
-      if (!available) return; // hidden tab — measure again when it becomes visible
-      const next = Math.min(1, available / INVOICE_WIDTH);
-      setScale(next);
-      setHeight(Math.ceil(inner.offsetHeight * next));
-    };
-    update();
-    const observer = typeof ResizeObserver !== "undefined" ? new ResizeObserver(update) : null;
-    if (observer) { observer.observe(wrap); observer.observe(inner); }
-    window.addEventListener("resize", update);
-    return () => { if (observer) observer.disconnect(); window.removeEventListener("resize", update); };
-  }, []);
-  return (
-    <div ref={wrapRef} className="preview-scale-wrap w-full overflow-hidden" style={{ height }}>
-      <div ref={innerRef} className="preview-scale-inner" style={{ width: INVOICE_WIDTH, transform: `scale(${scale})`, transformOrigin: "top left" }}>{children}</div>
-    </div>
-  );
-}
-
-export function InvoicePreview({ invoice, design }) {
-  const invoiceCountry = invoice.workspaceCountryCode || invoice.globalTaxProfileSnapshot?.countryCode || "";
-  const invoiceLocale = invoice.globalTaxProfileSnapshot?.localeCode || getCountryExperience(invoiceCountry)?.defaultLocale || getCountryByCode(invoiceCountry)?.locales?.[0] || "en";
-  const invoiceMoney = (value, currency) => formatMoney(value, currency, invoiceLocale);
-  const invoiceDateLabel = (value, locale) => dateLabel(value, locale || invoiceLocale);
-  const subtotal = useMemo(() => invoice.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.rate) || 0), 0), [invoice.items]);
-  const discount = Number(invoice.discount) || 0;
-  const discountValue = invoice.discountType === "percent" ? subtotal * Math.max(0, discount) / 100 : Math.max(0, discount);
-  const taxable = Math.max(0, subtotal - discountValue);
-  const taxValue = useMemo(() => invoice.items.reduce((sum, item) => {
-    const itemSubtotal = Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.rate) || 0);
-    const itemDiscount = subtotal > 0 ? discountValue * (itemSubtotal / subtotal) : 0;
-    return sum + Math.max(0, itemSubtotal - itemDiscount) * Math.max(0, item.gstRate ?? invoice.taxRate) / 100;
-  }, 0), [discountValue, invoice.items, invoice.taxRate, subtotal]);
-  const globalCalculation = invoice.globalTaxCalculation?.ok && invoice.globalTaxCalculation.status !== "india_legacy" ? invoice.globalTaxCalculation : null;
-  const isGlobalInvoice = invoice.globalTaxCalculation && invoice.globalTaxCalculation.status !== "india_legacy";
-  const renderedTaxValue = globalCalculation ? globalCalculation.taxMinor / 100 : isGlobalInvoice ? 0 : taxValue;
-  const renderedTotal = globalCalculation ? globalCalculation.totalMinor / 100 : isGlobalInvoice ? taxable : taxable + taxValue;
-  const upiId = (invoice.upiId || "").trim();
-  const upiValid = invoiceCountry === "IN" && Boolean(upiId) && /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-_]{1,64}$/.test(upiId);
-  const upiUri = upiValid ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(invoice.business.name || "Business")}&am=${renderedTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Invoice ${invoice.number || ""}`)}` : "";
-  const qrUrl = upiValid ? `https://quickchart.io/qr?size=600&margin=2&ecLevel=Q&text=${encodeURIComponent(upiUri)}` : "";
-  return (
-    <div className="p-2 sm:p-4">
-      <ScaledPreview>
-      <div data-testid="invoice-preview" className="relative print-invoice w-[794px] overflow-hidden bg-white text-[#28263a] shadow-[0_18px_60px_rgba(34,31,62,0.12)]">
-        {invoice.documentStatus === "draft" && <div className="absolute right-6 top-5 z-10 rounded border-2 border-amber-600 px-3 py-1 text-[11px] font-black tracking-widest text-amber-700">DRAFT · NOT ISSUED</div>}
-        <InvoiceDesign
-          design={design}
-          invoice={invoice}
-          subtotal={subtotal}
-          discount={discount}
-          discountValue={discountValue}
-          taxValue={renderedTaxValue}
-          total={renderedTotal}
-          upiValid={upiValid}
-          qrUrl={qrUrl}
-          money={invoiceMoney}
-          dateLabel={invoiceDateLabel}
-          amountInWords={amountInWords}
-        />
-        {globalCalculation?.taxDisclosure && (
-          <div data-testid="global-tax-treatment-disclosure" className="mx-10 mb-8 mt-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3 text-[11px] leading-5 text-[#374151]">
-            <p className="font-semibold text-[#1F2937]">
-              Tax treatment: {String(globalCalculation.treatment || "standard").replace(/-/g, " ")}
-            </p>
-            <p>{globalCalculation.taxDisclosure}</p>
-            {globalCalculation.taxCategory && <p className="mt-1 text-[#6B7280]">Supply category: {globalCalculation.taxCategory}</p>}
-          </div>
-        )}
-      </div>
-      </ScaledPreview>
-    </div>
-  );
-}
-
-function SignatureModal({ onClose, onSave }) {
-  const canvasRef = useRef(null);
-  const drawing = useRef(false);
-  useEffect(() => { const canvas = canvasRef.current; if (!canvas) return; const context = canvas.getContext("2d"); if (!context) return; context.lineWidth = 2.2; context.lineCap = "round"; context.strokeStyle = "#2e2857"; context.fillStyle = "#fff"; context.fillRect(0, 0, canvas.width, canvas.height); }, []);
-  const point = (event) => { const canvas = canvasRef.current; if (!canvas) return; const rect = canvas.getBoundingClientRect(); return { x: (event.clientX - rect.left) * canvas.width / rect.width, y: (event.clientY - rect.top) * canvas.height / rect.height }; };
-  const start = (event) => { const context = canvasRef.current?.getContext("2d"); const p = point(event); if (!context || !p) return; drawing.current = true; context.beginPath(); context.moveTo(p.x, p.y); };
-  const move = (event) => { const context = canvasRef.current?.getContext("2d"); const p = point(event); if (!context || !p || !drawing.current) return; context.lineTo(p.x, p.y); context.stroke(); };
-  const clear = () => { const canvas = canvasRef.current; const context = canvas?.getContext("2d"); if (canvas && context) { context.clearRect(0, 0, canvas.width, canvas.height); context.fillStyle = "#fff"; context.fillRect(0, 0, canvas.width, canvas.height); } };
-  return (
-    <div className="app-chrome fixed inset-0 z-50 flex items-center justify-center bg-[#1f1c35]/45 p-4 backdrop-blur-sm"><div className="w-full max-w-[480px] rounded-2xl border bg-card p-5 text-card-foreground"><div className="flex items-start justify-between"><div><p className="font-mono-ui text-[10px] uppercase tracking-widest text-primary">Signature block</p><h3 className="mt-1 text-lg font-bold">Sign once, send with confidence.</h3><p className="mt-1 text-xs text-muted-foreground">Draw with your trackpad, mouse or finger.</p></div><button data-testid="button-close-signature" onClick={onClose} className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"><X className="h-4 w-4" /></button></div><div className="mt-5 overflow-hidden rounded-xl border border-dashed bg-white"><canvas data-testid="canvas-signature" ref={canvasRef} width={760} height={220} className="h-[140px] w-full touch-none" onPointerDown={start} onPointerMove={move} onPointerUp={() => { drawing.current = false; }} onPointerLeave={() => { drawing.current = false; }} /></div><div className="mt-4 flex items-center justify-between"><button data-testid="button-clear-signature" onClick={clear} className="flex items-center gap-2 text-xs font-semibold text-muted-foreground hover:text-primary"><RotateCcw className="h-3.5 w-3.5" />Clear canvas</button><div className="flex gap-2"><button data-testid="button-cancel-signature" onClick={onClose} className="rounded-lg border px-3.5 py-2 text-xs font-semibold hover:bg-secondary">Cancel</button><button data-testid="button-save-signature" onClick={() => { if (canvasRef.current) onSave(canvasRef.current.toDataURL("image/png")); onClose(); }} className="flex items-center gap-2 rounded-lg bg-primary px-3.5 py-2 text-xs font-bold text-primary-foreground"><Check className="h-3.5 w-3.5" />Use signature</button></div></div></div></div>
-  );
-}
-
-const PRICING_PLANS = [
-  { id: "basic_monthly", name: "Basic Monthly", price: 199, period: "month", amount: 19900, badge: null, accent: false,
-    included: ["Up to 50 Invoices & Quotations / month","Dynamic UPI QR Code Generation","Instant WhatsApp Sharing","Standard HD PDF Downloads","Basic Client Database","Expense Tracker","Standard Customer Support"],
-    locked: ["GSTR-1 Tax Reports","Custom Business Logo","Multi-Currency Support"] },
-  { id: "pro_monthly", name: "Pro Monthly", price: 249, period: "month", amount: 24900, badge: "MOST POPULAR", accent: true,
-    included: ["Up to 3,000 invoices per month","Dynamic UPI QR Code & Online Payments","WhatsApp, Gmail & SMS Manual Invoice Sharing","Ultra HD PDF Downloads with Custom Logo","Full Client CRM & Lead Pipeline Management","Advanced Expense & Profit/Loss Analytics","GSTR-1 Ready Excel/CSV Exports","Multi-Currency & Tax Breakdown (CGST/SGST/IGST)","Auto Payment Reminders"],
-    locked: [] },
-  { id: "basic_yearly", name: "Basic Yearly", price: 999, period: "year", amount: 99900, badge: "SAVE 58%", accent: false,
-    included: ["Includes ALL ₹199 Basic Plan features for 1 FULL YEAR (12 Months Access)","Up to 600 Invoices & Quotations / year","Dynamic UPI QR Codes","Instant WhatsApp Share & HD PDFs","Expense Management","Annual Savings (Cost-effective for individuals)","Standard Support"],
-    locked: [] },
-  { id: "enterprise_yearly", name: "Enterprise Yearly", price: 1599, period: "year", amount: 159900, badge: "BEST VALUE", accent: true,
-    included: ["Pro plan features for one year","Custom Invoice Templates & Advanced Branding","Multi-User / Team Access","Cloud-synced business records","Priority WhatsApp & Call Support"],
-    locked: [] },
-];
-
-function PricingModal({ onClose, onCheckout, checkoutNotice, currentPlan, userEmail, countryCode = "", currencyCode = "", profileLoading = false }) {
-  const normalizedCountryCode = String(countryCode || "").trim().toUpperCase();
-  const normalizedCurrencyCode = String(currencyCode || "").trim().toUpperCase();
-  const isIndiaPricing = normalizedCountryCode === "IN";
-  const isGlobalPricing = Boolean(normalizedCountryCode && !isIndiaPricing);
-  const isVirendraAccount = String(userEmail || "").trim().toLowerCase() === "virendra.sharma99978@gmail.com";
-  const billingConfig = getBillingForCountry(normalizedCountryCode);
-  const displayCurrency = billingConfig?.currency || normalizedCurrencyCode;
-  const billingLocale = getCountryByCode(normalizedCountryCode)?.locales?.[0] || "en";
-  // Pricing is shown only when both the canonical workspace country and its
-  // exact base currency are verified. A blank currency is never treated as a match.
-  const currencyMatches = isIndiaPricing
-    ? normalizedCurrencyCode === "INR"
-    : Boolean(billingConfig && normalizedCurrencyCode === billingConfig.currency);
-  const pricingVerified = !profileLoading && (isIndiaPricing ? currencyMatches : Boolean(isGlobalPricing && billingConfig && currencyMatches));
-  const displayPlans = isIndiaPricing && pricingVerified
-    ? PRICING_PLANS.map((plan) => isVirendraAccount && plan.id === "basic_monthly" ? { ...plan, price:25, amount:2500, badge:"SPECIAL PRICE" } : plan)
-    : isGlobalPricing && pricingVerified ? [
-        { ...PRICING_PLANS[0], id:"basic_global", name:"Basic", price:billingConfig.monthly.basic/100, amount:billingConfig.monthly.basic, period:"month", badge:null, accent:false, included:["Workspace base currency", "Invoices and quotations", "Client and product records", "Inventory and expense tracking", "Regional number and date formats"], locked:["Additional invoice currencies", "Automated tax calculations without verified jurisdiction rules"] },
-        { ...PRICING_PLANS[1], id:"pro_global", name:"Pro", price:billingConfig.monthly.pro/100, amount:billingConfig.monthly.pro, period:"month", badge:"MOST POPULAR", accent:true, included:["Everything in Basic", "Advanced CRM and business reports", "Expanded invoice and inventory limits", "Additional currencies when enabled", "Priority support"], locked:[] },
-      ] : [];
-  const priceLabel = (price) => {
-    if (!displayCurrency) return "Price unavailable";
-    return new Intl.NumberFormat(billingLocale, {
-      style:"currency",
-      currency:displayCurrency,
-      minimumFractionDigits:displayCurrency === "INR" ? 0 : 2,
-      maximumFractionDigits:displayCurrency === "INR" ? 0 : 2,
-    }).format(price);
-  };
-
-  const activePlan = currentPlan?.planId ? PRICING_PLANS.find((plan) => plan.id === currentPlan.planId) : null;
-  return (
-    <div className="app-chrome fixed inset-0 z-50 flex items-start justify-center bg-[#1f1c35]/55 p-4 backdrop-blur-md sm:items-center">
-      <div className="w-full max-w-[620px] overflow-hidden rounded-3xl border bg-card text-card-foreground shadow-[0_30px_120px_rgba(23,18,60,.4)]">
-        <div className="relative overflow-hidden bg-gradient-to-br from-primary via-primary to-[#4c1d95] p-7 text-primary-foreground">
-          <div className="absolute -right-10 -top-10 h-40 w-40 rounded-full bg-white/10 blur-2xl" />
-          <div className="absolute -bottom-12 -left-8 h-40 w-40 rounded-full bg-accent/30 blur-2xl" />
-          <button data-testid="button-close-pricing" onClick={onClose} className="absolute right-4 top-4 rounded-lg p-2 text-primary-foreground/80 transition-colors hover:bg-white/10" aria-label="Close pricing"><X className="h-4 w-4" /></button>
-          <div className="relative">
-            <div className="flex items-center gap-2"><Sparkles className="h-4 w-4" /><p className="font-mono-ui text-[10px] font-medium uppercase tracking-[0.18em]">{isGlobalPricing ? "Plivex Global" : isIndiaPricing ? "Plivex Pro" : "Plivex"}</p></div>
-            <h3 className="mt-2 text-[22px] font-bold leading-tight tracking-[-0.04em]">Choose your subscription</h3>
-            <p className="mt-1.5 text-[12px] leading-relaxed text-primary-foreground/85">{isGlobalPricing ? "Country-based workspace plans and regional features." : isIndiaPricing ? "Unlock unlimited invoices, WhatsApp sharing &amp; premium features." : "Workspace pricing is being verified."}</p>
-          </div>
-        </div>
-        <div className="max-h-[60vh] overflow-y-auto px-4 py-5 sm:px-6">
-          {currentPlan?.active && (
-            <CurrentPlanCard planName={currentPlan.planName} benefits={activePlan?.included || []} startedAt={currentPlan.startedAt} expiresAt={currentPlan.expiresAt} />
-          )}
-          {profileLoading && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Loading your verified Workspace country and currency…</p>}
-          {!profileLoading && isGlobalPricing && pricingVerified && <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-950">Prices are displayed for your verified workspace country and currency. International subscription checkout is not active yet; invoice base-currency downloads remain separate from additional-currency access.</p>}
-          {!profileLoading && !normalizedCountryCode && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Your workspace country is still being verified. Plivex will not substitute Indian pricing. Your saved invoice data remains available.</p>}
-          {!profileLoading && normalizedCountryCode && !pricingVerified && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Workspace country and currency do not match a verified pricing configuration. No substitute pricing is shown.</p>}
-          {!profileLoading && isGlobalPricing && !pricingVerified && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Subscription pricing for this workspace country is not available or could not be verified. Plivex has not substituted Indian pricing. Your workspace base-currency invoices and PDF downloads remain available.</p>}
-          <div className="grid gap-3 sm:grid-cols-2">
-            {displayPlans.map((plan) => (
-              <div key={plan.id} className={`relative flex flex-col rounded-2xl border p-4 ${plan.accent ? "border-primary bg-primary/[.05]" : "border-border bg-background/40"}`}>
-                {plan.badge && <span className={`absolute -top-2.5 right-4 rounded-full px-2.5 py-0.5 font-mono-ui text-[9px] font-bold uppercase tracking-wider text-primary-foreground ${plan.accent ? "bg-primary" : "bg-muted-foreground"}`}>{plan.badge}</span>}
-                <p className="text-[12px] font-bold uppercase tracking-wider text-muted-foreground">{plan.name}</p>
-                <p className="mt-2 text-[26px] font-bold leading-none tracking-[-0.03em]">{priceLabel(plan.price)}<span className="text-[12px] font-medium text-muted-foreground">/{plan.period}</span></p>
-                <div className="mt-3 space-y-1.5">
-                  {plan.included.map((f) => <div key={f} className="flex items-start gap-2 text-[11px] font-medium text-foreground"><span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check className="h-2.5 w-2.5" /></span>{f}</div>)}
-                  {plan.locked.map((f) => <div key={f} className="flex items-start gap-2 text-[11px] font-medium text-muted-foreground/70"><span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600"><X className="h-2.5 w-2.5" /></span>{f} (Locked)</div>)}
-                </div>
-                <button data-testid={`button-checkout-${plan.id}`} onClick={() => onCheckout(plan)} disabled={isGlobalPricing} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-bold transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${plan.accent ? "bg-primary text-primary-foreground" : "border border-primary text-primary hover:bg-secondary"}`}>{plan.accent ? <Zap className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}{isGlobalPricing ? "International checkout not active" : `Buy ${priceLabel(plan.price)}/${plan.period}`}</button>
-              </div>
-            ))}
-          </div>
-        </div>
-        {checkoutNotice && <div className="mx-6 mb-4 flex items-start gap-2 rounded-lg border border-accent/40 bg-accent/10 p-3 text-[11px] leading-relaxed text-foreground"><Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-accent-foreground" /><span>{checkoutNotice}</span></div>}
-        <div className="border-t px-6 py-4">
-          <button data-testid="button-close-pricing-text" onClick={onClose} className="w-full text-center text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground">Close</button>
-        </div>
-        <div className="flex items-center justify-center gap-1 border-t px-6 py-3 text-[10px] text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" />{isGlobalPricing ? "International checkout is not active yet" : "Secure checkout via Cashfree"}</div>
-      </div>
-    </div>
-  );
-}
-function Toast({ toast, onClose }) {
-  if (!toast) return null;
-  return (
-    <div className="app-chrome fixed bottom-[max(12px,env(safe-area-inset-bottom))] left-1/2 z-[60] flex max-w-[calc(100vw-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 rounded-full border bg-card px-3 py-2.5 text-[11px] font-semibold text-card-foreground shadow-[0_10px_32px_rgba(38,34,78,.16)] fade-up sm:bottom-5 sm:px-4 sm:text-xs"><span className={`flex h-5 w-5 items-center justify-center rounded-full ${toast.kind === "success" ? "bg-emerald-100 text-emerald-700" : toast.kind === "error" ? "bg-destructive/15 text-destructive" : "bg-secondary text-primary"}`}>{toast.kind === "success" ? <Check className="h-3 w-3" /> : toast.kind === "error" ? <AlertCircle className="h-3 w-3" /> : <Info className="h-3 w-3" />}</span>{toast.message}<button data-testid="button-close-toast" onClick={onClose} className="ml-1 rounded-full p-0.5 text-muted-foreground hover:bg-secondary"><X className="h-3 w-3" /></button></div>
-  );
-}
-
-function WhatsAppNumberModal({ value, onChange, onClose, onSend, sending = false }) {
-  return (
-    <div className="app-chrome fixed inset-0 z-50 flex items-center justify-center bg-[#1f1c35]/45 p-4 backdrop-blur-sm" onClick={onClose}>
-      <div className="w-full max-w-[410px] rounded-2xl border bg-card p-5 text-card-foreground shadow-[0_22px_90px_rgba(23,18,60,.25)]" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-4">
-          <div><div className="flex items-center gap-2 text-[#25D366]"><MessageCircle className="h-4 w-4" /><p className="font-mono-ui text-[10px] font-medium uppercase tracking-[0.18em]">WhatsApp</p></div><h3 className="mt-2 text-[20px] font-bold tracking-[-0.04em]">Enter Client's WhatsApp Number</h3><p className="mt-1 text-[12px] text-muted-foreground">Include a country code if the number is outside India.</p></div>
-          <button data-testid="button-close-whatsapp-modal" onClick={onClose} className="rounded-lg p-2 text-muted-foreground hover:bg-secondary" aria-label="Close WhatsApp number dialog"><X className="h-4 w-4" /></button>
-        </div>
-        <form onSubmit={(event) => { event.preventDefault(); onSend(); }} className="mt-5">
-          <label className="block text-[12px] font-semibold text-muted-foreground">Client WhatsApp Number<input autoFocus data-testid="input-whatsapp-number" type="tel" value={value} onChange={(event) => onChange(event.target.value)} placeholder="+91 98765 43210" className="mt-1.5 w-full rounded-lg border bg-card px-3 py-2.5 text-[13px] text-foreground placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10" /></label>
-          <div className="mt-5 flex justify-end gap-2"><button type="button" data-testid="button-cancel-whatsapp" onClick={onClose} className="rounded-lg border px-3.5 py-2.5 text-[12px] font-semibold text-muted-foreground hover:bg-secondary">Cancel</button><button type="submit" disabled={sending} data-testid="button-send-whatsapp" className="flex items-center gap-2 rounded-lg bg-[#25D366] px-3.5 py-2.5 text-[12px] font-bold text-white hover:-translate-y-0.5 disabled:opacity-70"><MessageCircle className="h-3.5 w-3.5" />{sending ? "Sending…" : "Send"}</button></div>
-        </form>
-      </div>
-    </div>
-  );
-}
-
 export default function Home() {
   const { user } = useAuth();
   const location = useLocation();
@@ -991,7 +598,7 @@ export default function Home() {
       const clientName = invoice.client.name || "there";
       const totalAmt = money(computeTotal(invoiceForPreview), invoiceForPreview.currency);
       const due = invoice.dueDate ? dateLabel(invoice.dueDate, workspaceTaxProfile?.localeCode || "en-IN") : "—";
-      const upi = (invoice.upiId || "").trim();
+      const upi = invoice.shareUpiPayment === true ? (invoice.upiId || "").trim() : "";
       const bizName = invoice.business.name || "Plivex";
       const paymentLine = upi ? `💳 Payment Details / UPI: ${upi}` : "💳 Payment Details: Please contact us for payment details.";
       const message = `Hi ${clientName}! 👋\nHope you are doing well!\n\nThank you for your business. Here is your invoice #${safeNumber} for ${totalAmt}.\n📅 Due Date: ${due}\n${paymentLine}\n\n🔗 View / download your invoice securely: ${shareLink.url}\n\nIf you have any questions, feel free to reply to this message.\nBest regards,\n${bizName}`;
