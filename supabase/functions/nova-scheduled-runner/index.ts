@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt } from "../_shared/nova-scheduled-tasks.mjs";
+import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt } from "./nova-scheduled-tasks.mjs";
 
 const safeEqual = (left: string, right: string) => {
   if (left.length !== right.length) return false;
