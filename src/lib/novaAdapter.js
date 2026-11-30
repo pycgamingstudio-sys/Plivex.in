@@ -18,6 +18,7 @@ const toChat = (row, messages = []) => ({
     blocks: Array.isArray(message.blocks) ? message.blocks.filter((block) => block?.type !== "pending_actions") : [],
     pendingActions: (message.blocks || []).find((block) => block?.type === "pending_actions")?.actions,
     idempotencyKey: (message.blocks || []).find((block) => block?.type === "pending_actions")?.idempotencyKey,
+    attachments: Array.isArray(message.attachments) ? message.attachments : [],
     files: Array.isArray(message.attachments) ? message.attachments.map((item) => item.name).filter(Boolean) : [],
     status: message.status,
   })),
@@ -188,6 +189,21 @@ export function createNovaAdapter({ workspaceId, userId }) {
     if (error) throw asError(error, "Could not delete this scheduled task.");
   }
 
+  async function uploadAttachment(file, conversationId) {
+    requireScope();
+    if (!file || !conversationId) throw new Error("A valid conversation and attachment are required.");
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type) || file.size > 8 * 1024 * 1024) {
+      throw new Error("Nova accepts JPG, PNG, WebP and PDF files up to 8 MB.");
+    }
+    const safeName = String(file.name || "attachment").normalize("NFKC").replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(0, 90) || "attachment";
+    const path = workspaceId + "/" + userId + "/" + conversationId + "/" + crypto.randomUUID() + "-" + safeName;
+    const { error } = await supabase.storage.from("nova-attachments").upload(path, file, {
+      upsert: false, contentType: file.type, cacheControl: "3600",
+    });
+    if (error) throw asError(error, "Could not securely save this attachment.");
+    return { bucket: "nova-attachments", path, name: safeName, type: file.type, size: file.size };
+  }
+
   async function searchMessages(query, limit = 30) {
     requireScope();
     const { data, error } = await supabase.rpc("nova_search_messages", { p_query: query, p_limit: limit });
@@ -243,5 +259,5 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return data || { ok: false, error: "No confirmation result was returned." };
   }
 
-  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, searchMessages, ask, confirm };
+  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, uploadAttachment, searchMessages, ask, confirm };
 }
