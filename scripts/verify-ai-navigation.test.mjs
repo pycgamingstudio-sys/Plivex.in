@@ -15,7 +15,7 @@ function fixture(run) {
     for (const file of [
       "REPOSITORY-MAP.md", "MODULE-OWNERSHIP.md", "DEPENDENCY-MAP.md", "EDGE-FUNCTION-CATALOG.md",
       "DUPLICATE-REVIEW.md", "TESTING-GUIDE.md", "RETIRED-LEGACY.md", "WORKSPACE-LIFECYCLE.md", "AI-REFACTOR-PLAYBOOK.md",
-    ]) fs.writeFileSync(path.join(root, "docs/architecture", file), "");
+    ]) fs.writeFileSync(path.join(root, "docs/architecture", file), "# " + file);
     fs.writeFileSync(path.join(root, "supabase/functions/example/index.ts"), "Deno.serve(() => new Response('ok'));");
     fs.writeFileSync(path.join(root, "docs/architecture/EDGE-FUNCTION-CATALOG.md"), "| `example` |");
     run(root);
