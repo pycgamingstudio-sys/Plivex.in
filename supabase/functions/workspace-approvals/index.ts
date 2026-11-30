@@ -75,21 +75,47 @@ async function loadSnapshot(ctx: any, body: any) {
   } else if (entityType === "purchase_order") {
     table = "purchase_orders";
     select = "id,supplier_name,supplier_reference,status,order_date,expected_date,notes,currency_code";
+  } else if (entityType === "journal_entry") {
+    table = "journal_entries";
+    select = "id,entry_number,entry_date,description,currency_code,source_type,source_id,status";
+  } else if (entityType === "bank_transaction") {
+    table = "bank_statement_transactions";
+    select = "id,import_id,transaction_date,description,reference,amount,direction,currency_code,category,status,matched_invoice_id,matched_expense_id";
   } else {
     throw new Error("UNSUPPORTED_APPROVAL_ENTITY");
   }
   const { data: record, error } = await ctx.admin.from(table).select(select)
     .eq("workspace_id", ctx.workspaceId).eq("id", entityId).maybeSingle();
   if (error || !record) throw new Error("APPROVAL_ENTITY_NOT_FOUND");
-  const amount = Number(record.total ?? record.amount ?? body.amount);
-  const currency = clean(record.currency ?? record.currency_code ?? body.currencyCode, 3).toUpperCase();
-  if (!Number.isFinite(amount) || amount < 0 || Math.abs(amount - Number(body.amount)) > 0.0001) throw new Error("APPROVAL_AMOUNT_MISMATCH");
+  let amount = Number(record.total ?? record.amount ?? body.amount);
+  let currency = clean(record.currency ?? record.currency_code ?? body.currencyCode, 3).toUpperCase();
+  let snapshot: Record<string, any> = { ...record };
+  if (entityType === "journal_entry") {
+    const { data: lines, error: lineError } = await ctx.admin.from("journal_entry_lines")
+      .select("account_id,debit,credit,memo").eq("workspace_id", ctx.workspaceId).eq("entry_id", entityId);
+    if (lineError || !lines?.length) throw new Error("APPROVAL_JOURNAL_LINES_UNAVAILABLE");
+    const debit = lines.reduce((sum: number, line: any) => sum + Number(line.debit || 0), 0);
+    const credit = lines.reduce((sum: number, line: any) => sum + Number(line.credit || 0), 0);
+    if (Math.abs(debit - credit) > 0.0001 || debit <= 0) throw new Error("APPROVAL_JOURNAL_NOT_BALANCED");
+    amount = debit;
+    snapshot = { ...record, lines };
+  } else if (entityType === "bank_transaction") {
+    const transactionAmount = Math.abs(Number(record.amount));
+    const requestedAmount = Number(body.amount);
+    const expectedDirection = String(body.actionType) === "bank.credit.allocate" ? "credit" : "debit";
+    if (!Number.isFinite(transactionAmount) || transactionAmount <= 0 || !Number.isFinite(requestedAmount)
+      || requestedAmount <= 0 || requestedAmount > transactionAmount
+      || String(record.direction).toLowerCase() !== expectedDirection) throw new Error("APPROVAL_BANK_ALLOCATION_INVALID");
+    amount = requestedAmount;
+    snapshot = { ...record, allocation_amount: requestedAmount, allocation_action: body.actionType, related_record_id: clean(body.relatedId, 80) };
+  }
+  if (entityType !== "bank_transaction" && (!Number.isFinite(amount) || amount < 0 || Math.abs(amount - Number(body.amount)) > 0.0001)) throw new Error("APPROVAL_AMOUNT_MISMATCH");
   if (!/^[A-Z]{3}$/.test(currency) || currency !== clean(body.currencyCode, 3).toUpperCase()) throw new Error("APPROVAL_CURRENCY_MISMATCH");
   const context: Record<string, string> = { document_type: entityType };
   if (typeof record.branch_id === "string") context.branch_id = record.branch_id;
   if (typeof record.cost_centre === "string") context.cost_centre = record.cost_centre;
   if (typeof record.risk_level === "string") context.risk_level = record.risk_level;
-  return { entityType, entityId, snapshot: record, context, amount, currency };
+  return { entityType, entityId, snapshot, context, amount, currency };
 }
 
 async function handle(ctx: any, body: any) {
