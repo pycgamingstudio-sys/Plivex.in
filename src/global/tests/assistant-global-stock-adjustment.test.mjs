@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const actionValidation = read("../../../supabase/functions/_shared/assistant-action-validation.mjs");
 const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 const registry = read("../../../supabase/functions/_shared/assistant-tool-registry.mjs");
 const guard = read("../../../supabase/functions/_shared/assistant-workspace-action-guard.mjs");
@@ -13,7 +14,7 @@ const movementMigration = read("../../../supabase/migrations/202611150007_global
 test("Nova exposes stock adjustment only as a confirmed Main Workspace write", () => {
   assert.ok(registry.includes("adjust_global_stock"));
   assert.ok(guard.includes('"adjust_global_stock"'));
-  assert.ok(chat.includes("validateGlobalStockAdjustmentAction"));
+  assert.ok(actionValidation.includes("validateGlobalStockAdjustmentAction"));
   assert.ok(chat.includes("validateGlobalStockAdjustmentAgainstContext"));
   assert.ok(chat.includes('type === "adjust_global_stock"'));
   assert.ok(chat.includes("Nothing has been adjusted."));
