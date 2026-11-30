@@ -924,7 +924,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 gross_profit_estimate: globalAnalytics?.gross_profit_estimate || null,
                 gross_profit_estimate_method: globalAnalytics ? "invoice-time product purchase-cost snapshots; incomplete rows have no gross-profit amount" : null,
                 gross_profit_estimate_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
-                cashflow_forecast_method: globalAnalytics ? "unpaid invoice due dates and trailing three-calendar-month expense average" : null,
+                cashflow_forecast_method: globalAnalytics ? "unpaid invoice and posted purchase-bill due dates, plus trailing three-calendar-month expense average" : null,
                 cashflow_forecast_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
                 sales_analytics: globalAnalytics?.sales?.monthly || null,
                 sales_analytics_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
