@@ -363,7 +363,7 @@ async function handleVault(ctx: any, body: any) {
   if (body.action === "vault.cleanup.retry") {
     if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
     const { data: pending, error } = await ctx.admin.from("workspace_document_storage_cleanup")
-      .select("id,bucket_id,storage_path").eq("workspace_id", ctx.workspaceId).eq("status", "pending").order("created_at").limit(100);
+      .select("id,bucket_id,storage_path,attempts").eq("workspace_id", ctx.workspaceId).eq("status", "pending").order("created_at").limit(100);
     if (error) throw new Error("DOCUMENT_CLEANUP_LIST_FAILED");
     let completed = 0, failed = 0;
     for (const item of pending || []) {
