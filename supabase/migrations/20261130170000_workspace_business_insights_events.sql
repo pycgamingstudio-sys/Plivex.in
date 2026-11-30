@@ -67,8 +67,8 @@ begin
      p_workspace_id,v_key,v_type,v_item->>'severity',v_item->>'title',v_item->>'summary',
      v_item->>'recommendation',greatest(0,least(1000000,coalesce((v_item->>'count')::integer,1))),
      nullif(upper(v_item->>'currency'),''),
-     case when (v_item->>'amount') ~ '^-?[0-9]+(\\.[0-9]+)?$' then (v_item->>'amount')::numeric else null end,
-     case when (v_item->>'baseline') ~ '^-?[0-9]+(\\.[0-9]+)?$' then (v_item->>'baseline')::numeric else null end,
+     case when (v_item->>'amount') ~ '^-?[0-9]+(\.[0-9]+)?$' then (v_item->>'amount')::numeric else null end,
+     case when (v_item->>'baseline') ~ '^-?[0-9]+(\.[0-9]+)?$' then (v_item->>'baseline')::numeric else null end,
      jsonb_build_object('action',left(coalesce(v_item->>'action',''),120)),
      p_as_of,'open',now(),now(),null,null,null,now()
    )
