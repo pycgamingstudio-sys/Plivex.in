@@ -15,7 +15,9 @@ const toChat = (row, messages = []) => ({
     id: message.id,
     role: message.role === "assistant" ? "nova" : message.role,
     text: message.content || "",
-    blocks: Array.isArray(message.blocks) ? message.blocks : [],
+    blocks: Array.isArray(message.blocks) ? message.blocks.filter((block) => block?.type !== "pending_actions") : [],
+    pendingActions: (message.blocks || []).find((block) => block?.type === "pending_actions")?.actions,
+    idempotencyKey: (message.blocks || []).find((block) => block?.type === "pending_actions")?.idempotencyKey,
     files: Array.isArray(message.attachments) ? message.attachments.map((item) => item.name).filter(Boolean) : [],
     status: message.status,
   })),
@@ -49,6 +51,21 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return rows.map((row) => toChat(row, grouped.get(row.id) || []));
   }
 
+  async function getChat(id) {
+    requireScope();
+    const { data: row, error } = await supabase.from("nova_conversations")
+      .select("id,title,project_id,last_message_at,updated_at,created_at")
+      .eq("workspace_id", workspaceId).eq("user_id", userId).eq("id", id).maybeSingle();
+    if (error) throw asError(error, "Could not open this Nova conversation.");
+    if (!row) return null;
+    const { data: messages, error: messageError } = await supabase.from("nova_messages")
+      .select("id,conversation_id,role,content,blocks,attachments,status,created_at")
+      .eq("workspace_id", workspaceId).eq("user_id", userId).eq("conversation_id", id)
+      .order("created_at", { ascending: true });
+    if (messageError) throw asError(messageError, "Could not load this Nova conversation.");
+    return toChat(row, messages || []);
+  }
+
   async function saveChat(chat) {
     requireScope();
     const timestamp = new Date(chat.updatedAt || Date.now()).toISOString();
@@ -61,7 +78,10 @@ export function createNovaAdapter({ workspaceId, userId }) {
     const messages = (chat.messages || []).map((message) => ({
       id: message.id, workspace_id: workspaceId, conversation_id: chat.id, user_id: userId,
       role: message.role === "nova" ? "assistant" : message.role,
-      content: String(message.text || ""), blocks: Array.isArray(message.blocks) ? message.blocks : [],
+      content: String(message.text || ""), blocks: [
+        ...(Array.isArray(message.blocks) ? message.blocks.filter((block) => block?.type !== "pending_actions") : []),
+        ...(message.pendingActions?.length ? [{ type: "pending_actions", actions: message.pendingActions, idempotencyKey: message.idempotencyKey || null }] : []),
+      ],
       attachments: Array.isArray(message.attachments) ? message.attachments : (message.files || []).map((name) => ({ name })),
       status: message.error ? "failed" : message.pending ? "pending" : "complete",
       updated_at: timestamp,
@@ -172,5 +192,5 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return data || { ok: false, error: "No confirmation result was returned." };
   }
 
-  return { listChats, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, searchMessages, ask, confirm };
+  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, searchMessages, ask, confirm };
 }
