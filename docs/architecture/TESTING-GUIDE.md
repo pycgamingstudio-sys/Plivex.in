@@ -7,6 +7,7 @@
 | Invoice document helpers | `npm run test:invoice-utils` |
 | Nova shared validators, planner, policy and models | `npm run test:assistant` |
 | Nova conversation parser extraction | `node --test supabase/functions/_shared/assistant-conversation-parsers.test.mjs` |
+| Nova action validation extraction | `npm run test:nova-action-validation` |
 | Dashboard membership | `npm run test:membership` |
 | Workspace identity and helpers | `npm run test:workspace` |
 | Multi-country / workspace / tax regressions | `npm run test:global` |
@@ -30,6 +31,7 @@ npm run test:invoice-utils
 npm run test:global
 npm run test:assistant
 node --test supabase/functions/_shared/assistant-conversation-parsers.test.mjs
+npm run test:nova-action-validation
 npm run lint
 npm run typecheck
 npm run build
