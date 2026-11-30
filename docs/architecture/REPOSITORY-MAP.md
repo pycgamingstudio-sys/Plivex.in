@@ -1,6 +1,6 @@
 # Plivex repository map
 
-**Snapshot:** main at adc0763dd4e8879b033dca70a3dfbde7e3708cf0, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
+**Snapshot:** main baseline `94a7e34ab402e38adc9d031ccc5fc64304f27f8f` plus the invoice modularization in this PR, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
 
 ## Inventory
 | Measure | Count |
