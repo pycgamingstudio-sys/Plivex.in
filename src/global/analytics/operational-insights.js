@@ -13,6 +13,15 @@ const monthStart = (year, monthOffset) => {
 const daysBetween = (from, to) => Math.floor((Date.parse(to + "T00:00:00Z") - Date.parse(from + "T00:00:00Z")) / 86400000);
 const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 
+/**
+ * @param {{
+ *  invoices?: Array<Record<string, any>>, expenses?: Array<Record<string, any>>,
+ *  stock?: Array<Record<string, any>>, leads?: Array<Record<string, any>>,
+ *  purchaseOrders?: Array<Record<string, any>>, inventoryBatches?: Array<Record<string, any>>,
+ *  leadActivities?: Array<Record<string, any>>, asOf?: string,
+ *  expenseAnomalyMultiple?: number, fallingSalesThreshold?: number
+ * }} input
+ */
 export function buildWorkspaceOperationalInsights({
   invoices = [], expenses = [], stock = [], leads = [], purchaseOrders = [], inventoryBatches = [], leadActivities = [],
   asOf = new Date().toISOString().slice(0, 10), expenseAnomalyMultiple = 1.5,
