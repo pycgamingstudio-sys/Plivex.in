@@ -45,3 +45,10 @@ test("non-standard tax treatments must resolve through an exact country/category
   assert.match(resolver, /UNSUPPORTED_TAX_CATEGORY/);
   assert.match(resolver, /taxCategoryId:taxCategoryId \|\| null/);
 });
+
+test("Canadian GST/HST/PST/QST components fail closed when publication statuses are mixed", () => {
+  assert.match(resolver, /if \(countryCode === "CA"\)/);
+  assert.match(resolver, /verifiedRows\.length === rows\.length/);
+  assert.match(resolver, /draftRows\.length === rows\.length/);
+  assert.match(resolver, /INCOMPLETE_TAX_RULE_SET/);
+});
