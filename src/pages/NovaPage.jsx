@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Bot, CalendarClock, CheckCircle2, FileText, FolderPlus, MessageSquare, Plus, Search, Send, Sparkles, X } from "lucide-react";
+import { ArrowLeft, Bot, CalendarClock, CheckCircle2, FileText, FolderPlus, MessageSquare, Plus, Search, Send, Sparkles, X, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { createNovaAdapter } from "@/lib/novaAdapter";
 import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../supabase/functions/_shared/nova-scheduled-tasks.mjs";
+import { getAssistantSpeechLanguage, mergeAssistantVoiceTranscript, normalizeAssistantSpeechText } from "@/lib/assistant-speech.mjs";
 
 const uid = () => crypto.randomUUID();
 const suggestions = ["Aaj ki sales ka summary do", "Pending invoices kitne hain?", "Is mahine ke expenses samjhao", "Low-stock products dikhao"];
@@ -37,9 +38,12 @@ export default function NovaPage() {
   const [attachment, setAttachment] = useState(null);
   const [overviewOpen, setOverviewOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [listening, setListening] = useState(false);
+  const [speakingId, setSpeakingId] = useState("");
   const abortRef = useRef(null);
   const endRef = useRef(null);
   const fileRef = useRef(null);
+  const recognitionRef = useRef(null);
 
 
 
@@ -56,6 +60,62 @@ export default function NovaPage() {
       .finally(() => alive && setLoading(false));
     return () => { alive = false; abortRef.current?.abort(); };
   }, [adapter]);
+
+  useEffect(() => () => {
+    recognitionRef.current?.stop?.();
+    if (typeof window !== "undefined") window.speechSynthesis?.cancel?.();
+  }, []);
+
+  function toggleVoiceInput() {
+    if (listening) {
+      recognitionRef.current?.stop?.();
+      setListening(false);
+      return;
+    }
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      setError("Voice typing is not supported in this browser. You can still use your phone keyboard microphone.");
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    const browserLanguage = String(navigator.language || "en-IN").toLowerCase();
+    const scriptHint = /[\\u0900-\\u097F]/.test(draft);
+    recognition.lang = scriptHint ? "hi-IN" : (browserLanguage.startsWith("hi") ? "hi-IN" : browserLanguage.startsWith("en") ? "en-IN" : browserLanguage);
+    recognition.interimResults = true;
+    recognition.continuous = false;
+    const baseDraft = draft.trimEnd();
+    recognition.onresult = (event) => setDraft(mergeAssistantVoiceTranscript(baseDraft, event.results));
+    recognition.onerror = () => { setListening(false); setError("Voice could not be captured. Please try again or type your request."); };
+    recognition.onend = () => setListening(false);
+    recognitionRef.current = recognition;
+    setError("");
+    setListening(true);
+    recognition.start();
+  }
+
+  function speakMessage(value, messageId) {
+    if (!("speechSynthesis" in window) || typeof window.SpeechSynthesisUtterance !== "function") {
+      setError("Voice playback is not supported in this browser. You can still read Nova's reply.");
+      return;
+    }
+    if (speakingId === messageId) {
+      window.speechSynthesis.cancel();
+      setSpeakingId("");
+      return;
+    }
+    const spokenText = normalizeAssistantSpeechText(value);
+    if (!spokenText) return;
+    window.speechSynthesis.cancel();
+    const utterance = new window.SpeechSynthesisUtterance(spokenText);
+    utterance.lang = getAssistantSpeechLanguage(spokenText, navigator.language || "en-IN");
+    const prefix = utterance.lang.toLowerCase().split("-")[0];
+    const voice = window.speechSynthesis.getVoices().find((item) => item.lang.toLowerCase().startsWith(prefix));
+    if (voice) utterance.voice = voice;
+    utterance.onend = () => setSpeakingId((current) => current === messageId ? "" : current);
+    utterance.onerror = () => { setSpeakingId(""); setError("Voice playback stopped. Please try again."); };
+    setSpeakingId(messageId);
+    window.speechSynthesis.speak(utterance);
+  }
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: "smooth" }); }, [messages]);
 
@@ -259,13 +319,13 @@ export default function NovaPage() {
               <div className="flex items-center justify-between border-b border-slate-100 bg-white px-4 py-2"><span className="text-xs font-semibold text-slate-500">{activeChat?.title || "New conversation"}</span><span className="text-[10px] text-slate-400">{activeChat?formatTime(activeChat.updatedAt):""}</span></div>
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {loading ? <p className="mx-auto mt-16 text-center text-sm text-slate-500">Loading your saved Nova conversations…</p> : !messages.length ? <div className="mx-auto mt-16 max-w-xl text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Bot className="h-7 w-7"/></span><h2 className="mt-4 text-xl font-bold">What should we look at today?</h2><p className="mt-2 text-sm text-slate-500">Ask about sales, invoices, customers, expenses, inventory or business performance in Hindi, Hinglish or English.</p><div className="mt-5 flex flex-wrap justify-center gap-2">{suggestions.map((item)=><button key={item} onClick={()=>send(item)} className="rounded-full border border-violet-100 bg-white px-3 py-2 text-xs text-violet-800 hover:bg-violet-50">{item}</button>)}</div></div> :
-                  messages.map((message)=><article id={"nova-message-"+message.id} key={message.id} className={message.role==="user"?"ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-violet-700 p-3 text-sm text-white":"mr-auto max-w-[92%] rounded-2xl rounded-bl-sm border border-slate-100 bg-white p-4 text-sm text-slate-800 shadow-sm"}><p className="whitespace-pre-wrap leading-6">{message.text}</p>{message.files?.map((file)=><span key={file} className="mt-2 inline-block rounded-lg bg-violet-50 px-2 py-1 text-xs text-violet-700">{file}</span>)}{message.pending&&<p className="mt-2 text-xs text-slate-400">Nova is thinking…</p>}{message.error&&<p className="mt-2 text-xs text-red-600">{message.error}</p>}{message.pendingActions?.length>0&&<div className="mt-3 rounded-xl border border-violet-100 bg-violet-50 p-3"><p className="font-semibold text-violet-900">Ready for your confirmation</p>{message.pendingActions.map((action,i)=><p key={i} className="mt-2 text-xs text-slate-700">{action.summary||action.type}</p>)}<button disabled={busy} onClick={()=>confirmActions(message)} className="mt-3 rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white">Confirm & Save</button></div>}{message.actionStatus&&<p className="mt-2 flex items-center gap-1 text-xs text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5"/> {message.actionStatus==="done"?"Saved; check the updated Plivex record.":"Action status requires verification."}</p>}</article>)
+                  messages.map((message)=><article id={"nova-message-"+message.id} key={message.id} className={message.role==="user"?"ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-violet-700 p-3 text-sm text-white":"mr-auto max-w-[92%] rounded-2xl rounded-bl-sm border border-slate-100 bg-white p-4 text-sm text-slate-800 shadow-sm"}><p className="whitespace-pre-wrap leading-6">{message.text}</p>{message.role==="nova"&&message.text&&<button onClick={()=>speakMessage(message.text,message.id)} className="mt-2 inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[10px] text-slate-500 hover:bg-slate-50">{speakingId===message.id?<VolumeX className="h-3 w-3"/>:<Volume2 className="h-3 w-3"/>}{speakingId===message.id?"Stop":"Listen"}</button>}{message.files?.map((file)=><span key={file} className="mt-2 inline-block rounded-lg bg-violet-50 px-2 py-1 text-xs text-violet-700">{file}</span>)}{message.pending&&<p className="mt-2 text-xs text-slate-400">Nova is thinking…</p>}{message.error&&<p className="mt-2 text-xs text-red-600">{message.error}</p>}{message.pendingActions?.length>0&&<div className="mt-3 rounded-xl border border-violet-100 bg-violet-50 p-3"><p className="font-semibold text-violet-900">Ready for your confirmation</p>{message.pendingActions.map((action,i)=><p key={i} className="mt-2 text-xs text-slate-700">{action.summary||action.type}</p>)}<button disabled={busy} onClick={()=>confirmActions(message)} className="mt-3 rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white">Confirm & Save</button></div>}{message.actionStatus&&<p className="mt-2 flex items-center gap-1 text-xs text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5"/> {message.actionStatus==="done"?"Saved; check the updated Plivex record.":"Action status requires verification."}</p>}</article>)
                 }
                 <div ref={endRef}/>
               </div>
               <form onSubmit={(e)=>{e.preventDefault();send();}} className="border-t border-slate-100 bg-white p-3">
                 {attachment&&<div className="mb-2 flex items-center gap-2 text-xs text-slate-600">{attachment.name}<button type="button" onClick={()=>setAttachment(null)} className="text-red-600">Remove</button></div>}
-                <div className="flex items-end gap-2"><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e)=>setAttachment(e.target.files?.[0]||null)}/><button type="button" onClick={()=>fileRef.current?.click()} className="rounded-xl border p-3 text-violet-700" aria-label="Attach image or PDF"><FileText className="h-4 w-4"/></button><textarea value={draft} onChange={(e)=>setDraft(e.target.value)} onKeyDown={(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} rows={1} placeholder="Message Nova…" className="min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-violet-400"/><button disabled={busy||(!draft.trim()&&!attachment)} className="rounded-xl bg-violet-700 p-3 text-white disabled:opacity-50" aria-label="Send message"><Send className="h-4 w-4"/></button>{busy&&<button type="button" onClick={()=>abortRef.current?.abort()} className="rounded-xl border p-3 text-slate-600" aria-label="Stop">Stop</button>}</div>
+                <div className="flex items-end gap-2"><input ref={fileRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={(e)=>setAttachment(e.target.files?.[0]||null)}/><button type="button" onClick={toggleVoiceInput} disabled={busy} className={listening?"rounded-xl border border-red-300 bg-red-50 p-3 text-red-600":"rounded-xl border p-3 text-violet-700"} aria-label={listening?"Stop voice input":"Speak to Nova"} title={listening?"Stop voice input":"Speak to Nova"}>{listening?<MicOff className="h-4 w-4"/>:<Mic className="h-4 w-4"/>}</button><button type="button" onClick={()=>fileRef.current?.click()} className="rounded-xl border p-3 text-violet-700" aria-label="Attach image or PDF"><FileText className="h-4 w-4"/></button><textarea value={draft} onChange={(e)=>setDraft(e.target.value)} onKeyDown={(e)=>{if(e.key==="Enter"&&!e.shiftKey){e.preventDefault();send();}}} rows={1} placeholder="Message Nova…" className="min-h-11 min-w-0 flex-1 resize-y rounded-xl border border-slate-200 p-3 text-sm outline-none focus:border-violet-400"/><button disabled={busy||(!draft.trim()&&!attachment)} className="rounded-xl bg-violet-700 p-3 text-white disabled:opacity-50" aria-label="Send message"><Send className="h-4 w-4"/></button>{busy&&<button type="button" onClick={()=>abortRef.current?.abort()} className="rounded-xl border p-3 text-slate-600" aria-label="Stop">Stop</button>}</div>
               </form>
             </>
           }
