@@ -115,12 +115,14 @@ export default function NovaPage() {
       await adapter.saveChat(chat);
       setChats((current) => [chat, ...current]); setActiveId(chat.id); chatId = chat.id;
     }
-    const userMessage = { id: uid(), role: "user", text, files: attachment ? [attachment.name] : [], attachments: attachment ? [{ name: attachment.name, type: attachment.type, size: attachment.size }] : [] };
-    const next = [...messages, userMessage];
+    const userMessage = { id: uid(), role: "user", text, files: attachment ? [attachment.name] : [], attachments: [] };
+    let next = [...messages, userMessage];
     setMessages(next); setDraft(""); setError("");
     const sentFile = attachment; setAttachment(null);
     setBusy(true);
     try {
+      const storedAttachment = sentFile ? await adapter.uploadAttachment(sentFile, chatId) : null;
+      if (storedAttachment) { userMessage.attachments = [storedAttachment]; userMessage.files = [storedAttachment.name]; next = [...messages, userMessage]; setMessages(next); }
       const currentChat = chats.find((item) => item.id === chatId);
       const title = currentChat?.title && currentChat.title !== "New chat" ? currentChat.title : (text || sentFile?.name || "New chat").slice(0, 42);
       const baseChat = { id: chatId, title, updatedAt: Date.now(), projectId: currentChat?.projectId || projectId || undefined, messages: next };
