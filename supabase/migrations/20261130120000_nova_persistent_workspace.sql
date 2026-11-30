@@ -27,7 +27,7 @@ create table if not exists public.nova_conversations (
   unique (id, workspace_id),
   constraint nova_conversations_project_workspace_fk
     foreign key (project_id, workspace_id)
-    references public.nova_projects(id, workspace_id) on delete set null
+    references public.nova_projects(id, workspace_id) on delete set null (project_id)
 );
 
 create table if not exists public.nova_messages (
@@ -85,6 +85,7 @@ create table if not exists public.nova_scheduled_tasks (
   metadata jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  unique (id, workspace_id),
   constraint nova_scheduled_tasks_project_workspace_fk
     foreign key (project_id, workspace_id)
     references public.nova_projects(id, workspace_id) on delete set null,
