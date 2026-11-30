@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = new URL("../../../supabase/migrations/20261128180000_stage2_crm_change_audit.sql", import.meta.url);
+const migration = new URL("../../../supabase/migrations/20261128180001_stage2_crm_change_audit.sql", import.meta.url);
 
 test("CRM lead lifecycle trigger records actor, target, workspace and outcome", async () => {
   const sql = await readFile(migration, "utf8");
