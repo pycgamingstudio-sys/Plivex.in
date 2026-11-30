@@ -145,7 +145,7 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return Array.isArray(data) ? data : [];
   }
 
-  async function ask(messages, files = [], signal, onPartial) {
+  async function ask(messages, files = [], signal, onPartial, projectId = null) {
     requireScope();
     const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
     if (sessionError) throw sessionError;
@@ -177,6 +177,7 @@ export function createNovaAdapter({ workspaceId, userId }) {
           content: String(message.text || "").slice(0, 1200),
         })),
         image,
+        projectId: projectId || null,
       },
       onPartial,
     });
