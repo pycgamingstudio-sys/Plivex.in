@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const sql = await readFile(new URL("../../../supabase/migrations/20261130110000_part1_procurement_match_hardening.sql", import.meta.url), "utf8");
+const sql = await readFile(new URL("../../../supabase/migrations/20261130110001_part1_procurement_match_hardening.sql", import.meta.url), "utf8");
 
 test("three-way matching uses receipt ledger as accepted quantity evidence", () => {
   assert.match(sql, /global\.purchase_receipt_items/);
