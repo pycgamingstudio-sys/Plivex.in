@@ -43,7 +43,7 @@ async function executeTask(admin: any, task: any) {
   const needsStock = ["low_stock", "overview"].includes(mode);
   const [invoiceResult, expenseResult, stockResult] = await Promise.all([
     needsInvoices
-      ? admin.from("invoices").select("number,total,status,issue_date,currency,is_draft").eq("workspace_id", task.workspace_id).gte("issue_date", since).limit(500)
+      ? (() => { const query = admin.from("invoices").select("number,total,status,issue_date,currency,is_draft").eq("workspace_id", task.workspace_id).limit(500); return mode === "pending_invoices" ? query : query.gte("issue_date", since); })()
       : Promise.resolve(EMPTY),
     needsExpenses
       ? admin.from("expenses").select("vendor,category,amount,currency_code,date,status").eq("workspace_id", task.workspace_id).gte("date", since).limit(500)
@@ -62,7 +62,7 @@ async function executeTask(admin: any, task: any) {
   });
   return {
     status: "succeeded",
-    result: { ...report, generated_at: new Date().toISOString(), window_days: 7, limited_snapshot: true },
+    result: { ...report, generated_at: new Date().toISOString(), window_days: mode === "pending_invoices" || mode === "low_stock" ? null : 7, limited_snapshot: (invoiceResult.data || []).length >= 500 || (expenseResult.data || []).length >= 500 || (stockResult.data || []).length >= 500 },
     disable: false,
     idempotencyKey,
   };
