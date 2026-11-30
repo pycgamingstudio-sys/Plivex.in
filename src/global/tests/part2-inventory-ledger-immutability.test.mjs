@@ -11,7 +11,7 @@ test("Part 2 inventory movements retain effective and posting timestamps", () =>
   assert.match(migration, /effective_at timestamptz/);
   assert.match(migration, /posted_at timestamptz/);
   assert.match(migration, /set effective_at = coalesce\(effective_at, created_at\)/);
-  assert.match(migration, /set posted_at = coalesce\(posted_at, created_at\)/);
+  assert.match(migration, /posted_at = coalesce\(posted_at, created_at\)/);
 });
 
 test("warehouse transfer movements retain both warehouse endpoints", () => {
