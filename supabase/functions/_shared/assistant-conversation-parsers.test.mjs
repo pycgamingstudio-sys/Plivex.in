@@ -38,3 +38,24 @@ test("expense parser preserves vendor, amount and purpose in the draft", () => {
   assert.equal(result.action.payload.amount, 1200);
   assert.equal(result.action.payload.notes, "travel");
 });
+
+test("parses the exact Hinglish vendor and amount phrasing without mixing the fields", () => {
+  const result = parseExpenseConversation([
+    { role: "user", content: "expense add karo naam hai Yash amount hai 50000" },
+  ]);
+  assert.equal(result.pending, false);
+  assert.equal(result.action.type, "create_expense");
+  assert.equal(result.action.payload.vendor, "Yash");
+  assert.equal(result.action.payload.amount, 50000);
+});
+
+test("retains an expense draft for an explicit add confirmation follow-up", () => {
+  const result = parseExpenseConversation([
+    { role: "user", content: "expense add karo naam hai Yash amount hai 50000" },
+    { role: "assistant", content: "Expense draft ready: Yash · ₹50,000 · Other. Review and confirm to save." },
+    { role: "user", content: "theek hai add kar do" },
+  ]);
+  assert.equal(result.pending, false);
+  assert.equal(result.action.payload.vendor, "Yash");
+  assert.equal(result.action.payload.amount, 50000);
+});
