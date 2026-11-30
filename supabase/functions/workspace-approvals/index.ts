@@ -139,9 +139,20 @@ async function handle(ctx: any, body: any) {
   }
   if (action === "request.list") {
     await requirePermission(ctx, "approval.read");
-    const { data, error } = await ctx.admin.rpc("main_workspace_list_approval_requests", { p_workspace_id: ctx.workspaceId });
-    if (error || !data?.ok) throw new Error(data?.reason || "APPROVAL_QUEUE_UNAVAILABLE");
-    return data;
+    const { data: requests, error } = await ctx.admin.from("workspace_approval_requests")
+      .select("id,action_type,entity_type,entity_id,amount,currency_code,requested_by,status,current_level,approval_levels,approval_groups,approval_snapshot_hash,expires_at,stale_at,created_at")
+      .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(200);
+    if (error) throw new Error("APPROVAL_QUEUE_UNAVAILABLE");
+    const ids = (requests || []).map((item: any) => item.id);
+    const [parallel, sequential] = ids.length ? await Promise.all([
+      ctx.admin.from("workspace_approval_group_steps").select("id,request_id,group_no,approval_mode,approver_role,status,due_at,escalated_at,decision_note").eq("workspace_id", ctx.workspaceId).in("request_id", ids),
+      ctx.admin.from("workspace_approval_steps").select("id,request_id,level,approver_role,status,due_at,escalated_at,decision_note").eq("workspace_id", ctx.workspaceId).in("request_id", ids),
+    ]) : [{ data: [], error: null }, { data: [], error: null }];
+    if (parallel.error || sequential.error) throw new Error("APPROVAL_QUEUE_UNAVAILABLE");
+    const byId = new Map((requests || []).map((item: any) => [item.id, { ...item, parallel_steps: [], steps: [] }]));
+    for (const step of parallel.data || []) byId.get(step.request_id)?.parallel_steps.push(step);
+    for (const step of sequential.data || []) byId.get(step.request_id)?.steps.push(step);
+    return { ok: true, requests: [...byId.values()] };
   }
   if (action === "request.create") {
     await requirePermission(ctx, "approval.request");
@@ -168,12 +179,12 @@ async function handle(ctx: any, body: any) {
     return data;
   }
   if (action === "request.cancel") {
+    if (typeof body.requestId !== "string") throw new Error("INVALID_APPROVAL_REQUEST");
     if (ctx.member.role !== "admin" && ctx.member.role !== "manager") {
       const { data: own, error: readError } = await ctx.admin.from("workspace_approval_requests")
         .select("id,requested_by").eq("workspace_id", ctx.workspaceId).eq("id", body.requestId).maybeSingle();
       if (readError || own?.requested_by !== ctx.user.id) throw new Error("ACCESS_DENIED");
     }
-    if (typeof body.requestId !== "string") throw new Error("INVALID_APPROVAL_REQUEST");
     const { data, error } = await ctx.admin.rpc("main_workspace_cancel_approval_v2", {
       p_workspace_id: ctx.workspaceId, p_actor_id: ctx.user.id, p_request_id: body.requestId,
     });
@@ -199,7 +210,7 @@ Deno.serve(async (req: Request) => {
       : code === "ACCESS_DENIED" || code === "WORKSPACE_MEMBERSHIP_REQUIRED" ? 403
       : code === "APPROVAL_ENTITY_NOT_FOUND" ? 404
       : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code.includes("MISMATCH") ? 400
-      : code.includes("UNAVAILABLE") ? 503 : 500;
+      : code === "approval_expired" ? 409 : code.includes("UNAVAILABLE") ? 503 : 500;
     return json({ ok: false, error: code }, status, origin);
   }
 });
