@@ -14,6 +14,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import RoleGuard from '@/components/RoleGuard';
 import { PaywallProvider, usePaywall } from '@/lib/paywall';
 import AppLayout from './components/AppLayout';
+import NovaFloatingButton from "@/components/NovaFloatingButton";
 import WorkspaceTeamProvider from '@/components/team/WorkspaceTeamProvider';
 import TrialGate from './components/TrialGate';
 import { getPendingInviteCode } from "@/components/auth/workspaceInvite";
@@ -52,6 +53,7 @@ const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
+const NovaPage = lazy(() => import("./pages/NovaPage"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
 const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOnboardingPage"));
 
@@ -140,6 +142,7 @@ const AuthenticatedApp = () => {
           <Route element={<RoleGuard />}>
             <Route path="/invoice-builder" element={<Home />} />
         <Route element={<AppLayout />}>
+          <Route path="/nova" element={<NovaPage />} />
           <Route path="/products" element={<Navigate to="/dashboard" replace state={{ initialTab: "stock" }} />} />
           <Route path="/expenses" element={<Navigate to="/dashboard" replace state={{ initialTab: "purchase" }} />} />
           <Route path="/accounting" element={<Navigate to="/dashboard" replace state={{ initialTab: "reconciliation" }} />} />
@@ -171,6 +174,7 @@ const AuthenticatedApp = () => {
       </Route>
       <Route path="*" element={<PageNotFound />} />
     </Routes>
+    <NovaFloatingButton />
   );
 };
 
