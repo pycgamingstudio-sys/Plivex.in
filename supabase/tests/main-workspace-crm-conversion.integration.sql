@@ -3,6 +3,7 @@
 begin;
 
 set role service_role;
+select set_config('request.jwt.claim.role','service_role',true);
 
 insert into public.subscriptions(
  user_id,user_email,workspace_id,plan_id,plan_name,tier,status,amount,currency,gateway,
@@ -27,6 +28,7 @@ values
  ('88888888-8888-4888-8888-000000000008','crm-conversion-admin@example.test',jsonb_build_object('invite_code','CRM26001','full_name','CRM Conversion Admin'),'{}'::jsonb),
  ('77777777-7777-4777-8777-000000000007','crm-conversion-employee@example.test',jsonb_build_object('invite_code','CRM26002','full_name','CRM Conversion Employee'),'{}'::jsonb);
 set role service_role;
+select set_config('request.jwt.claim.role','service_role',true);
 
 insert into public.workspace_crm_stages(id,workspace_id,name,position,is_active,is_won,is_lost,created_by)
 values
