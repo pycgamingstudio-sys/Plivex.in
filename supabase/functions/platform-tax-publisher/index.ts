@@ -20,6 +20,7 @@ Deno.serve(async (req: Request) => {
 
   let body: Record<string, unknown>;
   try { body = await req.json(); } catch { return globalJson({ error: "Invalid JSON request." }, 400, origin); }
+  if (body?.action === "check_access") return globalJson({ ok: true, authorized: true }, 200, origin);
   if (!body || body.action !== "publish_all_drafts" || body.confirm !== true) {
     return globalJson({ error: "Explicit publish_all_drafts confirmation is required." }, 400, origin);
   }
