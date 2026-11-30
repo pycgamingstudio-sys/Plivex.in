@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 178,
+  "local_migration_files": 179,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -511,7 +511,8 @@
     "20261130160000_part1_customer_portal_all_workspaces.sql",
     "20261130170000_part1_legal_entity_default_guard.sql",
     "20261130180000_part1_lazy_default_legal_entity.sql",
-    "20261130190000_part1_supplier_payment_destination_approval.sql"
+    "20261130190000_part1_supplier_payment_destination_approval.sql",
+    "20261130200000_part1_supplier_payment_destination_listing.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
