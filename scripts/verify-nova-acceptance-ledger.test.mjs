@@ -12,7 +12,7 @@ test("master Nova ledger contains exactly the 21 original roadmap items", () => 
 });
 
 test("ledger rejects duplicate or missing roadmap items", () => {
-  const altered = source.replace("| 21 | #39 |", "| 21 | #38 |");
+  const altered = source.replace("| 21 | #39 Seven-country tax and currency |", "| 21 | #38 Usage limits and cost controls |");
   const result = verifyNovaAcceptanceLedger(altered);
   assert.equal(result.ok, false);
   assert.ok(result.errors.some((error) => /Duplicate/.test(error)));
