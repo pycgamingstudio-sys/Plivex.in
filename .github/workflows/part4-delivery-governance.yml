@@ -1,0 +1,20 @@
+name: Part 4 delivery governance
+on:
+  push:
+    branches: [part4-delivery-governance]
+    paths: ["docs/PART-4-MASTER-DELIVERY-TRACKER.md", "scripts/verify-delivery-tracker.mjs", ".github/workflows/part4-delivery-governance.yml"]
+  pull_request:
+    branches: [main, integration/stages-1-3-consolidated]
+    paths: ["docs/PART-4-MASTER-DELIVERY-TRACKER.md", "scripts/verify-delivery-tracker.mjs", ".github/workflows/part4-delivery-governance.yml"]
+permissions:
+  contents: read
+jobs:
+  tracker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Validate the 52-item evidence register
+        run: node scripts/verify-delivery-tracker.mjs
