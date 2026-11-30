@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = new URL("../../../supabase/migrations/20261128170000_stage2_crm_employee_ownership_policies.sql", import.meta.url);
+const migration = new URL("../../../supabase/migrations/20261128170001_stage2_crm_employee_ownership_policies.sql", import.meta.url);
 
 test("employee CRM insert and update policies are restricted to the authenticated owner", async () => {
   const sql = await readFile(migration, "utf8");
