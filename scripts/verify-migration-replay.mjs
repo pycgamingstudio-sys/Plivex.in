@@ -288,7 +288,14 @@ function assertGlobalMigrationRollback(port) {
     if (quotationRollback.status === 0) fail("Global quotations migration rollback probe unexpectedly committed");
     const quotationResidue = query(port, db, "SELECT (to_regclass('global.quotations') IS NOT NULL)::text || '|' || (to_regclass('global.quotation_items') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)') IS NOT NULL)::text");
     if (quotationResidue !== "false|false|false") fail("Global quotations rollback left tables or RPC behind: " + quotationResidue);
-    console.log("PASS actual DDL rollback for Global foundation, inventory, invoice, tax-audit, FX-expense, enterprise-hardening, Part 9 approval-gates and manager-expense accounting migrations");
+    const integrationRegistryPath = resolve(root, "supabase/migrations/20261130130000_global_integration_connection_registry.sql");
+    psql(port, db, ["-f", integrationRegistryPath]);
+    const integrationPath = resolve(root, "supabase/migrations/20261130280000_priority3_integration_secret_vault.sql");
+    const integrationRollback = applyForcedMigrationRollback(port, db, integrationPath);
+    if (integrationRollback.status === 0) fail("Priority 3 integration Vault migration rollback probe unexpectedly committed");
+    const integrationResidue = query(port, db, "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='integration_connections' AND column_name='credential_secret_name')::text || '|' || (to_regprocedure('public.global_list_integration_connections(uuid,uuid)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_save_integration_credentials(uuid,uuid,text,text,text,jsonb)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_get_integration_credentials(uuid,text)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_record_integration_test(uuid,text,boolean,text,text,jsonb)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_disconnect_integration(uuid,uuid,text)') IS NOT NULL)::text");
+    if (integrationResidue !== "false|false|false|false|false|false") fail("Priority 3 integration rollback left Vault metadata or RPCs behind: " + integrationResidue);
+    console.log("PASS actual DDL rollback for Global foundation, inventory, invoice, tax-audit, FX-expense, enterprise-hardening, Part 9 approval-gates and manager-expense accounting and Priority 3 integration migrations");
   } finally {
     const drop = spawnSync("dropdb", ["-h","127.0.0.1","-p",String(port),"-U",process.env.PGUSER || "supabase_admin",db], {
       cwd: root, env: envFor(port, "postgres"), encoding: "utf8",
