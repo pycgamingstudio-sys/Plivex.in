@@ -1028,7 +1028,7 @@ begin
   select * into v_order from public.subscriptions where provider='paddle' and gateway='paddle'
    and provider_subscription_id=p_provider_subscription_id for update;
  end if;
- if not found then return jsonb_build_object('ok',false,'reason','subscription_not_found'); end if;
+ if v_order.id is null then return jsonb_build_object('ok',false,'reason','subscription_not_found'); end if;
  if p_provider_subscription_id is not null and v_order.provider_subscription_id is not null
   and v_order.provider_subscription_id<>p_provider_subscription_id then
   return jsonb_build_object('ok',false,'reason','provider_subscription_mismatch');
@@ -1045,7 +1045,8 @@ begin
  if v_event.processing_status in ('completed','ignored') then
   return jsonb_build_object('ok',true,'already_processed',true,'outcome',v_event.processing_status);
  end if;
- if v_event.payload_sha256<>p_payload_sha256 or v_event.event_type<>p_event_type then
+ if v_event.payload_sha256<>p_payload_sha256 or v_event.event_type<>p_event_type or v_event.subscription_id is distinct from v_order.id
+  or v_event.provider_subscription_id is distinct from p_provider_subscription_id then
   return jsonb_build_object('ok',false,'reason','provider_event_id_payload_conflict');
  end if;
  if v_order.provider_event_created_at is not null and p_event_created_at<=v_order.provider_event_created_at then
