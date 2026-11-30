@@ -8,6 +8,9 @@ Deno.serve(async (req: Request) => {
 
   const auth = await authenticateGlobal(req);
   if ("error" in auth) return globalJson({ error: auth.error }, auth.status, origin);
+  if (!auth.user.email || !auth.user.email_confirmed_at) {
+    return globalJson({ error: "A verified account email is required." }, 403, origin);
+  }
   const { data: role, error: roleError } = await auth.admin
     .schema("global").from("platform_roles")
     .select("role").eq("user_id", auth.user.id)
@@ -24,8 +27,7 @@ Deno.serve(async (req: Request) => {
   const { data: drafts, error: listError } = await auth.admin.schema("global")
     .from("tax_rule_versions").select("id").eq("status", "draft").limit(200);
   if (listError) return globalJson({ error: "Draft tax rules could not be loaded." }, 503, origin);
-  const reviewer = String(auth.user.email || "").trim().slice(0, 120);
-  if (!reviewer) return globalJson({ error: "A verified account email is required for reviewer attribution." }, 403, origin);
+  const reviewer = String(auth.user.email).trim().slice(0, 120);
 
   const results: Array<{ id: string; ok: boolean; code?: string }> = [];
   for (const draft of drafts || []) {
