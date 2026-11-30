@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Bot, CalendarClock, CheckCircle2, FileText, FolderPlus, MessageSquare, Plus, Search, Send, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
@@ -41,11 +41,7 @@ export default function NovaPage() {
   const endRef = useRef(null);
   const fileRef = useRef(null);
 
-  const refreshChats = useCallback(async () => {
-    const items = await adapter.listChats();
-    setChats(items);
-    return items;
-  }, [adapter]);
+
 
   useEffect(() => {
     let alive = true;
@@ -262,7 +258,7 @@ export default function NovaPage() {
             <>
               <div className="flex items-center justify-between border-b border-slate-100 bg-white px-4 py-2"><span className="text-xs font-semibold text-slate-500">{activeChat?.title || "New conversation"}</span><span className="text-[10px] text-slate-400">{activeChat?formatTime(activeChat.updatedAt):""}</span></div>
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                {!messages.length ? <div className="mx-auto mt-16 max-w-xl text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Bot className="h-7 w-7"/></span><h2 className="mt-4 text-xl font-bold">What should we look at today?</h2><p className="mt-2 text-sm text-slate-500">Ask about sales, invoices, customers, expenses, inventory or business performance in Hindi, Hinglish or English.</p><div className="mt-5 flex flex-wrap justify-center gap-2">{suggestions.map((item)=><button key={item} onClick={()=>send(item)} className="rounded-full border border-violet-100 bg-white px-3 py-2 text-xs text-violet-800 hover:bg-violet-50">{item}</button>)}</div></div> :
+                {loading ? <p className="mx-auto mt-16 text-center text-sm text-slate-500">Loading your saved Nova conversations…</p> : !messages.length ? <div className="mx-auto mt-16 max-w-xl text-center"><span className="mx-auto grid h-14 w-14 place-items-center rounded-2xl bg-violet-100 text-violet-700"><Bot className="h-7 w-7"/></span><h2 className="mt-4 text-xl font-bold">What should we look at today?</h2><p className="mt-2 text-sm text-slate-500">Ask about sales, invoices, customers, expenses, inventory or business performance in Hindi, Hinglish or English.</p><div className="mt-5 flex flex-wrap justify-center gap-2">{suggestions.map((item)=><button key={item} onClick={()=>send(item)} className="rounded-full border border-violet-100 bg-white px-3 py-2 text-xs text-violet-800 hover:bg-violet-50">{item}</button>)}</div></div> :
                   messages.map((message)=><article id={"nova-message-"+message.id} key={message.id} className={message.role==="user"?"ml-auto max-w-[88%] rounded-2xl rounded-br-sm bg-violet-700 p-3 text-sm text-white":"mr-auto max-w-[92%] rounded-2xl rounded-bl-sm border border-slate-100 bg-white p-4 text-sm text-slate-800 shadow-sm"}><p className="whitespace-pre-wrap leading-6">{message.text}</p>{message.files?.map((file)=><span key={file} className="mt-2 inline-block rounded-lg bg-violet-50 px-2 py-1 text-xs text-violet-700">{file}</span>)}{message.pending&&<p className="mt-2 text-xs text-slate-400">Nova is thinking…</p>}{message.error&&<p className="mt-2 text-xs text-red-600">{message.error}</p>}{message.pendingActions?.length>0&&<div className="mt-3 rounded-xl border border-violet-100 bg-violet-50 p-3"><p className="font-semibold text-violet-900">Ready for your confirmation</p>{message.pendingActions.map((action,i)=><p key={i} className="mt-2 text-xs text-slate-700">{action.summary||action.type}</p>)}<button disabled={busy} onClick={()=>confirmActions(message)} className="mt-3 rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white">Confirm & Save</button></div>}{message.actionStatus&&<p className="mt-2 flex items-center gap-1 text-xs text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5"/> {message.actionStatus==="done"?"Saved; check the updated Plivex record.":"Action status requires verification."}</p>}</article>)
                 }
                 <div ref={endRef}/>
