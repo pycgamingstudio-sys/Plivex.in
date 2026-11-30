@@ -51,7 +51,6 @@ create or replace function public.main_workspace_team_page(
 )
 returns jsonb
 language plpgsql
-stable
 security definer
 set search_path = pg_catalog, public
 as $function$
