@@ -8,6 +8,7 @@
 //    with the Supabase access token in the Authorization header.
 import { createClient } from '@supabase/supabase-js';
 import { resolveEditionId, isSupportedEditionId, UNIFIED_EDITION_ID } from '@/global/core/edition-contract.js';
+import { ApiError, createApiTransport } from "./transport.js";
 
 export const BUILD_EDITION = import.meta.env.VITE_APP_EDITION === UNIFIED_EDITION_ID
   ? UNIFIED_EDITION_ID
@@ -44,7 +45,6 @@ export const supabase = createClient(SUPABASE_URL || 'http://invalid.local', SUP
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
-import { ApiError, createApiTransport } from "./transport.js";
 export { ApiError };
 
 const { callEndpoint } = createApiTransport({ supabase, apiBase: API_BASE });
