@@ -502,7 +502,7 @@ drop trigger if exists workspace_approval_snapshot_stale_audit on public.workspa
 create trigger workspace_approval_snapshot_stale_audit after update on public.workspace_approval_requests
 for each row execute function public.main_workspace_finish_stale_approval();
 
-create or replace function public.expire_main_workspace_approval_requests(p_limit integer default 500)
+create or replace function public.expire_main_workspace_approval_requests(p_limit integer default 500,p_as_of timestamptz default now())
 returns integer language plpgsql security definer set search_path=pg_catalog,public as $function$
 declare v_count integer;
 begin
