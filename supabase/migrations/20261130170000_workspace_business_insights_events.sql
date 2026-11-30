@@ -52,7 +52,7 @@ begin
  for v_item in select value from jsonb_array_elements(p_insights) loop
    v_key:=left(btrim(coalesce(v_item->>'id','')),80);
    v_type:=coalesce(v_item->>'type','');
-   if v_key='' or v_type not in ('low_stock','overdue_invoices','overdue_purchase_orders','overdue_followups','unusual_expenses','falling_sales')
+   if v_key='' or v_type not in ('low_stock','overdue_invoices','overdue_purchase_orders','overdue_followups','overdue_tasks','expired_inventory','expiring_inventory','unusual_expenses','falling_sales')
      or v_item->>'severity' not in ('high','medium','low')
      or length(coalesce(v_item->>'title','')) not between 1 and 160
      or length(coalesce(v_item->>'summary','')) not between 1 and 2000
