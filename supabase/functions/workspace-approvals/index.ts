@@ -12,7 +12,7 @@ const json = (body: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const isObject = (value: unknown): value is Record<string, any> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const clean = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
-const ACTIONS = new Set(["expense.create","expense.update","invoice.issue","invoice.payment.record","journal.post","bank.credit.allocate","bank.debit.allocate"]);
+const ACTIONS = new Set(["expense.create","expense.update","invoice.issue","invoice.payment.record","invoice.refund","purchase_order.approve","purchase_order.receive","journal.post","bank.credit.allocate","bank.debit.allocate","bank.pay","payment.refund","tax.activate","period.reopen","stock.adjustment","stock.transfer","inventory.writeoff","document.delete","document.export"]);
 const ROLES = new Set(["admin","manager","accountant","employee","storekeeper"]);
 const CONDITION_KEYS = new Set(["entity_types","document_types","branch_ids","cost_centres","risk_levels"]);
 const safeStringList = (value: unknown, max = 40) =>
@@ -90,6 +90,26 @@ async function loadSnapshot(ctx: any, body: any) {
   let amount = Number(record.total ?? record.amount ?? body.amount);
   let currency = clean(record.currency ?? record.currency_code ?? body.currencyCode, 3).toUpperCase();
   let snapshot: Record<string, any> = { ...record };
+  if (entityType === "invoice" && ["invoice.payment.record","invoice.refund"].includes(String(body.actionType))) {
+    const requestedAmount = Number(body.amount);
+    if (!Number.isFinite(requestedAmount) || requestedAmount <= 0 || requestedAmount > Number(record.total)
+      || (String(record.status).toLowerCase() === "paid" && String(body.actionType) === "invoice.payment.record")) {
+      throw new Error("APPROVAL_INVOICE_AMOUNT_INVALID");
+    }
+    amount = requestedAmount;
+    snapshot = { ...record, requested_amount: requestedAmount, approval_action: body.actionType };
+  }
+  if (entityType === "purchase_order") {
+    const { data: items, error: itemError } = await ctx.admin.from("purchase_order_items")
+      .select("id,stock_id,quantity_ordered,quantity_received,unit_cost,currency_code")
+      .eq("workspace_id", ctx.workspaceId).eq("purchase_order_id", entityId);
+    if (itemError || !items?.length) throw new Error("APPROVAL_PURCHASE_ORDER_ITEMS_UNAVAILABLE");
+    const lineCurrencies = [...new Set(items.map((item: any) => String(item.currency_code || currency).toUpperCase()))];
+    if (lineCurrencies.length !== 1 || lineCurrencies[0] !== currency) throw new Error("APPROVAL_CURRENCY_MISMATCH");
+    amount = items.reduce((sum: number, item: any) => sum + Number(item.quantity_ordered) * Number(item.unit_cost), 0);
+    if (!Number.isFinite(amount) || amount <= 0 || Math.abs(amount - Number(body.amount)) > 0.0001) throw new Error("APPROVAL_AMOUNT_MISMATCH");
+    snapshot = { ...record, items };
+  }
   if (entityType === "journal_entry") {
     if (String(record.status).toLowerCase() !== "draft") throw new Error("APPROVAL_JOURNAL_NOT_DRAFT");
     const { data: lines, error: lineError } = await ctx.admin.from("journal_entry_lines")
@@ -129,7 +149,7 @@ async function loadSnapshot(ctx: any, body: any) {
     }
     amount = requestedAmount;
   }
-  if (entityType !== "bank_transaction" && (!Number.isFinite(amount) || amount < 0 || Math.abs(amount - Number(body.amount)) > 0.0001)) throw new Error("APPROVAL_AMOUNT_MISMATCH");
+  if (entityType !== "bank_transaction" && !(entityType === "invoice" && ["invoice.payment.record","invoice.refund"].includes(String(body.actionType))) && entityType !== "purchase_order" && (!Number.isFinite(amount) || amount < 0 || Math.abs(amount - Number(body.amount)) > 0.0001)) throw new Error("APPROVAL_AMOUNT_MISMATCH");
   if (!/^[A-Z]{3}$/.test(currency) || currency !== clean(body.currencyCode, 3).toUpperCase()) throw new Error("APPROVAL_CURRENCY_MISMATCH");
   const context: Record<string, string> = { document_type: entityType };
   if (typeof record.branch_id === "string") context.branch_id = record.branch_id;
@@ -255,7 +275,7 @@ Deno.serve(async (req: Request) => {
     const status = code === "AUTH_REQUIRED" ? 401
       : code === "ACCESS_DENIED" || code === "WORKSPACE_MEMBERSHIP_REQUIRED" ? 403
       : code === "APPROVAL_ENTITY_NOT_FOUND" || code === "APPROVAL_RELATED_RECORD_NOT_FOUND" ? 404
-      : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code.includes("MISMATCH") || code.includes("NOT_DRAFT") || code.includes("NOT_BALANCED") || code.includes("ALLOCATION_INVALID") ? 400
+      : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code.includes("MISMATCH") || code.includes("NOT_DRAFT") || code.includes("NOT_BALANCED") || code.includes("ALLOCATION_INVALID") || code.includes("AMOUNT_INVALID") ? 400
       : code === "approval_expired" ? 409 : code.includes("UNAVAILABLE") ? 503 : 500;
     return json({ ok: false, error: code }, status, origin);
   }
