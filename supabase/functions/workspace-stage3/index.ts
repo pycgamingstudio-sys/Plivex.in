@@ -220,7 +220,7 @@ async function listIntegrations(ctx: any) {
     }
   }
   const { data, error } = await ctx.admin.from("workspace_integrations")
-    .select("id,provider_key,status,account_label,safe_metadata,last_checked_at,verified_at,last_error_code,created_at,updated_at")
+    .select("id,provider_key,status,account_label,safe_metadata,granted_scopes,credential_secret_name,credential_expires_at,last_success_at,last_error_at,health_status,last_checked_at,verified_at,last_error_code,created_at,updated_at")
     .eq("workspace_id", ctx.workspaceId).order("provider_key");
   if (error) throw new Error("INTEGRATION_REGISTRY_UNAVAILABLE");
   return { ok: true, integrations: data || [] };
