@@ -6,7 +6,7 @@ import { isDraftTaxRulesAllowed } from "../../../supabase/functions/_shared/tax/
 const edge = readFileSync(new URL("../../../supabase/functions/global-invoices/index.ts", import.meta.url), "utf8");
 
 test("Global invoice draft tax resolution uses the shared explicit opt-in policy", () => {
-  assert.match(edge, /import \{ isDraftTaxRulesAllowed \} from ["']\.\.\/\.\.\/\_shared\/tax\/draft-tax-policy\.mjs["']/);
+  assert.ok(edge.includes('import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";'));
   assert.match(edge, /isDraftTaxRulesAllowed\(Deno\.env\.get\(["']ALLOW_DRAFT_TAX_RULES["']\)\)/);
   assert.doesNotMatch(edge, /Deno\.env\.get\(["']ALLOW_DRAFT_TAX_RULES["']\)\s*!==\s*["']false["']/);
 });
