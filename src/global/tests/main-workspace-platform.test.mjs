@@ -90,8 +90,10 @@ test("Main Workspace approvals are sequential, self-approval protected and escal
   assert.match(enterpriseMigration,/main_workspace_escalate_overdue_approvals/);
   assert.match(enterpriseMigration,/\*\/5 \* \* \* \*/);
   assert.match(enterpriseFixes,/main_workspace_list_approval_requests/);
-  assert.match(enterpriseControls,/Sequential groups/);\n  assert.match(enterpriseControls,/Parallel group/);
-  assert.match(enterpriseControls,/workspace-approvals/);\n  assert.match(enterpriseControls,/request\.decide/);
+  assert.match(enterpriseControls,/Sequential groups/); 
+  assert.match(enterpriseControls,/Parallel group/);
+  assert.match(enterpriseControls,/workspace-approvals/); 
+  assert.match(enterpriseControls,/request\.decide/);
 });
 
 test("Main Workspace permission delegations and overrides are time-bounded and audited",()=>{
