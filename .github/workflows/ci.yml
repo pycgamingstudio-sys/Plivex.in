@@ -23,6 +23,10 @@ jobs:
       - run: npm ci --no-audit --no-fund
       - name: Test isolated API transport boundary
         run: node --test src/api/transport.test.mjs
+      - name: Enforce application architecture boundaries
+        run: node scripts/verify-architecture-boundaries.mjs
+      - name: Test architecture boundary guardrails
+        run: node --test scripts/verify-architecture-boundaries.test.mjs
       - name: Enforce repository path hygiene
         run: npm run verify:repo-hygiene
       - name: Validate production-baseline replay script syntax
