@@ -73,9 +73,9 @@ test("India HSN/SAC item classification is retained for all invoice design print
   assert.equal((designs.match(/itemClassificationLabel\(invoice, item\)/g) || []).length >= 5, true,
     "shared/inline item renderers must show HSN/SAC across all five designs");
   assert.match(designs, /GlobalTaxInvoiceHeader invoice=\{model\.invoice\}/);
-  const home = await read("../../pages/Home.jsx");
-  assert.ok(home.includes('updateItem(item.id, "hsnSac", s.hsn_code)'));
-  assert.ok(home.includes("HSN/SAC: {item.hsnSac}"));
+  const editor = await read("../../components/invoice/InvoiceEditor.jsx");
+  assert.ok(editor.includes('updateItem(item.id, "hsnSac", s.hsn_code)'));
+  assert.ok(editor.includes("HSN/SAC: {item.hsnSac}"));
   const stores = await read("../../lib/stores.js");
   assert.ok(stores.includes('invoice_snapshot: invoiceToSave && typeof invoiceToSave === "object" ? { ...invoiceToSave'));
 });

@@ -63,3 +63,11 @@ verify_jwt = true
 # Nova action confirmation requires a verified Supabase JWT.
 [functions.assistant-confirm]
 verify_jwt = true
+
+# Global tax publication requires an authenticated, platform-role-authorized caller.
+[functions.platform-tax-publisher]
+verify_jwt = true
+
+# Scheduled operational business intelligence sweep authenticates with a private cron secret.
+[functions.sweep-workspace-business-insights]
+verify_jwt = false
