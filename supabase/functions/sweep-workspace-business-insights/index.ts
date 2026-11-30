@@ -19,11 +19,14 @@ Deno.serve(async(req:Request)=>{
   if(configError||!config?.secret||supplied.length<32||!safeEqual(supplied,config.secret))
    return Response.json({error:"Unauthorized scheduler request."},{status:401});
   const today=new Date().toISOString().slice(0,10);
-  const {data:workspaces,error:workspaceError}=await admin.from("workspace_settings").select("workspace_id").limit(5000);
-  if(workspaceError)throw workspaceError;
-  let scanned=0,signals=0,resolved=0,failed=0;
+  let scanned=0,signals=0,resolved=0,failed=0,offset=0;
   const errors:string[]=[];
-  for(const workspace of workspaces||[]){
+  while(true){
+   const {data:workspaces,error:workspaceError}=await admin.from("workspace_settings").select("workspace_id").order("workspace_id",{ascending:true}).range(offset,offset+499);
+   if(workspaceError)throw workspaceError;
+   const batch=workspaces||[];
+   if(!batch.length)break;
+   for(const workspace of batch){
    const workspaceId=String(workspace.workspace_id||"");
    if(!workspaceId)continue;
    try{
@@ -48,6 +51,8 @@ Deno.serve(async(req:Request)=>{
     failed++;errors.push(workspaceId.slice(0,40)+": "+String((error as Error)?.message||"refresh failed").slice(0,160));
     console.error("business insight workspace refresh failed",workspaceId,(error as Error)?.message||"unknown");
    }
+   offset+=batch.length;
+   if(batch.length<500)break;
   }
   return Response.json({ok:failed===0,as_of:today,workspaces_scanned:scanned,signals_persisted:signals,resolved,failed,errors:errors.slice(0,20)});
  }catch(error){
