@@ -519,6 +519,7 @@ begin
       'Financial totals are grouped by currency and are never added across currencies.',
       'Low-stock counts use saved reorder levels; zero reorder levels are not treated as configured thresholds.',
       'Forecast expenses are a trailing three-calendar-month average and expected supplier payables use posted purchase bills due in the forecast window; no expense history means projected net cash flow is null.',
+      'Avoid recording the same supplier bill again as an expense when interpreting projected net cash flow, or the outflow may be counted twice.',
       'Bank cash movements include only imported statement transactions.',
       'Gross-profit estimates use invoice-time product purchase-cost snapshots, not FIFO/weighted-average inventory accounting; invoices with missing cost snapshots or refunds are marked incomplete.',
       'Historical invoice lines are not backfilled with current product costs because that would misstate historical COGS.',
