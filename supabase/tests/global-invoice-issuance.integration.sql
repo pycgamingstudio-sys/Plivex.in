@@ -322,6 +322,7 @@ BEGIN
   END LOOP;
 END
 $party_balance_aging$;
+RESET ROLE;
 
 DO $bank_refund_match$
 DECLARE
