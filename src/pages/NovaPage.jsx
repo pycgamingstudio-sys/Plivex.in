@@ -127,7 +127,7 @@ export default function NovaPage() {
       setMessages((current) => [...current, { id: assistantId, role: "nova", text: "", pending: true }]);
       const result = await adapter.ask(next, sentFile ? [sentFile] : [], controller.signal, (partial) => {
         setMessages((current) => current.map((item) => item.id === assistantId ? { ...item, text: partial } : item));
-      });
+      }, baseChat.projectId);
       const actions = result.pendingActions || (result.pendingAction ? [result.pendingAction] : []);
       const assistantMessage = {
         id: assistantId, role: "nova", text: result.reply || "",
