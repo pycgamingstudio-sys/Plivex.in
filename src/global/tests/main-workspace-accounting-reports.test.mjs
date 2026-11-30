@@ -44,12 +44,13 @@ test("Books and AI tabs respect workspace roles and preserve the existing assist
   assert.match(assistant, /openOnMount = false/);
 });
 
-test("Books and AI have stable Main Workspace routes and the mobile bar exposes Home, Sales, Books, AI and More", () => {
+test("Books and AI have stable Main Workspace routes while the mobile primary bar exposes four core destinations", () => {
   assert.match(app, /path="\/workspace\/books"/);
   assert.match(app, /path="\/workspace\/ai"/);
   assert.match(app, /path="\/workspace\/more"/);
   assert.match(app, /path="\/accounting" element=\{<Navigate to="\/workspace\/books"/);
-  for (const label of ["Home", "Sales", "Books", "AI", "More"]) {
+  for (const label of ["Home", "Sales", "Books", "More"]) {
     assert.match(homeGate, new RegExp('label: "' + label + '"'));
   }
+  assert.doesNotMatch(homeGate, /label: "AI"/);
 });
