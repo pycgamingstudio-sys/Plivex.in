@@ -192,6 +192,9 @@ begin
   );
 end;
 $function$;
+revoke all on function public.main_workspace_record_fulfilment_delivery(text,uuid,jsonb,jsonb) from public,anon;
+grant execute on function public.main_workspace_record_fulfilment_delivery(text,uuid,jsonb,jsonb) to authenticated;
+
 
 create or replace function public.main_workspace_replenish_fulfilment_backorder(
  p_workspace_id text,p_fulfilment_id uuid,p_line_id uuid,p_idempotency_key uuid
@@ -266,8 +269,11 @@ begin
  if v_line.backorder_quantity-v_add=0 then
    update public.sales_fulfilments set status=case when exists(
      select 1 from public.sales_fulfilment_lines where workspace_id=p_workspace_id
-       and fulfilment_id=p_fulfilment_id and id<>p_line_id and backorder_quantity>0
-   ) then 'backordered' else case when v_line.dispatched_quantity>0 then 'partially_dispatched' else 'reserved' end end,
+       and fulfilment_id=p_fulfilment_id and backorder_quantity>0
+   ) then 'backordered' else case when exists(
+     select 1 from public.sales_fulfilment_lines where workspace_id=p_workspace_id
+       and fulfilment_id=p_fulfilment_id and dispatched_quantity>0
+   ) then 'partially_dispatched' else 'reserved' end end,
    updated_at=now() where workspace_id=p_workspace_id and id=p_fulfilment_id;
  end if;
  return v_result;
@@ -307,6 +313,16 @@ begin
  return jsonb_build_object('ok',true,'status','cancelled');
 end;
 $function$;
+
+drop policy if exists sales_fulfilments_read_workspace on public.sales_fulfilments;
+create policy sales_fulfilments_read_workspace on public.sales_fulfilments
+for select to authenticated
+using(public.has_ws_role(workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role,'accountant'::app_role]));
+drop policy if exists sales_fulfilment_lines_read_workspace on public.sales_fulfilment_lines;
+create policy sales_fulfilment_lines_read_workspace on public.sales_fulfilment_lines
+for select to authenticated
+using(public.has_ws_role(workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role,'accountant'::app_role]));
+grant select on public.sales_fulfilments,public.sales_fulfilment_lines to authenticated;
 
 revoke all on function public.main_workspace_record_fulfilment_delivery(text,uuid,jsonb,jsonb,uuid) from public,anon;
 revoke all on function public.main_workspace_replenish_fulfilment_backorder(text,uuid,uuid,uuid) from public,anon;

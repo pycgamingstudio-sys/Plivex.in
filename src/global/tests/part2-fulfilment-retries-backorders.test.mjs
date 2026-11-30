@@ -19,3 +19,8 @@ test("undispatched fulfilments can be cancelled with reservation release",()=>{
  assert.match(migration,/main_workspace_release_stock_reservation/);
  assert.match(migration,/dispatched_fulfilment_requires_return_workflow/);
 });
+test("fulfilment records are readable only by authorized workspace roles",()=>{
+ assert.match(migration,/sales_fulfilments_read_workspace/);
+ assert.match(migration,/sales_fulfilment_lines_read_workspace/);
+ assert.match(migration,/grant select on public\.sales_fulfilments,public\.sales_fulfilment_lines to authenticated/);
+});
