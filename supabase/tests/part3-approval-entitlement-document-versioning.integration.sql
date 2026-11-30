@@ -6,6 +6,7 @@ declare
  v_result jsonb;
  v_policy uuid;
  v_request uuid;
+ v_request2 uuid;
  v_hash text;
  v_used jsonb;
  v_member2 uuid:='00000000-0000-4000-8000-000000000985';
@@ -50,6 +51,15 @@ begin
  end if;
  if (select expires_at from public.workspace_approval_requests where id=v_request)<=now() then raise exception 'Expiry not set'; end if;
 
+ v_result:=public.main_workspace_decide_approval_v2(v_workspace,v_user,v_request,'approve','self approval test');
+ if coalesce((v_result->>'ok')::boolean,true) is true then raise exception 'Requester was allowed to approve their own restricted transaction'; end if;
+ v_blocked:=false;
+ begin
+  update public.workspace_approval_requests set approval_snapshot=approval_snapshot||'{"tampered":true}'::jsonb where id=v_request;
+ exception when insufficient_privilege then v_blocked:=sqlerrm='APPROVAL_SNAPSHOT_IMMUTABLE';
+ end;
+ if not v_blocked then raise exception 'Approval snapshot could be rewritten'; end if;
+
  update public.workspace_approval_group_steps set due_at=now()
  where request_id=v_request and group_no=1 and approver_role='manager';
  perform public.escalate_main_workspace_parallel_approval_steps(20);
@@ -62,6 +72,19 @@ begin
  if (select status from public.workspace_approval_requests where id=v_request)<>'stale' then raise exception 'Material snapshot edit did not stale approval'; end if;
  if exists(select 1 from public.workspace_approval_group_steps where request_id=v_request and status='pending') then
   raise exception 'Stale approval steps were not invalidated';
+ end if;
+
+ v_result:=public.main_workspace_request_approval_v2(
+  v_workspace,v_user,'expense.create','expense',null,250,'INR',
+  '{"vendor":"Expiry test","amount":250,"currency_code":"INR"}'::jsonb,
+  '{"document_type":"expense","risk_level":"high"}'::jsonb
+ );
+ if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Expiry test approval request failed: %',v_result; end if;
+ v_request2:=(v_result->>'request_id')::uuid;
+ perform public.expire_main_workspace_approval_requests(200,now()+interval '3 days');
+ if (select status from public.workspace_approval_requests where id=v_request2)<>'expired'
+  or exists(select 1 from public.workspace_approval_group_steps where request_id=v_request2 and status='pending') then
+  raise exception 'Expired approval was not closed without silent approval';
  end if;
 
  if not exists(select 1 from public.workspace_permission_catalog where permission_key='workspace.administer')
