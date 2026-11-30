@@ -47,7 +47,10 @@ alter table public.workspace_permission_overrides drop constraint if exists work
 alter table public.workspace_permission_overrides add constraint workspace_permission_overrides_permission_key_check
   check(permission_key in ('approval.request','approval.decide','approval.read','audit.read','export.request','fx.convert','branch.read','invoice.read','invoice.create','invoice.edit','invoice.issue','invoice.refund','invoice.delete_deactivate','ledger.post','bank.pay','document.export','document.delete','team.manage','integration.configure','workspace.configure','workspace.administer','tax.activate','period.reopen'));
 alter table public.workspace_permission_delegations drop constraint if exists workspace_permission_delegations_permission_keys_check;
+alter table public.workspace_permission_delegations drop constraint if exists workspace_permission_delegations_permission_keys_check1;
 alter table public.workspace_permission_delegations add constraint workspace_permission_delegations_permission_keys_check
+  check(cardinality(permission_keys) between 1 and 24);
+alter table public.workspace_permission_delegations add constraint workspace_permission_delegations_permission_keys_check1
   check(permission_keys <@ array['approval.request','approval.decide','approval.read','audit.read','export.request','fx.convert','branch.read','invoice.read','invoice.create','invoice.edit','invoice.issue','invoice.refund','invoice.delete_deactivate','ledger.post','bank.pay','document.export','document.delete','team.manage','integration.configure','workspace.configure','workspace.administer','tax.activate','period.reopen']::text[]);
 
 create or replace function public.main_workspace_has_permission(p_workspace_id text,p_member_id uuid,p_permission_key text)
@@ -98,6 +101,62 @@ as $function$
 $function$;
 revoke all on function public.main_workspace_user_has_permission(text,uuid,text) from public,anon,authenticated;
 grant execute on function public.main_workspace_user_has_permission(text,uuid,text) to service_role;
+
+
+-- Expanded delegation and override RPCs accept only catalogue keys and retain owner/admin checks.
+create or replace function public.main_workspace_permission_delegation_create(
+ p_workspace_id text,p_delegate_member_id uuid,p_permission_keys text[],p_expires_at timestamptz
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_user uuid:=auth.uid(); v_delegator uuid; v_delegate public.workspace_members%rowtype; v_row public.workspace_permission_delegations%rowtype;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ select id into v_delegator from public.workspace_members where workspace_id=p_workspace_id and user_id=v_user and status='active' limit 1;
+ select * into v_delegate from public.workspace_members where workspace_id=p_workspace_id and id=p_delegate_member_id and status='active';
+ if v_delegator is null or not found or v_delegate.id is null or v_delegate.user_id=v_user then return jsonb_build_object('ok',false,'reason','member_not_found'); end if;
+ if p_permission_keys is null or cardinality(p_permission_keys) not between 1 and 24
+  or cardinality(p_permission_keys)<>(select count(distinct x) from unnest(p_permission_keys) x)
+  or exists(select 1 from unnest(p_permission_keys) k where not exists(select 1 from public.workspace_permission_catalog c where c.permission_key=k))
+  or p_expires_at<=now() or p_expires_at>now()+interval '90 days' then return jsonb_build_object('ok',false,'reason','invalid_delegation'); end if;
+ insert into public.workspace_permission_delegations(workspace_id,delegator_member_id,delegate_member_id,permission_keys,expires_at,created_by)
+ values(p_workspace_id,v_delegator,p_delegate_member_id,p_permission_keys,p_expires_at,v_user) returning * into v_row;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,v_user,'permission.delegation.created','permission_delegation',v_row.id::text,
+  jsonb_build_object('delegate_member_id',p_delegate_member_id,'permission_keys',p_permission_keys,'expires_at',p_expires_at));
+ return jsonb_build_object('ok',true,'delegation_id',v_row.id);
+end;
+$function$;
+revoke all on function public.main_workspace_permission_delegation_create(text,uuid,text[],timestamptz) from public,anon;
+grant execute on function public.main_workspace_permission_delegation_create(text,uuid,text[],timestamptz) to authenticated;
+
+create or replace function public.main_workspace_permission_override_set(
+ p_workspace_id text,p_member_id uuid,p_role app_role,p_permission_key text,p_effect text
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_user uuid:=auth.uid(); v_member public.workspace_members%rowtype;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role]) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ if (p_member_id is not null)=(p_role is not null) or p_effect not in ('allow','deny')
+  or not exists(select 1 from public.workspace_permission_catalog where permission_key=p_permission_key) then
+  return jsonb_build_object('ok',false,'reason','invalid_override');
+ end if;
+ if p_member_id is not null then
+  select * into v_member from public.workspace_members where id=p_member_id and workspace_id=p_workspace_id and status='active';
+  if not found then return jsonb_build_object('ok',false,'reason','member_not_found'); end if;
+  delete from public.workspace_permission_overrides where workspace_id=p_workspace_id and member_id=p_member_id and permission_key=p_permission_key;
+  insert into public.workspace_permission_overrides(workspace_id,member_id,permission_key,effect,set_by)
+  values(p_workspace_id,p_member_id,p_permission_key,p_effect,v_user);
+ else
+  delete from public.workspace_permission_overrides where workspace_id=p_workspace_id and role=p_role and permission_key=p_permission_key;
+  insert into public.workspace_permission_overrides(workspace_id,role,permission_key,effect,set_by)
+  values(p_workspace_id,p_role,p_permission_key,p_effect,v_user);
+ end if;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,v_user,'permission.override.updated','permission_override',coalesce(p_member_id::text,p_role::text),
+  jsonb_build_object('permission_key',p_permission_key,'effect',p_effect));
+ return jsonb_build_object('ok',true);
+end;
+$function$;
+revoke all on function public.main_workspace_permission_override_set(text,uuid,app_role,text,text) from public,anon;
+grant execute on function public.main_workspace_permission_override_set(text,uuid,app_role,text,text) to authenticated;
 
 -- 2) Policy conditions and sequential/parallel approval groups.
 alter table public.workspace_approval_policies
@@ -489,7 +548,7 @@ declare v_old jsonb:=to_jsonb(old); v_new jsonb:=case when tg_op='DELETE' then '
  v_id text:=coalesce(v_new->>'id',v_old->>'id'); v_entity text; v_before jsonb; v_after jsonb;
 begin
  v_entity:=case tg_table_name when 'invoices' then 'invoice' when 'expenses' then 'expense' when 'purchase_orders' then 'purchase_order' else null end;
- if v_entity is null then return coalesce(new,old); end if;
+ if v_entity is null then if tg_op='DELETE' then return old; else return new; end if; end if;
  if tg_table_name='invoices' then
   v_before:=jsonb_build_object('number',v_old->'number','client_id',v_old->'client_id','client_name',v_old->'client_name','subtotal',v_old->'subtotal','tax_value',v_old->'tax_value','cgst',v_old->'cgst','sgst',v_old->'sgst','igst',v_old->'igst','total',v_old->'total','currency',v_old->'currency','tax_mode',v_old->'tax_mode','issue_date',v_old->'issue_date','due_date',v_old->'due_date','invoice_snapshot',v_old->'invoice_snapshot');
   v_after:=jsonb_build_object('number',v_new->'number','client_id',v_new->'client_id','client_name',v_new->'client_name','subtotal',v_new->'subtotal','tax_value',v_new->'tax_value','cgst',v_new->'cgst','sgst',v_new->'sgst','igst',v_new->'igst','total',v_new->'total','currency',v_new->'currency','tax_mode',v_new->'tax_mode','issue_date',v_new->'issue_date','due_date',v_new->'due_date','invoice_snapshot',v_new->'invoice_snapshot');
