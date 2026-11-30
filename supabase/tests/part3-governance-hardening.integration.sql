@@ -17,9 +17,9 @@ begin
   values (v_workspace,'IN','en-IN','INR',v_user)
   on conflict (workspace_id) do nothing;
 
-  insert into public.workspace_members(workspace_id,user_id,owner_id,role,status)
-  values (v_workspace,v_user,v_user,'admin','active')
-  on conflict do nothing;
+  insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+  values (v_workspace||':'||v_user::text,v_workspace,v_user,v_user,'part3-governance@example.test','Part 3 Test Owner','admin','active')
+  on conflict (membership_key) do nothing;
 
   insert into public.workspace_documents(
     workspace_id,storage_path,file_name,mime_type,size_bytes,sha256,category,retention_until,created_by
