@@ -30,7 +30,7 @@ test("unified build keeps one public workspace identity and provisions through c
   assert.match(app, /\(!user\.workspace_id \|\| !user\.country_code \|\| !user\.workspace_type \|\| Number\(user\.onboarding_version \|\| 0\) < 1\)/);
   assert.match(onboarding, /ensureOwnerRole/);
   assert.doesNotMatch(onboarding, /globalEnsureOwner/);
-  assert.match(backend, /workspace_settings/);
+  assert.match(authAdapter, /workspace_settings/);
 });
 
 
