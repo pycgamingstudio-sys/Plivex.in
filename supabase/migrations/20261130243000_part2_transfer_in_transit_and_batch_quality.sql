@@ -15,6 +15,13 @@ alter table global.stock_transfer_items
   add column if not exists dispatched_quantity numeric(18,4) not null default 0,
   add column if not exists received_quantity numeric(18,4) not null default 0,
   add column if not exists item_status text not null default 'draft';
+update global.stock_transfer_items i
+set dispatched_quantity=i.quantity,received_quantity=i.quantity,item_status='completed'
+from global.stock_transfers t
+where t.workspace_id=i.workspace_id and t.id=i.transfer_id
+  and t.status='completed'
+  and i.dispatched_quantity=0 and i.received_quantity=0;
+
 do $constraints$
 begin
   if not exists(select 1 from pg_constraint where conname='global_stock_transfer_items_progress_check') then
@@ -74,6 +81,36 @@ create trigger global_sync_completed_transfer_item_progress
 before insert on global.stock_transfer_items
 for each row execute function global.sync_completed_transfer_item_progress();
 
+create or replace function global.fill_transfer_movement_locations()
+returns trigger language plpgsql security definer
+set search_path=pg_catalog,global
+as $function$
+declare v_from uuid;v_to uuid;
+begin
+  if new.movement_type not in ('transfer_in','transfer_out') then return new; end if;
+  if new.reference_type<>'stock_transfer' or new.reference_id is null then
+    raise exception using errcode='23514',message='transfer_movement_reference_required';
+  end if;
+  select from_warehouse_id,to_warehouse_id into v_from,v_to
+  from global.stock_transfers
+  where workspace_id=new.workspace_id and id=new.reference_id;
+  if not found then raise exception using errcode='23503',message='stock_transfer_not_found'; end if;
+  new.source_warehouse_id:=coalesce(new.source_warehouse_id,v_from);
+  new.destination_warehouse_id:=coalesce(new.destination_warehouse_id,v_to);
+  if new.source_warehouse_id<>v_from or new.destination_warehouse_id<>v_to
+     or (new.movement_type='transfer_out' and new.warehouse_id<>v_from)
+     or (new.movement_type='transfer_in' and new.warehouse_id<>v_to) then
+    raise exception using errcode='23514',message='transfer_movement_location_mismatch';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function global.fill_transfer_movement_locations() from public,anon,authenticated;
+drop trigger if exists global_fill_transfer_movement_locations on global.warehouse_stock_movements;
+create trigger global_fill_transfer_movement_locations
+before insert on global.warehouse_stock_movements
+for each row execute function global.fill_transfer_movement_locations();
+
 create or replace function global.guard_legacy_quality_hold_transfer()
 returns trigger language plpgsql security definer
 set search_path=pg_catalog,global
@@ -85,7 +122,7 @@ begin
      and exists(
        select 1 from global.inventory_batches b
        where b.workspace_id=new.workspace_id and b.warehouse_id=new.warehouse_id
-         and b.product_id=new.product_id and b.quantity>0
+         and b.product_id=new.product_id
          and b.quality_status<>'released'
      ) then
     raise exception using errcode='23514',message='transfer_contains_quality_held_batch_use_staged_transfer';

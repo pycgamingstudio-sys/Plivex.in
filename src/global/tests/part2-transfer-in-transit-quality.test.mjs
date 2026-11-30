@@ -6,6 +6,12 @@ test("legacy completed transfers keep their completed state and progress", () =>
   assert.doesNotMatch(migration, /alter column status set default 'draft'/);
   assert.match(migration, /sync_completed_transfer_item_progress/);
   assert.match(migration, /new\.received_quantity:=new\.quantity/);
+  assert.match(migration, /update global\.stock_transfer_items i/);
+});
+test("legacy paired transfer movements receive valid source and destination metadata", () => {
+  assert.match(migration, /fill_transfer_movement_locations/);
+  assert.match(migration, /new\.source_warehouse_id:=coalesce/);
+  assert.match(migration, /transfer_movement_location_mismatch/);
 });
 test("staged transfers preserve batch traceability and quality through transit", () => {
   assert.match(migration, /quality_status text not null default 'released'/);
