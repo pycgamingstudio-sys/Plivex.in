@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = await readFile(new URL("../../../supabase/migrations/20261129100000_stage2_bank_partial_payment_allocations.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../../../supabase/migrations/20261129100001_stage2_bank_partial_payment_allocations.sql", import.meta.url), "utf8");
 const panel = await readFile(new URL("../../components/workspace/WorkspaceBankAccounting.jsx", import.meta.url), "utf8");
 
 test("bank credit allocation is workspace-scoped and protected by role checks and RLS", () => {
