@@ -190,6 +190,14 @@ jobs:
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-recurring-invoices.integration.sql
 
+      - name: Reapply Part 4 deny policies after post-manifest service tables
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130280000_part4_service_only_rls_deny_policies.sql
+
       - name: Verify Part 4 service-only RLS and SECURITY DEFINER boundaries
         env:
           PGHOST: 127.0.0.1
