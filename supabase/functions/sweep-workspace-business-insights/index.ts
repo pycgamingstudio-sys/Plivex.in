@@ -60,7 +60,8 @@ Deno.serve(async(req:Request)=>{
   const today=new Date().toISOString().slice(0,10);
   const supplied=req.headers.get("x-cron-secret")||"";
   const {data:config,error:configError}=await admin.from("workspace_business_insights_cron_config").select("secret").eq("singleton",true).maybeSingle();
-  const cronAuthorized=!configError&&Boolean(config?.secret)&&supplied.length>=32&&safeEqual(supplied,config.secret);
+  const cronSecret=String(config?.secret||"");
+  const cronAuthorized=!configError&&cronSecret.length>=32&&supplied.length>=32&&safeEqual(supplied,cronSecret);
   if(cronAuthorized){
    let scanned=0,signals=0,resolved=0,failed=0,offset=0;
    const errors:string[]=[];
