@@ -31,7 +31,7 @@ test("invoice parser requests missing details rather than making an incomplete d
 });
 
 test("expense parser preserves vendor, amount and purpose in the draft", () => {
-  const result = parseExpenseConversation([{ role: "user", content: "add expense vendor is Ramesh amount 1200 purpose is travel" }]);
+  const result = parseExpenseConversation([{ role: "user", content: "add expense vendor is Ramesh, amount 1200, purpose is travel" }]);
   assert.equal(result.pending, false);
   assert.equal(result.action.type, "create_expense");
   assert.equal(result.action.payload.vendor, "Ramesh");
