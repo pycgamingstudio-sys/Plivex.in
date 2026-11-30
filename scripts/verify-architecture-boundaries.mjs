@@ -66,7 +66,7 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
   for (const file of sourceFiles) {
     const repoPath = toRepoPath(root, file);
     const source = fs.readFileSync(file, "utf8");
-    const isTestSource = /(?:^|\\/)(?:tests?|__tests__)(?:\\/|$)|\\.(?:test|spec)\\.[^.]+$/i.test(repoPath);
+    const isTestSource = /(?:^|\/)(?:tests?|__tests__)(?:\/|$)|\.(?:test|spec)\.[^.]+$/i.test(repoPath);
 
     if (!isTestSource) for (const pattern of SECRET_PATTERNS) {
       if (pattern.test(source)) errors.push(`${repoPath}: frontend source contains a server-secret marker (${pattern}).`);
