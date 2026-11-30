@@ -127,6 +127,7 @@ jobs:
         run: |
           psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-foundation.integration.sql
           psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-retention-archive.integration.sql
+          psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/part3-governance-hardening.integration.sql
 
       - name: Verify international invoice, payment, quotation and accounting business flows
         env:
