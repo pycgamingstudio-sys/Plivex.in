@@ -196,6 +196,7 @@ declare
   v_user uuid:=auth.uid();
   v_currency text;
   v_opening numeric;
+  v_account jsonb;
   v_rows jsonb;
   v_unconverted integer;
 begin
