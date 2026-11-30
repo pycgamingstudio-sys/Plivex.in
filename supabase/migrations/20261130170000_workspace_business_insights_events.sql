@@ -169,7 +169,7 @@ begin
        url := 'https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/sweep-workspace-business-insights',
        headers := jsonb_build_object('Content-Type','application/json',
          'x-cron-secret',(select decrypted_secret from vault.decrypted_secrets where name='plivex_workspace_business_insights_cron')),
-       body := '{}'::jsonb,timeout_milliseconds := 30000
+       body := '{}'::jsonb,timeout_milliseconds := 120000
      );
    $job$);
  end if;
