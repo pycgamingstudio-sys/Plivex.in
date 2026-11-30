@@ -69,10 +69,17 @@ Deno.serve(async(req:Request)=>{
     const {data:workspaces,error:workspaceError}=await admin.from("workspace_settings").select("workspace_id").order("workspace_id",{ascending:true}).range(offset,offset+499);
     if(workspaceError)throw workspaceError;
     const batch=workspaces||[];if(!batch.length)break;
-    for(const workspace of batch){
-     const workspaceId=String(workspace.workspace_id||"");if(!workspaceId)continue;
-     try{const result=await scanWorkspace(admin,workspaceId,"admin",today);scanned++;signals+=result.signals_persisted;resolved+=result.resolved;}
-     catch(error){failed++;errors.push(workspaceId.slice(0,40)+": "+String((error as Error)?.message||"refresh failed").slice(0,160));console.error("business insight workspace refresh failed",workspaceId,(error as Error)?.message||"unknown");}
+    for(let index=0;index<batch.length;index+=10){
+     const slice=batch.slice(index,index+10);
+     const outcomes=await Promise.all(slice.map(async(workspace)=>{
+      const workspaceId=String(workspace.workspace_id||"");if(!workspaceId)return {ok:true,signals_persisted:0,resolved:0};
+      try{return {ok:true,...await scanWorkspace(admin,workspaceId,"admin",today)};}
+      catch(error){return {ok:false,workspaceId,error:String((error as Error)?.message||"refresh failed")};}
+     }));
+     for(const outcome of outcomes){
+      if(outcome.ok){scanned++;signals+=Number(outcome.signals_persisted||0);resolved+=Number(outcome.resolved||0);}
+      else{failed++;errors.push(outcome.workspaceId.slice(0,40)+": "+outcome.error.slice(0,160));console.error("business insight workspace refresh failed",outcome.workspaceId,outcome.error);}
+     }
     }
     offset+=batch.length;if(batch.length<500)break;
    }
