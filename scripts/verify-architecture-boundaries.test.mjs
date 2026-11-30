@@ -21,7 +21,8 @@ test("architecture guard accepts inward-only pure foundation dependencies", () =
   withFixture((root) => {
     fs.writeFileSync(path.join(root, "src/global/core/contract.js"), 'export const value = "ok";');
     fs.writeFileSync(path.join(root, "src/components/App.jsx"), 'import { value } from "../global/core/contract.js";');
-    fs.writeFileSync(path.join(root, "supabase/functions/example/index.ts"), 'Deno.serve(() => new Response("ok"));');
+    fs.writeFileSync(path.join(root, "supabase/functions/_shared/common.ts"), "export const shared = true;");
+    fs.writeFileSync(path.join(root, "supabase/functions/example/index.ts"), 'import { shared } from "../_shared/common.ts";\nDeno.serve(() => new Response(String(shared))); ');
 
     const result = verifyArchitectureBoundaries({ root });
     assert.equal(result.ok, true);
