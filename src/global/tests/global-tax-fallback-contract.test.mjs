@@ -59,3 +59,8 @@ test("invoice validates all line totals and discounts before creating a draft", 
   const createRpc = invoice.indexOf("await auth.admin.rpc(rpcName");
   assert.ok(validation >= 0 && createRpc > validation);
 });
+
+test("legacy GST_18 default is never sent as a non-India database tax code", async () => {
+  const panel = await read("../../components/global/GlobalInvoicesPanel.jsx");
+  assert.equal((panel.match(/tax_code:\s*countryCode\s*===\s*"IN"/g) || []).length, 2);
+});
