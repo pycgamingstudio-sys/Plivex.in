@@ -1,24 +1,21 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../../_shared/assistant-conversation-parsers.mjs";
+import { validateAssistantAction } from "../../_shared/assistant-action-validation.mjs";
 import { createAssistantRequestMetric, createAssistantSloAlert } from "../../_shared/assistant-observability.mjs";
 import { persistNovaRequestMetric } from "../../_shared/assistant-metric-persistence.mjs";
-import { validateInvoiceAction } from "../../_shared/assistant-invoice-validation.mjs";
-import { validateInvoiceReminderAction, validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
-import { validateGlobalInvoiceDraftAction, validateGlobalInvoiceDraftAgainstContext } from "../../_shared/assistant-global-invoice-validation.mjs";
-import { validateGlobalRecordUpdateAction, validateGlobalRecordUpdateAgainstContext } from "../../_shared/assistant-global-record-update-validation.mjs";
+import { persistNovaSloAlert } from "../../_shared/assistant-slo-alert-persistence.mjs";
+import { validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
+import { validateGlobalInvoiceDraftAgainstContext } from "../../_shared/assistant-global-invoice-validation.mjs";
+import { validateGlobalRecordUpdateAgainstContext } from "../../_shared/assistant-global-record-update-validation.mjs";
 import { generateWithFallback } from "../../_shared/assistant-model-router.mjs";
 import { validateAssistantAttachment } from "../../_shared/assistant-attachment.mjs";
-import { validateGlobalInvoicePaymentAction } from "../../_shared/assistant-global-payment-validation.mjs";
-import { validateGlobalClientAction } from "../../_shared/assistant-global-client-validation.mjs";
-import { validateGlobalSupplierAction } from "../../_shared/assistant-global-supplier-validation.mjs";
-import { validateGlobalStockTransferAction, validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
-import { validateGlobalBranchAction, validateGlobalBranchAgainstContext } from "../../_shared/assistant-global-branch-validation.mjs";
-import { validateGlobalMemberPermissionAction, validateGlobalMemberPermissionAgainstContext } from "../../_shared/assistant-global-member-permission-validation.mjs";
-import { validateGlobalApprovalRequestAction, validateGlobalApprovalRequestAgainstContext } from "../../_shared/assistant-global-approval-validation.mjs";
-import { validateGlobalApprovalDecisionAction, validateGlobalApprovalDecisionAgainstContext } from "../../_shared/assistant-global-approval-decision-validation.mjs";
-import { validateGlobalExpenseAction } from "../../_shared/assistant-global-expense-validation.mjs";
+import { validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
+import { validateGlobalBranchAgainstContext } from "../../_shared/assistant-global-branch-validation.mjs";
+import { validateGlobalMemberPermissionAgainstContext } from "../../_shared/assistant-global-member-permission-validation.mjs";
+import { validateGlobalApprovalRequestAgainstContext } from "../../_shared/assistant-global-approval-validation.mjs";
+import { validateGlobalApprovalDecisionAgainstContext } from "../../_shared/assistant-global-approval-decision-validation.mjs";
 import { routeExpenseActionForWorkspace } from "../../_shared/assistant-expense-workspace-routing.mjs";
-import { validateGlobalProductAction } from "../../_shared/assistant-global-product-validation.mjs";
-import { validateGlobalStockAdjustmentAction, validateGlobalStockAdjustmentAgainstContext } from "../../_shared/assistant-global-stock-adjustment-validation.mjs";
+import { validateGlobalStockAdjustmentAgainstContext } from "../../_shared/assistant-global-stock-adjustment-validation.mjs";
 import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../../_shared/assistant-tool-registry.mjs";
 import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../../_shared/assistant-intent-planner.mjs";
 import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../../_shared/assistant-business-analytics.mjs";
@@ -27,25 +24,20 @@ import { detectSupplementaryContextNeeds } from "../../_shared/assistant-context
 import { buildConversationRoutingText } from "../../_shared/assistant-conversation-context.mjs";
 import { getLiveContextQueryPlan } from "../../_shared/assistant-context-query-plan.mjs";
 import { getAssistantRequestPolicy } from "../../_shared/assistant-request-policy.mjs";
-import { validateGoodsReceiptAction } from "../../_shared/assistant-goods-receipt-validation.mjs";
-import { validatePurchaseOrderAction } from "../../_shared/assistant-purchase-order-validation.mjs";
-import { validateWarehouseAction } from "../../_shared/assistant-warehouse-validation.mjs";
 import { detectPurchasingWriteIntent } from "../../_shared/assistant-purchasing-write-intent.mjs";
 import { validatePurchaseOrderAgainstContext } from "../../_shared/assistant-purchase-order-context.mjs";
 import { validateGoodsReceiptAgainstContext } from "../../_shared/assistant-goods-receipt-context.mjs";
-import { validateLeadFollowUpAction } from "../../_shared/assistant-lead-follow-up-validation.mjs";
-import { validateStaffInviteAction } from "../../_shared/assistant-staff-invite-validation.mjs";
 import { consumeNovaRequestQuota } from "../../_shared/assistant-rate-limit.mjs";
-import { validateSupplierInviteAction } from "../../_shared/assistant-supplier-invite-validation.mjs";
 
-function persistNovaMetricInBackground(metric: Record<string, unknown>) {
+function persistNovaMetricInBackground(metric: Record<string, unknown>, alert: Record<string, unknown> | null = null) {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceRoleKey) return;
   const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const task = Promise.resolve(persistNovaRequestMetric(admin, metric)).then(({ error }: any) => {
-    if (error) console.warn("Nova metric persistence failed");
-  }).catch(() => console.warn("Nova metric persistence failed"));
+  const task = Promise.all([
+    persistNovaRequestMetric(admin, metric).then(({ error }: any) => { if (error) console.warn("Nova metric persistence failed"); }),
+    alert ? persistNovaSloAlert(admin, alert).then(({ error }: any) => { if (error) console.warn("Nova SLO alert persistence failed"); }) : Promise.resolve(),
+  ]).catch(() => console.warn("Nova observability persistence failed"));
   const edgeRuntime = (globalThis as any).EdgeRuntime;
   if (typeof edgeRuntime?.waitUntil === "function") edgeRuntime.waitUntil(task);
   else void task;
@@ -66,12 +58,10 @@ const corsHeaders = {
 const json = (body: unknown, status = 200, extraHeaders: Record<string, string> = {}) => new Response(JSON.stringify(body), {
   status, headers: { ...corsHeaders, "Content-Type": "application/json", ...extraHeaders },
 });
-const text = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
 const number = (value: unknown, fallback = 0) => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : fallback;
 };
-const allowedCategories = ["Rent", "Raw Materials", "Utilities", "Salary", "Logistics", "Software", "Marketing", "Other"];
 const SUPPORTED_CURRENCIES = new Set(["INR", "USD", "EUR", "GBP", "AED", "CAD", "AUD", "SGD"]);
 
 async function loadLiveContext(supabase: any, workspaceId: string, userText = "") {
@@ -261,402 +251,7 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
 }
 
 
-function indiaToday() {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
-  const get = (type: string) => parts.find((part) => part.type === type)?.value || "";
-  return `${get("year")}-${get("month")}-${get("day")}`;
-}
-function captureField(source: string, pattern: RegExp) {
-  const match = source.match(pattern);
-  return text(match?.[1], 160).replace(/[.,;:]+$/, "").trim();
-}
-
-function parseClientConversation(incoming: any[]) {
-  const history = incoming.slice(-16);
-  const userTurns = history.filter((item) => item?.role !== "assistant").map((item) => text(item?.content, 1200)).filter(Boolean);
-  const latest = userTurns[userTurns.length - 1] || "";
-  const assistantTurns = history.filter((item) => item?.role === "assistant").map((item) => text(item?.content, 1200));
-  const lastAssistant = assistantTurns[assistantTurns.length - 1] || "";
-  const hadClientCommand = userTurns.some((value) => /(?:client|customer|grahak).{0,30}(?:add|create|jod|bana|darj)|(?:add|create|jod|bana|darj).{0,30}(?:client|customer|grahak)/i.test(value));
-  const explicitNow = /(?:client|customer|grahak).{0,35}(?:add|create|jod|bana|darj)|(?:add|create|jod|bana|darj).{0,35}(?:client|customer|grahak)/i.test(latest);
-  const awaitingName = /(?:kiska naam|client ka naam|customer ka naam|naam se client|client.*naam).{0,100}(?:bata|please|kiska|\?)/i.test(lastAssistant);
-  if (!explicitNow && !(hadClientCommand && awaitingName)) return null;
-  let name = "";
-  if (explicitNow) {
-    const m = latest.match(/(?:client|customer)(?:\s+ka)?\s+(?:naam|name)\s+(?:hai|is)\s+(.+?)(?=\s+(?:and|aur|expense|kharcha|invoice|bill)\b|[,;\n]|$)/i)
-      || latest.match(/(?:add|create|jod(?:o)?|bana(?:o)?|darj)\s+(?:a\s+)?(?:client|customer)\s+(?:named\s+)?(.+?)(?=\s+(?:and|aur|expense|kharcha|invoice|bill)\b|[,;\n]|$)/i);
-    name = text(m?.[1], 120);
-    if (!name) {
-      const genericName = latest.match(/\b(?:naam|name)\s+(?:hai|is)\s+([A-Za-z][A-Za-z .'-]{0,100}?)(?=\s+(?:and|aur|expense|kharcha|invoice|bill)\b|[,;\n]|$)/i);
-      const hasExpenseRequest = /(?:expense|kharcha|kharch|खर्च)/i.test(latest);
-      if (genericName && hasExpenseRequest) {
-        return { pending: true, reply: genericName[1].trim() + " kis ka naam hai—client ka ya expense vendor/payee ka? Main galat record nahi banaunga." };
-      }
-      if (genericName) name = text(genericName[1], 120);
-    }
-  }
-  if (!name && awaitingName) name = text(latest, 120);
-  name = name.replace(/^(?:naam|name)\s+(?:hai|is)\s+/i, "").replace(/[.,;:]+$/, "").trim();
-  if (!name || name.length > 120 || /^(?:haan|yes|ok|okay|nahi|no)$/i.test(name)) {
-    return { pending: true, reply: "Client ka poora naam bata dijiye." };
-  }
-  return { pending: false, action: { type: "create_client", payload: { name } }, reply: "Client draft ready: " + name + ". Review and confirm to save." };
-}
-
-function parseInvoiceConversation(incoming: any[], businessProfile: any = null) {
-  const history = incoming.slice(-16);
-  const userTurns = history.filter((item) => item?.role !== "assistant").map((item) => text(item?.content, 1200)).filter(Boolean);
-  const combined = userTurns.join("\n");
-  if (!/(?:invoice|inv[o]?ice|bill|billing|इ invoice|इनवॉइस|बिल)/i.test(combined) ||
-      !/(?:bnao|banao|banana|banado|create|make|generate|prepare|बनाओ|बना दो)/i.test(combined)) return null;
-  const currencyMatch = combined.match(/\b(INR|USD|EUR|GBP|AED|CAD|AUD|SGD)\b/i);
-  const workspaceCountryCode = text(businessProfile?.country_code || "IN", 2).toUpperCase();
-  const countryCurrency: Record<string, string> = { IN: "INR", US: "USD", GB: "GBP", AE: "AED", CA: "CAD", AU: "AUD", SG: "SGD" };
-  const currency = currencyMatch ? currencyMatch[1].toUpperCase() : (countryCurrency[workspaceCountryCode] || "INR");
-  const client = captureField(combined, /client(?:\s+ka)?\s+(?:naam|name)\s+(?:hai|is)\s+(.+?)(?=\s+(?:mera|my|issue|due|date|item|product|price|rate|quantity|qty)\b|[,;\n]|$)/i);
-  const business = captureField(combined, /(?:mera|my)\s+(?:naam|name)\s+(?:hai|is)\s+(.+?)(?=\s+(?:issue|due|date|item|product|price|rate|quantity|qty)\b|[,;\n]|$)/i);
-  const item = captureField(combined, /(?:item|product)\s+(?:hai|is)\s+(.+?)(?=\s+(?:quantity|qty|price|rate|ki|ka|ke|and|aur)\b|[,;\n]|$)/i);
-  const priceMatch = combined.match(/(?:price|rate|daam|keemat|कीमत|दाम)\s*(?:hai|is|[:=])?\s*(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)/i);
-  const quantityMatch = combined.match(/(?:quantity|qty|matra|मात्रा)\s*(?:hai|is|[:=])?\s*([0-9][0-9,]*(?:\.[0-9]+)?)/i);
-  let quantity = quantityMatch ? Number(quantityMatch[1].replace(/,/g, "")) : NaN;
-  const latest = userTurns[userTurns.length - 1] || "";
-  const latestNumber = latest.match(/^\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*$/);
-  const lastAssistant = [...history].reverse().find((item) => item?.role === "assistant")?.content || "";
-  if (!(quantity > 0) && latestNumber && /(?:quantity|qty|kitni|kitna|how many|how much)/i.test(String(lastAssistant))) {
-    quantity = Number(latestNumber[1].replace(/,/g, ""));
-  }
-  const price = priceMatch ? Number(priceMatch[1].replace(/,/g, "")) : NaN;
-  const asksToday = /(?:aaj|today|आज)/i.test(combined);
-  const issueDate = /(?:issue\s*date|issued\s*on)[^\n]{0,60}(?:aaj|today|आज)/i.test(combined) ? indiaToday() : "";
-  const dueDate = /(?:due\s*date|due\s*भी|due)[^\n]{0,60}(?:aaj|today|आज)/i.test(combined) || (asksToday && /issue[^\n]{0,80}due/i.test(combined)) ? indiaToday() : "";
-  const missing = [];
-  if (!client) missing.push("client name");
-  if (!item) missing.push("item name");
-  if (!(quantity > 0)) missing.push(item ? `${item} ki quantity` : "quantity");
-  if (!(Number.isFinite(price) && price >= 0)) missing.push("item price/rate");
-  if (missing.length) {
-    const ask = missing.length === 1 ? missing[0] : missing.join(", ");
-    return { pending: true, reply: `Invoice ke liye ab sirf ${ask} chahiye. Baaki details maine yaad rakhi hain.` };
-  }
-  const profile = businessProfile && typeof businessProfile === "object" ? businessProfile : {};
-  const invoiceBusiness = {
-    name: business || text(profile.name, 160),
-    email: text(profile.email, 180), phone: text(profile.phone, 40),
-    gstin: text(profile.gstin, 30), address: text(profile.address, 400),
-  };
-  const invoiceSnapshot = {
-    business: invoiceBusiness,
-    client: { name: client, company: "", email: "", phone: "", gstin: "", address: "" },
-    number: "", issueDate, dueDate, currency,
-    items: [{ id: "ai-item-1", description: item, quantity, rate: price, gstRate: 0 }],
-    taxRate: 0, taxMode: "split", discountType: "percent", discount: 0,
-    notes: "", terms: "", upiId: text(profile.upi_id, 180),
-    logo: text(profile.logo_url, 2000), design: "classic",
-    ...(workspaceCountryCode !== "IN" ? {
-      globalTax: {
-        countryCode: workspaceCountryCode, mode: ["US", "CA"].includes(workspaceCountryCode) ? "manual" : "automatic",
-        priceMode: "exclusive", placeOfSupply: "", placeOfSupplyConfirmed: false,
-        taxCategory: "", taxCategoryConfirmed: false, registrationConfirmed: false,
-        collectionObligationConfirmed: false,
-        destinationJurisdiction: { state: "", county: "", city: "", province: "" },
-        components: [],
-      },
-      globalTaxProfileSnapshot: {
-        countryCode: workspaceCountryCode, registrationNumber: text(profile.tax_registration_number, 80),
-        registrationType: text(profile.tax_registration_type, 32),
-        registrationStatus: text(profile.tax_registration_status || "unregistered", 24),
-        registrationEffectiveFrom: text(profile.tax_registration_effective_from, 10),
-        registeredJurisdiction: text(profile.tax_jurisdiction_code, 32),
-      },
-    } : {}),
-  };
-  const action = { type: "create_invoice", payload: {
-    client_name: client, business_name: invoiceBusiness.name,
-    issue_date: issueDate, due_date: dueDate,
-    currency, tax_mode: "split", tax_rate: 0, discount_type: "percent", discount: 0,
-    is_draft: true, status: "Pending", invoice_snapshot: invoiceSnapshot,
-    items: [{ description: item, quantity, rate: price, gst_rate: 0 }]
-  }};
-  const amountLabel = currency === "INR" ? "₹" : currency + " ";
-  const amountLocale = currency === "INR" ? "en-IN" : undefined;
-  return { pending: false, action, reply: `Invoice draft ready: ${client} · ${item} × ${quantity} × ${amountLabel}${price.toLocaleString(amountLocale)} = ${amountLabel}${(quantity * price).toLocaleString(amountLocale)}. Review and confirm to save.` };
-}
-
-
-function parseExpenseConversation(incoming: any[]) {
-  const history = incoming.slice(-16);
-  const userTurns = history.filter((item) => item?.role !== "assistant").map((item) => text(item?.content, 1200)).filter(Boolean);
-  const combined = userTurns.join("\n");
-  if (!/(?:expense|kharcha|kharch|खर्च)/i.test(combined) ||
-      !/(?:add|create|save|record|jod(?:o|na)?|bnao|banao|बनाओ|जोड़ो)/i.test(combined)) return null;
-  const parseMoney = (raw: string, scale = "") => {
-    const base = Number(String(raw || "").replace(/,/g, ""));
-    if (!Number.isFinite(base)) return NaN;
-    return base * (/^(?:k|thousand)$/i.test(scale) ? 1000 : /^(?:lakh|lac)$/i.test(scale) ? 100000 : 1);
-  };
-  const amountMatch = combined.match(/(?:amount|price|total|cost|value|rakam|रकम|कीमत|दाम)\s*(?:hai|is|[:=])?\s*(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i)
-    || combined.match(/(?:₹|rs\.?\s*)([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i)
-    || combined.match(/(?:expense|kharcha|kharch|खर्च)[^0-9₹]{0,50}(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i);
-  let amount = amountMatch ? parseMoney(amountMatch[1], amountMatch[2] || "") : NaN;
-  const latest = userTurns[userTurns.length - 1] || "";
-  const latestNumber = latest.match(/^\s*([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?\s*$/i);
-  const lastAssistant = [...history].reverse().find((item) => item?.role === "assistant")?.content || "";
-  if (!(amount > 0) && latestNumber && /(?:amount|price|total|kitna|kitne|how much|रकम)/i.test(String(lastAssistant))) {
-    amount = parseMoney(latestNumber[1], latestNumber[2] || "");
-  }
-  const namedVendor = combined.match(/(?:vendor|payee|supplier|name|naam|नाम)\s*(?:hai|is|[:=])?\s*([A-Za-z][A-Za-z .'-]{0,80}?)(?=\s+(?:amount|price|total|cost|value|description|purpose|reason|note|category|date|payment|method)\b|[,;\n]|$)/i);
-  const leadingVendor = combined.match(/(?:^|\n)\s*([A-Za-z][A-Za-z .'-]{1,50}?)\s+(?=(?:amount|price|total|description|purpose)\b)/i);
-  const vendor = text(namedVendor?.[1] || leadingVendor?.[1], 120).replace(/[.,;:]+$/, "").trim();
-  const descriptionMatch = combined.match(/(?:description|purpose|reason|note)\s*(?:hai|is|[:=])?\s*([A-Za-z][A-Za-z0-9 /&().'-]{0,120}?)(?=\s+(?:amount|price|total|cost|value|vendor|payee|supplier|name|naam|category|date|payment|method)\b|[,;\n]|$)/i);
-  const notes = text(descriptionMatch?.[1], 500).replace(/[.,;:]+$/, "").trim();
-  // Newest-turn corrections override older draft values.
-  const correctionText = latest;
-  const correctionMoney = correctionText.match(/(?:amount|total|rakam|रकम)\s*(?:is|hai|[:=])?\s*(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?|(?:nahi|nahin|not|instead|actually|correction|galat|सही|नहीं)[^\d₹]{0,35}(?:₹|rs\.?\s*)?([0-9][0-9,]*(?:\.[0-9]{1,2})?)\s*(k|thousand|lakh|lac)?/i);
-  if (correctionMoney) {
-    const correctedValue = correctionMoney[1] || correctionMoney[3];
-    const correctedScale = correctionMoney[2] || correctionMoney[4] || "";
-    const parsedCorrection = parseMoney(correctedValue, correctedScale);
-    if (parsedCorrection > 0) amount = parsedCorrection;
-  }
-  const correctionVendor = correctionText.match(/(?:vendor|payee|supplier|name|naam)\s*(?:is|hai|[:=])?\s*([A-Za-z][A-Za-z .'-]{0,70})/i);
-  const correctionNotes = correctionText.match(/(?:description|purpose|reason|note)\s*(?:is|hai|[:=])?\s*([A-Za-z][A-Za-z0-9 /&().'-]{0,100})/i);
-  const explicitCategory = combined.match(/category\s*(?:hai|is|[:=])?\s*([A-Za-z ]{2,40}?)(?=\s+(?:amount|price|description|date)\b|[,;\n]|$)/i);
-  const lowerNotes = notes.toLowerCase();
-  const categoryText = text(explicitCategory?.[1], 50).toLowerCase();
-  const effectiveVendor = text(correctionVendor?.[1] || vendor, 120).replace(/[.,;:]+$/, "").trim();
-  const effectiveNotes = text(correctionNotes?.[1] || notes, 500).replace(/[.,;:]+$/, "").trim();
-  const categorySource = (effectiveNotes + " " + categoryText).toLowerCase();
-  const category = /salary|wage|payroll/i.test(categorySource) ? "Salary"
-    : /rent|kiraya/i.test(categorySource) ? "Rent"
-    : /material|raw material|maal/i.test(categorySource) ? "Raw Materials"
-    : /electric|bill|utility|bijli/i.test(categorySource) ? "Utilities"
-    : /delivery|transport|freight|logistic/i.test(categorySource) ? "Logistics"
-    : /software|subscription|hosting/i.test(categorySource) ? "Software"
-    : /ad|advertis|marketing/i.test(categorySource) ? "Marketing"
-    : allowedCategories.find((value) => value.toLowerCase() === categoryText) || "Other";
-  if (!(amount > 0)) return { pending: true, reply: "Expense ke liye ab sirf total amount batao. Naam aur description maine yaad rakhe hain." };
-  const action = { type: "create_expense", payload: { vendor: effectiveVendor, amount, category, notes: effectiveNotes } };
-  return { pending: false, action, reply: "Expense draft ready: " + (effectiveVendor ? effectiveVendor + " · " : "") + "₹" + amount.toLocaleString("en-IN") + " · " + category + (effectiveNotes ? " · " + effectiveNotes : "") + ". Review and confirm to save." };
-}
-function validateAction(action: any) {
-  if (!action || typeof action !== "object") return null;
-  const type = text(action.type, 40);
-  const p = action.payload && typeof action.payload === "object" ? action.payload : {};
-  if (type === "update_global_client" || type === "update_global_product") {
-    const validated = validateGlobalRecordUpdateAction(action);
-    if (!validated) return null;
-    return { ...validated, summary: "Update the explicitly selected Main Workspace " + (type === "update_global_client" ? "client" : "product") + " after verifying its exact ID and supplied fields." };
-  }
-  if (type === "set_invoice_reminders") {
-    const validated = validateInvoiceReminderAction(action);
-    if (!validated) return null;
-    return { ...validated, summary: (validated.payload.enabled ? "Enable" : "Disable") + " scheduled reminders for invoice " + validated.payload.invoice_id + ". This does not send an email immediately." };
-  }
-  if (type === "create_global_invoice") {
-    const validated = validateGlobalInvoiceDraftAction(action);
-    if (!validated) return null;
-    return { ...validated, summary: "Prepare a Main Workspace draft invoice for client " + validated.payload.client_id + " in " + validated.payload.currency_code + " with " + validated.payload.items.length + " line(s). It will not be issued or sent." };
-  }
-  if (type === "record_global_invoice_payment") {
-    const validated = validateGlobalInvoicePaymentAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Record " + payload.currency_code + " " + payload.amount.toLocaleString() + " payment against Global invoice " + payload.invoice_id + " on " + payload.payment_date + ". This records a payment ledger entry and requires invoice-balance verification.",
-    };
-  }
-  if (type === "create_warehouse") {
-    const validated = validateWarehouseAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Create warehouse: " + validated.payload.name + (validated.payload.code ? " · Code " + validated.payload.code : " · Code generated by Plivex") + ". This creates an active warehouse only; it does not move stock.",
-    };
-  }
-  if (type === "create_purchase_order") {
-    const validated = validatePurchaseOrderAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Record purchase order for " + validated.payload.supplier_name + " with " + validated.payload.items.length + " line(s). This records the order in Plivex only; it does not contact the supplier. Workspace currency and admin/manager permission apply.",
-    };
-  }
-  if (type === "receive_purchase_order") {
-    const validated = validateGoodsReceiptAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Record goods received against purchase order " + payload.purchase_order_id + " at warehouse " + payload.warehouse_id + " — " + payload.items.length + " line(s). The existing purchase-order receipt workflow will update stock and the stock ledger.",
-    };
-  }
-  if (type === "create_invoice") {
-    const validated = validateInvoiceAction(action);
-    if (!validated) return null;
-    const { payload } = validated;
-    const subtotal = payload.items.reduce((sum: number, item: any) => sum + item.quantity * item.rate, 0);
-    const discountValue = payload.discount_type === "percent"
-      ? subtotal * payload.discount / 100
-      : Math.min(payload.discount, subtotal);
-    const tax = payload.items.reduce((sum: number, item: any) =>
-      sum + (item.quantity * item.rate) * (item.gst_rate || payload.tax_rate) / 100, 0);
-    const globalDraft = payload.invoice_snapshot?.globalTax?.countryCode && payload.invoice_snapshot.globalTax.countryCode !== "IN";
-    const amount = Math.max(0, subtotal - discountValue + (globalDraft ? 0 : tax));
-    const locale = payload.currency === "INR" ? "en-IN" : undefined;
-    return {
-      ...validated,
-      summary: "Prepare invoice draft for " + payload.client_name + " — " +
-        payload.items.length + " item(s), approx. " + payload.currency + " " +
-        amount.toLocaleString(locale) + (globalDraft ? " (global tax details must be reviewed before finalizing)" : " (GST and totals will be calculated by Plivex)"),
-    };
-  }
-  if (type === "adjust_global_stock") {
-    const validated = validateGlobalStockAdjustmentAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Adjust Main Workspace stock for product " + validated.payload.product_id + " by " + validated.payload.quantity_delta + " units. Reason: " + validated.payload.notes + ". Current stock will be rechecked before saving.",
-    };
-  }
-  if (type === "create_global_product") {
-    const validated = validateGlobalProductAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Create Global product master: " + payload.name + (payload.sku ? " · SKU " + payload.sku : "") + " · " + payload.currency_code + (payload.sale_price === null ? " · sale price defaults to 0" : "") + (payload.purchase_cost === null ? " · purchase cost defaults to 0" : "") + ". This does not add stock quantity.",
-    };
-  }
-  if (type === "create_global_expense") {
-    const validated = validateGlobalExpenseAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Record Global expense: " + payload.category + " · " + payload.currency_code + " " + payload.amount.toLocaleString() + (payload.vendor ? " · " + payload.vendor : "") + (payload.expense_date ? " · " + payload.expense_date : " · date defaults to today"),
-    };
-  }
-  if (type === "create_global_client") {
-    const validated = validateGlobalClientAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Add Global client: " + validated.payload.name + (validated.payload.email ? " · " + validated.payload.email : "") + ". This creates a client in the authenticated Global workspace.",
-    };
-  }
-  if (type === "invite_supplier") {
-    const validated = validateSupplierInviteAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Invite supplier " + validated.payload.supplier_name + " at " + validated.payload.email + " to complete the secure Plivex supplier onboarding form. The invitation expires in 7 days; Brevo is tried first, then Resend, with a copyable link if email delivery is unavailable.",
-    };
-  }
-  if (type === "invite_staff") {
-    const validated = validateStaffInviteAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Invite " + (validated.payload.name || validated.payload.email) + " (" + validated.payload.email + ") to this workspace as " + validated.payload.role + ". The workspace plan, team quota and admin permissions will be checked before an invitation code is created.",
-    };
-  }
-  if (type === "schedule_lead_follow_up") {
-    const validated = validateLeadFollowUpAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Schedule a CRM follow-up for " + validated.payload.lead_id + " at " + validated.payload.due_at + ". It will appear in the workspace CRM follow-up list; no customer message is sent automatically.",
-    };
-  }
-  if (type === "create_global_supplier") {
-    const validated = validateGlobalSupplierAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Add Main Workspace supplier: " + validated.payload.name + (validated.payload.email ? " · " + validated.payload.email : "") + ". This creates a supplier record only; it does not send a payment or purchase order.",
-    };
-  }
-  if (type === "create_global_branch") {
-    const validated = validateGlobalBranchAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Create Main Workspace branch " + validated.payload.name + " (" + validated.payload.branch_code + ").",
-    };
-  }
-  if (type === "set_global_member_permission") {
-    const validated = validateGlobalMemberPermissionAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Update " + validated.payload.permission_key + " access for the selected Main Workspace team member.",
-    };
-  }
-  if (type === "request_global_approval") {
-    const validated = validateGlobalApprovalRequestAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Request approval for " + validated.payload.action_type + " on " + validated.payload.resource_type + " " + validated.payload.resource_id + ".",
-    };
-  }
-  if (type === "decide_global_approval") {
-    const validated = validateGlobalApprovalDecisionAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: (validated.payload.decision === "approved" ? "Approve" : "Reject")
-        + " Main Workspace approval request " + validated.payload.request_id + ".",
-    };
-  }
-  if (type === "transfer_global_stock") {
-    const validated = validateGlobalStockTransferAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Transfer " + validated.payload.items.length + " product line(s) between the selected Main Workspace warehouses. Source stock will be rechecked before the transfer is completed.",
-    };
-  }
-  if (type === "create_client") {
-    const name = text(p.name, 120);
-    if (!name) return null;
-    return { type, payload: { name, company: text(p.company, 120), email: text(p.email, 180), phone: text(p.phone, 40), gstin: text(p.gstin, 30), address: text(p.address, 400) }, summary: "Add client: " + name + (p.company ? " (" + text(p.company, 120) + ")" : "") };
-  }
-  if (type === "create_expense") {
-    const amount = number(p.amount, -1);
-    const category = allowedCategories.includes(text(p.category, 40)) ? text(p.category, 40) : "Other";
-    if (amount <= 0) return null;
-    return { type, payload: { vendor: text(p.vendor, 120), category, amount, date: /^\d{4}-\d{2}-\d{2}$/.test(text(p.date, 10)) ? text(p.date, 10) : undefined, status: text(p.status, 40), method: text(p.method, 40), notes: text(p.notes, 500) }, summary: "Add expense: ₹" + amount.toLocaleString("en-IN") + " — " + category + (p.vendor ? " (" + text(p.vendor, 120) + ")" : "") };
-  }
-  if (type === "create_lead") {
-    const name = text(p.name, 120);
-    if (!name) return null;
-    const value = number(p.value, 0);
-    return { type, payload: { name, phone: text(p.phone, 40), requirement: text(p.requirement, 500), value: Math.max(0, value), stage: text(p.stage, 60) || "New" }, summary: "Add lead: " + name + (value > 0 ? " — potential value ₹" + value.toLocaleString("en-IN") : "") };
-  }
-  if (type === "create_stock") {
-    const name = text(p.name, 120);
-    const quantity = number(p.quantity, -1);
-    const price = number(p.price, -1);
-    if (!name || quantity <= 0 || price < 0) return null;
-    const lowStock = Math.max(0, number(p.low_stock, 5));
-    return { type, payload: { name, sku: text(p.sku, 80), quantity, unit: text(p.unit, 30) || "pcs", price, low_stock: lowStock }, summary: "Add stock item: " + name + " — quantity " + quantity + " " + (text(p.unit, 30) || "pcs") + ", price ₹" + price.toLocaleString("en-IN") };
-  }
-  if (type === "create_quotation") {
-    const clientName = text(p.client_name, 120);
-    const total = number(p.total, -1);
-    if (!clientName || total < 0) return null;
-    const items = Array.isArray(p.items) ? p.items.slice(0, 30).map((item: any) => ({
-      description: text(item?.description, 160),
-      quantity: Math.max(0, number(item?.quantity, 0)),
-      rate: Math.max(0, number(item?.rate, 0)),
-      gst_rate: Math.max(0, number(item?.gst_rate, 0)),
-    })) : [];
-    return { type, payload: { client_name: clientName, total, date: /^\d{4}-\d{2}-\d{2}$/.test(text(p.date, 10)) ? text(p.date, 10) : undefined, status: p.status === "sent" ? "sent" : "draft", tax_rate: Math.max(0, number(p.tax_rate, 0)), items }, summary: "Create quotation for " + clientName + " — ₹" + total.toLocaleString("en-IN") };
-  }
-  return null;
-}
+const validateAction = validateAssistantAction;
 
 async function handleRequest(req: Request, metricContext: Record<string, unknown> = {}, onTextChunk: ((chunk: string) => void) | null = null) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -921,7 +516,11 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 financial_statements: financialStatements,
                 financial_statements_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !financialStatements,
                 cashflow_forecast: globalAnalytics?.cashflow_forecast || null,
-                cashflow_forecast_method: globalAnalytics ? "unpaid invoice due dates and trailing three-calendar-month expense average" : null,
+                gross_profit_estimate: globalAnalytics?.gross_profit_estimate || null,
+                gross_profit_estimate_method: globalAnalytics ? "invoice-time product purchase-cost snapshots; incomplete rows have no gross-profit amount" : null,
+                gross_profit_estimate_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
+                cashflow_forecast_method: globalAnalytics ? "unpaid invoice and posted purchase-bill due dates, plus trailing three-calendar-month expense average" : null,
+                cashflow_forecast_caveat: globalAnalytics ? "Operational estimate only; do not double-count the same supplier bill in expenses." : null,
                 cashflow_forecast_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
                 sales_analytics: globalAnalytics?.sales?.monthly || null,
                 sales_analytics_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
@@ -1069,18 +668,45 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         },
       }),
     };
+    // Explicit, fully specified expenses are deterministic business data; do not
+    // make their draft/confirmation depend on a model producing a valid action.
+    const latestExpenseUserText = [...incoming].reverse().find((item: any) => item?.role !== "assistant")?.content || "";
+    const previousExpenseAssistantText = [...incoming].reverse().find((item: any) => item?.role === "assistant")?.content || "";
+    const startsExpenseCommand = /(?:expense|kharcha|kharch|खर्च)/i.test(latestExpenseUserText)
+      && /(?:add|create|save|record|jod(?:o|na)?|बनाओ|जोड़ो)/i.test(latestExpenseUserText);
+    const confirmsExpenseDraft = /^(?:(?:theek(?:\s+hai)?|ठीक(?:\s+है)?|haan|हाँ|yes|confirm)(?:\s+(?:add\s+kar\s+do|jod\s+do|add\s+it|save\s+it|जोड़\s+दो))?|add(?:\s+it)?|save(?:\s+it)?|add\s+kar\s+do|jod\s+do|जोड़\s+दो)[.!\s]*$/i.test(String(latestExpenseUserText).trim())
+      && /expense draft ready|review and confirm to save|expense details are ready/i.test(String(previousExpenseAssistantText));
+    if (startsExpenseCommand || confirmsExpenseDraft) {
+      const deterministicExpense = parseExpenseConversation(incoming);
+      if (deterministicExpense?.pending) return json({ reply: deterministicExpense.reply });
+      if (deterministicExpense?.action) {
+        const routedExpense = routeExpenseActionForWorkspace(deterministicExpense.action, { isGlobalWorkspace, currencyCode: profile.currency_code });
+        const validatedExpense = routedExpense ? validateAssistantAction(routedExpense) : null;
+        if (!validatedExpense) return json({ reply: "Expense details could not be validated for this workspace. Nothing was saved; please check the vendor and amount." }, 400);
+        const idempotencyKey = crypto.randomUUID();
+        return json({
+          reply: deterministicExpense.reply,
+          pendingAction: { ...validatedExpense, idempotencyKey },
+          idempotencyKey,
+        });
+      }
+    }
     const routed = await generateWithFallback({
       requestOptions,
       geminiKey,
       groqKey,
       openRouterKey,
       enableGroq,
+      preferredGeminiModel: requestPolicy.requestClass === "simple" ? "gemini-3.5-flash-lite" : "gemini-3.8-flash",
+      simplifySchema: requestPolicy.requestClass === "simple",
       onTextChunk: onTextChunk ? (chunk) => {
         if (typeof metricContext.ttftMs !== "number") metricContext.ttftMs = Math.max(0, Date.now() - Number(metricContext.startedAt || Date.now()));
         onTextChunk(chunk);
       } : null,
     });
-    if (routed.ok) { metricContext.provider = routed.provider; metricContext.model = routed.model; }
+    const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
+    metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
+    metricContext.model = routed.model || lastProviderFailure?.model || "unknown";
     if (!routed.ok) {
       const message = routed.failureCode === "STREAM_INTERRUPTED"
         ? "Nova response stream was interrupted. Please retry; your request was not saved."
@@ -1596,7 +1222,7 @@ Deno.serve(async (req: Request) => {
               requestId, startedAt, finishedAt, status, ttftMs: metricContext.ttftMs,
               requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
             });
-            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
+            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric, alert); }
             try { controller.close(); } catch { /* already closed */ }
           }
         })();
@@ -1610,7 +1236,7 @@ Deno.serve(async (req: Request) => {
     requestId, startedAt, finishedAt, status: response.status, ttftMs: metricContext.ttftMs,
     requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
   });
-  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
+  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric, alert); }
   const headers = new Headers(response.headers);
   headers.set("X-Request-ID", requestId);
   headers.set("Server-Timing", "app;dur=" + metric.duration_ms);

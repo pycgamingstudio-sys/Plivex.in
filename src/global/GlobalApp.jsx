@@ -1,3 +1,11 @@
+/**
+ * @deprecated Legacy standalone Global Workspace UI.
+ * The unified application shell in src/App.jsx owns all active workspace routes.
+ * Do not add features here. Retain this file only until imports, runtime/deployment
+ * references, persisted-data compatibility, and rollback needs are fully audited.
+ * The src/global directory contains active multi-country domain logic and is not
+ * deprecated by this marker.
+ */
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";

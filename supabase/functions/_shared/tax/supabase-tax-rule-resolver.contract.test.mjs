@@ -35,3 +35,24 @@ test("tax resolver rejects malformed, negative and excessive tax components", ()
   assert.match(resolver, /!Number\.isFinite\(c\.rateBps\) \|\| c\.rateBps < 0 \|\| c\.rateBps > 10000/);
   assert.match(resolver, /totalRateBps > 10000/);
 });
+
+test("non-standard tax treatments must resolve through an exact country/category tax code", () => {
+  assert.match(resolver, /TAX_CATEGORY_RULE_CODES/);
+  assert.match(resolver, /GB_REDUCED_DOMESTIC_FUEL_POWER: "VAT_RED"/);
+  assert.match(resolver, /AE_ZERO_RATED_EXPORTS: "VAT_ZERO"/);
+  assert.match(resolver, /AU_GST_FREE_BASIC_FOOD: "GST_FREE"/);
+  assert.match(resolver, /SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES: "GST_ZERO"/);
+  assert.match(resolver, /UNSUPPORTED_TAX_CATEGORY/);
+  assert.match(resolver, /taxCategoryId:taxCategoryId \|\| null/);
+});
+
+test("Canadian GST/HST/PST/QST components fail closed when publication statuses are mixed", () => {
+  assert.match(resolver, /if \(countryCode === "CA"\)/);
+  assert.match(resolver, /verifiedRows\.length === rows\.length/);
+  assert.match(resolver, /draftRows\.length === rows\.length/);
+  assert.match(resolver, /INCOMPLETE_TAX_RULE_SET/);
+});
+
+test("resolver preserves the database's string rule version identifiers", () => {
+  assert.match(resolver, /id:string; version:string;/);
+});

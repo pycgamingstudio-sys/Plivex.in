@@ -8,6 +8,8 @@ test("parses Indian and abbreviated amounts without guessing malformed values", 
   assert.equal(parseBusinessAmount("50k"), 50000);
   assert.equal(parseBusinessAmount("₹12,34,567"), 1234567);
   assert.equal(parseBusinessAmount("about fifty thousand"), null);
+  assert.equal(parseBusinessAmount("₹५०,०००"), 50000);
+  assert.equal(parseBusinessAmount("१.५ लाख"), 150000);
 });
 
 test("normalizes quantity units used in Indian inventory requests", () => {
@@ -15,6 +17,7 @@ test("normalizes quantity units used in Indian inventory requests", () => {
   assert.deepEqual(parseBusinessQuantity("2 litres oil"), { quantity: 2, unit: "litre" });
   assert.deepEqual(parseBusinessQuantity("12 packets"), { quantity: 12, unit: "packet" });
   assert.equal(parseBusinessQuantity("zero kg"), null);
+  assert.deepEqual(parseBusinessQuantity("५० किलो चीनी"), { quantity: 50, unit: "kg" });
 });
 
 test("separates product creation from purchase orders and stock receipts", () => {

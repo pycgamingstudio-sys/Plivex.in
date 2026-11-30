@@ -1,6 +1,7 @@
 import { authenticateGlobal, globalCorsHeaders, globalJson, isGlobalOriginAllowed } from "../_shared/global.ts";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
+import { calculateInvoiceLineTotalsMinor, calculateInvoiceTaxMinor } from "../_shared/tax/quotation-tax-math.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -96,6 +97,7 @@ Deno.serve(async (req: Request) => {
       const resolved = await resolveSupabaseTaxRule(auth.admin, {
         countryCode, jurisdictionId, invoiceDate:String(body.issue_date),
         treatment:String(body.tax_treatment || (taxCode === "GST_0" ? "zero-rated" : taxCode === "GST_5" ? "reduced" : "standard")), taxCode:taxCode || null,
+        taxCategoryId:typeof body.tax_category === "string" ? body.tax_category : null,
       }, isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
       if (!resolved.ok) return globalJson({ error:resolved.message || "No effective workspace tax rule is available.", code:resolved.code },422,origin);
 
@@ -113,23 +115,23 @@ Deno.serve(async (req: Request) => {
           components = [{id:"IGST",name:"IGST",rateBps,source:resolved.rule.source}];
         } else return globalJson({error:"Choose same-state (CGST + SGST) or inter-state (IGST) supply."},422,origin);
       }
-      const subtotal = quotationItems.reduce((sum:number,item:any)=>sum + Math.round(Number(item.quantity)*Number(item.unit_price_minor)),0);
-      const discount = quotationItems.reduce((sum:number,item:any)=>sum + Number(item.discount_minor || 0),0);
-      const taxable = Math.max(0,subtotal-discount);
-      if (!Number.isSafeInteger(taxable)) return globalJson({error:"Quotation taxable amount is outside supported limits."},422,origin);
-      const totalRateBps = components.reduce((sum:number,component:any)=>sum+component.rateBps,0);
-      taxMinor = components.reduce((sum:number,component:any)=>sum + Math.floor((taxable*component.rateBps+5000)/10000),0);
-      if (!Number.isSafeInteger(taxMinor) || taxMinor < 0 || taxMinor > 9000000000000000) return globalJson({error:"Quotation tax exceeds supported limits."},422,origin);
+      const lineTotals = calculateInvoiceLineTotalsMinor(quotationItems);
+      if (!lineTotals.ok) return globalJson({error:lineTotals.message,code:lineTotals.code},422,origin);
+      const taxable = lineTotals.taxableMinor;
+      const taxResult = calculateInvoiceTaxMinor({ taxableMinor:taxable, components, priceMode:"exclusive" });
+      if (!taxResult.ok) return globalJson({error:taxResult.message,code:taxResult.code},422,origin);
+      taxMinor = taxResult.taxMinor;
+      const totalRateBps = taxResult.totalRateBps;
       taxSnapshot = {
         countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
         effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-        treatment:resolved.rule.treatment,components,status:resolved.mode,
+        treatment:resolved.rule.treatment,taxCategoryId:resolved.rule.taxCategoryId,components,status:resolved.mode,
         taxMinor,taxableMinor:taxable,totalRateBps,source:resolved.rule.source,
         calculatedAt:new Date().toISOString(),
         warning:resolved.mode === "draft_test"
           ? (countryCode === "US"
-            ? "Draft-test state baseline only; not legally verified and excludes local city, county and special-district taxes."
-            : "Draft baseline rule for testing only; not legally verified.")
+            ? "Draft-test state baseline only; not published for production tax invoice issuance and excludes local city, county and special-district taxes."
+            : "Draft-test rule; not published for production tax invoice issuance.")
           : countryCode === "US" ? "State-level baseline only; local city, county and special-district taxes are not included."
           : countryCode === "CA" ? "Provincial baseline components only; product-specific place-of-supply exceptions may apply." : null,
         indiaSupplyType:countryCode === "IN" ? body.india_supply_type : null,

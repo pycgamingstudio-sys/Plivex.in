@@ -3,8 +3,9 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [backend, authContext, stores, paywall, login, register, app, onboarding, migration] = await Promise.all([
+const [backend, authAdapter, authContext, stores, paywall, login, register, app, onboarding, migration] = await Promise.all([
   read("../../api/backendClient.js"),
+  read("../../api/auth-adapter.js"),
   read("../../lib/AuthContext.jsx"),
   read("../../lib/stores.js"),
   read("../../lib/paywall.jsx"),
@@ -18,8 +19,8 @@ const [backend, authContext, stores, paywall, login, register, app, onboarding, 
 test("retired Global backend adapters remain blocked from unified runtime", () => {
   assert.match(backend, /resolveEditionId\(import\.meta\.env\.VITE_APP_EDITION\)/);
   assert.match(backend, /APP_EDITION === "global" && !\["global-ensure-owner", "global-business-records", "global-invoices", "global-stock-movements", "global-update-workspace-country", "reset-workspace-country"\]\.includes\(functionName\)/);
-  assert.match(backend, /global-auth-context/);
-  assert.match(backend, /global-update-profile/);
+  assert.match(authAdapter, /global-auth-context/);
+  assert.match(authAdapter, /global-update-profile/);
 });
 
 test("unified build keeps one public workspace identity and provisions through canonical endpoint", () => {
@@ -30,7 +31,7 @@ test("unified build keeps one public workspace identity and provisions through c
   assert.match(app, /\(!user\.workspace_id \|\| !user\.country_code \|\| !user\.workspace_type \|\| Number\(user\.onboarding_version \|\| 0\) < 1\)/);
   assert.match(onboarding, /ensureOwnerRole/);
   assert.doesNotMatch(onboarding, /globalEnsureOwner/);
-  assert.match(backend, /workspace_settings/);
+  assert.match(authAdapter, /workspace_settings/);
 });
 
 

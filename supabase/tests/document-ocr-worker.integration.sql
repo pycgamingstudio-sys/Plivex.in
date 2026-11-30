@@ -75,3 +75,70 @@ BEGIN
   END;
 END
 $ocr_worker_privileges$;
+
+-- Exercise the complete bounded retry and completion lifecycle with synthetic rows.
+INSERT INTO auth.users (id,email,raw_user_meta_data,raw_app_meta_data)
+VALUES ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','ocr-worker-fixture@example.test','{}'::jsonb,'{}'::jsonb)
+ON CONFLICT (id) DO NOTHING;
+
+SET ROLE service_role;
+INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+VALUES ('nova-ocr-worker-fixture','IN','en-IN','INR','dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+ON CONFLICT (workspace_id) DO NOTHING;
+
+INSERT INTO public.document_ocr_jobs(id,workspace_id,created_by,document_type,storage_path,mime_type,status,attempt_count,max_attempts)
+VALUES
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddd01','nova-ocr-worker-fixture','dddddddd-dddd-4ddd-8ddd-dddddddddddd','invoice','nova-ocr-worker-fixture/retry','application/pdf','queued',0,3),
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddd02','nova-ocr-worker-fixture','dddddddd-dddd-4ddd-8ddd-dddddddddddd','receipt','nova-ocr-worker-fixture/complete','image/png','queued',0,3),
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddd03','nova-ocr-worker-fixture','dddddddd-dddd-4ddd-8ddd-dddddddddddd','invoice','nova-ocr-worker-fixture/stale','application/pdf','processing',1,3)
+ON CONFLICT (id) DO NOTHING;
+
+DO $ocr_lifecycle$
+DECLARE
+  v_job public.document_ocr_jobs;
+  v_count integer;
+BEGIN
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
+  v_job := public.claim_document_ocr_job('dddddddd-dddd-4ddd-8ddd-dddddddddd01');
+  IF v_job.status<>'processing' OR v_job.attempt_count<>1 THEN
+    RAISE EXCEPTION 'First OCR claim did not acquire attempt 1: %',v_job;
+  END IF;
+  v_job := public.fail_document_ocr_job(v_job.id,'synthetic_provider_timeout');
+  IF v_job.status<>'queued' OR v_job.attempt_count<>1 OR v_job.error_code IS NOT NULL THEN
+    RAISE EXCEPTION 'Retryable OCR failure was not requeued: %',v_job;
+  END IF;
+  v_job := public.claim_document_ocr_job(v_job.id);
+  IF v_job.status<>'processing' OR v_job.attempt_count<>2 THEN
+    RAISE EXCEPTION 'Second OCR claim did not acquire attempt 2: %',v_job;
+  END IF;
+  v_job := public.fail_document_ocr_job(v_job.id,'synthetic_provider_timeout');
+  v_job := public.claim_document_ocr_job(v_job.id);
+  IF v_job.status<>'processing' OR v_job.attempt_count<>3 THEN
+    RAISE EXCEPTION 'Third OCR claim did not acquire attempt 3: %',v_job;
+  END IF;
+  v_job := public.fail_document_ocr_job(v_job.id,'synthetic_provider_timeout');
+  IF v_job.status<>'failed' OR v_job.error_code<>'synthetic_provider_timeout' THEN
+    RAISE EXCEPTION 'OCR job did not stop after max attempts: %',v_job;
+  END IF;
+
+  v_job := public.claim_document_ocr_job('dddddddd-dddd-4ddd-8ddd-dddddddddd02');
+  v_job := public.complete_document_ocr_job(v_job.id,'{"total":1250,"confidence":0.98}'::jsonb,'synthetic-test-model');
+  IF v_job.status<>'completed' OR v_job.extracted_data->>'total'<>'1250'
+     OR v_job.model_name<>'synthetic-test-model' OR v_job.locked_at IS NOT NULL THEN
+    RAISE EXCEPTION 'OCR completion did not persist reviewed extraction: %',v_job;
+  END IF;
+
+  UPDATE public.document_ocr_jobs
+  SET locked_at=now()-interval '20 minutes'
+  WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddd03';
+  SELECT count(*) INTO v_count
+  FROM public.claim_document_ocr_jobs(5)
+  WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddd03'
+    AND status='processing' AND attempt_count=2;
+  IF v_count<>1 THEN
+    RAISE EXCEPTION 'Expired OCR lease was not recovered atomically';
+  END IF;
+END
+$ocr_lifecycle$;
+RESET ROLE;
+

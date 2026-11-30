@@ -43,7 +43,7 @@ test("Edge Function persists both streamed and non-streamed request metrics in t
   const chat = readFileSync(new URL("../assistant-chat/index.ts", import.meta.url), "utf8");
   assert.match(chat, /SUPABASE_SERVICE_ROLE_KEY/);
   assert.match(chat, /EdgeRuntime/);
-  assert.equal((chat.match(/persistNovaMetricInBackground\(metric\)/g) || []).length, 2);
+  assert.equal((chat.match(/persistNovaMetricInBackground\(metric, alert\)/g) || []).length, 2);
 });
 
 test("metrics table is private to the service role and has no tenant or business payload columns", () => {

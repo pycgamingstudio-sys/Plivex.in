@@ -229,7 +229,7 @@ export default function GlobalInvoicesPanel({ account, invoke, onRefresh }) {
               tax_mode:taxContext.taxMode||"taxable",no_tax_confirmed:taxContext.noTaxConfirmed===true,
               registration_confirmed:taxContext.registrationConfirmed===true,place_of_supply_confirmed:taxContext.placeOfSupplyConfirmed===true,
               tax_category_confirmed:taxContext.taxCategoryConfirmed===true,tax_category:taxContext.taxCategory||"",
-              tax_treatment:taxContext.taxTreatment||"standard",tax_code:taxContext.taxCode||null,
+              tax_treatment:taxContext.taxTreatment||"standard",tax_code:countryCode==="IN"?(taxContext.taxCode||null):null,
               india_supply_type:taxContext.indiaSupplyType||"INTRA",mode:taxContext.mode||"automatic",
               price_mode:taxContext.priceMode||"exclusive",place_of_supply:taxContext.placeOfSupply||"",
               destination_jurisdiction:taxContext.destinationJurisdiction||{},collection_obligation_attested:taxContext.collectionObligationAttested===true
@@ -262,7 +262,7 @@ export default function GlobalInvoicesPanel({ account, invoke, onRefresh }) {
             tax_category_confirmed:taxContext.taxCategoryConfirmed === true,
             tax_category:taxContext.taxCategory || "",
             tax_treatment:taxContext.taxTreatment || "standard",
-            tax_code:taxContext.taxCode || null,
+            tax_code:countryCode === "IN" ? (taxContext.taxCode || null) : null,
             india_supply_type:taxContext.indiaSupplyType || "INTRA",
             mode:taxContext.mode || "automatic",
             price_mode:taxContext.priceMode || "exclusive",

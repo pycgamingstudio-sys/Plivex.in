@@ -1,4 +1,4 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import {
   DEFAULT_GEMINI_MODELS,
@@ -11,6 +11,9 @@ import {
   streamGeminiResponse,
   toOpenAiChatPayload,
 } from "./assistant-model-router.mjs";
+import { acquireProviderPermit, recordProviderFailure, recordProviderSuccess, resetProviderCircuitBreakers } from "./assistant-provider-circuit-breaker.mjs";
+
+beforeEach(() => resetProviderCircuitBreakers());
 
 const geminiBody = {
   system_instruction: { parts: [{ text: "Return JSON only." }] },
@@ -127,6 +130,8 @@ test("OpenRouter free-tier 429 stops before trying another shared-cap model", as
   assert.equal(result.ok, false);
   assert.equal(result.status, 429);
   assert.equal(result.retryAfterSeconds, 86400);
+  assert.equal(result.provider, "openrouter");
+  assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
   assert.deepEqual(calls, ["gemini-3.8-flash", "gemini-3.5-flash-lite", DEFAULT_OPENROUTER_MODELS[0]]);
 });
 
@@ -192,6 +197,8 @@ test("mixed Gemini timeout and OpenRouter 429 are not mislabeled as Gemini quota
   assert.equal(result.ok, false);
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "MIXED_PROVIDER_FAILURES");
+  assert.equal(result.provider, "openrouter");
+  assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
   assert.deepEqual(result.providerFailures.map((failure) => failure.status), [504, 504, 429]);
 });
 
@@ -247,4 +254,154 @@ test("Gemini SSE streaming surfaces provider stream errors", async () => {
     streamGeminiResponse({ requestOptions, geminiKey: "test", model: "gemini-test", fetchImpl, timeoutMs: 1000 }),
     /stream interrupted/,
   );
+});
+
+
+test("provider circuit breaker opens after consecutive transient failures and allows one half-open probe", () => {
+  assert.equal(acquireProviderPermit("gemini", 1000), true);
+  recordProviderFailure("gemini", 503, 1000);
+  assert.equal(acquireProviderPermit("gemini", 1001), true);
+  recordProviderFailure("gemini", 504, 1001);
+  assert.equal(acquireProviderPermit("gemini", 2000), false);
+  assert.equal(acquireProviderPermit("gemini", 32002), true);
+  assert.equal(acquireProviderPermit("gemini", 32003), false);
+  recordProviderSuccess("gemini");
+  assert.equal(acquireProviderPermit("gemini", 32004), true);
+});
+
+test("provider circuit breaker cools down after permanent credential/configuration failures", () => {
+  recordProviderFailure("openrouter", 401, 1000);
+  recordProviderFailure("openrouter", 403, 1001);
+  assert.equal(acquireProviderPermit("openrouter", 1002), false);
+  assert.equal(acquireProviderPermit("openrouter", 301002), true);
+});
+
+test("open provider circuit is bypassed while a healthy fallback answers", async () => {
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    if (url.includes("generativelanguage.googleapis.com")) return response(503, { error: { message: "upstream unavailable" } });
+    return response(200, { choices: [{ message: { content: "Recovered by fallback" } }] });
+  };
+  const first = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  assert.equal(first.ok, true);
+  assert.equal(first.provider, "openrouter");
+  const geminiCallsAfterFirst = calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length;
+  assert.equal(geminiCallsAfterFirst, 2);
+  calls.length = 0;
+  const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  assert.equal(second.ok, true);
+  assert.equal(second.provider, "openrouter");
+  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 2);
+  calls.length = 0;
+  const third = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  assert.equal(third.ok, true);
+  assert.equal(third.provider, "openrouter");
+  assert.equal(calls.some((url) => url.includes("generativelanguage.googleapis.com")), false);
+});
+
+
+test("Gemini Flash Lite fallback omits the unsupported complex schema but keeps JSON mode", async () => {
+  const bodyWithSchema = {
+    ...geminiBody,
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: { type: "OBJECT", properties: { reply: { type: "STRING" }, actions: { type: "ARRAY", items: { type: "OBJECT", properties: { type: { type: "STRING", enum: ["create_invoice", "create_purchase_order"] }, payload: { type: "OBJECT", properties: { amount: { type: "NUMBER" }, details: { type: "OBJECT", properties: { note: { type: "STRING" } } } } } } } } } },
+    },
+  };
+  const requestWithSchema = { ...requestOptions, body: JSON.stringify(bodyWithSchema) };
+  const attempts = [];
+  const fetchImpl = async (url, options) => {
+    const sent = JSON.parse(options.body);
+    attempts.push({ url, sent });
+    if (url.includes("gemini-3.8-flash:")) return response(503, { error: { message: "primary capacity" } });
+    assert.equal(sent.generationConfig.responseMimeType, "application/json");
+    if (sent.generationConfig.responseSchema) return response(400, { error: { message: "schema has too many states" } });
+    return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Backup model recovered", actions: [] }) }] } }] });
+  };
+  const result = await generateWithFallback({ requestOptions: requestWithSchema, geminiKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  assert.equal(result.ok, true);
+  assert.equal(result.provider, "gemini");
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.ok(attempts[0].sent.generationConfig.responseSchema);
+  assert.equal(attempts[1].sent.generationConfig.responseSchema, undefined);
+  assert.equal(attempts[1].sent.generationConfig.responseMimeType, "application/json");
+});
+
+
+test("provider circuit breaker respects Retry-After and backs off quota failures", () => {
+  recordProviderFailure("openrouter", 429, 1000);
+  recordProviderFailure("openrouter", 429, 1001);
+  assert.equal(acquireProviderPermit("openrouter", 900000), false);
+  assert.equal(acquireProviderPermit("openrouter", 901002), true);
+  resetProviderCircuitBreakers();
+  recordProviderFailure("groq", 429, 1000);
+  recordProviderFailure("groq", 429, 1001, 3600);
+  assert.equal(acquireProviderPermit("groq", 3_000_000), false);
+  assert.equal(acquireProviderPermit("groq", 3_601_002), true);
+});
+
+
+test("simple conversational requests prefer Flash Lite and remove the complex action schema", async () => {
+  const bodyWithSchema = {
+    ...geminiBody,
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: { type: "OBJECT", properties: { reply: { type: "STRING" }, actions: { type: "ARRAY" } } },
+    },
+  };
+  const requestWithSchema = { ...requestOptions, body: JSON.stringify(bodyWithSchema) };
+  const calls = [];
+  const fetchImpl = async (url, options) => {
+    calls.push({ url, body: JSON.parse(options.body) });
+    return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Hello", actions: [] }) }] } }] });
+  };
+  const result = await generateWithFallback({
+    requestOptions: requestWithSchema,
+    geminiKey: "test",
+    preferredGeminiModel: DEFAULT_GEMINI_MODELS[1],
+    simplifySchema: true,
+    fetchImpl,
+    totalTimeoutMs: 8000,
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.match(calls[0].url, /gemini-3\.5-flash-lite/);
+  assert.equal(calls[0].body.generationConfig.responseSchema, undefined);
+  assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
+});
+
+
+test("a healthy fallback model does not reset a failing primary model circuit", () => {
+  recordProviderFailure("gemini", 503, 1000, null, "gemini-3.8-flash");
+  recordProviderFailure("gemini", 503, 1001, null, "gemini-3.8-flash");
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.8-flash", 1002), false);
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.5-flash-lite", 1002), true);
+  recordProviderSuccess("gemini", "gemini-3.5-flash-lite");
+  assert.equal(acquireProviderPermit("gemini", "gemini-3.8-flash", 1003), false);
+});
+
+test("provider-wide quota circuit blocks sibling OpenRouter models", () => {
+  recordProviderFailure("openrouter", 429, 1000, null, "google/gemma-4-31b-it:free");
+  recordProviderFailure("openrouter", 429, 1001, null, "google/gemma-4-31b-it:free");
+  assert.equal(acquireProviderPermit("openrouter", "google/gemma-4-26b-a4b-it:free", 1002), false);
+});
+
+
+test("blocked model does not strand a provider-wide half-open probe", () => {
+  recordProviderFailure("groq", 429, 1000);
+  recordProviderFailure("groq", 429, 1001);
+  recordProviderFailure("groq", 503, 1000, 3600, "openai/gpt-oss-120b");
+  recordProviderFailure("groq", 503, 1001, 3600, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 901002), false);
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-20b", 901003), true);
+});
+
+
+test("provider-wide quota failure clears a model half-open probe reservation", () => {
+  recordProviderFailure("groq", 503, 1000, null, "openai/gpt-oss-120b");
+  recordProviderFailure("groq", 503, 1001, null, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 31002), true);
+  recordProviderFailure("groq", 429, 31003, null, "openai/gpt-oss-120b");
+  assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 931004), true);
 });
