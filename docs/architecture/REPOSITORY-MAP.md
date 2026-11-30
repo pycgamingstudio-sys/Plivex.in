@@ -5,14 +5,14 @@
 ## Inventory
 | Measure | Count |
 | --- | ---: |
-| Git tree entries | 1,065 |
-| Files | 950 |
-| Directories | 115 |
-| Files under src/ | 375 |
-| Files under supabase/functions/ | 233 |
-| Top-level Edge Function index.ts entrypoints | 55 |
-| SQL files under supabase/migrations/ | 135 |
-| Test-named files (path/name heuristic) | 222 |
+| Git tree entries | 1,072 |
+| Files | 956 |
+| Directories | 116 |
+| Files under src/ | 377 |
+| Files under supabase/functions/ | 235 |
+| Top-level Edge Function index.ts entrypoints | 56 |
+| SQL files under supabase/migrations/ | 136 |
+| Test-named files (path/name heuristic) | 226 |
 
 “Test-named” is a path/filename count, not proof that all tests execute or pass.
 
@@ -29,6 +29,7 @@
 | src/global/money/, src/global/localization/ | Currency precision, formatting and localization. |
 | src/global/tax/ | Active multi-country tax, invoice and registration rules. |
 | src/global/analytics/, banking/, billing/, invoices/ | Shared business capability modules. |
+| src/components/workspace/WorkspaceOperationalInsights.jsx | Main Workspace proactive business-signal feed; uses authenticated server refresh and role-checked alert RPCs. |
 | src/global/tests/ | Tests for shared multi-country, workspace, tax and business behavior. |
 
 **Important:** src/global/ is an active code namespace. It is not synonymous with the retired standalone Global Workspace product concept. Do not rename or retire this directory wholesale.
@@ -37,7 +38,7 @@
 | Path | Responsibility / guidance |
 | --- | --- |
 | supabase/functions/<name>/index.ts | Deployed Edge Function entrypoints. Confirm deployment references before moving or renaming. |
-| supabase/functions/_shared/ | Shared server-side modules and tests. |
+| supabase/functions/_shared/ | Shared server-side modules and tests, including the canonical pure operational-insight engine. |
 | supabase/functions/<function>/_shared/ | Function-local compatibility/deployment copies; compare behavior and packaging before consolidation. |
 | supabase/migrations/ | Ordered migration history. Applied migrations are immutable. |
 | supabase/recovered_remote_migrations/ | Recovered historical SQL source archive; not ordinary executable migrations. |
