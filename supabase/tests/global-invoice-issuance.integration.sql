@@ -374,7 +374,7 @@ BEGIN
           'reference','SUP-BANK-MATCH-001','amount',543.21,'direction','debit')
       )
     ),
-    1000,447.79,v_refund.refund_date,'2026-11-29'::date,
+    1000,447.79,least(v_refund.refund_date,'2026-11-29'::date),greatest(v_refund.refund_date,'2026-11-29'::date),
     '99999999-9999-4999-8999-999999999991'
   );
   IF v_import->>'ok'<>'true' THEN RAISE EXCEPTION 'Bank statement import failed: %',v_import; END IF;
