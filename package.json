@@ -18,7 +18,8 @@
     "verify:repo-hygiene": "node scripts/verify-repository-path-hygiene.mjs",
     "test:workspace": "node --test src/lib/workspace.test.mjs",
     "test:invoice-utils": "node --test src/lib/invoice-document-utils.test.mjs",
-    "verify:ai-navigation": "node scripts/verify-ai-navigation.mjs"
+    "verify:ai-navigation": "node scripts/verify-ai-navigation.mjs",
+    "test:architecture": "node --test scripts/verify-architecture-boundaries.test.mjs scripts/architecture-import-parser.test.mjs"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^17.0.0",

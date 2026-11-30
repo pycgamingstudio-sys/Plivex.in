@@ -34,7 +34,7 @@ jobs:
       - name: Test migration version guard
         run: node --test scripts/verify-migration-version-uniqueness.test.mjs
       - name: Test architecture boundary guardrails
-        run: node --test scripts/verify-architecture-boundaries.test.mjs
+        run: npm run test:architecture
       - name: Enforce repository path hygiene
         run: npm run verify:repo-hygiene
       - name: Validate production-baseline replay script syntax

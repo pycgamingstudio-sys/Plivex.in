@@ -12,6 +12,7 @@
 | Multi-country / workspace / tax regressions | `npm run test:global` |
 | Repository path hygiene | `npm run verify:repo-hygiene` |
 | Architecture boundaries | `node scripts/verify-architecture-boundaries.mjs` |
+| Architecture boundary parser tests | `npm run test:architecture` |
 | AI navigation, local import resolution and duplicate registry | `npm run verify:ai-navigation` |
 
 ## Standard CI-equivalent checks
@@ -20,6 +21,7 @@
 npm ci --no-audit --no-fund
 node --test src/api/transport.test.mjs src/api/auth-adapter.test.mjs
 node scripts/verify-architecture-boundaries.mjs
+npm run test:architecture
 npm run verify:ai-navigation
 npm run verify:repo-hygiene
 npm run test:membership
@@ -41,6 +43,10 @@ VITE_APP_EDITION=unified npm run verify:build-env
 - For a function change, inspect `supabase/config.toml`, the exact entrypoint, every imported `_shared` module, handler-level auth and the function invocation caller.
 - For `verify_jwt = false`, verify the handler's HMAC/token/signature/API-key guard; do not infer that the endpoint is public.
 - No live Supabase database, production secret, migration, RLS or hosted function deployment is changed by these repository-organization checks.
+
+## AI navigation benchmark
+
+Use docs/architecture/AI-TASK-BENCHMARK.md to evaluate real AI sessions. The benchmark is not represented as a CI result or model score.
 
 ## Interpretation
 

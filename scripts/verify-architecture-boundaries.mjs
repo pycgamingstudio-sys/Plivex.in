@@ -2,6 +2,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { extractImportSpecifiers } from "./architecture-import-parser.mjs";
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const SOURCE_EXTENSIONS = new Set([".js", ".jsx", ".mjs", ".ts", ".tsx"]);
@@ -40,14 +41,8 @@ function toRepoPath(root, filePath) {
   return path.relative(root, filePath).split(path.sep).join("/");
 }
 
-function importsFrom(source) {
-  const values = [];
-  const staticImport = /\b(?:import|export)\s+(?:type\s+)?(?:[^;\n]*?\s+from\s+)?["']([^"']+)["']/g;
-  const dynamicImport = /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g;
-  for (const expression of [staticImport, dynamicImport]) {
-    for (const match of source.matchAll(expression)) values.push(match[1]);
-  }
-  return [...new Set(values)];
+function importsFrom(source, fileName) {
+  return extractImportSpecifiers(source, fileName);
 }
 
 function resolveRepoTarget(root, importer, specifier) {
@@ -73,7 +68,7 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
     }
 
     if (isTestSource) continue;
-    for (const specifier of importsFrom(source)) {
+    for (const specifier of importsFrom(source, repoPath)) {
       if (FORBIDDEN_FRONTEND_SPECIFIERS.some((pattern) => pattern.test(specifier))) {
         errors.push(`${repoPath}: frontend must not import a Supabase Edge Function source module (${specifier}).`);
       }
@@ -96,7 +91,7 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
   for (const file of functionFiles) {
     const repoPath = toRepoPath(root, file);
     const source = fs.readFileSync(file, "utf8");
-    for (const specifier of importsFrom(source)) {
+    for (const specifier of importsFrom(source, repoPath)) {
       const target = resolveRepoTarget(root, file, specifier);
       if (target?.startsWith("src/")) {
         errors.push(`${repoPath}: Edge Functions must not import browser application source (${specifier}).`);
