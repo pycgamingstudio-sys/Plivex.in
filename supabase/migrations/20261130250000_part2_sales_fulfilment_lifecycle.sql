@@ -406,6 +406,25 @@ begin
  where workspace_id=new.workspace_id and fulfilment_id=new.fulfilment_id
    and (delivered_quantity<>ordered_quantity or backorder_quantity<>0);
  if v_open>0 then raise exception using errcode='23514',message='linked_fulfilment_has_open_quantities'; end if;
+ if exists(
+   with invoice_qty as (
+     select lower(trim(ii.description)) product_name,sum(ii.quantity)::numeric(20,6) qty
+     from public.invoice_items ii where ii.invoice_id=new.id group by lower(trim(ii.description))
+   ), fulfil_qty as (
+     select lower(trim(s.name)) product_name,sum(fl.dispatched_quantity)::numeric(20,6) qty
+     from public.sales_fulfilment_lines fl join public.stock s on s.id=fl.stock_id
+     where fl.workspace_id=new.workspace_id and fl.fulfilment_id=new.fulfilment_id
+     group by lower(trim(s.name))
+   )
+   select 1 from invoice_qty i
+   where exists(select 1 from public.stock s where s.workspace_id=new.workspace_id and lower(trim(s.name))=i.product_name)
+     and coalesce((select f.qty from fulfil_qty f where f.product_name=i.product_name),0)<>i.qty
+   union all
+   select 1 from fulfil_qty f
+   where coalesce((select i.qty from invoice_qty i where i.product_name=f.product_name),0)<>f.qty
+ ) then
+   raise exception using errcode='23514',message='invoice_quantities_do_not_match_fulfilment';
+ end if;
  new.stock_applied:=true;
  return new;
 end;
