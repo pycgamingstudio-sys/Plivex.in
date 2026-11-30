@@ -64,3 +64,10 @@ test("legacy GST_18 default is never sent as a non-India database tax code", asy
   const panel = await read("../../components/global/GlobalInvoicesPanel.jsx");
   assert.equal((panel.match(/tax_code:\s*countryCode\s*===\s*"IN"/g) || []).length, 2);
 });
+
+test("quotations send the selected non-India tax treatment to the server resolver", async () => {
+  const panel = await read("../../components/global/GlobalQuotationsPanel.jsx");
+  assert.match(panel, /tax_treatment: form\.tax_treatment \|\| "standard"/);
+  assert.match(panel, /\["GB","AE","AU","SG"\]\.includes\(countryCode\)/);
+  assert.doesNotMatch(panel, /tax_treatment: countryCode === "IN" \? form\.tax_treatment : null/);
+});
