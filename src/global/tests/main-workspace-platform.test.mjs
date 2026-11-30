@@ -40,7 +40,7 @@ test("OCR creates and enforces a private, bounded MIME-restricted storage bucket
   assert.match(ensure,/listBuckets\(\)/);
   assert.match(ensure,/existing\.public\s*!==\s*false/);
   assert.match(ensure,/createBucket\(name,\s*\{\s*public:\s*false/);
-  assert.match(ensure,/fileSizeLimit:\\s*MAX_FILE_BYTES/);
+  assert.match(ensure,/fileSizeLimit:\s*MAX_FILE_BYTES/);
   assert.match(ensure,/allowedMimeTypes:mimeTypes/);
   const startOcr=platform.indexOf("async function processOcr");
   const endOcr=platform.indexOf("async function whatsappSend",startOcr);
@@ -54,7 +54,7 @@ test("OCR uses Gemini extraction with bounded retries and mandatory human review
   assert.match(platform,/main-workspace-ocr/);
   assert.match(platform,/GEMINI_API_KEY/);
   assert.match(platform,/requiresHumanReview/);
-  assert.match(platform,/attempt\\s*<\\s*3/);
+  assert.match(platform,/attempt\s*<\s*3/);
   assert.match(page,/Document OCR & AI extraction/);
   assert.match(page,/files\.length>10/);
 });
