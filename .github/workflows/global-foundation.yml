@@ -154,7 +154,7 @@ jobs:
           PGPASSWORD: postgres
           PGPORT: "5434"
         run: |
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130170000_workspace_business_insights_events.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130170001_workspace_business_insights_events.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-business-insights.integration.sql
 
       - name: Verify Stage 3 RLS, event capture and service-role boundaries
