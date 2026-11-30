@@ -42,6 +42,16 @@ test("architecture guard rejects UI dependencies from pure foundation modules", 
   });
 });
 
+test("architecture guard rejects runtime frontend imports from Edge Function source", () => {
+  withFixture((root) => {
+    fs.writeFileSync(path.join(root, "supabase/functions/_shared/secret.mjs"), "export const secret = true;");
+    fs.writeFileSync(path.join(root, "src/global/core/contract.js"), 'import { secret } from "../../../supabase/functions/_shared/secret.mjs";');
+    const result = verifyArchitectureBoundaries({ root });
+    assert.equal(result.ok, false);
+    assert.match(result.errors.join("\\n"), /frontend must not import Supabase Edge Function source/);
+  });
+});
+
 test("architecture guard rejects server-only credentials in browser source", () => {
   withFixture((root) => {
     fs.writeFileSync(path.join(root, "src/global/core/contract.js"), 'const key = { service_role: "server-only" };');
