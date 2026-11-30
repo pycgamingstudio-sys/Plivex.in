@@ -11,7 +11,7 @@ const PERMISSIONS=["approval.request","approval.decide","approval.read","audit.r
 
 export default function WorkspaceEnterpriseControls(){
  const {user}=useAuth(); const workspaceId=user?.workspace_id; const currency=user?.currency_code||"";
- const [members,setMembers]=useState([]); const [requests,setRequests]=useState([]); const [delegations,setDelegations]=useState([]);
+ const [members,setMembers]=useState([]); const [requests,setRequests]=useState([]); const [delegations,setDelegations]=useState([]); const [scopeGrants,setScopeGrants]=useState([]); const [scopeDraft,setScopeDraft]=useState({memberId:"",scopeMode:"restricted",scopeType:"branch",scopeId:"",expiresAt:""});
  const [policy,setPolicy]=useState({action:"expense.create",minimum:"0",levels:["manager","accountant","admin"],mode:"sequential",hours:"24",expiry:"168",escalation:"admin"});
  const [request,setRequest]=useState({action:"expense.create",entity:"expense",entityId:"",relatedId:"",effectiveDate:new Date().toISOString().slice(0,10),amount:"",currency});
  const [delegate,setDelegate]=useState({memberId:"",permissions:["approval.request","approval.read"],days:"7"});
@@ -23,18 +23,26 @@ export default function WorkspaceEnterpriseControls(){
   if(data?.ok===false)throw new Error(data.error||data.reason||"Approval request rejected.");
   return data;
  },[]);
+ const invokeScope=useCallback(async(body)=>{
+  const {data,error}=await supabase.functions.invoke("workspace-stage3",{body});
+  if(error){let message=error.message;try{message=(await error.context.clone().json()).error||message;}catch{}throw new Error(message);}
+  if(data?.ok===false)throw new Error(data.error||"Scope operation rejected.");
+  return data;
+ },[]);
  const load=useCallback(async()=>{
   if(!workspaceId)return;
-  const [m,a,d]=await Promise.all([
-   supabase.from("workspace_members").select("id,user_id,name,email,role,status").eq("workspace_id",workspaceId).eq("status","active").order("name"),
+  const [m,a,d,scopeResult]=await Promise.all([
+   supabase.from("workspace_members").select("id,user_id,name,email,role,status,scope_mode").eq("workspace_id",workspaceId).eq("status","active").order("name"),
    invokeApproval({action:"request.list"}),
-   supabase.rpc("main_workspace_permission_delegation_list",{p_workspace_id:workspaceId})
+   supabase.rpc("main_workspace_permission_delegation_list",{p_workspace_id:workspaceId}),
+   user?.role==="admin"?invokeScope({action:"team.scope.list"}):Promise.resolve({members:[],grants:[]})
   ]);
-  if(m.error)throw m.error;if(a.error)throw a.error;if(d.error)throw d.error;
+  if(m.error)throw m.error;if(d.error)throw d.error;
   if(a?.ok===false)throw new Error(a.reason||"Approval queue unavailable.");
   if(d.data?.ok===false)throw new Error(d.data.reason||"Delegation list unavailable.");
   setMembers(m.data||[]);setRequests(a.requests||[]);setDelegations(d.data?.delegations||[]);
- },[workspaceId,invokeApproval]);
+  setScopeGrants(scopeResult.grants||[]);
+ },[workspaceId,invokeApproval,invokeScope,user?.role]);
  useEffect(()=>{load().catch(e=>setError(e.message||"Could not load enterprise controls."));},[load]);
  const run=async(fn,message)=>{setBusy(true);setError("");setNotice("");try{await fn();setNotice(message);await load();}catch(e){setError(e.message||"Operation failed.");}finally{setBusy(false);}};
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Operation was rejected.");return data;};
@@ -44,6 +52,9 @@ export default function WorkspaceEnterpriseControls(){
  const submitRequest=e=>{e.preventDefault();const amount=Number(request.amount);const payload={source:"workspace_enterprise_controls"};if(request.action==="bank.credit.allocate"){payload.invoice_id=request.relatedId;payload.amount_minor=Math.round(amount*100);}if(request.action==="bank.debit.allocate"){payload.purchase_bill_id=request.relatedId;payload.amount_minor=Math.round(amount*100);}if(request.action==="journal.post")payload.entry_date=request.effectiveDate;run(()=>invokeApproval({action:"request.create",actionType:request.action,entityType:request.entity,entityId:request.entityId||null,relatedId:request.relatedId||null,amount,currencyCode:currency,snapshot:payload}),"Approval request submitted.");};
  const decide=(id,decision)=>run(()=>invokeApproval({action:"request.decide",requestId:id,decision,note:""}),decision==="approve"?"Approval step completed.":"Request rejected.");
  const cancel=id=>run(()=>invokeApproval({action:"request.cancel",requestId:id}),"Approval request cancelled.");
+ const updateScopeMode=(memberId,scopeMode)=>run(()=>invokeScope({action:"team.scope.mode",memberId,scopeMode}),"Member scope mode updated.");
+ const createScopeGrant=e=>{e.preventDefault();if(!scopeDraft.memberId||!scopeDraft.scopeId.trim())return;run(()=>invokeScope({action:"team.scope.grant",memberId:scopeDraft.memberId,scopeType:scopeDraft.scopeType,scopeId:scopeDraft.scopeId.trim(),expiresAt:scopeDraft.expiresAt?new Date(scopeDraft.expiresAt+"T23:59:59").toISOString():null}),"Member scope grant saved.");};
+ const revokeScopeGrant=id=>run(()=>invokeScope({action:"team.scope.revoke",grantId:id}),"Member scope grant revoked.");
  const toggle=(key)=>setDelegate(v=>({...v,permissions:v.permissions.includes(key)?v.permissions.filter(x=>x!==key):[...v.permissions,key]}));
  const createDelegation=e=>{e.preventDefault();run(()=>rpc("main_workspace_permission_delegation_create",{p_workspace_id:workspaceId,p_delegate_member_id:delegate.memberId,p_permission_keys:delegate.permissions,p_expires_at:new Date(Date.now()+Number(delegate.days)*86400000).toISOString()}),"Temporary permission delegation created.");};
  const revoke=id=>run(()=>rpc("main_workspace_permission_delegation_revoke",{p_workspace_id:workspaceId,p_delegation_id:id}),"Delegation revoked.");
@@ -87,6 +98,24 @@ export default function WorkspaceEnterpriseControls(){
     <div className="grid gap-2 sm:grid-cols-2"><select className={input} value={override.permission} onChange={e=>setOverride(v=>({...v,permission:e.target.value}))}>{PERMISSIONS.map(p=><option key={p} value={p}>{p}</option>)}</select><select className={input} value={override.effect} onChange={e=>setOverride(v=>({...v,effect:e.target.value}))}><option value="allow">Allow</option><option value="deny">Deny</option></select></div>
     <button className={outline} disabled={busy}>Save permission override</button>
    </form>}
+  {user?.role==="admin"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
+   <div className="flex items-center gap-2"><ShieldCheck className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Branch & record scope restrictions</h2></div>
+   <p className="mt-1 text-xs text-slate-500">Members default to full workspace scope. Add at least one scope grant before switching a member to restricted access. A restricted member can only access records matching an active grant.</p>
+   <form onSubmit={createScopeGrant} className="mt-4 grid gap-2 sm:grid-cols-2">
+    <select className={input} required value={scopeDraft.memberId} onChange={e=>setScopeDraft(v=>({...v,memberId:e.target.value}))}><option value="">Select team member</option>{members.filter(m=>m.user_id!==user?.id).map(m=><option key={m.id} value={m.id}>{m.name||m.email} · {m.role}</option>)}</select>
+    <select className={input} value={scopeDraft.scopeType} onChange={e=>setScopeDraft(v=>({...v,scopeType:e.target.value,scopeId:e.target.value==="workspace"?"*":""}))}><option value="branch">Branch</option><option value="entity">Business entity</option><option value="customer">Customer</option><option value="supplier">Supplier</option><option value="cost_centre">Cost centre</option><option value="workspace">Entire workspace</option></select>
+    <input className={input} required value={scopeDraft.scopeId} onChange={e=>setScopeDraft(v=>({...v,scopeId:e.target.value}))} placeholder={scopeDraft.scopeType==="workspace"?"Use * for workspace":"Scope record ID"}/>
+    <input className={input} type="date" min={new Date().toISOString().slice(0,10)} value={scopeDraft.expiresAt} onChange={e=>setScopeDraft(v=>({...v,expiresAt:e.target.value}))} aria-label="Optional scope expiry date"/>
+    <button className={button+" sm:col-span-2"} disabled={busy||!scopeDraft.memberId||!scopeDraft.scopeId.trim()}>Add scope grant</button>
+   </form>
+   <div className="mt-4 space-y-2">{members.filter(m=>m.user_id!==user?.id).map(member=><article key={member.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs">
+    <div><p className="font-semibold">{member.name||member.email} · {member.role}</p><p className="text-slate-500">Current scope: {member.scope_mode||"all"}</p></div>
+    <select className={input+" max-w-40"} value={member.scope_mode||"all"} onChange={e=>updateScopeMode(member.id,e.target.value)} disabled={busy}>
+     <option value="all">All workspace</option><option value="restricted">Restricted scopes</option>
+    </select>
+   </article>)}</div>
+   <div className="mt-4 space-y-2"><h3 className="text-sm font-semibold">Active scope grants</h3>{scopeGrants.length?scopeGrants.map(grant=><div key={grant.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{members.find(m=>m.id===grant.member_id)?.name||members.find(m=>m.id===grant.member_id)?.email||"Member"} · {grant.scope_type}: {grant.scope_id}{grant.expires_at?" · until "+new Date(grant.expires_at).toLocaleDateString():""}</span><button className={outline} disabled={busy} onClick={()=>revokeScopeGrant(grant.id)}>Revoke</button></div>):<p className="text-xs text-slate-500">No scope grants configured.</p>}</div>
+  </section>}
   </section>
   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
   {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
