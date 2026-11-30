@@ -814,7 +814,7 @@ create or replace function public.main_workspace_user_can_access_scope(
 ) returns boolean language plpgsql security definer set search_path=pg_catalog,public as $function$
 declare v_member public.workspace_members%rowtype;
 begin
- if p_workspace_id is null or p_user_id is null or p_scope_type not in ('workspace','branch','entity','customer','supplier','cost_centre') then return false; end if;
+ if p_workspace_id is null or p_user_id is null or p_scope_type is null or p_scope_type not in ('workspace','branch','entity','customer','supplier','cost_centre') then return false; end if;
  select * into v_member from public.workspace_members
   where workspace_id=p_workspace_id and user_id=p_user_id and status='active' limit 1;
  if not found then return false; end if;
@@ -839,9 +839,12 @@ begin
  if p_actor_id is null or not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active' and role='admin') then
   return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
- if p_scope_mode not in ('all','restricted') then return jsonb_build_object('ok',false,'reason','invalid_scope_mode'); end if;
+ if p_scope_mode is null or p_scope_mode not in ('all','restricted') then return jsonb_build_object('ok',false,'reason','invalid_scope_mode'); end if;
  select * into v_target from public.workspace_members where workspace_id=p_workspace_id and id=p_member_id and status='active';
  if not found then return jsonb_build_object('ok',false,'reason','member_not_found'); end if;
+ if p_scope_mode='restricted' and not exists(select 1 from public.workspace_member_scope_grants where workspace_id=p_workspace_id and member_id=p_member_id and (expires_at is null or expires_at>now())) then
+  return jsonb_build_object('ok',false,'reason','scope_grant_required_before_restricting');
+ end if;
  update public.workspace_members set scope_mode=p_scope_mode,updated_at=now() where id=p_member_id;
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
  values(p_workspace_id,p_actor_id,'team.scope_mode_changed','workspace_member',p_member_id::text,jsonb_build_object('scope_mode',p_scope_mode));
