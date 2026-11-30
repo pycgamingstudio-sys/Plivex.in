@@ -42,7 +42,7 @@ test("architecture guard rejects UI dependencies from pure foundation modules", 
 
 test("architecture guard rejects server-only credentials in browser source", () => {
   withFixture((root) => {
-    fs.writeFileSync(path.join(root, "src/global/core/contract.js"), 'const key = "SUPABASE_SERVICE_ROLE_KEY";');
+    fs.writeFileSync(path.join(root, "src/global/core/contract.js"), 'const key = { service_role: "server-only" };');
     const result = verifyArchitectureBoundaries({ root });
     assert.equal(result.ok, false);
     assert.match(result.errors.join("\n"), /server-secret marker/);
