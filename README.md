@@ -60,7 +60,7 @@ Supabase
 GitHub Actions → validated builds → Cloudflare Pages deployment
 ```
 
-The diagram describes the intended product architecture; individual feature paths may still include legacy adapters while migrations are completed. See [the architecture standard](docs/architecture/ENTERPRISE-ARCHITECTURE-STANDARD.md) and [engineering decisions](docs/architecture/decisions/).
+The diagram describes the intended product architecture; individual feature paths may still include legacy adapters while migrations are completed. AI-assisted changes must follow [AGENTS.md](AGENTS.md), the [repository map](docs/architecture/REPOSITORY-MAP.md), the [module ownership map](docs/architecture/MODULE-OWNERSHIP.md), and the [workspace lifecycle policy](docs/architecture/WORKSPACE-LIFECYCLE.md). See also the [architecture standard](docs/architecture/ENTERPRISE-ARCHITECTURE-STANDARD.md), [AI refactor playbook](docs/architecture/AI-REFACTOR-PLAYBOOK.md), and [engineering decisions](docs/architecture/decisions/).
 
 ## Technology
 

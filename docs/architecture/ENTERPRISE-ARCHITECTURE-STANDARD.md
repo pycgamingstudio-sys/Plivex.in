@@ -9,9 +9,14 @@ This document defines the engineering standards for evolving Plivex into a maint
 - Preserve the existing React + Vite frontend and Supabase backend unless an approved architecture decision explicitly changes them.
 - Preserve all seven supported countries: India, United States, United Kingdom, United Arab Emirates, Canada, Australia, and Singapore.
 - Preserve existing customer workflows, billing integrations, workspace semantics, and production data.
-- The main workspace remains the cross-country workspace concept; do not invent a separate global workspace.
+- Main Workspace is the only active workspace model across all seven supported countries; the former standalone Global Workspace concept is retired.
+- Do not extend the legacy standalone UI at `src/global/GlobalApp.jsx`. Do not confuse that retired workspace concept with the active shared multi-country modules under `src/global/` (tax, country, currency, localization, accounting and related rules).
 - Never commit secrets, service-role keys, or provider credentials to source control or frontend bundles.
 - No destructive migration, bulk file deletion, or production data mutation without a reviewed rollback plan.
+
+## Workspace lifecycle and naming
+
+Main Workspace is the only active workspace model. The retired standalone Global Workspace UI/concept must not receive new features or new dependencies. The old `src/global/GlobalApp.jsx` is retained as legacy-review material until runtime, import, deployment and rollback dependencies are audited. The `src/global/` directory itself is active shared multi-country domain code; its country, tax, currency, localization, invoice and accounting modules must not be bulk-renamed or deleted because of the word “global”. See [the workspace lifecycle policy](WORKSPACE-LIFECYCLE.md).
 
 ## Target architecture principles
 
@@ -81,7 +86,7 @@ Material decisions must be recorded under `docs/architecture/decisions/` with:
 
 ## Initial audit findings (2026-11-30 repository tree inspection)
 
-The inspected `main` tree contained 1,005 entries (including directories), with 387 paths under `src/`, 57 Edge Function `index.ts` entrypoints, 130 SQL migration files, and 176 test files. These counts are a point-in-time inventory, not a quality score. The tree also contains several deploy workflows and multiple application/configuration surfaces; their active ownership and deployment references must be confirmed before consolidation.
+The inspected `main` Git tree at `adc0763dd4e8879b033dca70a3dfbde7e3708cf0` contained 1,032 entries (919 files and 113 directories), with 366 files under `src/`, 54 Edge Function `index.ts` entrypoints, 132 SQL migration files, and 218 test-named files (based on a path/name heuristic). These counts are a point-in-time inventory, not a quality score. See [the repository map](REPOSITORY-MAP.md) for the current layout and counting definitions. The tree also contains several deploy workflows and multiple application/configuration surfaces; their active ownership and deployment references must be confirmed before consolidation.
 
 The following remain explicit audit tasks rather than assumed defects:
 - Compare duplicated content by behavior, import graph, Git history, and deployment packaging before removal.

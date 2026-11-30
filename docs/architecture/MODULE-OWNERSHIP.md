@@ -1,0 +1,29 @@
+# Module ownership map
+
+This is a navigation aid by capability, not a complete import graph or proof that each listed path is the only implementation.
+
+| Capability | Current primary locations | Ownership rule |
+| --- | --- | --- |
+| App shell and routes | src/App.jsx, src/main.jsx, src/components/AppLayout.jsx | Route composition stays at app boundary; feature logic belongs with its domain. |
+| API and auth adapters | src/api/, src/lib/AuthContext.jsx | Keep transport/auth boundaries centralized; preserve compatibility facade. |
+| Main Workspace and country onboarding | src/components/global/UnifiedWorkspaceOnboarding.jsx, src/lib/workspace.js, src/global/core/, src/global/countries/ | Main Workspace is the only active workspace model. Country selects regional behavior within it. |
+| Customers and CRM | src/components/dashboard/CrmTab.jsx, src/components/workspace/WorkspaceCRMPanel.jsx, src/pages/ClientDatabase.jsx | Confirm active route and API owner before adding another CRM implementation. |
+| Catalog and inventory | src/components/dashboard/StockTab.jsx, workspace panels, inventory Edge Functions and tests | Keep stock movements and inventory writes on trusted server paths. |
+| Purchasing and suppliers | Dashboard/workspace purchasing panels, supplier portal components, related Edge Functions | Reuse existing purchase-order, supplier and goods-receipt contracts. |
+| Sales, invoices and quotations | src/components/dashboard/SalesTab.jsx, src/components/invoice/, src/pages/InvoiceHistory.jsx, invoice/quotation Edge Functions | Keep document calculations and writes on tested canonical paths. |
+| Accounting and banking | src/components/global/GlobalAccountingPanel.jsx, src/components/workspace/WorkspaceBankAccounting.jsx, src/global/banking/, accounting Edge Functions | “Global” in a module name does not mean a separate Global Workspace. Verify route usage. |
+| Tax and country compliance | src/global/tax/, src/components/invoice/GlobalTaxEditor.jsx, supabase/functions/_shared/tax/, save-invoice local tax copies | Country-aware tax domain. Compare frontend/server responsibilities before sharing or consolidating code. |
+| Payments and subscriptions | Payment adapters in src/lib/, payment/subscription Edge Functions, webhooks | Keep secrets server-side; preserve provider callback and idempotency contracts. |
+| Team, roles and presence | src/components/team/, access guards, team Edge Functions, RLS policies | UI role checks are not authorization; server and database enforce access. |
+| Reports and analytics | Dashboard/report components, src/global/analytics/, Nova analytics modules | Keep metric definitions consistent and test calculations. |
+| Plivex Nova | src/lib/assistant-*.mjs, supabase/functions/assistant-chat/, assistant-confirm/, supabase/functions/_shared/assistant-*.mjs | Planner, tool registry, policy, validation and confirmation flows remain explicit and testable. |
+| Shared UI primitives | src/components/ui/ | Keep generic UI here; domain-specific widgets stay with their feature. |
+| Database and schema | supabase/migrations/, supabase/tests/ | Migration history is immutable; schema changes require forward migration and policy tests. |
+
+## Legacy and active naming
+- src/global/GlobalApp.jsx is the old standalone Global Workspace UI. Current src/App.jsx does not mount it; current tests assert the unified Main Workspace shell. Do not extend it.
+- src/components/global/UnifiedWorkspaceOnboarding.jsx is active Main Workspace onboarding despite its directory name.
+- src/global/tax/, country registries, currency and localization modules are active shared multi-country logic.
+- GlobalTaxEditor, GlobalAccountingPanel and global-* Edge Functions must be assessed by real call sites; names alone do not classify them as retired.
+
+Before creating a module, identify its existing owner and confirm whether a canonical service already exists.
