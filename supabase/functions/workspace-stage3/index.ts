@@ -391,6 +391,7 @@ Deno.serve(async (req: Request) => {
     if (!isObject(body) || typeof body.action !== "string") return json({ ok: false, error: "INVALID_REQUEST" }, 400, origin);
 
     if (body.action === "webhooks.list") {
+      await requirePermission(ctx, "integration.configure");
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
       const [{ data: subscriptions, error: subscriptionError }, { data: events, error: eventError }] = await Promise.all([
         ctx.admin.from("workspace_webhook_subscriptions").select("id,provider_key,label,event_types,is_active,last_received_at,created_at").eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }),
@@ -438,6 +439,7 @@ Deno.serve(async (req: Request) => {
       }, 201, origin);
     }
     if (body.action === "webhooks.pause") {
+      await requirePermission(ctx, "integration.configure");
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
       if (typeof body.subscriptionId !== "string" || typeof body.isActive !== "boolean") throw new Error("INVALID_WEBHOOK_SUBSCRIPTION");
       const { data, error } = await ctx.admin.from("workspace_webhook_subscriptions")
@@ -448,6 +450,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, subscription: data }, 200, origin);
     }
     if (body.action === "webhooks.replay") {
+      await requirePermission(ctx, "integration.configure");
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
       if (typeof body.eventId !== "string") throw new Error("INVALID_WEBHOOK_EVENT");
       const { data, error } = await ctx.admin.from("workspace_webhook_events")
@@ -463,6 +466,7 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "integrations.list") { await requirePermission(ctx, "integration.configure"); return json(await listIntegrations(ctx), 200, origin); }
     if (body.action === "automation.list") {
+      await requirePermission(ctx, "workspace.configure");
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
       const [rulesResult,tasksResult,runsResult,eventsResult,prefsResult,notificationsResult] = await Promise.all([
         ctx.admin.from("workspace_automation_rules").select("id,name,event_type,trigger_type,conditions,action_type,action_config,timezone,schedule_frequency,schedule_time_local,schedule_days_of_week,next_run_at,is_active,created_at,updated_at").eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }),
@@ -484,6 +488,7 @@ Deno.serve(async (req: Request) => {
       }, 200, origin);
     }
     if (body.action === "automation.preview") {
+      await requirePermission(ctx, "workspace.configure");
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
       const config = isObject(body.actionConfig) ? body.actionConfig : {};
       const title = clean(config.title || body.name || "Review business event", 160);
@@ -589,6 +594,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, preferences: data }, 200, origin);
     }
     if (body.action === "automation.notification.read") {
+      await requirePermission(ctx, "workspace.configure");
       if (!canUseVault(ctx.role)) throw new Error("ACCESS_DENIED");
       if (typeof body.notificationId !== "string") throw new Error("INVALID_NOTIFICATION");
       const { data, error } = await ctx.admin.from("workspace_automation_notifications")
@@ -622,6 +628,7 @@ Deno.serve(async (req: Request) => {
       return json({ ok: true, rule: data }, 200, origin);
     }
     if (body.action === "automation.task_status") {
+      await requirePermission(ctx, "workspace.configure");
       if (!canUseVault(ctx.role)) throw new Error("ACCESS_DENIED");
       if (typeof body.taskId !== "string" || !["open","completed","dismissed"].includes(String(body.status))) throw new Error("INVALID_TASK_STATUS");
       const { data, error } = await ctx.admin.from("workspace_automation_tasks").update({
