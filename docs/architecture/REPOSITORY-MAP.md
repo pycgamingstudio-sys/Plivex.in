@@ -1,18 +1,18 @@
 # Plivex repository map
 
-**Snapshot:** main baseline `41fc805519deda0d9b0b31d3d8479cc55853aafb` plus the invoice modularization in this PR, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
+**Snapshot:** main baseline `e089acd457f125adeb500e560af1d75dcd4d9028`, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
 
 ## Inventory
 | Measure | Count |
 | --- | ---: |
-| Git tree entries | 1,032 |
-| Files | 919 |
-| Directories | 113 |
-| Files under src/ | 366 |
-| Files under supabase/functions/ | 227 |
-| Edge Function index.ts entrypoints | 54 |
-| SQL files under supabase/migrations/ | 132 |
-| Test-named files (path/name heuristic) | 218 |
+| Git tree entries | 1,050 |
+| Files | 936 |
+| Directories | 114 |
+| Files under src/ | 373 |
+| Files under supabase/functions/ | 228 |
+| Top-level Edge Function index.ts entrypoints | 55 |
+| SQL files under supabase/migrations/ | 135 |
+| Test-named files (path/name heuristic) | 220 |
 
 “Test-named” is a path/filename count, not proof that all tests execute or pass.
 
@@ -22,7 +22,7 @@
 | src/App.jsx, src/main.jsx | Application bootstrap, route composition and providers. |
 | src/api/ | Backend transport and authentication adapters; preserve compatibility facade. |
 | src/pages/ | Route-level screens and page composition. |
-| src/components/ | Shared and feature UI. Subfolders include dashboard/, global/, invoice/, team/, ui/ and workspace/. |
+| src/components/ | Shared and feature UI. Subfolders include dashboard/ (including dashboard/sales/), global/, invoice/, team/, ui/ and workspace/. |
 | src/lib/ | Shared application services, auth context, query client, workspace helpers, integrations and UI utilities. |
 | src/global/core/ | Country/edition selection and shared core rules. |
 | src/global/countries/ | Country registry, capabilities and country experience. |
@@ -67,3 +67,18 @@ Do not create these folders empty or move the current tree in one pass. Establis
 - Legacy Global Workspace UI and active shared multi-country domain code must be classified separately.
 
 See MODULE-OWNERSHIP.md, WORKSPACE-LIFECYCLE.md and AI-REFACTOR-PLAYBOOK.md.
+
+
+## AI navigation and dependency references
+- [DEPENDENCY-MAP.md](./DEPENDENCY-MAP.md) — reviewed high-level runtime/import boundaries; not a generated exhaustive graph.
+- [EDGE-FUNCTION-CATALOG.md](./EDGE-FUNCTION-CATALOG.md) — top-level deployable Edge Function entrypoints and gateway JWT override inventory.
+- [DUPLICATE-REVIEW.md](./DUPLICATE-REVIEW.md) — exact Git-blob duplicate groups, with safe handling classifications; none are auto-deleted.
+- [TESTING-GUIDE.md](./TESTING-GUIDE.md) — focused and full verification commands.
+- [RETIRED-LEGACY.md](./RETIRED-LEGACY.md) — retired Global Workspace concept and retained legacy compatibility files.
+- [AI-REFACTOR-PLAYBOOK.md](./AI-REFACTOR-PLAYBOOK.md) — required process before moving, splitting, consolidating or deleting modules.
+
+## Current large-file guidance
+- Active invoice desk: `src/pages/Home.jsx` is the route/orchestration shell; editor, preview, dialogs, pricing, and pure document helpers are in dedicated modules.
+- Active dashboard sales: `src/components/dashboard/SalesTab.jsx` owns sales list and orchestration; `src/components/dashboard/sales/QuotationModal.jsx` owns quotation creation UI.
+- Nova chat: `supabase/functions/assistant-chat/index.ts` remains the deployed request entrypoint; pure client/invoice/expense conversation parsing is in `supabase/functions/_shared/assistant-conversation-parsers.mjs`.
+- Legacy-only Global Workspace UI panels under `src/components/global/Global*Panel.jsx` are not the active unified dashboard implementation. See RETIRED-LEGACY.md before touching them.

@@ -25,6 +25,8 @@ jobs:
         run: node --test src/api/transport.test.mjs src/api/auth-adapter.test.mjs
       - name: Enforce application architecture boundaries
         run: node scripts/verify-architecture-boundaries.mjs
+      - name: Verify AI repository navigation, local imports and duplicate register
+        run: npm run verify:ai-navigation
       - name: Guard migration version collisions
         run: node scripts/verify-migration-version-uniqueness.mjs
       - name: Test migration version guard

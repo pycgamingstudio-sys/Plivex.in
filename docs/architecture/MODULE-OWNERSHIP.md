@@ -27,3 +27,10 @@ This is a navigation aid by capability, not a complete import graph or proof tha
 - GlobalTaxEditor, GlobalAccountingPanel and global-* Edge Functions must be assessed by real call sites; names alone do not classify them as retired.
 
 Before creating a module, identify its existing owner and confirm whether a canonical service already exists.
+
+
+| Capability | Additional focused owner | Ownership rule |
+| --- | --- | --- |
+| Dashboard sales and quotations | `src/components/dashboard/SalesTab.jsx`, `src/components/dashboard/sales/QuotationModal.jsx` | SalesTab owns list actions and orchestration; QuotationModal owns quotation creation form state/UI. Keep save authorization and persistence in the parent callback. |
+| Nova conversation parsing | `supabase/functions/_shared/assistant-conversation-parsers.mjs` | Pure conversation-to-draft parsing only; never writes records. The deployed assistant-chat entrypoint remains the request orchestrator. |
+| Nova confirmation validation | `supabase/functions/assistant-confirm/index.ts`, `supabase/functions/_shared/assistant-*-validation.mjs` | Confirmation re-validates draft actions on the server before writes. Do not move authorization or persistence into browser code. |

@@ -49,3 +49,14 @@ Read this file before changing source, configuration, database, or deployment fi
 - No broad folder moves, mass renames, whole-repository formatting, or mass duplicate deletion in one unreviewed operation.
 - Do not modify production data, Supabase secrets, RLS policies, applied migrations, billing configuration, or deployment settings as part of code organization unless specifically authorized.
 - Do not claim full repository reorganization, enterprise certification, or defect-free status based on documentation or a successful build alone.
+
+
+## AI navigation and dependency rules
+- Before a feature change, read DEPENDENCY-MAP.md, MODULE-OWNERSHIP.md and the relevant folder-level AGENTS.md.
+- Keep the repository map, dependency map, module ownership and test guide synchronized when module ownership or runtime boundaries change.
+- Treat EDGE-FUNCTION-CATALOG.md as the inventory of first-level `supabase/functions/<function>/index.ts` deployment entrypoints. Never rename or move a function folder just to make the tree look tidy; browser invocations, webhooks, schedules, Supabase config and external callers depend on stable names.
+- Treat `assistant-chat/index.ts` and `assistant-confirm/index.ts` as separate Nova trust boundaries: chat may prepare proposals; confirmation validates and performs authorized writes.
+- Put pure, runtime-portable Nova parsing and validation helpers in `supabase/functions/_shared/` and add Node-testable `.mjs` tests where possible. Do not create more nested copies under function-local `_shared/` without proving the active deployment consumer.
+- Exact duplicate groups are review items, not deletion instructions. Follow DUPLICATE-REVIEW.md and verify imports, function packaging, deployed snapshots, SQL history and rollback before any consolidation.
+- Large-file extraction is encouraged only for cohesive responsibilities with focused tests. Do not split a file merely to reach an arbitrary line or byte count.
+- The old standalone Global Workspace route and UI remain legacy-review only. Do not add features there; do not remove the compatibility route or old files until the non-unified build and rollback references are audited.
