@@ -13,6 +13,12 @@ declare
  v_grant jsonb;
  v_doc1 uuid;
  v_doc2 uuid;
+ v_paddle_workspace text:='part3-paddle-workspace';
+ v_subscription uuid;
+ v_event_result jsonb;
+ v_event_at timestamptz:=now();
+ v_blocked boolean:=false;
+ v_country record;
 begin
  insert into auth.users(id,aud,role,email,created_at,updated_at)
  values(v_user,'authenticated','authenticated','part3-approval-v2@example.test',now(),now()) on conflict(id) do nothing;
@@ -70,9 +76,14 @@ begin
 
  insert into public.workspace_entitlement_definitions(feature_key,description,metered)
  values('part3.test.usage','Test usage counter',true) on conflict(feature_key) do nothing;
- v_used:=public.main_workspace_consume_usage(v_workspace,'part3.test.usage',3,now()-interval '1 day',now()+interval '1 day',5);
- if coalesce((v_used->>'ok')::boolean,false) is not true or (v_used->>'used_units')::bigint<>3 then raise exception 'Atomic usage counter first consume failed: %',v_used; end if;
- v_used:=public.main_workspace_consume_usage(v_workspace,'part3.test.usage',3,now()-interval '1 day',now()+interval '1 day',5);
+ v_used:=public.main_workspace_consume_usage_v2(v_workspace,'part3.test.usage',3,now()-interval '1 day',now()+interval '1 day',5,'part3-usage-event-1');
+ if coalesce((v_used->>'ok')::boolean,false) is not true or (v_used->>'used_units')::bigint<>3 or coalesce((v_used->>'duplicate')::boolean,true) then
+  raise exception 'Atomic usage counter first consume failed: %',v_used;
+ end if;
+ v_used:=public.main_workspace_consume_usage_v2(v_workspace,'part3.test.usage',3,now()-interval '1 day',now()+interval '1 day',5,'part3-usage-event-1');
+ if coalesce((v_used->>'ok')::boolean,false) is not true or coalesce((v_used->>'duplicate')::boolean,false) is not true
+  or (v_used->>'used_units')::bigint<>3 then raise exception 'Usage retry was not idempotent: %',v_used; end if;
+ v_used:=public.main_workspace_consume_usage_v2(v_workspace,'part3.test.usage',3,now()-interval '1 day',now()+interval '1 day',5,'part3-usage-event-2');
  if coalesce((v_used->>'ok')::boolean,true) is not false or v_used->>'reason'<>'usage_limit_exceeded' then raise exception 'Usage limit was not enforced: %',v_used; end if;
 
  if has_function_privilege('authenticated','public.main_workspace_request_approval_v2(text,uuid,text,text,text,numeric,text,jsonb,jsonb)','EXECUTE')
@@ -119,7 +130,83 @@ begin
  if has_table_privilege('authenticated','public.workspace_usage_counters','SELECT')
   or not has_table_privilege('service_role','public.workspace_usage_counters','SELECT') then
   raise exception 'Usage counters must be server-only';
+ end if; 
+ -- The plan catalogue is provider-neutral and keeps all seven country/currency pairs explicit.
+ if (select count(*) from public.workspace_plan_catalogue where internal_plan_key in ('free','basic','pro') and plan_version=1)<>3
+  or not exists(select 1 from public.workspace_plan_entitlement_map where internal_plan_key='basic' and feature_key='lead_pipeline' and enabled) then
+  raise exception 'Versioned internal plan catalogue was not seeded from the current entitlement baseline';
  end if;
+ for v_country in select * from (values ('IN','INR'),('US','USD'),('GB','GBP'),('AE','AED'),('CA','CAD'),('AU','AUD'),('SG','SGD')) as c(country_code,currency_code) loop
+  insert into public.workspace_provider_price_objects(provider,internal_plan_key,plan_version,country_code,currency_code,provider_price_id,effective_from)
+  values('paddle','basic',1,v_country.country_code,v_country.currency_code,'part3-test-'||v_country.country_code,now());
+ end loop;
+ if (select count(*) from public.workspace_provider_price_objects where provider='paddle' and provider_price_id like 'part3-test-%')<>7 then
+  raise exception 'Seven country price/currency combinations are not represented';
+ end if;
+ begin
+  insert into public.workspace_provider_price_objects(provider,internal_plan_key,plan_version,country_code,currency_code,provider_price_id,effective_from)
+  values('paddle','basic',1,'AU','USD','part3-test-invalid',now());
+ exception when check_violation then v_blocked:=true;
+ end;
+ if not v_blocked then raise exception 'Provider price object accepted a mismatched country/currency pair'; end if;
+
+ insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+ values(v_paddle_workspace,'US','en-US','USD',v_user) on conflict(workspace_id) do nothing;
+ insert into public.subscriptions(
+  workspace_id,user_id,plan_id,plan_name,tier,status,amount,currency,gateway,billing_period,
+  provider,payment_status,amount_minor_units,country_code,locale_code,idempotency_key
+ ) values (
+  v_paddle_workspace,v_user,'basic_monthly','Basic Monthly','basic','created',10,'USD','paddle','month',
+  'paddle','created',1000,'US','en-US','part3-paddle-order'
+ ) returning id into v_subscription;
+
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_completed','transaction.completed',v_event_at,v_subscription,'sub_part3_test','txn_part3_test',
+  'USD',1000,1000,'completed','completed','{"event_id":"evt_part3_completed"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_completed"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'ok')::boolean,false) is not true
+  or (select status::text from public.subscriptions where id=v_subscription)<>'active'
+  or (select provider_event_created_at from public.subscriptions where id=v_subscription)<>v_event_at then
+  raise exception 'Paddle completed event did not activate the subscription: %',v_event_result;
+ end if;
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_completed','transaction.completed',v_event_at,v_subscription,'sub_part3_test','txn_part3_test',
+  'USD',1000,1000,'completed','completed','{"event_id":"evt_part3_completed"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_completed"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'already_processed')::boolean,false) is not true then raise exception 'Paddle duplicate event was not idempotent: %',v_event_result; end if;
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_stale','transaction.completed',v_event_at-interval '1 day',v_subscription,'sub_part3_test','txn_part3_stale',
+  'USD',1000,1000,'completed','completed','{"event_id":"evt_part3_stale"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_stale"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'ignored')::boolean,false) is not true
+  or (select count(*) from public.payment_logs where provider_payment_id='txn_part3_test')<>1 then
+  raise exception 'Out-of-order Paddle event was not safely ignored: %',v_event_result;
+ end if;
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_past_due','subscription.past_due',v_event_at+interval '1 minute',v_subscription,'sub_part3_test',null,
+  null,null,null,null,null,'{"event_id":"evt_part3_past_due"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_past_due"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'ok')::boolean,false) is not true
+  or (select grace_until from public.subscriptions where id=v_subscription)<=(select expires_at from public.subscriptions where id=v_subscription) then
+  raise exception 'Payment failure did not establish a grace period: %',v_event_result;
+ end if;
+ if public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not true then
+  raise exception 'Active subscription lost entitlements during configured grace period';
+ end if;
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_paused','subscription.paused',v_event_at+interval '2 minutes',v_subscription,'sub_part3_test',null,
+  null,null,null,null,null,'{"event_id":"evt_part3_paused"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_paused"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'ok')::boolean,false) is not true
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not false then
+  raise exception 'Paused subscription was not denied entitlement';
+ end if;
+
 end $$;
 select 'PASS: granular permissions, parallel approvals, snapshot invalidation, expiry metadata and atomic usage limits';
 rollback;
