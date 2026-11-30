@@ -50,6 +50,18 @@ export default function AssistantWidget() {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, busy, open]);
 
+  useEffect(() => {
+    const openWithPrompt = (event) => {
+      const prompt = String(event?.detail?.prompt || "").trim().slice(0, 1000);
+      if (!prompt) return;
+      setError("");
+      setDraft(prompt);
+      setOpen(true);
+    };
+    window.addEventListener("plivex-nova-prefill", openWithPrompt);
+    return () => window.removeEventListener("plivex-nova-prefill", openWithPrompt);
+  }, []);
+
   useEffect(() => () => {
     if (typeof window !== "undefined" && window.speechSynthesis) window.speechSynthesis.cancel();
   }, []);

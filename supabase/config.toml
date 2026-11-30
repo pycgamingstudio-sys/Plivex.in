@@ -64,3 +64,7 @@ verify_jwt = true
 # Global tax publication requires an authenticated, platform-role-authorized caller.
 [functions.platform-tax-publisher]
 verify_jwt = true
+
+# Scheduled operational business intelligence sweep authenticates with a private cron secret.
+[functions.sweep-workspace-business-insights]
+verify_jwt = false

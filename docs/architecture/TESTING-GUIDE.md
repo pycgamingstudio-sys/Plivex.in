@@ -11,6 +11,8 @@
 | Dashboard membership | `npm run test:membership` |
 | Workspace identity and helpers | `npm run test:workspace` |
 | Multi-country / workspace / tax regressions | `npm run test:global` |
+| Workspace business insight rules | `node --test src/global/tests/operational-insights.test.mjs` |
+| Durable business insight RLS / scheduler | `psql -X -v ON_ERROR_STOP=1 -f supabase/tests/workspace-business-insights.integration.sql` after its migration is applied |
 | Repository path hygiene | `npm run verify:repo-hygiene` |
 | Architecture boundaries | `node scripts/verify-architecture-boundaries.mjs` |
 | Architecture boundary parser tests | `npm run test:architecture` |
@@ -43,6 +45,7 @@ VITE_APP_EDITION=unified npm run verify:build-env
 
 - Use the repository's `Validate Plivex migration branch` workflow for Deno type-checking of Edge Function entrypoints and desktop/mobile browser smoke tests.
 - For a function change, inspect `supabase/config.toml`, the exact entrypoint, every imported `_shared` module, handler-level auth and the function invocation caller.
+- `sweep-workspace-business-insights` supports two guarded paths: Vault-backed `x-cron-secret` for scheduled all-workspace scans, or a verified Supabase JWT plus active workspace membership for a scoped on-demand scan. Its SQL persistence RPC is service-role-only; feed and acknowledgement RPCs enforce workspace roles.
 - For `verify_jwt = false`, verify the handler's HMAC/token/signature/API-key guard; do not infer that the endpoint is public.
 - No live Supabase database, production secret, migration, RLS or hosted function deployment is changed by these repository-organization checks.
 
