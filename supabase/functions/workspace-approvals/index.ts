@@ -91,6 +91,7 @@ async function loadSnapshot(ctx: any, body: any) {
   let currency = clean(record.currency ?? record.currency_code ?? body.currencyCode, 3).toUpperCase();
   let snapshot: Record<string, any> = { ...record };
   if (entityType === "journal_entry") {
+    if (String(record.status).toLowerCase() !== "draft") throw new Error("APPROVAL_JOURNAL_NOT_DRAFT");
     const { data: lines, error: lineError } = await ctx.admin.from("journal_entry_lines")
       .select("account_id,debit,credit,memo").eq("workspace_id", ctx.workspaceId).eq("entry_id", entityId);
     if (lineError || !lines?.length) throw new Error("APPROVAL_JOURNAL_LINES_UNAVAILABLE");
@@ -105,9 +106,25 @@ async function loadSnapshot(ctx: any, body: any) {
     const expectedDirection = String(body.actionType) === "bank.credit.allocate" ? "credit" : "debit";
     if (!Number.isFinite(transactionAmount) || transactionAmount <= 0 || !Number.isFinite(requestedAmount)
       || requestedAmount <= 0 || requestedAmount > transactionAmount
-      || String(record.direction).toLowerCase() !== expectedDirection) throw new Error("APPROVAL_BANK_ALLOCATION_INVALID");
+      || String(record.direction).toLowerCase() !== expectedDirection
+      || record.matched_invoice_id || record.matched_expense_id) throw new Error("APPROVAL_BANK_ALLOCATION_INVALID");
+    const relatedId = clean(body.relatedId, 80);
+    if (!relatedId) throw new Error("APPROVAL_RELATED_RECORD_REQUIRED");
+    if (String(body.actionType) === "bank.credit.allocate") {
+      const { data: invoice, error: invoiceError } = await ctx.admin.from("invoices")
+        .select("id,number,total,currency,status").eq("workspace_id", ctx.workspaceId).eq("id", relatedId).maybeSingle();
+      if (invoiceError || !invoice) throw new Error("APPROVAL_RELATED_RECORD_NOT_FOUND");
+      if (String(invoice.currency).toUpperCase() !== String(record.currency_code).toUpperCase()) throw new Error("APPROVAL_RELATED_CURRENCY_MISMATCH");
+      snapshot = { ...record, related_invoice: invoice, allocation_amount: requestedAmount, allocation_action: body.actionType };
+    } else {
+      const { data: purchaseOrder, error: purchaseError } = await ctx.admin.from("purchase_orders")
+        .select("id,supplier_name,supplier_reference,status,currency_code,order_date,expected_date")
+        .eq("workspace_id", ctx.workspaceId).eq("id", relatedId).maybeSingle();
+      if (purchaseError || !purchaseOrder) throw new Error("APPROVAL_RELATED_RECORD_NOT_FOUND");
+      if (String(purchaseOrder.currency_code).toUpperCase() !== String(record.currency_code).toUpperCase()) throw new Error("APPROVAL_RELATED_CURRENCY_MISMATCH");
+      snapshot = { ...record, related_purchase_order: purchaseOrder, allocation_amount: requestedAmount, allocation_action: body.actionType };
+    }
     amount = requestedAmount;
-    snapshot = { ...record, allocation_amount: requestedAmount, allocation_action: body.actionType, related_record_id: clean(body.relatedId, 80) };
   }
   if (entityType !== "bank_transaction" && (!Number.isFinite(amount) || amount < 0 || Math.abs(amount - Number(body.amount)) > 0.0001)) throw new Error("APPROVAL_AMOUNT_MISMATCH");
   if (!/^[A-Z]{3}$/.test(currency) || currency !== clean(body.currencyCode, 3).toUpperCase()) throw new Error("APPROVAL_CURRENCY_MISMATCH");
@@ -234,8 +251,8 @@ Deno.serve(async (req: Request) => {
     const code = caught instanceof Error ? caught.message : "REQUEST_FAILED";
     const status = code === "AUTH_REQUIRED" ? 401
       : code === "ACCESS_DENIED" || code === "WORKSPACE_MEMBERSHIP_REQUIRED" ? 403
-      : code === "APPROVAL_ENTITY_NOT_FOUND" ? 404
-      : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code.includes("MISMATCH") ? 400
+      : code === "APPROVAL_ENTITY_NOT_FOUND" || code === "APPROVAL_RELATED_RECORD_NOT_FOUND" ? 404
+      : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code.includes("MISMATCH") || code.includes("NOT_DRAFT") || code.includes("NOT_BALANCED") || code.includes("ALLOCATION_INVALID") ? 400
       : code === "approval_expired" ? 409 : code.includes("UNAVAILABLE") ? 503 : 500;
     return json({ ok: false, error: code }, status, origin);
   }
