@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = new URL("../../../supabase/migrations/20261128190000_stage2_ar_ap_aging.sql", import.meta.url);
+const migration = new URL("../../../supabase/migrations/20261128190001_stage2_ar_ap_aging.sql", import.meta.url);
 const panel = new URL("../../components/global/GlobalPart4Panel.jsx", import.meta.url);
 
 test("AR/AP ageing is workspace-scoped and enforces authenticated membership and accounting roles", async () => {
