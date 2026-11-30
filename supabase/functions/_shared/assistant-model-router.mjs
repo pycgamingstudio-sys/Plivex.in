@@ -6,10 +6,9 @@ const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 export const DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
-// Use the live free-model router first, then current explicit free fallbacks.
-// Explicit free models with provider-side no-training policies. Avoid the
-// dynamic free router and providers that are incompatible with data_collection=deny.
-// Dynamically select a free endpoint compatible with required privacy and response parameters.
+// Use OpenRouter's dynamic free-model router to avoid stale provider endpoints.
+// The request payload below still enforces strict ZDR and denies data collection;
+// never loosen those constraints merely to make a provider respond.
 export const DEFAULT_OPENROUTER_MODELS = ["openrouter/free"];
 
 function openAiMessages(geminiBody) {
