@@ -460,7 +460,7 @@ create or replace function public.expire_main_workspace_approval_requests(p_limi
 returns integer language plpgsql security definer set search_path=pg_catalog,public as $function$
 declare v_count integer;
 begin
- if p_limit not between 1 and 2000 then raise exception 'invalid expiry batch size'; end if;
+ if p_limit is null or p_limit not between 1 and 2000 then raise exception 'invalid expiry batch size'; end if;
  with expired as (
   select id,workspace_id from public.workspace_approval_requests
   where status='pending' and expires_at<=now()
@@ -562,7 +562,7 @@ begin
  if tg_op<>'DELETE' and v_before is not distinct from v_after then return new; end if;
  update public.workspace_approval_requests set status='stale',stale_at=now(),decided_at=now(),updated_at=now()
  where workspace_id=v_workspace and entity_type=v_entity and entity_id=v_id and status='pending';
- return coalesce(new,old);
+ if tg_op='DELETE' then return old; else return new; end if;
 end;
 $function$;
 do $ begin
