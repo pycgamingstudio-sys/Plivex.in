@@ -25,6 +25,10 @@ jobs:
         run: node --test src/api/transport.test.mjs src/api/auth-adapter.test.mjs
       - name: Enforce application architecture boundaries
         run: node scripts/verify-architecture-boundaries.mjs
+      - name: Verify AI repository navigation, local imports and duplicate register
+        run: npm run verify:ai-navigation
+      - name: Test AI navigation verifier
+        run: node --test scripts/verify-ai-navigation.test.mjs
       - name: Guard migration version collisions
         run: node scripts/verify-migration-version-uniqueness.mjs
       - name: Test migration version guard
@@ -46,6 +50,8 @@ jobs:
       - run: npm run test:global
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
+      - name: Test extracted Nova conversation parsers
+        run: node --test supabase/functions/_shared/assistant-conversation-parsers.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

@@ -1,0 +1,40 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "./assistant-conversation-parsers.mjs";
+
+test("text helper trims and caps untrusted values", () => {
+  assert.equal(text("  Plivex  "), "Plivex");
+  assert.equal(text("abcdef", 3), "abc");
+});
+
+test("client conversation parser produces a reviewable draft", () => {
+  const result = parseClientConversation([{ role: "user", content: "add client named Asha Verma" }]);
+  assert.equal(result.pending, false);
+  assert.deepEqual(result.action, { type: "create_client", payload: { name: "Asha Verma" } });
+});
+
+test("invoice conversation parser creates a country-aware draft", () => {
+  const result = parseInvoiceConversation([{ role: "user", content: "Create invoice client name is Asha item is Sugar quantity 2 price 50" }], { country_code: "IN", name: "Plivex Demo" });
+  assert.equal(result.pending, false);
+  assert.equal(result.action.type, "create_invoice");
+  assert.equal(result.action.payload.client_name, "Asha");
+  assert.equal(result.action.payload.currency, "INR");
+  assert.equal(result.action.payload.items[0].quantity, 2);
+  assert.equal(result.action.payload.items[0].rate, 50);
+  assert.equal(result.action.payload.is_draft, true);
+});
+
+test("invoice parser requests missing details rather than making an incomplete draft", () => {
+  const result = parseInvoiceConversation([{ role: "user", content: "Create an invoice for Asha" }], { country_code: "IN" });
+  assert.equal(result.pending, true);
+  assert.match(result.reply, /item name/);
+});
+
+test("expense parser preserves vendor, amount and purpose in the draft", () => {
+  const result = parseExpenseConversation([{ role: "user", content: "add expense vendor is Ramesh, amount 1200, purpose is travel" }]);
+  assert.equal(result.pending, false);
+  assert.equal(result.action.type, "create_expense");
+  assert.equal(result.action.payload.vendor, "Ramesh");
+  assert.equal(result.action.payload.amount, 1200);
+  assert.equal(result.action.payload.notes, "travel");
+});
