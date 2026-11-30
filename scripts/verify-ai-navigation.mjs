@@ -33,7 +33,8 @@ function walk(root, directory, output = []) {
 function sourceImports(source) {
   const values = [];
   const patterns = [
-    /\b(?:import|export)\s+(?:type\s+)?[\s\S]*?\s+from\s*["']([^"']+)["']/g,
+    /\b(?:import|export)\s+(?:type\s+)?[^;]*?\s+from\s*["']([^"']+)["']/g,
+    /\bimport\s*["']([^"']+)["']/g,
     /\bimport\s*\(\s*["']([^"']+)["']\s*\)/g,
   ];
   for (const pattern of patterns) {
