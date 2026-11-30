@@ -13,6 +13,7 @@ test("invoice product cost is snapshotted at issue time and never backfilled fro
   assert.match(migration, /before update of status on global\.invoices/);
   assert.match(migration, /set_config\('plivex\.cost_snapshot','on',true\)/);
   assert.match(migration, /p\.purchase_cost_minor/);
+  assert.match(migration, /v_product_cost>0/);
   assert.match(migration, /v_product_currency=v_invoice_currency/);
   assert.match(migration, /Historical invoice lines are not backfilled/);
 });
