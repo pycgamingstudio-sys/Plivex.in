@@ -990,7 +990,144 @@ create table if not exists public.workspace_subscription_provider_events (
  workspace_id text,
  subscription_id uuid references public.subscriptions(id) on delete set null,
  provider_subscription_id text,
- payload_sha256 text not null check(payload_sha256 ~ '^[a-f0-9]{64}),
+ payload_sha256 text not null check(payload_sha256 ~ '^[a-f0-9]{64}
+ payload jsonb not null default '{}'::jsonb,
+ processing_status text not null default 'received' check(processing_status in ('received','completed','ignored','failed')),
+ outcome_code text,
+ processed_at timestamptz,
+ created_at timestamptz not null default now(),
+ unique(provider,provider_event_id),
+ check(jsonb_typeof(payload)='object')
+);
+create index if not exists workspace_subscription_events_subscription_idx
+ on public.workspace_subscription_provider_events(provider,subscription_id,provider_created_at desc);
+create index if not exists workspace_subscription_events_status_idx
+ on public.workspace_subscription_provider_events(provider,processing_status,created_at);
+alter table public.workspace_subscription_provider_events enable row level security;
+revoke all on public.workspace_subscription_provider_events from public,anon,authenticated;
+grant all on public.workspace_subscription_provider_events to service_role;
+create policy workspace_subscription_provider_events_deny_client_access on public.workspace_subscription_provider_events
+ for all to anon,authenticated using(false) with check(false);
+
+create or replace function public.apply_paddle_subscription_webhook_event(
+ p_event_id text,p_event_type text,p_event_created_at timestamptz,p_subscription_id uuid,
+ p_provider_subscription_id text,p_provider_payment_id text,p_currency text,
+ p_subtotal_minor bigint,p_total_minor bigint,p_provider_order_status text,p_provider_payment_status text,
+ p_payload jsonb,p_payload_sha256 text
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public,pg_temp as $function$
+declare v_order public.subscriptions%rowtype; v_event public.workspace_subscription_provider_events%rowtype; v_applied jsonb;
+begin
+ if p_event_id is null or length(btrim(p_event_id)) not between 1 and 200
+  or p_event_type not in ('transaction.completed','transaction.payment_failed','transaction.refunded','transaction.chargeback','subscription.canceled','subscription.past_due','subscription.paused','subscription.resumed')
+  or p_event_created_at is null or jsonb_typeof(coalesce(p_payload,'{}'::jsonb))<>'object'
+  or p_payload_sha256 is null or p_payload_sha256 !~ '^[a-f0-9]{64} then
+  return jsonb_build_object('ok',false,'reason','invalid_provider_event');
+ end if;
+ if p_subscription_id is not null then
+  select * into v_order from public.subscriptions where id=p_subscription_id and provider='paddle' and gateway='paddle' for update;
+ elsif p_provider_subscription_id is not null then
+  select * into v_order from public.subscriptions where provider='paddle' and gateway='paddle'
+   and provider_subscription_id=p_provider_subscription_id for update;
+ end if;
+ if v_order.id is null then return jsonb_build_object('ok',false,'reason','subscription_not_found'); end if;
+ if p_provider_subscription_id is not null and v_order.provider_subscription_id is not null
+  and v_order.provider_subscription_id<>p_provider_subscription_id then
+  return jsonb_build_object('ok',false,'reason','provider_subscription_mismatch');
+ end if;
+
+ insert into public.workspace_subscription_provider_events(
+  provider,provider_event_id,event_type,provider_created_at,workspace_id,subscription_id,
+  provider_subscription_id,payload_sha256,payload,processing_status
+ ) values('paddle',p_event_id,p_event_type,p_event_created_at,v_order.workspace_id,v_order.id,
+  p_provider_subscription_id,p_payload_sha256,coalesce(p_payload,'{}'::jsonb),'received')
+ on conflict(provider,provider_event_id) do nothing;
+ select * into v_event from public.workspace_subscription_provider_events
+  where provider='paddle' and provider_event_id=p_event_id for update;
+ if v_event.processing_status in ('completed','ignored') then
+  return jsonb_build_object('ok',true,'already_processed',true,'outcome',v_event.processing_status);
+ end if;
+ if v_event.payload_sha256<>p_payload_sha256 or v_event.event_type<>p_event_type or v_event.subscription_id is distinct from v_order.id
+  or v_event.provider_subscription_id is distinct from p_provider_subscription_id then
+  return jsonb_build_object('ok',false,'reason','provider_event_id_payload_conflict');
+ end if;
+ if v_order.provider_event_created_at is not null and p_event_created_at<=v_order.provider_event_created_at then
+  update public.workspace_subscription_provider_events set processing_status='ignored',outcome_code='stale_event',processed_at=now() where id=v_event.id;
+  return jsonb_build_object('ok',true,'ignored',true,'reason','stale_event');
+ end if;
+
+ if p_event_type='subscription.canceled' then
+  update public.subscriptions set cancel_at_period_end=true,cancellation_requested_at=now(),
+   provider_order_status='canceled',provider_event_created_at=p_event_created_at,
+   provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type in ('transaction.payment_failed','subscription.past_due') then
+  update public.subscriptions set payment_status='failed',
+   provider_payment_status=case when p_event_type='transaction.payment_failed' then 'FAILED' else 'PAST_DUE' end,
+   grace_until=greatest(coalesce(grace_until,expires_at,now()),coalesce(expires_at,now())+interval '7 days'),
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type in ('subscription.paused','transaction.chargeback','transaction.refunded') then
+  update public.subscriptions set provider_paused=(provider_paused or p_event_type in ('subscription.paused','transaction.chargeback')),
+   payment_status=case when p_event_type='transaction.refunded' then 'refunded' else payment_status end,
+   refund_status=case when p_event_type='transaction.refunded' then 'refunded' else refund_status end,
+   refunded_at=case when p_event_type='transaction.refunded' then now() else refunded_at end,
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type='subscription.resumed' then
+  update public.subscriptions set provider_paused=false,grace_until=null,
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type='transaction.completed' then
+  v_applied:=public.apply_paddle_subscription_payment(
+   v_order.id,p_provider_payment_id,p_provider_subscription_id,p_currency,p_subtotal_minor,p_total_minor,
+   p_provider_order_status,p_provider_payment_status,coalesce(p_payload,'{}'::jsonb)
+  );
+  if coalesce((v_applied->>'ok')::boolean,false) is not true then
+   update public.workspace_subscription_provider_events set processing_status='failed',outcome_code=coalesce(v_applied->>'reason','payment_not_applied') where id=v_event.id;
+   return v_applied;
+  end if;
+  update public.subscriptions set provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),grace_until=null,provider_paused=false,updated_at=now()
+   where id=v_order.id;
+ end if;
+
+ update public.workspace_subscription_provider_events set processing_status='completed',outcome_code='applied',processed_at=now() where id=v_event.id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(v_order.workspace_id,null,'subscription.provider_event_applied','subscription',v_order.id::text,
+  jsonb_build_object('provider','paddle','event_id',p_event_id,'event_type',p_event_type,'provider_created_at',p_event_created_at,'payload_sha256',p_payload_sha256));
+ return jsonb_build_object('ok',true,'already_applied',coalesce((v_applied->>'already_applied')::boolean,false),'already_processed',false);
+end;
+$function$;
+revoke all on function public.apply_paddle_subscription_webhook_event(text,text,timestamptz,uuid,text,text,text,bigint,bigint,text,text,jsonb,text) from public,anon,authenticated;
+grant execute on function public.apply_paddle_subscription_webhook_event(text,text,timestamptz,uuid,text,text,text,bigint,bigint,text,text,jsonb,text) to service_role;
+
+create or replace function public.main_workspace_has_entitlement(p_workspace_id text,p_feature_key text)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_override boolean; v_allowed boolean:=false;
+begin
+ select o.enabled into v_override from public.workspace_entitlement_overrides o
+ where o.workspace_id=p_workspace_id and o.feature_key=p_feature_key
+  and o.starts_at<=now() and (o.expires_at is null or o.expires_at>now())
+ order by o.created_at desc limit 1;
+ if found then return v_override; end if;
+ select exists(
+  select 1 from public.subscriptions s join public.plan_features f on f.plan=coalesce(s.internal_plan_key,s.tier::text)
+  where s.workspace_id=p_workspace_id
+   and not s.provider_paused
+   and (s.status::text in ('active','trial') and ((s.expires_at is null or s.expires_at>now()) or s.grace_until>now()))
+   and (s.started_at is null or s.started_at<=now())
+   and f.feature=p_feature_key and f.allowed=true
+ ) into v_allowed;
+ if v_allowed then return true; end if;
+ return exists(select 1 from public.workspace_grandfathered_contracts g
+  where g.workspace_id=p_workspace_id and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+   and exists(select 1 from public.plan_features f where f.plan=g.internal_plan_key and f.feature=p_feature_key and f.allowed));
+end;
+$function$;
+revoke all on function public.main_workspace_has_entitlement(text,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_has_entitlement(text,text) to service_role;
+
+commit;
+),
  payload jsonb not null default '{}'::jsonb,
  processing_status text not null default 'received' check(processing_status in ('received','completed','ignored','failed')),
  outcome_code text,
