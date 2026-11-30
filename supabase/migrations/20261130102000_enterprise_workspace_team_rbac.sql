@@ -271,7 +271,8 @@ begin
     and m.user_id=p_actor_id
     and m.status='active'
     and m.role='admin'
-  limit 1;
+  limit 1
+  for share;
 
   if v_actor_owner_id is null or v_actor_owner_id is distinct from p_owner_id then
     return jsonb_build_object('ok',false,'reason','forbidden');
@@ -284,7 +285,8 @@ begin
     and owner_member.user_id=p_owner_id
     and owner_member.role='admin'
     and owner_member.status='active'
-  limit 1;
+  limit 1
+  for share;
 
   if v_owner_member_id is null then
     return jsonb_build_object('ok',false,'reason','workspace_owner_not_found');
