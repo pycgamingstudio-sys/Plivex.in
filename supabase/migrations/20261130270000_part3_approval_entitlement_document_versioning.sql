@@ -972,6 +972,7 @@ alter table public.subscriptions
  add column if not exists provider_state_reconciled_at timestamptz,
  add column if not exists internal_plan_key text,
  add column if not exists plan_version integer not null default 1,
+ add column if not exists provider_paused boolean not null default false,
  add column if not exists grandfathered_contract_id uuid;
 alter table public.subscriptions
  add constraint subscriptions_plan_version_check check(plan_version between 1 and 1000),
@@ -1017,7 +1018,7 @@ create or replace function public.apply_paddle_subscription_webhook_event(
 declare v_order public.subscriptions%rowtype; v_event public.workspace_subscription_provider_events%rowtype; v_applied jsonb;
 begin
  if p_event_id is null or length(btrim(p_event_id)) not between 1 and 200
-  or p_event_type not in ('transaction.completed','subscription.canceled')
+  or p_event_type not in ('transaction.completed','transaction.payment_failed','transaction.refunded','transaction.chargeback','subscription.canceled','subscription.past_due','subscription.paused','subscription.resumed')
   or p_event_created_at is null or jsonb_typeof(coalesce(p_payload,'{}'::jsonb))<>'object'
   or p_payload_sha256 is null or p_payload_sha256 !~ '^[a-f0-9]{64} then
   return jsonb_build_object('ok',false,'reason','invalid_provider_event');
@@ -1059,6 +1060,23 @@ begin
    provider_order_status='canceled',provider_event_created_at=p_event_created_at,
    provider_state_reconciled_at=now(),updated_at=now()
   where id=v_order.id;
+ elsif p_event_type in ('transaction.payment_failed','subscription.past_due') then
+  update public.subscriptions set payment_status='failed',
+   provider_payment_status=case when p_event_type='transaction.payment_failed' then 'FAILED' else 'PAST_DUE' end,
+   grace_until=greatest(coalesce(grace_until,now()),now()+interval '7 days'),
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type in ('subscription.paused','transaction.chargeback','transaction.refunded') then
+  update public.subscriptions set provider_paused=true,
+   payment_status=case when p_event_type='transaction.refunded' then 'refunded' else payment_status end,
+   refund_status=case when p_event_type='transaction.refunded' then 'refunded' else refund_status end,
+   refunded_at=case when p_event_type='transaction.refunded' then now() else refunded_at end,
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type='subscription.resumed' then
+  update public.subscriptions set provider_paused=false,grace_until=null,
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
  elsif p_event_type='transaction.completed' then
   v_applied:=public.apply_paddle_subscription_payment(
    v_order.id,p_provider_payment_id,p_provider_subscription_id,p_currency,p_subtotal_minor,p_total_minor,
@@ -1068,7 +1086,7 @@ begin
    update public.workspace_subscription_provider_events set processing_status='failed',outcome_code=coalesce(v_applied->>'reason','payment_not_applied') where id=v_event.id;
    return v_applied;
   end if;
-  update public.subscriptions set provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  update public.subscriptions set provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),grace_until=null,provider_paused=false,updated_at=now()
    where id=v_order.id;
  end if;
 
@@ -1094,8 +1112,8 @@ begin
  select exists(
   select 1 from public.subscriptions s join public.plan_features f on f.plan=coalesce(s.internal_plan_key,s.tier::text)
   where s.workspace_id=p_workspace_id
-   and ((s.status::text in ('active','trial') and (s.expires_at is null or s.expires_at>now()))
-     or (s.status::text='past_due' and s.grace_until>now() and (s.expires_at is null or s.expires_at>now())))
+   and not s.provider_paused
+   and (s.status::text in ('active','trial') and ((s.expires_at is null or s.expires_at>now()) or s.grace_until>now()))
    and (s.started_at is null or s.started_at<=now())
    and f.feature=p_feature_key and f.allowed=true
  ) into v_allowed;
