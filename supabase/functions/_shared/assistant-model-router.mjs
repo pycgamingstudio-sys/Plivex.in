@@ -9,10 +9,8 @@ export const DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"]
 // Use the live free-model router first, then current explicit free fallbacks.
 // Explicit free models with provider-side no-training policies. Avoid the
 // dynamic free router and providers that are incompatible with data_collection=deny.
-export const DEFAULT_OPENROUTER_MODELS = [
-  "google/gemma-4-31b-it:free",
-  "google/gemma-4-26b-a4b-it:free",
-];
+// Dynamically select a free endpoint compatible with required privacy and response parameters.
+export const DEFAULT_OPENROUTER_MODELS = ["openrouter/free"];
 
 function openAiMessages(geminiBody) {
   const systemText = (geminiBody?.system_instruction?.parts || [])
@@ -372,13 +370,14 @@ export async function generateWithFallback({
   }
   const allProvidersRateLimited = providerFailures.length > 0 && providerFailures.every((failure) => failure.status === 429);
   const hadTimeout = providerFailures.some((failure) => failure.status === 504);
+  const noPrivacyCompatibleBackup = providerFailures.some((failure) => failure.provider === "openrouter" && failure.status === 404 && /no endpoints found matching your data policy|zero data retention/i.test(String(failure.reason || "")));
   const lastProviderFailure = providerFailures[providerFailures.length - 1] || null;
   return {
     ok: false,
     provider: lastProviderFailure?.provider || "unknown",
     model: lastProviderFailure?.model || "unknown",
-    status: allProvidersRateLimited ? 429 : hadTimeout ? 503 : lastStatus === 504 ? 504 : 503,
-    failureCode: allProvidersRateLimited ? "ALL_PROVIDERS_RATE_LIMITED" : hadTimeout ? "MIXED_PROVIDER_FAILURES" : "PROVIDERS_UNAVAILABLE",
+    status: allProvidersRateLimited ? 429 : hadTimeout || noPrivacyCompatibleBackup ? 503 : lastStatus === 504 ? 504 : 503,
+    failureCode: allProvidersRateLimited ? "ALL_PROVIDERS_RATE_LIMITED" : noPrivacyCompatibleBackup ? "NO_PRIVACY_COMPATIBLE_BACKUP" : hadTimeout ? "MIXED_PROVIDER_FAILURES" : "PROVIDERS_UNAVAILABLE",
     providerFailures,
     retryAfterSeconds,
   };

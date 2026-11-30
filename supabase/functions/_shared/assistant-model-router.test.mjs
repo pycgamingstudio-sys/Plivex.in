@@ -51,7 +51,7 @@ test("PDF attachments are routed only to Gemini because OpenAI-compatible image_
 
 test("free fallback list is explicit and Groq remains opt-in", () => {
   assert.deepEqual(DEFAULT_GEMINI_MODELS, ["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
-  assert.deepEqual(DEFAULT_OPENROUTER_MODELS, ["google/gemma-4-31b-it:free", "google/gemma-4-26b-a4b-it:free"]);
+  assert.deepEqual(DEFAULT_OPENROUTER_MODELS, ["openrouter/free"]);
   assert.equal(DEFAULT_GROQ_MODELS.length, 2);
 });
 
@@ -404,4 +404,19 @@ test("provider-wide quota failure clears a model half-open probe reservation", (
   assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 31002), true);
   recordProviderFailure("groq", 429, 31003, null, "openai/gpt-oss-120b");
   assert.equal(acquireProviderPermit("groq", "openai/gpt-oss-120b", 931004), true);
+});
+  
+test("OpenRouter free router retains strict ZDR and data-collection denial", () => {
+  const payload = toOpenAiChatPayload(geminiBody, "openrouter/free");
+  assert.deepEqual(payload.provider, { data_collection: "deny", zdr: true });
+});
+
+test("OpenRouter ZDR endpoint mismatch is not misreported as rate limiting", async () => {
+  const fetchImpl = async (url) => url.includes("generativelanguage.googleapis.com")
+    ? response(503, { error: { message: "temporary outage" } })
+    : response(404, { error: { message: "No endpoints found matching your data policy (Zero data retention)." } });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  assert.equal(result.ok, false);
+  assert.equal(result.status, 503);
+  assert.equal(result.failureCode, "NO_PRIVACY_COMPATIBLE_BACKUP");
 });
