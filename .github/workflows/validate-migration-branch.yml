@@ -49,9 +49,15 @@ jobs:
         run: npm run test:membership
       - name: Production build
         run: npm run build
-      - name: Install Playwright and Chromium for browser smoke tests
+      - name: Install isolated Playwright and Chromium for browser smoke tests
         run: |
-          npm install --no-save --no-package-lock @playwright/test@1.57.0
-          npx playwright install --with-deps chromium
+          PLAYWRIGHT_DIR="${RUNNER_TEMP}/plivex-playwright"
+          mkdir -p "$PLAYWRIGHT_DIR"
+          npm install --prefix "$PLAYWRIGHT_DIR" --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.57.0
+          mkdir -p node_modules/@playwright
+          ln -sfn "$PLAYWRIGHT_DIR/node_modules/@playwright/test" node_modules/@playwright/test
+          ln -sfn "$PLAYWRIGHT_DIR/node_modules/playwright" node_modules/playwright
+          ln -sfn "$PLAYWRIGHT_DIR/node_modules/playwright-core" node_modules/playwright-core
+          "$PLAYWRIGHT_DIR/node_modules/.bin/playwright" install --with-deps chromium
       - name: Run desktop and mobile browser smoke tests
-        run: npx playwright test --config=playwright.config.mjs
+        run: "${RUNNER_TEMP}/plivex-playwright/node_modules/.bin/playwright test --config=playwright.config.mjs"
