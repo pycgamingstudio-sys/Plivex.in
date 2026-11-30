@@ -73,11 +73,11 @@ test("FX conversion stays integer/rational and supports every Stage 3 country cu
 });
 
 test("public API write scope is consistent across database, Edge Function and docs", () => {
-  const scopeMigration = read("../../../supabase/migrations/20261128150000_stage3_public_api_lead_write_scope.sql");
+  const scopeMigration = read("../../../supabase/migrations/20261128150002_stage3_public_api_lead_write_scope.sql");
   const idempotencyMigration = read("../../../supabase/migrations/20261128140000_stage3_public_api_v1_idempotency.sql");
   const api = read("../../../supabase/functions/workspace-platform/index.ts");
   const docs = read("../../../docs/public-api-v1.md");
-  const webhookMigration = read("../../../supabase/migrations/20261128130000_stage3_integration_automation_vault_foundation.sql");
+  const webhookMigration = read("../../../supabase/migrations/20261128130002_stage3_integration_automation_vault_foundation.sql");
   const webhookEdge = read("../../../supabase/functions/workspace-stage3/index.ts");
   const stage3Ui = read("../../components/workspace/WorkspaceStage3Center.jsx");
   const platformEdge = read("../../../supabase/functions/workspace-platform/index.ts");
@@ -107,7 +107,7 @@ test("public API write scope is consistent across database, Edge Function and do
 test("document retention date is configurable in the vault UI and validated server-side", () => {
   const vaultUi = read("../../components/workspace/WorkspaceStage3Center.jsx");
   const vaultEdge = read("../../../supabase/functions/workspace-stage3/index.ts");
-  const vaultMigration = read("../../../supabase/migrations/20261128130000_stage3_integration_automation_vault_foundation.sql");
+  const vaultMigration = read("../../../supabase/migrations/20261128130002_stage3_integration_automation_vault_foundation.sql");
   assert.ok(vaultUi.includes('type="date"'));
   assert.ok(vaultUi.includes("retentionUntil: retentionUntil || null"));
   assert.ok(vaultUi.includes("document.retention_until"));
@@ -119,7 +119,7 @@ test("document retention date is configurable in the vault UI and validated serv
 
 
 test("expired document retention is archived by a private scheduled worker without deleting stored files", () => {
-  const retentionMigration = read("../../../supabase/migrations/20261129100000_stage3_document_retention_archive.sql");
+  const retentionMigration = read("../../../supabase/migrations/20261129100002_stage3_document_retention_archive.sql");
   const retentionTest = read("../../../supabase/tests/stage3-retention-archive.integration.sql");
   const vaultEdge = read("../../../supabase/functions/workspace-stage3/index.ts");
   const vaultUi = read("../../components/workspace/WorkspaceStage3Center.jsx");
