@@ -249,7 +249,7 @@ VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','GB','en-GB','GBP','66666666-6666
 ON CONFLICT(workspace_id) DO UPDATE SET country_code='GB',locale_code='en-GB',currency_code='GBP';
 INSERT INTO global.workspace_members(workspace_id,user_id,role,status)
 VALUES ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','99999999-9999-4999-8999-999999999993','owner','active')
-ON CONFLICT DO NOTHING;
+ON CONFLICT (workspace_id,user_id) DO UPDATE SET role='owner',status='active';
 INSERT INTO public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active)
 VALUES ('88888888-8888-4888-8888-000000000005','cccccccc-cccc-4ccc-8ccc-cccccccccccc',
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','1099','Refund Matching Bank','asset','debit',true)
