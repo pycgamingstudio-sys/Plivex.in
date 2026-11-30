@@ -22,8 +22,8 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
   assert.match(helper, /Paddle-Signature|h1/);
   assert.match(webhook, /verifyPaddleWebhookSignature/);
   assert.match(webhook, /transaction.completed/);
-  assert.match(webhook, /apply_paddle_subscription_payment/);
-  assert.match(migration, /provider_subscription_id/);
+  assert.match(webhook, /apply_paddle_subscription_webhook_event/);\n  assert.match(webhook, /event_id/);\n  assert.match(webhook, /transaction\.payment_failed/);
+  assert.match(migration, /provider_subscription_id/);\n  assert.match(migration, /provider_event_created_at/);\n  assert.match(migration, /workspace_subscription_provider_events/);
   assert.match(migration, /GRANT EXECUTE.*service_role/s);
 });
 
