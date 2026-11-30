@@ -74,7 +74,7 @@ test("FX conversion stays integer/rational and supports every Stage 3 country cu
 
 test("public API write scope is consistent across database, Edge Function and docs", () => {
   const scopeMigration = read("../../../supabase/migrations/20261128150002_stage3_public_api_lead_write_scope.sql");
-  const idempotencyMigration = read("../../../supabase/migrations/20261128140000_stage3_public_api_v1_idempotency.sql");
+  const idempotencyMigration = read("../../../supabase/migrations/20261128140001_stage3_public_api_v1_idempotency.sql");
   const api = read("../../../supabase/functions/workspace-platform/index.ts");
   const docs = read("../../../docs/public-api-v1.md");
   const webhookMigration = read("../../../supabase/migrations/20261128130002_stage3_integration_automation_vault_foundation.sql");
