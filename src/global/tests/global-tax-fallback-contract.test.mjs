@@ -71,3 +71,23 @@ test("quotations send the selected non-India tax treatment to the server resolve
   assert.match(panel, /\["GB","AE","AU","SG"\]\.includes\(countryCode\)/);
   assert.doesNotMatch(panel, /tax_treatment: countryCode === "IN" \? form\.tax_treatment : null/);
 });
+
+test("invoice tax editor exposes only categories backed by the database resolver", async () => {
+  const editor = await read("../../components/invoice/GlobalTaxEditor.jsx");
+  assert.match(editor, /GB_REDUCED_DOMESTIC_FUEL_POWER/);
+  assert.match(editor, /GB_ZERO_RATED_BOOKS_PRINTED_MATTER/);
+  assert.match(editor, /AE_ZERO_RATED_EXPORTS/);
+  assert.match(editor, /AU_GST_FREE_BASIC_FOOD/);
+  assert.match(editor, /SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES/);
+  assert.doesNotMatch(editor, /CA_ZERO_RATED_BASIC_GROCERIES|AE_EXEMPT_FINANCIAL_SERVICES|AU_INPUT_TAXED_FINANCIAL_SERVICES|SG_EXEMPT_FINANCIAL_SERVICES|SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS/);
+});
+
+test("quotation UI requires an exact database-backed category for non-standard tax", async () => {
+  const panel = await read("../../components/global/GlobalQuotationsPanel.jsx");
+  assert.match(panel, /tax_category: form\.tax_category \|\| "standard-rated"/);
+  assert.match(panel, /Exact tax category/);
+  assert.match(panel, /GB_ZERO_RATED_CHILDRENS_CLOTHING/);
+  assert.match(panel, /AE_ZERO_RATED_EXPORTS/);
+  assert.match(panel, /AU_GST_FREE_BASIC_FOOD/);
+  assert.match(panel, /SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES/);
+});
