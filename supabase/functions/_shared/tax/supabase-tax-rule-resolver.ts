@@ -76,8 +76,18 @@ export async function resolveSupabaseTaxRule(
     ? "No effective rule exists for this workspace country and jurisdiction."
     : "No verified rule exists for this workspace country and jurisdiction." };
   // Verified records always win. Draft fallback is explicit test-only mode.
+  // Canadian province tax is a set of additive components; never combine a
+  // partially published GST/HST row with draft PST/QST rows (or vice versa).
   const verifiedRows = rows.filter((row: any) => row.status === "verified");
-  const selectedRows = verifiedRows.length ? verifiedRows : rows.filter((row: any) => row.status === "draft");
+  const draftRows = rows.filter((row: any) => row.status === "draft");
+  let selectedRows: any[];
+  if (countryCode === "CA") {
+    if (verifiedRows.length === rows.length) selectedRows = verifiedRows;
+    else if (allowDraft && draftRows.length === rows.length) selectedRows = draftRows;
+    else return { ok:false, code:"INCOMPLETE_TAX_RULE_SET", message:"All required provincial tax components must share the same publication status." };
+  } else {
+    selectedRows = verifiedRows.length ? verifiedRows : allowDraft ? draftRows : [];
+  }
   if (!selectedRows.length) return { ok:false, code:"NO_VERIFIED_TAX_RULE", message:"No verified rule is available." };
   // Keep the newest effective version for each tax code. Canada may have
   // separate effective dates for GST and PST/QST components in one province.
