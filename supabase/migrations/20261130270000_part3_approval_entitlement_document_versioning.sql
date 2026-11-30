@@ -780,4 +780,121 @@ $function$;
 revoke all on function public.main_workspace_consume_usage(text,text,bigint,timestamptz,timestamptz,bigint) from public,anon,authenticated;
 grant execute on function public.main_workspace_consume_usage(text,text,bigint,timestamptz,timestamptz,bigint) to service_role;
 
+
+-- 5) Optional explicit branch/entity scope restrictions for individual Main Workspace members.
+alter table public.workspace_members
+ add column if not exists scope_mode text not null default 'all';
+alter table public.workspace_members
+ add constraint workspace_members_scope_mode_check check(scope_mode in ('all','restricted'));
+
+create table if not exists public.workspace_member_scope_grants (
+ id uuid primary key default gen_random_uuid(),
+ workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
+ member_id uuid not null references public.workspace_members(id) on delete cascade,
+ scope_type text not null check(scope_type in ('workspace','branch','entity','customer','supplier','cost_centre')),
+ scope_id text not null,
+ starts_at timestamptz not null default now(),
+ expires_at timestamptz,
+ created_by uuid not null references auth.users(id) on delete restrict,
+ created_at timestamptz not null default now(),
+ unique(workspace_id,member_id,scope_type,scope_id),
+ check((scope_type='workspace' and scope_id='*') or (scope_type<>'workspace' and length(btrim(scope_id)) between 1 and 160)),
+ check(expires_at is null or expires_at>starts_at)
+);
+create index if not exists workspace_member_scope_lookup_idx
+ on public.workspace_member_scope_grants(workspace_id,member_id,scope_type,scope_id,starts_at,expires_at);
+alter table public.workspace_member_scope_grants enable row level security;
+revoke all on public.workspace_member_scope_grants from public,anon,authenticated;
+grant all on public.workspace_member_scope_grants to service_role;
+create policy workspace_member_scope_grants_deny_client_access on public.workspace_member_scope_grants
+ for all to anon,authenticated using(false) with check(false);
+
+create or replace function public.main_workspace_user_can_access_scope(
+ p_workspace_id text,p_user_id uuid,p_scope_type text,p_scope_id text
+) returns boolean language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_member public.workspace_members%rowtype;
+begin
+ if p_workspace_id is null or p_user_id is null or p_scope_type not in ('workspace','branch','entity','customer','supplier','cost_centre') then return false; end if;
+ select * into v_member from public.workspace_members
+  where workspace_id=p_workspace_id and user_id=p_user_id and status='active' limit 1;
+ if not found then return false; end if;
+ if v_member.scope_mode='all' then return true; end if;
+ return exists(
+  select 1 from public.workspace_member_scope_grants g
+  where g.workspace_id=p_workspace_id and g.member_id=v_member.id
+   and g.starts_at<=now() and (g.expires_at is null or g.expires_at>now())
+   and (g.scope_type='workspace' and g.scope_id='*'
+     or g.scope_type=p_scope_type and g.scope_id=coalesce(p_scope_id,''))
+ );
+end;
+$function$;
+revoke all on function public.main_workspace_user_can_access_scope(text,uuid,text,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_user_can_access_scope(text,uuid,text,text) to service_role;
+
+create or replace function public.main_workspace_set_member_scope_mode(
+ p_workspace_id text,p_actor_id uuid,p_member_id uuid,p_scope_mode text
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_target public.workspace_members%rowtype;
+begin
+ if p_actor_id is null or not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active' and role='admin') then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ if p_scope_mode not in ('all','restricted') then return jsonb_build_object('ok',false,'reason','invalid_scope_mode'); end if;
+ select * into v_target from public.workspace_members where workspace_id=p_workspace_id and id=p_member_id and status='active';
+ if not found then return jsonb_build_object('ok',false,'reason','member_not_found'); end if;
+ update public.workspace_members set scope_mode=p_scope_mode,updated_at=now() where id=p_member_id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,p_actor_id,'team.scope_mode_changed','workspace_member',p_member_id::text,jsonb_build_object('scope_mode',p_scope_mode));
+ return jsonb_build_object('ok',true,'member_id',p_member_id,'scope_mode',p_scope_mode);
+end;
+$function$;
+revoke all on function public.main_workspace_set_member_scope_mode(text,uuid,uuid,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_set_member_scope_mode(text,uuid,uuid,text) to service_role;
+
+create or replace function public.main_workspace_set_member_scope_grant(
+ p_workspace_id text,p_actor_id uuid,p_member_id uuid,p_scope_type text,p_scope_id text,p_expires_at timestamptz default null
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_grant public.workspace_member_scope_grants%rowtype;
+begin
+ if p_actor_id is null or not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active' and role='admin') then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ if p_scope_type not in ('workspace','branch','entity','customer','supplier','cost_centre')
+  or (p_scope_type='workspace' and p_scope_id<>'*')
+  or (p_scope_type<>'workspace' and (p_scope_id is null or length(btrim(p_scope_id)) not between 1 and 160))
+  or (p_expires_at is not null and p_expires_at<=now()) then return jsonb_build_object('ok',false,'reason','invalid_scope_grant'); end if;
+ if not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and id=p_member_id and status='active') then
+  return jsonb_build_object('ok',false,'reason','member_not_found');
+ end if;
+ insert into public.workspace_member_scope_grants(workspace_id,member_id,scope_type,scope_id,expires_at,created_by)
+ values(p_workspace_id,p_member_id,p_scope_type,p_scope_id,p_expires_at,p_actor_id)
+ on conflict(workspace_id,member_id,scope_type,scope_id) do update set starts_at=now(),expires_at=excluded.expires_at,created_by=excluded.created_by
+ returning * into v_grant;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,p_actor_id,'team.scope_grant_created','workspace_member',p_member_id::text,
+  jsonb_build_object('scope_type',p_scope_type,'scope_id',p_scope_id,'expires_at',p_expires_at));
+ return jsonb_build_object('ok',true,'grant_id',v_grant.id);
+end;
+$function$;
+revoke all on function public.main_workspace_set_member_scope_grant(text,uuid,uuid,text,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.main_workspace_set_member_scope_grant(text,uuid,uuid,text,text,timestamptz) to service_role;
+
+create or replace function public.main_workspace_revoke_member_scope_grant(
+ p_workspace_id text,p_actor_id uuid,p_grant_id uuid
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_member uuid;
+begin
+ if p_actor_id is null or not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active' and role='admin') then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ delete from public.workspace_member_scope_grants where workspace_id=p_workspace_id and id=p_grant_id returning member_id into v_member;
+ if v_member is null then return jsonb_build_object('ok',false,'reason','scope_grant_not_found'); end if;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,p_actor_id,'team.scope_grant_revoked','workspace_member',v_member::text,jsonb_build_object('grant_id',p_grant_id));
+ return jsonb_build_object('ok',true);
+end;
+$function$;
+revoke all on function public.main_workspace_revoke_member_scope_grant(text,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.main_workspace_revoke_member_scope_grant(text,uuid,uuid) to service_role;
+
 commit;
