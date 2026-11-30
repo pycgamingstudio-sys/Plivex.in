@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { buildNovaSloAlertRow, persistNovaSloAlert } from "./assistant-slo-alert-persistence.mjs";
 
 test("SLO persistence keeps only sanitized request routing and timing metadata", () => {
@@ -33,4 +34,10 @@ test("SLO persistence upserts once by request ID and ignores non-alert metrics",
   const empty = await persistNovaSloAlert(client, { request_id: "req-2", breaches: [] });
   assert.equal(empty.data, null);
   assert.equal(call.row.request_id, "req-1");
+});
+
+test("both streaming and non-streaming assistant paths persist SLO breach events", () => {
+  const entrypoint = readFileSync(new URL("../assistant-chat/index.ts", import.meta.url), "utf8");
+  assert.equal((entrypoint.match(/persistNovaMetricInBackground\\(metric, alert\\)/g) || []).length, 2);
+  assert.match(entrypoint, /persistNovaSloAlert\(admin, alert\)/);
 });
