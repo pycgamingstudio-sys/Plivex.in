@@ -42,8 +42,11 @@ BEGIN
   IF NOT EXISTS(SELECT 1 FROM cron.job WHERE jobname='plivex-workspace-business-insights-sweep') THEN
     RAISE EXCEPTION 'Six-hourly business insight sweep is not scheduled';
   END IF;
-  IF NOT EXISTS(SELECT 1 FROM vault.decrypted_secrets WHERE name='plivex_workspace_business_insights_cron') THEN
-    RAISE EXCEPTION 'Private cron secret was not created in Vault';
+  IF NOT EXISTS(SELECT 1 FROM vault.secrets WHERE name='plivex_workspace_business_insights_cron') THEN
+    RAISE EXCEPTION 'Encrypted private cron secret was not created in Vault';
+  END IF;
+  IF NOT EXISTS(SELECT 1 FROM cron.job WHERE jobname='plivex-workspace-business-insights-sweep' AND command LIKE '%vault.decrypted_secrets%') THEN
+    RAISE EXCEPTION 'Scheduled job must retrieve the private secret from Vault at runtime';
   END IF;
 END
 $business_insight_privileges$;
