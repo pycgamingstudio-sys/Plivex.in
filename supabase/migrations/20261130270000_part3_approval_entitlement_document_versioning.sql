@@ -990,7 +990,7 @@ create table if not exists public.workspace_subscription_provider_events (
  workspace_id text,
  subscription_id uuid references public.subscriptions(id) on delete set null,
  provider_subscription_id text,
- payload_sha256 text not null check(payload_sha256 ~ '^[a-f0-9]{64}
+ payload_sha256 text not null check(payload_sha256 ~ '^[a-f0-9]{64}$
  payload jsonb not null default '{}'::jsonb,
  processing_status text not null default 'received' check(processing_status in ('received','completed','ignored','failed')),
  outcome_code text,
@@ -1020,7 +1020,294 @@ begin
  if p_event_id is null or length(btrim(p_event_id)) not between 1 and 200
   or p_event_type not in ('transaction.completed','transaction.payment_failed','transaction.refunded','transaction.chargeback','subscription.canceled','subscription.past_due','subscription.paused','subscription.resumed')
   or p_event_created_at is null or jsonb_typeof(coalesce(p_payload,'{}'::jsonb))<>'object'
-  or p_payload_sha256 is null or p_payload_sha256 !~ '^[a-f0-9]{64} then
+  or p_payload_sha256 is null or p_payload_sha256 !~ '^[a-f0-9]{64}
+  return jsonb_build_object('ok',false,'reason','invalid_provider_event');
+ end if;
+ if p_subscription_id is not null then
+  select * into v_order from public.subscriptions where id=p_subscription_id and provider='paddle' and gateway='paddle' for update;
+ elsif p_provider_subscription_id is not null then
+  select * into v_order from public.subscriptions where provider='paddle' and gateway='paddle'
+   and provider_subscription_id=p_provider_subscription_id for update;
+ end if;
+ if v_order.id is null then return jsonb_build_object('ok',false,'reason','subscription_not_found'); end if;
+ if p_provider_subscription_id is not null and v_order.provider_subscription_id is not null
+  and v_order.provider_subscription_id<>p_provider_subscription_id then
+  return jsonb_build_object('ok',false,'reason','provider_subscription_mismatch');
+ end if;
+
+ insert into public.workspace_subscription_provider_events(
+  provider,provider_event_id,event_type,provider_created_at,workspace_id,subscription_id,
+  provider_subscription_id,payload_sha256,payload,processing_status
+ ) values('paddle',p_event_id,p_event_type,p_event_created_at,v_order.workspace_id,v_order.id,
+  p_provider_subscription_id,p_payload_sha256,coalesce(p_payload,'{}'::jsonb),'received')
+ on conflict(provider,provider_event_id) do nothing;
+ select * into v_event from public.workspace_subscription_provider_events
+  where provider='paddle' and provider_event_id=p_event_id for update;
+ if v_event.processing_status in ('completed','ignored') then
+  return jsonb_build_object('ok',true,'already_processed',true,'outcome',v_event.processing_status);
+ end if;
+ if v_event.payload_sha256<>p_payload_sha256 or v_event.event_type<>p_event_type or v_event.subscription_id is distinct from v_order.id
+  or v_event.provider_subscription_id is distinct from p_provider_subscription_id then
+  return jsonb_build_object('ok',false,'reason','provider_event_id_payload_conflict');
+ end if;
+ if v_order.provider_event_created_at is not null and p_event_created_at<=v_order.provider_event_created_at then
+  update public.workspace_subscription_provider_events set processing_status='ignored',outcome_code='stale_event',processed_at=now() where id=v_event.id;
+  return jsonb_build_object('ok',true,'ignored',true,'reason','stale_event');
+ end if;
+
+ if p_event_type='subscription.canceled' then
+  update public.subscriptions set cancel_at_period_end=true,cancellation_requested_at=now(),
+   provider_order_status='canceled',provider_event_created_at=p_event_created_at,
+   provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type in ('transaction.payment_failed','subscription.past_due') then
+  update public.subscriptions set payment_status='failed',
+   provider_payment_status=case when p_event_type='transaction.payment_failed' then 'FAILED' else 'PAST_DUE' end,
+   grace_until=greatest(coalesce(grace_until,expires_at,now()),coalesce(expires_at,now())+interval '7 days'),
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type in ('subscription.paused','transaction.chargeback','transaction.refunded') then
+  update public.subscriptions set provider_paused=(provider_paused or p_event_type in ('subscription.paused','transaction.chargeback')),
+   payment_status=case when p_event_type='transaction.refunded' then 'refunded' else payment_status end,
+   refund_status=case when p_event_type='transaction.refunded' then 'refunded' else refund_status end,
+   refunded_at=case when p_event_type='transaction.refunded' then now() else refunded_at end,
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type='subscription.resumed' then
+  update public.subscriptions set provider_paused=false,grace_until=null,
+   provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
+  where id=v_order.id;
+ elsif p_event_type='transaction.completed' then
+  v_applied:=public.apply_paddle_subscription_payment(
+   v_order.id,p_provider_payment_id,p_provider_subscription_id,p_currency,p_subtotal_minor,p_total_minor,
+   p_provider_order_status,p_provider_payment_status,coalesce(p_payload,'{}'::jsonb)
+  );
+  if coalesce((v_applied->>'ok')::boolean,false) is not true then
+   update public.workspace_subscription_provider_events set processing_status='failed',outcome_code=coalesce(v_applied->>'reason','payment_not_applied') where id=v_event.id;
+   return v_applied;
+  end if;
+  update public.subscriptions set provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),grace_until=null,provider_paused=false,updated_at=now()
+   where id=v_order.id;
+ end if;
+
+ update public.workspace_subscription_provider_events set processing_status='completed',outcome_code='applied',processed_at=now() where id=v_event.id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(v_order.workspace_id,null,'subscription.provider_event_applied','subscription',v_order.id::text,
+  jsonb_build_object('provider','paddle','event_id',p_event_id,'event_type',p_event_type,'provider_created_at',p_event_created_at,'payload_sha256',p_payload_sha256));
+ return jsonb_build_object('ok',true,'already_applied',coalesce((v_applied->>'already_applied')::boolean,false),'already_processed',false);
+end;
+$function$;
+revoke all on function public.apply_paddle_subscription_webhook_event(text,text,timestamptz,uuid,text,text,text,bigint,bigint,text,text,jsonb,text) from public,anon,authenticated;
+grant execute on function public.apply_paddle_subscription_webhook_event(text,text,timestamptz,uuid,text,text,text,bigint,bigint,text,text,jsonb,text) to service_role;
+
+create or replace function public.main_workspace_has_entitlement(p_workspace_id text,p_feature_key text)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_override boolean; v_allowed boolean:=false;
+begin
+ select o.enabled into v_override from public.workspace_entitlement_overrides o
+ where o.workspace_id=p_workspace_id and o.feature_key=p_feature_key
+  and o.starts_at<=now() and (o.expires_at is null or o.expires_at>now())
+ order by o.created_at desc limit 1;
+ if found then return v_override; end if;
+ select exists(
+  select 1 from public.subscriptions s join public.plan_features f on f.plan=coalesce(s.internal_plan_key,s.tier::text)
+  where s.workspace_id=p_workspace_id
+   and not s.provider_paused
+   and (s.status::text in ('active','trial') and ((s.expires_at is null or s.expires_at>now()) or s.grace_until>now()))
+   and (s.started_at is null or s.started_at<=now())
+   and f.feature=p_feature_key and f.allowed=true
+ ) into v_allowed;
+ if v_allowed then return true; end if;
+ return exists(select 1 from public.workspace_grandfathered_contracts g
+  where g.workspace_id=p_workspace_id and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+   and exists(select 1 from public.plan_features f where f.plan=g.internal_plan_key and f.feature=p_feature_key and f.allowed));
+end;
+$function$;
+revoke all on function public.main_workspace_has_entitlement(text,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_has_entitlement(text,text) to service_role;
+
+
+-- 7) Versioned internal plan catalogue, provider price objects and idempotent usage events.
+create table if not exists public.workspace_plan_catalogue (
+ internal_plan_key text not null,
+ plan_version integer not null check(plan_version between 1 and 1000),
+ display_name text not null,
+ lifecycle_status text not null default 'active' check(lifecycle_status in ('active','retired','draft')),
+ effective_from timestamptz not null default now(),
+ effective_until timestamptz,
+ created_at timestamptz not null default now(),
+ primary key(internal_plan_key,plan_version),
+ check(effective_until is null or effective_until>effective_from)
+);
+create table if not exists public.workspace_plan_entitlement_map (
+ internal_plan_key text not null,
+ plan_version integer not null,
+ feature_key text not null references public.workspace_entitlement_definitions(feature_key),
+ enabled boolean not null default true,
+ limit_value bigint,
+ created_at timestamptz not null default now(),
+ primary key(internal_plan_key,plan_version,feature_key),
+ foreign key(internal_plan_key,plan_version) references public.workspace_plan_catalogue(internal_plan_key,plan_version) on delete restrict,
+ check(limit_value is null or limit_value>=0)
+);
+insert into public.workspace_entitlement_definitions(feature_key,description,metered)
+select distinct feature,feature,false from public.plan_features
+on conflict(feature_key) do nothing;
+insert into public.workspace_plan_catalogue(internal_plan_key,plan_version,display_name,lifecycle_status)
+select distinct plan,1,initcap(plan),'active' from public.plan_features
+on conflict(internal_plan_key,plan_version) do nothing;
+insert into public.workspace_plan_entitlement_map(internal_plan_key,plan_version,feature_key,enabled)
+select plan,1,feature,allowed from public.plan_features
+on conflict(internal_plan_key,plan_version,feature_key) do update set enabled=excluded.enabled;
+
+alter table public.workspace_provider_price_objects
+ add column if not exists plan_version integer not null default 1;
+alter table public.workspace_provider_price_objects
+ add constraint workspace_provider_price_plan_fk foreign key(internal_plan_key,plan_version)
+ references public.workspace_plan_catalogue(internal_plan_key,plan_version) on delete restrict,
+ add constraint workspace_provider_price_country_currency_check check(
+  (country_code='IN' and currency_code='INR') or (country_code='US' and currency_code='USD')
+  or (country_code='GB' and currency_code='GBP') or (country_code='AE' and currency_code='AED')
+  or (country_code='CA' and currency_code='CAD') or (country_code='AU' and currency_code='AUD')
+  or (country_code='SG' and currency_code='SGD')
+ );
+alter table public.workspace_grandfathered_contracts
+ add column if not exists plan_version integer not null default 1;
+alter table public.workspace_grandfathered_contracts
+ add constraint workspace_grandfathered_plan_fk foreign key(internal_plan_key,plan_version)
+ references public.workspace_plan_catalogue(internal_plan_key,plan_version) on delete restrict;
+update public.subscriptions set internal_plan_key=tier::text where internal_plan_key is null;
+alter table public.subscriptions
+ add constraint subscriptions_internal_plan_fk foreign key(internal_plan_key,plan_version)
+ references public.workspace_plan_catalogue(internal_plan_key,plan_version) on delete restrict;
+
+do $block$ declare t text; begin
+ foreach t in array array['workspace_plan_catalogue','workspace_plan_entitlement_map'] loop
+  execute format('alter table public.%I enable row level security',t);
+  execute format('revoke all on public.%I from public,anon,authenticated',t);
+  execute format('grant all on public.%I to service_role',t);
+  execute format('create policy %I on public.%I for all to anon,authenticated using(false) with check(false)',t||'_deny_client_access',t);
+ end loop;
+end $block$;
+
+create table if not exists public.workspace_usage_events (
+ id uuid primary key default gen_random_uuid(),
+ workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
+ feature_key text not null references public.workspace_entitlement_definitions(feature_key),
+ idempotency_key text not null check(length(btrim(idempotency_key)) between 1 and 200),
+ units bigint not null check(units>0),
+ period_start timestamptz not null,
+ period_end timestamptz not null,
+ resulting_usage bigint not null check(resulting_usage>=0),
+ created_at timestamptz not null default now(),
+ unique(workspace_id,feature_key,idempotency_key),
+ check(period_end>period_start)
+);
+alter table public.workspace_usage_events enable row level security;
+revoke all on public.workspace_usage_events from public,anon,authenticated;
+grant all on public.workspace_usage_events to service_role;
+create policy workspace_usage_events_deny_client_access on public.workspace_usage_events
+ for all to anon,authenticated using(false) with check(false);
+
+create or replace function public.main_workspace_consume_usage_v2(
+ p_workspace_id text,p_feature_key text,p_units bigint,p_period_start timestamptz,p_period_end timestamptz,
+ p_max_units bigint,p_idempotency_key text
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_existing public.workspace_usage_events%rowtype; v_used bigint;
+begin
+ if p_workspace_id is null or p_feature_key is null or p_units is null or p_units<=0
+  or p_period_start is null or p_period_end is null or p_period_end<=p_period_start
+  or p_max_units is null or p_max_units<0 or p_idempotency_key is null
+  or length(btrim(p_idempotency_key)) not between 1 and 200 then
+  return jsonb_build_object('ok',false,'reason','invalid_usage_request');
+ end if;
+ select * into v_existing from public.workspace_usage_events
+  where workspace_id=p_workspace_id and feature_key=p_feature_key and idempotency_key=p_idempotency_key;
+ if found then return jsonb_build_object('ok',true,'duplicate',true,'used_units',v_existing.resulting_usage); end if;
+ insert into public.workspace_usage_counters(workspace_id,feature_key,period_start,period_end,used_units)
+ values(p_workspace_id,p_feature_key,p_period_start,p_period_end,0)
+ on conflict(workspace_id,feature_key,period_start) do nothing;
+ begin
+  update public.workspace_usage_counters set used_units=used_units+p_units,updated_at=now()
+   where workspace_id=p_workspace_id and feature_key=p_feature_key and period_start=p_period_start
+    and period_end=p_period_end and used_units+p_units<=p_max_units
+   returning used_units into v_used;
+  if not found then
+   select used_units into v_used from public.workspace_usage_counters
+    where workspace_id=p_workspace_id and feature_key=p_feature_key and period_start=p_period_start;
+   return jsonb_build_object('ok',false,'reason','usage_limit_exceeded','used_units',coalesce(v_used,0),'limit',p_max_units);
+  end if;
+  insert into public.workspace_usage_events(workspace_id,feature_key,idempotency_key,units,period_start,period_end,resulting_usage)
+  values(p_workspace_id,p_feature_key,p_idempotency_key,p_units,p_period_start,p_period_end,v_used);
+  return jsonb_build_object('ok',true,'duplicate',false,'used_units',v_used,'limit',p_max_units);
+ exception when unique_violation then
+  select * into v_existing from public.workspace_usage_events
+   where workspace_id=p_workspace_id and feature_key=p_feature_key and idempotency_key=p_idempotency_key;
+  select used_units into v_used from public.workspace_usage_counters
+   where workspace_id=p_workspace_id and feature_key=p_feature_key and period_start=p_period_start;
+  return jsonb_build_object('ok',true,'duplicate',true,'used_units',coalesce(v_existing.resulting_usage,v_used));
+ end;
+end;
+$function$;
+revoke all on function public.main_workspace_consume_usage_v2(text,text,bigint,timestamptz,timestamptz,bigint,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_consume_usage_v2(text,text,bigint,timestamptz,timestamptz,bigint,text) to service_role;
+
+create or replace function public.main_workspace_set_entitlement_override(
+ p_workspace_id text,p_actor_id uuid,p_feature_key text,p_enabled boolean,p_reason text,p_expires_at timestamptz default null
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_id uuid;
+begin
+ if p_actor_id is null or not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active' and role='admin') then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ if p_feature_key is null or not exists(select 1 from public.workspace_entitlement_definitions where feature_key=p_feature_key)
+  or p_enabled is null or p_reason is null or length(btrim(p_reason)) not between 3 and 500
+  or (p_expires_at is not null and p_expires_at<=now()) then
+  return jsonb_build_object('ok',false,'reason','invalid_entitlement_override');
+ end if;
+ insert into public.workspace_entitlement_overrides(workspace_id,feature_key,enabled,starts_at,expires_at,reason,approved_by)
+ values(p_workspace_id,p_feature_key,p_enabled,now(),p_expires_at,btrim(p_reason),p_actor_id) returning id into v_id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,p_actor_id,'entitlement.override.created','workspace_entitlement',v_id::text,
+  jsonb_build_object('feature_key',p_feature_key,'enabled',p_enabled,'expires_at',p_expires_at,'reason',p_reason));
+ return jsonb_build_object('ok',true,'override_id',v_id);
+end;
+$function$;
+revoke all on function public.main_workspace_set_entitlement_override(text,uuid,text,boolean,text,timestamptz) from public,anon,authenticated;
+grant execute on function public.main_workspace_set_entitlement_override(text,uuid,text,boolean,text,timestamptz) to service_role;
+
+create or replace function public.main_workspace_has_entitlement(p_workspace_id text,p_feature_key text)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_override boolean; v_allowed boolean:=false;
+begin
+ select o.enabled into v_override from public.workspace_entitlement_overrides o
+ where o.workspace_id=p_workspace_id and o.feature_key=p_feature_key
+  and o.starts_at<=now() and (o.expires_at is null or o.expires_at>now())
+ order by o.created_at desc limit 1;
+ if found then return v_override; end if;
+ select exists(
+  select 1 from public.subscriptions s
+  join public.workspace_plan_entitlement_map m on m.internal_plan_key=coalesce(s.internal_plan_key,s.tier::text) and m.plan_version=s.plan_version
+  where s.workspace_id=p_workspace_id and m.feature_key=p_feature_key and m.enabled
+   and not s.provider_paused
+   and s.status::text in ('active','trial')
+   and ((s.expires_at is null or s.expires_at>now()) or s.grace_until>now())
+   and (s.started_at is null or s.started_at<=now())
+ ) into v_allowed;
+ if v_allowed then return true; end if;
+ return exists(
+  select 1 from public.workspace_grandfathered_contracts g
+  join public.workspace_plan_entitlement_map m on m.internal_plan_key=g.internal_plan_key and m.plan_version=g.plan_version
+  where g.workspace_id=p_workspace_id and m.feature_key=p_feature_key and m.enabled
+   and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+ );
+end;
+$function$;
+revoke all on function public.main_workspace_has_entitlement(text,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_has_entitlement(text,text) to service_role;
+
+commit;
+ then
   return jsonb_build_object('ok',false,'reason','invalid_provider_event');
  end if;
  if p_subscription_id is not null then
