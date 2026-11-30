@@ -25,6 +25,9 @@ export default function NovaPage() {
   const [query, setQuery] = useState("");
   const [searchResults, setSearchResults] = useState([]);
   const [memoryDraft, setMemoryDraft] = useState("");
+  const [memoryScope, setMemoryScope] = useState("personal");
+  const [memoryProjectId, setMemoryProjectId] = useState("");
+  const [editingMemoryId, setEditingMemoryId] = useState("");
   const [projectDraft, setProjectDraft] = useState("");
   const [scheduleDraft, setScheduleDraft] = useState("");
   const [scheduleKind, setScheduleKind] = useState("daily");
@@ -176,14 +179,19 @@ export default function NovaPage() {
 
   async function addMemory() {
     const text = memoryDraft.trim(); if (!text) return;
-    const memory = { id: uid(), text };
-    try { await adapter.saveMemory(memory); setMemories((current) => [memory, ...current]); setMemoryDraft(""); }
-    catch (e) { setError(e.message || "Could not save memory."); }
+    const memory = { id: editingMemoryId || uid(), text, scope: memoryScope, projectId: memoryScope === "project" ? memoryProjectId : undefined };
+    try {
+      await adapter.saveMemory(memory);
+      setMemories((current) => [memory, ...current.filter((item) => item.id !== memory.id)]);
+      setMemoryDraft(""); setEditingMemoryId("");
+    } catch (e) { setError(e.message || "Could not save memory."); }
   }
 
-  async function deleteMemory(id) {
-    try { await adapter.deleteMemory(id); setMemories((current) => current.filter((item) => item.id !== id)); }
-    catch (e) { setError(e.message || "Could not delete memory."); }
+  function editMemory(memory) {
+    setMemoryDraft(memory.text || "");
+    setMemoryScope(memory.scope || "personal");
+    setMemoryProjectId(memory.projectId || "");
+    setEditingMemoryId(memory.id);
   }
 
   async function createSchedule() {
@@ -246,7 +254,7 @@ export default function NovaPage() {
           </div>
           {view==="chats" && <div className="mt-3 max-h-[45vh] space-y-1 overflow-auto">{chats.filter((item)=>!projectId||item.projectId===projectId).map((chat)=> <button key={chat.id} onClick={()=>openChat(chat.id)} className={activeId===chat.id?"flex w-full items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-left text-xs font-semibold text-violet-800":"flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-slate-600 hover:bg-slate-50"}><MessageSquare className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate">{chat.title}</span></button>)}</div>}
           {view==="projects" && <div className="mt-3 space-y-2"><input value={projectDraft} onChange={(e)=>setProjectDraft(e.target.value)} placeholder="Project name" className="w-full rounded-xl border px-3 py-2 text-xs"/><button onClick={createProject} className="w-full rounded-xl border px-3 py-2 text-xs font-semibold"><FolderPlus className="mr-1 inline h-4 w-4"/>Create project</button><select value={projectId} onChange={(e)=>setProjectId(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-xs"><option value="">All projects</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{projects.map(p=><p key={p.id} className="truncate rounded-lg bg-slate-50 p-2 text-xs">{p.name}</p>)}</div>}
-          {view==="memory" && <div className="mt-3 space-y-2"><textarea value={memoryDraft} onChange={(e)=>setMemoryDraft(e.target.value)} placeholder="Business memory to remember..." className="w-full rounded-xl border p-2 text-xs"/><button onClick={addMemory} className="w-full rounded-xl bg-violet-700 px-3 py-2 text-xs font-semibold text-white">Save memory</button>{memories.map(m=><div key={m.id} className="rounded-xl border border-slate-100 p-2 text-xs"><p>{m.text}</p><button onClick={()=>deleteMemory(m.id)} className="mt-1 text-red-600">Delete</button></div>)}</div>}
+          {view==="memory" && <div className="mt-3 space-y-2"><textarea value={memoryDraft} onChange={(e)=>setMemoryDraft(e.target.value)} placeholder="Business memory to remember..." className="w-full rounded-xl border p-2 text-xs"/><select value={memoryScope} onChange={(e)=>setMemoryScope(e.target.value)} className="w-full rounded-xl border px-2 py-2 text-xs"><option value="personal">Only me</option>{["admin","manager"].includes(String(user?.role||"").toLowerCase())&&<option value="workspace">Share with workspace</option>}<option value="project">Project memory</option></select>{memoryScope==="project"&&<select value={memoryProjectId} onChange={(e)=>setMemoryProjectId(e.target.value)} className="w-full rounded-xl border px-2 py-2 text-xs"><option value="">Choose project</option>{projects.map((project)=><option key={project.id} value={project.id}>{project.name}</option>)}</select>}<button onClick={addMemory} disabled={!memoryDraft.trim()||(memoryScope==="project"&&!memoryProjectId)} className="w-full rounded-xl bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{editingMemoryId?"Update memory":"Save memory"}</button>{editingMemoryId&&<button onClick={()=>{setEditingMemoryId("");setMemoryDraft("");}} className="w-full rounded-xl border px-3 py-2 text-xs">Cancel edit</button>}{memories.map(m=><div key={m.id} className="rounded-xl border border-slate-100 p-2 text-xs"><p>{m.text}</p><p className="mt-1 text-[10px] uppercase text-slate-400">{m.scope}{m.projectId?" · project":""}</p><div className="mt-1 flex gap-3"><button onClick={()=>editMemory(m)} className="text-violet-700">Edit</button><button onClick={()=>deleteMemory(m.id)} className="text-red-600">Delete</button></div></div>)}</div>}
           {view==="scheduled" && <div className="mt-3 space-y-2"><textarea value={scheduleDraft} onChange={(e)=>setScheduleDraft(e.target.value)} placeholder="e.g. Show me yesterday sales summary" className="w-full rounded-xl border p-2 text-xs"/><div className="grid grid-cols-2 gap-2"><select value={scheduleKind} onChange={(e)=>setScheduleKind(e.target.value)} className="rounded-xl border px-2 py-2 text-xs"><option value="daily">Every day</option><option value="weekly">Every week (Monday)</option><option value="monthly">Every month (1st)</option></select><input type="time" value={scheduleTime} onChange={(e)=>setScheduleTime(e.target.value)} className="rounded-xl border px-2 py-2 text-xs"/></div><button onClick={createSchedule} className="w-full rounded-xl bg-violet-700 px-3 py-2 text-xs font-semibold text-white"><CalendarClock className="mr-1 inline h-4 w-4"/>Add scheduled task</button><p className="text-[10px] text-slate-500">Only read-only reports can run automatically. Tasks use your device timezone.</p>{schedules.map((task)=><div key={task.id} className="rounded-xl border border-slate-100 bg-white p-2"><div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-xs font-semibold">{task.prompt}</p><p className="mt-1 text-[10px] text-slate-500">{task.schedule_kind} · {task.metadata?.localTime||"09:00"} · {task.timezone}</p><p className="mt-1 text-[10px] text-slate-500">Status: {task.last_status} · Next: {task.next_run_at?formatTime(task.next_run_at):"Not scheduled"}</p></div><input type="checkbox" checked={Boolean(task.enabled)} onChange={(e)=>toggleSchedule(task,e.target.checked)} aria-label="Enable scheduled task"/></div>{task.runs?.[0]?.result?.text&&<p className="mt-2 whitespace-pre-wrap rounded-lg bg-violet-50 p-2 text-[10px] text-slate-700">{task.runs[0].result.text}</p>}<div className="mt-1 flex justify-end"><button onClick={()=>removeSchedule(task.id)} className="text-[10px] text-red-600">Delete</button></div></div>)}</div>}
         </aside>
         <main className="flex min-h-[680px] min-w-0 flex-col bg-[#FAF9FD]">
