@@ -134,6 +134,7 @@ function MobileMenu({ open, onClose, onNew, onPricing }) {
   );
 }
 
+let pdfLibraryPromise;
 const loadPdfLibraries = () => {
   if (!pdfLibraryPromise) {
     pdfLibraryPromise = Promise.all([import("html2canvas"), import("jspdf")]).catch((error) => {

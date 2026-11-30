@@ -142,6 +142,4 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
   );
 }
 
-const INVOICE_WIDTH = 794; // A4 at 96dpi
-let pdfLibraryPromise;
 export { InvoiceEditor };
