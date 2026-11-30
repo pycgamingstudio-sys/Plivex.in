@@ -9,7 +9,7 @@ const MULTIPLIERS = Object.freeze({ k: 1000, thousand: 1000, lakh: 100000, lac: 
 // Normalize those digits before parsing; this changes representation only and
 // does not infer currency, units, or business intent.
 export function normalizeBusinessDigits(value) {
-  return String(value ?? "").normalize("NFKC").replace(/[\\u0966-\\u096F]/g, (digit) =>
+  return String(value ?? "").normalize("NFKC").replace(/[\u0966-\u096F]/g, (digit) =>
     String(digit.charCodeAt(0) - 0x0966)
   );
 }
