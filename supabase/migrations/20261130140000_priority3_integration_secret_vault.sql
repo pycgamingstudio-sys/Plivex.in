@@ -114,9 +114,12 @@ begin
 
   perform p_credentials::jsonb;
 
+  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id::text || ':' || p_provider_key, 0));
+
   select credential_secret_name into v_old_secret_name
   from global.integration_connections
-  where workspace_id = p_workspace_id and provider_key = p_provider_key;
+  where workspace_id = p_workspace_id and provider_key = p_provider_key
+  for update;
 
   v_secret_name := 'plivex_integration_' || replace(p_workspace_id::text,'-','')
     || '_' || p_provider_key || '_' || replace(gen_random_uuid()::text,'-','');
@@ -227,6 +230,7 @@ set search_path = pg_catalog, global, public, vault
 as $function$
 declare
   v_secret_name text;
+  v_updated boolean := false;
 begin
   if not exists (
     select 1 from global.workspace_members
@@ -251,11 +255,12 @@ begin
       last_error_code = null,
       updated_at = now()
   where workspace_id = p_workspace_id and provider_key = p_provider_key;
+  v_updated := found;
 
   if v_secret_name is not null then
     delete from vault.secrets where name = v_secret_name;
   end if;
-  return found;
+  return v_updated;
 end;
 $function$;
 
