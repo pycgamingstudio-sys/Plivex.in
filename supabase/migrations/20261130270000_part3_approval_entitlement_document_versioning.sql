@@ -1063,11 +1063,11 @@ begin
  elsif p_event_type in ('transaction.payment_failed','subscription.past_due') then
   update public.subscriptions set payment_status='failed',
    provider_payment_status=case when p_event_type='transaction.payment_failed' then 'FAILED' else 'PAST_DUE' end,
-   grace_until=greatest(coalesce(grace_until,now()),now()+interval '7 days'),
+   grace_until=greatest(coalesce(grace_until,expires_at,now()),coalesce(expires_at,now())+interval '7 days'),
    provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now()
   where id=v_order.id;
  elsif p_event_type in ('subscription.paused','transaction.chargeback','transaction.refunded') then
-  update public.subscriptions set provider_paused=true,
+  update public.subscriptions set provider_paused=(provider_paused or p_event_type in ('subscription.paused','transaction.chargeback')),
    payment_status=case when p_event_type='transaction.refunded' then 'refunded' else payment_status end,
    refund_status=case when p_event_type='transaction.refunded' then 'refunded' else refund_status end,
    refunded_at=case when p_event_type='transaction.refunded' then now() else refunded_at end,
