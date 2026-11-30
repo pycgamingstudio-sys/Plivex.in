@@ -3,7 +3,7 @@ import { execFileSync } from "node:child_process";
 const trackedPaths = execFileSync("git", ["ls-files", "-z"], {
   encoding: "utf8",
 })
-  .split("\\0")
+  .split(/\0/)
   .filter(Boolean);
 
 // These names are malformed exports of source/public paths, not valid app inputs.
