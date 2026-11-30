@@ -52,3 +52,7 @@ test("Canadian GST/HST/PST/QST components fail closed when publication statuses 
   assert.match(resolver, /draftRows\.length === rows\.length/);
   assert.match(resolver, /INCOMPLETE_TAX_RULE_SET/);
 });
+
+test("resolver preserves the database's string rule version identifiers", () => {
+  assert.match(resolver, /id:string; version:string;/);
+});
