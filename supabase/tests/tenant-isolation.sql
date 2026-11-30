@@ -34,7 +34,7 @@ begin
     select 1
     from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname in ('public', 'global', 'storage')
+    where n.nspname in ('public', 'global')
       and c.relkind in ('r', 'p')
       and c.relrowsecurity
       and not exists (
@@ -198,6 +198,18 @@ begin
 
   if exists (select 1 from public.invoices) then
     raise exception 'NON_MEMBER_CAN_READ_LEGACY_PUBLIC_INVOICES';
+  end if;
+
+  -- Supabase Storage metadata tables may have SQL grants for its service API,
+  -- but their RLS-with-no-policy state must still deny direct client reads.
+  if exists (select 1 from storage.buckets)
+    or exists (select 1 from storage.buckets_analytics)
+    or exists (select 1 from storage.buckets_vectors)
+    or exists (select 1 from storage.s3_multipart_uploads)
+    or exists (select 1 from storage.s3_multipart_uploads_parts)
+    or exists (select 1 from storage.vector_indexes)
+    or exists (select 1 from storage.objects) then
+    raise exception 'NON_MEMBER_CAN_READ_STORAGE_METADATA_OR_OBJECTS';
   end if;
 end;
 $tenant_isolation$;
