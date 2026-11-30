@@ -15,6 +15,7 @@ const stores=read("../../lib/stores.js");
 const panel=read("../../components/workspace/WorkspaceIndiaComplianceRecords.jsx");
 const parent=read("../../components/workspace/WorkspaceGSTCompliance.jsx");
 const home=read("../../pages/Home.jsx");
+const editor=read("../../components/invoice/InvoiceEditor.jsx");
 const taxEditor=read("../../components/invoice/GlobalTaxEditor.jsx");
 
 test("India compliance records are workspace scoped and inaccessible to browser roles",()=>{
@@ -79,7 +80,7 @@ test("Invoice HSN/SAC and UQC fields persist from the Main Workspace invoice edi
   assert.ok(itemMigration.includes("case when nullif(_it->>'gst_rate','') is null then _rate else (_it->>'gst_rate')::numeric end"));
   assert.match(stores,/hsn_sac_code: str\(i\.hsnSac\)/);
   assert.match(stores,/unit_code: str\(i\.unitCode\) \|\| "OTH"/);
-  assert.match(home,/Unit<select/);
+  assert.match(editor,/Unit<select/);
   assert.match(taxEditor,/data-testid="india-place-of-supply"/);
   assert.match(taxEditor,/\["09","Uttar Pradesh"\]/);
   assert.match(invoiceEdge,/\^\(\?:\[0-9\]\{2\}\|\[A-Z\]\{2\}\)\$/);
