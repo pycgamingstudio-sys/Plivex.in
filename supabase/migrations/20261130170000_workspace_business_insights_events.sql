@@ -105,9 +105,11 @@ begin
    'amount',amount,'baseline',baseline,'status',status,'detected_on',detected_on,
    'first_seen_at',first_seen_at,'last_seen_at',last_seen_at,'acknowledged_at',acknowledged_at
  ) order by case severity when 'high' then 0 when 'medium' then 1 else 2 end,last_seen_at desc),'[]'::jsonb)
- into v_rows from public.workspace_business_insights
- where workspace_id=p_workspace_id and status<>'resolved'
- order by last_seen_at desc limit greatest(1,least(coalesce(p_limit,30),100));
+ into v_rows from (
+   select * from public.workspace_business_insights
+   where workspace_id=p_workspace_id and status<>'resolved'
+   order by last_seen_at desc limit greatest(1,least(coalesce(p_limit,30),100))
+ ) q;
  return jsonb_build_object('ok',true,'insights',v_rows);
 end; $function$;
 
