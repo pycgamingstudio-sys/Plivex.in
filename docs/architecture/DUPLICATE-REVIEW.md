@@ -1,6 +1,6 @@
 # Exact duplicate-content review register
 
-**Snapshot:** Main commit `e089acd457f125adeb500e560af1d75dcd4d9028` (2026-11-30). The 26 groups below were identified by identical Git blob SHA, meaning exact byte-for-byte file contents at this snapshot.
+**Snapshot:** Main commit `e089acd457f125adeb500e560af1d75dcd4d9028` (2026-11-30). The 27 groups below were identified by identical Git blob SHA, meaning exact byte-for-byte file contents at this snapshot.
 
 **Important:** An identical hash is an investigation clue, not permission to delete or consolidate. No files in this register are deleted by this refactor.
 
@@ -28,6 +28,7 @@ These groups include canonical root `supabase/functions/_shared/` files and func
 | --- | --- | --- |
 | `supabase/functions/_shared/assistant-context-intent.mjs`, `supabase/functions/assistant-chat/_shared/assistant-context-intent.mjs` | Snapshot / legacy copy | Preserve pending source snapshot and deploy consumer audit. |
 | `supabase/functions/_shared/assistant-conversation-context.mjs`, `supabase/functions/assistant-chat/_shared/assistant-conversation-context.mjs` | Snapshot / legacy copy | Same; keep canonical root owner for new imports. |
+| `supabase/functions/_shared/assistant-conversation-parsers.mjs`, `supabase/functions/assistant-chat/_shared/assistant-conversation-parsers.mjs` | Deployment snapshot copy | Kept byte-identical because the assistant-chat source parity snapshot resolves its relative import from a different directory. Update both copies together until the snapshot is retired. |
 | `supabase/functions/_shared/assistant-global-client-validation.mjs`, `supabase/functions/assistant-chat/_shared/assistant-global-client-validation.mjs`, `supabase/functions/assistant-confirm/_shared/assistant-global-client-validation.mjs` | Snapshot / legacy copy | Same; active entrypoints import root shared module. |
 | `supabase/functions/_shared/assistant-global-expense-validation.mjs`, `supabase/functions/assistant-chat/_shared/assistant-global-expense-validation.mjs`, `supabase/functions/assistant-confirm/_shared/assistant-global-expense-validation.mjs` | Snapshot / legacy copy | Same. |
 | `supabase/functions/_shared/assistant-global-payment-validation.mjs`, `supabase/functions/assistant-chat/_shared/assistant-global-payment-validation.mjs`, `supabase/functions/assistant-confirm/_shared/assistant-global-payment-validation.mjs` | Snapshot / legacy copy | Same. |
