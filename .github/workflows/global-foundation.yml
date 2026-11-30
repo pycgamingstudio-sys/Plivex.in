@@ -6,7 +6,7 @@ on:
   push:
     branches: [global-dev, feat/part9-approval-gates-unified, feat/unified-international-invoice-issuance-final, integration/stages-1-3-consolidated]
   pull_request:
-    branches: [global-dev, main]
+    branches: [global-dev, main, integration/stages-1-3-consolidated]
 
 permissions:
   contents: read
