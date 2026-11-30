@@ -1,0 +1,176 @@
+import { supabase } from "@/api/backendClient";
+import { streamAssistantChat } from "@/lib/assistant-streaming.mjs";
+
+const nowIso = () => new Date().toISOString();
+const asError = (error, fallback) => {
+  if (!error) return null;
+  return new Error(error.message || fallback);
+};
+const toChat = (row, messages = []) => ({
+  id: row.id,
+  title: row.title || "New chat",
+  updatedAt: new Date(row.last_message_at || row.updated_at || row.created_at).getTime(),
+  projectId: row.project_id || undefined,
+  messages: messages.map((message) => ({
+    id: message.id,
+    role: message.role === "assistant" ? "nova" : message.role,
+    text: message.content || "",
+    blocks: Array.isArray(message.blocks) ? message.blocks : [],
+    files: Array.isArray(message.attachments) ? message.attachments.map((item) => item.name).filter(Boolean) : [],
+    status: message.status,
+  })),
+});
+
+export function createNovaAdapter({ workspaceId, userId }) {
+  const requireScope = () => {
+    if (!workspaceId || !userId) throw new Error("Your signed-in Main Workspace could not be verified. Please sign in again.");
+  };
+
+  async function listChats() {
+    requireScope();
+    const { data: rows, error } = await supabase.from("nova_conversations")
+      .select("id,title,project_id,last_message_at,updated_at,created_at")
+      .eq("workspace_id", workspaceId).eq("user_id", userId)
+      .is("archived_at", null).order("last_message_at", { ascending: false }).limit(100);
+    if (error) throw asError(error, "Could not load Nova chat history.");
+    if (!rows?.length) return [];
+    const ids = rows.map((row) => row.id);
+    const { data: messages, error: messageError } = await supabase.from("nova_messages")
+      .select("id,conversation_id,role,content,blocks,attachments,status,created_at")
+      .eq("workspace_id", workspaceId).eq("user_id", userId)
+      .in("conversation_id", ids).order("created_at", { ascending: true });
+    if (messageError) throw asError(messageError, "Could not load Nova messages.");
+    const grouped = new Map();
+    for (const message of messages || []) {
+      const list = grouped.get(message.conversation_id) || [];
+      list.push(message);
+      grouped.set(message.conversation_id, list);
+    }
+    return rows.map((row) => toChat(row, grouped.get(row.id) || []));
+  }
+
+  async function saveChat(chat) {
+    requireScope();
+    const timestamp = new Date(chat.updatedAt || Date.now()).toISOString();
+    const { error } = await supabase.from("nova_conversations").upsert({
+      id: chat.id, workspace_id: workspaceId, user_id: userId,
+      project_id: chat.projectId || null, title: String(chat.title || "New chat").slice(0, 200),
+      last_message_at: timestamp, updated_at: timestamp,
+    }, { onConflict: "id" });
+    if (error) throw asError(error, "Could not save this Nova conversation.");
+    const messages = (chat.messages || []).map((message) => ({
+      id: message.id, workspace_id: workspaceId, conversation_id: chat.id, user_id: userId,
+      role: message.role === "nova" ? "assistant" : message.role,
+      content: String(message.text || ""), blocks: Array.isArray(message.blocks) ? message.blocks : [],
+      attachments: Array.isArray(message.attachments) ? message.attachments : (message.files || []).map((name) => ({ name })),
+      status: message.error ? "failed" : message.pending ? "pending" : "complete",
+      updated_at: timestamp,
+    }));
+    if (messages.length) {
+      const { error: messageError } = await supabase.from("nova_messages").upsert(messages, { onConflict: "id" });
+      if (messageError) throw asError(messageError, "Could not save Nova messages.");
+    }
+  }
+
+  async function listProjects() {
+    requireScope();
+    const { data, error } = await supabase.from("nova_projects")
+      .select("id,name,description,is_archived,updated_at")
+      .eq("workspace_id", workspaceId).eq("is_archived", false)
+      .order("updated_at", { ascending: false }).limit(100);
+    if (error) throw asError(error, "Could not load Nova projects.");
+    return (data || []).map((item) => ({ id: item.id, name: item.name, description: item.description || "" }));
+  }
+
+  async function saveProject(project) {
+    requireScope();
+    const { error } = await supabase.from("nova_projects").upsert({
+      id: project.id, workspace_id: workspaceId, created_by: userId,
+      name: String(project.name || "").trim().slice(0, 120), description: project.description || null,
+      updated_at: nowIso(),
+    }, { onConflict: "id" });
+    if (error) throw asError(error, "Could not save this Nova project.");
+  }
+
+  async function listMemory() {
+    requireScope();
+    const { data, error } = await supabase.from("nova_memories")
+      .select("id,content,scope,project_id,memory_type,updated_at")
+      .eq("workspace_id", workspaceId).order("updated_at", { ascending: false }).limit(200);
+    if (error) throw asError(error, "Could not load Nova memory.");
+    return (data || []).map((item) => ({ id: item.id, text: item.content, scope: item.scope, projectId: item.project_id || undefined }));
+  }
+
+  async function saveMemory(memory) {
+    requireScope();
+    const { error } = await supabase.from("nova_memories").upsert({
+      id: memory.id, workspace_id: workspaceId, created_by: userId,
+      scope: memory.scope || "personal", project_id: memory.projectId || null,
+      memory_type: memory.type || "business_context", content: String(memory.text || "").trim(),
+      updated_at: nowIso(),
+    }, { onConflict: "id" });
+    if (error) throw asError(error, "Could not save Nova memory.");
+  }
+
+  async function deleteMemory(id) {
+    requireScope();
+    const { error } = await supabase.from("nova_memories").delete().eq("id", id).eq("workspace_id", workspaceId);
+    if (error) throw asError(error, "Could not delete this memory.");
+  }
+
+  async function searchMessages(query, limit = 30) {
+    requireScope();
+    const { data, error } = await supabase.rpc("nova_search_messages", { p_query: query, p_limit: limit });
+    if (error) throw asError(error, "Nova message search is unavailable.");
+    return Array.isArray(data) ? data : [];
+  }
+
+  async function ask(messages, files = [], signal, onPartial) {
+    requireScope();
+    const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+    if (sessionError) throw sessionError;
+    const accessToken = sessionData?.session?.access_token;
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    if (!accessToken || !supabaseUrl || !anonKey) throw new Error("Your Plivex session is unavailable. Please sign in again.");
+    let image = null;
+    const file = files?.[0];
+    if (file) {
+      if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type)) {
+        throw new Error("Nova currently accepts images (JPG, PNG, WebP) and PDF attachments.");
+      }
+      if (file.size > 8 * 1024 * 1024) throw new Error("Please attach a file smaller than 8 MB.");
+      const dataUrl = await new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result || ""));
+        reader.onerror = () => reject(new Error("Could not read the selected attachment."));
+        reader.readAsDataURL(file);
+      });
+      image = { mimeType: file.type, data: dataUrl.split(",")[1] || "" };
+    }
+    const result = await streamAssistantChat({
+      url: supabaseUrl.replace(/\/+$/, "") + "/functions/v1/assistant-chat",
+      anonKey, accessToken, signal,
+      body: {
+        messages: messages.slice(-16).map((message) => ({
+          role: message.role === "nova" || message.role === "assistant" ? "assistant" : "user",
+          content: String(message.text || "").slice(0, 1200),
+        })),
+        image,
+      },
+      onPartial,
+    });
+    return result;
+  }
+
+  async function confirm(actions, idempotencyKey) {
+    requireScope();
+    const { data, error } = await supabase.functions.invoke("assistant-confirm", {
+      body: { actions, idempotencyKey },
+    });
+    if (error) throw asError(error, "Nova could not complete the approved action.");
+    return data || { ok: false, error: "No confirmation result was returned." };
+  }
+
+  return { listChats, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, searchMessages, ask, confirm };
+}
