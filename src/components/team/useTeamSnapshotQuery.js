@@ -25,7 +25,8 @@ export default function useTeamSnapshotQuery() {
     retry: retryMembership,
     retryDelay: membershipRetryDelay,
     staleTime: 15000,
-    refetchInterval: 30000,
+    // Poll the first page only; realtime invalidation handles changes after additional pages load.
+    refetchInterval: query => (query.state.data?.pages?.length || 0) > 1 ? false : 30000,
     refetchOnWindowFocus: true,
   });
 
