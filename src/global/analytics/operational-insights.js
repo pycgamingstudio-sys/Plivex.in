@@ -14,7 +14,7 @@ const daysBetween = (from, to) => Math.floor((Date.parse(to + "T00:00:00Z") - Da
 const round2 = (value) => Math.round((value + Number.EPSILON) * 100) / 100;
 
 export function buildWorkspaceOperationalInsights({
-  invoices = [], expenses = [], stock = [], leads = [], purchaseOrders = [],
+  invoices = [], expenses = [], stock = [], leads = [], purchaseOrders = [], inventoryBatches = [], leadActivities = [],
   asOf = new Date().toISOString().slice(0, 10), expenseAnomalyMultiple = 1.5,
   fallingSalesThreshold = 20,
 } = {}) {
@@ -33,6 +33,27 @@ export function buildWorkspaceOperationalInsights({
       ? [{ name: String(item.name || "Unnamed item"), sku: String(item.sku || ""), quantity, threshold, unit: String(item.unit || "") }]
       : [];
   });
+  const positiveBatches = (Array.isArray(inventoryBatches) ? inventoryBatches : []).filter((batch) => finite(batch.quantity) > 0);
+  const expiredBatches = positiveBatches.filter((batch) => validDate(dateKey(batch.expires_on)) && dateKey(batch.expires_on) < today);
+  const expiringBatches = positiveBatches.filter((batch) => {
+    const expiry = dateKey(batch.expires_on);
+    return validDate(expiry) && expiry >= today && daysBetween(today, expiry) <= 30;
+  });
+  if (expiredBatches.length) insights.push({
+    id: "expired_inventory", type: "expired_inventory", severity: "high", count: expiredBatches.length,
+    title: "Inventory batches are past expiry",
+    summary: expiredBatches.slice(0, 5).map((batch) => String(batch.batch_number || "Batch") + " (" + dateKey(batch.expires_on) + ")").join(", "),
+    recommendation: "Review and isolate expired batches according to the workspace inventory policy before any sale or use.",
+    action: "Review expiring inventory",
+  });
+  if (expiringBatches.length) insights.push({
+    id: "expiring_inventory", type: "expiring_inventory", severity: "medium", count: expiringBatches.length,
+    title: "Inventory batches expire within 30 days",
+    summary: expiringBatches.slice(0, 5).map((batch) => String(batch.batch_number || "Batch") + " (" + dateKey(batch.expires_on) + ")").join(", "),
+    recommendation: "Review expiry dates and stock rotation plans before replenishing these items.",
+    action: "Review expiring inventory",
+  });
+
   if (lowStock.length) insights.push({
     id: "low_stock", type: "low_stock", severity: "high", count: lowStock.length,
     title: "Stock needs replenishment",
@@ -79,6 +100,19 @@ export function buildWorkspaceOperationalInsights({
     if (!due || !Number.isFinite(due.getTime()) || due.toISOString().slice(0, 10) >= today) return [];
     return [{ name: String(lead.name || lead.company || "Lead"), due: due.toISOString().slice(0, 10) }];
   });
+  const overdueTasks = (Array.isArray(leadActivities) ? leadActivities : []).flatMap((activity) => {
+    const due = activity.due_at ? new Date(activity.due_at) : null;
+    if (!due || !Number.isFinite(due.getTime()) || activity.completed_at || due.toISOString().slice(0, 10) >= today) return [];
+    return [{ due: due.toISOString().slice(0, 10), title: String(activity.body || activity.activity_type || "CRM task") }];
+  });
+  if (overdueTasks.length) insights.push({
+    id: "overdue_tasks", type: "overdue_tasks", severity: "medium", count: overdueTasks.length,
+    title: "Assigned business tasks are overdue",
+    summary: overdueTasks.slice(0, 5).map((task) => task.title.slice(0, 70) + " (" + task.due + ")").join(", "),
+    recommendation: "Review the task owner and latest activity, then reassign or reschedule the task.",
+    action: "Review pending tasks",
+  });
+
   if (overdueFollowUps.length) insights.push({
     id: "overdue_followups", type: "overdue_followups", severity: "medium", count: overdueFollowUps.length,
     title: "Sales follow-ups are waiting",
