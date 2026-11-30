@@ -50,3 +50,10 @@ test("invoice and quotation handlers share exact integer-minor-unit tax arithmet
   assert.doesNotMatch(invoice, /Math\.floor\(\(taxableMinor\*component\.rateBps\+5000\)\/10000\)/);
   assert.doesNotMatch(quotation, /Math\.floor\(\(taxable\*component\.rateBps\+5000\)\/10000\)/);
 });
+
+test("invoice validates all line totals and discounts before creating a draft", async () => {
+  const invoice = await read("../../../supabase/functions/global-invoices/index.ts");
+  const validation = invoice.indexOf("const lineTotals = calculateInvoiceLineTotalsMinor(items);");
+  const createRpc = invoice.indexOf("await auth.admin.rpc(rpcName");
+  assert.ok(validation >= 0 && createRpc > validation);
+});
