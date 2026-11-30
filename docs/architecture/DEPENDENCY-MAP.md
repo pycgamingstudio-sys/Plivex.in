@@ -68,7 +68,7 @@ Main Workspace Dashboard / Business Analytics
        └─ main_workspace_list_business_insights / main_workspace_acknowledge_business_insight
 
 pg_cron (every six hours)
-  └─ sweep-workspace-business-insights (private Vault cron secret)
+  └─ sweep-workspace-business-insights (private RLS-locked cron secret)
        ├─ scans each Main Workspace with service-role queries scoped by workspace_id
        ├─ canonical _shared/operational-insights.mjs
        └─ persist_workspace_business_insights (service-role-only persistence)
