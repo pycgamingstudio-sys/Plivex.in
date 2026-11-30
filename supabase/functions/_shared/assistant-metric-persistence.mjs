@@ -11,6 +11,12 @@ export function buildNovaMetricPersistenceRow(metric = {}) {
   const duration = Number.isInteger(metric.duration_ms) ? Math.max(0, Math.min(600000, metric.duration_ms)) : 0;
   const ttft = Number.isInteger(metric.ttft_ms) ? Math.max(0, Math.min(600000, metric.ttft_ms)) : null;
   const requestClass = clean(metric.request_class);
+  const allowedBreaches = new Set(["server_error","duration_slo","ttft_slo"]);
+  const sloBreaches = Array.isArray(metric.slo_breaches)
+    ? [...new Set(metric.slo_breaches.filter((value) => allowedBreaches.has(value)))].slice(0,3)
+    : [];
+  const durationThreshold = Number.isInteger(metric.duration_threshold_ms) && metric.duration_threshold_ms > 0 && metric.duration_threshold_ms <= 600000 ? metric.duration_threshold_ms : null;
+  const ttftThreshold = Number.isInteger(metric.ttft_threshold_ms) && metric.ttft_threshold_ms > 0 && metric.ttft_threshold_ms <= 600000 ? metric.ttft_threshold_ms : null;
   return {
     request_id: clean(metric.request_id),
     request_class: ["simple","business","multi_step","unknown"].includes(requestClass) ? requestClass : "unknown",
@@ -19,6 +25,9 @@ export function buildNovaMetricPersistenceRow(metric = {}) {
     status,
     duration_ms: duration,
     ttft_ms: ttft,
+    slo_breaches: sloBreaches,
+    duration_threshold_ms: durationThreshold,
+    ttft_threshold_ms: ttftThreshold,
     created_at: timestamp,
   };
 }
