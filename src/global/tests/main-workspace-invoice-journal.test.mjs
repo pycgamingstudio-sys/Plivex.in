@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../../../supabase/migrations/20261128123000_main_workspace_invoice_journal_posting.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../../supabase/migrations/20261128123001_main_workspace_invoice_journal_posting.sql", import.meta.url), "utf8");
 
 test("invoice issuance posts one immutable, balanced journal with receivable, revenue and tax payable", () => {
   assert.match(migration, /create or replace function public\.post_main_workspace_invoice_journal/);
