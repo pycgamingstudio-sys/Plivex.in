@@ -21,10 +21,12 @@ values
  ('CRM26001','crm-conversion-admin@example.test','admin','dddddddd-dddd-4ddd-8ddd-dddddddddddd','66666666-6666-4666-8666-666666666666',now()+interval '1 day','66666666-6666-4666-8666-666666666666'),
  ('CRM26002','crm-conversion-employee@example.test','employee','dddddddd-dddd-4ddd-8ddd-dddddddddddd','66666666-6666-4666-8666-666666666666',now()+interval '1 day','66666666-6666-4666-8666-666666666666');
 
+reset role;
 insert into auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
 values
  ('88888888-8888-4888-8888-000000000008','crm-conversion-admin@example.test',jsonb_build_object('invite_code','CRM26001','full_name','CRM Conversion Admin'),'{}'::jsonb),
  ('77777777-7777-4777-8777-000000000007','crm-conversion-employee@example.test',jsonb_build_object('invite_code','CRM26002','full_name','CRM Conversion Employee'),'{}'::jsonb);
+set role service_role;
 
 insert into public.workspace_crm_stages(id,workspace_id,name,position,is_active,is_won,is_lost,created_by)
 values
