@@ -668,6 +668,29 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         },
       }),
     };
+    // Explicit, fully specified expenses are deterministic business data; do not
+    // make their draft/confirmation depend on a model producing a valid action.
+    const latestExpenseUserText = [...incoming].reverse().find((item: any) => item?.role !== "assistant")?.content || "";
+    const previousExpenseAssistantText = [...incoming].reverse().find((item: any) => item?.role === "assistant")?.content || "";
+    const startsExpenseCommand = /(?:expense|kharcha|kharch|खर्च)/i.test(latestExpenseUserText)
+      && /(?:add|create|save|record|jod(?:o|na)?|बनाओ|जोड़ो)/i.test(latestExpenseUserText);
+    const confirmsExpenseDraft = /^(?:(?:theek(?:\s+hai)?|ठीक(?:\s+है)?|haan|हाँ|yes|confirm)(?:\s+(?:add\s+kar\s+do|jod\s+do|add\s+it|save\s+it|जोड़\s+दो))?|add(?:\s+it)?|save(?:\s+it)?|add\s+kar\s+do|jod\s+do|जोड़\s+दो)[.!\s]*$/i.test(String(latestExpenseUserText).trim())
+      && /expense draft ready|review and confirm to save|expense details are ready/i.test(String(previousExpenseAssistantText));
+    if (startsExpenseCommand || confirmsExpenseDraft) {
+      const deterministicExpense = parseExpenseConversation(incoming);
+      if (deterministicExpense?.pending) return json({ reply: deterministicExpense.reply });
+      if (deterministicExpense?.action) {
+        const routedExpense = routeExpenseActionForWorkspace(deterministicExpense.action, { isGlobalWorkspace, currencyCode: profile.currency_code });
+        const validatedExpense = routedExpense ? validateAssistantAction(routedExpense) : null;
+        if (!validatedExpense) return json({ reply: "Expense details could not be validated for this workspace. Nothing was saved; please check the vendor and amount." }, 400);
+        const idempotencyKey = crypto.randomUUID();
+        return json({
+          reply: deterministicExpense.reply,
+          pendingAction: { ...validatedExpense, idempotencyKey },
+          idempotencyKey,
+        });
+      }
+    }
     const routed = await generateWithFallback({
       requestOptions,
       geminiKey,
