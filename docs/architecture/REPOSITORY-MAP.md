@@ -1,18 +1,19 @@
 # Plivex repository map
 
-**Snapshot:** main at adc0763dd4e8879b033dca70a3dfbde7e3708cf0, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
+**Snapshot:** main baseline `1bb43c918960af8104c557ad2737af8cd225ae9f` plus the invoice modularization in this PR, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
 
 ## Inventory
 | Measure | Count |
 | --- | ---: |
-| Git tree entries | 1,032 |
-| Files | 919 |
-| Directories | 113 |
-| Files under src/ | 366 |
-| Files under supabase/functions/ | 227 |
-| Edge Function index.ts entrypoints | 54 |
-| SQL files under supabase/migrations/ | 132 |
-| Test-named files (path/name heuristic) | 218 |
+| Git tree entries | 1,044 |
+| Files | 930 |
+| Directories | 114 |
+| Files under src/ | 369 |
+| Files under supabase/functions/ | 228 |
+| Edge Function index.ts entrypoints | 58 |
+| SQL files under supabase/migrations/ | 134 |
+| Test-named files (path/name heuristic) | 219 |
+| Files under docs/ | 42 |
 
 “Test-named” is a path/filename count, not proof that all tests execute or pass.
 
@@ -21,7 +22,9 @@
 | --- | --- |
 | src/App.jsx, src/main.jsx | Application bootstrap, route composition and providers. |
 | src/api/ | Backend transport and authentication adapters; preserve compatibility facade. |
-| src/pages/ | Route-level screens and page composition. |
+| src/pages/ | Route-level screens and page composition. `Home.jsx` owns invoice-desk orchestration; keep it focused on state, workflows and composition. |
+| src/components/invoice/InvoicePreview.jsx, InvoiceDialogs.jsx | Invoice preview rendering and invoice-specific dialogs extracted from the Home page. |
+| src/lib/invoice-document-utils.js | Pure invoice document formatting, total calculation and phone normalization helpers with focused tests. |
 | src/components/ | Shared and feature UI. Subfolders include dashboard/, global/, invoice/, team/, ui/ and workspace/. |
 | src/lib/ | Shared application services, auth context, query client, workspace helpers, integrations and UI utilities. |
 | src/global/core/ | Country/edition selection and shared core rules. |
@@ -61,7 +64,8 @@ The intended direction is a modular monolith with explicit domain ownership:
 Do not create these folders empty or move the current tree in one pass. Establish import/dependency maps and migrate one bounded domain at a time with tests and compatibility facades.
 
 ## Known refactor leads (not deletion instructions)
-- Oversized page and Edge Function files need cohesion/import/side-effect analysis before extraction.
+- `src/pages/Home.jsx` has had its preview, dialog UI and pure invoice helpers extracted; its remaining editor, pricing and orchestration sections are still candidates for separate bounded refactors.
+- `supabase/functions/assistant-chat/index.ts` and `assistant-confirm/index.ts` remain large deployed entrypoints. Extract only behind stable request/response adapters and regression tests; preserve deployed function paths.
 - Same-blob files exist in several areas, including assistant validation, tax and payment/deployment snapshots. A matching hash is only an investigation lead.
 - Several root deployment/configuration surfaces exist; active ownership is not inferred from presence.
 - Legacy Global Workspace UI and active shared multi-country domain code must be classified separately.

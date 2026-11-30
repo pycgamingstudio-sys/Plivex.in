@@ -41,6 +41,8 @@ jobs:
       - run: npm run test:membership
       - name: Test secure workspace identifiers and invite parsing
         run: npm run test:workspace
+      - name: Test invoice document utility extraction
+        run: npm run test:invoice-utils
       - run: npm run test:global
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
