@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, Navigate, useLocation } from "react-router-dom";
-import { LayoutDashboard, ReceiptText, BookOpen, Sparkles, MoreHorizontal } from "lucide-react";
+import { LayoutDashboard, ReceiptText, BookOpen, MoreHorizontal } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { APP_EDITION, isUnifiedBuild } from "@/api/backendClient";
 import AppLayout from "@/components/AppLayout";
