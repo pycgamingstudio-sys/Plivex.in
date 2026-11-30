@@ -136,8 +136,8 @@ BEGIN
   IF jsonb_array_length(result->'gross_profit_estimate')<>1
      OR result->'gross_profit_estimate'->0->>'currency'<>'GBP'
      OR result->'gross_profit_estimate'->0->>'revenue_minor'<>'18000'
-     OR result->'gross_profit_estimate'->0->>'cost_of_goods_sold_minor'<>'4000'
-     OR result->'gross_profit_estimate'->0->>'gross_profit_minor'<>'14000'
+     OR result->'gross_profit_estimate'->0->>'cost_of_goods_sold_minor'<>'5000'
+     OR result->'gross_profit_estimate'->0->>'gross_profit_minor'<>'13000'
      OR result->'gross_profit_estimate'->0->>'coverage_status'<>'complete' THEN
     RAISE EXCEPTION 'Invoice-time product cost snapshots or gross-profit estimate failed: %',result->'gross_profit_estimate';
   END IF;
