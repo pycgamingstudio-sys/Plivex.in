@@ -52,7 +52,7 @@ const candidatePlan = [
     return { version: match[1], path, kind: "current-local" };
   }),
 ].sort((a, b) => a.version.localeCompare(b.version));
-if (candidatePlan.length !== 148 || new Set(candidatePlan.map((x) => x.path)).size !== 148) {
+if (candidatePlan.length !== 148 || new Set(candidatePlan.map((x) => x.path)).size !== 149) {
   fail("Candidate replay plan must contain 37 recovered historical and all 111 current local migrations");
 }
 
@@ -134,6 +134,10 @@ function assertGlobalFoundation(port) {
   if (fxExpenseCatalog !== "true|true|true|true") fail("Global multi-currency expense RPC, provenance columns or idempotency index missing: " + fxExpenseCatalog);
   const taxAuditCatalog = query(port, "plivex_migration_replay", "SELECT (to_regprocedure('public.global_publish_tax_rule_version(uuid,text)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_append_tax_calculation_audit(uuid,uuid,uuid,integer,jsonb)') IS NOT NULL)::text || '|' || EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='global' AND table_name='tax_calculation_audit')::text");
   if (taxAuditCatalog !== "true|true|true") fail("Global tax-rule publication or append-only tax audit storage missing: " + taxAuditCatalog);
+  const integrationCatalog = query(port, "plivex_migration_replay", "SELECT (to_regclass('global.integration_connections') IS NOT NULL)::text || '|' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='integration_connections' AND column_name='credential_secret_name')::text || '|' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='integration_connections' AND column_name='health_status')::text");
+  if (integrationCatalog !== "true|true|true") fail("Priority 3 integration registry or Vault metadata columns missing: " + integrationCatalog);
+  const integrationRpcSecurity = query(port, "plivex_migration_replay", "SELECT has_function_privilege('authenticated','public.global_list_integration_connections(uuid,uuid)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_list_integration_connections(uuid,uuid)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_save_integration_credentials(uuid,uuid,text,text,text,jsonb)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_save_integration_credentials(uuid,uuid,text,text,text,jsonb)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_get_integration_credentials(uuid,text)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_get_integration_credentials(uuid,text)','EXECUTE')::text");
+  if (integrationRpcSecurity !== "false|true|false|true|false|true") fail("Priority 3 integration RPCs are not service-role-only: " + integrationRpcSecurity);
   const quotationCatalog = query(port, "plivex_migration_replay", "SELECT (to_regclass('global.quotations') IS NOT NULL)::text || '|' || (to_regclass('global.quotation_items') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)') IS NOT NULL)::text || '|' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='quotations' AND column_name='creation_fingerprint')::text || '|' || COALESCE((SELECT relrowsecurity::text FROM pg_class WHERE oid='global.quotations'::regclass),'false')");
   if (quotationCatalog !== "true|true|true|true|true") fail("Global quotation tables, fingerprint, RLS or RPC missing: " + quotationCatalog);
   const quotationPrivileges = query(port, "plivex_migration_replay", "SELECT has_table_privilege('anon','global.quotations','SELECT')::text || '|' || has_table_privilege('authenticated','global.quotations','SELECT')::text || '|' || has_function_privilege('anon','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')::text");
@@ -384,7 +388,7 @@ function summary(port, remote) {
 
 const remotePort = Number(process.env.REMOTE_PGPORT || 5433);
 const candidatePort = Number(process.env.CANDIDATE_PGPORT || 5434);
-console.log("Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, 92 candidate replay entries including Global quotations.");
+console.log("Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, 149 candidate replay entries including Priority 3 integration credentials.");
 resetDb(remotePort);
 replay(remotePort, remotePlan, true);
 assertRls(remotePort, false);
