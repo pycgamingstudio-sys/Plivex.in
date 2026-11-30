@@ -105,6 +105,16 @@ jobs:
           CANDIDATE_PGPORT: "5434"
         run: node scripts/verify-migration-replay.mjs
 
+      - name: Apply post-manifest production migrations to disposable candidate
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130000001_global_invoice_cost_snapshots_and_profit_analytics.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130070000_nova_durable_slo_alert_events.sql
+
       - name: Verify Global trigger helper privileges in disposable candidate database
         env:
           PGHOST: 127.0.0.1
@@ -114,6 +124,14 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/202611150006_global_trigger_function_privileges.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/global-trigger-privileges.integration.sql
+
+      - name: Verify durable Nova SLO alert privacy and service-role permissions
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-slo-alerts.integration.sql
 
       - name: Always stop disposable databases
         if: always()
