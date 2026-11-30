@@ -6,6 +6,7 @@ import { validateGlobalBranchAction, validateGlobalBranchAgainstContext } from "
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const registry = read("../../../supabase/functions/_shared/assistant-tool-registry.mjs");
 const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const actionValidation = read("../../../supabase/functions/_shared/assistant-action-validation.mjs");
 const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
 const validAction = { type: "create_global_branch", payload: { name: "Delhi North", branch_code: "DEL-N", address: { city: "Delhi", country_code: "IN" } } };
@@ -22,8 +23,9 @@ test("branch creation is allow-listed and checked against live workspace context
   assert.equal(validateGlobalBranchAgainstContext(result, { branches: [] }).ok, true);
   assert.equal(validateGlobalBranchAgainstContext(result, { branches: [{ name: "Other", branch_code: "DEL-N" }] }).reason, "duplicate_code");
   assert.ok(registry.includes('create_global_branch: { module: "branches", approval: "user_confirmation"'));
-  assert.match(chat, /validateGlobalBranchAction/);
-  assert.match(chat, /type === "create_global_branch"/);
+  assert.match(actionValidation, /validateGlobalBranchAction/);
+  assert.match(chat, /validateAssistantAction/);
+  assert.match(chat, /validateGlobalBranchAgainstContext/);
 });
 
 test("branch confirmation is idempotent, Main Workspace scoped and post-verified", () => {
