@@ -12,6 +12,8 @@ jobs:
         with:
           node-version: 20
       - run: npm install --no-audit --no-fund
+      - name: Enforce repository path hygiene
+        run: npm run verify:repo-hygiene
       - name: Validate production-baseline replay script syntax
         run: bash -n scripts/verify-production-baseline-replay.sh
       - name: Verify Nova 21-item acceptance ledger
