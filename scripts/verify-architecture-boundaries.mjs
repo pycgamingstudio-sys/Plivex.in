@@ -68,7 +68,7 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
     }
 
     if (isTestSource) continue;
-    for (const specifier of importsFrom(source)) {
+    for (const specifier of importsFrom(source, repoPath)) {
       if (FORBIDDEN_FRONTEND_SPECIFIERS.some((pattern) => pattern.test(specifier))) {
         errors.push(`${repoPath}: frontend must not import a Supabase Edge Function source module (${specifier}).`);
       }
@@ -91,7 +91,7 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
   for (const file of functionFiles) {
     const repoPath = toRepoPath(root, file);
     const source = fs.readFileSync(file, "utf8");
-    for (const specifier of importsFrom(source)) {
+    for (const specifier of importsFrom(source, repoPath)) {
       const target = resolveRepoTarget(root, file, specifier);
       if (target?.startsWith("src/")) {
         errors.push(`${repoPath}: Edge Functions must not import browser application source (${specifier}).`);
