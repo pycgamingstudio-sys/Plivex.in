@@ -34,7 +34,7 @@ test("quotations keep workspace-country routing and explicit draft_test warning"
   const source = await read("../../../supabase/functions/global-quotations/index.ts");
   assert.match(source, /resolveSupabaseTaxRule/);
   assert.match(source, /\["IN","US","GB","AE","CA","AU","SG"\]/);
-  assert.match(source, /Draft baseline rule for testing only/);
+  assert.match(source, /Draft-test rule; not published for production tax invoice issuance/);
 });
 
 test("invoice and quotation handlers share exact integer-minor-unit tax arithmetic", async () => {
