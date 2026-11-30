@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Bot, CalendarClock, CheckCircle2, FileText, FolderPlus, MessageSquare, Plus, Search, Send, Sparkles, X } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { createNovaAdapter } from "@/lib/novaAdapter";
+import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../supabase/functions/_shared/nova-scheduled-tasks.mjs";
 
 const uid = () => crypto.randomUUID();
 const suggestions = ["Aaj ki sales ka summary do", "Pending invoices kitne hain?", "Is mahine ke expenses samjhao", "Low-stock products dikhao"];
@@ -18,6 +19,7 @@ export default function NovaPage() {
   const [projects, setProjects] = useState([]);
   const [projectId, setProjectId] = useState("");
   const [memories, setMemories] = useState([]);
+  const [schedules, setSchedules] = useState([]);
   const [view, setView] = useState("chats");
   const [draft, setDraft] = useState("");
   const [query, setQuery] = useState("");
@@ -25,6 +27,8 @@ export default function NovaPage() {
   const [memoryDraft, setMemoryDraft] = useState("");
   const [projectDraft, setProjectDraft] = useState("");
   const [scheduleDraft, setScheduleDraft] = useState("");
+  const [scheduleKind, setScheduleKind] = useState("daily");
+  const [scheduleTime, setScheduleTime] = useState("09:00");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [attachment, setAttachment] = useState(null);
@@ -43,10 +47,10 @@ export default function NovaPage() {
   useEffect(() => {
     let alive = true;
     setLoading(true);
-    Promise.all([adapter.listChats(), adapter.listProjects(), adapter.listMemory()])
-      .then(([c, p, m]) => {
+    Promise.all([adapter.listChats(), adapter.listProjects(), adapter.listMemory(), adapter.listSchedules()])
+      .then(([c, p, m, s]) => {
         if (!alive) return;
-        setChats(c); setProjects(p); setMemories(m);
+        setChats(c); setProjects(p); setMemories(m); setSchedules(s);
         if (c.length) { setActiveId(c[0].id); setMessages(c[0].messages || []); }
       })
       .catch((e) => alive && setError(e.message || "Nova could not load your workspace data."))
@@ -181,7 +185,40 @@ export default function NovaPage() {
   }
 
   async function createSchedule() {
-    setError("Scheduled tasks are not activated yet. The database foundation is in place; the secure Cron runner is the next implementation step.");
+    const prompt = scheduleDraft.trim();
+    if (!prompt) return;
+    const mode = classifyNovaScheduledPrompt(prompt);
+    if (!mode) {
+      setError("Automatic schedules are limited to read-only sales, pending-invoice, expense, low-stock and business-overview reports. Write actions are never auto-run.");
+      return;
+    }
+    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+    const metadata = { localTime: scheduleTime, weekday: 1, dayOfMonth: 1 };
+    const task = {
+      id: uid(), prompt, schedule_kind: scheduleKind, timezone, metadata,
+      next_run_at: nextNovaRunAt({ schedule_kind: scheduleKind, timezone, metadata }),
+      enabled: true, approval_required: false, last_status: "scheduled",
+    };
+    try {
+      await adapter.saveSchedule(task);
+      setSchedules((current) => [task, ...current]);
+      setScheduleDraft("");
+      setError("");
+    } catch (e) { setError(e.message || "Could not create scheduled task."); }
+  }
+
+  async function toggleSchedule(task, enabled) {
+    try {
+      const next = { ...task, enabled, last_status: enabled ? "scheduled" : "paused",
+        next_run_at: enabled ? nextNovaRunAt(task) : null };
+      await adapter.saveSchedule(next);
+      setSchedules((current) => current.map((item) => item.id === task.id ? { ...item, ...next } : item));
+    } catch (e) { setError(e.message || "Could not update scheduled task."); }
+  }
+
+  async function removeSchedule(id) {
+    try { await adapter.deleteSchedule(id); setSchedules((current) => current.filter((item) => item.id !== id)); }
+    catch (e) { setError(e.message || "Could not delete scheduled task."); }
   }
 
   function goInvoiceDesk() { navigate("/workspace/dashboard", { replace: false }); }
@@ -208,7 +245,7 @@ export default function NovaPage() {
           {view==="chats" && <div className="mt-3 max-h-[45vh] space-y-1 overflow-auto">{chats.filter((item)=>!projectId||item.projectId===projectId).map((chat)=> <button key={chat.id} onClick={()=>openChat(chat.id)} className={activeId===chat.id?"flex w-full items-center gap-2 rounded-xl bg-violet-50 px-3 py-2 text-left text-xs font-semibold text-violet-800":"flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs text-slate-600 hover:bg-slate-50"}><MessageSquare className="h-3.5 w-3.5 shrink-0" /><span className="min-w-0 flex-1 truncate">{chat.title}</span></button>)}</div>}
           {view==="projects" && <div className="mt-3 space-y-2"><input value={projectDraft} onChange={(e)=>setProjectDraft(e.target.value)} placeholder="Project name" className="w-full rounded-xl border px-3 py-2 text-xs"/><button onClick={createProject} className="w-full rounded-xl border px-3 py-2 text-xs font-semibold"><FolderPlus className="mr-1 inline h-4 w-4"/>Create project</button><select value={projectId} onChange={(e)=>setProjectId(e.target.value)} className="w-full rounded-xl border px-3 py-2 text-xs"><option value="">All projects</option>{projects.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select>{projects.map(p=><p key={p.id} className="truncate rounded-lg bg-slate-50 p-2 text-xs">{p.name}</p>)}</div>}
           {view==="memory" && <div className="mt-3 space-y-2"><textarea value={memoryDraft} onChange={(e)=>setMemoryDraft(e.target.value)} placeholder="Business memory to remember..." className="w-full rounded-xl border p-2 text-xs"/><button onClick={addMemory} className="w-full rounded-xl bg-violet-700 px-3 py-2 text-xs font-semibold text-white">Save memory</button>{memories.map(m=><div key={m.id} className="rounded-xl border border-slate-100 p-2 text-xs"><p>{m.text}</p><button onClick={()=>deleteMemory(m.id)} className="mt-1 text-red-600">Delete</button></div>)}</div>}
-          {view==="scheduled" && <div className="mt-3 space-y-2"><textarea value={scheduleDraft} onChange={(e)=>setScheduleDraft(e.target.value)} placeholder="e.g. Send me yesterday's sales summary every morning" className="w-full rounded-xl border p-2 text-xs"/><button onClick={createSchedule} className="w-full rounded-xl border px-3 py-2 text-xs font-semibold"><CalendarClock className="mr-1 inline h-4 w-4"/>Add scheduled task</button><p className="text-[11px] text-amber-700">Cron execution is not active yet. No task will run until the secure scheduler is deployed.</p></div>}
+          {view==="scheduled" && <div className="mt-3 space-y-2"><textarea value={scheduleDraft} onChange={(e)=>setScheduleDraft(e.target.value)} placeholder="e.g. Show me yesterday sales summary" className="w-full rounded-xl border p-2 text-xs"/><div className="grid grid-cols-2 gap-2"><select value={scheduleKind} onChange={(e)=>setScheduleKind(e.target.value)} className="rounded-xl border px-2 py-2 text-xs"><option value="daily">Every day</option><option value="weekly">Every week (Monday)</option><option value="monthly">Every month (1st)</option></select><input type="time" value={scheduleTime} onChange={(e)=>setScheduleTime(e.target.value)} className="rounded-xl border px-2 py-2 text-xs"/></div><button onClick={createSchedule} className="w-full rounded-xl bg-violet-700 px-3 py-2 text-xs font-semibold text-white"><CalendarClock className="mr-1 inline h-4 w-4"/>Add scheduled task</button><p className="text-[10px] text-slate-500">Only read-only reports can run automatically. Tasks use your device timezone.</p>{schedules.map((task)=><div key={task.id} className="rounded-xl border border-slate-100 bg-white p-2"><div className="flex items-start gap-2"><div className="min-w-0 flex-1"><p className="text-xs font-semibold">{task.prompt}</p><p className="mt-1 text-[10px] text-slate-500">{task.schedule_kind} · {task.metadata?.localTime||"09:00"} · {task.timezone}</p><p className="mt-1 text-[10px] text-slate-500">Status: {task.last_status} · Next: {task.next_run_at?formatTime(task.next_run_at):"Not scheduled"}</p></div><input type="checkbox" checked={Boolean(task.enabled)} onChange={(e)=>toggleSchedule(task,e.target.checked)} aria-label="Enable scheduled task"/></div>{task.runs?.[0]?.result?.text&&<p className="mt-2 whitespace-pre-wrap rounded-lg bg-violet-50 p-2 text-[10px] text-slate-700">{task.runs[0].result.text}</p>}<div className="mt-1 flex justify-end"><button onClick={()=>removeSchedule(task.id)} className="text-[10px] text-red-600">Delete</button></div></div>)}</div>}
         </aside>
         <main className="flex min-h-[680px] min-w-0 flex-col bg-[#FAF9FD]">
           {view!=="chats" ? <div className="m-4 rounded-2xl border border-violet-100 bg-white p-5"><h2 className="font-bold">{view==="memory"?"Permanent business memory":view==="projects"?"Projects":"Scheduled tasks"}</h2><p className="mt-2 text-sm text-slate-500">Manage Nova's workspace context from the left panel. Data is stored in Supabase and protected by workspace membership policies.</p></div> :
