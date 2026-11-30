@@ -9,6 +9,7 @@ declare
   v_definer_count integer;
   v_unsafe_count integer;
   v_unsafe_names text;
+  v_scope_names text;
   v_checked integer:=0;
 begin
   for r in
@@ -113,8 +114,26 @@ begin
       and lower(pg_get_functiondef(p.oid)) like '%p_user_id is distinct from auth.uid()%'
       and lower(pg_get_functiondef(p.oid)) like '%public.global_manage_quotation(%'
     );
+  select string_agg(n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')', '; ' order by n.nspname,p.proname)
+  into v_scope_names
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname in ('public','global') and p.prosecdef
+    and has_function_privilege('authenticated',p.oid,'EXECUTE')
+    and pg_get_function_identity_arguments(p.oid) ilike '%workspace_id%'
+    and lower(pg_get_functiondef(p.oid)) not like '%has_ws_role(%'
+    and lower(pg_get_functiondef(p.oid)) not like '%main_workspace_user_has_permission(%'
+    and lower(pg_get_functiondef(p.oid)) not like '%global.is_workspace_member(%'
+    and lower(pg_get_functiondef(p.oid)) not like '%global.is_workspace_admin(%'
+    and lower(pg_get_functiondef(p.oid)) not like '%workspace_members%'
+    and lower(pg_get_functiondef(p.oid)) not like '%profiles%'
+    and not (
+      p.proname='global_manage_quotation'
+      and lower(pg_get_functiondef(p.oid)) like '%p_user_id is distinct from auth.uid()%'
+      and lower(pg_get_functiondef(p.oid)) like '%public.global_manage_quotation(%'
+    );
   if v_unsafe_count>0 then
-    raise exception 'Found % authenticated SECURITY DEFINER workspace RPCs without a recognised scope guard',v_unsafe_count;
+    raise exception 'Found % authenticated SECURITY DEFINER workspace RPCs without a recognised scope guard: %',
+      v_unsafe_count,coalesce(v_scope_names,'<none>');
   end if;
 end
 $test$;
