@@ -108,12 +108,12 @@ export default function TeamManagement() {
                     <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${statusStyle(m.status)}`}>{({ invited: 'Pending', accepted: 'Accepted', active: 'Active' })[m.status]}</span></td>
                     <td className="px-4 py-3">
                       <div className="flex items-center justify-end gap-1.5">
-                        {normalizeRole(m.role) !== "admin" ? (
+                        {!m.isOwner ? (
                           <button onClick={() => { actions.clearError(); setEditTarget(m); }} className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="Edit role"><Pencil className="h-3.5 w-3.5" /></button>
                         ) : (
                           <span className="rounded-lg bg-[#6D28D9]/10 px-2 py-1.5 text-[9px] font-bold uppercase text-[#6D28D9]">Owner · Locked</span>
                         )}
-                        {normalizeRole(m.role) !== 'admin' && <button onClick={() => removeMember(m)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete member"><Trash2 className="h-3.5 w-3.5" /></button>}
+                        {!m.isOwner && <button onClick={() => removeMember(m)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete member"><Trash2 className="h-3.5 w-3.5" /></button>}
                       </div>
                     </td>
                   </tr>
