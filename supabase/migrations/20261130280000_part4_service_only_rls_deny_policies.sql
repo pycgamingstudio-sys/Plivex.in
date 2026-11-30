@@ -76,12 +76,16 @@ as $function$
       and wm.status='active'
       and (
         p_branch_id is null
-        or wm.role in ('owner','admin')
-        or exists(select 1 from global.workspace_branches b
-          where b.workspace_id=p_workspace_id and b.id=p_branch_id and b.status='active')
-          and exists(select 1 from global.workspace_branch_members bm
-            where bm.workspace_id=p_workspace_id and bm.branch_id=p_branch_id
-              and bm.user_id=wm.user_id and bm.status='active')
+        or (
+          exists(select 1 from global.workspace_branches b
+            where b.workspace_id=p_workspace_id and b.id=p_branch_id and b.status='active')
+          and (
+            wm.role in ('owner','admin')
+            or exists(select 1 from global.workspace_branch_members bm
+              where bm.workspace_id=p_workspace_id and bm.branch_id=p_branch_id
+                and bm.user_id=wm.user_id and bm.status='active')
+          )
+        )
       )
   );
 $function$;
