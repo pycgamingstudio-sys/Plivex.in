@@ -110,7 +110,8 @@ const AuthenticatedApp = () => {
 
   // Render the shared application routes
   return (
-    <Routes>
+    <>
+      <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -173,8 +174,9 @@ const AuthenticatedApp = () => {
         </Route>
       </Route>
       <Route path="*" element={<PageNotFound />} />
-    </Routes>
-    <NovaFloatingButton />
+      </Routes>
+      <NovaFloatingButton />
+    </>
   );
 };
 
