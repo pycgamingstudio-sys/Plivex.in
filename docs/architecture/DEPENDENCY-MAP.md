@@ -58,6 +58,24 @@ Pending draft + explicit user confirmation
 - Frontend code uses `src/api/` adapters and `src/lib/` auth/workspace services. Edge Functions must not import browser application source; browser code must not import Edge Function source.
 - Applied SQL history lives in `supabase/migrations/`; recovered remote migration snapshots live in `supabase/recovered_remote_migrations/`. Both are historical records, not a cleanup target.
 
+## Main Workspace operational business intelligence
+
+```text
+Main Workspace Dashboard / Business Analytics
+  └─ WorkspaceOperationalInsights
+       ├─ sweep-workspace-business-insights (valid user JWT + active workspace membership)
+       │    └─ canonical _shared/operational-insights.mjs
+       └─ main_workspace_list_business_insights / main_workspace_acknowledge_business_insight
+
+pg_cron (every six hours)
+  └─ sweep-workspace-business-insights (private Vault cron secret)
+       ├─ scans each Main Workspace with service-role queries scoped by workspace_id
+       ├─ canonical _shared/operational-insights.mjs
+       └─ persist_workspace_business_insights (service-role-only persistence)
+```
+
+**Invariant:** the browser never reads or writes the insight storage table directly. Authenticated refreshes validate the bearer JWT and active workspace membership server-side; scheduled sweeps use a Vault-backed cron secret. Persisted alerts are workspace-scoped and exposed only through role-checked RPCs. Signals recommend actions; Nova's existing assistant-confirm boundary remains the only write-execution path and requires explicit user confirmation.
+
 ## Country and tax boundaries
 
 - Main Workspace is shared across IN, US, GB, AE, CA, AU and SG. Workspace country selects regional behavior; it does not select a separate Global Workspace product.
