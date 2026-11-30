@@ -8,6 +8,7 @@ test("sales fulfilment supports order reservation, backorders, picking and packi
  assert.match(migration,/main_workspace_create_fulfilment/);
  assert.match(migration,/main_workspace_set_fulfilment_stage/);
  assert.match(migration,/backorder_quantity/);
+ assert.match(migration,/p_lines is null or jsonb_typeof\(p_lines\) is distinct from 'array'/);
 });
 test("dispatch is the stock movement boundary and supports partial dispatch",()=>{
  assert.match(migration,/main_workspace_dispatch_fulfilment/);
@@ -19,6 +20,7 @@ test("proof of delivery and fulfilment closure are controlled",()=>{
  assert.match(migration,/proof_of_delivery/);
  assert.match(migration,/main_workspace_close_fulfilment/);
  assert.match(migration,/closure_reason_required/);
+ assert.match(migration,/p_items is null or jsonb_typeof\(p_items\) is distinct from 'array'/);
 });
 test("invoice issuance linked to delivered fulfilment does not deduct stock twice",()=>{
  assert.match(migration,/main_workspace_link_invoice_to_fulfilment/);

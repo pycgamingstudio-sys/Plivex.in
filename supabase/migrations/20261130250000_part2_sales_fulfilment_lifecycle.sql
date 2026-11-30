@@ -75,7 +75,8 @@ begin
  if v_user is null or not public.has_ws_role(
    p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]
  ) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
- if p_warehouse_id is null or p_source_document_type not in ('sales_order','delivery_order','manual_order')
+ if p_warehouse_id is null or p_source_document_type is null or p_source_document_type not in ('sales_order','delivery_order','manual_order')
+   or p_lines is null or jsonb_typeof(p_lines) is distinct from 'array'
    or nullif(btrim(p_source_document_id),'') is null or p_idempotency_key is null
    or jsonb_typeof(p_lines)<>'array' or jsonb_array_length(p_lines)=0 or jsonb_array_length(p_lines)>300 then
    return jsonb_build_object('ok',false,'reason','invalid_fulfilment_request');
@@ -160,11 +161,11 @@ begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
    return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
- if p_next_stage not in ('picking','packed') then return jsonb_build_object('ok',false,'reason','invalid_fulfilment_stage'); end if;
+ if p_next_stage is null or p_next_stage not in ('picking','packed') then return jsonb_build_object('ok',false,'reason','invalid_fulfilment_stage'); end if;
  select * into v_row from public.sales_fulfilments
  where workspace_id=p_workspace_id and id=p_fulfilment_id for update;
  if not found then return jsonb_build_object('ok',false,'reason','fulfilment_not_found'); end if;
- if p_next_stage='picking' and v_row.status not in ('reserved','backordered') then
+ if p_next_stage='picking' and v_row.status not in ('reserved','backordered','partially_dispatched') then
    return jsonb_build_object('ok',false,'reason','fulfilment_not_ready_for_picking');
  end if;
  if p_next_stage='packed' and v_row.status<>'picking' then
@@ -193,7 +194,7 @@ begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
    return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
- if p_idempotency_key is null or jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0 then
+ if p_idempotency_key is null or p_items is null or jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)=0 then
    return jsonb_build_object('ok',false,'reason','invalid_dispatch_request');
  end if;
  select * into v_header from public.sales_fulfilments
@@ -257,8 +258,8 @@ begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
    return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
- if jsonb_typeof(p_items)<>'array' or jsonb_array_length(p_items)=0
-    or jsonb_typeof(p_pod)<>'object'
+ if p_items is null or jsonb_typeof(p_items) is distinct from 'array' or jsonb_array_length(p_items)=0
+    or p_pod is null or jsonb_typeof(p_pod) is distinct from 'object'
     or length(btrim(coalesce(p_pod->>'reference','')))<2
     or length(btrim(coalesce(p_pod->>'received_by','')))<2 then
    return jsonb_build_object('ok',false,'reason','proof_of_delivery_required');
@@ -315,7 +316,9 @@ begin
  end if;
  select * into v_header from public.sales_fulfilments
  where workspace_id=p_workspace_id and id=p_fulfilment_id for update;
- if not found or v_header.status<>'delivered' then
+ if not found then return jsonb_build_object('ok',false,'reason','fulfilment_not_found'); end if;
+ if v_header.status='closed' then return jsonb_build_object('ok',true,'status','closed','duplicate',true); end if;
+ if v_header.status<>'delivered' then
    return jsonb_build_object('ok',false,'reason','fulfilment_not_fully_delivered');
  end if;
  if exists(select 1 from public.sales_fulfilment_lines
@@ -357,6 +360,10 @@ begin
  where workspace_id=p_workspace_id and id=p_invoice_id for update;
  if not found or not v_invoice.is_draft or v_invoice.stock_applied then
    return jsonb_build_object('ok',false,'reason','invoice_must_be_unissued_draft');
+ end if;
+ if v_invoice.fulfilment_id is not null then
+   if v_invoice.fulfilment_id=p_fulfilment_id then return jsonb_build_object('ok',true,'duplicate',true,'invoice_id',p_invoice_id,'fulfilment_id',p_fulfilment_id); end if;
+   return jsonb_build_object('ok',false,'reason','invoice_already_linked_to_fulfilment');
  end if;
  select * into v_header from public.sales_fulfilments
  where workspace_id=p_workspace_id and id=p_fulfilment_id for update;
