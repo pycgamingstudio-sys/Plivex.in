@@ -1,6 +1,9 @@
 -- Part 2: staged warehouse transfers and batch-quality allocation guards.
 begin;
 
+alter table global.stock_transfers drop constraint if exists stock_transfers_status_check;
+alter table global.stock_transfers drop constraint if exists global_stock_transfers_status_check;
+
 do $constraints$
 begin
   if not exists(select 1 from pg_constraint where conname='global_stock_transfers_status_check') then
@@ -51,6 +54,7 @@ create table if not exists global.stock_transfer_in_transit (
   quality_status text not null default 'released' check(quality_status in ('released','quarantined','recalled','quality_rejected')),
   quantity_dispatched numeric(18,4) not null check(quantity_dispatched>0),
   quantity_remaining numeric(18,4) not null check(quantity_remaining>=0 and quantity_remaining<=quantity_dispatched),
+  check(expires_on is null or manufactured_on is null or expires_on>=manufactured_on),
   created_at timestamptz not null default now(),
   unique(id,workspace_id)
 );
