@@ -113,6 +113,20 @@ begin
   or not has_function_privilege('service_role','public.main_workspace_request_approval_v2(text,uuid,text,text,text,numeric,text,jsonb,jsonb)','EXECUTE') then
   raise exception 'Approval request v2 must remain server-only';
  end if;
+ if has_function_privilege('authenticated','public.main_workspace_user_can_access_scope(text,uuid,text,text)','EXECUTE')
+  or not has_function_privilege('service_role','public.main_workspace_user_can_access_scope(text,uuid,text,text)','EXECUTE') then
+  raise exception 'Member scope resolver must remain server-only';
+ end if;
+ if has_table_privilege('authenticated','public.workspace_member_scope_grants','SELECT')
+  or not has_table_privilege('service_role','public.workspace_member_scope_grants','SELECT')
+  or has_table_privilege('authenticated','public.workspace_subscription_provider_events','SELECT')
+  or not has_table_privilege('service_role','public.workspace_subscription_provider_events','SELECT')
+  or has_table_privilege('authenticated','public.workspace_document_storage_cleanup','SELECT')
+  or not has_table_privilege('service_role','public.workspace_document_storage_cleanup','SELECT')
+  or has_table_privilege('authenticated','public.workspace_plan_catalogue','SELECT')
+  or not has_table_privilege('service_role','public.workspace_plan_catalogue','SELECT') then
+  raise exception 'Scope, billing and document cleanup metadata must remain server-only';
+ end if;
  if has_function_privilege('authenticated','public.escalate_main_workspace_parallel_approval_steps(integer)','EXECUTE')
   or not has_function_privilege('service_role','public.escalate_main_workspace_parallel_approval_steps(integer)','EXECUTE') then
   raise exception 'Approval escalation worker must remain server-only';
