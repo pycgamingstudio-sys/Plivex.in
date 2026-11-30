@@ -271,8 +271,8 @@ INSERT INTO global.purchase_bills(
  0,0,54321,'posted','99999999-9999-4999-8999-999999999992',
  md5('bank-match-supplier-bill-fixture'),'99999999-9999-4999-8999-999999999993',now()
 ) ON CONFLICT(id) DO NOTHING;
-SELECT set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999993',true);
-SELECT set_config('request.jwt.claim.role','authenticated',true);
+SELECT set_config('request.jwt.claim.sub','99999999-9999-4999-8999-999999999993',false);
+SELECT set_config('request.jwt.claim.role','authenticated',false);
 
 SET ROLE authenticated;
 DO $party_balance_aging$
@@ -491,5 +491,7 @@ BEGIN
 END
 $invoice_rpc_privileges$;
 RESET ROLE;
+SELECT set_config('request.jwt.claim.sub','',false);
+SELECT set_config('request.jwt.claim.role','',false);
 
 SELECT 'PASS GB invoice numbering, VAT snapshot, immutability, payment/refund ledger, reconciliation and non-GB fail-closed issuance' AS result;
