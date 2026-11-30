@@ -8,6 +8,7 @@ declare
   v_privilege text;
   v_definer_count integer;
   v_unsafe_count integer;
+  v_unsafe_names text;
   v_checked integer:=0;
 begin
   for r in
@@ -71,9 +72,17 @@ begin
   from pg_proc p join pg_namespace n on n.oid=p.pronamespace
   where n.nspname in ('public','global') and p.prosecdef
     and has_function_privilege('authenticated',p.oid,'EXECUTE');
+  select string_agg(n.nspname||'.'||p.proname||'('||pg_get_function_identity_arguments(p.oid)||')', '; ' order by n.nspname,p.proname)
+  into v_unsafe_names
+  from pg_proc p join pg_namespace n on n.oid=p.pronamespace
+  where n.nspname in ('public','global') and p.prosecdef
+    and has_function_privilege('authenticated',p.oid,'EXECUTE')
+    and (position('auth.uid()' in lower(pg_get_functiondef(p.oid)))=0
+      or coalesce(array_to_string(p.proconfig,','),'') not ilike '%search_path=%'
+      or has_function_privilege('anon',p.oid,'EXECUTE'));
   if v_definer_count=0 or v_unsafe_count>0 then
-    raise exception 'Authenticated SECURITY DEFINER baseline failed: total %, unsafe %',
-      v_definer_count,v_unsafe_count;
+    raise exception 'Authenticated SECURITY DEFINER baseline failed: total %, unsafe %, functions %',
+      v_definer_count,v_unsafe_count,coalesce(v_unsafe_names,'<none>');
   end if;
 
   select count(*) into v_unsafe_count
