@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildWorkspaceOperationalInsights } from "./operational-insights.js";
+import { buildWorkspaceOperationalInsights } from "../analytics/operational-insights.js";
 
 test("detects low stock, overdue invoices, late purchase orders and missed CRM follow-ups", () => {
   const result = buildWorkspaceOperationalInsights({
