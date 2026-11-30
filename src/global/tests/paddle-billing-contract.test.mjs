@@ -18,6 +18,7 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
   const helper = await read("../../../supabase/functions/_shared/paddle.ts");
   const webhook = await read("../../../supabase/functions/paddle-webhook/index.ts");
   const migration = await read("../../../supabase/migrations/20261122190000_paddle_billing.sql");
+  const reconciliationMigration = await read("../../../supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql");
   assert.match(helper, /HMAC/);
   assert.match(helper, /Paddle-Signature|h1/);
   assert.match(webhook, /verifyPaddleWebhookSignature/);
@@ -26,8 +27,8 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
   assert.match(webhook, /event_id/); 
   assert.match(webhook, /transaction\.payment_failed/);
   assert.match(migration, /provider_subscription_id/); 
-  assert.match(migration, /provider_event_created_at/); 
-  assert.match(migration, /workspace_subscription_provider_events/);
+  assert.match(reconciliationMigration, /provider_event_created_at/); 
+  assert.match(reconciliationMigration, /workspace_subscription_provider_events/);
   assert.match(migration, /GRANT EXECUTE.*service_role/s);
 });
 
