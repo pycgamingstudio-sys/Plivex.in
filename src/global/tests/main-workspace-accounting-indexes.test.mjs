@@ -24,11 +24,16 @@ test("The migration replay manifest and source script include all Stage 1 migrat
  // The captured_at field remains the historical source snapshot; the local
  // migration inventory is maintained as new forward-only migrations are added.
  assert.equal(manifest.captured_at,"2026-11-14");
- assert.equal(manifest.local_migration_files,168);
+ assert.equal(manifest.local_migration_files,176);
  assert.equal(manifest.local_migration_files,manifest.local_only_files.length+manifest.basename_matches.length);
  assert.ok(manifest.local_only_files.includes("20261128160000_main_workspace_accounting_period_close.sql"));
  assert.ok(manifest.local_only_files.includes("20261128170000_main_workspace_recurring_schedule_anchor_dates.sql"));
  assert.ok(manifest.local_only_files.includes("20261128180000_main_workspace_accounting_sales_fk_indexes.sql"));
+ assert.ok(manifest.local_only_files.includes("20261130100000_part1_procurement_three_way_match.sql"));
+ assert.ok(manifest.local_only_files.includes("20261130120000_part1_verified_customer_portal.sql"));
+ assert.ok(manifest.local_only_files.includes("20261130130000_part1_legal_entity_transaction_context.sql"));
+ assert.ok(manifest.local_only_files.includes("20261130160000_part1_customer_portal_all_workspaces.sql"));
+ assert.ok(manifest.local_only_files.includes("20261130170000_part1_legal_entity_default_guard.sql"));
  assert.ok(manifest.local_only_files.includes("20261128190000_main_workspace_sales_challan_reservations.sql"));
  assert.ok(manifest.local_only_files.includes("20261129090000_main_workspace_cash_flow_statement.sql"));
  assert.ok(manifest.local_only_files.includes("20261129200000_stage2_branch_active_access_guard.sql"));
