@@ -12,7 +12,7 @@ const ALLOWED_ORIGINS=new Set(["https://plivex.in","https://www.plivex.in","http
 const corsHeaders=(origin:string)=>({
  "Access-Control-Allow-Origin":ALLOWED_ORIGINS.has(origin)?origin:"https://plivex.in",
  "Vary":"Origin",
- "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info, x-cron-secret",
+ "Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version, x-cron-secret",
  "Access-Control-Allow-Methods":"POST, OPTIONS"
 });
 const respond=(body:unknown,status=200,origin="")=>new Response(JSON.stringify(body),{
