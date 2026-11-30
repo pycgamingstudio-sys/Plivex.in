@@ -1,6 +1,6 @@
 # Exact duplicate-content review register
 
-**Snapshot:** Main commit `e089acd457f125adeb500e560af1d75dcd4d9028` (2026-11-30). The 27 groups below were identified by identical Git blob SHA, meaning exact byte-for-byte file contents at this snapshot.
+**Snapshot:** Main baseline `e089acd457f125adeb500e560af1d75dcd4d9028` plus this AI-readiness refactor (2026-11-30). The 27 groups below were identified by identical Git blob SHA, meaning exact byte-for-byte file contents in the reviewed branch snapshot.
 
 **Important:** An identical hash is an investigation clue, not permission to delete or consolidate. No files in this register are deleted by this refactor.
 

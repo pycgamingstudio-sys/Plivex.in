@@ -1,18 +1,18 @@
 # Plivex repository map
 
-**Snapshot:** main baseline `e089acd457f125adeb500e560af1d75dcd4d9028`, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
+**Snapshot:** Main baseline `e089acd457f125adeb500e560af1d75dcd4d9028` plus this AI-readiness refactor, inspected 2026-11-30. Counts are a point-in-time Git tree inventory, not a quality score.
 
 ## Inventory
 | Measure | Count |
 | --- | ---: |
-| Git tree entries | 1,050 |
-| Files | 936 |
-| Directories | 114 |
-| Files under src/ | 373 |
-| Files under supabase/functions/ | 228 |
+| Git tree entries | 1,065 |
+| Files | 950 |
+| Directories | 115 |
+| Files under src/ | 375 |
+| Files under supabase/functions/ | 233 |
 | Top-level Edge Function index.ts entrypoints | 55 |
 | SQL files under supabase/migrations/ | 135 |
-| Test-named files (path/name heuristic) | 220 |
+| Test-named files (path/name heuristic) | 222 |
 
 “Test-named” is a path/filename count, not proof that all tests execute or pass.
 
@@ -80,5 +80,7 @@ See MODULE-OWNERSHIP.md, WORKSPACE-LIFECYCLE.md and AI-REFACTOR-PLAYBOOK.md.
 ## Current large-file guidance
 - Active invoice desk: `src/pages/Home.jsx` is the route/orchestration shell; editor, preview, dialogs, pricing, and pure document helpers are in dedicated modules.
 - Active dashboard sales: `src/components/dashboard/SalesTab.jsx` owns sales list and orchestration; `src/components/dashboard/sales/QuotationModal.jsx` owns quotation creation UI.
-- Nova chat: `supabase/functions/assistant-chat/index.ts` remains the deployed request entrypoint; pure client/invoice/expense conversation parsing is in `supabase/functions/_shared/assistant-conversation-parsers.mjs`.
+- Nova chat: `supabase/functions/assistant-chat/index.ts` remains the deployed request entrypoint; pure client/invoice/expense conversation parsing is in `supabase/functions/_shared/assistant-conversation-parsers.mjs`. Its source parity snapshot and function-local shared copy are intentionally kept synchronized.
+- Current active large orchestrators: `src/pages/Home.jsx` (~59 KB), `src/components/dashboard/SalesTab.jsx` (~35 KB), `supabase/functions/assistant-chat/index.ts` (~146 KB), and `supabase/functions/assistant-confirm/index.ts` (~81 KB). Continue extracting only cohesive responsibilities with focused tests.
+- `src/components/global/GlobalPart4Panel.jsx`, `GlobalInvoicesPanel.jsx`, and `GlobalEnterprisePanel.jsx` are legacy standalone GlobalApp surfaces, not targets for new Main Workspace feature work. Their size is not a reason to refactor them before the legacy deployment/route audit.
 - Legacy-only Global Workspace UI panels under `src/components/global/Global*Panel.jsx` are not the active unified dashboard implementation. See RETIRED-LEGACY.md before touching them.

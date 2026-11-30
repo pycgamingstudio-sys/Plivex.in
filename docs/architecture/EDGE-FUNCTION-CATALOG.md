@@ -1,6 +1,6 @@
 # Supabase Edge Function catalog
 
-**Snapshot:** Main commit `e089acd457f125adeb500e560af1d75dcd4d9028` (2026-11-30). Count includes first-level `supabase/functions/<name>/index.ts` files only.
+**Snapshot:** Main baseline `e089acd457f125adeb500e560af1d75dcd4d9028` plus this AI-readiness refactor (2026-11-30). Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
 There are **55 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 

@@ -1,6 +1,6 @@
 # Plivex dependency and runtime map
 
-**Reviewed against Main commit:** `e089acd457f125adeb500e560af1d75dcd4d9028` (2026-11-30). This is a human-reviewed high-level map, not a complete generated import graph.
+**Reviewed against Main baseline:** `e089acd457f125adeb500e560af1d75dcd4d9028` plus this AI-readiness refactor (2026-11-30). This is a human-reviewed high-level map, not a complete generated import graph.
 
 ## Application runtime
 
