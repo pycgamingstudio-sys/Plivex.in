@@ -39,7 +39,7 @@ test("OCR creates and enforces a private, bounded MIME-restricted storage bucket
   const ensure=platform.slice(start,end);
   assert.match(ensure,/listBuckets\(\)/);
   assert.ok(ensure.includes("existing.public !== false"));
-  assert.ok(ensure.includes("fileSizeLimit: MAX_FILE_BYTES"));
+  assert.ok(ensure.includes("createBucket(name, { public: false, fileSizeLimit: MAX_FILE_BYTES, allowedMimeTypes: mimeTypes }"));
   assert.ok(ensure.includes("fileSizeLimit: MAX_FILE_BYTES"));
   assert.ok(ensure.includes("allowedMimeTypes: mimeTypes"));
   const startOcr=platform.indexOf("async function processOcr");
