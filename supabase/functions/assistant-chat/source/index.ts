@@ -1604,7 +1604,7 @@ Deno.serve(async (req: Request) => {
               requestId, startedAt, finishedAt, status, ttftMs: metricContext.ttftMs,
               requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
             });
-            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
+            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground({ ...metric, slo_breaches: alert?.breaches || [], duration_threshold_ms: alert?.duration_threshold_ms || null, ttft_threshold_ms: alert?.ttft_threshold_ms || null }); }
             try { controller.close(); } catch { /* already closed */ }
           }
         })();
@@ -1618,7 +1618,7 @@ Deno.serve(async (req: Request) => {
     requestId, startedAt, finishedAt, status: response.status, ttftMs: metricContext.ttftMs,
     requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
   });
-  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
+  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground({ ...metric, slo_breaches: alert?.breaches || [], duration_threshold_ms: alert?.duration_threshold_ms || null, ttft_threshold_ms: alert?.ttft_threshold_ms || null }); }
   const headers = new Headers(response.headers);
   headers.set("X-Request-ID", requestId);
   headers.set("Server-Timing", "app;dur=" + metric.duration_ms);
