@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { allowedCategories, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../_shared/assistant-conversation-parsers.mjs";
+import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../_shared/assistant-conversation-parsers.mjs";
 import { createAssistantRequestMetric, createAssistantSloAlert } from "../_shared/assistant-observability.mjs";
 import { persistNovaRequestMetric } from "../_shared/assistant-metric-persistence.mjs";
 import { persistNovaSloAlert } from "../_shared/assistant-slo-alert-persistence.mjs";
