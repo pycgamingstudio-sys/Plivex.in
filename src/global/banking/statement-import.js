@@ -59,7 +59,7 @@ export function parseBankStatementImport(csvText) {
   if (dateIndex < 0 || descriptionIndex < 0 || (amountIndex < 0 && debitIndex < 0 && creditIndex < 0)) {
     throw new Error("CSV needs Date, Description/Narration and Amount or Debit/Credit columns.");
   }
-  const valid = [], errors = [], seenReferences = new Map();
+  const valid = [], errors = [], seenReferences = new Map(), seenFingerprints = new Map();
   rows.slice(1).forEach((cells, index) => {
     const sourceRow = index + 2;
     const rawRow = Object.fromEntries(headers.map((header, i) => [header || ("column_" + (i + 1)), cells[i] ?? ""]));
@@ -102,7 +102,20 @@ export function parseBankStatementImport(csvText) {
       }
       seenReferences.set(referenceKey, sourceRow);
     }
+    const normalizedDescription = description.toLowerCase().replace(/[^a-z0-9]/g, "");
+    const fingerprint = [date, direction, amount.toFixed(4), normalizedDescription, reference.toLowerCase()].join("|");
+    if (seenFingerprints.has(fingerprint)) {
+      issue("Duplicate transaction fingerprint; first seen on row " + seenFingerprints.get(fingerprint) + "."); return;
+    }
+    seenFingerprints.set(fingerprint, sourceRow);
     valid.push({ date, description, reference: reference || null, amount, direction, sourceRow, rawRow });
   });
-  return { rows: valid, errors, totalRows: rows.length - 1 };
+  const duplicateCount = errors.filter((row) => /duplicate/i.test(row.reason)).length;
+  const summary = {
+    accepted: valid.length,
+    duplicate: duplicateCount,
+    rejected: errors.length - duplicateCount,
+    reviewRequired: valid.filter((row) => !row.reference).length,
+  };
+  return { rows: valid, errors, totalRows: rows.length - 1, summary };
 }
