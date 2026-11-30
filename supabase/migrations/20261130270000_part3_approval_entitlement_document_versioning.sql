@@ -529,6 +529,25 @@ grant execute on function public.expire_main_workspace_approval_requests(integer
 select cron.schedule('plivex-main-workspace-approval-expiry','*/5 * * * *','select public.expire_main_workspace_approval_requests(500);');
 
 
+create or replace function public.prevent_main_workspace_approval_snapshot_mutation()
+returns trigger language plpgsql set search_path=pg_catalog,public as $function$
+begin
+ if new.approval_snapshot is distinct from old.approval_snapshot
+  or new.approval_snapshot_hash is distinct from old.approval_snapshot_hash
+  or new.approval_groups is distinct from old.approval_groups
+  or new.approval_levels is distinct from old.approval_levels
+  or new.escalation_role is distinct from old.escalation_role
+  or new.expires_at is distinct from old.expires_at then
+  raise exception 'APPROVAL_SNAPSHOT_IMMUTABLE' using errcode='42501';
+ end if;
+ return new;
+end;
+$function$;
+drop trigger if exists workspace_approval_snapshot_immutable on public.workspace_approval_requests;
+create trigger workspace_approval_snapshot_immutable before update on public.workspace_approval_requests
+for each row execute function public.prevent_main_workspace_approval_snapshot_mutation();
+revoke all on function public.prevent_main_workspace_approval_snapshot_mutation() from public,anon,authenticated;
+
 -- Expire requests in bounded batches. Expiry never approves or bypasses a step.
 create or replace function public.main_workspace_cancel_approval_v2(p_workspace_id text,p_actor_id uuid,p_request_id uuid)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
