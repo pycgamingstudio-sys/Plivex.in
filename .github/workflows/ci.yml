@@ -14,6 +14,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - name: Validate production-baseline replay script syntax
         run: bash -n scripts/verify-production-baseline-replay.sh
+      - name: Verify Nova 21-item acceptance ledger
+        run: npm run verify:nova-ledger
+      - run: node --test scripts/verify-nova-acceptance-ledger.test.mjs
       - run: npm run test:membership
       - run: npm run test:global
       - name: Test Plivex AI tool registry
