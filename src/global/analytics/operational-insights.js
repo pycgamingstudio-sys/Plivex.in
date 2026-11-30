@@ -76,7 +76,7 @@ export function buildWorkspaceOperationalInsights({
 
   const overdueFollowUps = (Array.isArray(leads) ? leads : []).flatMap((lead) => {
     const due = lead.next_follow_up_at ? new Date(lead.next_follow_up_at) : null;
-    if (!due || !Number.isFinite(due.getTime()) || due.getTime() >= Date.parse(today + "T23:59:59Z")) return [];
+    if (!due || !Number.isFinite(due.getTime()) || due.toISOString().slice(0, 10) >= today) return [];
     return [{ name: String(lead.name || lead.company || "Lead"), due: due.toISOString().slice(0, 10) }];
   });
   if (overdueFollowUps.length) insights.push({
@@ -87,7 +87,7 @@ export function buildWorkspaceOperationalInsights({
     action: "Review CRM tasks",
   });
 
-  const expenseRows = (Array.isArray(expenses) ? expenses : []).filter((item) => validDate(dateKey(item.date)) && finite(item.amount) !== null && String(item.currency_code || "").trim());
+  const expenseRows = (Array.isArray(expenses) ? expenses : []).filter((item) => !["cancelled","canceled","void"].includes(String(item.status || "").toLowerCase()) && validDate(dateKey(item.date)) && finite(item.amount) !== null && String(item.currency_code || "").trim());
   const currencies = [...new Set(expenseRows.map((item) => String(item.currency_code).toUpperCase()))];
   const currentMonthDays = month === 11 ? 31 : new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
   const elapsedDays = Math.max(1, now.getUTCDate());
@@ -97,8 +97,9 @@ export function buildWorkspaceOperationalInsights({
     const priorKeys = Array.from({ length: 3 }, (_, index) => monthStart(year, month - index - 1));
     const priorSpend = priorKeys.map((key) => expenseRows.filter((item) => String(item.currency_code).toUpperCase() === currency && monthKey(item.date) === key)
       .reduce((sum, item) => sum + finite(item.amount), 0));
-    if (priorSpend.some((value) => value === 0)) continue;
-    const average = priorSpend.reduce((sum, value) => sum + value, 0) / 3;
+    const priorTotal = priorSpend.reduce((sum, value) => sum + value, 0);
+    if (priorTotal <= 0) continue;
+    const average = priorTotal / 3;
     const projected = currentSpend / elapsedDays * currentMonthDays;
     if (average > 0 && projected >= average * expenseAnomalyMultiple) {
       insights.push({
