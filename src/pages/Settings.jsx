@@ -10,6 +10,7 @@ import { KEYS, useLocalState } from "@/lib/stores";
 import { inputCls } from "@/lib/ui";
 import DataImportExport from "@/components/DataImportExport";
 import WorkspaceCountrySettings from "@/components/global/WorkspaceCountrySettings";
+import PlatformTaxPublisherCard from "@/components/global/PlatformTaxPublisherCard";
 import { useAuth } from "@/lib/AuthContext";
 
 const EMAIL_KEY = "invoicepulse:emailSettings";
@@ -47,6 +48,7 @@ export default function Settings() {
         <LanguageSwitcher showHindi={APP_EDITION !== "global"} />
       </div>
       <div className="mt-4"><WorkspaceCountrySettings lockCountry={true} /></div>
+      <PlatformTaxPublisherCard />
       {APP_EDITION === "global" || user?.country_code !== "IN" ? <div className="mt-4 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><p className="text-sm font-semibold">Email integrations</p><p className="mt-1 text-xs text-muted-foreground">Invoice emails use Brevo when BREVO_API_KEY is configured, otherwise Resend. Add the provider key and MAIL_FROM in Supabase Edge Function secrets. Missing credentials never block invoice or quotation work.</p></div> : <div className="mt-4"><EmailSettingsCard /></div>}
     </PageShell>
   );
