@@ -28,7 +28,7 @@ test("approval snapshots are read from workspace-owned records and bank allocati
   assert.match(source, /APPROVAL_CURRENCY_MISMATCH/);
   assert.match(source, /APPROVAL_JOURNAL_NOT_BALANCED/);
   assert.match(source, /related_invoice: invoice/);
-  assert.match(source, /related_purchase_order: purchaseOrder/);
+  assert.match(source, /related_expense: expense/);
 });
 
 test("parallel approval groups and context conditions are allowlisted", () => {
