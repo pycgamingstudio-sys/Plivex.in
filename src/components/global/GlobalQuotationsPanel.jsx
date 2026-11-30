@@ -244,7 +244,7 @@ export default function GlobalQuotationsPanel({ account }) {
               <div className="flex justify-between gap-3"><span className="text-slate-500">Valid until</span><span>{selected.quotation.valid_until || "Not specified"}</span></div>
               <div className="flex justify-between gap-3"><span className="text-slate-500">Line items</span><span>{selected.items?.length || 0}</span></div>
               <div className="flex justify-between gap-3"><span className="text-slate-500">Tax</span><span>{formatMoney(selected.quotation.tax_minor || 0, selected.quotation.currency_code, locale)}</span></div>
-              {selected.quotation.tax_snapshot?.status === "draft_test" && <p className="text-[11px] text-amber-700">Draft-test tax rule · not legally verified</p>}
+              {selected.quotation.tax_snapshot?.status === "draft_test" && <p className="text-[11px] text-amber-700">Draft-test tax rule · not published for production tax invoice issuance</p>}
               <div className="flex justify-between gap-3 font-bold"><span>Total including tax</span><span>{formatMoney(selected.quotation.total_including_tax_minor ?? selected.quotation.total_minor, selected.quotation.currency_code, locale)}</span></div>
             </div>
             {selected.quotation.notes && <p className="mt-3 text-xs leading-5 text-slate-600">{selected.quotation.notes}</p>}
