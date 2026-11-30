@@ -89,6 +89,7 @@ export default function IntegrationSetupCenter() {
       await refresh();
       return result;
     } catch(caught) {
+      await refresh();
       setError(caught.message || "The integration operation failed.");
       return null;
     } finally { setBusy(false); }
