@@ -13,7 +13,8 @@ export function verifyNovaAcceptanceLedger(markdown) {
   for (const line of rows) {
     const cells = line.split("|").map((cell) => cell.trim()).filter((_, index, all) => index !== 0 && index !== all.length - 1);
     const itemNumber = Number(cells[0]);
-    const originalNumber = Number(cells[1].replace(/^#/, ""));
+    const originalMatch = (cells[1] || "").match(/^#(\\d+)\\b/);
+    const originalNumber = Number(originalMatch?.[1]);
     const state = (cells[3] || "").split(/\s|—|-/)[0].toUpperCase();
     if (!EXPECTED_ITEMS.has(originalNumber)) errors.push(`Unexpected original item #${originalNumber}`);
     if (seen.has(originalNumber)) errors.push(`Duplicate original item #${originalNumber}`);
