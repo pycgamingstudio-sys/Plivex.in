@@ -17,8 +17,8 @@ begin
   values (v_workspace,'IN','en-IN','INR',v_user)
   on conflict (workspace_id) do nothing;
 
-  insert into public.workspace_members(workspace_id,user_id,role,status)
-  values (v_workspace,v_user,'admin','active')
+  insert into public.workspace_members(workspace_id,user_id,owner_id,role,status)
+  values (v_workspace,v_user,v_user,'admin','active')
   on conflict do nothing;
 
   insert into public.workspace_documents(
