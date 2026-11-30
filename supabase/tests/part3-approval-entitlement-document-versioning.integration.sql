@@ -241,7 +241,16 @@ begin
   raise exception 'Active subscription lost entitlements during configured grace period: subscription %, entitlement map %, matched %, override %',
    (select jsonb_build_object('workspace_id',workspace_id,'status',status::text,'tier',tier::text,'internal_plan_key',internal_plan_key,'plan_version',plan_version,'expires_at',expires_at,'grace_until',grace_until,'provider_paused',provider_paused,'started_at',started_at) from public.subscriptions where id=v_subscription),
    (select to_jsonb(m) from public.workspace_plan_entitlement_map m where internal_plan_key='basic' and feature_key='lead_pipeline'),
-   (select exists(select 1 from public.subscriptions s join public.workspace_plan_entitlement_map m on m.internal_plan_key=coalesce(s.internal_plan_key,s.tier::text) and m.plan_version=s.plan_version where s.id=v_subscription and s.workspace_id=v_paddle_workspace and m.feature_key='lead_pipeline' and m.enabled and not s.provider_paused and s.status::text in ('active','trial') and ((s.expires_at is null or s.expires_at>now()) or s.grace_until>now()) and (s.started_at is null or s.started_at<=now()))),
+   (select jsonb_build_object(
+    'workspace_match',s.workspace_id=v_paddle_workspace,
+    'plan_match',m.internal_plan_key=coalesce(s.internal_plan_key,s.tier::text) and m.plan_version=s.plan_version,
+    'feature_match',m.feature_key='lead_pipeline','enabled',m.enabled,'not_paused',not s.provider_paused,
+    'status_ok',s.status::text in ('active','trial'),
+    'expiry_ok',(s.expires_at is null or s.expires_at>now()) or s.grace_until>now(),
+    'started_ok',s.started_at is null or s.started_at<=now()
+   ) from public.subscriptions s left join public.workspace_plan_entitlement_map m
+    on m.internal_plan_key=coalesce(s.internal_plan_key,s.tier::text) and m.plan_version=s.plan_version and m.feature_key='lead_pipeline'
+    where s.id=v_subscription),
    (select jsonb_agg(to_jsonb(o)) from public.workspace_entitlement_overrides o where o.workspace_id=v_paddle_workspace and o.feature_key='lead_pipeline' and o.starts_at<=now() and (o.expires_at is null or o.expires_at>now()));
  end if;
  v_event_result:=public.apply_paddle_subscription_webhook_event(
