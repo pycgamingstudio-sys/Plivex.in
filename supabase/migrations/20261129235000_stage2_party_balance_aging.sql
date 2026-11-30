@@ -38,7 +38,11 @@ begin
     if v_global_role not in ('owner','admin','manager','accountant') then
       return jsonb_build_object('ok',false,'reason','forbidden');
     end if;
-  elsif not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
+  elsif public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
+    null;
+  elsif exists (select 1 from public.workspace_settings ws where ws.workspace_id=p_workspace_id) then
+    return jsonb_build_object('ok',false,'reason','workspace_membership_required');
+  else
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
 
