@@ -280,6 +280,7 @@ Deno.serve(async (req: Request) => {
             countryCode,jurisdictionId,invoiceDate:String(body.issue_date),
             treatment:String(tax.tax_treatment || "standard"),
             taxCode:typeof tax.tax_code === "string" ? tax.tax_code : null,
+            taxCategoryId:typeof tax.tax_category === "string" ? tax.tax_category : null,
           },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
           if (!resolved.ok) return globalJson({error:resolved.message || "No effective workspace tax rule is available.",code:resolved.code},422,origin);
           let components = resolved.rule.components;
@@ -306,7 +307,7 @@ Deno.serve(async (req: Request) => {
           taxSnapshot = {
             countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
             effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-            treatment:resolved.rule.treatment,components,status:resolved.mode,
+            treatment:resolved.rule.treatment,taxCategoryId:resolved.rule.taxCategoryId,components,status:resolved.mode,
             taxableMinor,taxMinor,totalMinor:taxableMinor+taxMinor,
             source:resolved.rule.source,calculatedAt:new Date().toISOString(),
             indiaSupplyType:countryCode === "IN" ? tax.india_supply_type : null,
