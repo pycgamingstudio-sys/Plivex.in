@@ -984,6 +984,28 @@ revoke all on function public.main_workspace_revoke_member_scope_grant(text,uuid
 grant execute on function public.main_workspace_revoke_member_scope_grant(text,uuid,uuid) to service_role;
 
 
+-- Durable retry queue for private storage cleanup after a guarded metadata deletion.
+create table if not exists public.workspace_document_storage_cleanup (
+ id uuid primary key default gen_random_uuid(),
+ workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
+ document_id uuid not null,
+ bucket_id text not null default 'workspace-private-vault',
+ storage_path text not null,
+ status text not null default 'pending' check(status in ('pending','completed')),
+ attempts integer not null default 0 check(attempts>=0),
+ last_error text,
+ created_at timestamptz not null default now(),
+ updated_at timestamptz not null default now(),
+ unique(workspace_id,bucket_id,storage_path)
+);
+create index if not exists workspace_document_storage_cleanup_pending_idx
+ on public.workspace_document_storage_cleanup(workspace_id,status,created_at);
+alter table public.workspace_document_storage_cleanup enable row level security;
+revoke all on public.workspace_document_storage_cleanup from public,anon,authenticated;
+grant all on public.workspace_document_storage_cleanup to service_role;
+create policy workspace_document_storage_cleanup_deny_client_access on public.workspace_document_storage_cleanup
+ for all to anon,authenticated using(false) with check(false);
+
 -- 6) Subscription event ordering, retryable event receipts, grace and contract-version metadata.
 alter table public.subscriptions
  add column if not exists grace_until timestamptz,
