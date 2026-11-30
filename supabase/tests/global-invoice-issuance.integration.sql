@@ -357,11 +357,11 @@ BEGIN
         'date',v_refund.refund_date::text,
         'description','Customer refund bank debit',
         'reference',v_refund.reference,
-        'amount',v_refund.amount_minor::numeric/100,
+        'amount',round(v_refund.amount_minor::numeric/100,2),
         'direction','debit',
         'sourceRow',1,
         'rawRow',jsonb_build_object('date',v_refund.refund_date::text,'description','Customer refund bank debit',
-          'reference',v_refund.reference,'amount',v_refund.amount_minor::numeric/100,'direction','debit')
+          'reference',v_refund.reference,'amount',round(v_refund.amount_minor::numeric/100,2),'direction','debit')
       ),
       jsonb_build_object(
         'date','2026-11-29',
