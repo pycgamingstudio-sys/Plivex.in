@@ -20,7 +20,7 @@ test("SLO persistence rejects unknown breach labels and clamps invalid fields", 
   const row = buildNovaSloAlertRow({ request_id: "bad id", breaches: ["unknown"], status: 999 });
   assert.equal(row, null);
   const valid = buildNovaSloAlertRow({ request_id: "safe-id", breaches: ["server_error"], duration_ms: -1, ttft_ms: 900000 });
-  assert.equal(valid.request_id, "unknown");
+  assert.equal(valid.request_id, "safe-id");
   assert.equal(valid.duration_ms, 0);
   assert.equal(valid.ttft_ms, 600000);
 });
