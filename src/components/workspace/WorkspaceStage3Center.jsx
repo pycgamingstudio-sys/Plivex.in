@@ -67,6 +67,10 @@ export default function WorkspaceStage3Center({ section }) {
   const [dueHours, setDueHours] = useState("24");
   const [category, setCategory] = useState("general");
   const [retentionUntil, setRetentionUntil] = useState("");
+  const [scopeType, setScopeType] = useState("workspace");
+  const [scopeId, setScopeId] = useState("");
+  const [versionOfDocumentId, setVersionOfDocumentId] = useState("");
+  const [legalHoldReason, setLegalHoldReason] = useState("");
   const [file, setFile] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -167,9 +171,11 @@ export default function WorkspaceStage3Center({ section }) {
     if (!file) { setError("Choose a document first."); return; }
     if (file.size < 1 || file.size > 10 * 1024 * 1024) { setError("Documents must be between 1 byte and 10 MB."); return; }
     await run(async () => {
-      await invoke({ action: "vault.upload", fileName: file.name, mimeType: file.type, category, retentionUntil: retentionUntil || null, fileBase64: await encodeFile(file) });
+      await invoke({ action: "vault.upload", fileName: file.name, mimeType: file.type, category, retentionUntil: retentionUntil || null, scopeType, scopeId: scopeType === "workspace" ? null : scopeId, versionOfDocumentId: versionOfDocumentId || null, fileBase64: await encodeFile(file) });
       setFile(null);
       setRetentionUntil("");
+      setScopeId("");
+      setVersionOfDocumentId("");
     }, "Document stored in the private workspace vault.");
   };
 
@@ -178,6 +184,11 @@ export default function WorkspaceStage3Center({ section }) {
     window.location.assign(result.signedUrl);
   });
   const removeDocument = (id) => run(() => invoke({ action: "vault.delete", documentId: id }), "Document deleted from the private vault.");
+  const setDocumentHold = (document, legalHold) => run(async () => {
+    if (legalHold && legalHoldReason.trim().length < 3) throw new Error("Enter a reason of at least 3 characters for the legal hold.");
+    await invoke({ action: "vault.legal_hold", documentId: document.id, legalHold, reason: legalHold ? legalHoldReason : "Released by workspace administrator" });
+    setLegalHoldReason("");
+  }, legalHold ? "Legal hold enabled." : "Legal hold released.");
 
   if (!["admin", "manager", "accountant"].includes(user?.role)) {
     return <section className="rounded-xl border bg-white p-4 text-sm text-slate-600">This workspace tool is not available for your current role.</section>;
@@ -309,18 +320,26 @@ export default function WorkspaceStage3Center({ section }) {
 
     {section === "document-vault" && <section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><FileLock2 className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Private document vault</h2></div>
-      <p className="mt-1 text-xs text-slate-500">Files are stored in a private bucket. Access is issued through short-lived signed URLs after workspace and role checks.</p>
+      <p className="mt-1 text-xs text-slate-500">Files are stored in a private bucket. Documents support workspace/customer/supplier/entity/branch scope metadata and immutable version lineage. Malware scanning is not configured yet, so the vault labels that state transparently.</p>
       <form onSubmit={uploadDocument} className="mt-4 grid gap-2 sm:grid-cols-3">
         <input className={field+" sm:col-span-2"} type="file" accept="application/pdf,image/jpeg,image/png,image/webp,text/csv" onChange={(e) => setFile(e.target.files?.[0] || null)}/>
         <select className={field} value={category} onChange={(e) => setCategory(e.target.value)}>{["general","invoice","quotation","purchase","expense","tax","contract","other"].map((value) => <option key={value}>{value}</option>)}</select>
+        <select className={field} value={scopeType} onChange={(e) => { setScopeType(e.target.value); setScopeId(""); }}>
+          <option value="workspace">Workspace scope</option><option value="customer">Customer scope</option><option value="supplier">Supplier scope</option><option value="entity">Business entity scope</option><option value="branch">Branch scope</option>
+        </select>
+        {scopeType !== "workspace" && <input className={field} value={scopeId} onChange={(e) => setScopeId(e.target.value)} placeholder={scopeType+" record ID"} required />}
+        <select className={field+" sm:col-span-2"} value={versionOfDocumentId} onChange={(e) => setVersionOfDocumentId(e.target.value)}>
+          <option value="">Create a new document</option>{documents.map((item) => <option key={item.id} value={item.id}>New version of {item.file_name} · v{item.version_number || 1}</option>)}
+        </select>
         <label className="text-xs text-slate-600 sm:col-span-3">Retention until (optional)
-          <input className={field+" mt-1"} type="date" min={localDateInputValue()} value={retentionUntil} onChange={(e) => setRetentionUntil(e.target.value)} aria-label="Document retention end date"/>
+          <input className={field+" mt-1"} type="date" min={localDateInputValue()} value={retentionUntil} onChange={(e) => setRetentionUntil(e.target.value)} aria-label="Document retention end date" required={["tax","invoice","purchase"].includes(category)}/>
         </label>
-        <button className={primary+" sm:col-span-3"} disabled={busy || !file}><UploadCloud className="mr-1 inline h-3.5 w-3.5"/>Upload to private vault</button>
+        <button className={primary+" sm:col-span-3"} disabled={busy || !file || (scopeType !== "workspace" && !scopeId.trim())}><UploadCloud className="mr-1 inline h-3.5 w-3.5"/>Upload to private vault</button>
       </form>
+      <div className="mt-4"><label className="text-xs text-slate-600">Legal hold reason (required when enabling)<input className={field+" mt-1"} value={legalHoldReason} onChange={(e)=>setLegalHoldReason(e.target.value)} placeholder="Preservation or dispute reference"/></label></div>
       <div className="mt-4 space-y-2">{documents.map((document) => <article key={document.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
-        <div className="min-w-0"><p className="break-all text-sm font-semibold">{document.file_name}</p><p className="text-xs text-slate-500">{document.category} · {(document.size_bytes/1024).toFixed(1)} KB · {new Date(document.created_at).toLocaleDateString()} · {document.retention_until ? "Retain until "+new Date(document.retention_until+"T00:00:00").toLocaleDateString() : "No retention date set"}{document.archived_at ? " · Archived "+new Date(document.archived_at).toLocaleDateString() : ""}</p></div>
-        <div className="flex gap-2"><button className={secondary} disabled={busy} onClick={() => downloadDocument(document.id)}>Open</button>{["admin","manager"].includes(user?.role) && <button className={secondary} disabled={busy} onClick={() => removeDocument(document.id)} aria-label={"Delete "+document.file_name}><Trash2 className="h-3.5 w-3.5"/></button>}</div>
+        <div className="min-w-0"><p className="break-all text-sm font-semibold">{document.file_name}</p><p className="text-xs text-slate-500">{document.category} · {(document.size_bytes/1024).toFixed(1)} KB · {new Date(document.created_at).toLocaleDateString()} · {document.scope_type || "workspace"}{document.scope_id ? ": "+document.scope_id : ""} · v{document.version_number || 1} · scan: {document.malware_scan_status || "not_available"} · {document.retention_until ? "Retain until "+new Date(document.retention_until+"T00:00:00").toLocaleDateString() : "No retention date set"}{document.legal_hold ? " · LEGAL HOLD: "+document.legal_hold_reason : ""}{document.archived_at ? " · Archived "+new Date(document.archived_at).toLocaleDateString() : ""}</p></div>
+        <div className="flex flex-wrap gap-2"><button className={secondary} disabled={busy || ["infected","pending","error"].includes(document.malware_scan_status)} onClick={() => downloadDocument(document.id)}>Open</button>{["admin","manager"].includes(user?.role) && <><button className={secondary} disabled={busy} onClick={() => setDocumentHold(document,!document.legal_hold)}>{document.legal_hold?"Release hold":"Set hold"}</button><button className={secondary} disabled={busy} onClick={() => removeDocument(document.id)} aria-label={"Delete "+document.file_name}><Trash2 className="h-3.5 w-3.5"/></button></>}</div>
       </article>)}{!documents.length && <p className="py-3 text-xs text-slate-500">No documents stored yet.</p>}</div>
     </section>}
   </div>;
