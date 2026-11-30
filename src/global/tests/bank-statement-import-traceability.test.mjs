@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../../../supabase/migrations/20261128130000_stage2_bank_statement_import_traceability.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../../supabase/migrations/20261128130001_stage2_bank_statement_import_traceability.sql", import.meta.url), "utf8");
 const matchMigration = readFileSync(new URL("../../../supabase/migrations/20261129235500_stage2_bank_refund_supplier_matches.sql", import.meta.url), "utf8");
 const reconciliationMigration = readFileSync(new URL("../../../supabase/migrations/20261129235600_stage2_bank_reconciliation_unmatched_guard.sql", import.meta.url), "utf8");
 const adjustmentMigration = readFileSync(new URL("../../../supabase/migrations/20261129235700_stage2_bank_reconciliation_adjustments.sql", import.meta.url), "utf8");
