@@ -107,6 +107,7 @@ async function loadSnapshot(ctx: any, body: any) {
     if (!Number.isFinite(transactionAmount) || transactionAmount <= 0 || !Number.isFinite(requestedAmount)
       || requestedAmount <= 0 || requestedAmount > transactionAmount
       || String(record.direction).toLowerCase() !== expectedDirection
+      || !["unmatched","suggested"].includes(String(record.status).toLowerCase())
       || record.matched_invoice_id || record.matched_expense_id) throw new Error("APPROVAL_BANK_ALLOCATION_INVALID");
     const relatedId = clean(body.relatedId, 80);
     if (!relatedId) throw new Error("APPROVAL_RELATED_RECORD_REQUIRED");
@@ -114,15 +115,17 @@ async function loadSnapshot(ctx: any, body: any) {
       const { data: invoice, error: invoiceError } = await ctx.admin.from("invoices")
         .select("id,number,total,currency,status").eq("workspace_id", ctx.workspaceId).eq("id", relatedId).maybeSingle();
       if (invoiceError || !invoice) throw new Error("APPROVAL_RELATED_RECORD_NOT_FOUND");
-      if (String(invoice.currency).toUpperCase() !== String(record.currency_code).toUpperCase()) throw new Error("APPROVAL_RELATED_CURRENCY_MISMATCH");
+      if (String(invoice.currency).toUpperCase() !== String(record.currency_code).toUpperCase()
+        || requestedAmount > Number(invoice.total) || String(invoice.status).toLowerCase() === "paid") throw new Error("APPROVAL_RELATED_CURRENCY_MISMATCH");
       snapshot = { ...record, related_invoice: invoice, allocation_amount: requestedAmount, allocation_action: body.actionType };
     } else {
-      const { data: purchaseOrder, error: purchaseError } = await ctx.admin.from("purchase_orders")
-        .select("id,supplier_name,supplier_reference,status,currency_code,order_date,expected_date")
+      const { data: expense, error: expenseError } = await ctx.admin.from("expenses")
+        .select("id,vendor,category,amount,currency_code,date,method,notes,status")
         .eq("workspace_id", ctx.workspaceId).eq("id", relatedId).maybeSingle();
-      if (purchaseError || !purchaseOrder) throw new Error("APPROVAL_RELATED_RECORD_NOT_FOUND");
-      if (String(purchaseOrder.currency_code).toUpperCase() !== String(record.currency_code).toUpperCase()) throw new Error("APPROVAL_RELATED_CURRENCY_MISMATCH");
-      snapshot = { ...record, related_purchase_order: purchaseOrder, allocation_amount: requestedAmount, allocation_action: body.actionType };
+      if (expenseError || !expense) throw new Error("APPROVAL_RELATED_RECORD_NOT_FOUND");
+      if (String(expense.currency_code).toUpperCase() !== String(record.currency_code).toUpperCase()
+        || requestedAmount > Number(expense.amount)) throw new Error("APPROVAL_RELATED_CURRENCY_MISMATCH");
+      snapshot = { ...record, related_expense: expense, allocation_amount: requestedAmount, allocation_action: body.actionType };
     }
     amount = requestedAmount;
   }
