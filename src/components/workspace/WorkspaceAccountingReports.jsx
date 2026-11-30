@@ -53,9 +53,9 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
  useEffect(()=>{load();},[load]);
  const loadLedger=async()=>{
   if(!accountCode){setError("Choose a chart-of-accounts code first.");return;}
-  setBusy(true);setError("");
   const selectedAccount=accounts.find(a=>a.code===accountCode);
   if(!selectedAccount?.id){setError("The selected account could not be resolved.");return;}
+  setBusy(true);setError("");
   try{setLedger(await rpc("main_workspace_general_ledger",{p_workspace_id:workspaceId,p_account_id:selectedAccount.id,p_period_start:period.from,p_period_end:period.to}));}
   catch(e){setError(e.message||"General ledger could not be loaded.");}
   finally{setBusy(false);}
