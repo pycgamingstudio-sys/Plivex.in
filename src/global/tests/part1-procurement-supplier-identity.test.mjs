@@ -10,5 +10,5 @@ test("PO records retain canonical supplier identity while supporting legacy name
 });
 test("supplier identity cannot be silently changed after linkage or receipt",()=>{
  assert.match(sql,/purchase_order_supplier_identity_immutable/);
- assert.match(sql,/global\.purchase_receipts/);
+ assert.match(sql,/old\\.supplier_id is not null and new\\.supplier_id is distinct from old\\.supplier_id/);
 });
