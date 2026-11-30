@@ -8,6 +8,7 @@ test("unified signup authenticates first and collects country after sign-in", as
   const register = await read("../../pages/Register.jsx");
   const google = await read("../../components/auth/GoogleSignInButton.jsx");
   const backend = await read("../../api/backendClient.js");
+  const authAdapter = await read("../../api/auth-adapter.js");
   const onboarding = await read("../../components/global/UnifiedWorkspaceOnboarding.jsx");
   assert.match(register, /db\.auth\.register\(\{ email, password \}\)/);
   assert.doesNotMatch(register, /signup-country|Business country/);
@@ -62,6 +63,7 @@ test("PLIVEX ONE persists country, currency, work type and optional modules unde
   const migration = await read("../../../supabase/migrations/20261118121500_plivex_one_workspace_settings.sql");
   const provisioner = await read("../../../supabase/functions/ensure-owner-role/index.ts");
   const backend = await read("../../api/backendClient.js");
+  const authAdapter = await read("../../api/auth-adapter.js");
   assert.match(migration, /create table if not exists public\.workspace_settings/);
   assert.match(migration, /enable row level security/);
   assert.match(migration, /workspace_settings_country_currency_check/);
@@ -159,6 +161,7 @@ test("existing signed-in workspaces with legacy review flags hydrate through Mai
   const auth = await read("../../lib/AuthContext.jsx");
   const app = await read("../../App.jsx");
   const backend = await read("../../api/backendClient.js");
+  const authAdapter = await read("../../api/auth-adapter.js");
   const migration = await read("../../../supabase/migrations/20261118160000_plivex_one_mandatory_legacy_onboarding.sql");
   assert.doesNotMatch(auth, /currentUser\?\.migration_status|currentUser\?\.legacy_review_required/);
   assert.doesNotMatch(auth, /currentUser\?\.migration_status|currentUser\?\.legacy_review_required/);
