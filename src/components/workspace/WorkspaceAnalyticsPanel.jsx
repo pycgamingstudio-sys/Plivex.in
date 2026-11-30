@@ -32,9 +32,9 @@ export default function WorkspaceAnalyticsPanel(){
    const today=new Date().toISOString().slice(0,10);
    const [i,e,st,l,po]=await Promise.all([
     supabase.from("invoices").select("number,issue_date,due_date,currency,total,status,is_draft").eq("workspace_id",workspaceId).eq("is_draft",false).limit(1000),
-    supabase.from("expenses").select("date,amount,currency_code,status").eq("workspace_id",workspaceId).gte("date",startDate(150)).neq("status","cancelled").limit(1500),
+    supabase.from("expenses").select("date,amount,currency_code,status").eq("workspace_id",workspaceId).gte("date",startDate(150)).limit(1500),
     supabase.from("stock").select("name,sku,quantity,low_stock,unit").eq("workspace_id",workspaceId).limit(1500),
-    supabase.from("leads").select("name,company,next_follow_up_at").eq("workspace_id",workspaceId).not("next_follow_up_at","is",null).lt("next_follow_up_at",today+"T23:59:59Z").limit(500),
+    supabase.from("leads").select("name,company,next_follow_up_at").eq("workspace_id",workspaceId).not("next_follow_up_at","is",null).lt("next_follow_up_at",today+"T00:00:00Z").limit(500),
     supabase.from("purchase_orders").select("id,supplier_name,supplier_reference,status,expected_date").eq("workspace_id",workspaceId).not("expected_date","is",null).lt("expected_date",today).limit(500)
    ]);
    for(const result of [i,e,st,l,po])if(result.error)throw result.error;
