@@ -164,7 +164,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
           <p className="font-bold">{serverResolved ? "Destination jurisdiction required." : "Jurisdiction-specific rates are not auto-filled."}</p>
           <p className="mt-1">{serverResolved
             ? (isUS ? "The Supabase baseline resolves the selected state only; local city, county and special-district taxes are not included." : "The Supabase baseline combines applicable provincial GST/HST/PST/QST rows. Product-specific exceptions may still apply.")
-            : "US state/local rates still require exact address-level rules. Canadian provincial baseline rates are selected by province; product-specific PST exceptions and Quebec QST precision remain review-only. Manual rates are user-entered and unverified."}</p>
+            : "US baseline covers the selected state only, not local city, county or special-district taxes. Canadian baseline combines province-level GST/HST/PST/QST components; fractional Quebec QST is supported, while product-specific PST exceptions remain outside this baseline. Manual rates are user-entered and unverified."}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {isUS ? <>
               <label className={labelClass}>Destination state code<input className={fieldClass} maxLength={8} value={config.destinationJurisdiction?.state || ""} onChange={(e) => updateJurisdiction("state", e.target.value.toUpperCase())} placeholder="e.g. CA" /></label>
