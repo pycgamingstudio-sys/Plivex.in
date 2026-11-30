@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Disposable acceptance checks for the workspace-scoped durable business insight feed.
 DO $business_insight_privileges$
 DECLARE v_def text;
