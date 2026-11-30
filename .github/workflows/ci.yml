@@ -39,6 +39,8 @@ jobs:
         run: npm run verify:nova-ledger
       - run: node --test scripts/verify-nova-acceptance-ledger.test.mjs
       - run: npm run test:membership
+      - name: Test secure workspace identifiers and invite parsing
+        run: npm run test:workspace
       - run: npm run test:global
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
