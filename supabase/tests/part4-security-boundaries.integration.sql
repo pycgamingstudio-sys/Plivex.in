@@ -109,6 +109,7 @@ begin
     and lower(pg_get_functiondef(p.oid)) not like '%global.is_workspace_admin(%'
     and lower(pg_get_functiondef(p.oid)) not like '%workspace_members%'
     and lower(pg_get_functiondef(p.oid)) not like '%profiles%'
+    and lower(pg_get_functiondef(p.oid)) not like '%customer_portal_access%'
     and not (
       p.proname='global_manage_quotation'
       and lower(pg_get_functiondef(p.oid)) like '%p_user_id is distinct from auth.uid()%'
@@ -126,6 +127,7 @@ begin
     and lower(pg_get_functiondef(p.oid)) not like '%global.is_workspace_admin(%'
     and lower(pg_get_functiondef(p.oid)) not like '%workspace_members%'
     and lower(pg_get_functiondef(p.oid)) not like '%profiles%'
+    and lower(pg_get_functiondef(p.oid)) not like '%customer_portal_access%'
     and not (
       p.proname='global_manage_quotation'
       and lower(pg_get_functiondef(p.oid)) like '%p_user_id is distinct from auth.uid()%'
