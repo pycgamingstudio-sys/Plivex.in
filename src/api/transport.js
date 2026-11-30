@@ -47,7 +47,8 @@ export function createApiTransport({
     throw new TypeError("createApiTransport requires a fetch implementation.");
   }
 
-  const normalizedApiBase = String(apiBase || "").replace(/\\/+$/, "");
+  let normalizedApiBase = String(apiBase || "");
+  while (normalizedApiBase.endsWith("/")) normalizedApiBase = normalizedApiBase.slice(0, -1);
 
   async function callEndpoint(name, payload = {}) {
     const { data } = await supabase.auth.getSession();
