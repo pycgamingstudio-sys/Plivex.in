@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../../../supabase/migrations/20261130000001_global_invoice_cost_snapshots_and_profit_analytics.sql", import.meta.url), "utf8");
 const integration = readFileSync(new URL("../../../supabase/tests/global-nova-analytics.integration.sql", import.meta.url), "utf8");
+const assistant = readFileSync(new URL("../../../supabase/functions/assistant-chat/index.ts", import.meta.url), "utf8");
 
 test("invoice product cost is snapshotted at issue time and never backfilled from current cost", () => {
   assert.match(migration, /add column if not exists unit_cost_minor bigint/);
@@ -37,4 +38,10 @@ test("integration fixture verifies immutable old cost, issue-time cost, and inco
   assert.match(integration, /cost_of_goods_sold_minor'<>'5000'/);
   assert.match(integration, /gross_profit_minor'<>'13000'/);
   assert.match(integration, /incomplete_cost_snapshots/);
+});
+
+test("Nova receives the explicit gross-profit estimate and its coverage caveat", () => {
+  assert.match(assistant, /gross_profit_estimate: globalAnalytics\?\.gross_profit_estimate \|\| null/);
+  assert.match(assistant, /invoice-time product purchase-cost snapshots/);
+  assert.match(assistant, /gross_profit_estimate_unavailable:/);
 });
