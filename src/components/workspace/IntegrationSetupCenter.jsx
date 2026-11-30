@@ -154,8 +154,8 @@ export default function IntegrationSetupCenter() {
             <button className={primary+" w-full"} disabled={busy}>{busy?"Saving…":"Save credentials securely"}</button>
           </form>
           <div className="mt-3 flex flex-wrap gap-2">
-            <button type="button" className={secondary} disabled={busy||!selectedConnection?.credential_secret_name} onClick={testConnection}>Test connection</button>
-            {selectedConnection?.credential_secret_name && <button type="button" className={secondary} disabled={busy} onClick={disconnect}>Disconnect</button>}
+            <button type="button" className={secondary} disabled={busy||!selectedConnection?.has_credentials} onClick={testConnection}>Test connection</button>
+            {selectedConnection?.has_credentials && <button type="button" className={secondary} disabled={busy} onClick={disconnect}>Disconnect</button>}
           </div>
           <p className="mt-3 text-[11px] leading-5 text-slate-500">A successful test confirms API access only. It does not claim that live payments, email delivery, or two-way data sync have been enabled.</p>
         </> : <div className="mt-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-3"><p className="text-sm font-semibold text-slate-800">{selectedProvider.note || "Provider setup is not available yet."}</p><p className="mt-1 text-xs leading-5 text-slate-600">{isOwner?"This connector will be enabled after its provider-specific OAuth, webhook, or sandbox adapter and verification tests are complete.":"Only the Main Workspace owner can configure external provider connections."}</p></div>}
