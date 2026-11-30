@@ -206,6 +206,37 @@ begin
   or public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not false then
   raise exception 'Paused subscription was not denied entitlement';
  end if;
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_resumed','subscription.resumed',v_event_at+interval '3 minutes',v_subscription,'sub_part3_test',null,
+  null,null,null,null,null,'{"event_id":"evt_part3_resumed"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_resumed"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'ok')::boolean,false) is not true
+  or (select provider_paused from public.subscriptions where id=v_subscription) is true
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not true then
+  raise exception 'Resumed subscription did not restore entitlement';
+ end if;
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_canceled','subscription.canceled',v_event_at+interval '4 minutes',v_subscription,'sub_part3_test',null,
+  null,null,null,null,null,'{"event_id":"evt_part3_canceled"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_canceled"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'ok')::boolean,false) is not true
+  or (select cancel_at_period_end from public.subscriptions where id=v_subscription) is not true
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not true then
+  raise exception 'Cancellation did not preserve access through the paid-through period';
+ end if;
+ v_event_result:=public.apply_paddle_subscription_webhook_event(
+  'evt_part3_refunded','transaction.refunded',v_event_at+interval '5 minutes',v_subscription,'sub_part3_test','txn_part3_refund',
+  'USD',1000,1000,'refunded','refunded','{"event_id":"evt_part3_refunded"}'::jsonb,
+  encode(digest('{"event_id":"evt_part3_refunded"}','sha256'),'hex')
+ );
+ if coalesce((v_event_result->>'ok')::boolean,false) is not true
+  or (select provider_paused from public.subscriptions where id=v_subscription) is not true
+  or (select refund_status from public.subscriptions where id=v_subscription)<>'success'
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not false then
+  raise exception 'Refund event was not safely flagged for access review';
+ end if;
 
 end $$;
 select 'PASS: granular permissions, parallel approvals, snapshot invalidation, expiry metadata and atomic usage limits';
