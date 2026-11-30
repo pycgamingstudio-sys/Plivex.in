@@ -82,6 +82,7 @@ begin
 
   if v_actor is null or v_workspace is null or v_owner is null then
     perform set_config('test.rbac_has_fixture','false',true);
+    perform set_config('test.rbac_has_invite','false',true);
     return;
   end if;
 
@@ -97,93 +98,106 @@ end;
 $fixtures$;
 
 -- Exercise the authenticated, membership-checked keyset directory.
-do $page_probe$
-declare
-  v_first jsonb;
-  v_second jsonb;
-  v_cursor jsonb;
-begin
-  if current_setting('test.rbac_has_fixture') <> 'true' then
-    return;
-  end if;
-
-  perform set_config('request.jwt.claim.sub',current_setting('test.rbac_actor'),true);
-  execute 'set local role authenticated';
-  v_first := public.main_workspace_team_page(1,null,null);
-
-  if jsonb_array_length(v_first->'members') <> 1
-    or (v_first->>'totalMembers')::bigint < 1 then
-    raise exception 'TEAM_PAGE_FIRST_PAGE_INVALID';
-  end if;
-
-  v_cursor := v_first->'nextCursor';
-  if v_cursor is not null and v_cursor <> 'null'::jsonb then
-    v_second := public.main_workspace_team_page(
+select set_config('request.jwt.claim.sub',coalesce(current_setting('test.rbac_actor',true),''),true);
+set local role authenticated;
+select set_config(
+  'test.rbac_first_page',
+  case when current_setting('test.rbac_has_fixture')='true'
+    then public.main_workspace_team_page(1,null,null)::text
+    else 'null' end,
+  true
+);
+select set_config(
+  'test.rbac_second_page',
+  case
+    when current_setting('test.rbac_first_page')::jsonb->'nextCursor' is not null
+      and current_setting('test.rbac_first_page')::jsonb->'nextCursor' <> 'null'::jsonb
+    then public.main_workspace_team_page(
       1,
-      (v_cursor->>'createdAt')::timestamptz,
-      (v_cursor->>'id')::uuid
-    );
-    if jsonb_array_length(v_second->'members') <> 1
-      or (v_second->'members'->0->>'id')=(v_first->'members'->0->>'id') then
-      raise exception 'TEAM_PAGE_CURSOR_DID_NOT_ADVANCE';
-    end if;
-  end if;
-end;
-$page_probe$;
-
+      (current_setting('test.rbac_first_page')::jsonb->'nextCursor'->>'createdAt')::timestamptz,
+      (current_setting('test.rbac_first_page')::jsonb->'nextCursor'->>'id')::uuid
+    )::text
+    else 'null'
+  end,
+  true
+);
 reset role;
 
 -- Exercise both membership mutation paths on an invited fixture when available.
-do $atomic_probe$
+select set_config('request.jwt.claim.role','service_role',true);
+set local role service_role;
+select set_config(
+  'test.rbac_change_result',
+  case when current_setting('test.rbac_has_invite')='true'
+    then public.manage_main_workspace_member_atomic(
+      current_setting('test.rbac_actor')::uuid,
+      current_setting('test.rbac_workspace'),
+      current_setting('test.rbac_owner')::uuid,
+      current_setting('test.rbac_member')::uuid,
+      'changeRole',
+      'accountant'::public.app_role,
+      gen_random_uuid()::text
+    )::text
+    else 'null' end,
+  true
+);
+select set_config(
+  'test.rbac_remove_result',
+  case when current_setting('test.rbac_has_invite')='true'
+    then public.manage_main_workspace_member_atomic(
+      current_setting('test.rbac_actor')::uuid,
+      current_setting('test.rbac_workspace'),
+      current_setting('test.rbac_owner')::uuid,
+      current_setting('test.rbac_member')::uuid,
+      'remove',
+      null,
+      gen_random_uuid()::text
+    )::text
+    else 'null' end,
+  true
+);
+reset role;
+
+do $assertions$
 declare
-  v_changed jsonb;
-  v_removed jsonb;
+  v_first jsonb := current_setting('test.rbac_first_page')::jsonb;
+  v_second jsonb := current_setting('test.rbac_second_page')::jsonb;
+  v_changed jsonb := current_setting('test.rbac_change_result')::jsonb;
+  v_removed jsonb := current_setting('test.rbac_remove_result')::jsonb;
   v_member uuid;
 begin
-  if current_setting('test.rbac_has_fixture') <> 'true'
-    or current_setting('test.rbac_has_invite') <> 'true' then
-    return;
+  if current_setting('test.rbac_has_fixture')='true' then
+    if jsonb_array_length(v_first->'members') <> 1
+      or (v_first->>'totalMembers')::bigint < 1 then
+      raise exception 'TEAM_PAGE_FIRST_PAGE_INVALID';
+    end if;
+
+    if v_first->'nextCursor' <> 'null'::jsonb then
+      if jsonb_array_length(v_second->'members') <> 1
+        or (v_second->'members'->0->>'id')=(v_first->'members'->0->>'id') then
+        raise exception 'TEAM_PAGE_CURSOR_DID_NOT_ADVANCE';
+      end if;
+    end if;
   end if;
 
-  perform set_config('request.jwt.claim.role','service_role',true);
-  execute 'set local role service_role';
-
-  v_member := current_setting('test.rbac_member')::uuid;
-  v_changed := public.manage_main_workspace_member_atomic(
-    current_setting('test.rbac_actor')::uuid,
-    current_setting('test.rbac_workspace'),
-    current_setting('test.rbac_owner')::uuid,
-    v_member,
-    'changeRole',
-    'accountant'::public.app_role,
-    gen_random_uuid()::text
-  );
-  if coalesce((v_changed->>'ok')::boolean,false) is not true
-    or v_changed->>'role' <> 'accountant' then
-    raise exception 'ATOMIC_ROLE_CHANGE_FAILED: %',v_changed;
-  end if;
-
-  v_removed := public.manage_main_workspace_member_atomic(
-    current_setting('test.rbac_actor')::uuid,
-    current_setting('test.rbac_workspace'),
-    current_setting('test.rbac_owner')::uuid,
-    v_member,
-    'remove',
-    null,
-    gen_random_uuid()::text
-  );
-  if coalesce((v_removed->>'ok')::boolean,false) is not true
-    or v_removed->>'status' <> 'removed' then
-    raise exception 'ATOMIC_MEMBER_REMOVAL_FAILED: %',v_removed;
-  end if;
-
-  if not exists (
-    select 1 from public.workspace_members
-    where id=v_member and status='removed' and role='accountant'
-  ) then
-    raise exception 'ATOMIC_MEMBER_STATE_NOT_PERSISTED_INSIDE_TRANSACTION';
+  if current_setting('test.rbac_has_invite')='true' then
+    v_member := current_setting('test.rbac_member')::uuid;
+    if coalesce((v_changed->>'ok')::boolean,false) is not true
+      or v_changed->>'role' <> 'accountant' then
+      raise exception 'ATOMIC_ROLE_CHANGE_FAILED: %',v_changed;
+    end if;
+    if coalesce((v_removed->>'ok')::boolean,false) is not true
+      or v_removed->>'status' <> 'removed' then
+      raise exception 'ATOMIC_MEMBER_REMOVAL_FAILED: %',v_removed;
+    end if;
+    if not exists (
+      select 1 from public.workspace_members
+      where id=v_member and status='removed' and role='accountant'
+    ) then
+      raise exception 'ATOMIC_MEMBER_STATE_NOT_PERSISTED_INSIDE_TRANSACTION';
+    end if;
   end if;
 end;
-$atomic_probe$;
+$assertions$;
 
 rollback;
