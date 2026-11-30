@@ -631,6 +631,47 @@ Deno.serve(async (req: Request) => {
       await writeAudit(ctx, "automation.task_status_changed", "automation_task", data.id, { status: data.status });
       return json({ ok: true, task: data }, 200, origin);
     }
+    if (body.action === "team.scope.list") {
+      if (ctx.role !== "admin") throw new Error("ACCESS_DENIED");
+      const { data: members, error: memberError } = await ctx.admin.from("workspace_members")
+        .select("id,name,email,role,status,scope_mode").eq("workspace_id", ctx.workspaceId).eq("status", "active").order("name");
+      const { data: grants, error: grantError } = await ctx.admin.from("workspace_member_scope_grants")
+        .select("id,member_id,scope_type,scope_id,starts_at,expires_at,created_at")
+        .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false });
+      if (memberError || grantError) throw new Error("TEAM_SCOPE_LIST_FAILED");
+      return json({ ok: true, members: members || [], grants: grants || [] }, 200, origin);
+    }
+    if (body.action === "team.scope.mode") {
+      if (ctx.role !== "admin") throw new Error("ACCESS_DENIED");
+      if (typeof body.memberId !== "string" || !["all","restricted"].includes(String(body.scopeMode))) throw new Error("INVALID_MEMBER_SCOPE");
+      const { data, error } = await ctx.admin.rpc("main_workspace_set_member_scope_mode", {
+        p_workspace_id: ctx.workspaceId, p_actor_id: ctx.user.id, p_member_id: body.memberId, p_scope_mode: body.scopeMode,
+      });
+      if (error || !data?.ok) throw new Error(data?.reason || "TEAM_SCOPE_UPDATE_FAILED");
+      return json(data, 200, origin);
+    }
+    if (body.action === "team.scope.grant") {
+      if (ctx.role !== "admin") throw new Error("ACCESS_DENIED");
+      const scopeType = clean(body.scopeType, 24), scopeId = clean(body.scopeId, 160);
+      if (typeof body.memberId !== "string" || !["workspace","branch","entity","customer","supplier","cost_centre"].includes(scopeType)
+        || (scopeType === "workspace" ? scopeId !== "*" : scopeId.length < 1)) throw new Error("INVALID_MEMBER_SCOPE");
+      const { data, error } = await ctx.admin.rpc("main_workspace_set_member_scope_grant", {
+        p_workspace_id: ctx.workspaceId, p_actor_id: ctx.user.id, p_member_id: body.memberId,
+        p_scope_type: scopeType, p_scope_id: scopeId,
+        p_expires_at: body.expiresAt ? new Date(body.expiresAt).toISOString() : null,
+      });
+      if (error || !data?.ok) throw new Error(data?.reason || "TEAM_SCOPE_GRANT_FAILED");
+      return json(data, 200, origin);
+    }
+    if (body.action === "team.scope.revoke") {
+      if (ctx.role !== "admin") throw new Error("ACCESS_DENIED");
+      if (typeof body.grantId !== "string") throw new Error("INVALID_SCOPE_GRANT");
+      const { data, error } = await ctx.admin.rpc("main_workspace_revoke_member_scope_grant", {
+        p_workspace_id: ctx.workspaceId, p_actor_id: ctx.user.id, p_grant_id: body.grantId,
+      });
+      if (error || !data?.ok) throw new Error(data?.reason || "TEAM_SCOPE_REVOKE_FAILED");
+      return json(data, 200, origin);
+    }
     if (body.action.startsWith("vault.")) return json(await handleVault(ctx, body), 200, origin);
     throw new Error("UNKNOWN_ACTION");
   } catch (caught) {
@@ -640,7 +681,7 @@ Deno.serve(async (req: Request) => {
       : code === "DOCUMENT_NOT_FOUND" || code === "AUTOMATION_RULE_NOT_FOUND" || code === "AUTOMATION_TASK_NOT_FOUND" ? 404
       : code === "DOCUMENT_RETENTION_ACTIVE" || code === "DOCUMENT_LEGAL_HOLD_ACTIVE" || code === "DOCUMENT_VERSION_LOCKED" ? 409
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503
-      : code === "DOCUMENT_SCOPE_ACCESS_DENIED" ? 403
+      : code === "DOCUMENT_SCOPE_ACCESS_DENIED" || code === "ACCESS_DENIED" ? 403
       : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code === "DOCUMENT_TOO_LARGE" || code === "DOCUMENT_SCAN_NOT_CLEARED" ? 400 : 500;
     return json({ ok: false, error: code }, status, origin);
   }
