@@ -86,7 +86,7 @@ as $function$
 declare
   v_previous_mode text := coalesce(current_setting('plivex.cost_snapshot',true),'');
 begin
-  if old.status='draft' and new.status<>'draft' then
+  if old.status='draft' and new.status not in ('draft','cancelled','void') then
     perform set_config('plivex.cost_snapshot','on',true);
     update global.invoice_items
     set cost_snapshotted_at=null
