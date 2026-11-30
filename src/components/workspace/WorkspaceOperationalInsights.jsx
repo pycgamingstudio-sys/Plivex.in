@@ -15,6 +15,20 @@ export default function WorkspaceOperationalInsights(){
  const [error,setError]=useState("");
  const [coverageWarning,setCoverageWarning]=useState("");
  const [updatedAt,setUpdatedAt]=useState("");
+ const [savedAlerts,setSavedAlerts]=useState([]);
+ const [feedError,setFeedError]=useState("");
+ const [acknowledging,setAcknowledging]=useState("");
+ const acknowledge=useCallback(async(id)=>{
+  if(!workspaceId||!id)return;
+  setAcknowledging(id);
+  try{
+   const {data,error}=await supabase.rpc("main_workspace_acknowledge_business_insight",{p_workspace_id:workspaceId,p_insight_id:id});
+   if(error)throw error;
+   if(!data?.ok)throw new Error(data?.reason||"Alert could not be acknowledged.");
+   setSavedAlerts(current=>current.map(item=>item.id===id?{...item,status:"acknowledged",acknowledged_at:new Date().toISOString()}:item));
+  }catch(caught){setFeedError(caught.message||"Alert acknowledgement failed.");}
+  finally{setAcknowledging("");}
+ },[workspaceId]);
  const refresh=useCallback(async()=>{
   if(!workspaceId)return;
   setBusy(true);setError("");setCoverageWarning("");
@@ -41,8 +55,12 @@ export default function WorkspaceOperationalInsights(){
    if(truncated)warnings.push("A source reached its safety row limit; results may be incomplete.");
    if(warnings.length)setCoverageWarning(warnings.join(" "));
    setInsights(buildWorkspaceOperationalInsights({asOf:today,invoices:datasets[0],expenses:datasets[1],stock:datasets[2],leads:datasets[3],purchaseOrders:datasets[4]}));
+   const {data:feedData,error:feedLoadError}=await supabase.rpc("main_workspace_list_business_insights",{p_workspace_id:workspaceId,p_limit:30});
+   if(feedLoadError)throw feedLoadError;
+   if(!feedData?.ok)throw new Error(feedData?.reason||"Saved business alerts are unavailable.");
+   setSavedAlerts(Array.isArray(feedData.insights)?feedData.insights:[]);setFeedError("");
    setUpdatedAt(new Date().toISOString());
-  }catch(caught){setError(caught.message||"Business signals could not be refreshed.");}
+  }catch(caught){setError(caught.message||"Business signals could not be refreshed.");setFeedError(caught.message||"Saved business alerts could not be loaded.");}
   finally{setBusy(false);}
  },[workspaceId,user?.role]);
  useEffect(()=>{
@@ -59,6 +77,11 @@ export default function WorkspaceOperationalInsights(){
   <p className="mt-2 text-[11px] text-slate-500">Checks automatically when the dashboard opens, on return to the app and every five minutes while open.</p>
   {coverageWarning&&<p role="status" className="mt-3 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{coverageWarning}</p>}
   {error?<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-xs text-red-700">{error} No conclusion is drawn from data that failed to load.</p>:insights.length?<div className="mt-3 space-y-2">{insights.map(item=><article key={item.id} className="rounded-xl border border-slate-200 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><span className={"rounded-full px-2 py-0.5 text-[10px] font-semibold "+(item.severity==="high"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800")}>{item.severity==="high"?"High priority":"Review"}</span><h3 className="text-xs font-semibold text-slate-900">{item.title}</h3></div><span className="text-[10px] text-slate-500">{item.count} signal{item.count===1?"":"s"}</span></div><p className="mt-1 text-xs text-slate-600">{item.summary}</p><p className="mt-2 text-xs text-slate-700"><strong>Suggested next step:</strong> {item.recommendation}</p><button type="button" className="mt-3 rounded-lg border border-violet-200 bg-violet-50 px-3 py-2 text-xs font-semibold text-violet-800" onClick={()=>window.dispatchEvent(new CustomEvent("plivex-nova-prefill",{detail:{prompt:"Review this Main Workspace business signal using live records. Prepare the safest appropriate next action, show the exact records and changes, and wait for my explicit confirmation before executing anything. If the action is unsupported or data is incomplete, explain that clearly. Signal: "+item.title+". Details: "+item.summary+". Recommendation: "+item.recommendation}}))}>Ask Nova to prepare this action</button></article>)}</div>:<p className="mt-3 flex items-center gap-2 rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800"><CheckCircle2 className="h-4 w-4"/>No signals found in the loaded records{coverageWarning?" (coverage is partial).":"."}</p>}
+  <div className="mt-4 border-t border-slate-100 pt-3">
+   <div className="flex items-center justify-between gap-2"><h3 className="text-xs font-bold text-slate-900">Saved business alerts</h3><span className="text-[10px] text-slate-500">{savedAlerts.length} active</span></div>
+   {feedError&&<p role="alert" className="mt-2 text-xs text-red-700">{feedError}</p>}
+   {savedAlerts.length?<div className="mt-2 space-y-2">{savedAlerts.map(item=><article key={item.id} className="rounded-lg border border-slate-200 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div className="flex items-center gap-2"><span className={"rounded-full px-2 py-0.5 text-[10px] font-semibold "+(item.severity==="high"?"bg-red-100 text-red-700":"bg-amber-100 text-amber-800")}>{item.severity}</span><strong className="text-xs text-slate-900">{item.title}</strong></div><span className="text-[10px] text-slate-500">{item.status==="acknowledged"?"Acknowledged":"Open"}</span></div><p className="mt-1 text-xs text-slate-600">{item.summary}</p><p className="mt-1 text-[10px] text-slate-500">First seen {new Date(item.first_seen_at).toLocaleString()} · Last seen {new Date(item.last_seen_at).toLocaleString()}</p>{item.status==="open"&&<button type="button" disabled={acknowledging===item.id} onClick={()=>acknowledge(item.id)} className="mt-2 rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">{acknowledging===item.id?"Saving…":"Acknowledge"}</button>}</article>)}</div>:<p className="mt-2 rounded-lg bg-slate-50 p-3 text-xs text-slate-600">No saved alerts yet. The scheduled sweep checks every six hours; live checks still run when this dashboard opens.</p>}
+  </div>
   <p className="mt-3 text-[10px] text-slate-500">{updatedAt?"Last checked "+new Date(updatedAt).toLocaleString():"Waiting for first data check."} · Suggestions only; financial and inventory changes are never made automatically.</p>
  </section>;
 }
