@@ -8,7 +8,11 @@ const LABELS: Record<string,string> = {
 const MAX_BODY_BYTES = 24 * 1024;
 const isObject = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === "object" && !Array.isArray(value);
 
-async function resolveWorkspace(auth: { user:any; admin:any }) {
+type WorkspaceContext = { workspaceId: string; role: string } | { error: string; status: number };
+type CredentialValidation = { ok: true; credentials: Record<string,string> } | { ok: false; code: string };
+type ProviderTestResult = { ok: true; accountLabel: string; safeMetadata: Record<string,unknown> } | { ok: false; errorCode: string };
+
+async function resolveWorkspace(auth: { user:any; admin:any }): Promise<WorkspaceContext> {
   const { data, error } = await auth.admin.rpc("global_get_auth_context", { p_user_id: auth.user.id });
   if (error || !data?.membership?.workspace_id || !UUID.test(String(data.membership.workspace_id))) {
     return { error: "An active Main Workspace membership is required.", status: 403 };
@@ -55,7 +59,7 @@ Deno.serve(async (req: Request) => {
 
     if (body.action === "save_credentials") {
       const providerKey = String(body.providerKey || "");
-      const checked = validateIntegrationCredentials(providerKey,body.credentials);
+      const checked = validateIntegrationCredentials(providerKey,body.credentials) as CredentialValidation;
       if (!checked.ok) return globalJson({ok:false,error:checked.code},400,origin);
       const accountLabel = providerKey === "shopify"
         ? checked.credentials.shop_domain
@@ -85,7 +89,7 @@ Deno.serve(async (req: Request) => {
       if (secretError || typeof stored !== "string") return globalJson({ok:false,error:"INTEGRATION_CREDENTIALS_NOT_FOUND"},404,origin);
       let credentials: unknown;
       try { credentials = JSON.parse(stored); } catch { return globalJson({ok:false,error:"STORED_CREDENTIALS_INVALID"},500,origin); }
-      const checked = await testIntegrationProvider(providerKey,credentials as Record<string,string>);
+      const checked = await testIntegrationProvider(providerKey,credentials as Record<string,string>) as ProviderTestResult;
       const { error: recordError } = await auth.admin.rpc("global_record_integration_test",{
         p_workspace_id:workspaceId,
         p_provider_key:providerKey,
