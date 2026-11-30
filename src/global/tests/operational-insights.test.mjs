@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildWorkspaceOperationalInsights } from "../analytics/operational-insights.js";
+import { buildWorkspaceOperationalInsights as buildScheduledInsights } from "../../../supabase/functions/sweep-workspace-business-insights/_shared/operational-insights.mjs";
 
 test("detects low stock, overdue invoices, late purchase orders and missed CRM follow-ups", () => {
   const result = buildWorkspaceOperationalInsights({
@@ -68,4 +69,19 @@ test("keeps financial currencies separate and validates the reference date", () 
     ],
   });
   assert.equal(result.filter((item) => item.type === "falling_sales").length, 0);
+});
+
+test("scheduled sweep and live dashboard use identical signal rules", () => {
+  const input = {
+    asOf: "2026-11-30",
+    stock: [{ name: "Sugar", quantity: 2, low_stock: 5, unit: "kg" }],
+    invoices: [{ number: "INV-4", status: "pending", due_date: "2026-10-01", issue_date: "2026-10-01", total: 900, currency: "INR", is_draft: false }],
+    purchaseOrders: [{ supplier_name: "A", supplier_reference: "PO-1", status: "ordered", expected_date: "2026-11-01" }],
+    leads: [{ name: "Lead A", next_follow_up_at: "2026-11-28T10:00:00Z" }],
+    expenses: [
+      ...["2026-08-10", "2026-09-10", "2026-10-10"].map((date) => ({ date, amount: 1000, currency_code: "INR" })),
+      { date: "2026-11-01", amount: 1000, currency_code: "INR" },
+    ],
+  };
+  assert.deepEqual(buildScheduledInsights(input), buildWorkspaceOperationalInsights(input));
 });
