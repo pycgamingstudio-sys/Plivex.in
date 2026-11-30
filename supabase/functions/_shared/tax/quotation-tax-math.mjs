@@ -7,10 +7,12 @@ const MAX_MINOR = BigInt(Number.MAX_SAFE_INTEGER);
 const QUANTITY_SCALE = 10000n;
 const RATE_SCALE = 100000n;
 
+/** @returns {{ ok: false, code: string, message: string }} */
 const fail = (code, message) => ({ ok: false, code, message });
 const roundHalfUp = (numerator, denominator) => (numerator + denominator / 2n) / denominator;
 const safeNumber = (value) => value >= 0n && value <= MAX_MINOR ? Number(value) : null;
 
+/** @returns {{ ok: false, code: string, message: string } | { ok: true, subtotalMinor: number, discountMinor: number, taxableMinor: number }} */
 export function calculateInvoiceLineTotalsMinor(items) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 100) {
     return fail("INVALID_ITEMS", "Add between 1 and 100 invoice lines.");
@@ -55,6 +57,7 @@ export function calculateInvoiceLineTotalsMinor(items) {
   };
 }
 
+/** @returns {{ ok: false, code: string, message: string } | { ok: true, taxableMinor: number, taxMinor: number, totalMinor: number, totalRateBps: number }} */
 export function calculateInvoiceTaxMinor({ taxableMinor, components, priceMode = "exclusive" }) {
   if (!Number.isSafeInteger(taxableMinor) || taxableMinor < 0
     || !Array.isArray(components) || components.length < 1 || components.length > 8
