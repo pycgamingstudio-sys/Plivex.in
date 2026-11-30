@@ -1,0 +1,61 @@
+# Plivex Nova — Final Complete 21-item acceptance ledger
+
+This is the single source of truth for the 21-item Nova completion target. A merged PR, a passing unit test, or a deployed function alone is not acceptance. Each item is PASS only after implementation, integration, automated tests, and the relevant runtime/operational evidence are attached.
+
+## Acceptance rules
+
+- **PASS**: all applicable implementation, integration, automated and live/operational checks are evidenced.
+- **PARTIAL**: code or tests exist, but at least one required acceptance gate is missing.
+- **BLOCKED**: acceptance requires an external provider, customer credentials, a qualified reviewer, or a production operation that has not been authorized.
+- Do not promote tax rules, execute a production restore, send real customer messages, charge money, or weaken access controls merely to make a test pass.
+- Main Workspace is the single workspace concept. Country-specific behavior comes from the authenticated workspace country. Preserve IN, US, GB, AE, CA, AU and SG.
+- This ledger is a tracker, not evidence by itself. Attach CI run, test name, migration version, function version, sanitized logs or reviewer record for every PASS.
+
+## 21-item tracker
+
+| # | Original item | Required acceptance evidence | Current state |
+|---:|---|---|---|
+| 1 | #9 Latency and TTFT | Authenticated streaming and JSON compatibility; p50/p95 by request class from a representative production window; timeout/fallback tests; SLO alert delivery evidence | PARTIAL — metric table exists with 3 samples (2026-11-29); not enough for representative p50/p95; alert logs are not external notifications |
+| 2 | #13 Profit and cash flow | Currency-separated profit/cash-flow calculations reconciled to invoice, expense and actual cash movements; seeded integration tests | PARTIAL — analytics code and SQL integration coverage exist; production data reconciliation not evidenced |
+| 3 | #14 Receivables and expenses | Outstanding/overdue and expense totals reconcile to workspace records; excludes draft/void/cancelled; currency-safe tests | PARTIAL — analytics implementation/tests exist; live authenticated reconciliation pending |
+| 4 | #15 Inventory and sales insights | Low stock, unit-safe totals, stock movement and sales trends reconcile to inventory and invoice records | PARTIAL — analytics/context implementation exists; live reconciliation pending |
+| 5 | #17 Clarification and conversation continuity | Multi-turn Hindi/Hinglish/English scenarios, missing-field clarification, pronoun/follow-up context, no premature writes | PARTIAL — routing/context tests exist; full scenario acceptance not evidenced |
+| 6 | #19 Clients, suppliers and products | Create/update/list flows, validation, idempotency, authorization, refresh and post-write readback | PARTIAL — action executors and tests exist; authenticated end-to-end coverage incomplete |
+| 7 | #20 Stock receiving and adjustments | Goods receipt, adjustment, transfer, stock ledger and duplicate-request tests; exactly-once effects | PARTIAL — server validators/idempotency tests exist; full UI-to-DB live acceptance incomplete |
+| 8 | #22 Invoices and quotations | Draft, edit, quote, conversion and finalization flows; tax resolution from workspace country; explicit confirmation | PARTIAL — invoice action work exists; quotation and country/tax acceptance incomplete |
+| 9 | #23 Purchase orders and bills | PO create/update, receipt, bill, supplier link, inventory effect, duplicate prevention and audit trail | PARTIAL — code/migrations and analytics exist; authenticated workflow acceptance incomplete |
+| 10 | #24 Payments and reminders | Payment direction/status, partial payment, reminders, idempotency and no false settlement claims | PARTIAL — action/validation tests exist; real provider/payment acceptance not evidenced |
+| 11 | #25 Staff, branches and permissions | Owner/admin/manager/accountant/staff role matrix, branch scoping, approvals and denied cross-tenant actions | PARTIAL — permission/approval code exists; complete role-by-role live matrix pending |
+| 12 | #27 Documents, screenshots and images | MIME/signature validation, size limits, private storage, OCR handoff, no trust in uploaded payment screenshots | PARTIAL — attachment validation and OCR lifecycle code/tests exist; provider-backed OCR and live private-storage acceptance pending |
+| 13 | #28 Voice input and output | Hindi/Hinglish/English transcription, confirmation semantics, playback/error behavior, mobile browser tests | PARTIAL — speech code/tests exist; end-to-end device/provider acceptance pending |
+| 14 | #29 OCR and bill extraction | Real OCR provider execution, field extraction confidence, correction flow, duplicate detection and source-file retention | PARTIAL — worker lifecycle/tests exist; live provider execution not evidenced |
+| 15 | #32 Automation, integrations and recovery | Retry/idempotency, webhook signature, scheduled execution, recovery and provider outage scenarios | PARTIAL — integration foundations exist; live integration/recovery acceptance pending |
+| 16 | #33 RLS and tenant isolation | Cross-workspace owner/member/anonymous tests; RLS and grants audit; SECURITY DEFINER body review | PARTIAL — prior table audit exists; current advisor flags SECURITY DEFINER RPCs for review |
+| 17 | #34 Security regression | Negative authorization tests, input validation, secrets scan, dependency/build checks and advisor remediation | PARTIAL — regression tests and CI exist; current leaked-password protection warning and RPC review remain |
+| 18 | #36 Monitoring and alerts | Privacy-minimized durable metrics, dashboards, thresholds, alert routing and test notification | PARTIAL — metric persistence and structured SLO logs exist; only 3 DB samples, no external alert delivery evidence |
+| 19 | #37 Backup, restore and rollback | Backup entitlement/retention evidence; isolated restore drill; migration replay; rollback and recovery timing | BLOCKED — runbook exists; no isolated restore drill evidence |
+| 20 | #38 Usage limits and cost controls | Authenticated quotas, fail-closed behavior, plan limits, per-provider/model cost tracking and quota tests | PARTIAL — 15/min and 120/hour workspace-member quotas exist; provider spend/plan entitlement reconciliation incomplete |
+| 21 | #39 Seven-country tax and currency | Effective-dated country/jurisdiction rules, official source review, tax component tests, invoice/quote integration and currency checkout tests | BLOCKED — production has 88 draft rules (IN 8, US 53, GB 3, AE 2, CA 18, AU 2, SG 2); none is verified |
+
+## Evidence snapshot — 2026-11-30
+
+- Main branch at start of this ledger: `a18c50f143e3b7fcb4ae37f92dd9c41282902449`.
+- PR #277 is merged, but its own description explicitly says it does not claim all 21 items complete.
+- PR #278 and #280 implement and test AI provider/model circuit breakers. Their state is isolate-local, not distributed health state.
+- Production `public.nova_request_metrics` exists and contained 3 rows from 2026-11-29 10:18:49Z through 10:19:32Z when queried.
+- Production `public.global_workspace_nova_analytics(uuid,integer)` exists and is executable by authenticated; its body must continue to be checked for membership and role enforcement.
+- Production tax-rule status query returned 88 draft rules and zero verified rules.
+- Supabase security advisor currently reports leaked-password protection disabled and generic warnings for authenticated-callable SECURITY DEFINER functions. These findings require function-by-function review; do not treat the generic warning as proof of an exploit, and do not blanket-revoke functions without checking callers and authorization bodies.
+- A production restore was not attempted. No destructive production operation is authorized by this ledger.
+
+## Completion record
+
+Record each item here only when its gates pass:
+
+| Item | CI / test evidence | Runtime / operational evidence | Reviewer | Final state |
+|---:|---|---|---|---|
+| 1–21 | Pending | Pending | Pending | Not complete |
+
+## Final release gate
+
+The 21-item target is complete only when all 21 rows are PASS, all required migrations are confirmed applied, deployed Edge Function versions match the reviewed source, authenticated Main Workspace workflows pass, and all external/manual gates are explicitly recorded. No claim of zero defects or guaranteed uptime is implied.
