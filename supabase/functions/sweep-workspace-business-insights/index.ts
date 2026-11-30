@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildWorkspaceOperationalInsights } from "./_shared/operational-insights.mjs";
+import { buildWorkspaceOperationalInsights } from "../_shared/operational-insights.mjs";
 
 const safeEqual=(left:string,right:string)=>{
  if(left.length!==right.length)return false;
