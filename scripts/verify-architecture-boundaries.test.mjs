@@ -11,6 +11,7 @@ function withFixture(run) {
     fs.mkdirSync(path.join(root, "src/global/core"), { recursive: true });
     fs.mkdirSync(path.join(root, "src/components"), { recursive: true });
     fs.mkdirSync(path.join(root, "supabase/functions/example"), { recursive: true });
+    fs.mkdirSync(path.join(root, "supabase/functions/_shared"), { recursive: true });
     run(root);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
