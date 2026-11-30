@@ -83,7 +83,7 @@ Deno.serve(async(req:Request)=>{
   if(!authorization.startsWith("Bearer ")||!anonKey)return respond({error:"Unauthorized."},401,origin);
   const userClient=createClient(url,anonKey,{global:{headers:{Authorization:authorization}},auth:{persistSession:false,autoRefreshToken:false}});
   const {data:{user},error:userError}=await userClient.auth.getUser();
-  if(userError||!user)return Response.json({error:"Unauthorized."},{status:401});
+  if(userError||!user)return respond({error:"Unauthorized."},401,origin);
   const body=await req.json().catch(()=>({}));
   const workspaceId=String(body?.workspace_id||"").trim();
   if(!workspaceId||workspaceId.length>200)return respond({error:"A valid workspace is required."},400,origin);
