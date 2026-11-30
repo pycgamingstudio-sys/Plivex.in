@@ -21,10 +21,10 @@ VALUES
 INSERT INTO global.suppliers(id,workspace_id,name,created_by)
 VALUES ('a9000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','Supplier Analytics A','a1000000-0000-4000-8000-000000000001');
 
-INSERT INTO global.products(id,workspace_id,name,unit,currency_code,created_by)
+INSERT INTO global.products(id,workspace_id,name,unit,currency_code,purchase_cost_minor,created_by)
 VALUES
- ('a3000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','Analytics Product A','kg','GBP','a1000000-0000-4000-8000-000000000001'),
- ('a3000000-0000-4000-8000-000000000002','a2000000-0000-4000-8000-000000000002','Analytics Product B','unit','USD','a1000000-0000-4000-8000-000000000002');
+ ('a3000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','Analytics Product A','kg','GBP',1000,'a1000000-0000-4000-8000-000000000001'),
+ ('a3000000-0000-4000-8000-000000000002','a2000000-0000-4000-8000-000000000002','Analytics Product B','unit','USD',NULL,'a1000000-0000-4000-8000-000000000002');
 
 INSERT INTO global.warehouses(id,workspace_id,code,name,is_default,created_by)
 VALUES
@@ -54,11 +54,38 @@ INSERT INTO global.warehouse_stock_movements(
 );
 
 INSERT INTO global.invoices(
-  id,workspace_id,invoice_number,status,currency_code,issue_date,due_date,total_minor,amount_paid_minor,created_by
+  id,workspace_id,invoice_number,status,currency_code,issue_date,due_date,subtotal_minor,discount_minor,tax_minor,total_minor,amount_paid_minor,created_by
 ) VALUES
- ('a7000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','NOVA-A-001','issued','GBP',current_date-10,current_date-1,10000,2000,'a1000000-0000-4000-8000-000000000001'),
- ('a7000000-0000-4000-8000-000000000002','a2000000-0000-4000-8000-000000000001','NOVA-A-002','paid','GBP',current_date-5,current_date-1,5000,5000,'a1000000-0000-4000-8000-000000000001'),
- ('a7000000-0000-4000-8000-000000000003','a2000000-0000-4000-8000-000000000002','NOVA-B-001','issued','USD',current_date-5,current_date+5,25000,0,'a1000000-0000-4000-8000-000000000002');
+ ('a7000000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','NOVA-A-001','issued','GBP',current_date-10,current_date-1,10000,0,0,10000,2000,'a1000000-0000-4000-8000-000000000001'),
+ ('a7000000-0000-4000-8000-000000000002','a2000000-0000-4000-8000-000000000001','NOVA-A-002','paid','GBP',current_date-5,current_date-1,5000,0,0,5000,5000,'a1000000-0000-4000-8000-000000000001'),
+ ('a7000000-0000-4000-8000-000000000003','a2000000-0000-4000-8000-000000000002','NOVA-B-001','issued','USD',current_date-5,current_date+5,25000,0,0,25000,0,'a1000000-0000-4000-8000-000000000002'),
+ ('a7000000-0000-4000-8000-000000000004','a2000000-0000-4000-8000-000000000001','NOVA-A-003','draft','GBP',current_date-2,current_date+10,3000,0,0,3000,0,'a1000000-0000-4000-8000-000000000001');
+
+INSERT INTO global.invoice_items(
+  id,workspace_id,invoice_id,product_id,description,quantity,unit_price_minor,discount_minor,tax_rate_bps,tax_minor,line_total_minor,sort_order
+) VALUES
+ ('a7100000-0000-4000-8000-000000000001','a2000000-0000-4000-8000-000000000001','a7000000-0000-4000-8000-000000000001','a3000000-0000-4000-8000-000000000001','Analytics item A1',2,5000,0,0,0,10000,1),
+ ('a7100000-0000-4000-8000-000000000002','a2000000-0000-4000-8000-000000000001','a7000000-0000-4000-8000-000000000002','a3000000-0000-4000-8000-000000000001','Analytics item A2',1,5000,0,0,0,5000,1),
+ ('a7100000-0000-4000-8000-000000000003','a2000000-0000-4000-8000-000000000002','a7000000-0000-4000-8000-000000000003','a3000000-0000-4000-8000-000000000002','Analytics item B1',1,25000,0,0,0,25000,1),
+ ('a7100000-0000-4000-8000-000000000004','a2000000-0000-4000-8000-000000000001','a7000000-0000-4000-8000-000000000004','a3000000-0000-4000-8000-000000000001','Analytics item A3',1,3000,0,0,0,3000,1);
+
+DO $cost_snapshot$
+DECLARE old_cost bigint; draft_cost bigint;
+BEGIN
+  SELECT unit_cost_minor INTO old_cost FROM global.invoice_items WHERE id='a7100000-0000-4000-8000-000000000001';
+  SELECT unit_cost_minor INTO draft_cost FROM global.invoice_items WHERE id='a7100000-0000-4000-8000-000000000004';
+  IF old_cost<>1000 OR draft_cost IS NOT NULL THEN
+    RAISE EXCEPTION 'Issued line must snapshot cost and draft line must not: old %, draft %',old_cost,draft_cost;
+  END IF;
+  UPDATE global.products SET purchase_cost_minor=2000 WHERE id='a3000000-0000-4000-8000-000000000001' AND workspace_id='a2000000-0000-4000-8000-000000000001';
+  UPDATE global.invoices SET status='issued' WHERE id='a7000000-0000-4000-8000-000000000004' AND workspace_id='a2000000-0000-4000-8000-000000000001';
+  SELECT unit_cost_minor INTO old_cost FROM global.invoice_items WHERE id='a7100000-0000-4000-8000-000000000001';
+  SELECT unit_cost_minor INTO draft_cost FROM global.invoice_items WHERE id='a7100000-0000-4000-8000-000000000004';
+  IF old_cost<>1000 OR draft_cost<>2000 THEN
+    RAISE EXCEPTION 'Cost snapshot must be immutable and captured at issue: old %, newly issued %',old_cost,draft_cost;
+  END IF;
+END
+$cost_snapshot$;
 
 INSERT INTO global.expenses(workspace_id,category,amount_minor,currency_code,expense_date,created_by)
 VALUES
@@ -91,7 +118,7 @@ DECLARE result jsonb; row jsonb;
 BEGIN
   result := public.global_workspace_nova_analytics('a2000000-0000-4000-8000-000000000001',6);
   IF result->>'ok'<>'true' THEN RAISE EXCEPTION 'Owner analytics denied: %',result; END IF;
-  IF result->'coverage'->>'invoice_record_count'<>'2'
+  IF result->'coverage'->>'invoice_record_count'<>'3'
      OR result->'coverage'->>'expense_record_count'<>'1'
      OR result->'coverage'->>'active_product_count'<>'1'
      OR result->'coverage'->>'purchase_order_count'<>'1' THEN
@@ -102,14 +129,22 @@ BEGIN
   END IF;
   IF jsonb_array_length(result->'sales'->'monthly')<>1
      OR result->'sales'->'monthly'->0->>'currency'<>'GBP'
-     OR result->'sales'->'monthly'->0->>'sales_minor'<>'15000'
+     OR result->'sales'->'monthly'->0->>'sales_minor'<>'18000'
      OR result->'sales'->'monthly'->0->>'paid_minor'<>'7000' THEN
     RAISE EXCEPTION 'Sales aggregation or currency isolation failed: %',result->'sales';
   END IF;
+  IF jsonb_array_length(result->'gross_profit_estimate')<>1
+     OR result->'gross_profit_estimate'->0->>'currency'<>'GBP'
+     OR result->'gross_profit_estimate'->0->>'revenue_minor'<>'18000'
+     OR result->'gross_profit_estimate'->0->>'cost_of_goods_sold_minor'<>'4000'
+     OR result->'gross_profit_estimate'->0->>'gross_profit_minor'<>'14000'
+     OR result->'gross_profit_estimate'->0->>'coverage_status'<>'complete' THEN
+    RAISE EXCEPTION 'Invoice-time product cost snapshots or gross-profit estimate failed: %',result->'gross_profit_estimate';
+  END IF;
   IF jsonb_array_length(result->'receivables')<>1
      OR result->'receivables'->0->>'currency'<>'GBP'
-     OR result->'receivables'->0->>'outstanding_minor'<>'8000'
-     OR result->'receivables'->0->>'overdue_minor'<>'8000' THEN
+     OR result->'receivables'->0->>'outstanding_minor'<>'11000'
+     OR result->'receivables'->0->>'overdue_minor'<>'11000' THEN
     RAISE EXCEPTION 'Receivables aggregation failed: %',result->'receivables';
   END IF;
   IF result->'expenses'->'monthlyRecordedExpenses' IS DISTINCT FROM result->'expenses'->'monthly' THEN
@@ -152,6 +187,18 @@ END
 $owner_analytics$;
 
 SELECT set_config('request.jwt.claim.sub','a1000000-0000-4000-8000-000000000002',false);
+DO $workspace_b_profit_coverage$
+DECLARE result jsonb;
+BEGIN
+  result := public.global_workspace_nova_analytics('a2000000-0000-4000-8000-000000000002',6);
+  IF result->>'ok'<>'true'
+     OR result->'gross_profit_estimate'->0->>'coverage_status'<>'incomplete_cost_snapshots'
+     OR result->'gross_profit_estimate'->0->>'gross_profit_minor' IS NOT NULL THEN
+    RAISE EXCEPTION 'Missing product cost must be reported as incomplete, not zero profit: %',result->'gross_profit_estimate';
+  END IF;
+END
+$workspace_b_profit_coverage$;
+
 DO $cross_workspace_denial$
 DECLARE result jsonb;
 BEGIN
