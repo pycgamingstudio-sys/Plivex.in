@@ -36,11 +36,6 @@ begin
       select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname=r.schema_name and c.relname=r.table_name and c.relrowsecurity
     ) then raise exception 'RLS disabled on %',v_relation; end if;
-    raise notice 'Part4 policies on %: %',v_relation,coalesce((
-      select jsonb_agg(jsonb_build_object('name',polname,'cmd',polcmd,'roles',polroles::text,
-        'using',pg_get_expr(polqual,polrelid),'check',pg_get_expr(polwithcheck,polrelid)))
-      from pg_policy where polrelid=to_regclass(v_relation)
-    ),'[]'::jsonb);
     select count(*) into v_policy_count
     from pg_policy p
     where p.polrelid=to_regclass(v_relation)

@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 181,
+  "local_migration_files": 182,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -514,7 +514,8 @@
     "20261130190000_part1_supplier_payment_destination_approval.sql",
     "20261130200000_part1_supplier_payment_destination_listing.sql",
     "20261130260000_part3_governance_hardening.sql",
-    "20261130270000_part3_approval_entitlement_document_versioning.sql"
+    "20261130270000_part3_approval_entitlement_document_versioning.sql",
+    "20261130280000_part4_service_only_rls_deny_policies.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
@@ -547,7 +548,8 @@
     "20261129235700_stage2_bank_reconciliation_adjustments.sql adds admin/manager-authorized, idempotent reconciliation-only adjustments with audit; these do not post journal entries.",
     "20261129235800_stage2_crm_conversion_duplicate_guard.sql prevents duplicate client creation, refuses ambiguous identity matches and uses the configured active Won/Lost pipeline stages.",
     "20261130260000_part3_governance_hardening.sql is a new forward-only Main Workspace migration. It hardens append-only audit evidence, document legal holds/retention deletion guards, and integration credential-reference/health metadata; included in disposable candidate replay only.",
-    "20261130270000_part3_approval_entitlement_document_versioning.sql adds expanded Main Workspace permission catalogue and role defaults, parallel approval groups, request snapshots and invalidation/expiry, document scope/version metadata, and provider-neutral entitlement/atomic usage foundations. Included in disposable migration replay only."
+    "20261130270000_part3_approval_entitlement_document_versioning.sql adds expanded Main Workspace permission catalogue and role defaults, parallel approval groups, request snapshots and invalidation/expiry, document scope/version metadata, and provider-neutral entitlement/atomic usage foundations. Included in disposable migration replay only.",
+    "20261130280000_part4_service_only_rls_deny_policies.sql explicitly denies anon/authenticated access to 18 verified service-only relations; it is included in disposable candidate replay and Part 4 boundary regression tests only."
   ],
   "recovered_historical_sources": [
     {
