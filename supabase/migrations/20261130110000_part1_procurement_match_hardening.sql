@@ -23,6 +23,9 @@ begin
    select name into v_supplier from global.suppliers where workspace_id=new.workspace_id and id=new.supplier_id;
    if lower(trim(v_supplier))<>lower(trim(v_order.supplier_name)) then raise exception 'three_way_supplier_mismatch'; end if;
    if new.currency_code<>v_order.currency_code then raise exception 'three_way_currency_mismatch'; end if;
+   if nullif(btrim(new.supplier_invoice_number),'') is null then
+    raise exception 'supplier_invoice_number_required';
+   end if;
    select * into v_policy from global.purchase_match_policies where workspace_id=new.workspace_id;
    if not found then
     v_policy.quantity_tolerance:=0;
@@ -40,18 +43,35 @@ begin
       group by bl.product_id
     ) billed
     left join lateral (
-      select coalesce(sum(ri.quantity),0) as accepted_qty,
-        sum(poi.quantity_ordered*poi.unit_cost_minor)::numeric/nullif(sum(poi.quantity_ordered),0) as po_unit_cost
-      from global.purchase_order_items poi
-      join global.purchase_receipt_items ri
-        on ri.workspace_id=poi.workspace_id and ri.purchase_order_item_id=poi.id
-      join global.purchase_receipts pr
-        on pr.workspace_id=ri.workspace_id and pr.id=ri.receipt_id
-       and pr.purchase_order_id=v_order.id
-      where poi.workspace_id=new.workspace_id and poi.purchase_order_id=v_order.id
-        and poi.product_id=billed.product_id
+      select coalesce((select sum(ri.quantity)
+        from global.purchase_order_items poi
+        join global.purchase_receipt_items ri
+          on ri.workspace_id=poi.workspace_id and ri.purchase_order_item_id=poi.id
+        join global.purchase_receipts pr
+          on pr.workspace_id=ri.workspace_id and pr.id=ri.receipt_id
+         and pr.purchase_order_id=v_order.id
+        where poi.workspace_id=new.workspace_id and poi.purchase_order_id=v_order.id
+          and poi.product_id=billed.product_id),0) as accepted_qty,
+        coalesce((select sum(prior_line.quantity)
+          from global.purchase_bill_order_links prior_link
+          join global.purchase_bills prior_bill
+            on prior_bill.workspace_id=prior_link.workspace_id
+           and prior_bill.id=prior_link.purchase_bill_id
+          join global.purchase_bill_lines prior_line
+            on prior_line.workspace_id=prior_bill.workspace_id
+           and prior_line.purchase_bill_id=prior_bill.id
+          where prior_link.workspace_id=new.workspace_id
+            and prior_link.purchase_order_id=v_order.id
+            and prior_bill.id<>new.id
+            and prior_bill.status in ('posted','partially_paid','paid')
+            and prior_line.product_id=billed.product_id),0) as previously_billed_qty,
+        (select sum(poi.quantity_ordered*poi.unit_cost_minor)::numeric/nullif(sum(poi.quantity_ordered),0)
+         from global.purchase_order_items poi
+         where poi.workspace_id=new.workspace_id and poi.purchase_order_id=v_order.id
+           and poi.product_id=billed.product_id) as po_unit_cost
     ) po on true
-    where coalesce(po.accepted_qty,0)*(1+(v_policy.quantity_tolerance/100.0)) < billed.billed_qty
+    where coalesce(po.accepted_qty,0)*(1+(v_policy.quantity_tolerance/100.0))
+            < billed.billed_qty+coalesce(po.previously_billed_qty,0)
        or po.po_unit_cost is null
        or abs(billed.billed_unit_cost-po.po_unit_cost)*10000
           > greatest(po.po_unit_cost,1)*v_policy.price_tolerance_bps
