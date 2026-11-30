@@ -818,19 +818,19 @@ declare v_override boolean; v_allowed boolean:=false;
 begin
  select o.enabled into v_override from public.workspace_entitlement_overrides o
  where o.workspace_id=p_workspace_id and o.feature_key=p_feature_key
-  and o.starts_at<=now() and (o.expires_at is null or o.expires_at>now())
+  and o.starts_at<=clock_timestamp() and (o.expires_at is null or o.expires_at>clock_timestamp())
  order by o.created_at desc limit 1;
  if found then return v_override; end if;
  select exists(
   select 1 from public.subscriptions s join public.plan_features f on f.plan=s.tier::text
   where s.workspace_id=p_workspace_id and s.status::text in ('active','trial')
-   and (s.started_at is null or s.started_at<=now())
-   and (s.expires_at is null or s.expires_at>now())
+   and (s.started_at is null or s.started_at<=clock_timestamp())
+   and (s.expires_at is null or s.expires_at>clock_timestamp())
    and f.feature=p_feature_key and f.allowed=true
  ) into v_allowed;
  if v_allowed then return true; end if;
  return exists(select 1 from public.workspace_grandfathered_contracts g
-  where g.workspace_id=p_workspace_id and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+  where g.workspace_id=p_workspace_id and g.starts_at<=clock_timestamp() and (g.ends_at is null or g.ends_at>clock_timestamp())
    and exists(select 1 from public.plan_features f where f.plan=g.internal_plan_key and f.feature=p_feature_key and f.allowed));
 end;
 $function$;
