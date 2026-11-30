@@ -31,7 +31,7 @@ test("The migration replay manifest and source script include every forward migr
  assert.ok(manifest.local_only_files.includes("20261128180000_main_workspace_accounting_sales_fk_indexes.sql"));
  assert.ok(manifest.local_only_files.includes("20261130100000_part1_procurement_three_way_match.sql"));
  assert.ok(manifest.local_only_files.includes("20261130120000_part1_verified_customer_portal.sql"));
- assert.ok(manifest.local_only_files.includes("20261130130000_part1_legal_entity_transaction_context.sql"));
+ assert.ok(manifest.local_only_files.includes("20261130130001_part1_legal_entity_transaction_context.sql"));
  assert.ok(manifest.local_only_files.includes("20261130160000_part1_customer_portal_all_workspaces.sql"));
  assert.ok(manifest.local_only_files.includes("20261130170000_part1_legal_entity_default_guard.sql"));
  assert.ok(manifest.local_only_files.includes("20261130180000_part1_lazy_default_legal_entity.sql"));
