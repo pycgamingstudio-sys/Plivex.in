@@ -358,14 +358,20 @@ BEGIN
         'description','Customer refund bank debit',
         'reference',v_refund.reference,
         'amount',v_refund.amount_minor::numeric/100,
-        'direction','debit'
+        'direction','debit',
+        'sourceRow',1,
+        'rawRow',jsonb_build_object('date',v_refund.refund_date::text,'description','Customer refund bank debit',
+          'reference',v_refund.reference,'amount',v_refund.amount_minor::numeric/100,'direction','debit')
       ),
       jsonb_build_object(
         'date','2026-11-29',
         'description','Supplier bill payment Bank Match Supplier',
         'reference','SUP-BANK-MATCH-001',
         'amount',543.21,
-        'direction','debit'
+        'direction','debit',
+        'sourceRow',2,
+        'rawRow',jsonb_build_object('date','2026-11-29','description','Supplier bill payment Bank Match Supplier',
+          'reference','SUP-BANK-MATCH-001','amount',543.21,'direction','debit')
       )
     ),
     1000,447.79,v_refund.refund_date,'2026-11-29'::date,
