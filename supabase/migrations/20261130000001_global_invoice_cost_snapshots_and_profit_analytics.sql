@@ -231,6 +231,16 @@ begin
       and i.due_date>=date_trunc('month',current_date)::date
       and i.due_date<(date_trunc('month',current_date)+interval '3 months')::date
     group by date_trunc('month',i.due_date)::date,i.currency_code
+  ), payables as (
+    select date_trunc('month',b.due_date)::date as month,
+      coalesce(b.base_currency_code,b.currency_code) as currency_code,
+      sum(greatest(coalesce(b.base_outstanding_minor,b.total_minor-b.amount_paid_minor),0))::bigint as expected_payables_minor
+    from global.purchase_bills b
+    where b.workspace_id=p_workspace_id
+      and b.due_date>=date_trunc('month',current_date)::date
+      and b.due_date<(date_trunc('month',current_date)+interval '3 months')::date
+      and lower(coalesce(b.status,'')) not in ('draft','cancelled','void','paid')
+    group by date_trunc('month',b.due_date)::date,coalesce(b.base_currency_code,b.currency_code)
   ), expense_average as (
     select e.currency_code,sum(e.amount_minor)::numeric/3 as average_monthly_expenses_minor,
       count(*)::bigint as expense_sample_count
@@ -243,13 +253,15 @@ begin
   select coalesce(jsonb_agg(jsonb_build_object(
     'month',fm.month,'currency',c.currency_code,
     'expected_receivables_minor',coalesce(r.expected_receivables_minor,0),
+    'expected_payables_minor',coalesce(p.expected_payables_minor,0),
     'projected_expenses_minor',case when ea.expense_sample_count>0 then round(ea.average_monthly_expenses_minor)::bigint else null end,
-    'projected_net_minor',case when ea.expense_sample_count>0 then coalesce(r.expected_receivables_minor,0)-round(ea.average_monthly_expenses_minor)::bigint else null end,
+    'projected_net_minor',case when ea.expense_sample_count>0 then coalesce(r.expected_receivables_minor,0)-round(ea.average_monthly_expenses_minor)::bigint-coalesce(p.expected_payables_minor,0) else null end,
     'expense_sample_count',coalesce(ea.expense_sample_count,0)
   ) order by fm.month,c.currency_code),'[]'::jsonb)
   into v_cashflow
   from forecast_months fm cross join currencies c
   left join receipts r on r.month=fm.month and r.currency_code=c.currency_code
+  left join payables p on p.month=fm.month and p.currency_code=c.currency_code
   left join expense_average ea on ea.currency_code=c.currency_code;
 
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -504,7 +516,7 @@ begin
     'limitations',jsonb_build_array(
       'Financial totals are grouped by currency and are never added across currencies.',
       'Low-stock counts use saved reorder levels; zero reorder levels are not treated as configured thresholds.',
-      'Forecast expenses are a trailing three-calendar-month average; no expense history means projected expense is null.',
+      'Forecast expenses are a trailing three-calendar-month average and expected supplier payables use posted purchase bills due in the forecast window; no expense history means projected net cash flow is null.',
       'Bank cash movements include only imported statement transactions.',
       'Gross-profit estimates use invoice-time product purchase-cost snapshots, not FIFO/weighted-average inventory accounting; invoices with missing cost snapshots or refunds are marked incomplete.',
       'Historical invoice lines are not backfilled with current product costs because that would misstate historical COGS.',
