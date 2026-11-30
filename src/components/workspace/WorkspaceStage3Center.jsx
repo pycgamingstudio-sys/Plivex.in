@@ -45,6 +45,7 @@ export default function WorkspaceStage3Center({ section }) {
   const [notifications, setNotifications] = useState([]);
   const [preferences, setPreferences] = useState({ timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC", reminders_enabled: true, quiet_hours_start: "22:00:00", quiet_hours_end: "08:00:00", escalation_enabled: false, escalation_after_hours: 24 });
   const [documents, setDocuments] = useState([]);
+  const [cleanupPending, setCleanupPending] = useState([]);
   const [webhookData, setWebhookData] = useState({ subscriptions: [], events: [], attempts: [] });
   const [webhookProvider, setWebhookProvider] = useState("shopify");
   const [webhookLabel, setWebhookLabel] = useState("Shopify webhook");
@@ -107,6 +108,10 @@ export default function WorkspaceStage3Center({ section }) {
     } else if (section === "document-vault") {
       const result = await invoke({ action: "vault.list" });
       setDocuments(result.documents || []);
+      if (["admin","manager"].includes(user?.role)) {
+        const cleanup = await invoke({ action: "vault.cleanup.list" });
+        setCleanupPending(cleanup.pending || []);
+      } else setCleanupPending([]);
     }
   }, [invoke, section, user?.role]);
 
@@ -183,7 +188,18 @@ export default function WorkspaceStage3Center({ section }) {
     const result = await invoke({ action: "vault.download", documentId: id });
     window.location.assign(result.signedUrl);
   });
-  const removeDocument = (id) => run(() => invoke({ action: "vault.delete", documentId: id }), "Document deleted from the private vault.");
+  const removeDocument = (id) => run(async () => {
+    const result = await invoke({ action: "vault.delete", documentId: id });
+    setNotice(result.storageCleanupPending
+      ? "Document record deleted. Private storage cleanup is queued for an administrator retry."
+      : "Document deleted from the private vault.");
+  });
+  const retryStorageCleanup = () => run(async () => {
+    const result = await invoke({ action: "vault.cleanup.retry" });
+    setNotice(result.failed
+      ? `Storage cleanup: ${result.completed} completed, ${result.failed} still pending.`
+      : `Storage cleanup completed for ${result.completed} queued file(s).`);
+  });
   const setDocumentHold = (document, legalHold) => run(async () => {
     if (legalHold && legalHoldReason.trim().length < 3) throw new Error("Enter a reason of at least 3 characters for the legal hold.");
     await invoke({ action: "vault.legal_hold", documentId: document.id, legalHold, reason: legalHold ? legalHoldReason : "Released by workspace administrator" });
@@ -337,6 +353,9 @@ export default function WorkspaceStage3Center({ section }) {
         <button className={primary+" sm:col-span-3"} disabled={busy || !file || (scopeType !== "workspace" && !scopeId.trim())}><UploadCloud className="mr-1 inline h-3.5 w-3.5"/>Upload to private vault</button>
       </form>
       <div className="mt-4"><label className="text-xs text-slate-600">Legal hold reason (required when enabling)<input className={field+" mt-1"} value={legalHoldReason} onChange={(e)=>setLegalHoldReason(e.target.value)} placeholder="Preservation or dispute reference"/></label></div>
+      {["admin","manager"].includes(user?.role)&&cleanupPending.length>0&&<div className="mt-4 rounded-lg border border-amber-300 bg-amber-50 p-3">
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-amber-900">Private storage cleanup pending</p><p className="text-xs text-amber-800">{cleanupPending.length} file(s) need a retry. Their document records are already removed and the files remain private.</p></div><button className={secondary} disabled={busy} onClick={retryStorageCleanup}>Retry cleanup</button></div>
+      </div>}
       <div className="mt-4 space-y-2">{documents.map((document) => <article key={document.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
         <div className="min-w-0"><p className="break-all text-sm font-semibold">{document.file_name}</p><p className="text-xs text-slate-500">{document.category} · {(document.size_bytes/1024).toFixed(1)} KB · {new Date(document.created_at).toLocaleDateString()} · {document.scope_type || "workspace"}{document.scope_id ? ": "+document.scope_id : ""} · v{document.version_number || 1} · scan: {document.malware_scan_status || "not_available"} · {document.retention_until ? "Retain until "+new Date(document.retention_until+"T00:00:00").toLocaleDateString() : "No retention date set"}{document.legal_hold ? " · LEGAL HOLD: "+document.legal_hold_reason : ""}{document.archived_at ? " · Archived "+new Date(document.archived_at).toLocaleDateString() : ""}</p></div>
         <div className="flex flex-wrap gap-2"><button className={secondary} disabled={busy || ["infected","pending","error"].includes(document.malware_scan_status)} onClick={() => downloadDocument(document.id)}>Open</button>{["admin","manager"].includes(user?.role) && <><button className={secondary} disabled={busy} onClick={() => setDocumentHold(document,!document.legal_hold)}>{document.legal_hold?"Release hold":"Set hold"}</button><button className={secondary} disabled={busy} onClick={() => removeDocument(document.id)} aria-label={"Delete "+document.file_name}><Trash2 className="h-3.5 w-3.5"/></button></>}</div>
