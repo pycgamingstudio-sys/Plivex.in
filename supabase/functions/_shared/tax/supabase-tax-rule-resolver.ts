@@ -9,17 +9,29 @@ type TaxRuleComponent = { id:string; name:string; rateBps:number; source:string 
 type ResolvedTaxRule = {
   id:string; version:number; countryCode:string; currencyCode:string; jurisdictionId:string;
   treatment:string; effectiveFrom:string; effectiveTo:string | null; source:string | null;
-  reviewedOn:string | null; reviewedBy:string | null; status:string; components:TaxRuleComponent[];
+  reviewedOn:string | null; reviewedBy:string | null; status:string; taxCategoryId:string | null; components:TaxRuleComponent[];
 };
 type TaxRuleResolution =
   | { ok:true; mode:"verified" | "draft_test"; rule:ResolvedTaxRule }
   | { ok:false; code:string; message:string };
 
 const COUNTRY_CURRENCY: Record<string,string> = { IN:"INR", US:"USD", GB:"GBP", AE:"AED", CA:"CAD", AU:"AUD", SG:"SGD" };
+const TAX_CATEGORY_RULE_CODES: Record<string,Record<string,Record<string,string>>> = {
+  GB: {
+    reduced: { GB_REDUCED_DOMESTIC_FUEL_POWER: "VAT_RED" },
+    "zero-rated": {
+      GB_ZERO_RATED_BOOKS_PRINTED_MATTER: "VAT_ZERO",
+      GB_ZERO_RATED_CHILDRENS_CLOTHING: "VAT_ZERO",
+    },
+  },
+  AE: { "zero-rated": { AE_ZERO_RATED_EXPORTS: "VAT_ZERO" } },
+  AU: { "zero-rated": { AU_GST_FREE_BASIC_FOOD: "GST_FREE" } },
+  SG: { "zero-rated": { SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES: "GST_ZERO" } },
+};
 
 export async function resolveSupabaseTaxRule(
   db: any,
-  input: { countryCode: string; jurisdictionId?: string | null; invoiceDate: string; treatment?: string; taxCode?: string | null },
+  input: { countryCode: string; jurisdictionId?: string | null; invoiceDate: string; treatment?: string; taxCode?: string | null; taxCategoryId?: string | null },
   allowDraft = isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")),
 ): Promise<TaxRuleResolution> {
   const countryCode = String(input.countryCode || "").toUpperCase();
@@ -30,6 +42,19 @@ export async function resolveSupabaseTaxRule(
   const jurisdictionId = String(input.jurisdictionId || (countryCode === "US" || countryCode === "CA" ? "" : countryCode)).trim().toUpperCase();
   if ((countryCode === "US" || countryCode === "CA") && !jurisdictionId) {
     return { ok:false, code:"DESTINATION_JURISDICTION_REQUIRED", message:"Select the destination state or province first." };
+  }
+  const treatment = String(input.treatment || "standard");
+  const taxCategoryId = String(input.taxCategoryId || "").trim();
+  let requestedTaxCode = input.taxCode ? String(input.taxCode).trim() : null;
+  if (countryCode !== "IN" && treatment !== "standard") {
+    const expectedTaxCode = TAX_CATEGORY_RULE_CODES[countryCode]?.[treatment]?.[taxCategoryId];
+    if (!expectedTaxCode) return { ok:false, code:"UNSUPPORTED_TAX_CATEGORY", message:"The selected tax treatment/category is not present in the Workspace tax catalogue." };
+    if (requestedTaxCode && requestedTaxCode !== expectedTaxCode) {
+      return { ok:false, code:"TAX_CATEGORY_RULE_MISMATCH", message:"The selected tax category does not match its tax rule." };
+    }
+    requestedTaxCode = expectedTaxCode;
+  } else if (countryCode !== "IN" && taxCategoryId && taxCategoryId !== "standard-rated") {
+    return { ok:false, code:"UNSUPPORTED_TAX_CATEGORY", message:"Choose a supported standard-rated tax category." };
   }
   const statuses = allowDraft ? ["verified","draft"] : ["verified"];
   const { data, error } = await db.schema("global").from("tax_rule_versions")
@@ -45,7 +70,7 @@ export async function resolveSupabaseTaxRule(
   // This is a federal reference row, not an additional component. Province
   // records already contain the applicable GST/HST/PST/QST components.
   if (countryCode === "CA") rows = rows.filter((row: any) => row.tax_code !== "GST_FED_BASE");
-  if (input.taxCode) rows = rows.filter((row: any) => row.tax_code === input.taxCode);
+  if (requestedTaxCode) rows = rows.filter((row: any) => row.tax_code === requestedTaxCode);
   if (input.treatment) rows = rows.filter((row: any) => row.treatment === input.treatment);
   if (!rows.length) return { ok:false, code:"NO_EFFECTIVE_TAX_RULE", message:allowDraft
     ? "No effective rule exists for this workspace country and jurisdiction."
@@ -80,7 +105,7 @@ export async function resolveSupabaseTaxRule(
     rule:{
       id:effectiveRows.map((row: any)=>row.tax_code).join("+"), version:first.version,
       countryCode:first.country_code, currencyCode:first.currency_code,
-      jurisdictionId:first.jurisdiction_id, treatment:first.treatment,
+      jurisdictionId:first.jurisdiction_id, treatment:first.treatment, taxCategoryId:taxCategoryId || null,
       effectiveFrom:first.effective_from, effectiveTo:first.effective_to,
       source:first.source_url, reviewedOn:first.reviewed_on, reviewedBy:first.reviewed_by,
       status:first.status, components:components.map((c: any)=>({
