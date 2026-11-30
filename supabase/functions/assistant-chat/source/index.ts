@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { createAssistantRequestMetric, createAssistantSloAlert } from "../../_shared/assistant-observability.mjs";
 import { persistNovaRequestMetric } from "../../_shared/assistant-metric-persistence.mjs";
+import { persistNovaSloAlert } from "../../_shared/assistant-slo-alert-persistence.mjs";
 import { validateInvoiceAction } from "../../_shared/assistant-invoice-validation.mjs";
 import { validateInvoiceReminderAction, validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
 import { validateGlobalInvoiceDraftAction, validateGlobalInvoiceDraftAgainstContext } from "../../_shared/assistant-global-invoice-validation.mjs";
@@ -38,14 +39,15 @@ import { validateStaffInviteAction } from "../../_shared/assistant-staff-invite-
 import { consumeNovaRequestQuota } from "../../_shared/assistant-rate-limit.mjs";
 import { validateSupplierInviteAction } from "../../_shared/assistant-supplier-invite-validation.mjs";
 
-function persistNovaMetricInBackground(metric: Record<string, unknown>) {
+function persistNovaMetricInBackground(metric: Record<string, unknown>, alert: Record<string, unknown> | null = null) {
   const url = Deno.env.get("SUPABASE_URL");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !serviceRoleKey) return;
   const admin = createClient(url, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const task = Promise.resolve(persistNovaRequestMetric(admin, metric)).then(({ error }: any) => {
-    if (error) console.warn("Nova metric persistence failed");
-  }).catch(() => console.warn("Nova metric persistence failed"));
+  const task = Promise.all([
+    persistNovaRequestMetric(admin, metric).then(({ error }: any) => { if (error) console.warn("Nova metric persistence failed"); }),
+    alert ? persistNovaSloAlert(admin, alert).then(({ error }: any) => { if (error) console.warn("Nova SLO alert persistence failed"); }) : Promise.resolve(),
+  ]).catch(() => console.warn("Nova observability persistence failed"));
   const edgeRuntime = (globalThis as any).EdgeRuntime;
   if (typeof edgeRuntime?.waitUntil === "function") edgeRuntime.waitUntil(task);
   else void task;
@@ -1604,7 +1606,7 @@ Deno.serve(async (req: Request) => {
               requestId, startedAt, finishedAt, status, ttftMs: metricContext.ttftMs,
               requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
             });
-            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
+            if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric, alert); }
             try { controller.close(); } catch { /* already closed */ }
           }
         })();
@@ -1618,7 +1620,7 @@ Deno.serve(async (req: Request) => {
     requestId, startedAt, finishedAt, status: response.status, ttftMs: metricContext.ttftMs,
     requestClass: metricContext.requestClass, provider: metricContext.provider, model: metricContext.model,
   });
-  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric); }
+  if (req.method === "POST") { console.info(JSON.stringify(metric)); const alert = createAssistantSloAlert(metric); if (alert) console.warn(JSON.stringify(alert)); persistNovaMetricInBackground(metric, alert); }
   const headers = new Headers(response.headers);
   headers.set("X-Request-ID", requestId);
   headers.set("Server-Timing", "app;dur=" + metric.duration_ms);
