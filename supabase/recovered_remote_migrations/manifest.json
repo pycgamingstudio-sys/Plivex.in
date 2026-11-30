@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 168,
+  "local_migration_files": 175,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -501,7 +501,14 @@
     "20261129235500_stage2_bank_refund_supplier_matches.sql",
     "20261129235600_stage2_bank_reconciliation_unmatched_guard.sql",
     "20261129235700_stage2_bank_reconciliation_adjustments.sql",
-    "20261129235800_stage2_crm_conversion_duplicate_guard.sql"
+    "20261129235800_stage2_crm_conversion_duplicate_guard.sql",
+    "20261130100000_part1_procurement_three_way_match.sql",
+    "20261130110000_part1_procurement_match_hardening.sql",
+    "20261130120000_part1_verified_customer_portal.sql",
+    "20261130130000_part1_legal_entity_transaction_context.sql",
+    "20261130140000_part1_entity_branch_hardening.sql",
+    "20261130150000_part1_procurement_supplier_identity.sql",
+    "20261130160000_part1_customer_portal_all_workspaces.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
