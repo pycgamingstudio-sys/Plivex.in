@@ -238,7 +238,9 @@ begin
   raise exception 'Payment failure did not establish a grace period: %',v_event_result;
  end if;
  if public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not true then
-  raise exception 'Active subscription lost entitlements during configured grace period';
+  raise exception 'Active subscription lost entitlements during configured grace period: subscription %, entitlement map %',
+   (select jsonb_build_object('status',status::text,'tier',tier::text,'internal_plan_key',internal_plan_key,'plan_version',plan_version,'expires_at',expires_at,'grace_until',grace_until,'provider_paused',provider_paused,'started_at',started_at) from public.subscriptions where id=v_subscription),
+   (select to_jsonb(m) from public.workspace_plan_entitlement_map m where internal_plan_key='basic' and feature_key='lead_pipeline');
  end if;
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_paused','subscription.paused',v_event_at+interval '2 minutes',v_subscription,'sub_part3_test',null,
