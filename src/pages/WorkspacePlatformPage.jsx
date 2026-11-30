@@ -203,7 +203,7 @@ export default function WorkspacePlatformPage() {
      {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
      <section aria-label="Business tool categories" className={groupParam ? "hidden" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
        {[
-         {id:"integrations",title:"Connected apps",description:"Electronic signatures, document OCR, WhatsApp Cloud, Public API and MCP.",detail:"4 tools",Icon:ShieldCheck},
+         {id:"integrations",title:"Connected apps",description:"Integration Setup Centre, electronic signatures, document OCR, WhatsApp Cloud, Public API and MCP.",detail:"5 tools",Icon:ShieldCheck},
          {id:"finance",title:"Finance & tax",description:"GST return preparation, bank reconciliation, journals, reports and cash flow.",detail:"3 workspaces",Icon:Landmark},
          {id:"inventory",title:"Inventory traceability",description:"Serial numbers, warehouse locations, batch references and item lifecycle.",detail:"Serial register",Icon:Boxes},
          {id:"operations",title:"Sales & suppliers",description:"Sales orders, delivery challans, credit/debit notes, recurring invoices and supplier onboarding.",detail:"3 workflows",Icon:Workflow},
