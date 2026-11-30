@@ -88,7 +88,7 @@ create table if not exists public.nova_scheduled_tasks (
   unique (id, workspace_id),
   constraint nova_scheduled_tasks_project_workspace_fk
     foreign key (project_id, workspace_id)
-    references public.nova_projects(id, workspace_id) on delete set null,
+    references public.nova_projects(id, workspace_id) on delete set null (project_id),
   constraint nova_scheduled_tasks_schedule_check check (
     (schedule_kind = 'once' and run_at is not null) or
     (schedule_kind <> 'once')
