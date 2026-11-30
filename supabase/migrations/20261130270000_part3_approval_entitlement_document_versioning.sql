@@ -1301,20 +1301,20 @@ returns boolean language plpgsql security definer set search_path=pg_catalog,pub
 declare v_override boolean;
 begin
  select o.enabled into v_override from public.workspace_entitlement_overrides o
- where o.workspace_id=p_workspace_id and o.feature_key=p_feature_key and o.starts_at<=now()
-  and (o.expires_at is null or o.expires_at>now()) order by o.created_at desc limit 1;
+ where o.workspace_id=p_workspace_id and o.feature_key=p_feature_key and o.starts_at<=clock_timestamp()
+  and (o.expires_at is null or o.expires_at>clock_timestamp()) order by o.created_at desc limit 1;
  if found then return v_override; end if;
  return exists(
   select 1 from public.subscriptions s
   join public.workspace_plan_entitlement_map m on m.internal_plan_key=coalesce(s.internal_plan_key,s.tier::text) and m.plan_version=s.plan_version
   where s.workspace_id=p_workspace_id and m.feature_key=p_feature_key and m.enabled and not s.provider_paused
-   and s.status::text in ('active','trial') and ((s.expires_at is null or s.expires_at>now()) or s.grace_until>now())
-   and (s.started_at is null or s.started_at<=now())
+   and s.status::text in ('active','trial') and ((s.expires_at is null or s.expires_at>clock_timestamp()) or s.grace_until>clock_timestamp())
+   and (s.started_at is null or s.started_at<=clock_timestamp())
  ) or exists(
   select 1 from public.workspace_grandfathered_contracts g
   join public.workspace_plan_entitlement_map m on m.internal_plan_key=g.internal_plan_key and m.plan_version=g.plan_version
   where g.workspace_id=p_workspace_id and m.feature_key=p_feature_key and m.enabled
-   and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now())
+   and g.starts_at<=clock_timestamp() and (g.ends_at is null or g.ends_at>clock_timestamp())
  );
 end;
 $function$;
