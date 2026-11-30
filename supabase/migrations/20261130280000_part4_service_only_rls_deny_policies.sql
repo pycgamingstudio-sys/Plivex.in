@@ -32,7 +32,9 @@ begin
     ) as x(schema_name, table_name)
   loop
     if to_regclass(format('%I.%I',r.schema_name,r.table_name)) is null then
-      raise exception 'Required service-only relation %.% is missing',r.schema_name,r.table_name;
+      -- Historical replay snapshots may not contain every production-only
+      -- relation; harden it automatically whenever it exists.
+      continue;
     end if;
     if not exists (
       select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace

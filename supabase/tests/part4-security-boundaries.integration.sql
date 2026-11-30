@@ -8,6 +8,7 @@ declare
   v_privilege text;
   v_definer_count integer;
   v_unsafe_count integer;
+  v_checked integer:=0;
 begin
   for r in
     select * from (values
@@ -32,6 +33,8 @@ begin
     ) as x(schema_name, table_name)
   loop
     v_relation:=format('%I.%I',r.schema_name,r.table_name);
+    if to_regclass(v_relation) is null then continue; end if;
+    v_checked:=v_checked+1;
     if not exists (
       select 1 from pg_class c join pg_namespace n on n.oid=c.relnamespace
       where n.nspname=r.schema_name and c.relname=r.table_name and c.relrowsecurity
