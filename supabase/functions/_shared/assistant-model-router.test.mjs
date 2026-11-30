@@ -89,7 +89,7 @@ test("fallback advances from Gemini 429 through OpenRouter and returns normalize
     calls.push({ url, body: options.body ? JSON.parse(options.body) : null });
     if (url.includes("generativelanguage.googleapis.com")) return response(429, { error: { message: "quota" } });
     const model = JSON.parse(options.body).model;
-    if (model === DEFAULT_OPENROUTER_MODELS[0]) return response(503, { error: { message: "unavailable" } });
+    assert.equal(model, "openrouter/free");
     return response(200, { choices: [{ message: { content: "Helpful fallback answer" } }] });
   };
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
@@ -99,7 +99,7 @@ test("fallback advances from Gemini 429 through OpenRouter and returns normalize
   assert.equal(normalized.reply, "Helpful fallback answer");
   assert.deepEqual(normalized.actions, []);
   assert.equal(normalized.action.type, "none");
-  assert.equal(calls.length, 4);
+  assert.equal(calls.length, 3);
 });
 
 test("Groq is never called unless explicitly enabled", async () => {
