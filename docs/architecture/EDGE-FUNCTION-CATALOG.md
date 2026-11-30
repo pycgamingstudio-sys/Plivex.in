@@ -2,7 +2,7 @@
 
 **Snapshot:** Priority 4 business intelligence branch, inspected 2026-11-30. Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
-There are **56 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
+There are **61 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 
 ## Entry points and gateway JWT configuration
 
@@ -57,6 +57,7 @@ There are **56 top-level function entrypoints**. A folder name is an externally 
 | `set-invoice-reminder` | Sales & documents | platform default — no override |
 | `set-invoice-status` | Sales & documents | platform default — no override |
 | `smart-function` | Utility / integration | platform default — no override |
+| `sweep-crm-followups` | CRM & automation | platform default — no override |
 | `sweep-invoice-reminders` | Sales & documents | platform default — no override |
 | `sweep-workspace-business-insights` | Workspace & operations | false — cron secret or authenticated workspace membership required |
 | `track-staff-action` | Utility / integration | platform default — no override |
@@ -64,7 +65,11 @@ There are **56 top-level function entrypoints**. A folder name is an externally 
 | `update-workspace-locale` | Workspace & operations | platform default — no override |
 | `verify-invite-code` | Team & access | platform default — no override |
 | `whatsapp-webhook` | Utility / integration | platform default — no override |
+| `workspace-approvals` | Workspace & operations | platform default — no override |
+| `workspace-india-compliance` | Tax & compliance | platform default — no override |
 | `workspace-platform` | Workspace & operations | false — handler verification required |
+| `workspace-quotation-tax` | Tax & compliance | platform default — no override |
+| `workspace-stage3` | Workspace & operations | false — handler verification required |
 | `workspace-records` | Workspace & operations | platform default — no override |
 | `workspace-supplier-portal` | Workspace & operations | false — handler verification required |
 | `workspace-whatsapp-webhook` | Workspace & operations | false — handler verification required |
