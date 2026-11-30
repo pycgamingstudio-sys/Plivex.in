@@ -11,6 +11,7 @@ import { supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { getPermanentDashboardFeatures, useWorkspaceFeatures } from "@/lib/workspaceFeatures";
 import FeatureLibraryModal from "@/components/dashboard/FeatureLibraryModal";
+import WorkspaceOperationalInsights from "@/components/workspace/WorkspaceOperationalInsights";
 
 const CARD_KEY = "invoicepulse:cardVisibility";
 const CARD_ORDER_KEY = "invoicepulse:dashboardCardOrder";
@@ -135,6 +136,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
   return (
     <div className="plivex-dashboard-tab space-y-5 sm:space-y-6">
       <PlanStatusCard />
+      <WorkspaceOperationalInsights />
       {canConfirmReminders && (reminderItems.length > 0 || reminderLoading || reminderNotice) && (
         <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Payment reminder centre">
           <div className="flex flex-wrap items-center justify-between gap-3">
