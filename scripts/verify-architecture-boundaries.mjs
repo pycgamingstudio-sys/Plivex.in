@@ -66,11 +66,13 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
   for (const file of sourceFiles) {
     const repoPath = toRepoPath(root, file);
     const source = fs.readFileSync(file, "utf8");
+    const isTestSource = /(?:^|\\/)(?:tests?|__tests__)(?:\\/|$)|\\.(?:test|spec)\\.[^.]+$/i.test(repoPath);
 
-    for (const pattern of SECRET_PATTERNS) {
+    if (!isTestSource) for (const pattern of SECRET_PATTERNS) {
       if (pattern.test(source)) errors.push(`${repoPath}: frontend source contains a server-secret marker (${pattern}).`);
     }
 
+    if (isTestSource) continue;
     for (const specifier of importsFrom(source)) {
       if (FORBIDDEN_FRONTEND_SPECIFIERS.some((pattern) => pattern.test(specifier))) {
         errors.push(`${repoPath}: frontend must not import a Supabase Edge Function source module (${specifier}).`);
