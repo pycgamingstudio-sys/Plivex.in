@@ -57,4 +57,38 @@ begin
 end
 $migration$;
 
+-- The branch-scope helper is used by RLS policies, so authenticated must retain
+-- EXECUTE; however it must never trust a caller-supplied user_id. Only a signed
+-- service-role JWT may select a different user for trusted server workflows.
+create or replace function global.has_branch_access(
+  p_workspace_id uuid,p_branch_id uuid,p_user_id uuid default auth.uid()
+) returns boolean
+language sql stable security definer
+set search_path=pg_catalog,global
+as $function$
+  select exists(
+    select 1 from global.workspace_members wm
+    where wm.workspace_id=p_workspace_id
+      and wm.user_id=case
+        when coalesce(auth.jwt()->>'role','')='service_role' then p_user_id
+        else auth.uid()
+      end
+      and wm.status='active'
+      and (
+        p_branch_id is null
+        or wm.role in ('owner','admin')
+        or exists(select 1 from global.workspace_branches b
+          where b.workspace_id=p_workspace_id and b.id=p_branch_id and b.status='active')
+          and exists(select 1 from global.workspace_branch_members bm
+            where bm.workspace_id=p_workspace_id and bm.branch_id=p_branch_id
+              and bm.user_id=wm.user_id and bm.status='active')
+      )
+  );
+$function$;
+
+-- This function is invoked only by the invoice trigger. Browser RPC execution
+-- is unnecessary and must not be exposed as a standalone endpoint.
+revoke all on function public.post_main_workspace_invoice_journal() from public,anon,authenticated;
+grant execute on function public.post_main_workspace_invoice_journal() to service_role;
+
 commit;

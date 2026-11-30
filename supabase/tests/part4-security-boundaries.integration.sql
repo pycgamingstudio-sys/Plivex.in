@@ -63,6 +63,18 @@ begin
     end if;
   end loop;
 
+  if has_function_privilege('authenticated','global.has_branch_access(uuid,uuid,uuid)','EXECUTE') is not true
+    or has_function_privilege('anon','global.has_branch_access(uuid,uuid,uuid)','EXECUTE')
+    or position('auth.uid()' in lower(pg_get_functiondef('global.has_branch_access(uuid,uuid,uuid)'::regprocedure)))=0
+    or position('auth.jwt()' in lower(pg_get_functiondef('global.has_branch_access(uuid,uuid,uuid)'::regprocedure)))=0 then
+    raise exception 'Branch access helper must remain RLS-callable but bind authenticated identity';
+  end if;
+  if has_function_privilege('authenticated','public.post_main_workspace_invoice_journal()','EXECUTE')
+    or has_function_privilege('anon','public.post_main_workspace_invoice_journal()','EXECUTE')
+    or not has_function_privilege('service_role','public.post_main_workspace_invoice_journal()','EXECUTE') then
+    raise exception 'Invoice journal trigger helper must not be exposed as an API RPC';
+  end if;
+
   select count(*),count(*) filter(where
     position('auth.uid()' in lower(pg_get_functiondef(p.oid)))=0
     or coalesce(array_to_string(p.proconfig,','),'') not ilike '%search_path=%'
