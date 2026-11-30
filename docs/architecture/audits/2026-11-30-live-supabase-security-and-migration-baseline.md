@@ -63,3 +63,14 @@ Do not rename, delete, rewrite, replay, or mark migrations applied based only on
 5. Continue modular extraction behind compatibility boundaries, with tests and CI-enforced dependency direction.
 
 This report records a point-in-time read-only baseline. It does not certify the entire database, every function, every workspace authorization path, or the application as enterprise-ready.
+
+## Same-day migration source recovery follow-up
+
+A subsequent read-only version/name comparison against the 162-entry live ledger found that 160 records mapped to an existing repository SQL artifact by version or normalized migration name. Two applied records had no matching checked-in SQL source:
+
+- `20261117140651_ready_plivex_manager_expense_accounting.sql`
+- `20261123072200_fix_supplier_profile_jsonb_address_validation.sql`
+
+Their recorded SQL statement bodies were recovered from `supabase_migrations.schema_migrations` and archived under `supabase/recovered_remote_migrations/`. The archive now contains 43 SQL source files. This closes the two source-presence gaps identified in that inventory, but it does not prove byte-for-byte SQL equivalence for all 160 existing mappings. Continue normalized SQL-body comparison before any migration consolidation or replay. The 2026-11-14 README/manifest remain historical snapshots; the new supplement records this later capture.
+
+No production schema, data, migration ledger, grants, policies, functions, secrets, or deployments were changed.
