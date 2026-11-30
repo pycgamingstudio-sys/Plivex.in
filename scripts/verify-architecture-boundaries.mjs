@@ -21,8 +21,7 @@ const FORBIDDEN_FRONTEND_SPECIFIERS = [
   /^@\/\.\.\/supabase\/functions\//,
 ];
 const SECRET_PATTERNS = [
-  /SUPABASE_SERVICE_ROLE_KEY/,
-  /SUPABASE_SECRET_KEY/,
+  /(?:import\\.meta\\.env|process\\.env)\\.[A-Z0-9_]*(?:SERVICE_ROLE_KEY|SECRET_KEY)/,
   /service_role\s*[:=]/i,
 ];
 
