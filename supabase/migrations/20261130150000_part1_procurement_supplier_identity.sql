@@ -64,7 +64,7 @@ $$;
 
 create or replace function global.guard_purchase_order_supplier_identity()
 returns trigger language plpgsql set search_path=pg_catalog,global
-as $
+as $function$
 begin
  -- A legacy name-only PO may be bound to its canonical supplier on the first bill link,
  -- even after goods have been received. Once bound, the identity is immutable.
@@ -73,7 +73,7 @@ begin
  end if;
  return new;
 end;
-$;
+$function$;
 drop trigger if exists global_purchase_order_supplier_identity_guard on global.purchase_orders;
 create trigger global_purchase_order_supplier_identity_guard before update of supplier_id on global.purchase_orders
  for each row execute function global.guard_purchase_order_supplier_identity();
