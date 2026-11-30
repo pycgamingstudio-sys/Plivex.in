@@ -82,3 +82,23 @@ test("workspace dashboard uses the authenticated server scan and durable alert f
   assert.match(sweep, /workspace_members/);
   assert.match(sweep, /x-cron-secret/);
 });
+
+test("detects overdue CRM tasks and expired or soon-to-expire stock batches", () => {
+  const result = buildWorkspaceOperationalInsights({
+    asOf: "2026-11-30",
+    leadActivities: [
+      { activity_type: "call", body: "Call priority customer", due_at: "2026-11-28T10:00:00Z", completed_at: null },
+      { activity_type: "meeting", due_at: "2026-11-30T12:00:00Z", completed_at: null },
+      { activity_type: "email", due_at: "2026-11-20T12:00:00Z", completed_at: "2026-11-21T12:00:00Z" },
+    ],
+    inventoryBatches: [
+      { batch_number: "EXPIRED-1", quantity: 4, expires_on: "2026-11-01" },
+      { batch_number: "SOON-1", quantity: 2, expires_on: "2026-12-15" },
+      { batch_number: "ZERO-1", quantity: 0, expires_on: "2026-12-01" },
+      { batch_number: "LATER-1", quantity: 3, expires_on: "2027-02-01" },
+    ],
+  });
+  assert.equal(result.find((item) => item.type === "overdue_tasks").count, 1);
+  assert.equal(result.find((item) => item.type === "expired_inventory").count, 1);
+  assert.equal(result.find((item) => item.type === "expiring_inventory").count, 1);
+});
