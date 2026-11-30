@@ -222,6 +222,8 @@ begin
     where i.workspace_id=p_workspace_id and lower(coalesce(i.status,'')) not in ('draft','cancelled','void','written_off')
     union
     select e.currency_code from global.expenses e where e.workspace_id=p_workspace_id
+    union
+    select coalesce(b.base_currency_code,b.currency_code) from global.purchase_bills b where b.workspace_id=p_workspace_id
     union select v_workspace_currency
   ), receipts as (
     select date_trunc('month',i.due_date)::date as month,i.currency_code,
