@@ -3,7 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, Bot, CalendarClock, CheckCircle2, FileText, FolderPlus, MessageSquare, Plus, Search, Send, Sparkles, X, Mic, MicOff, Volume2, VolumeX } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { createNovaAdapter } from "@/lib/novaAdapter";
-import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../supabase/functions/_shared/nova-scheduled-tasks.mjs";
+import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../shared/nova-schedule-utils.mjs";
 import { getAssistantSpeechLanguage, mergeAssistantVoiceTranscript, normalizeAssistantSpeechText } from "@/lib/assistant-speech.mjs";
 
 const uid = () => crypto.randomUUID();
