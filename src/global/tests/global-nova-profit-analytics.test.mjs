@@ -28,7 +28,7 @@ test("gross-profit analytics is currency-separated and fails closed for missing 
   assert.match(migration, /x\.invoice_line_count=x\.costed_line_count/);
   assert.match(migration, /x\.refunded_invoice_count=0/);
   assert.match(migration, /'cost_basis','product_purchase_cost_snapshot'/);
-  assert.match(migration, /select coalesce\\(b\\.base_currency_code,b\\.currency_code\\) from global\\.purchase_bills b/);
+  assert.ok(migration.includes("select coalesce(b.base_currency_code,b.currency_code) from global.purchase_bills b"));
   assert.match(migration, /'expected_payables_minor'/);
 });
 
