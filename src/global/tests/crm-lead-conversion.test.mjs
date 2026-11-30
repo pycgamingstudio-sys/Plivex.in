@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = await readFile(new URL("../../../supabase/migrations/20261128150000_stage2_crm_lead_conversion.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../../../supabase/migrations/20261128150001_stage2_crm_lead_conversion.sql", import.meta.url), "utf8");
 const ownershipGuard = await readFile(new URL("../../../supabase/migrations/20261129010000_stage2_crm_lead_conversion_owner_guard.sql", import.meta.url), "utf8");
 const duplicateGuard = await readFile(new URL("../../../supabase/migrations/20261129235800_stage2_crm_conversion_duplicate_guard.sql", import.meta.url), "utf8");
-const auditMigration = await readFile(new URL("../../../supabase/migrations/20261128180000_stage2_crm_change_audit.sql", import.meta.url), "utf8");
+const auditMigration = await readFile(new URL("../../../supabase/migrations/20261128180001_stage2_crm_change_audit.sql", import.meta.url), "utf8");
 const panel = await readFile(new URL("../../components/workspace/WorkspaceCRMPanel.jsx", import.meta.url), "utf8");
 
 test("lead conversion is a server-side, workspace-scoped, row-locked operation", () => {
