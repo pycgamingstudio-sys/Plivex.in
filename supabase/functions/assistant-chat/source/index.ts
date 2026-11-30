@@ -710,8 +710,10 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     if (!routed.ok) {
       const message = routed.failureCode === "STREAM_INTERRUPTED"
         ? "Nova response stream was interrupted. Please retry; your request was not saved."
-        : routed.failureCode === "MIXED_PROVIDER_FAILURES"
-          ? "Gemini is temporarily timing out, and the free backup provider is currently rate-limited. Please try again shortly."
+        : routed.failureCode === "NO_PRIVACY_COMPATIBLE_BACKUP"
+          ? "The free backup has no currently available provider that meets Nova's strict data-retention privacy requirements. No less-private provider was used; please retry later."
+          : routed.failureCode === "MIXED_PROVIDER_FAILURES"
+          ? "Gemini is temporarily timing out, and the free backup provider is currently unavailable. Please try again shortly."
           : routed.status === 429
           ? "All configured AI providers are rate-limited right now. Please try again after the quota reset."
           : routed.status === 504
