@@ -15,8 +15,10 @@ test("server tax resolver accepts real ISO dates and fractional provincial compo
 test("Global invoice draft tax supports all seven workspace countries and safe no-tax totals", async () => {
   const source = await read("../../../supabase/functions/global-invoices/index.ts");
   assert.match(source, /\["IN","US","GB","AE","CA","AU","SG"\]/);
-  assert.match(source, /let taxableMinor = Math\.max\(0,subtotalMinor-discountMinor\)/);
-  assert.match(source, /grossMinor - taxableMinor/);
+  assert.match(source, /let taxableMinor = lineTotals\.taxableMinor/);
+  assert.match(source, /calculateInvoiceTaxMinor/);
+  const math = await read("../../../supabase/functions/_shared/tax/quotation-tax-math.mjs");
+  assert.match(math, /taxMinor = grossMinor - netMinor/);
   assert.match(source, /tax\.india_supply_type/);
 });
 
