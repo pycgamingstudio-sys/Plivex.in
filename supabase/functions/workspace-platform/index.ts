@@ -55,6 +55,13 @@ async function setup(req: Request) {
 const canManage = (role: string) => ["admin", "manager"].includes(role);
 const canSign = (role: string) => ["admin", "manager", "accountant"].includes(role);
 
+async function requirePermission(ctx: any, permissionKey: string) {
+  const { data, error } = await ctx.admin.rpc("main_workspace_user_has_permission", {
+    p_workspace_id: ctx.workspaceId, p_user_id: ctx.user.id, p_permission_key: permissionKey,
+  });
+  if (error || data !== true) throw new Error("ACCESS_DENIED");
+}
+
 async function ensureBucket(admin: any, name: string, mimeTypes: string[]) {
   const { data, error } = await admin.storage.listBuckets();
   if (error) throw new Error("STORAGE_UNAVAILABLE");
@@ -65,6 +72,7 @@ async function ensureBucket(admin: any, name: string, mimeTypes: string[]) {
 }
 async function signatureCreate(ctx: any, body: any) {
   if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "document.sign");
   const signerName = clean(body.signerName, 160), signerEmail = clean(body.signerEmail, 254).toLowerCase();
   if (signerName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signerEmail)) throw new Error("INVALID_SIGNER");
   const { data: invoice, error } = await ctx.admin.from("invoices").select("id,number,invoice_snapshot,status,total,currency,issue_date,due_date").eq("workspace_id", ctx.workspaceId).eq("id", body.invoiceId).maybeSingle();
@@ -112,6 +120,7 @@ async function signatureComplete(admin: any, req: Request, body: any) {
 }
 async function processOcr(ctx: any, body: any) {
   if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "document.ocr");
   const mime = clean(body.mimeType, 40);
   if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mime)) throw new Error("UNSUPPORTED_FILE_TYPE");
   const bytes = fromBase64(clean(body.fileBase64, 6 * 1024 * 1024));
@@ -170,6 +179,7 @@ async function processOcr(ctx: any, body: any) {
 }
 async function whatsappSend(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "message.send");
   const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN"), phoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
   if (!accessToken || !phoneId) throw new Error("WHATSAPP_PROVIDER_NOT_CONFIGURED");
   const phone = clean(body.recipientPhone, 20);
@@ -205,6 +215,7 @@ async function whatsappSend(ctx: any, body: any) {
 }
 async function apiManagement(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "api.manage");
   if (body.action === "api-key.list") {
     const { data, error } = await ctx.admin.from("public_api_keys").select("id,label,key_prefix,scopes,last_used_at,expires_at,revoked_at,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false});
     if (error) throw new Error("API_KEY_LIST_FAILED");
@@ -401,6 +412,7 @@ Deno.serve(async (req: Request) => {
     if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
       if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "document.sign");
       const {data,error}=await ctx.admin.from("document_signing_requests").update({status:"revoked",updated_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("id",body.requestId).eq("status","pending").select("id").maybeSingle();
       if(error||!data) throw new Error("SIGN_REQUEST_REVOKE_FAILED");
       await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"document.signing_request_revoked",entity_type:"signature_request",entity_id:data.id,metadata:{}});
@@ -410,6 +422,7 @@ Deno.serve(async (req: Request) => {
     else if (body.action === "whatsapp.send") result = await whatsappSend(ctx,body);
     else if (body.action === "whatsapp.list") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "message.send");
       const {data,error}=await ctx.admin.from("whatsapp_delivery_logs").select("id,recipient_phone,message_type,template_name,status,error_code,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(50);
       if(error) throw new Error("WHATSAPP_LIST_FAILED"); result={ok:true,messages:data||[]};
     } else if (body.action?.startsWith("api-key.")) result = await apiManagement(ctx,body);
