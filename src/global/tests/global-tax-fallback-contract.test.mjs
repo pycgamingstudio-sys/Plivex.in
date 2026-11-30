@@ -34,3 +34,19 @@ test("quotations keep workspace-country routing and explicit draft_test warning"
   assert.match(source, /\["IN","US","GB","AE","CA","AU","SG"\]/);
   assert.match(source, /Draft baseline rule for testing only/);
 });
+
+test("invoice and quotation handlers share exact integer-minor-unit tax arithmetic", async () => {
+  const [invoice, quotation, math] = await Promise.all([
+    read("../../../supabase/functions/global-invoices/index.ts"),
+    read("../../../supabase/functions/global-quotations/index.ts"),
+    read("../../../supabase/functions/_shared/tax/quotation-tax-math.mjs"),
+  ]);
+  assert.match(invoice, /calculateInvoiceLineTotalsMinor\(items\)/);
+  assert.match(invoice, /calculateInvoiceTaxMinor\(/);
+  assert.match(quotation, /calculateInvoiceLineTotalsMinor\(quotationItems\)/);
+  assert.match(quotation, /calculateInvoiceTaxMinor\(/);
+  assert.match(math, /BigInt\(unitPriceMinor\) \* quantityScaled/);
+  assert.match(math, /roundHalfUp\(grossMinor \* RATE_SCALE/);
+  assert.doesNotMatch(invoice, /Math\.floor\(\(taxableMinor\*component\.rateBps\+5000\)\/10000\)/);
+  assert.doesNotMatch(quotation, /Math\.floor\(\(taxable\*component\.rateBps\+5000\)\/10000\)/);
+});
