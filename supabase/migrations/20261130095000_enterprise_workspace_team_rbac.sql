@@ -69,9 +69,6 @@ declare
   v_last_created_at timestamptz;
   v_last_id uuid;
   v_next_cursor jsonb := null;
-  v_pending bigint := 0;
-  v_accepted bigint := 0;
-  v_active bigint := 0;
 begin
   if v_user_id is null then
     raise exception using errcode='42501', message='AUTH_REQUIRED';
