@@ -181,8 +181,10 @@ BEGIN
     RAISE EXCEPTION 'Expected overdue, low-stock, expiry and procurement insights: %',result->'insights';
   END IF;
   IF jsonb_array_length(result->'cashflow_forecast')<>3
-     OR result->'cashflow_forecast'->0->>'currency'<>'GBP' THEN
-    RAISE EXCEPTION 'Cashflow forecast must remain currency-separated and three months long: %',result->'cashflow_forecast';
+     OR result->'cashflow_forecast'->0->>'currency'<>'GBP'
+     OR result->'cashflow_forecast'->0->>'expected_payables_minor'<>'9000'
+     OR result->'cashflow_forecast'->0->>'projected_net_minor'<>'-1500' THEN
+    RAISE EXCEPTION 'Cashflow forecast must include posted supplier payables and remain currency-separated: %',result->'cashflow_forecast';
   END IF;
   IF jsonb_array_length(result->'actual_cash_movements')<>0
      OR result->'coverage'->>'bank_statement_transaction_count'<>'0' THEN
