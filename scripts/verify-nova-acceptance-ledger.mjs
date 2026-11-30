@@ -7,7 +7,7 @@ export function verifyNovaAcceptanceLedger(markdown) {
   const errors = [];
   const tracker = markdown.split("## 21-item tracker")[1]?.split("## Evidence snapshot")[0] || "";
   const completion = markdown.split("## Completion record")[1]?.split("## Final release gate")[0] || "";
-  const rows = tracker.split(/\r?\n/).filter((line) => /^\|\s*\d+\s*\|\s*#\d+\s*\|/.test(line));
+  const rows = tracker.split(/\r?\n/).filter((line) => /^\|\s*\d+\s*\|\s*#\d+\b/.test(line));
   const seen = new Set();
 
   for (const line of rows) {
