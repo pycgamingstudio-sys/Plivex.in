@@ -69,7 +69,6 @@ declare
   v_last_created_at timestamptz;
   v_last_id uuid;
   v_next_cursor jsonb := null;
-  v_role_counts jsonb;
   v_pending bigint := 0;
   v_accepted bigint := 0;
   v_active bigint := 0;
@@ -121,19 +120,8 @@ begin
 
   select
     count(*),
-    count(*) filter (where m.user_id is distinct from v_owner_id),
-    count(*) filter (where m.role='admin'),
-    count(*) filter (where m.role='manager'),
-    count(*) filter (where m.role='employee'),
-    count(*) filter (where m.role='storekeeper'),
-    count(*) filter (where m.role='accountant'),
-    count(*) filter (where m.status='invited'),
-    count(*) filter (where m.status='active' and m.user_id is distinct from v_owner_id),
-    count(*) filter (where m.status='active')
-  into
-    v_total,v_teammates,
-    v_role_counts,v_role_counts,v_role_counts,v_role_counts,v_role_counts,
-    v_pending,v_accepted,v_active
+    count(*) filter (where m.user_id is distinct from v_owner_id)
+  into v_total,v_teammates
   from public.workspace_members m
   where m.workspace_id=v_workspace_id
     and m.owner_id=v_owner_id
@@ -265,7 +253,7 @@ begin
   end if;
 
   if p_actor_id is null or p_workspace_id is null or p_owner_id is null
-    or p_member_id is null or p_action not in ('changeRole','remove')
+    or p_member_id is null or p_action is null or p_action not in ('changeRole','remove')
     or p_event_key is null or length(p_event_key) not between 1 and 120 then
     return jsonb_build_object('ok',false,'reason','invalid_request');
   end if;
