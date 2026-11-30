@@ -91,3 +91,14 @@ test("quotation UI requires an exact database-backed category for non-standard t
   assert.match(panel, /AU_GST_FREE_BASIC_FOOD/);
   assert.match(panel, /SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES/);
 });
+
+test("invoice and quotation server handlers pass the selected tax category into the resolver", async () => {
+  const [invoice, quotation] = await Promise.all([
+    read("../../../supabase/functions/global-invoices/index.ts"),
+    read("../../../supabase/functions/global-quotations/index.ts"),
+  ]);
+  assert.match(invoice, /taxCategoryId:typeof tax\.tax_category === "string"/);
+  assert.match(quotation, /taxCategoryId:typeof body\.tax_category === "string"/);
+  assert.match(invoice, /taxCategoryId:resolved\.rule\.taxCategoryId/);
+  assert.match(quotation, /taxCategoryId:resolved\.rule\.taxCategoryId/);
+});
