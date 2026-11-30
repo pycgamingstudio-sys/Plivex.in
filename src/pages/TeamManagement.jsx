@@ -18,7 +18,7 @@ const statusStyle = (s) => (s === "active" ? "bg-emerald-100 text-emerald-700" :
 
 export default function TeamManagement() {
   const { role } = useRole();
-  const { data: team, isPending: loading, error, refetch, retryAttempt } = useWorkspaceTeam();
+  const { data: team, isPending: loading, error, refetch, retryAttempt, hasMore, loadMore, isLoadingMore } = useWorkspaceTeam();
   const [addOpen, setAddOpen] = useState(false);
   const [editTarget, setEditTarget] = useState(null);
   const actions = useTeamActions(refetch);
@@ -32,7 +32,7 @@ export default function TeamManagement() {
   const removeMember = (member) => actions.removeMember(member);
 
   const stats = [
-    { label: "Total members", value: members.length, color: "from-[#6D28D9] to-[#7C3AED]" },
+    { label: "Total members", value: team?.totalMembers || 0, color: "from-[#6D28D9] to-[#7C3AED]" },
     { label: "Owners", value: counts.admin || 0, color: "from-[#6D28D9] to-[#7C3AED]" },
     { label: "Managers", value: counts.manager || 0, color: "from-[#4F46E5] to-[#6366F1]" },
     { label: "Billing / Sales", value: counts.employee || 0, color: "from-[#2563EB] to-[#3B82F6]" },
@@ -121,6 +121,21 @@ export default function TeamManagement() {
                 {members.length === 0 && (<tr><td colSpan={5} className="px-4 py-12 text-center text-[12px] text-slate-400">No team members yet. Add your first teammate to get started.</td></tr>)}
               </tbody>
             </table>
+          </div>
+        )}
+        {!loading && !error && (
+          <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E5E7EB] px-4 py-3">
+            <span className="text-[11px] text-slate-500">Showing {members.length} of {team?.totalMembers || 0} members</span>
+            {hasMore && (
+              <button
+                type="button"
+                onClick={() => loadMore()}
+                disabled={isLoadingMore}
+                className="rounded-xl border border-[#6D28D9]/30 px-3.5 py-2 text-[11px] font-bold text-[#6D28D9] hover:bg-[#6D28D9]/5 disabled:cursor-wait disabled:opacity-60"
+              >
+                {isLoadingMore ? "Loading members…" : "Load more members"}
+              </button>
+            )}
           </div>
         )}
       </div>
