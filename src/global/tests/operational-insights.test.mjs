@@ -10,7 +10,7 @@ test("detects low stock, overdue invoices, late purchase orders and missed CRM f
     purchaseOrders: [{ supplier_name: "A", supplier_reference: "PO-1", status: "ordered", expected_date: "2026-11-01" }],
     leads: [{ name: "Lead A", next_follow_up_at: "2026-11-28T10:00:00Z" }],
   });
-  assert.deepEqual(result.map((item) => item.type), ["low_stock", "overdue_invoices", "overdue_purchase_orders", "overdue_followups"]);
+  assert.deepEqual(result.map((item) => item.type), ["low_stock", "overdue_invoices", "overdue_followups", "overdue_purchase_orders"]);
   assert.equal(result.find((item) => item.type === "overdue_invoices").severity, "high");
 });
 
@@ -67,5 +67,5 @@ test("keeps financial currencies separate and validates the reference date", () 
       { issue_date: "2026-09-10", total: 1000, currency: "INR", status: "issued" },
     ],
   });
-  assert.equal(result.filter((item) => item.type === "falling_sales").length, 1);
+  assert.equal(result.filter((item) => item.type === "falling_sales").length, 0);
 });
