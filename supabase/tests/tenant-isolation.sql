@@ -111,7 +111,7 @@ begin
         position('auth.uid' in lower(pg_get_functiondef(p.oid))) = 0
         or not exists (
           select 1
-          from unnest(coalesce(p.proconfig, array[]::text[])) setting
+          from unnest(coalesce(p.proconfig, array[]::text[])) as cfg(setting)
           where setting like 'search_path=%'
         )
       )
