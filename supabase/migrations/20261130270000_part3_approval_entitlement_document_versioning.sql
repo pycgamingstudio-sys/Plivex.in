@@ -612,7 +612,7 @@ begin
   v_before:=jsonb_build_object('transaction_date',v_old->'transaction_date','description',v_old->'description','reference',v_old->'reference','amount',v_old->'amount','direction',v_old->'direction','currency_code',v_old->'currency_code','category',v_old->'category','matched_invoice_id',v_old->'matched_invoice_id','matched_expense_id',v_old->'matched_expense_id');
   v_after:=jsonb_build_object('transaction_date',v_new->'transaction_date','description',v_new->'description','reference',v_new->'reference','amount',v_new->'amount','direction',v_new->'direction','currency_code',v_new->'currency_code','category',v_new->'category','matched_invoice_id',v_new->'matched_invoice_id','matched_expense_id',v_new->'matched_expense_id');
  else
-  v_before:=jsonb_build_object('supplier_name',v_old->'supplier_name,'supplier_reference',v_old->'supplier_reference','order_date',v_old->'order_date','expected_date',v_old->'expected_date','currency_code',v_old->'currency_code','notes',v_old->'notes');
+  v_before:=jsonb_build_object('supplier_name',v_old->'supplier_name','supplier_reference',v_old->'supplier_reference','order_date',v_old->'order_date','expected_date',v_old->'expected_date','currency_code',v_old->'currency_code','notes',v_old->'notes');
   v_after:=jsonb_build_object('supplier_name',v_new->'supplier_name','supplier_reference',v_new->'supplier_reference','order_date',v_new->'order_date','expected_date',v_new->'expected_date','currency_code',v_new->'currency_code','notes',v_new->'notes');
  end if;
  if tg_op<>'DELETE' and v_before is not distinct from v_after then return new; end if;
