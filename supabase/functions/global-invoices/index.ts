@@ -313,7 +313,7 @@ Deno.serve(async (req: Request) => {
             indiaSupplyType:countryCode === "IN" ? tax.india_supply_type : null,
             priceMode:tax.price_mode,
             warning:resolved.mode === "draft_test"
-              ? "Draft baseline rule for testing only; not legally verified and not for production issuance."
+              ? "Draft-test rule; not published for production tax invoice issuance."
               : countryCode === "US" ? "State-level baseline only; local city, county and special-district taxes are not included." : countryCode === "CA" ? "Province-level baseline only; confirm any transaction-specific place-of-supply rules." : null,
           };
         }
