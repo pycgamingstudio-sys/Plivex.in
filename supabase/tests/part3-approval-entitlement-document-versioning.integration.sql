@@ -201,7 +201,7 @@ begin
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_completed','transaction.completed',v_event_at,v_subscription,'sub_part3_test','txn_part3_test',
   'USD',1000,1000,'completed','completed','{"event_id":"evt_part3_completed"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_completed"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_completed"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'ok')::boolean,false) is not true
   or (select status::text from public.subscriptions where id=v_subscription)<>'active'
@@ -211,13 +211,13 @@ begin
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_completed','transaction.completed',v_event_at,v_subscription,'sub_part3_test','txn_part3_test',
   'USD',1000,1000,'completed','completed','{"event_id":"evt_part3_completed"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_completed"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_completed"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'already_processed')::boolean,false) is not true then raise exception 'Paddle duplicate event was not idempotent: %',v_event_result; end if;
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_stale','transaction.completed',v_event_at-interval '1 day',v_subscription,'sub_part3_test','txn_part3_stale',
   'USD',1000,1000,'completed','completed','{"event_id":"evt_part3_stale"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_stale"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_stale"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'ignored')::boolean,false) is not true
   or (select count(*) from public.payment_logs where provider_payment_id='txn_part3_test')<>1 then
@@ -226,7 +226,7 @@ begin
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_past_due','subscription.past_due',v_event_at+interval '1 minute',v_subscription,'sub_part3_test',null,
   null,null,null,null,null,'{"event_id":"evt_part3_past_due"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_past_due"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_past_due"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'ok')::boolean,false) is not true
   or (select grace_until from public.subscriptions where id=v_subscription)<=(select expires_at from public.subscriptions where id=v_subscription) then
@@ -238,7 +238,7 @@ begin
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_paused','subscription.paused',v_event_at+interval '2 minutes',v_subscription,'sub_part3_test',null,
   null,null,null,null,null,'{"event_id":"evt_part3_paused"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_paused"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_paused"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'ok')::boolean,false) is not true
   or public.main_workspace_has_entitlement(v_paddle_workspace,'lead_pipeline') is not false then
@@ -247,7 +247,7 @@ begin
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_resumed','subscription.resumed',v_event_at+interval '3 minutes',v_subscription,'sub_part3_test',null,
   null,null,null,null,null,'{"event_id":"evt_part3_resumed"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_resumed"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_resumed"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'ok')::boolean,false) is not true
   or (select provider_paused from public.subscriptions where id=v_subscription) is true
@@ -257,7 +257,7 @@ begin
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_canceled','subscription.canceled',v_event_at+interval '4 minutes',v_subscription,'sub_part3_test',null,
   null,null,null,null,null,'{"event_id":"evt_part3_canceled"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_canceled"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_canceled"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'ok')::boolean,false) is not true
   or (select cancel_at_period_end from public.subscriptions where id=v_subscription) is not true
@@ -267,7 +267,7 @@ begin
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_refunded','transaction.refunded',v_event_at+interval '5 minutes',v_subscription,'sub_part3_test','txn_part3_refund',
   'USD',1000,1000,'refunded','refunded','{"event_id":"evt_part3_refunded"}'::jsonb,
-  encode(digest('{"event_id":"evt_part3_refunded"}','sha256'),'hex')
+  encode(extensions.digest('{"event_id":"evt_part3_refunded"}','sha256'),'hex')
  );
  if coalesce((v_event_result->>'ok')::boolean,false) is not true
   or (select provider_paused from public.subscriptions where id=v_subscription) is not true
