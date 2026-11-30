@@ -52,6 +52,7 @@ begin
     'provider_key', provider_key,
     'status', status,
     'account_label', account_label,
+    'has_credentials', (credential_secret_name is not null),
     'granted_scopes', granted_scopes,
     'credential_expires_at', credential_expires_at,
     'last_tested_at', last_tested_at,
