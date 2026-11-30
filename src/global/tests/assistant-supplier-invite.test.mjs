@@ -8,6 +8,7 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const registry = read("../../../supabase/functions/assistant-chat/_shared/assistant-tool-registry.mjs");
 const planner = read("../../../supabase/functions/assistant-chat/_shared/assistant-intent-planner.mjs");
 const chat = read("../../../supabase/functions/assistant-chat/index.ts");
+const actionValidation = read("../../../supabase/functions/_shared/assistant-action-validation.mjs");
 const confirm = read("../../../supabase/functions/assistant-confirm/index.ts");
 
 const validAction = { type: "invite_supplier", payload: { supplier_name: "Acme Components", email: "BUYING@ACME.EXAMPLE" } };
@@ -24,7 +25,8 @@ test("supplier invitation is an allow-listed, confirmed AI business action", () 
   assert.match(registry, /invite_supplier: \{ module: "suppliers", approval: "user_confirmation"/);
   assert.match(registry, /suppliers: \{ readContext: false, writeTools: \["invite_supplier"\], planned: false \}/);
   assert.match(planner, /type: "invite_supplier"/);
-  assert.match(chat, /validateSupplierInviteAction/);
+  assert.match(actionValidation, /validateSupplierInviteAction/);
+  assert.match(chat, /validateAssistantAction/);
   assert.match(chat, /secure Plivex supplier onboarding form/);
 });
 
