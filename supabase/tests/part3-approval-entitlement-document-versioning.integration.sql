@@ -8,6 +8,11 @@ declare
  v_request uuid;
  v_hash text;
  v_used jsonb;
+ v_member2 uuid:='00000000-0000-4000-8000-000000000985';
+ v_member_id uuid;
+ v_grant jsonb;
+ v_doc1 uuid;
+ v_doc2 uuid;
 begin
  insert into auth.users(id,aud,role,email,created_at,updated_at)
  values(v_user,'authenticated','authenticated','part3-approval-v2@example.test',now(),now()) on conflict(id) do nothing;
@@ -66,6 +71,39 @@ begin
   or not has_function_privilege('service_role','public.main_workspace_request_approval_v2(text,uuid,text,text,text,numeric,text,jsonb,jsonb)','EXECUTE') then
   raise exception 'Approval request v2 must remain server-only';
  end if;
+ 
+ insert into auth.users(id,aud,role,email,created_at,updated_at)
+ values(v_member2,'authenticated','authenticated','part3-scope-member@example.test',now(),now()) on conflict(id) do nothing;
+ insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+ values(v_workspace||':'||v_member2::text,v_workspace,v_member2,v_user,'part3-scope-member@example.test','Scoped Member','employee','active')
+ on conflict(membership_key) do nothing;
+ select id into v_member_id from public.workspace_members where workspace_id=v_workspace and user_id=v_member2 and status='active';
+ v_grant:=public.main_workspace_set_member_scope_grant(v_workspace,v_user,v_member_id,'branch','branch-north',null);
+ if coalesce((v_grant->>'ok')::boolean,false) is not true then raise exception 'Branch scope grant failed: %',v_grant; end if;
+ v_grant:=public.main_workspace_set_member_scope_mode(v_workspace,v_user,v_member_id,'restricted');
+ if coalesce((v_grant->>'ok')::boolean,false) is not true then raise exception 'Member scope restriction failed: %',v_grant; end if;
+ if public.main_workspace_user_can_access_scope(v_workspace,v_member2,'branch','branch-north') is not true
+  or public.main_workspace_user_can_access_scope(v_workspace,v_member2,'branch','branch-south') is not false
+  or public.main_workspace_user_can_access_scope(v_workspace,v_member2,'workspace',null) is not false then
+  raise exception 'Branch/entity scope restrictions did not deny unassigned locations';
+ end if;
+
+ insert into public.workspace_documents(
+  workspace_id,storage_path,file_name,mime_type,size_bytes,sha256,category,created_by,scope_type,scope_id,version_number
+ ) values (
+  v_workspace,v_workspace||'/version/v1.pdf','version-v1.pdf','application/pdf',8,repeat('1',64),'general',v_user,'customer','customer-1',1
+ ) returning id into v_doc1;
+ insert into public.workspace_documents(
+  workspace_id,storage_path,file_name,mime_type,size_bytes,sha256,category,created_by,scope_type,scope_id,version_group_id,version_number,previous_version_id
+ ) values (
+  v_workspace,v_workspace||'/version/v2.pdf','version-v2.pdf','application/pdf',8,repeat('2',64),'general',v_user,'customer','customer-1',
+  (select version_group_id from public.workspace_documents where id=v_doc1),2,v_doc1
+ ) returning id into v_doc2;
+ if (select version_number from public.workspace_documents where id=v_doc2)<>2
+  or (select previous_version_id from public.workspace_documents where id=v_doc2)<>v_doc1 then
+  raise exception 'Document version lineage was not persisted';
+ end if;
+
  if has_table_privilege('authenticated','public.workspace_usage_counters','SELECT')
   or not has_table_privilege('service_role','public.workspace_usage_counters','SELECT') then
   raise exception 'Usage counters must be server-only';
