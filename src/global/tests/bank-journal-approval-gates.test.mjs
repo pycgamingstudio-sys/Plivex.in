@@ -10,7 +10,7 @@ test("journal and bank allocation approval policies are configurable through the
     assert.ok(migration.includes(action));
     assert.ok(enterprise.includes(action));
   }
-  assert.match(enterprise, /main_workspace_request_approval/);
+  assert.match(enterprise, /workspace-approvals/);\n  assert.match(enterprise, /request\.create/);
   assert.match(migration, /main_workspace_consume_action_approval/);
 });
 
