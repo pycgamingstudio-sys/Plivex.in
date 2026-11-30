@@ -48,7 +48,7 @@ async function request(fetcher, url, init) {
 
 export async function testIntegrationProvider(providerKey, credentials, fetcher = fetch) {
   const validated = validateIntegrationCredentials(providerKey, credentials);
-  if (!validated.ok) return validated;
+  if (!validated.ok) return { ok: false, errorCode: validated.code };
   const c = validated.credentials;
   let result;
 
