@@ -47,12 +47,12 @@ async function setup(req: Request) {
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: profile, error: profileError } = await admin.from("profiles").select("workspace_id").eq("id", user.id).maybeSingle();
   if (profileError || !profile?.workspace_id) throw new Error("WORKSPACE_NOT_FOUND");
-  const { data: membership, error: membershipError } = await admin.from("workspace_members").select("role,status").eq("workspace_id", profile.workspace_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
+  const { data: membership, error: membershipError } = await admin.from("workspace_members").select("id,role,status,scope_mode").eq("workspace_id", profile.workspace_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
   if (membershipError) throw new Error("WORKSPACE_MEMBERSHIP_CHECK_FAILED");
   if (!membership) throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
   const candidateCorrelationId = req.headers.get("x-correlation-id") || "";
   const correlationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateCorrelationId) ? candidateCorrelationId : crypto.randomUUID();
-  return { admin, user, workspaceId: String(profile.workspace_id), role: String(membership.role || ""), correlationId };
+  return { admin, user, workspaceId: String(profile.workspace_id), memberId: membership.id, scopeMode: String(membership.scope_mode || "all"), role: String(membership.role || ""), correlationId };
 }
 const canManage = (role: string) => ["admin","manager"].includes(role);
 const canUseVault = (role: string) => ["admin","manager","accountant"].includes(role);
@@ -235,6 +235,22 @@ function matchesRule(rule: any, event: any) {
   return true;
 }
 
+async function scopeGrants(ctx: any) {
+  if (ctx.scopeMode !== "restricted") return null;
+  const { data, error } = await ctx.admin.from("workspace_member_scope_grants")
+    .select("scope_type,scope_id,starts_at,expires_at")
+    .eq("workspace_id", ctx.workspaceId).eq("member_id", ctx.memberId);
+  if (error) throw new Error("DOCUMENT_SCOPE_CHECK_FAILED");
+  const now = Date.now();
+  return (data || []).filter((grant: any) => new Date(grant.starts_at).getTime() <= now
+    && (!grant.expires_at || new Date(grant.expires_at).getTime() > now));
+}
+function hasScopeAccess(grants: any[] | null, scopeType: string, scopeId: string | null) {
+  if (grants === null) return true;
+  return grants.some((grant) => (grant.scope_type === "workspace" && grant.scope_id === "*")
+    || (grant.scope_type === scopeType && grant.scope_id === String(scopeId ?? "")));
+}
+
 async function handleVault(ctx: any, body: any) {
   if (!canUseVault(ctx.role)) throw new Error("ACCESS_DENIED");
   const permission = body.action === "vault.upload" ? "document.upload"
@@ -247,7 +263,9 @@ async function handleVault(ctx: any, body: any) {
       .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,legal_hold,legal_hold_reason,legal_hold_set_at,scope_type,scope_id,version_group_id,version_number,previous_version_id,malware_scan_status,malware_scan_provider,malware_scanned_at,archived_at,created_at,created_by")
       .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (error) throw new Error("VAULT_LIST_FAILED");
-    return { ok: true, documents: data || [] };
+    const grants = await scopeGrants(ctx);
+    const visible = (data || []).filter((document: any) => hasScopeAccess(grants, document.scope_type || "workspace", document.scope_id));
+    return { ok: true, documents: visible };
   }
   if (body.action === "vault.upload") {
     const fileName = safeFileName(body.fileName);
@@ -283,6 +301,8 @@ async function handleVault(ctx: any, body: any) {
       previousVersionId = parent.id;
     }
     if (scopeType !== "workspace" && !scopeId) throw new Error("DOCUMENT_SCOPE_REQUIRED");
+    const grants = await scopeGrants(ctx);
+    if (!hasScopeAccess(grants, scopeType, scopeId)) throw new Error("DOCUMENT_SCOPE_ACCESS_DENIED");
     if (["tax","invoice","purchase"].includes(category) && !retentionUntil) throw new Error("DOCUMENT_RETENTION_REQUIRED");
     const digest = await sha256(bytes);
     const path = ctx.workspaceId + "/" + crypto.randomUUID() + "/" + fileName;
@@ -308,6 +328,8 @@ async function handleVault(ctx: any, body: any) {
     const { data: document, error } = await ctx.admin.from("workspace_documents")
       .select("storage_path,file_name,malware_scan_status,scope_type,scope_id").eq("workspace_id", ctx.workspaceId).eq("id", body.documentId).maybeSingle();
     if (error || !document) throw new Error("DOCUMENT_NOT_FOUND");
+    const grants = await scopeGrants(ctx);
+    if (!hasScopeAccess(grants, document.scope_type || "workspace", document.scope_id)) throw new Error("DOCUMENT_SCOPE_ACCESS_DENIED");
     if (["infected","pending","error"].includes(document.malware_scan_status)) throw new Error("DOCUMENT_SCAN_NOT_CLEARED");
     const { data, error: signedError } = await ctx.admin.storage.from(bucket).createSignedUrl(document.storage_path, 60, { download: document.file_name });
     if (signedError || !data?.signedUrl) throw new Error("DOCUMENT_DOWNLOAD_FAILED");
@@ -317,6 +339,11 @@ async function handleVault(ctx: any, body: any) {
   if (body.action === "vault.legal_hold") {
     if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
     if (typeof body.documentId !== "string" || typeof body.legalHold !== "boolean") throw new Error("INVALID_LEGAL_HOLD_REQUEST");
+    const { data: heldDocument, error: heldError } = await ctx.admin.from("workspace_documents")
+      .select("id,scope_type,scope_id").eq("workspace_id", ctx.workspaceId).eq("id", body.documentId).maybeSingle();
+    if (heldError || !heldDocument) throw new Error("DOCUMENT_NOT_FOUND");
+    const grants = await scopeGrants(ctx);
+    if (!hasScopeAccess(grants, heldDocument.scope_type || "workspace", heldDocument.scope_id)) throw new Error("DOCUMENT_SCOPE_ACCESS_DENIED");
     const { data, error } = await ctx.admin.rpc("main_workspace_set_document_legal_hold", {
       p_workspace_id: ctx.workspaceId, p_document_id: body.documentId, p_user_id: ctx.user.id,
       p_legal_hold: body.legalHold, p_reason: clean(body.reason, 500),
@@ -328,9 +355,11 @@ async function handleVault(ctx: any, body: any) {
     if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
     if (typeof body.documentId !== "string") throw new Error("INVALID_DOCUMENT_ID");
     const { data: document, error } = await ctx.admin.from("workspace_documents")
-      .select("id,storage_path,retention_until,category,legal_hold")
+      .select("id,storage_path,retention_until,category,legal_hold,scope_type,scope_id")
       .eq("workspace_id", ctx.workspaceId).eq("id", body.documentId).maybeSingle();
     if (error || !document) throw new Error("DOCUMENT_NOT_FOUND");
+    const grants = await scopeGrants(ctx);
+    if (!hasScopeAccess(grants, document.scope_type || "workspace", document.scope_id)) throw new Error("DOCUMENT_SCOPE_ACCESS_DENIED");
     if (document.legal_hold) throw new Error("DOCUMENT_LEGAL_HOLD_ACTIVE");
     if (document.retention_until && document.retention_until >= new Date().toISOString().slice(0, 10)) throw new Error("DOCUMENT_RETENTION_ACTIVE");
     if (["tax","invoice","purchase"].includes(document.category) && !document.retention_until) throw new Error("DOCUMENT_RETENTION_REQUIRED");
@@ -611,6 +640,7 @@ Deno.serve(async (req: Request) => {
       : code === "DOCUMENT_NOT_FOUND" || code === "AUTOMATION_RULE_NOT_FOUND" || code === "AUTOMATION_TASK_NOT_FOUND" ? 404
       : code === "DOCUMENT_RETENTION_ACTIVE" || code === "DOCUMENT_LEGAL_HOLD_ACTIVE" || code === "DOCUMENT_VERSION_LOCKED" ? 409
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503
+      : code === "DOCUMENT_SCOPE_ACCESS_DENIED" ? 403
       : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code === "DOCUMENT_TOO_LARGE" || code === "DOCUMENT_SCAN_NOT_CLEARED" ? 400 : 500;
     return json({ ok: false, error: code }, status, origin);
   }
