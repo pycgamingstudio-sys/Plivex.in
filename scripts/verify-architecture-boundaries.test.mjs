@@ -29,7 +29,7 @@ test("architecture guard accepts inward-only pure foundation dependencies", () =
     assert.equal(result.ok, true);
     assert.deepEqual(result.errors, []);
     assert.equal(result.scannedFrontendFiles, 2);
-    assert.equal(result.scannedFunctionFiles, 1);
+    assert.equal(result.scannedFunctionFiles, 2);
   });
 });
 
