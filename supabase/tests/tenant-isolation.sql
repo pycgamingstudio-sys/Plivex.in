@@ -23,7 +23,7 @@ begin
     select 1
     from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname in ('public', 'global')
+    where n.nspname in ('public', 'global', 'storage')
       and c.relkind in ('r', 'p')
       and not c.relrowsecurity
   ) then
@@ -34,7 +34,7 @@ begin
     select 1
     from pg_class c
     join pg_namespace n on n.oid = c.relnamespace
-    where n.nspname in ('public', 'global')
+    where n.nspname in ('public', 'global', 'storage')
       and c.relkind in ('r', 'p')
       and c.relrowsecurity
       and not exists (
@@ -56,7 +56,7 @@ begin
   if exists (
     select 1
     from pg_policies p
-    where p.schemaname in ('public', 'global')
+    where p.schemaname in ('public', 'global', 'storage')
       and (
         lower(replace(replace(trim(coalesce(p.qual, '')), '(', ''), ')', '')) = 'true'
         or lower(replace(replace(trim(coalesce(p.with_check, '')), '(', ''), ')', '')) = 'true'
@@ -77,10 +77,56 @@ begin
     raise exception 'UNREVIEWED_UNCONDITIONAL_RLS_POLICY';
   end if;
 
+
+  if exists (
+    select 1
+    from pg_class c
+    join pg_namespace n on n.oid = c.relnamespace
+    where n.nspname in ('public', 'global')
+      and c.relkind = 'v'
+      and (
+        has_table_privilege('anon', c.oid, 'SELECT')
+        or has_table_privilege('authenticated', c.oid, 'SELECT')
+      )
+      and not ('security_invoker=true' = any(coalesce(c.reloptions, array[]::text[])))
+  ) then
+    raise exception 'CLIENT_ACCESSIBLE_VIEW_DOES_NOT_USE_SECURITY_INVOKER';
+  end if;
+
   if exists (
     select 1
     from pg_policies
-    where schemaname in ('public', 'global')
+    where schemaname = 'storage'
+      and 'anon'::name = any(roles)
+  ) then
+    raise exception 'ANON_HAS_STORAGE_POLICY';
+  end if;
+
+  if exists (
+    select 1
+    from storage.buckets
+    where public is true
+  ) then
+    raise exception 'PUBLIC_STORAGE_BUCKET_FOUND';
+  end if;
+
+  if exists (
+    select 1
+    from pg_policies
+    where schemaname = 'storage'
+      and tablename = 'objects'
+      and (
+        position('bucket_id' in lower(coalesce(qual, '') || ' ' || coalesce(with_check, ''))) = 0
+        or position('has_ws_role' in lower(coalesce(qual, '') || ' ' || coalesce(with_check, ''))) = 0
+      )
+  ) then
+    raise exception 'STORAGE_OBJECT_POLICY_MISSING_WORKSPACE_ROLE_BOUNDARY';
+  end if;
+
+  if exists (
+    select 1
+    from pg_policies
+    where schemaname in ('public', 'global', 'storage')
       and (
         lower(coalesce(qual, '')) like '%user_metadata%'
         or lower(coalesce(with_check, '')) like '%user_metadata%'
