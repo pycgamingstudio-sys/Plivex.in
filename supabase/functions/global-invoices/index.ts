@@ -1,6 +1,7 @@
 import { authenticateGlobal, globalCorsHeaders, globalJson, isGlobalOriginAllowed } from "../_shared/global.ts";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
+import { calculateInvoiceLineTotalsMinor, calculateInvoiceTaxMinor } from "../_shared/tax/quotation-tax-math.mjs";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -185,6 +186,8 @@ Deno.serve(async (req: Request) => {
           product_id: item.product_id || null,
         });
       }
+      const lineTotals = calculateInvoiceLineTotalsMinor(items);
+      if (!lineTotals.ok) return globalJson({error:lineTotals.message,code:lineTotals.code},422,origin);
       if (body.action === "create_final_tax") {
         const tax: Record<string, any> = body.tax_context as Record<string, any>;
         if (!isObject(tax)
@@ -255,12 +258,11 @@ Deno.serve(async (req: Request) => {
         if (tax.tax_mode !== "no_tax" && ["US","CA"].includes(countryCode) && tax.collection_obligation_attested !== true) {
           return globalJson({error:"Confirm that you have checked the tax collection obligation for this destination jurisdiction."},422,origin);
         }
-        const subtotalMinor = items.reduce((sum:any,item:any)=>sum + Math.round(item.quantity * item.unit_price_minor),0);
-        const discountMinor = items.reduce((sum:any,item:any)=>sum + item.discount_minor,0);
-        let taxableMinor = Math.max(0,subtotalMinor-discountMinor);
+        const subtotalMinor = lineTotals.subtotalMinor;
+        const discountMinor = lineTotals.discountMinor;
+        let taxableMinor = lineTotals.taxableMinor;
         let taxMinor = 0;
         let taxSnapshot: Record<string, unknown>;
-        if (![subtotalMinor,discountMinor,taxableMinor].every(Number.isSafeInteger)) return globalJson({error:"Invoice taxable amount is outside supported limits."},422,origin);
         if (tax.tax_mode === "no_tax") {
           if (tax.no_tax_confirmed !== true) return globalJson({error:"Confirm that no tax is chargeable before saving a commercial invoice draft."},422,origin);
           taxSnapshot = {
@@ -278,6 +280,7 @@ Deno.serve(async (req: Request) => {
             countryCode,jurisdictionId,invoiceDate:String(body.issue_date),
             treatment:String(tax.tax_treatment || "standard"),
             taxCode:typeof tax.tax_code === "string" ? tax.tax_code : null,
+            taxCategoryId:typeof tax.tax_category === "string" ? tax.tax_category : null,
           },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
           if (!resolved.ok) return globalJson({error:resolved.message || "No effective workspace tax rule is available.",code:resolved.code},422,origin);
           let components = resolved.rule.components;
@@ -294,27 +297,23 @@ Deno.serve(async (req: Request) => {
               components = [{id:"IGST",name:"IGST",rateBps:combinedRate,source:resolved.rule.source}];
             } else return globalJson({error:"Choose same-state (CGST + SGST) or inter-state (IGST) supply."},422,origin);
           }
-          const totalRateBps = components.reduce((sum:any,component:any)=>sum + Number(component.rateBps),0);
-          if (tax.price_mode === "inclusive") {
-            const grossMinor = taxableMinor;
-            taxableMinor = Math.floor((grossMinor * 10000 + Math.floor((10000 + totalRateBps) / 2)) / (10000 + totalRateBps));
-            taxMinor = grossMinor - taxableMinor;
-          } else if (tax.price_mode === "exclusive") {
-            taxMinor = components.reduce((sum:any,component:any)=>sum + Math.floor((taxableMinor*component.rateBps+5000)/10000),0);
-          } else return globalJson({error:"Choose whether the entered price includes tax or excludes tax."},422,origin);
-          if (![subtotalMinor,discountMinor,taxableMinor,taxMinor].every(Number.isSafeInteger)) {
-            return globalJson({error:"Invoice tax amount is outside supported limits."},422,origin);
-          }
+          const taxResult = calculateInvoiceTaxMinor({
+            taxableMinor, components, priceMode:tax.price_mode,
+          });
+          if (!taxResult.ok) return globalJson({error:taxResult.message,code:taxResult.code},422,origin);
+          taxableMinor = taxResult.taxableMinor;
+          taxMinor = taxResult.taxMinor;
+          const totalRateBps = taxResult.totalRateBps;
           taxSnapshot = {
             countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
             effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-            treatment:resolved.rule.treatment,components,status:resolved.mode,
+            treatment:resolved.rule.treatment,taxCategoryId:resolved.rule.taxCategoryId,components,status:resolved.mode,
             taxableMinor,taxMinor,totalMinor:taxableMinor+taxMinor,
             source:resolved.rule.source,calculatedAt:new Date().toISOString(),
             indiaSupplyType:countryCode === "IN" ? tax.india_supply_type : null,
             priceMode:tax.price_mode,
             warning:resolved.mode === "draft_test"
-              ? "Draft baseline rule for testing only; not legally verified and not for production issuance."
+              ? "Draft-test rule; not published for production tax invoice issuance."
               : countryCode === "US" ? "State-level baseline only; local city, county and special-district taxes are not included." : countryCode === "CA" ? "Province-level baseline only; confirm any transaction-specific place-of-supply rules." : null,
           };
         }

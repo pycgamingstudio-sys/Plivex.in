@@ -41,7 +41,7 @@ export default function GlobalQuotationsPanel({ account }) {
   const [notice, setNotice] = useState("");
   const [selectedId, setSelectedId] = useState("");
   const [form, setForm] = useState({
-    client_id: "", issue_date: today(), valid_until: "", notes: "", tax_code: "GST_18", tax_treatment: "standard", india_supply_type: "INTRA", tax_jurisdiction_id: "",
+    client_id: "", issue_date: today(), valid_until: "", notes: "", tax_code: "GST_18", tax_treatment: "standard", tax_category: "standard-rated", india_supply_type: "INTRA", tax_jurisdiction_id: "",
     items: [{ description: "", quantity: "1", unit_price: "", discount: "0" }],
   });
 
@@ -111,13 +111,14 @@ export default function GlobalQuotationsPanel({ account }) {
         issue_date: form.issue_date, valid_until: form.valid_until || null,
         notes: form.notes.trim() || null, items, idempotency_key: newId(),
         tax_code: countryCode === "IN" ? form.tax_code : null,
-        tax_treatment: countryCode === "IN" ? form.tax_treatment : null,
+        tax_treatment: form.tax_treatment || "standard",
+        tax_category: form.tax_category || "standard-rated",
         india_supply_type: countryCode === "IN" ? form.india_supply_type : null,
         tax_jurisdiction_id: ["US","CA"].includes(countryCode) ? form.tax_jurisdiction_id : null,
       });
       setShowCreate(false);
       setSelectedId(data.quotation?.id || "");
-      setForm({ client_id: "", issue_date: today(), valid_until: "", notes: "", tax_code: "GST_18", tax_treatment: "standard", india_supply_type: "INTRA", tax_jurisdiction_id: "", items: [{ description: "", quantity: "1", unit_price: "", discount: "0" }] });
+      setForm({ client_id: "", issue_date: today(), valid_until: "", notes: "", tax_code: "GST_18", tax_treatment: "standard", tax_category: "standard-rated", india_supply_type: "INTRA", tax_jurisdiction_id: "", items: [{ description: "", quantity: "1", unit_price: "", discount: "0" }] });
       setNotice("Quotation saved as a draft. It is not an invoice and cannot collect payments.");
       await refresh();
     } catch (saveError) { setError(saveError.message || "Could not create quotation."); }
@@ -243,7 +244,7 @@ export default function GlobalQuotationsPanel({ account }) {
               <div className="flex justify-between gap-3"><span className="text-slate-500">Valid until</span><span>{selected.quotation.valid_until || "Not specified"}</span></div>
               <div className="flex justify-between gap-3"><span className="text-slate-500">Line items</span><span>{selected.items?.length || 0}</span></div>
               <div className="flex justify-between gap-3"><span className="text-slate-500">Tax</span><span>{formatMoney(selected.quotation.tax_minor || 0, selected.quotation.currency_code, locale)}</span></div>
-              {selected.quotation.tax_snapshot?.status === "draft_test" && <p className="text-[11px] text-amber-700">Draft-test tax rule · not legally verified</p>}
+              {selected.quotation.tax_snapshot?.status === "draft_test" && <p className="text-[11px] text-amber-700">Draft-test tax rule · not published for production tax invoice issuance</p>}
               <div className="flex justify-between gap-3 font-bold"><span>Total including tax</span><span>{formatMoney(selected.quotation.total_including_tax_minor ?? selected.quotation.total_minor, selected.quotation.currency_code, locale)}</span></div>
             </div>
             {selected.quotation.notes && <p className="mt-3 text-xs leading-5 text-slate-600">{selected.quotation.notes}</p>}
@@ -282,6 +283,19 @@ export default function GlobalQuotationsPanel({ account }) {
           </div>}
           {countryCode === "CA" && <label className="mt-4 block text-xs font-semibold text-slate-600">Destination province / territory<select required className={field + " mt-1"} value={form.tax_jurisdiction_id} onChange={(event)=>setForm({...form,tax_jurisdiction_id:event.target.value})}><option value="">Select province</option>{["AB","BC","MB","NB","NL","NS","NT","NU","ON","PE","QC","SK","YT"].map((x)=><option key={x}>{x}</option>)}</select></label>}
           {countryCode === "US" && <label className="mt-4 block text-xs font-semibold text-slate-600">Destination state<select required className={field + " mt-1"} value={form.tax_jurisdiction_id} onChange={(event)=>setForm({...form,tax_jurisdiction_id:event.target.value})}><option value="">Select state</option>{["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","DC"].map((x)=><option key={x}>{x}</option>)}</select></label>}
+          {["GB","AE","AU","SG"].includes(countryCode) && <label className="mt-4 block text-xs font-semibold text-slate-600">Tax treatment<select className={field + " mt-1"} value={form.tax_treatment} onChange={(event)=>setForm({...form,tax_treatment:event.target.value,tax_category:event.target.value==="standard"?"standard-rated":""})}>
+            <option value="standard">Standard rate</option>
+            {countryCode === "GB" && <option value="reduced">Reduced rate · qualifying domestic fuel/power</option>}
+            <option value="zero-rated">{countryCode === "AU" ? "GST-free · qualifying basic food" : "Zero-rated · qualifying supplies"}</option>
+          </select></label>}
+          {["GB","AE","AU","SG"].includes(countryCode) && form.tax_treatment !== "standard" && <label className="mt-4 block text-xs font-semibold text-slate-600">Exact tax category<select required className={field + " mt-1"} value={form.tax_category} onChange={(event)=>setForm({...form,tax_category:event.target.value})}>
+            <option value="">Select qualifying category</option>
+            {countryCode === "GB" && form.tax_treatment === "reduced" && <option value="GB_REDUCED_DOMESTIC_FUEL_POWER">Domestic fuel and power</option>}
+            {countryCode === "GB" && form.tax_treatment === "zero-rated" && <><option value="GB_ZERO_RATED_BOOKS_PRINTED_MATTER">Books and printed matter</option><option value="GB_ZERO_RATED_CHILDRENS_CLOTHING">Children's clothing and footwear</option></>}
+            {countryCode === "AE" && <option value="AE_ZERO_RATED_EXPORTS">Qualifying exports outside GCC</option>}
+            {countryCode === "AU" && <option value="AU_GST_FREE_BASIC_FOOD">Qualifying basic food</option>}
+            {countryCode === "SG" && <option value="SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES">Exports / international services</option>}
+          </select></label>}
           <div className="mt-4 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-700">Tax is calculated from your Workspace country ({account?.country_code || "not set"}) and the effective Supabase tax rule. Draft baseline rules are marked as testing-only.</div>
           {error && <p role="alert" className="mt-3 text-sm text-rose-700">{error}</p>}
           <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end"><button type="button" className={secondary} onClick={() => setShowCreate(false)}>Cancel</button><button type="submit" className={primary} disabled={busy}>{busy ? "Saving…" : "Save quotation draft"}</button></div>

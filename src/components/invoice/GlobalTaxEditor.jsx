@@ -124,22 +124,19 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
         <label className={labelClass}>Tax treatment
           <select className={fieldClass} value={config.taxTreatment || "standard"} onChange={(e) => update({ taxTreatment: e.target.value, taxCategory: "", taxCategoryConfirmed: false, taxDetailsConfirmed: false })}>
             <option value="standard">Standard-rated</option>
-            {["AE","SG","CA"].includes(countryCode) && <option value="zero-rated">Zero-rated · 0%</option>}{countryCode === "GB" && <option value="reduced">Reduced-rated · 5%</option>}{countryCode === "AU" && <option value="gst-free">GST-free · 0%</option>}{countryCode === "CA" && <option value="zero-rated">Zero-rated · 0%</option>}
-            {["AE","AU","SG"].includes(countryCode) && <option value="exempt">Exempt · no tax charged</option>}
-            {countryCode === "SG" && <option value="out-of-scope">Out of scope</option>}
+            {["GB","AE","AU","SG"].includes(countryCode) && <option value="zero-rated">{countryCode === "AU" ? "GST-free · qualifying supplies" : "Zero-rated · qualifying supplies"}</option>}
+            {countryCode === "GB" && <option value="reduced">Reduced-rated · qualifying domestic fuel/power</option>}
           </select>
         </label>
         <label className={labelClass}>{format?.classificationLabel || "Goods/services tax category"}
           <select className={fieldClass} value={config.taxCategory || ""} onChange={(e) => update({ taxCategory: e.target.value, taxCategoryConfirmed: false })}>
             <option value="">Select supported treatment</option>
             <option value="standard-rated">Standard-rated taxable supply</option>
+            {countryCode === "GB" && config.taxTreatment === "reduced" && <option value="GB_REDUCED_DOMESTIC_FUEL_POWER">Qualifying domestic fuel and power</option>}
+            {countryCode === "GB" && config.taxTreatment === "zero-rated" && <><option value="GB_ZERO_RATED_BOOKS_PRINTED_MATTER">Qualifying books and printed matter</option><option value="GB_ZERO_RATED_CHILDRENS_CLOTHING">Qualifying children's clothing and footwear</option></>}
             {countryCode === "AE" && config.taxTreatment === "zero-rated" && <option value="AE_ZERO_RATED_EXPORTS">Qualifying exports outside GCC</option>}
-            {countryCode === "AE" && config.taxTreatment === "exempt" && <option value="AE_EXEMPT_FINANCIAL_SERVICES">Qualifying financial services</option>}
-            {countryCode === "AU" && config.taxTreatment === "gst-free" && <option value="AU_GST_FREE_BASIC_FOOD">Qualifying basic food</option>}{countryCode === "CA" && config.taxTreatment === "zero-rated" && <option value="CA_ZERO_RATED_BASIC_GROCERIES">Qualifying basic groceries</option>}
-            {countryCode === "AU" && config.taxTreatment === "exempt" && <option value="AU_INPUT_TAXED_FINANCIAL_SERVICES">Qualifying input-taxed financial services</option>}
+            {countryCode === "AU" && config.taxTreatment === "zero-rated" && <option value="AU_GST_FREE_BASIC_FOOD">Qualifying basic food</option>}
             {countryCode === "SG" && config.taxTreatment === "zero-rated" && <option value="SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES">Qualifying exports / international services</option>}
-            {countryCode === "SG" && config.taxTreatment === "exempt" && <option value="SG_EXEMPT_FINANCIAL_SERVICES">Qualifying exempt financial services</option>}
-            {countryCode === "SG" && config.taxTreatment === "out-of-scope" && <option value="SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS">Goods delivered overseas to overseas</option>}
           </select>
         </label>
       </div>
@@ -167,7 +164,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
           <p className="font-bold">{serverResolved ? "Destination jurisdiction required." : "Jurisdiction-specific rates are not auto-filled."}</p>
           <p className="mt-1">{serverResolved
             ? (isUS ? "The Supabase baseline resolves the selected state only; local city, county and special-district taxes are not included." : "The Supabase baseline combines applicable provincial GST/HST/PST/QST rows. Product-specific exceptions may still apply.")
-            : "US state/local rates still require exact address-level rules. Canadian provincial baseline rates are selected by province; product-specific PST exceptions and Quebec QST precision remain review-only. Manual rates are user-entered and unverified."}</p>
+            : "US baseline covers the selected state only, not local city, county or special-district taxes. Canadian baseline combines province-level GST/HST/PST/QST components; fractional Quebec QST is supported, while product-specific PST exceptions remain outside this baseline. Manual rates are user-entered and unverified."}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
             {isUS ? <>
               <label className={labelClass}>Destination state code<input className={fieldClass} maxLength={8} value={config.destinationJurisdiction?.state || ""} onChange={(e) => updateJurisdiction("state", e.target.value.toUpperCase())} placeholder="e.g. CA" /></label>
