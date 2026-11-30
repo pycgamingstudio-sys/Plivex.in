@@ -5,7 +5,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { buildWorkspaceOperationalInsights } from "@/global/analytics/operational-insights.js";
 
 const startDate=days=>{const d=new Date();d.setDate(d.getDate()-days);return d.toISOString().slice(0,10);};
-const roles=["admin","manager","accountant"];
+const roles=["admin","manager","accountant","storekeeper"];
 
 export default function WorkspaceOperationalInsights(){
  const {user}=useAuth();
@@ -20,22 +20,31 @@ export default function WorkspaceOperationalInsights(){
   setBusy(true);setError("");setCoverageWarning("");
   try{
    const today=new Date().toISOString().slice(0,10);
+   const canFinancial=["admin","manager","accountant"].includes(user?.role);
+   const canInventory=["admin","manager","storekeeper"].includes(user?.role);
+   const canCrm=["admin","manager","employee"].includes(user?.role);
+   const empty={data:[],error:null};
    const [i,e,st,l,po]=await Promise.all([
-    supabase.from("invoices").select("number,issue_date,due_date,currency,total,status,is_draft").eq("workspace_id",workspaceId).eq("is_draft",false).limit(1000),
-    supabase.from("expenses").select("date,amount,currency_code,status").eq("workspace_id",workspaceId).gte("date",startDate(150)).limit(1500),
-    supabase.from("stock").select("name,sku,quantity,low_stock,unit").eq("workspace_id",workspaceId).limit(1500),
-    supabase.from("leads").select("name,company,next_follow_up_at").eq("workspace_id",workspaceId).not("next_follow_up_at","is",null).lt("next_follow_up_at",today+"T00:00:00Z").limit(500),
-    supabase.from("purchase_orders").select("id,supplier_name,supplier_reference,status,expected_date").eq("workspace_id",workspaceId).not("expected_date","is",null).lt("expected_date",today).limit(500)
+    canFinancial?supabase.from("invoices").select("number,issue_date,due_date,currency,total,status,is_draft").eq("workspace_id",workspaceId).eq("is_draft",false).limit(1000):Promise.resolve(empty),
+    canFinancial?supabase.from("expenses").select("date,amount,currency_code,status").eq("workspace_id",workspaceId).gte("date",startDate(150)).limit(1500):Promise.resolve(empty),
+    canInventory?supabase.from("stock").select("name,sku,quantity,low_stock,unit").eq("workspace_id",workspaceId).limit(1500):Promise.resolve(empty),
+    canCrm?supabase.from("leads").select("name,company,next_follow_up_at").eq("workspace_id",workspaceId).not("next_follow_up_at","is",null).lt("next_follow_up_at",today+"T00:00:00Z").limit(500):Promise.resolve(empty),
+    ["admin","manager","accountant","storekeeper"].includes(user?.role)?supabase.from("purchase_orders").select("id,supplier_name,supplier_reference,status,expected_date").eq("workspace_id",workspaceId).not("expected_date","is",null).lt("expected_date",today).limit(500):Promise.resolve(empty)
    ]);
    for(const result of [i,e,st,l,po])if(result.error)throw result.error;
    const datasets=[i.data||[],e.data||[],st.data||[],l.data||[],po.data||[]];
    const limits=[1000,1500,1500,500,500];
-   if(datasets.some((rows,index)=>rows.length>=limits[index]))setCoverageWarning("A source reached its safety row limit. Signals use partial data; review the source before relying on a clear result.");
+   const restricted=(!canFinancial)||(!canInventory)||(!canCrm);
+   const truncated=datasets.some((rows,index)=>rows.length>=limits[index]);
+   const warnings=[];
+   if(restricted)warnings.push("Some modules are hidden by your role. Signals cover only the records your role is allowed to read.");
+   if(truncated)warnings.push("A source reached its safety row limit; results may be incomplete.");
+   if(warnings.length)setCoverageWarning(warnings.join(" "));
    setInsights(buildWorkspaceOperationalInsights({asOf:today,invoices:datasets[0],expenses:datasets[1],stock:datasets[2],leads:datasets[3],purchaseOrders:datasets[4]}));
    setUpdatedAt(new Date().toISOString());
   }catch(caught){setError(caught.message||"Business signals could not be refreshed.");}
   finally{setBusy(false);}
- },[workspaceId]);
+ },[workspaceId,user?.role]);
  useEffect(()=>{
   if(!roles.includes(user?.role))return;
   refresh();
