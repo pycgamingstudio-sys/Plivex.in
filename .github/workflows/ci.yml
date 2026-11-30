@@ -50,6 +50,8 @@ jobs:
       - run: npm run test:global
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
+      - name: Test extracted Nova conversation parsers
+        run: node --test supabase/functions/_shared/assistant-conversation-parsers.test.mjs
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build
