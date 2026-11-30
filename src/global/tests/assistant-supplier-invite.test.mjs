@@ -27,7 +27,7 @@ test("supplier invitation is an allow-listed, confirmed AI business action", () 
   assert.match(planner, /type: "invite_supplier"/);
   assert.match(actionValidation, /validateSupplierInviteAction/);
   assert.match(chat, /validateAssistantAction/);
-  assert.match(chat, /secure Plivex supplier onboarding form/);
+  assert.match(actionValidation, /secure Plivex supplier onboarding form/);
 });
 
 test("supplier invite confirmation uses the secure portal, verifies the supplier row and returns the expiring link", () => {
