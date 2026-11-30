@@ -5,8 +5,17 @@
 const AMOUNT_RE = /^\s*(?:₹|rs\.?\s*|inr\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)?\s*$/i;
 const MULTIPLIERS = Object.freeze({ k: 1000, thousand: 1000, lakh: 100000, lac: 100000, cr: 10000000, crore: 10000000 });
 
+// Hindi users commonly enter quantities and money with Devanagari numerals.
+// Normalize those digits before parsing; this changes representation only and
+// does not infer currency, units, or business intent.
+export function normalizeBusinessDigits(value) {
+  return String(value ?? "").normalize("NFKC").replace(/[\\u0966-\\u096F]/g, (digit) =>
+    String(digit.charCodeAt(0) - 0x0966)
+  );
+}
+
 export function parseBusinessAmount(value) {
-  const source = String(value ?? "").normalize("NFKC").trim();
+  const source = normalizeBusinessDigits(value).trim();
   const match = source.match(AMOUNT_RE)
     || source.match(/(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)?/i)
     || source.match(/(?:rate|price|amount|total|rakam|keemat|kimat|daam|रकम|कीमत|दाम)\s*(?:is|hai|है|[:=])?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)?/i)
@@ -27,7 +36,7 @@ const UNIT_ALIASES = Object.freeze({
 });
 
 export function parseBusinessQuantity(value) {
-  const match = String(value ?? "").normalize("NFKC").trim().match(/([0-9]+(?:\.[0-9]+)?)\s*(kilograms|kilogram|kilos|kilo|kgs|kg|grams|gram|gm|g|liters|litres|liter|litre|ltr|lt|l|pieces|piece|pcs|pc|packets|packet|boxes|box|dozen)\b/i);
+  const match = normalizeBusinessDigits(value).trim().match(/([0-9]+(?:\.[0-9]+)?)\s*(kilograms|kilogram|kilos|kilo|kgs|kg|grams|gram|gm|g|liters|litres|liter|litre|ltr|lt|l|pieces|piece|pcs|pc|packets|packet|boxes|box|dozen)\b/i);
   if (!match) return null;
   const quantity = Number(match[1]);
   if (!Number.isFinite(quantity) || quantity <= 0) return null;
