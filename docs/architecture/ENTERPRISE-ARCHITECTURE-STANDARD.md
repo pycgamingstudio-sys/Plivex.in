@@ -86,11 +86,31 @@ The inspected `main` tree contained 1,005 entries (including directories), with 
 The following remain explicit audit tasks rather than assumed defects:
 - Compare duplicated content by behavior, import graph, Git history, and deployment packaging before removal.
 - Reconcile migration version collisions and recovered-remote migration history without rewriting applied migrations.
-- Verify all exposed-schema RLS, storage policies, RPC grants, views, and `SECURITY DEFINER` functions against the live schema and disposable replay.
+- Re-run the committed tenant-isolation SQL probe in disposable environments and wire it into the database CI job; its live Supabase run passed on 2026-11-30.
 - Confirm production deployment source, Cloudflare account/site ownership, and rollback behavior.
 - Inventory oversized React components and Edge Functions before extracting domain services.
 
 These findings do not establish that the full application has passed a security or architecture audit.
+
+## Live multi-tenant RLS verification (2026-11-30)
+
+**Status: verified for the inspected live database scope (`public`, `global`, and `storage`).** This is an evidence-backed verification of the current schema, not a claim that every application path or all enterprise security controls are complete.
+
+The live Supabase catalog audit and committed `supabase/tests/tenant-isolation.sql` probe established:
+
+- All 143 regular/partitioned tables in `public` and `global` have RLS enabled; none were found with RLS disabled.
+- All 10 tables in `storage` have RLS enabled.
+- The 15 `public`/`global` tables with RLS but no policy have no direct `anon` or `authenticated` table grants. They fail closed.
+- Storage's no-policy metadata tables remain protected by RLS. The synthetic non-member probe confirmed direct reads of storage metadata and objects return no rows. The only configured bucket observed was private `logos`; `storage.objects` policies scope access by bucket and workspace role.
+- The only client-accessible view found was `global.invoice_reconciliation`; it is configured with `security_invoker=true`.
+- No `public`/`global` RLS policy uses user-editable `user_metadata` for authorization. The unconditional policies found are limited to authenticated read-only plan catalog tables and a `service_role`-only rate-limit table.
+- Of 72 `public` `SECURITY DEFINER` functions executable by `authenticated`, all 72 include an `auth.uid()` identity check and a pinned `search_path`; none are executable by `anon`. The callable quotation wrapper checks `p_user_id = auth.uid()`; its lower-level 12-argument overload is not executable by `authenticated`.
+- Authenticated users do not have column-level `UPDATE` privileges on `profiles.role` or `profiles.workspace_id`.
+- A synthetic non-member identity was tested against an actual workspace selected from the database. Membership evaluated false, and the identity could not read that workspace's global clients/invoices, legacy public clients/invoices, or storage metadata/objects. The test transaction was rolled back.
+
+The Supabase Security Advisor still reports generic findings for 17 RLS-enabled tables without policies (15 in `public`/`global`, plus 2 in `private`) and 72 authenticated-callable `SECURITY DEFINER` functions. The inspected `public`/`global` no-policy tables have no client grants, and the callable functions passed the identity/search-path checks above; these findings are retained as review signals rather than hidden. A separate warning remains for disabled leaked-password protection and is outside this RLS verification.
+
+The SQL probe is committed as a regression artifact and has been executed against the live project. It still needs to be wired into the disposable-database CI workflow. This verification does not cover every Edge Function authorization path, private-schema policy, external provider, or production load/security test.
 
 ## Definition of done
 
