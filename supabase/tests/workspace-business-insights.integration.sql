@@ -1,7 +1,7 @@
 \set ON_ERROR_STOP on
 -- Disposable acceptance checks for the workspace-scoped durable business insight feed.
 DO $business_insight_privileges$
-DECLARE v_def text;
+DECLARE v_def text; v_list_def text; v_ack_def text;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
@@ -25,8 +25,19 @@ BEGIN
     OR has_function_privilege('anon','public.main_workspace_acknowledge_business_insight(text,uuid)','EXECUTE')
   THEN RAISE EXCEPTION 'Acknowledgement RPC must be authenticated-only'; END IF;
   SELECT pg_get_functiondef('public.persist_workspace_business_insights(text,date,jsonb,boolean)'::regprocedure) INTO v_def;
+  SELECT pg_get_functiondef('public.main_workspace_list_business_insights(text,integer)'::regprocedure) INTO v_list_def;
+  SELECT pg_get_functiondef('public.main_workspace_acknowledge_business_insight(text,uuid)'::regprocedure) INTO v_ack_def;
   IF position('coverage_limited' in v_def)=0 OR position('service_role_required' in v_def)=0 THEN
     RAISE EXCEPTION 'Persistence must reject non-service callers and preserve limited-coverage status';
+  END IF;
+  IF position('has_ws_role' in v_list_def)=0 OR position('workspace_id = p_workspace_id' in v_list_def)=0 THEN
+    RAISE EXCEPTION 'Insight feed must enforce workspace membership and scope';
+  END IF;
+  IF position('has_ws_role' in v_ack_def)=0 OR position('workspace_id = p_workspace_id' in v_ack_def)=0 THEN
+    RAISE EXCEPTION 'Acknowledgement must enforce workspace membership and scope';
+  END IF;
+  IF position('status=''resolved''' in v_def)=0 THEN
+    RAISE EXCEPTION 'Resolved alert lifecycle must be persisted';
   END IF;
   IF NOT EXISTS(SELECT 1 FROM cron.job WHERE jobname='plivex-workspace-business-insights-sweep') THEN
     RAISE EXCEPTION 'Six-hourly business insight sweep is not scheduled';
