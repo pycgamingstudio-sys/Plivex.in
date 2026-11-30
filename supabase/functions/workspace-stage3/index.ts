@@ -233,7 +233,7 @@ async function handleVault(ctx: any, body: any) {
   const bucket = await ensureVaultBucket(ctx.admin);
   if (body.action === "vault.list") {
     const { data, error } = await ctx.admin.from("workspace_documents")
-      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,archived_at,created_at,created_by")
+      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,legal_hold,legal_hold_reason,legal_hold_set_at,archived_at,created_at,created_by")
       .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (error) throw new Error("VAULT_LIST_FAILED");
     return { ok: true, documents: data || [] };
@@ -250,13 +250,14 @@ async function handleVault(ctx: any, body: any) {
       : typeof retentionInput === "string" && isValidRetentionDate(retentionInput)
         ? retentionInput
         : (() => { throw new Error("INVALID_RETENTION_DATE"); })();
+    const category = ["general","invoice","quotation","purchase","expense","tax","contract","other"].includes(body.category) ? body.category : "general";
+    if (["tax","invoice","purchase"].includes(category) && !retentionUntil) throw new Error("DOCUMENT_RETENTION_REQUIRED");
     const digest = await sha256(bytes);
     const path = ctx.workspaceId + "/" + crypto.randomUUID() + "/" + fileName;
     const { error: uploadError } = await ctx.admin.storage.from(bucket).upload(path, bytes, {
       contentType: mimeType, upsert: false, cacheControl: "3600",
     });
     if (uploadError) throw new Error("VAULT_UPLOAD_FAILED");
-    const category = ["general","invoice","quotation","purchase","expense","tax","contract","other"].includes(body.category) ? body.category : "general";
     const { data, error } = await ctx.admin.from("workspace_documents").insert({
       workspace_id: ctx.workspaceId, storage_path: path, file_name: fileName, mime_type: mimeType,
       size_bytes: bytes.byteLength, sha256: digest, category, retention_until: retentionUntil, created_by: ctx.user.id,
@@ -278,17 +279,31 @@ async function handleVault(ctx: any, body: any) {
     await writeAudit(ctx, "document.vault_downloaded", "workspace_document", body.documentId, { expires_in_seconds: 60 });
     return { ok: true, signedUrl: data.signedUrl, expiresInSeconds: 60 };
   }
+  if (body.action === "vault.legal_hold") {
+    if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+    if (typeof body.documentId !== "string" || typeof body.legalHold !== "boolean") throw new Error("INVALID_LEGAL_HOLD_REQUEST");
+    const { data, error } = await ctx.admin.rpc("main_workspace_set_document_legal_hold", {
+      p_workspace_id: ctx.workspaceId, p_document_id: body.documentId, p_user_id: ctx.user.id,
+      p_legal_hold: body.legalHold, p_reason: clean(body.reason, 500),
+    });
+    if (error || !data?.ok) throw new Error(data?.error || "LEGAL_HOLD_UPDATE_FAILED");
+    return { ok: true, documentId: data.document_id, legalHold: data.legal_hold };
+  }
   if (body.action === "vault.delete") {
     if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
     if (typeof body.documentId !== "string") throw new Error("INVALID_DOCUMENT_ID");
     const { data: document, error } = await ctx.admin.from("workspace_documents")
-      .select("id,storage_path").eq("workspace_id", ctx.workspaceId).eq("id", body.documentId).maybeSingle();
+      .select("id,storage_path,retention_until,category,legal_hold")
+      .eq("workspace_id", ctx.workspaceId).eq("id", body.documentId).maybeSingle();
     if (error || !document) throw new Error("DOCUMENT_NOT_FOUND");
+    if (document.legal_hold) throw new Error("DOCUMENT_LEGAL_HOLD_ACTIVE");
+    if (document.retention_until && document.retention_until >= new Date().toISOString().slice(0, 10)) throw new Error("DOCUMENT_RETENTION_ACTIVE");
+    if (["tax","invoice","purchase"].includes(document.category) && !document.retention_until) throw new Error("DOCUMENT_RETENTION_REQUIRED");
     const { error: storageError } = await ctx.admin.storage.from(bucket).remove([document.storage_path]);
     if (storageError) throw new Error("DOCUMENT_STORAGE_DELETE_FAILED");
     const { error: deleteError } = await ctx.admin.from("workspace_documents").delete().eq("workspace_id", ctx.workspaceId).eq("id", document.id);
-    if (deleteError) throw new Error("DOCUMENT_METADATA_DELETE_FAILED");
-    await writeAudit(ctx, "document.vault_deleted", "workspace_document", document.id);
+    if (deleteError) throw new Error(deleteError.message?.includes("DOCUMENT_") ? deleteError.message : "DOCUMENT_METADATA_DELETE_FAILED");
+    await writeAudit(ctx, "document.vault_deleted", "workspace_document", document.id, { category: document.category });
     return { ok: true };
   }
   throw new Error("UNKNOWN_VAULT_ACTION");
@@ -554,6 +569,7 @@ Deno.serve(async (req: Request) => {
     const status = code === "AUTH_REQUIRED" ? 401
       : code === "ACCESS_DENIED" || code === "WORKSPACE_MEMBERSHIP_REQUIRED" ? 403
       : code === "DOCUMENT_NOT_FOUND" || code === "AUTOMATION_RULE_NOT_FOUND" || code === "AUTOMATION_TASK_NOT_FOUND" ? 404
+      : code === "DOCUMENT_RETENTION_ACTIVE" || code === "DOCUMENT_LEGAL_HOLD_ACTIVE" ? 409
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503
       : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code === "DOCUMENT_TOO_LARGE" ? 400 : 500;
     return json({ ok: false, error: code }, status, origin);
