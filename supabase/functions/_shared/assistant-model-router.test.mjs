@@ -412,7 +412,7 @@ test("OpenRouter free router retains strict ZDR and data-collection denial", () 
 });
 
 test("OpenRouter ZDR endpoint mismatch is not misreported as rate limiting", async () => {
-  const fetchImpl = async (url) => url.includes("generativelanguage.googleapis.com")
+  const fetchImpl = async (url) => new URL(url).hostname === "generativelanguage.googleapis.com"
     ? response(503, { error: { message: "temporary outage" } })
     : response(404, { error: { message: "No endpoints found matching your data policy (Zero data retention)." } });
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
