@@ -156,7 +156,7 @@ begin
   if v_user is null or not public.has_ws_role(
     p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]
   ) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
-  if p_movement_type not in (
+  if p_movement_type is null or p_movement_type not in (
     'purchase_receipt','sales_dispatch','customer_return','supplier_return',
     'production_consumption','production_output','adjustment','write_off','stock_count_adjustment'
   ) or p_quantity_delta is null or p_quantity_delta=0
