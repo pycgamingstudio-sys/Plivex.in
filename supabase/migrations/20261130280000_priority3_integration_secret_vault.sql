@@ -143,6 +143,7 @@ begin
     credential_secret_name = excluded.credential_secret_name,
     safe_metadata = excluded.safe_metadata,
     health_status = 'unknown',
+    last_error_at = null,
     last_error_code = null,
     verified_at = null,
     connected_by = p_user_id,
