@@ -506,10 +506,10 @@ create or replace function public.expire_main_workspace_approval_requests(p_limi
 returns integer language plpgsql security definer set search_path=pg_catalog,public as $function$
 declare v_count integer;
 begin
- if p_limit is null or p_limit not between 1 and 2000 then raise exception 'invalid expiry batch size'; end if;
+ if p_limit is null or p_limit not between 1 and 2000 or p_as_of is null then raise exception 'invalid expiry batch size or timestamp'; end if;
  with expired as (
   select id,workspace_id from public.workspace_approval_requests
-  where status='pending' and expires_at<=now()
+  where status='pending' and expires_at<=p_as_of
   order by expires_at,id limit p_limit for update skip locked
  ), changed as (
   update public.workspace_approval_requests r set status='expired',decided_at=now(),updated_at=now()
@@ -524,8 +524,8 @@ begin
  return coalesce(v_count,0);
 end;
 $function$;
-revoke all on function public.expire_main_workspace_approval_requests(integer) from public,anon,authenticated;
-grant execute on function public.expire_main_workspace_approval_requests(integer) to service_role;
+revoke all on function public.expire_main_workspace_approval_requests(integer,timestamptz) from public,anon,authenticated;
+grant execute on function public.expire_main_workspace_approval_requests(integer,timestamptz) to service_role;
 select cron.schedule('plivex-main-workspace-approval-expiry','*/5 * * * *','select public.expire_main_workspace_approval_requests(500);');
 
 
