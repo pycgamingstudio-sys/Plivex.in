@@ -1,4 +1,4 @@
-# Includes the Main Workspace Part 3 approval, grace-period entitlement, webhook and document-vault replay suite.
+# Includes the Main Workspace Part 3 approval, grace-period entitlement, webhook and document-vault replay suite (final resolver check).
 name: Global Foundation CI
 
 on:
