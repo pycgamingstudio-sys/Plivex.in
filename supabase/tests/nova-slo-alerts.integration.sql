@@ -1,4 +1,4 @@
-\\set ON_ERROR_STOP on
+\set ON_ERROR_STOP on
 -- Disposable acceptance test for durable, privacy-minimized Nova SLO alerts.
 
 DO $slo_alert_privileges$
