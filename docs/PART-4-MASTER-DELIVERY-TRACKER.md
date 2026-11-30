@@ -53,7 +53,7 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 | 45 | Commercial engine | Implemented | Existing Paddle/Cashfree provider code and identifiers are preserved; sandbox purchases and seven-country price verification deferred until website readiness. |
 | 46 | FX and multi-currency | In progress | Dated FX snapshots and currency-scoped posting/report foundations exist; full realized/unrealized close reconciliation remains. |
 | 47 | Consolidated reporting | In progress | Entity/currency reporting foundations exist; inter-entity mapping and elimination acceptance remains. |
-| 48 | Security remediation | In progress | Live advisors report 73 authenticated-executable SECURITY DEFINER warnings, 18 RLS tables without policies and leaked-password protection disabled. Each requires review; warnings alone do not prove exploitability. |
+| 48 | Security remediation | In progress | Live advisors report Candidate migration `20261130280000_part4_service_only_rls_deny_policies.sql` adds deny-all policies and revokes API-role grants on 18 verified service-only tables; catalog regression checks caller identity, pinned search_path and workspace guard patterns for authenticated SECURITY DEFINER RPCs. Hosted leaked-password protection and live advisor recheck remain open. |
 | 49 | Reliability and monitoring | In progress | Retry, idempotency, metrics and alert foundations exist; production alert thresholds, queue recovery and on-call evidence remain. |
 | 50 | Backup and restore | Implemented | Backup/restore runbook and isolated restore workflow exist; successful signed restore drill is not yet evidenced. |
 | 51 | Release and rollback | Implemented | Staged-release and forward-repair/rollback runbooks exist; production rollback drill and automatic disable thresholds remain. |
@@ -61,10 +61,10 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 
 ## Evidence boundary
 
-- Candidate: `integration/stages-1-3-consolidated`, head `44d773abc78d000bd8f732dd4812eba172348c2f`.
+- Primary PR: [#260](https://github.com/pycgamingstudio-sys/Plivex.in/pull/260), branch `integration/stages-1-3-consolidated`. Part 4 baseline commit: `79b44670c12b0b699cb1ea8053773e5340c76148`.
 - PR #260 is open/draft and diverged from `main`; it is not production code.
 - Candidate CI passed on that head, including build, lint, typecheck, membership/global tests and disposable PostgreSQL migration replay.
-- Live Supabase read-only inventory: 145 base tables, 227 functions, 166 policies, 169 migration-ledger entries; latest live migration `20261130103221`.
+- Live Supabase read-only inventory: 145 base tables, 227 functions, 166 policies, 169 migration-ledger entries; latest live migration `20261130114319`.
 - No candidate migrations were applied to production. No production deployment or provider purchase is claimed.
 
 Every status update must cite commit/PR, migration, exact test run, environment, timestamp and reviewer. Production verified requires deployed commit and smoke-test evidence from the actual target environment.

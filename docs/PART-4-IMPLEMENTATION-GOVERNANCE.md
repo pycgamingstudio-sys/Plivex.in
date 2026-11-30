@@ -24,9 +24,9 @@
 | Functions in public/global | 227 |
 | Policies in public/global | 166 |
 | Migration ledger entries | 169 |
-| Latest live migration | `20261130103221` |
+| Latest live migration | `20261130114319` |
 
-The candidate contains later migrations than the live ledger. Candidate Part 1–3 migrations remain unmerged and were not applied to production.
+The candidate contains later migrations than the live ledger. Candidate Part 1–4 migrations remain unmerged and were not applied to production.
 
 ### Security advisor findings — open
 
@@ -35,9 +35,9 @@ Live Supabase security advisors returned:
 - 18 RLS-enabled tables with no policies.
 - 1 warning: leaked-password protection disabled in Supabase Auth.
 
-A separate read-only catalog check observed 186 SECURITY DEFINER functions in public/global, 75 executable by `authenticated`, and none executable by `anon`. The advisor's 73 and catalog's 75 are different measurements.
+A read-only catalog inventory found 75 authenticated-callable SECURITY DEFINER functions in public/global and none executable by `anon` in that selected inventory. A broader scan including helper overloads returned 77; the advisor's 73, the 75-function inventory and broader 77 scan use different catalog scopes.
 
-These are review queues, not proof that every function is exploitable. Review each SECURITY DEFINER function for fixed search_path, caller identity, membership/tenant scope, object ownership and safe grants. Confirm each policy-less table is private/service-only or add a correctly scoped policy. Do not add blanket policies just to silence advisors. Leaked-password protection is a hosted Auth setting and requires a controlled dashboard change plus login regression tests.
+The 18 policy-less relations were individually checked: anon and authenticated have no table privileges across SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES or TRIGGER; service_role retains SELECT. A candidate migration adds explicit deny-all RLS policies and revokes accidental API-role grants without changing service_role access. Static catalog review found all authenticated-callable SECURITY DEFINER functions bind to auth.uid() and pin search_path; workspace-bearing functions use permission helpers, role checks, membership/profile scope checks or an explicitly caller-bound delegating wrapper. This static scan is not a semantic security certification; object ownership and role intent still require human review. Leaked-password protection remains a hosted Auth setting requiring controlled configuration and login regression tests.
 
 ## 2. Requirement-to-evidence ownership
 
@@ -73,7 +73,7 @@ A production migration is blocked unless the release record contains:
 - Product and technical owner approval.
 - Post-deployment smoke test and evidence bundle.
 
-This candidate did not execute production migrations. Disposable PostgreSQL replay does not authorize production DDL.
+The Part 4 security migration is candidate-only and has not been applied to the live database. Disposable PostgreSQL replay does not authorize production DDL.
 
 ## 5. Required test layers
 
@@ -106,7 +106,7 @@ Green CI on an unmerged branch is not production verification. A deployed screen
 - Paid-plan sandbox purchases and seven-country checkout verification remain deferred until the complete website is ready, as requested.
 - The 88 baseline tax rules previously verified by the owner are not relabelled unverified. Legal approval of draft rules and live statutory-provider certification are separate gates.
 - No separate Global Workspace is introduced. The `global` schema is a technical database namespace, not another workspace.
-- Security advisor findings remain explicit P0 review items until each is dispositioned with evidence.
+- The candidate migration hardens the 18 service-only relations; hosted Auth leaked-password protection and the post-deployment advisor recheck remain release gates.
 
 ## 8. Tracker
 

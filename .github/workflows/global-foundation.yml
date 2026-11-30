@@ -152,6 +152,14 @@ jobs:
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-recurring-invoices.integration.sql
 
+      - name: Verify Part 4 service-only RLS and SECURITY DEFINER boundaries
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/part4-security-boundaries.integration.sql
+
       - name: Run Main Workspace CRM conversion integration tests
         env:
           PGHOST: 127.0.0.1
