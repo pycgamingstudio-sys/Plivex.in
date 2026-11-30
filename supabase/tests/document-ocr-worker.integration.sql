@@ -98,6 +98,7 @@ DECLARE
   v_job public.document_ocr_jobs;
   v_count integer;
 BEGIN
+  PERFORM set_config('request.jwt.claims', '{"role":"service_role"}', true);
   v_job := public.claim_document_ocr_job('dddddddd-dddd-4ddd-8ddd-dddddddddd01');
   IF v_job.status<>'processing' OR v_job.attempt_count<>1 THEN
     RAISE EXCEPTION 'First OCR claim did not acquire attempt 1: %',v_job;
