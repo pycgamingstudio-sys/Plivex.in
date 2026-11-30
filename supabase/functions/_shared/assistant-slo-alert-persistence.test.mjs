@@ -38,6 +38,6 @@ test("SLO persistence upserts once by request ID and ignores non-alert metrics",
 
 test("both streaming and non-streaming assistant paths persist SLO breach events", () => {
   const entrypoint = readFileSync(new URL("../assistant-chat/index.ts", import.meta.url), "utf8");
-  assert.equal((entrypoint.match(/persistNovaMetricInBackground\\(metric, alert\\)/g) || []).length, 2);
+  assert.equal((entrypoint.match(/persistNovaMetricInBackground\(metric, alert\)/g) || []).length, 2);
   assert.match(entrypoint, /persistNovaSloAlert\(admin, alert\)/);
 });
