@@ -117,6 +117,21 @@ The Supabase Security Advisor still reports generic findings for 17 RLS-enabled 
 
 The SQL probe is committed as a regression artifact and has been executed against the live project. It still needs to be wired into the disposable-database CI workflow. This verification does not cover every Edge Function authorization path, private-schema policy, external provider, or production load/security test.
 
+## Live team membership scaling verification (2026-11-30)
+
+**Status: team-directory scaling and member-mutation foundation verified and deployed. This is not a claim that the complete business-module or branch-scoped RBAC matrix is finished.**
+
+- The former 1,000-row team response cap is replaced by keyset pagination (100 rows per UI page; API accepts 1–200) using the stable `(created_at, id)` cursor. Aggregate role/status counts are computed in the database, not from the currently loaded page.
+- Added a partial unique index allowing at most one accepted/active membership per `(workspace_id, user_id)`, plus indexes for keyset team pages and active-member quota lookups. The live migration preflight found no duplicate accepted/active memberships and no active profile/membership role-workspace mismatches.
+- Role changes and removals now use a service-role-only `SECURITY DEFINER` transaction that locks the actor, owner, and target membership; updates `workspace_members` and `profiles`; and writes the audit event atomically. A profile-sync or audit failure aborts the entire transaction.
+- Owner identity is resolved from the actor's active membership and the actual owner membership row; it no longer assumes the first admin row is the owner.
+- Live Supabase migration history records `20261130101110` (`enterprise_workspace_team_rbac`). `supabase/tests/team-rbac.sql` passed against the live database in a rollback-only transaction. The disposable-database CI job also applies the migration and runs this SQL regression probe.
+- The updated `get-workspace-team` and `manage-workspace-member` Edge Functions are active at version 16; `send-team-invite` is active at version 18 with the hardened shared team helper. The unified production Cloudflare Worker build and deployment completed successfully.
+
+### Remaining RBAC scope
+
+The current main-workspace permission override/delegation constraints still cover nine keys only: `approval.request`, `approval.decide`, `approval.read`, `audit.read`, `export.request`, `fx.convert`, `branch.read`, `invoice.read`, and `invoice.create`. The inspected schema has no branch/warehouse-to-member assignment table. Therefore module-wide fine-grained permissions and branch/warehouse-scoped data visibility remain open work. No 500/1,000/5,000-member load test has been run; pagination and index design are verified functionally, not capacity-certified.
+
 ## Definition of done
 
 Plivex is not declared enterprise-grade because folders look tidy. The standard is met through clear domain boundaries, canonical business logic, enforceable security, reproducible migrations, automated tests, operational observability, documented decisions, and verified production-safe releases.
