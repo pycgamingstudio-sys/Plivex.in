@@ -34,8 +34,9 @@ test("all relative imports from the deployed assistant-chat entrypoint resolve",
 
 test("deployed assistant-chat retains merged Nova action modules", () => {
   const source = readFileSync(entrypoint, "utf8");
+  const actionValidation = readFileSync(resolve(root, "supabase/functions/_shared/assistant-action-validation.mjs"), "utf8");
   for (const moduleName of [
-    "assistant-invoice-validation.mjs",
+    "assistant-action-validation.mjs",
     "assistant-model-router.mjs",
     "assistant-global-payment-validation.mjs",
     "assistant-global-client-validation.mjs",
@@ -60,7 +61,7 @@ test("deployed assistant-chat retains merged Nova action modules", () => {
     "assistant-goods-receipt-validation.mjs",
     "assistant-purchase-order-validation.mjs",
     "assistant-warehouse-validation.mjs",
-  ]) assert.ok(source.includes(moduleName), "Missing assistant module import: " + moduleName);
+  ]) assert.ok(source.includes(moduleName) || actionValidation.includes(moduleName), "Missing assistant module import: " + moduleName);
 });
 
 test("assistant-chat supports real SSE deltas and final action envelope", () => {

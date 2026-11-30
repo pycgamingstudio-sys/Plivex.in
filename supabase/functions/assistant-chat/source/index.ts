@@ -1,26 +1,21 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../../_shared/assistant-conversation-parsers.mjs";
+import { validateAssistantAction } from "../../_shared/assistant-action-validation.mjs";
 import { createAssistantRequestMetric, createAssistantSloAlert } from "../../_shared/assistant-observability.mjs";
 import { persistNovaRequestMetric } from "../../_shared/assistant-metric-persistence.mjs";
 import { persistNovaSloAlert } from "../../_shared/assistant-slo-alert-persistence.mjs";
-import { validateInvoiceAction } from "../../_shared/assistant-invoice-validation.mjs";
-import { validateInvoiceReminderAction, validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
-import { validateGlobalInvoiceDraftAction, validateGlobalInvoiceDraftAgainstContext } from "../../_shared/assistant-global-invoice-validation.mjs";
-import { validateGlobalRecordUpdateAction, validateGlobalRecordUpdateAgainstContext } from "../../_shared/assistant-global-record-update-validation.mjs";
+import { validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
+import { validateGlobalInvoiceDraftAgainstContext } from "../../_shared/assistant-global-invoice-validation.mjs";
+import { validateGlobalRecordUpdateAgainstContext } from "../../_shared/assistant-global-record-update-validation.mjs";
 import { generateWithFallback } from "../../_shared/assistant-model-router.mjs";
 import { validateAssistantAttachment } from "../../_shared/assistant-attachment.mjs";
-import { validateGlobalInvoicePaymentAction } from "../../_shared/assistant-global-payment-validation.mjs";
-import { validateGlobalClientAction } from "../../_shared/assistant-global-client-validation.mjs";
-import { validateGlobalSupplierAction } from "../../_shared/assistant-global-supplier-validation.mjs";
-import { validateGlobalStockTransferAction, validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
-import { validateGlobalBranchAction, validateGlobalBranchAgainstContext } from "../../_shared/assistant-global-branch-validation.mjs";
-import { validateGlobalMemberPermissionAction, validateGlobalMemberPermissionAgainstContext } from "../../_shared/assistant-global-member-permission-validation.mjs";
-import { validateGlobalApprovalRequestAction, validateGlobalApprovalRequestAgainstContext } from "../../_shared/assistant-global-approval-validation.mjs";
-import { validateGlobalApprovalDecisionAction, validateGlobalApprovalDecisionAgainstContext } from "../../_shared/assistant-global-approval-decision-validation.mjs";
-import { validateGlobalExpenseAction } from "../../_shared/assistant-global-expense-validation.mjs";
+import { validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
+import { validateGlobalBranchAgainstContext } from "../../_shared/assistant-global-branch-validation.mjs";
+import { validateGlobalMemberPermissionAgainstContext } from "../../_shared/assistant-global-member-permission-validation.mjs";
+import { validateGlobalApprovalRequestAgainstContext } from "../../_shared/assistant-global-approval-validation.mjs";
+import { validateGlobalApprovalDecisionAgainstContext } from "../../_shared/assistant-global-approval-decision-validation.mjs";
 import { routeExpenseActionForWorkspace } from "../../_shared/assistant-expense-workspace-routing.mjs";
-import { validateGlobalProductAction } from "../../_shared/assistant-global-product-validation.mjs";
-import { validateGlobalStockAdjustmentAction, validateGlobalStockAdjustmentAgainstContext } from "../../_shared/assistant-global-stock-adjustment-validation.mjs";
+import { validateGlobalStockAdjustmentAgainstContext } from "../../_shared/assistant-global-stock-adjustment-validation.mjs";
 import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../../_shared/assistant-tool-registry.mjs";
 import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../../_shared/assistant-intent-planner.mjs";
 import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../../_shared/assistant-business-analytics.mjs";
@@ -29,16 +24,10 @@ import { detectSupplementaryContextNeeds } from "../../_shared/assistant-context
 import { buildConversationRoutingText } from "../../_shared/assistant-conversation-context.mjs";
 import { getLiveContextQueryPlan } from "../../_shared/assistant-context-query-plan.mjs";
 import { getAssistantRequestPolicy } from "../../_shared/assistant-request-policy.mjs";
-import { validateGoodsReceiptAction } from "../../_shared/assistant-goods-receipt-validation.mjs";
-import { validatePurchaseOrderAction } from "../../_shared/assistant-purchase-order-validation.mjs";
-import { validateWarehouseAction } from "../../_shared/assistant-warehouse-validation.mjs";
 import { detectPurchasingWriteIntent } from "../../_shared/assistant-purchasing-write-intent.mjs";
 import { validatePurchaseOrderAgainstContext } from "../../_shared/assistant-purchase-order-context.mjs";
 import { validateGoodsReceiptAgainstContext } from "../../_shared/assistant-goods-receipt-context.mjs";
-import { validateLeadFollowUpAction } from "../../_shared/assistant-lead-follow-up-validation.mjs";
-import { validateStaffInviteAction } from "../../_shared/assistant-staff-invite-validation.mjs";
 import { consumeNovaRequestQuota } from "../../_shared/assistant-rate-limit.mjs";
-import { validateSupplierInviteAction } from "../../_shared/assistant-supplier-invite-validation.mjs";
 
 function persistNovaMetricInBackground(metric: Record<string, unknown>, alert: Record<string, unknown> | null = null) {
   const url = Deno.env.get("SUPABASE_URL");
@@ -262,225 +251,7 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
 }
 
 
-function validateAction(action: any) {
-  if (!action || typeof action !== "object") return null;
-  const type = text(action.type, 40);
-  const p = action.payload && typeof action.payload === "object" ? action.payload : {};
-  if (type === "update_global_client" || type === "update_global_product") {
-    const validated = validateGlobalRecordUpdateAction(action);
-    if (!validated) return null;
-    return { ...validated, summary: "Update the explicitly selected Main Workspace " + (type === "update_global_client" ? "client" : "product") + " after verifying its exact ID and supplied fields." };
-  }
-  if (type === "set_invoice_reminders") {
-    const validated = validateInvoiceReminderAction(action);
-    if (!validated) return null;
-    return { ...validated, summary: (validated.payload.enabled ? "Enable" : "Disable") + " scheduled reminders for invoice " + validated.payload.invoice_id + ". This does not send an email immediately." };
-  }
-  if (type === "create_global_invoice") {
-    const validated = validateGlobalInvoiceDraftAction(action);
-    if (!validated) return null;
-    return { ...validated, summary: "Prepare a Main Workspace draft invoice for client " + validated.payload.client_id + " in " + validated.payload.currency_code + " with " + validated.payload.items.length + " line(s). It will not be issued or sent." };
-  }
-  if (type === "record_global_invoice_payment") {
-    const validated = validateGlobalInvoicePaymentAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Record " + payload.currency_code + " " + payload.amount.toLocaleString() + " payment against Global invoice " + payload.invoice_id + " on " + payload.payment_date + ". This records a payment ledger entry and requires invoice-balance verification.",
-    };
-  }
-  if (type === "create_warehouse") {
-    const validated = validateWarehouseAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Create warehouse: " + validated.payload.name + (validated.payload.code ? " · Code " + validated.payload.code : " · Code generated by Plivex") + ". This creates an active warehouse only; it does not move stock.",
-    };
-  }
-  if (type === "create_purchase_order") {
-    const validated = validatePurchaseOrderAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Record purchase order for " + validated.payload.supplier_name + " with " + validated.payload.items.length + " line(s). This records the order in Plivex only; it does not contact the supplier. Workspace currency and admin/manager permission apply.",
-    };
-  }
-  if (type === "receive_purchase_order") {
-    const validated = validateGoodsReceiptAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Record goods received against purchase order " + payload.purchase_order_id + " at warehouse " + payload.warehouse_id + " — " + payload.items.length + " line(s). The existing purchase-order receipt workflow will update stock and the stock ledger.",
-    };
-  }
-  if (type === "create_invoice") {
-    const validated = validateInvoiceAction(action);
-    if (!validated) return null;
-    const { payload } = validated;
-    const subtotal = payload.items.reduce((sum: number, item: any) => sum + item.quantity * item.rate, 0);
-    const discountValue = payload.discount_type === "percent"
-      ? subtotal * payload.discount / 100
-      : Math.min(payload.discount, subtotal);
-    const tax = payload.items.reduce((sum: number, item: any) =>
-      sum + (item.quantity * item.rate) * (item.gst_rate || payload.tax_rate) / 100, 0);
-    const globalDraft = payload.invoice_snapshot?.globalTax?.countryCode && payload.invoice_snapshot.globalTax.countryCode !== "IN";
-    const amount = Math.max(0, subtotal - discountValue + (globalDraft ? 0 : tax));
-    const locale = payload.currency === "INR" ? "en-IN" : undefined;
-    return {
-      ...validated,
-      summary: "Prepare invoice draft for " + payload.client_name + " — " +
-        payload.items.length + " item(s), approx. " + payload.currency + " " +
-        amount.toLocaleString(locale) + (globalDraft ? " (global tax details must be reviewed before finalizing)" : " (GST and totals will be calculated by Plivex)"),
-    };
-  }
-  if (type === "adjust_global_stock") {
-    const validated = validateGlobalStockAdjustmentAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Adjust Main Workspace stock for product " + validated.payload.product_id + " by " + validated.payload.quantity_delta + " units. Reason: " + validated.payload.notes + ". Current stock will be rechecked before saving.",
-    };
-  }
-  if (type === "create_global_product") {
-    const validated = validateGlobalProductAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Create Global product master: " + payload.name + (payload.sku ? " · SKU " + payload.sku : "") + " · " + payload.currency_code + (payload.sale_price === null ? " · sale price defaults to 0" : "") + (payload.purchase_cost === null ? " · purchase cost defaults to 0" : "") + ". This does not add stock quantity.",
-    };
-  }
-  if (type === "create_global_expense") {
-    const validated = validateGlobalExpenseAction(action);
-    if (!validated) return null;
-    const payload = validated.payload;
-    return {
-      ...validated,
-      summary: "Record Global expense: " + payload.category + " · " + payload.currency_code + " " + payload.amount.toLocaleString() + (payload.vendor ? " · " + payload.vendor : "") + (payload.expense_date ? " · " + payload.expense_date : " · date defaults to today"),
-    };
-  }
-  if (type === "create_global_client") {
-    const validated = validateGlobalClientAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Add Global client: " + validated.payload.name + (validated.payload.email ? " · " + validated.payload.email : "") + ". This creates a client in the authenticated Global workspace.",
-    };
-  }
-  if (type === "invite_supplier") {
-    const validated = validateSupplierInviteAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Invite supplier " + validated.payload.supplier_name + " at " + validated.payload.email + " to complete the secure Plivex supplier onboarding form. The invitation expires in 7 days; Brevo is tried first, then Resend, with a copyable link if email delivery is unavailable.",
-    };
-  }
-  if (type === "invite_staff") {
-    const validated = validateStaffInviteAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Invite " + (validated.payload.name || validated.payload.email) + " (" + validated.payload.email + ") to this workspace as " + validated.payload.role + ". The workspace plan, team quota and admin permissions will be checked before an invitation code is created.",
-    };
-  }
-  if (type === "schedule_lead_follow_up") {
-    const validated = validateLeadFollowUpAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Schedule a CRM follow-up for " + validated.payload.lead_id + " at " + validated.payload.due_at + ". It will appear in the workspace CRM follow-up list; no customer message is sent automatically.",
-    };
-  }
-  if (type === "create_global_supplier") {
-    const validated = validateGlobalSupplierAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Add Main Workspace supplier: " + validated.payload.name + (validated.payload.email ? " · " + validated.payload.email : "") + ". This creates a supplier record only; it does not send a payment or purchase order.",
-    };
-  }
-  if (type === "create_global_branch") {
-    const validated = validateGlobalBranchAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Create Main Workspace branch " + validated.payload.name + " (" + validated.payload.branch_code + ").",
-    };
-  }
-  if (type === "set_global_member_permission") {
-    const validated = validateGlobalMemberPermissionAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Update " + validated.payload.permission_key + " access for the selected Main Workspace team member.",
-    };
-  }
-  if (type === "request_global_approval") {
-    const validated = validateGlobalApprovalRequestAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Request approval for " + validated.payload.action_type + " on " + validated.payload.resource_type + " " + validated.payload.resource_id + ".",
-    };
-  }
-  if (type === "decide_global_approval") {
-    const validated = validateGlobalApprovalDecisionAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: (validated.payload.decision === "approved" ? "Approve" : "Reject")
-        + " Main Workspace approval request " + validated.payload.request_id + ".",
-    };
-  }
-  if (type === "transfer_global_stock") {
-    const validated = validateGlobalStockTransferAction(action);
-    if (!validated) return null;
-    return {
-      ...validated,
-      summary: "Transfer " + validated.payload.items.length + " product line(s) between the selected Main Workspace warehouses. Source stock will be rechecked before the transfer is completed.",
-    };
-  }
-  if (type === "create_client") {
-    const name = text(p.name, 120);
-    if (!name) return null;
-    return { type, payload: { name, company: text(p.company, 120), email: text(p.email, 180), phone: text(p.phone, 40), gstin: text(p.gstin, 30), address: text(p.address, 400) }, summary: "Add client: " + name + (p.company ? " (" + text(p.company, 120) + ")" : "") };
-  }
-  if (type === "create_expense") {
-    const amount = number(p.amount, -1);
-    const category = allowedCategories.includes(text(p.category, 40)) ? text(p.category, 40) : "Other";
-    if (amount <= 0) return null;
-    return { type, payload: { vendor: text(p.vendor, 120), category, amount, date: /^\d{4}-\d{2}-\d{2}$/.test(text(p.date, 10)) ? text(p.date, 10) : undefined, status: text(p.status, 40), method: text(p.method, 40), notes: text(p.notes, 500) }, summary: "Add expense: ₹" + amount.toLocaleString("en-IN") + " — " + category + (p.vendor ? " (" + text(p.vendor, 120) + ")" : "") };
-  }
-  if (type === "create_lead") {
-    const name = text(p.name, 120);
-    if (!name) return null;
-    const value = number(p.value, 0);
-    return { type, payload: { name, phone: text(p.phone, 40), requirement: text(p.requirement, 500), value: Math.max(0, value), stage: text(p.stage, 60) || "New" }, summary: "Add lead: " + name + (value > 0 ? " — potential value ₹" + value.toLocaleString("en-IN") : "") };
-  }
-  if (type === "create_stock") {
-    const name = text(p.name, 120);
-    const quantity = number(p.quantity, -1);
-    const price = number(p.price, -1);
-    if (!name || quantity <= 0 || price < 0) return null;
-    const lowStock = Math.max(0, number(p.low_stock, 5));
-    return { type, payload: { name, sku: text(p.sku, 80), quantity, unit: text(p.unit, 30) || "pcs", price, low_stock: lowStock }, summary: "Add stock item: " + name + " — quantity " + quantity + " " + (text(p.unit, 30) || "pcs") + ", price ₹" + price.toLocaleString("en-IN") };
-  }
-  if (type === "create_quotation") {
-    const clientName = text(p.client_name, 120);
-    const total = number(p.total, -1);
-    if (!clientName || total < 0) return null;
-    const items = Array.isArray(p.items) ? p.items.slice(0, 30).map((item: any) => ({
-      description: text(item?.description, 160),
-      quantity: Math.max(0, number(item?.quantity, 0)),
-      rate: Math.max(0, number(item?.rate, 0)),
-      gst_rate: Math.max(0, number(item?.gst_rate, 0)),
-    })) : [];
-    return { type, payload: { client_name: clientName, total, date: /^\d{4}-\d{2}-\d{2}$/.test(text(p.date, 10)) ? text(p.date, 10) : undefined, status: p.status === "sent" ? "sent" : "draft", tax_rate: Math.max(0, number(p.tax_rate, 0)), items }, summary: "Create quotation for " + clientName + " — ₹" + total.toLocaleString("en-IN") };
-  }
-  return null;
-}
+const validateAction = validateAssistantAction;
 
 async function handleRequest(req: Request, metricContext: Record<string, unknown> = {}, onTextChunk: ((chunk: string) => void) | null = null) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
