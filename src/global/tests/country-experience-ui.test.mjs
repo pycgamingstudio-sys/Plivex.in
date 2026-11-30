@@ -15,7 +15,7 @@ test("non-India tax summary does not render India GST or GSTR-1 workflows", asyn
 });
 
 test("Global invoice editor hides India-only UPI and HSN/SAC controls", async () => {
-  const source = await read("../../pages/Home.jsx");
+  const source = await read("../../components/invoice/InvoiceEditor.jsx");
   assert.match(source, /!isGlobalWorkspace && <div className="mt-3"><Field label="Your UPI ID \/ VPA"/);
   assert.match(source, /isGlobalWorkspace \? <input value=\{item\.description\}/);
   assert.match(source, /!isGlobalWorkspace && item\.hsnSac/);

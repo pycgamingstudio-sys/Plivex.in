@@ -17,7 +17,7 @@ test("production build edition cannot be downgraded by a local .env value", asyn
 
 test("the actual View Plans modal uses the authenticated workspace country and never defaults to INR", async () => {
   const home = await read("../../pages/Home.jsx");
-  const modal = home.slice(home.indexOf("function PricingModal("), home.indexOf("\nfunction Toast("));
+  const modal = await read("../../components/invoice/InvoicePricingModal.jsx");
   assert.match(home, /countryCode=\{user\?\.country_code \|\| workspaceTaxProfile\?\.countryCode \|\| ""\}/);
   assert.match(home, /currencyCode=\{user\?\.currency_code \|\| workspaceTaxProfile\?\.currencyCode \|\| ""\}/);
   assert.match(home, /profileLoading=\{workspaceTaxProfileLoading && !\(user\?\.country_code && user\?\.currency_code\)\}/);
@@ -105,11 +105,8 @@ test("new invoice inserts set workspace base currency before the existing curren
 });
 
 test("every Global workspace can use its verified base currency without a paid multi-currency feature", async () => {
-  const home = await read("../../pages/Home.jsx");
-  const editorStart = home.indexOf("function InvoiceEditor(");
-  const editorEnd = home.indexOf("\nfunction ", editorStart + 20);
-  const editor = home.slice(editorStart, editorEnd);
-  assert.ok(editorStart >= 0 && editorEnd > editorStart);
+  const editor = await read("../../components/invoice/InvoiceEditor.jsx");
+  assert.match(editor, /function InvoiceEditor\(/);
   assert.match(editor, /const baseCurrencyCode = workspaceTaxProfile\?\.currencyCode \|\| user\?\.currency_code/);
   assert.match(editor, /!canUseMultiCurrency \? <Field label=\{\x60Workspace base currency/);
   assert.match(editor, /data-testid="workspace-base-currency"/);
