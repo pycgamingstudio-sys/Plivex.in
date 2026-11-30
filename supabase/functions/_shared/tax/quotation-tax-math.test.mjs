@@ -30,8 +30,8 @@ test("exclusive GST components round independently and reconcile to the combined
   const result = calculateInvoiceTaxMinor({
     taxableMinor: 10001,
     components: [
-      { id: "CGST", rateBps: 9000 },
-      { id: "SGST", rateBps: 9000 },
+      { id: "CGST", rateBps: 900 },
+      { id: "SGST", rateBps: 900 },
     ],
     priceMode: "exclusive",
   });
