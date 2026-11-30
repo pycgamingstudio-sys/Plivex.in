@@ -11,6 +11,7 @@ import WorkspaceSerialTraceability from "@/components/workspace/WorkspaceSerialT
 import WorkspaceAnalyticsPanel from "@/components/workspace/WorkspaceAnalyticsPanel";
 import WorkspaceBankAccounting from "@/components/workspace/WorkspaceBankAccounting";
 import WorkspaceGSTCompliance from "@/components/workspace/WorkspaceGSTCompliance";
+import IntegrationSetupCenter from "@/components/workspace/IntegrationSetupCenter";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const primary = "rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
@@ -146,7 +147,7 @@ export default function WorkspacePlatformPage() {
   const scopes=["workspace.read","invoices.read","clients.read","expenses.read","leads.read","inventory.read","suppliers.read","mcp.read"];
   const isAdmin = ["admin","manager"].includes(user?.role);
   const toolDirectory = {
-    integrations: [{ slug: "signature-audit", title: "Electronic signatures", description: "Create and manage secure, expiring signature requests.", Icon: FileSignature }, { slug: "document-ocr", title: "Document OCR & AI", description: "Extract review-ready information from business documents.", Icon: ScanText }, { slug: "whatsapp-cloud", title: "WhatsApp Cloud", description: "Manage customer messaging with consent and delivery tracking.", Icon: MessageCircle }, { slug: "public-api", title: "Public API & MCP", description: "Create scoped API keys and connect approved integrations.", Icon: KeyRound }],
+    integrations: [{ slug: "integration-setup", title: "Integration Setup Centre", description: "Connect email, commerce, payment and accounting providers securely.", Icon: ShieldCheck }, { slug: "signature-audit", title: "Electronic signatures", description: "Create and manage secure, expiring signature requests.", Icon: FileSignature }, { slug: "document-ocr", title: "Document OCR & AI", description: "Extract review-ready information from business documents.", Icon: ScanText }, { slug: "whatsapp-cloud", title: "WhatsApp Cloud", description: "Manage customer messaging with consent and delivery tracking.", Icon: MessageCircle }, { slug: "public-api", title: "Public API & MCP", description: "Create scoped API keys and connect approved integrations.", Icon: KeyRound }],
     finance: [{ slug: "gst-compliance", title: "GST compliance", description: "Work with tax compliance and return preparation tools.", Icon: Landmark }, { slug: "bank-accounting", title: "Bank & accounting", description: "Reconcile bank activity and manage accounting workflows.", Icon: RefreshCw }, { slug: "analytics", title: "Business analytics", description: "Explore business performance and financial insights.", Icon: BarChart3 }],
     inventory: [{ slug: "serial-traceability", title: "Serial traceability", description: "Track serialised items and their movement history.", Icon: Boxes }],
     operations: [{ slug: "supplier-portal", title: "Supplier portal", description: "Coordinate supplier onboarding and collaboration.", Icon: Truck }, { slug: "sales-documents", title: "Sales documents", description: "Prepare sales orders and supporting business documents.", Icon: FileText }, { slug: "recurring-invoices", title: "Recurring invoices", description: "Manage repeat billing schedules and invoice runs.", Icon: CalendarClock }],
@@ -202,7 +203,7 @@ export default function WorkspacePlatformPage() {
      {notice&&<p role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
      <section aria-label="Business tool categories" className={groupParam ? "hidden" : "grid gap-3 sm:grid-cols-2 xl:grid-cols-3"}>
        {[
-         {id:"integrations",title:"Connected apps",description:"Electronic signatures, document OCR, WhatsApp Cloud, Public API and MCP.",detail:"4 tools",Icon:ShieldCheck},
+         {id:"integrations",title:"Connected apps",description:"Integration Setup Centre, electronic signatures, document OCR, WhatsApp Cloud, Public API and MCP.",detail:"5 tools",Icon:ShieldCheck},
          {id:"finance",title:"Finance & tax",description:"GST return preparation, bank reconciliation, journals, reports and cash flow.",detail:"3 workspaces",Icon:Landmark},
          {id:"inventory",title:"Inventory traceability",description:"Serial numbers, warehouse locations, batch references and item lifecycle.",detail:"Serial register",Icon:Boxes},
          {id:"operations",title:"Sales & suppliers",description:"Sales orders, delivery challans, credit/debit notes, recurring invoices and supplier onboarding.",detail:"3 workflows",Icon:Workflow},
@@ -232,7 +233,7 @@ export default function WorkspacePlatformPage() {
          <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">Selected workspace</p><h2 className="mt-1 text-lg font-bold text-slate-950">{({integrations:"Connected apps",finance:"Finance & tax",inventory:"Inventory traceability",operations:"Sales & suppliers",security:"Team & approvals"})[activeGroup]}</h2></div>
          <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold text-slate-500">Changes are saved to this workspace</span>
        </div>
-       {activeGroup==="integrations"&&<div className="space-y-4">{toolParam==="signature-audit"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
+       {activeGroup==="integrations"&&<div className="space-y-4">{toolParam==="integration-setup"&&<IntegrationSetupCenter/>}{toolParam==="signature-audit"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><FileSignature className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Electronic signature audit</h2></div>
       <p className="mt-1 text-xs text-slate-500">Creates a one-time, expiring signing link and immutable consent/audit record. This is not a qualified eIDAS, Aadhaar eSign or government-certified signature.</p>
       <form onSubmit={createSignature} className="mt-4 grid gap-2 sm:grid-cols-2">

@@ -12,7 +12,9 @@ $roles$;
 
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS storage;
-CREATE SCHEMA IF NOT EXISTS vault;
+DROP EXTENSION IF EXISTS supabase_vault CASCADE;
+DROP SCHEMA IF EXISTS vault CASCADE;
+CREATE SCHEMA vault;
 CREATE SCHEMA IF NOT EXISTS extensions;
 
 DO $roles$
@@ -152,9 +154,17 @@ BEGIN
   INSERT INTO public.stage4_vault_secrets(name, description, secret)
   VALUES (new_name, new_description, new_secret)
   RETURNING id INTO v_id;
+  INSERT INTO vault.secrets(name, description, secret)
+  VALUES (new_name, new_description, new_secret);
   RETURN v_id;
 END
 $function$;
+
+-- Disposable Vault compatibility view for migration replay; production Supabase
+-- supplies this decrypted view through the Vault extension itself.
+CREATE VIEW vault.decrypted_secrets AS
+SELECT id, name, description, secret AS decrypted_secret, created_at
+FROM vault.secrets;
 
 CREATE OR REPLACE FUNCTION public.set_updated_at()
 RETURNS trigger LANGUAGE plpgsql AS $function$

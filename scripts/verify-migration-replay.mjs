@@ -13,9 +13,9 @@ const normalized = pairs.filter((x) => x.normalized_sql_match === true);
 const localOnly = manifest.local_only_files || [];
 
 if (manifest.remote_ledger_entries !== 52 || history.length !== 39 || missing.length !== 37
-  || manifest.local_migration_files !== 111 || pairs.length !== 17
-  || normalized.length !== 13 || pairs.length - normalized.length !== 4 || localOnly.length !== 94) {
-  fail("Migration reconciliation counts differ from the reviewed archive with 52 remote entries, 39 historical sources and 94 local-only migrations");
+  || manifest.local_migration_files !== 113 || pairs.length !== 17
+  || normalized.length !== 13 || pairs.length - normalized.length !== 4 || localOnly.length !== 96) {
+  fail("Migration reconciliation counts differ from the reviewed archive with 52 remote entries, 39 historical sources and 96 local-only migrations");
 }
 if (new Set(history.map((x) => x.version)).size !== 39) fail("Duplicate archived remote migration version");
 
@@ -52,8 +52,8 @@ const candidatePlan = [
     return { version: match[1], path, kind: "current-local" };
   }),
 ].sort((a, b) => a.version.localeCompare(b.version));
-if (candidatePlan.length !== 148 || new Set(candidatePlan.map((x) => x.path)).size !== 148) {
-  fail("Candidate replay plan must contain 37 recovered historical and all 111 current local migrations");
+if (candidatePlan.length !== 150 || new Set(candidatePlan.map((x) => x.path)).size !== 150) {
+  fail("Candidate replay plan must contain 37 recovered historical and all 113 current local migrations");
 }
 
 function run(command, args, env, input) {
@@ -134,6 +134,10 @@ function assertGlobalFoundation(port) {
   if (fxExpenseCatalog !== "true|true|true|true") fail("Global multi-currency expense RPC, provenance columns or idempotency index missing: " + fxExpenseCatalog);
   const taxAuditCatalog = query(port, "plivex_migration_replay", "SELECT (to_regprocedure('public.global_publish_tax_rule_version(uuid,text)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_append_tax_calculation_audit(uuid,uuid,uuid,integer,jsonb)') IS NOT NULL)::text || '|' || EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema='global' AND table_name='tax_calculation_audit')::text");
   if (taxAuditCatalog !== "true|true|true") fail("Global tax-rule publication or append-only tax audit storage missing: " + taxAuditCatalog);
+  const integrationCatalog = query(port, "plivex_migration_replay", "SELECT (to_regclass('global.integration_connections') IS NOT NULL)::text || '|' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='integration_connections' AND column_name='credential_secret_name')::text || '|' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='integration_connections' AND column_name='health_status')::text");
+  if (integrationCatalog !== "true|true|true") fail("Priority 3 integration registry or Vault metadata columns missing: " + integrationCatalog);
+  const integrationRpcSecurity = query(port, "plivex_migration_replay", "SELECT has_function_privilege('authenticated','public.global_list_integration_connections(uuid,uuid)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_list_integration_connections(uuid,uuid)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_save_integration_credentials(uuid,uuid,text,text,text,jsonb)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_save_integration_credentials(uuid,uuid,text,text,text,jsonb)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_get_integration_credentials(uuid,text)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_get_integration_credentials(uuid,text)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_record_integration_test(uuid,text,boolean,text,text,jsonb)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_record_integration_test(uuid,text,boolean,text,text,jsonb)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_disconnect_integration(uuid,uuid,text)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_disconnect_integration(uuid,uuid,text)','EXECUTE')::text");
+  if (integrationRpcSecurity !== "false|true|false|true|false|true|false|true|false|true") fail("Priority 3 integration RPCs are not service-role-only: " + integrationRpcSecurity);
   const quotationCatalog = query(port, "plivex_migration_replay", "SELECT (to_regclass('global.quotations') IS NOT NULL)::text || '|' || (to_regclass('global.quotation_items') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)') IS NOT NULL)::text || '|' || EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='quotations' AND column_name='creation_fingerprint')::text || '|' || COALESCE((SELECT relrowsecurity::text FROM pg_class WHERE oid='global.quotations'::regclass),'false')");
   if (quotationCatalog !== "true|true|true|true|true") fail("Global quotation tables, fingerprint, RLS or RPC missing: " + quotationCatalog);
   const quotationPrivileges = query(port, "plivex_migration_replay", "SELECT has_table_privilege('anon','global.quotations','SELECT')::text || '|' || has_table_privilege('authenticated','global.quotations','SELECT')::text || '|' || has_function_privilege('anon','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')::text || '|' || has_function_privilege('authenticated','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')::text || '|' || has_function_privilege('service_role','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')::text");
@@ -284,7 +288,14 @@ function assertGlobalMigrationRollback(port) {
     if (quotationRollback.status === 0) fail("Global quotations migration rollback probe unexpectedly committed");
     const quotationResidue = query(port, db, "SELECT (to_regclass('global.quotations') IS NOT NULL)::text || '|' || (to_regclass('global.quotation_items') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)') IS NOT NULL)::text");
     if (quotationResidue !== "false|false|false") fail("Global quotations rollback left tables or RPC behind: " + quotationResidue);
-    console.log("PASS actual DDL rollback for Global foundation, inventory, invoice, tax-audit, FX-expense, enterprise-hardening, Part 9 approval-gates and manager-expense accounting migrations");
+    const integrationRegistryPath = resolve(root, "supabase/migrations/20261130130000_global_integration_connection_registry.sql");
+    psql(port, db, ["-f", integrationRegistryPath]);
+    const integrationPath = resolve(root, "supabase/migrations/20261130280000_priority3_integration_secret_vault.sql");
+    const integrationRollback = applyForcedMigrationRollback(port, db, integrationPath);
+    if (integrationRollback.status === 0) fail("Priority 3 integration Vault migration rollback probe unexpectedly committed");
+    const integrationResidue = query(port, db, "SELECT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema='global' AND table_name='integration_connections' AND column_name='credential_secret_name')::text || '|' || (to_regprocedure('public.global_list_integration_connections(uuid,uuid)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_save_integration_credentials(uuid,uuid,text,text,text,jsonb)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_get_integration_credentials(uuid,text)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_record_integration_test(uuid,text,boolean,text,text,jsonb)') IS NOT NULL)::text || '|' || (to_regprocedure('public.global_disconnect_integration(uuid,uuid,text)') IS NOT NULL)::text");
+    if (integrationResidue !== "false|false|false|false|false|false") fail("Priority 3 integration rollback left Vault metadata or RPCs behind: " + integrationResidue);
+    console.log("PASS actual DDL rollback for Global foundation, inventory, invoice, tax-audit, FX-expense, enterprise-hardening, Part 9 approval-gates and manager-expense accounting and Priority 3 integration migrations");
   } finally {
     const drop = spawnSync("dropdb", ["-h","127.0.0.1","-p",String(port),"-U",process.env.PGUSER || "supabase_admin",db], {
       cwd: root, env: envFor(port, "postgres"), encoding: "utf8",
@@ -384,7 +395,7 @@ function summary(port, remote) {
 
 const remotePort = Number(process.env.REMOTE_PGPORT || 5433);
 const candidatePort = Number(process.env.CANDIDATE_PGPORT || 5434);
-console.log("Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, 92 candidate replay entries including Global quotations.");
+console.log("Migration reconciliation: 52 remote, 39 archived, 13 normalized local matches, 4 divergent, 150 candidate replay entries including the integration registry and Vault credentials.");
 resetDb(remotePort);
 replay(remotePort, remotePlan, true);
 assertRls(remotePort, false);
