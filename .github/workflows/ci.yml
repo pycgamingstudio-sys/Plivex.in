@@ -4,21 +4,57 @@ on:
   push:
     branches: [main, integration/stages-1-3-consolidated]
   pull_request:
+permissions:
+  contents: read
+
+concurrency:
+  group: plivex-ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: 20
-      - run: npm install --no-audit --no-fund
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: Test isolated API transport and auth boundaries
+        run: node --test src/api/transport.test.mjs src/api/auth-adapter.test.mjs
+      - name: Enforce application architecture boundaries
+        run: node scripts/verify-architecture-boundaries.mjs
+      - name: Verify AI repository navigation, local imports and duplicate register
+        run: npm run verify:ai-navigation
+      - name: Test AI navigation verifier
+        run: node --test scripts/verify-ai-navigation.test.mjs
+      - name: Guard migration version collisions
+        run: node scripts/verify-migration-version-uniqueness.mjs
+      - name: Test migration version guard
+        run: node --test scripts/verify-migration-version-uniqueness.test.mjs
+      - name: Test architecture boundary guardrails
+        run: npm run test:architecture
+      - name: Enforce repository path hygiene
+        run: npm run verify:repo-hygiene
       - name: Validate production-baseline replay script syntax
         run: bash -n scripts/verify-production-baseline-replay.sh
+      - name: Verify Nova 21-item acceptance ledger
+        run: npm run verify:nova-ledger
+      - run: node --test scripts/verify-nova-acceptance-ledger.test.mjs
       - run: npm run test:membership
+      - name: Test secure workspace identifiers and invite parsing
+        run: npm run test:workspace
+      - name: Test invoice document utility extraction
+        run: npm run test:invoice-utils
       - run: npm run test:global
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
+      - name: Test extracted Nova conversation parsers
+        run: node --test supabase/functions/_shared/assistant-conversation-parsers.test.mjs
+      - name: Test extracted Nova action validation
+        run: npm run test:nova-action-validation
       - run: npm run lint
       - run: npm run typecheck
       - run: npm run build

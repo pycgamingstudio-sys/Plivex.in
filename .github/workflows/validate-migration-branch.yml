@@ -54,6 +54,7 @@ jobs:
         run: |
           set -euo pipefail
           PLAYWRIGHT_DIR="${RUNNER_TEMP}/plivex-playwright"
+          mkdir -p "$PLAYWRIGHT_DIR"
           npm install --prefix "$PLAYWRIGHT_DIR" --no-save --no-package-lock --no-audit --no-fund @playwright/test@1.57.0
           mkdir -p node_modules/@playwright
           ln -sfn "$PLAYWRIGHT_DIR/node_modules/@playwright/test" node_modules/@playwright/test

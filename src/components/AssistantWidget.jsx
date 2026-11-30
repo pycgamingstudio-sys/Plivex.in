@@ -51,6 +51,18 @@ export default function AssistantWidget({ openOnMount = false } = {}) {
   }, [messages, busy, open]);
 
   useEffect(() => {
+    const openWithPrompt = (event) => {
+      const prompt = String(event?.detail?.prompt || "").trim().slice(0, 1000);
+      if (!prompt) return;
+      setError("");
+      setDraft(prompt);
+      setOpen(true);
+    };
+    window.addEventListener("plivex-nova-prefill", openWithPrompt);
+    return () => window.removeEventListener("plivex-nova-prefill", openWithPrompt);
+  }, []);
+
+  useEffect(() => {
     if (openOnMount) setOpen(true);
   }, [openOnMount]);
 
