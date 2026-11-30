@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-const sql=await readFile(new URL("../../../supabase/migrations/20261130130000_part1_legal_entity_transaction_context.sql",import.meta.url),"utf8");
+const sql=await readFile(new URL("../../../supabase/migrations/20261130130001_part1_legal_entity_transaction_context.sql",import.meta.url),"utf8");
 test("Main Workspace has separate legal entities and supports all seven configured markets",()=>{
  assert.match(sql,/create table if not exists global\.legal_entities/);
  for(const c of ["IN","US","GB","AE","CA","AU","SG"]) assert.match(sql,new RegExp("'"+c+"'"));
