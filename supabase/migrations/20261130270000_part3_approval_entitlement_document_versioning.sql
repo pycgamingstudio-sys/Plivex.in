@@ -45,10 +45,10 @@ on conflict(permission_key) do update set label=excluded.label,description=exclu
 
 alter table public.workspace_permission_overrides drop constraint if exists workspace_permission_overrides_permission_key_check;
 alter table public.workspace_permission_overrides add constraint workspace_permission_overrides_permission_key_check
-  check(permission_key in (select permission_key from public.workspace_permission_catalog));
+  check(permission_key in ('approval.request','approval.decide','approval.read','audit.read','export.request','fx.convert','branch.read','invoice.read','invoice.create','invoice.edit','invoice.issue','invoice.refund','invoice.delete_deactivate','ledger.post','bank.pay','document.export','document.delete','team.manage','integration.configure','workspace.configure','workspace.administer','tax.activate','period.reopen'));
 alter table public.workspace_permission_delegations drop constraint if exists workspace_permission_delegations_permission_keys_check;
 alter table public.workspace_permission_delegations add constraint workspace_permission_delegations_permission_keys_check
-  check(permission_keys <@ (select array_agg(permission_key) from public.workspace_permission_catalog));
+  check(permission_keys <@ array['approval.request','approval.decide','approval.read','audit.read','export.request','fx.convert','branch.read','invoice.read','invoice.create','invoice.edit','invoice.issue','invoice.refund','invoice.delete_deactivate','ledger.post','bank.pay','document.export','document.delete','team.manage','integration.configure','workspace.configure','workspace.administer','tax.activate','period.reopen']::text[]);
 
 create or replace function public.main_workspace_has_permission(p_workspace_id text,p_member_id uuid,p_permission_key text)
 returns boolean
@@ -179,7 +179,7 @@ begin
   or p_escalation_role not in ('admin','manager','accountant') then
   return jsonb_build_object('ok',false,'reason','invalid_policy');
  end if;
- foreach v_group in array (select array_agg(value) from jsonb_array_elements(p_groups)) loop
+ for v_group in select value from jsonb_array_elements(p_groups) loop
   v_level:=v_level+1;
   if v_group->>'mode' not in ('all','any') or jsonb_typeof(v_group->'roles')<>'array'
     or jsonb_array_length(v_group->'roles') not between 1 and 5 then
@@ -423,6 +423,108 @@ revoke all on function public.expire_main_workspace_approval_requests(integer) f
 grant execute on function public.expire_main_workspace_approval_requests(integer) to service_role;
 select cron.schedule('plivex-main-workspace-approval-expiry','*/5 * * * *','select public.expire_main_workspace_approval_requests(500);');
 
+
+-- Expire requests in bounded batches. Expiry never approves or bypasses a step.
+create or replace function public.main_workspace_cancel_approval_v2(p_workspace_id text,p_actor_id uuid,p_request_id uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_request public.workspace_approval_requests%rowtype;
+begin
+ if p_actor_id is null or not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active') then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ select * into v_request from public.workspace_approval_requests where workspace_id=p_workspace_id and id=p_request_id for update;
+ if not found or v_request.status<>'pending' then return jsonb_build_object('ok',false,'reason','request_not_cancellable'); end if;
+ if v_request.requested_by<>p_actor_id and not exists(select 1 from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active' and role in ('admin','manager')) then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ update public.workspace_approval_requests set status='cancelled',decided_at=now(),updated_at=now() where id=p_request_id;
+ update public.workspace_approval_group_steps set status='skipped' where request_id=p_request_id and status='pending';
+ update public.workspace_approval_steps set status='skipped' where request_id=p_request_id and status='pending';
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,p_actor_id,'approval.cancelled','approval_request',p_request_id::text,'{}'::jsonb);
+ return jsonb_build_object('ok',true,'status','cancelled');
+end;
+$function$;
+revoke all on function public.main_workspace_cancel_approval_v2(text,uuid,uuid) from public,anon,authenticated;
+grant execute on function public.main_workspace_cancel_approval_v2(text,uuid,uuid) to service_role;
+
+create or replace function public.main_workspace_list_approval_requests(p_workspace_id text)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_user uuid:=auth.uid(); v_role app_role; v_member_id uuid; v_rows jsonb;
+begin
+ select role into v_role from public.workspace_members
+  where workspace_id=p_workspace_id and user_id=v_user and status='active' limit 1;
+ select id into v_member_id from public.workspace_members
+  where workspace_id=p_workspace_id and user_id=v_user and status='active' limit 1;
+ if v_user is null or v_role is null or v_member_id is null then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+  'id',r.id,'action_type',r.action_type,'entity_type',r.entity_type,'entity_id',r.entity_id,
+  'amount',r.amount,'currency_code',r.currency_code,'requested_by',r.requested_by,'status',r.status,
+  'current_level',r.current_level,'approval_levels',r.approval_levels,'approval_groups',r.approval_groups,
+  'approval_snapshot_hash',r.approval_snapshot_hash,'expires_at',r.expires_at,'stale_at',r.stale_at,
+  'created_at',r.created_at,
+  'steps',(select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'level',s.level,'approver_role',s.approver_role,'status',s.status,'due_at',s.due_at,'escalated_at',s.escalated_at,'decision_note',s.decision_note) order by s.level),'[]'::jsonb) from public.workspace_approval_steps s where s.request_id=r.id),
+  'parallel_steps',(select coalesce(jsonb_agg(jsonb_build_object('id',g.id,'group_no',g.group_no,'approval_mode',g.approval_mode,'approver_role',g.approver_role,'status',g.status,'due_at',g.due_at,'escalated_at',g.escalated_at,'decision_note',g.decision_note) order by g.group_no,g.approver_role),'[]'::jsonb) from public.workspace_approval_group_steps g where g.request_id=r.id)
+ ) order by r.created_at desc),'[]'::jsonb)
+ into v_rows from public.workspace_approval_requests r
+ where r.workspace_id=p_workspace_id and (
+  r.requested_by=v_user or v_role in ('admin','manager','accountant')
+  or exists(select 1 from public.workspace_approval_steps s where s.request_id=r.id and s.level=r.current_level and s.approver_role=v_role and s.status='pending')
+  or exists(select 1 from public.workspace_approval_group_steps g where g.request_id=r.id and g.group_no=r.current_level and g.approver_role=v_role and g.status='pending')
+  or exists(select 1 from public.workspace_permission_delegations d join public.workspace_members delegator on delegator.id=d.delegator_member_id and delegator.workspace_id=d.workspace_id
+    where d.workspace_id=p_workspace_id and d.delegate_member_id=v_member_id and d.revoked_at is null and d.starts_at<=now() and d.expires_at>now()
+     and d.permission_keys && array['approval.read','approval.decide']::text[] and delegator.status='active')
+ );
+ return jsonb_build_object('ok',true,'requests',v_rows);
+end;
+$function$;
+revoke all on function public.main_workspace_list_approval_requests(text) from public,anon;
+grant execute on function public.main_workspace_list_approval_requests(text) to authenticated;
+
+-- Material business-field changes invalidate matching outstanding requests.
+create or replace function public.invalidate_main_workspace_approval_on_record_change()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_old jsonb:=to_jsonb(old); v_new jsonb:=case when tg_op='DELETE' then '{}'::jsonb else to_jsonb(new) end;
+ v_workspace text:=coalesce(v_new->>'workspace_id',v_old->>'workspace_id');
+ v_id text:=coalesce(v_new->>'id',v_old->>'id'); v_entity text; v_before jsonb; v_after jsonb;
+begin
+ v_entity:=case tg_table_name when 'invoices' then 'invoice' when 'expenses' then 'expense' when 'purchase_orders' then 'purchase_order' else null end;
+ if v_entity is null then return coalesce(new,old); end if;
+ if tg_table_name='invoices' then
+  v_before:=jsonb_build_object('number',v_old->'number','client_id',v_old->'client_id','client_name',v_old->'client_name','subtotal',v_old->'subtotal','tax_value',v_old->'tax_value','cgst',v_old->'cgst','sgst',v_old->'sgst','igst',v_old->'igst','total',v_old->'total','currency',v_old->'currency','tax_mode',v_old->'tax_mode','issue_date',v_old->'issue_date','due_date',v_old->'due_date','invoice_snapshot',v_old->'invoice_snapshot');
+  v_after:=jsonb_build_object('number',v_new->'number','client_id',v_new->'client_id','client_name',v_new->'client_name','subtotal',v_new->'subtotal','tax_value',v_new->'tax_value','cgst',v_new->'cgst','sgst',v_new->'sgst','igst',v_new->'igst','total',v_new->'total','currency',v_new->'currency','tax_mode',v_new->'tax_mode','issue_date',v_new->'issue_date','due_date',v_new->'due_date','invoice_snapshot',v_new->'invoice_snapshot');
+ elsif tg_table_name='expenses' then
+  v_before:=jsonb_build_object('vendor',v_old->'vendor','category',v_old->'category','amount',v_old->'amount','date',v_old->'date','method',v_old->'method','notes',v_old->'notes','currency_code',v_old->'currency_code','client_id',v_old->'client_id');
+  v_after:=jsonb_build_object('vendor',v_new->'vendor','category',v_new->'category','amount',v_new->'amount','date',v_new->'date','method',v_new->'method','notes',v_new->'notes','currency_code',v_new->'currency_code','client_id',v_new->'client_id');
+ else
+  v_before:=jsonb_build_object('supplier_name',v_old->'supplier_name','supplier_reference',v_old->'supplier_reference','order_date',v_old->'order_date','expected_date',v_old->'expected_date','currency_code',v_old->'currency_code','notes',v_old->'notes');
+  v_after:=jsonb_build_object('supplier_name',v_new->'supplier_name','supplier_reference',v_new->'supplier_reference','order_date',v_new->'order_date','expected_date',v_new->'expected_date','currency_code',v_new->'currency_code','notes',v_new->'notes');
+ end if;
+ if tg_op<>'DELETE' and v_before is not distinct from v_after then return new; end if;
+ update public.workspace_approval_requests set status='stale',stale_at=now(),decided_at=now(),updated_at=now()
+ where workspace_id=v_workspace and entity_type=v_entity and entity_id=v_id and status='pending';
+ return coalesce(new,old);
+end;
+$function$;
+do $ begin
+ if to_regclass('public.invoices') is not null then
+  drop trigger if exists invoices_invalidate_pending_approvals on public.invoices;
+  create trigger invoices_invalidate_pending_approvals after update or delete on public.invoices
+   for each row execute function public.invalidate_main_workspace_approval_on_record_change();
+ end if;
+ if to_regclass('public.expenses') is not null then
+  drop trigger if exists expenses_invalidate_pending_approvals on public.expenses;
+  create trigger expenses_invalidate_pending_approvals after update or delete on public.expenses
+   for each row execute function public.invalidate_main_workspace_approval_on_record_change();
+ end if;
+ if to_regclass('public.purchase_orders') is not null then
+  drop trigger if exists purchase_orders_invalidate_pending_approvals on public.purchase_orders;
+  create trigger purchase_orders_invalidate_pending_approvals after update or delete on public.purchase_orders
+   for each row execute function public.invalidate_main_workspace_approval_on_record_change();
+ end if;
+end $;
+revoke all on function public.invalidate_main_workspace_approval_on_record_change() from public,anon,authenticated;
+
 -- 3) Document scope, version history and scan state. A version group is scoped to one workspace.
 alter table public.workspace_documents
  add column if not exists scope_type text not null default 'workspace',
@@ -443,6 +545,31 @@ alter table public.workspace_documents
  add constraint workspace_documents_previous_version_fk foreign key(previous_version_id) references public.workspace_documents(id) on delete restrict;
 create unique index if not exists workspace_documents_version_uidx on public.workspace_documents(workspace_id,version_group_id,version_number);
 create index if not exists workspace_documents_scope_idx on public.workspace_documents(workspace_id,scope_type,scope_id,created_at desc);
+
+
+create or replace function public.validate_main_workspace_document_version()
+returns trigger language plpgsql set search_path=pg_catalog,public as $function$
+declare v_parent public.workspace_documents%rowtype;
+begin
+ if new.version_number=1 then
+  if new.previous_version_id is not null then raise exception 'DOCUMENT_VERSION_PARENT_INVALID' using errcode='23514'; end if;
+  if new.version_group_id is null then new.version_group_id:=new.id; end if;
+ else
+  if new.previous_version_id is null then raise exception 'DOCUMENT_VERSION_PARENT_REQUIRED' using errcode='23514'; end if;
+  select * into v_parent from public.workspace_documents where id=new.previous_version_id;
+  if not found or v_parent.workspace_id<>new.workspace_id or v_parent.version_group_id<>new.version_group_id
+   or v_parent.version_number<>new.version_number-1 or v_parent.scope_type<>new.scope_type
+   or v_parent.scope_id is distinct from new.scope_id then
+   raise exception 'DOCUMENT_VERSION_PARENT_INVALID' using errcode='23514';
+  end if;
+ end if;
+ return new;
+end;
+$function$;
+drop trigger if exists workspace_documents_version_validate on public.workspace_documents;
+create trigger workspace_documents_version_validate before insert on public.workspace_documents
+for each row execute function public.validate_main_workspace_document_version();
+revoke all on function public.validate_main_workspace_document_version() from public,anon,authenticated;
 
 create or replace function public.prevent_main_workspace_document_version_mutation()
 returns trigger language plpgsql set search_path=pg_catalog,public as $function$
