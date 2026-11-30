@@ -125,6 +125,16 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/202611150006_global_trigger_function_privileges.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/global-trigger-privileges.integration.sql
 
+      - name: Verify enterprise team RBAC migration and regression tests
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130102000_enterprise_workspace_team_rbac.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/team-rbac.sql
+
       - name: Verify durable Nova SLO alert privacy and service-role permissions
         env:
           PGHOST: 127.0.0.1

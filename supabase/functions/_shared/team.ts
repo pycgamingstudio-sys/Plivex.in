@@ -20,9 +20,35 @@ export async function authenticate(req: Request): Promise<{ user: any; admin: an
 }
 
 export async function getAdminScope(admin: any, userId: string) {
-  const { data: profile } = await admin.from("profiles").select("role,workspace_id").eq("id", userId).maybeSingle();
-  if (!profile || profile.role !== "admin" || !profile.workspace_id) return null;
-  const { data: ownerRow } = await admin.from("workspace_members").select("id,owner_id").eq("workspace_id", profile.workspace_id).eq("role", "admin").not("owner_id", "is", null).order("created_at", { ascending: true }).limit(1).maybeSingle();
-  if (!ownerRow?.owner_id) return null;
-  return { workspaceId: profile.workspace_id as string, ownerId: ownerRow.owner_id as string, ownerRowId: ownerRow.id as string };
+  const { data: profile, error: profileError } = await admin.from("profiles")
+    .select("role,workspace_id").eq("id", userId).maybeSingle();
+  if (profileError || profile?.role !== "admin" || !profile.workspace_id) return null;
+
+  // Resolve ownership from the authenticated administrator's own active membership,
+  // never from whichever admin row happens to sort first.
+  const { data: actorMembership, error: membershipError } = await admin.from("workspace_members")
+    .select("owner_id")
+    .eq("workspace_id", profile.workspace_id)
+    .eq("user_id", userId)
+    .eq("role", "admin")
+    .eq("status", "active")
+    .not("owner_id", "is", null)
+    .maybeSingle();
+  if (membershipError || !actorMembership?.owner_id) return null;
+
+  const { data: ownerRow, error: ownerError } = await admin.from("workspace_members")
+    .select("id")
+    .eq("workspace_id", profile.workspace_id)
+    .eq("owner_id", actorMembership.owner_id)
+    .eq("user_id", actorMembership.owner_id)
+    .eq("role", "admin")
+    .eq("status", "active")
+    .maybeSingle();
+  if (ownerError || !ownerRow?.id) return null;
+
+  return {
+    workspaceId: profile.workspace_id as string,
+    ownerId: actorMembership.owner_id as string,
+    ownerRowId: ownerRow.id as string,
+  };
 }
