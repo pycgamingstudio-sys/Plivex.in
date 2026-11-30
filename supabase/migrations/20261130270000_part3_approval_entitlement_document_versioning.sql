@@ -320,7 +320,7 @@ begin
   select jsonb_agg(jsonb_build_object('mode','any','roles',jsonb_build_array(role::text)) order by ordinality)
    into v_groups from unnest(v_policy.approval_levels) with ordinality as x(role,ordinality);
  end if;
- v_hash:=encode(digest(jsonb_build_object('workspace_id',p_workspace_id,'action_type',p_action_type,'entity_type',p_entity_type,
+ v_hash:=encode(extensions.digest(jsonb_build_object('workspace_id',p_workspace_id,'action_type',p_action_type,'entity_type',p_entity_type,
    'entity_id',p_entity_id,'amount',p_amount,'currency_code',upper(p_currency_code),'snapshot',v_snapshot,'context',v_context)::text,'sha256'),'hex');
  insert into public.workspace_approval_requests(
   workspace_id,action_type,entity_type,entity_id,amount,currency_code,requested_by,approval_levels,
