@@ -57,6 +57,13 @@ async function setup(req: Request) {
 const canManage = (role: string) => ["admin","manager"].includes(role);
 const canUseVault = (role: string) => ["admin","manager","accountant"].includes(role);
 
+async function requirePermission(ctx: any, permissionKey: string) {
+  const { data, error } = await ctx.admin.rpc("main_workspace_user_has_permission", {
+    p_workspace_id: ctx.workspaceId, p_user_id: ctx.user.id, p_permission_key: permissionKey,
+  });
+  if (error || data !== true) throw new Error("ACCESS_DENIED");
+}
+
 async function writeAudit(ctx: any, action: string, entityType: string, entityId: string | null, metadata: Record<string, unknown> = {}) {
   const { error } = await ctx.admin.from("workspace_audit_events").insert({
     workspace_id: ctx.workspaceId,
@@ -230,10 +237,14 @@ function matchesRule(rule: any, event: any) {
 
 async function handleVault(ctx: any, body: any) {
   if (!canUseVault(ctx.role)) throw new Error("ACCESS_DENIED");
+  const permission = body.action === "vault.upload" ? "document.upload"
+    : body.action === "vault.delete" ? "document.delete"
+      : body.action === "vault.legal_hold" ? "document.retention_manage" : "document.read";
+  await requirePermission(ctx, permission);
   const bucket = await ensureVaultBucket(ctx.admin);
   if (body.action === "vault.list") {
     const { data, error } = await ctx.admin.from("workspace_documents")
-      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,legal_hold,legal_hold_reason,legal_hold_set_at,archived_at,created_at,created_by")
+      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,legal_hold,legal_hold_reason,legal_hold_set_at,scope_type,scope_id,version_group_id,version_number,previous_version_id,malware_scan_status,malware_scan_provider,malware_scanned_at,archived_at,created_at,created_by")
       .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (error) throw new Error("VAULT_LIST_FAILED");
     return { ok: true, documents: data || [] };
@@ -250,7 +261,28 @@ async function handleVault(ctx: any, body: any) {
       : typeof retentionInput === "string" && isValidRetentionDate(retentionInput)
         ? retentionInput
         : (() => { throw new Error("INVALID_RETENTION_DATE"); })();
-    const category = ["general","invoice","quotation","purchase","expense","tax","contract","other"].includes(body.category) ? body.category : "general";
+    const requestedCategory = ["general","invoice","quotation","purchase","expense","tax","contract","other"].includes(body.category) ? body.category : "general";
+    const versionOfDocumentId = typeof body.versionOfDocumentId === "string" ? body.versionOfDocumentId : null;
+    let category = requestedCategory;
+    let scopeType = ["workspace","entity","customer","supplier","branch"].includes(body.scopeType) ? body.scopeType : "workspace";
+    let scopeId = scopeType === "workspace" ? null : clean(body.scopeId, 160);
+    let versionGroupId: string | null = null;
+    let versionNumber = 1;
+    let previousVersionId: string | null = null;
+    if (versionOfDocumentId) {
+      const { data: parent, error: parentError } = await ctx.admin.from("workspace_documents")
+        .select("id,category,scope_type,scope_id,version_group_id,version_number,legal_hold,retention_until")
+        .eq("workspace_id", ctx.workspaceId).eq("id", versionOfDocumentId).maybeSingle();
+      if (parentError || !parent) throw new Error("DOCUMENT_VERSION_PARENT_NOT_FOUND");
+      if (parent.legal_hold || (parent.retention_until && parent.retention_until >= new Date().toISOString().slice(0,10))) throw new Error("DOCUMENT_VERSION_LOCKED");
+      category = parent.category;
+      scopeType = parent.scope_type;
+      scopeId = parent.scope_id;
+      versionGroupId = parent.version_group_id;
+      versionNumber = Number(parent.version_number) + 1;
+      previousVersionId = parent.id;
+    }
+    if (scopeType !== "workspace" && !scopeId) throw new Error("DOCUMENT_SCOPE_REQUIRED");
     if (["tax","invoice","purchase"].includes(category) && !retentionUntil) throw new Error("DOCUMENT_RETENTION_REQUIRED");
     const digest = await sha256(bytes);
     const path = ctx.workspaceId + "/" + crypto.randomUUID() + "/" + fileName;
@@ -261,19 +293,22 @@ async function handleVault(ctx: any, body: any) {
     const { data, error } = await ctx.admin.from("workspace_documents").insert({
       workspace_id: ctx.workspaceId, storage_path: path, file_name: fileName, mime_type: mimeType,
       size_bytes: bytes.byteLength, sha256: digest, category, retention_until: retentionUntil, created_by: ctx.user.id,
-    }).select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,created_at").single();
+      scope_type: scopeType, scope_id: scopeId, version_group_id: versionGroupId,
+      version_number: versionNumber, previous_version_id: previousVersionId, malware_scan_status: "not_available",
+    }).select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,scope_type,scope_id,version_group_id,version_number,previous_version_id,malware_scan_status,created_at").single();
     if (error || !data) {
       await ctx.admin.storage.from(bucket).remove([path]);
       throw new Error("VAULT_METADATA_SAVE_FAILED");
     }
-    await writeAudit(ctx, "document.vault_uploaded", "workspace_document", data.id, { category, mime_type: mimeType, size_bytes: bytes.byteLength, retention_until: retentionUntil });
+    await writeAudit(ctx, "document.vault_uploaded", "workspace_document", data.id, { category, mime_type: mimeType, size_bytes: bytes.byteLength, retention_until: retentionUntil, scope_type: scopeType, scope_id: scopeId, version_group_id: data.version_group_id, version_number: data.version_number, malware_scan_status: "not_available" });
     return { ok: true, document: data };
   }
   if (body.action === "vault.download") {
     if (typeof body.documentId !== "string") throw new Error("INVALID_DOCUMENT_ID");
     const { data: document, error } = await ctx.admin.from("workspace_documents")
-      .select("storage_path,file_name").eq("workspace_id", ctx.workspaceId).eq("id", body.documentId).maybeSingle();
+      .select("storage_path,file_name,malware_scan_status,scope_type,scope_id").eq("workspace_id", ctx.workspaceId).eq("id", body.documentId).maybeSingle();
     if (error || !document) throw new Error("DOCUMENT_NOT_FOUND");
+    if (["infected","pending","error"].includes(document.malware_scan_status)) throw new Error("DOCUMENT_SCAN_NOT_CLEARED");
     const { data, error: signedError } = await ctx.admin.storage.from(bucket).createSignedUrl(document.storage_path, 60, { download: document.file_name });
     if (signedError || !data?.signedUrl) throw new Error("DOCUMENT_DOWNLOAD_FAILED");
     await writeAudit(ctx, "document.vault_downloaded", "workspace_document", body.documentId, { expires_in_seconds: 60 });
@@ -347,6 +382,7 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "webhooks.create") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "integration.configure");
       const providerKey = clean(body.providerKey, 20);
       const label = clean(body.label, 100);
       const eventTypes = Array.isArray(body.eventTypes) ? body.eventTypes : [];
@@ -396,7 +432,7 @@ Deno.serve(async (req: Request) => {
       await writeAudit(ctx, "webhook.event_replayed", "webhook_event", data.id);
       return json({ ok: true, eventId: data.id }, 200, origin);
     }
-    if (body.action === "integrations.list") return json(await listIntegrations(ctx), 200, origin);
+    if (body.action === "integrations.list") { await requirePermission(ctx, "integration.configure"); return json(await listIntegrations(ctx), 200, origin); }
     if (body.action === "automation.list") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
       const [rulesResult,tasksResult,runsResult,eventsResult,prefsResult,notificationsResult] = await Promise.all([
@@ -454,6 +490,7 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "automation.create") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "workspace.configure");
       const name = clean(body.name, 100);
       const config = isObject(body.actionConfig) ? body.actionConfig : {};
       const conditions = isObject(body.conditions) ? body.conditions : {};
@@ -501,6 +538,7 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "automation.preferences.save") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "workspace.configure");
       const timezone = clean(body.timezone || "UTC", 80);
       const quietStart = clean(body.quietHoursStart || "22:00", 5);
       const quietEnd = clean(body.quietHoursEnd || "08:00", 5);
@@ -534,6 +572,7 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "automation.replay") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "workspace.configure");
       if (typeof body.eventId !== "string") throw new Error("INVALID_AUTOMATION_EVENT");
       const { data, error } = await ctx.admin.from("workspace_event_outbox")
         .update({ processing_status: "pending", attempt_count: 0, next_attempt_at: new Date().toISOString(), processing_error_code: null, processed_at: null })
@@ -545,6 +584,7 @@ Deno.serve(async (req: Request) => {
     }
     if (body.action === "automation.pause") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "workspace.configure");
       if (typeof body.ruleId !== "string" || typeof body.isActive !== "boolean") throw new Error("INVALID_AUTOMATION");
       const { data, error } = await ctx.admin.from("workspace_automation_rules").update({ is_active: body.isActive, updated_at: new Date().toISOString() })
         .eq("workspace_id", ctx.workspaceId).eq("id", body.ruleId).select("id,is_active").maybeSingle();
@@ -569,9 +609,9 @@ Deno.serve(async (req: Request) => {
     const status = code === "AUTH_REQUIRED" ? 401
       : code === "ACCESS_DENIED" || code === "WORKSPACE_MEMBERSHIP_REQUIRED" ? 403
       : code === "DOCUMENT_NOT_FOUND" || code === "AUTOMATION_RULE_NOT_FOUND" || code === "AUTOMATION_TASK_NOT_FOUND" ? 404
-      : code === "DOCUMENT_RETENTION_ACTIVE" || code === "DOCUMENT_LEGAL_HOLD_ACTIVE" ? 409
+      : code === "DOCUMENT_RETENTION_ACTIVE" || code === "DOCUMENT_LEGAL_HOLD_ACTIVE" || code === "DOCUMENT_VERSION_LOCKED" ? 409
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503
-      : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code === "DOCUMENT_TOO_LARGE" ? 400 : 500;
+      : code.startsWith("INVALID_") || code.endsWith("_REQUIRED") || code === "DOCUMENT_TOO_LARGE" || code === "DOCUMENT_SCAN_NOT_CLEARED" ? 400 : 500;
     return json({ ok: false, error: code }, status, origin);
   }
 });
