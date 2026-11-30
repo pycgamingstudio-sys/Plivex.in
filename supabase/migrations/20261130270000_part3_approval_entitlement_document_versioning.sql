@@ -1231,7 +1231,7 @@ begin
    refunded_at=case when p_event_type='transaction.refunded' then now() else refunded_at end,
    provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now() where id=v_order.id;
  elsif p_event_type='subscription.resumed' then
-  update public.subscriptions set provider_paused=false,grace_until=null,
+  update public.subscriptions set provider_paused=false,grace_until=null,cancel_at_period_end=false,cancellation_requested_at=null,
    provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now() where id=v_order.id;
  elsif p_event_type='transaction.completed' then
   v_applied:=public.apply_paddle_subscription_payment(
