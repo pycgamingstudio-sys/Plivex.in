@@ -72,9 +72,9 @@ Deno.serve(async(req:Request)=>{
     for(let index=0;index<batch.length;index+=10){
      const slice=batch.slice(index,index+10);
      const outcomes=await Promise.all(slice.map(async(workspace)=>{
-      const workspaceId=String(workspace.workspace_id||"");if(!workspaceId)return {ok:true,signals_persisted:0,resolved:0};
-      try{return {ok:true,...await scanWorkspace(admin,workspaceId,"admin",today)};}
-      catch(error){return {ok:false,workspaceId,error:String((error as Error)?.message||"refresh failed")};}
+      const workspaceId=String(workspace.workspace_id||"");if(!workspaceId)return {ok:true as const,signals_persisted:0,resolved:0};
+      try{return {ok:true as const,...await scanWorkspace(admin,workspaceId,"admin",today)};}
+      catch(error){return {ok:false as const,workspaceId,error:String((error as Error)?.message||"refresh failed")};}
      }));
      for(const outcome of outcomes){
       if(outcome.ok){scanned++;signals+=Number(outcome.signals_persisted||0);resolved+=Number(outcome.resolved||0);}
