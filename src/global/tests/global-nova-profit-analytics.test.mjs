@@ -44,4 +44,5 @@ test("Nova receives the explicit gross-profit estimate and its coverage caveat",
   assert.match(assistant, /gross_profit_estimate: globalAnalytics\?\.gross_profit_estimate \|\| null/);
   assert.match(assistant, /invoice-time product purchase-cost snapshots/);
   assert.match(assistant, /gross_profit_estimate_unavailable:/);
+  assert.match(assistant, /posted purchase-bill due dates/);
 });
