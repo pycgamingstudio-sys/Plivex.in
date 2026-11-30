@@ -186,6 +186,8 @@ Deno.serve(async (req: Request) => {
           product_id: item.product_id || null,
         });
       }
+      const lineTotals = calculateInvoiceLineTotalsMinor(items);
+      if (!lineTotals.ok) return globalJson({error:lineTotals.message,code:lineTotals.code},422,origin);
       if (body.action === "create_final_tax") {
         const tax: Record<string, any> = body.tax_context as Record<string, any>;
         if (!isObject(tax)
@@ -256,8 +258,6 @@ Deno.serve(async (req: Request) => {
         if (tax.tax_mode !== "no_tax" && ["US","CA"].includes(countryCode) && tax.collection_obligation_attested !== true) {
           return globalJson({error:"Confirm that you have checked the tax collection obligation for this destination jurisdiction."},422,origin);
         }
-        const lineTotals = calculateInvoiceLineTotalsMinor(items);
-        if (!lineTotals.ok) return globalJson({error:lineTotals.message,code:lineTotals.code},422,origin);
         const subtotalMinor = lineTotals.subtotalMinor;
         const discountMinor = lineTotals.discountMinor;
         let taxableMinor = lineTotals.taxableMinor;
