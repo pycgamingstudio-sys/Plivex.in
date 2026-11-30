@@ -132,7 +132,7 @@ jobs:
           PGPASSWORD: postgres
           PGPORT: "5434"
         run: |
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130102000_enterprise_workspace_team_rbac.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130101110_enterprise_workspace_team_rbac.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/team-rbac.sql
 
       - name: Verify durable Nova SLO alert privacy and service-role permissions
