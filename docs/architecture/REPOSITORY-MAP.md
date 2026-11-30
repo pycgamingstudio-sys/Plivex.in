@@ -74,6 +74,7 @@ See MODULE-OWNERSHIP.md, WORKSPACE-LIFECYCLE.md and AI-REFACTOR-PLAYBOOK.md.
 - [EDGE-FUNCTION-CATALOG.md](./EDGE-FUNCTION-CATALOG.md) — top-level deployable Edge Function entrypoints and gateway JWT override inventory.
 - [DUPLICATE-REVIEW.md](./DUPLICATE-REVIEW.md) — exact Git-blob duplicate groups, with safe handling classifications; none are auto-deleted.
 - [TESTING-GUIDE.md](./TESTING-GUIDE.md) — focused and full verification commands.
+- [AI-TASK-BENCHMARK.md](./AI-TASK-BENCHMARK.md) — repeatable manual benchmark for real AI repository-navigation tasks.
 - [RETIRED-LEGACY.md](./RETIRED-LEGACY.md) — retired Global Workspace concept and retained legacy compatibility files.
 - [AI-REFACTOR-PLAYBOOK.md](./AI-REFACTOR-PLAYBOOK.md) — required process before moving, splitting, consolidating or deleting modules.
 
