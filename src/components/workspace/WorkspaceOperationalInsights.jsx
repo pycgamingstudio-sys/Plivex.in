@@ -51,7 +51,7 @@ export default function WorkspaceOperationalInsights(){
  useEffect(()=>{
   if(!roles.includes(user?.role))return;
   refresh();
-  const onFocus=()=>loadFeed().catch(caught=>setError(caught.message||"Saved alerts could not be loaded."));
+  const onFocus=()=>refresh();
   window.addEventListener("focus",onFocus);
   return()=>window.removeEventListener("focus",onFocus);
  },[refresh,loadFeed,user?.role]);
