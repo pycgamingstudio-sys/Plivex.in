@@ -51,6 +51,7 @@ const PricingPage = lazy(() => import("./pages/PublicInfoPages").then((module) =
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
+const CustomerPortalPage = lazy(() => import("./pages/CustomerPortalPage"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
 const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOnboardingPage"));
@@ -89,7 +90,7 @@ const AuthenticatedApp = () => {
     }
   }
 
-  // One shared post-auth onboarding provisions either regional workspace.
+  // Customer accounts use a verified customer mapping and do not need workspace membership.\n  if (window.location.pathname === "/customer-portal") {\n    return <Routes><Route path="/customer-portal" element={<CustomerPortalPage />} /></Routes>;\n  }\n\n  // One shared post-auth onboarding provisions either regional workspace.
   if (isUnifiedBuild && isAuthenticated && user && (!user.workspace_id || !user.country_code || !user.workspace_type || Number(user.onboarding_version || 0) < 1) && (!getPendingInviteCode() || Boolean(user.workspace_id))) {
     const canProvisionWorkspace = !user.workspace_id || !user.role || user.role === "admin" || user.role === "user";
     if (canProvisionWorkspace) return <UnifiedWorkspaceOnboarding />;
