@@ -26,11 +26,20 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
   if(!workspaceId)return;
   setBusy(true);setError("");
   try{
-   const [tb,fs]=await Promise.all([
-    rpc("main_workspace_trial_balance",{p_workspace_id:workspaceId,p_as_of:asOf}),
+   const [tbRaw,fs]=await Promise.all([
+    rpc("main_workspace_trial_balance",{p_workspace_id:workspaceId,p_period_start:"0001-01-01",p_period_end:asOf}),
     rpc("main_workspace_financial_statements",{p_workspace_id:workspaceId,p_from:period.from,p_to:period.to}),
    ]);
-   setTrial(tb);setStatements(fs);
+   const trialAccounts=(tbRaw.accounts||[]).map(a=>({
+    account_id:a.account_id,code:a.code,name:a.name,
+    debits:a.period_debit,credits:a.period_credit,
+    debit_balance:Math.max(Number(a.closing_debit||0)-Number(a.closing_credit||0),0),
+    credit_balance:Math.max(Number(a.closing_credit||0)-Number(a.closing_debit||0),0),
+   }));
+   const debitTotal=trialAccounts.reduce((sum,a)=>sum+Number(a.debit_balance||0),0);
+   const creditTotal=trialAccounts.reduce((sum,a)=>sum+Number(a.credit_balance||0),0);
+   setTrial({...tbRaw,as_of:asOf,accounts:trialAccounts,debit_total:debitTotal,credit_total:creditTotal,balanced:Math.abs(debitTotal-creditTotal)<0.000001});
+   setStatements(fs);
    try{
     setCashFlow(await rpc("main_workspace_cash_flow_statement",{p_workspace_id:workspaceId,p_from:period.from,p_to:period.to}));
     setCashFlowError("");
@@ -45,7 +54,9 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
  const loadLedger=async()=>{
   if(!accountCode){setError("Choose a chart-of-accounts code first.");return;}
   setBusy(true);setError("");
-  try{setLedger(await rpc("main_workspace_general_ledger",{p_workspace_id:workspaceId,p_account_code:accountCode,p_from:period.from,p_to:period.to}));}
+  const selectedAccount=accounts.find(a=>a.code===accountCode);
+  if(!selectedAccount?.id){setError("The selected account could not be resolved.");return;}
+  try{setLedger(await rpc("main_workspace_general_ledger",{p_workspace_id:workspaceId,p_account_id:selectedAccount.id,p_period_start:period.from,p_period_end:period.to}));}
   catch(e){setError(e.message||"General ledger could not be loaded.");}
   finally{setBusy(false);}
  };
@@ -83,6 +94,7 @@ export default function WorkspaceAccountingReports({workspaceId,currency,account
    <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold">Trial balance · {trial.as_of}</h3><span className={"text-xs font-semibold "+(trial.balanced?"text-emerald-700":"text-red-700")}>{trial.balanced?"Debits and credits balance":"Difference detected"}</span></div>
    <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[620px] text-xs"><thead><tr className="border-b text-left text-slate-500"><th className="py-2">Code</th><th>Account</th><th className="text-right">Debits</th><th className="text-right">Credits</th><th className="text-right">Debit balance</th><th className="text-right">Credit balance</th></tr></thead><tbody>{rows(trial.accounts).map(a=><tr key={a.account_id} className="border-b"><td className="py-2">{a.code}</td><td>{a.name}</td><td className="text-right tabular-nums">{amount(a.debits)}</td><td className="text-right tabular-nums">{amount(a.credits)}</td><td className="text-right tabular-nums">{amount(a.debit_balance)}</td><td className="text-right tabular-nums">{amount(a.credit_balance)}</td></tr>)}</tbody><tfoot><tr className="font-semibold"><td className="py-2" colSpan="4">Totals</td><td className="text-right tabular-nums">{amount(trial.debit_total)}</td><td className="text-right tabular-nums">{amount(trial.credit_total)}</td></tr></tfoot></table></div>
   </div>}
+  {trial?.unconverted_foreign_entries>0&&<p role="status" className="mt-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-800">{trial.unconverted_foreign_entries} historical foreign-currency journal(s) have no proven functional-currency FX snapshot and are excluded from functional-currency balances.</p>}
   {statements&&<div className="mt-5 space-y-3">
    <h3 className="text-sm font-semibold">Profit & loss · {statements.from} to {statements.to}</h3>
    <div className="grid gap-3 md:grid-cols-2">

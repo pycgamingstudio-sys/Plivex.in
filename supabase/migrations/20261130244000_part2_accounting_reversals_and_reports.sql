@@ -126,6 +126,7 @@ declare
   v_user uuid:=auth.uid();
   v_currency text;
   v_rows jsonb;
+  v_account jsonb;
   v_unconverted integer;
   v_total_debits numeric;
   v_total_credits numeric;
@@ -242,8 +243,11 @@ begin
       over(order by entry_date,entry_number,line_id rows unbounded preceding) running_balance
     from ledger
   )
+  select jsonb_build_object('id',a.id,'code',a.code,'name',a.name) into v_account
+  from public.accounting_accounts a where a.workspace_id=p_workspace_id and a.id=p_account_id;
+
   select coalesce(jsonb_agg(jsonb_build_object(
-    'journal_entry_id',id,'entry_number',entry_number,'entry_date',entry_date,
+    'entry_id',id,'journal_entry_id',id,'entry_number',entry_number,'entry_date',entry_date,
     'description',description,'source_type',source_type,'source_id',source_id,
     'transaction_currency',currency_code,'functional_currency',v_currency,
     'fx_rate_used',fx_rate_used,'fx_rate_source',fx_rate_source,
@@ -253,8 +257,9 @@ begin
   ) order by entry_date,entry_number,line_id),'[]'::jsonb)
   into v_rows from running;
 
-  return jsonb_build_object('ok',true,'functional_currency_code',v_currency,
-    'opening_balance',v_opening,'entries',v_rows,'unconverted_foreign_entries',v_unconverted);
+  return jsonb_build_object('ok',true,'account',v_account,'currency_code',v_currency,
+    'functional_currency_code',v_currency,'opening_balance',v_opening,'entries',v_rows,
+    'unconverted_foreign_entries',v_unconverted);
 end;
 $function$;
 
