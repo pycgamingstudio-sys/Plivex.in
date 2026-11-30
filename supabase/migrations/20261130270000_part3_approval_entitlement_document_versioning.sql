@@ -1227,7 +1227,7 @@ begin
  elsif p_event_type in ('subscription.paused','transaction.chargeback','transaction.refunded') then
   update public.subscriptions set provider_paused=true,
    payment_status=case when p_event_type='transaction.refunded' then 'refunded' else payment_status end,
-   refund_status=case when p_event_type='transaction.refunded' then 'refunded' else refund_status end,
+   refund_status=case when p_event_type='transaction.refunded' then 'success' else refund_status end,
    refunded_at=case when p_event_type='transaction.refunded' then now() else refunded_at end,
    provider_event_created_at=p_event_created_at,provider_state_reconciled_at=now(),updated_at=now() where id=v_order.id;
  elsif p_event_type='subscription.resumed' then
