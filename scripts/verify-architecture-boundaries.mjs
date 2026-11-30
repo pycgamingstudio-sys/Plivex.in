@@ -21,7 +21,7 @@ const FORBIDDEN_FRONTEND_SPECIFIERS = [
   /^@\/\.\.\/supabase\/functions\//,
 ];
 const SECRET_PATTERNS = [
-  /(?:import\\.meta\\.env|process\\.env)\\.[A-Z0-9_]*(?:SERVICE_ROLE_KEY|SECRET_KEY)/,
+  /(?:import\.meta\.env|process\.env)\.[A-Z0-9_]*(?:SERVICE_ROLE_KEY|SECRET_KEY)/,
   /service_role\s*[:=]/i,
 ];
 
@@ -77,6 +77,9 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
       }
 
       const target = resolveRepoTarget(root, file, specifier);
+      if (target?.startsWith("supabase/functions/")) {
+        errors.push(`${repoPath}: frontend must not import Supabase Edge Function source (${specifier}).`);
+      }
       if (!target) continue;
 
       if (
@@ -93,6 +96,9 @@ export function verifyArchitectureBoundaries({ root = REPO_ROOT } = {}) {
     const source = fs.readFileSync(file, "utf8");
     for (const specifier of importsFrom(source)) {
       const target = resolveRepoTarget(root, file, specifier);
+      if (target?.startsWith("supabase/functions/")) {
+        errors.push(`${repoPath}: frontend must not import Supabase Edge Function source (${specifier}).`);
+      }
       if (target?.startsWith("src/")) {
         errors.push(`${repoPath}: Edge Functions must not import browser application source (${specifier}).`);
       }
