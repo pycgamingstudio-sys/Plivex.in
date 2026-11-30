@@ -44,51 +44,10 @@ export const supabase = createClient(SUPABASE_URL || 'http://invalid.local', SUP
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true },
 });
 
-export class ApiError extends Error {
-  constructor(message, status = 0, data = {}) {
-    super(message);
-    this.status = status;
-    this.data = data;
-    this.response = { status, data };
-    this.operation = data?.operation;
-    this.requestId = data?.requestId;
-  }
-}
+import { ApiError, createApiTransport } from "./transport.js";
+export { ApiError };
 
-const kebab = (name) => name.replace(/([A-Z])/g, '-$1').toLowerCase();
-
-function emitPlanError(message) {
-  if (typeof window !== "undefined" && (String(message || "").startsWith("PLAN_LIMIT_REACHED|") || String(message || "").startsWith("PLAN_FEATURE_LOCKED|"))) {
-    window.dispatchEvent(new CustomEvent("plivex-sync-error", { detail: { message: String(message) } }));
-  }
-}
-
-async function accessToken() {
-  const { data } = await supabase.auth.getSession();
-  return data?.session?.access_token || null;
-}
-
-async function callEndpoint(name, payload = {}) {
-  const token = await accessToken();
-  let res;
-  try {
-    res = await fetch(`${API_BASE}/api/public/${kebab(name)}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-      body: JSON.stringify(payload || {}),
-    });
-  } catch {
-    throw new ApiError('Network request failed. Please check your connection.', 0, { operation: name });
-  }
-  let body = {};
-  try { body = await res.json(); } catch { /* empty body */ }
-  if (!res.ok) {
-    const message = typeof body?.error === 'string' ? body.error : 'Request failed';
-    emitPlanError(message);
-    throw new ApiError(message, res.status, body);
-  }
-  return body;
-}
+const { callEndpoint } = createApiTransport({ supabase, apiBase: API_BASE });
 
 // --- Per-endpoint adapters: keep the response shapes the screens already expect.
 const adapters = {
