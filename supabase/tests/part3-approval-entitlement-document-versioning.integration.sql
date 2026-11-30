@@ -136,6 +136,7 @@ begin
   or not exists(select 1 from public.workspace_plan_entitlement_map where internal_plan_key='basic' and feature_key='lead_pipeline' and enabled) then
   raise exception 'Versioned internal plan catalogue was not seeded from the current entitlement baseline';
  end if;
+ v_blocked:=false;
  for v_country in select * from (values ('IN','INR'),('US','USD'),('GB','GBP'),('AE','AED'),('CA','CAD'),('AU','AUD'),('SG','SGD')) as c(country_code,currency_code) loop
   insert into public.workspace_provider_price_objects(provider,internal_plan_key,plan_version,country_code,currency_code,provider_price_id,effective_from)
   values('paddle','basic',1,v_country.country_code,v_country.currency_code,'part3-test-'||v_country.country_code,now());
