@@ -348,6 +348,39 @@ $function$;
 revoke all on function public.main_workspace_request_approval_v2(text,uuid,text,text,text,numeric,text,jsonb,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_request_approval_v2(text,uuid,text,text,text,numeric,text,jsonb,jsonb) to service_role;
 
+alter table public.workspace_approval_group_steps
+ add column if not exists escalated_to_role app_role;
+
+create or replace function public.escalate_main_workspace_parallel_approval_steps(p_limit integer default 200)
+returns integer language plpgsql security definer set search_path=pg_catalog,public as $function$
+declare v_count integer;
+begin
+ if p_limit is null or p_limit not between 1 and 1000 then raise exception 'invalid escalation batch size'; end if;
+ with due as (
+  select s.id,s.workspace_id,s.request_id,s.approver_role,r.escalation_role,r.escalation_after_hours
+  from public.workspace_approval_group_steps s
+  join public.workspace_approval_requests r on r.id=s.request_id and r.workspace_id=s.workspace_id
+  where s.status='pending' and s.due_at<=now() and s.escalated_at is null and r.status='pending' and r.expires_at>now()
+  order by s.due_at,s.id limit p_limit for update of s skip locked
+ ), changed as (
+  update public.workspace_approval_group_steps s
+   set escalated_from_role=d.approver_role,escalated_to_role=d.escalation_role,
+    escalated_at=now(),due_at=now()+make_interval(hours=>d.escalation_after_hours)
+  from due d where s.id=d.id
+  returning s.workspace_id,s.request_id,s.id,s.approver_role,s.escalated_to_role
+ ), audited as (
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+  select workspace_id,null,'approval.escalated','approval_request',request_id::text,
+   jsonb_build_object('step_id',id,'from_role',approver_role,'to_role',escalated_to_role,'notification_only',true,'approval_bypassed',false)
+  from changed returning id
+ ) select count(*) into v_count from audited;
+ return coalesce(v_count,0);
+end;
+$function$;
+revoke all on function public.escalate_main_workspace_parallel_approval_steps(integer) from public,anon,authenticated;
+grant execute on function public.escalate_main_workspace_parallel_approval_steps(integer) to service_role;
+select cron.schedule('plivex-main-workspace-approval-escalation','*/5 * * * *','select public.escalate_main_workspace_parallel_approval_steps(200);');
+
 create or replace function public.main_workspace_decide_approval_v2(
  p_workspace_id text,p_actor_id uuid,p_request_id uuid,p_decision text,p_note text default null
 ) returns jsonb
@@ -355,7 +388,7 @@ language plpgsql security definer set search_path=pg_catalog,public
 as $function$
 declare v_request public.workspace_approval_requests%rowtype; v_member public.workspace_members%rowtype;
  v_step public.workspace_approval_group_steps%rowtype; v_group_mode text; v_remaining integer; v_approved integer; v_group_count integer;
- v_delegated boolean:=false; v_effective_role app_role; v_next integer; v_note text:=left(coalesce(p_note,''),1000);
+ v_delegated boolean:=false; v_escalated boolean:=false; v_effective_role app_role; v_next integer; v_note text:=left(coalesce(p_note,''),1000);
 begin
  select * into v_member from public.workspace_members where workspace_id=p_workspace_id and user_id=p_actor_id and status='active';
  if not found or not public.main_workspace_has_permission(p_workspace_id,v_member.id,'approval.decide') then
@@ -375,6 +408,12 @@ begin
   where workspace_id=p_workspace_id and request_id=p_request_id and group_no=v_request.current_level
    and approver_role=v_effective_role and status='pending' for update;
  if not found then
+  select * into v_step from public.workspace_approval_group_steps
+   where workspace_id=p_workspace_id and request_id=p_request_id and group_no=v_request.current_level
+    and escalated_to_role=v_member.role and status='pending' for update;
+  if found then v_effective_role:=v_step.approver_role; v_escalated:=true; end if;
+ end if;
+ if not found and not v_escalated then
   select delegator.role into v_effective_role from public.workspace_permission_delegations d
    join public.workspace_members delegator on delegator.id=d.delegator_member_id and delegator.workspace_id=d.workspace_id
    join public.workspace_approval_group_steps s on s.workspace_id=d.workspace_id and s.request_id=p_request_id
@@ -420,7 +459,7 @@ begin
  end if;
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
  values(p_workspace_id,p_actor_id,'approval.'||p_decision,'approval_request',p_request_id::text,
-  jsonb_build_object('group_no',v_step.group_no,'approver_role',v_effective_role,'delegated',v_delegated,'note',v_note));
+  jsonb_build_object('group_no',v_step.group_no,'approver_role',v_effective_role,'delegated',v_delegated,'escalated',v_escalated,'note',v_note));
  select status into v_request.status from public.workspace_approval_requests where id=p_request_id;
  return jsonb_build_object('ok',true,'status',v_request.status);
 end;
@@ -530,7 +569,7 @@ begin
   'approval_snapshot_hash',r.approval_snapshot_hash,'expires_at',r.expires_at,'stale_at',r.stale_at,
   'created_at',r.created_at,
   'steps',(select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'level',s.level,'approver_role',s.approver_role,'status',s.status,'due_at',s.due_at,'escalated_at',s.escalated_at,'decision_note',s.decision_note) order by s.level),'[]'::jsonb) from public.workspace_approval_steps s where s.request_id=r.id),
-  'parallel_steps',(select coalesce(jsonb_agg(jsonb_build_object('id',g.id,'group_no',g.group_no,'approval_mode',g.approval_mode,'approver_role',g.approver_role,'status',g.status,'due_at',g.due_at,'escalated_at',g.escalated_at,'decision_note',g.decision_note) order by g.group_no,g.approver_role),'[]'::jsonb) from public.workspace_approval_group_steps g where g.request_id=r.id)
+  'parallel_steps',(select coalesce(jsonb_agg(jsonb_build_object('id',g.id,'group_no',g.group_no,'approval_mode',g.approval_mode,'approver_role',g.approver_role,'status',g.status,'due_at',g.due_at,'escalated_at',g.escalated_at,'escalated_to_role',g.escalated_to_role,'decision_note',g.decision_note) order by g.group_no,g.approver_role),'[]'::jsonb) from public.workspace_approval_group_steps g where g.request_id=r.id)
  ) order by r.created_at desc),'[]'::jsonb)
  into v_rows from public.workspace_approval_requests r
  where r.workspace_id=p_workspace_id and (
@@ -554,7 +593,8 @@ declare v_old jsonb:=to_jsonb(old); v_new jsonb:=case when tg_op='DELETE' then '
  v_workspace text:=coalesce(v_new->>'workspace_id',v_old->>'workspace_id');
  v_id text:=coalesce(v_new->>'id',v_old->>'id'); v_entity text; v_before jsonb; v_after jsonb;
 begin
- v_entity:=case tg_table_name when 'invoices' then 'invoice' when 'expenses' then 'expense' when 'purchase_orders' then 'purchase_order' else null end;
+ v_entity:=case tg_table_name when 'invoices' then 'invoice' when 'expenses' then 'expense' when 'purchase_orders' then 'purchase_order' when 'journal_entries' then 'journal_entry' when 'journal_entry_lines' then 'journal_entry' when 'bank_statement_transactions' then 'bank_transaction' else null end;
+ if tg_table_name='journal_entry_lines' then v_id:=coalesce(v_new->>'entry_id',v_old->>'entry_id'); end if;
  if v_entity is null then if tg_op='DELETE' then return old; else return new; end if; end if;
  if tg_table_name='invoices' then
   v_before:=jsonb_build_object('number',v_old->'number','client_id',v_old->'client_id','client_name',v_old->'client_name','subtotal',v_old->'subtotal','tax_value',v_old->'tax_value','cgst',v_old->'cgst','sgst',v_old->'sgst','igst',v_old->'igst','total',v_old->'total','currency',v_old->'currency','tax_mode',v_old->'tax_mode','issue_date',v_old->'issue_date','due_date',v_old->'due_date','invoice_snapshot',v_old->'invoice_snapshot');
@@ -562,8 +602,17 @@ begin
  elsif tg_table_name='expenses' then
   v_before:=jsonb_build_object('vendor',v_old->'vendor','category',v_old->'category','amount',v_old->'amount','date',v_old->'date','method',v_old->'method','notes',v_old->'notes','currency_code',v_old->'currency_code','client_id',v_old->'client_id');
   v_after:=jsonb_build_object('vendor',v_new->'vendor','category',v_new->'category','amount',v_new->'amount','date',v_new->'date','method',v_new->'method','notes',v_new->'notes','currency_code',v_new->'currency_code','client_id',v_new->'client_id');
+ elsif tg_table_name='journal_entries' then
+  v_before:=jsonb_build_object('entry_number',v_old->'entry_number','entry_date',v_old->'entry_date','description',v_old->'description','currency_code',v_old->'currency_code','source_type',v_old->'source_type','source_id',v_old->'source_id');
+  v_after:=jsonb_build_object('entry_number',v_new->'entry_number','entry_date',v_new->'entry_date','description',v_new->'description','currency_code',v_new->'currency_code','source_type',v_new->'source_type','source_id',v_new->'source_id');
+ elsif tg_table_name='journal_entry_lines' then
+  v_before:=jsonb_build_object('account_id',v_old->'account_id','debit',v_old->'debit','credit',v_old->'credit','memo',v_old->'memo');
+  v_after:=jsonb_build_object('account_id',v_new->'account_id','debit',v_new->'debit','credit',v_new->'credit','memo',v_new->'memo');
+ elsif tg_table_name='bank_statement_transactions' then
+  v_before:=jsonb_build_object('transaction_date',v_old->'transaction_date','description',v_old->'description','reference',v_old->'reference','amount',v_old->'amount','direction',v_old->'direction','currency_code',v_old->'currency_code','category',v_old->'category','matched_invoice_id',v_old->'matched_invoice_id','matched_expense_id',v_old->'matched_expense_id');
+  v_after:=jsonb_build_object('transaction_date',v_new->'transaction_date','description',v_new->'description','reference',v_new->'reference','amount',v_new->'amount','direction',v_new->'direction','currency_code',v_new->'currency_code','category',v_new->'category','matched_invoice_id',v_new->'matched_invoice_id','matched_expense_id',v_new->'matched_expense_id');
  else
-  v_before:=jsonb_build_object('supplier_name',v_old->'supplier_name','supplier_reference',v_old->'supplier_reference','order_date',v_old->'order_date','expected_date',v_old->'expected_date','currency_code',v_old->'currency_code','notes',v_old->'notes');
+  v_before:=jsonb_build_object('supplier_name',v_old->'supplier_name,'supplier_reference',v_old->'supplier_reference','order_date',v_old->'order_date','expected_date',v_old->'expected_date','currency_code',v_old->'currency_code','notes',v_old->'notes');
   v_after:=jsonb_build_object('supplier_name',v_new->'supplier_name','supplier_reference',v_new->'supplier_reference','order_date',v_new->'order_date','expected_date',v_new->'expected_date','currency_code',v_new->'currency_code','notes',v_new->'notes');
  end if;
  if tg_op<>'DELETE' and v_before is not distinct from v_after then return new; end if;
@@ -586,6 +635,21 @@ do $block$ begin
  if to_regclass('public.purchase_orders') is not null then
   drop trigger if exists purchase_orders_invalidate_pending_approvals on public.purchase_orders;
   create trigger purchase_orders_invalidate_pending_approvals after update or delete on public.purchase_orders
+   for each row execute function public.invalidate_main_workspace_approval_on_record_change();
+ end if;
+ if to_regclass('public.journal_entries') is not null then
+  drop trigger if exists journal_entries_invalidate_pending_approvals on public.journal_entries;
+  create trigger journal_entries_invalidate_pending_approvals after update or delete on public.journal_entries
+   for each row execute function public.invalidate_main_workspace_approval_on_record_change();
+ end if;
+ if to_regclass('public.journal_entry_lines') is not null then
+  drop trigger if exists journal_entry_lines_invalidate_pending_approvals on public.journal_entry_lines;
+  create trigger journal_entry_lines_invalidate_pending_approvals after update or delete on public.journal_entry_lines
+   for each row execute function public.invalidate_main_workspace_approval_on_record_change();
+ end if;
+ if to_regclass('public.bank_statement_transactions') is not null then
+  drop trigger if exists bank_statement_transactions_invalidate_pending_approvals on public.bank_statement_transactions;
+  create trigger bank_statement_transactions_invalidate_pending_approvals after update or delete on public.bank_statement_transactions
    for each row execute function public.invalidate_main_workspace_approval_on_record_change();
  end if;
 end $block$;
