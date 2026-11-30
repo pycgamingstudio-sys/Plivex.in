@@ -24,7 +24,7 @@ test("The migration replay manifest and source script include every forward migr
  // The captured_at field remains the historical source snapshot; the local
  // migration inventory is maintained as new forward-only migrations are added.
  assert.equal(manifest.captured_at,"2026-11-14");
- assert.equal(manifest.local_migration_files,180);
+ assert.equal(manifest.local_migration_files,181);
  assert.equal(manifest.local_migration_files,manifest.local_only_files.length+manifest.basename_matches.length);
  assert.ok(manifest.local_only_files.includes("20261128160000_main_workspace_accounting_period_close.sql"));
  assert.ok(manifest.local_only_files.includes("20261128170000_main_workspace_recurring_schedule_anchor_dates.sql"));
@@ -41,6 +41,7 @@ test("The migration replay manifest and source script include every forward migr
  assert.ok(manifest.local_only_files.includes("20261129090000_main_workspace_cash_flow_statement.sql"));
  assert.ok(manifest.local_only_files.includes("20261129200000_stage2_branch_active_access_guard.sql"));
  assert.ok(manifest.local_only_files.includes("20261130260000_part3_governance_hardening.sql"));
+ assert.ok(manifest.local_only_files.includes("20261130270000_part3_approval_entitlement_document_versioning.sql"));
  assert.match(script,/candidatePlan\.length !== expectedCandidateCount/);
  assert.match(script,/new Set\(candidatePlan\.map\(\(x\) => x\.path\)\)\.size !== expectedCandidateCount/);
 });
