@@ -2,7 +2,7 @@ import { isDraftTaxRulesAllowed } from "./draft-tax-policy.mjs";
 /**
  * Server-only resolver for global.tax_rule_versions.
  * Draft rows are usable only when ALLOW_DRAFT_TAX_RULES=true; results are
- * explicitly labelled draft_test and must never be treated as verified.
+ * explicitly labelled draft_test and must never be treated as production-published.
  */
 const validDate = (value: unknown): value is string => { if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const date = new Date(value + "T00:00:00.000Z"); return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value; };
 type TaxRuleComponent = { id:string; name:string; rateBps:number; source:string | null };
@@ -48,7 +48,7 @@ export async function resolveSupabaseTaxRule(
   let requestedTaxCode = input.taxCode ? String(input.taxCode).trim() : null;
   if (countryCode !== "IN" && treatment !== "standard") {
     const expectedTaxCode = TAX_CATEGORY_RULE_CODES[countryCode]?.[treatment]?.[taxCategoryId];
-    if (!expectedTaxCode) return { ok:false, code:"UNSUPPORTED_TAX_CATEGORY", message:"The selected tax treatment/category is not present in the Workspace tax catalogue." };
+    if (!expectedTaxCode) return { ok:false, code:"UNSUPPORTED_TAX_CATEGORY", message:"The selected tax treatment/category is not present in the published Workspace tax catalogue." };
     if (requestedTaxCode && requestedTaxCode !== expectedTaxCode) {
       return { ok:false, code:"TAX_CATEGORY_RULE_MISMATCH", message:"The selected tax category does not match its tax rule." };
     }
@@ -74,7 +74,7 @@ export async function resolveSupabaseTaxRule(
   if (input.treatment) rows = rows.filter((row: any) => row.treatment === input.treatment);
   if (!rows.length) return { ok:false, code:"NO_EFFECTIVE_TAX_RULE", message:allowDraft
     ? "No effective rule exists for this workspace country and jurisdiction."
-    : "No verified rule exists for this workspace country and jurisdiction." };
+    : "No production-published tax rule exists for this workspace country and jurisdiction." };
   // Verified records always win. Draft fallback is explicit test-only mode.
   // Canadian province tax is a set of additive components; never combine a
   // partially published GST/HST row with draft PST/QST rows (or vice versa).
@@ -88,7 +88,7 @@ export async function resolveSupabaseTaxRule(
   } else {
     selectedRows = verifiedRows.length ? verifiedRows : allowDraft ? draftRows : [];
   }
-  if (!selectedRows.length) return { ok:false, code:"NO_VERIFIED_TAX_RULE", message:"No verified rule is available." };
+  if (!selectedRows.length) return { ok:false, code:"NO_VERIFIED_TAX_RULE", message:"No production-published tax rule is available." };
   // Keep the newest effective version for each tax code. Canada may have
   // separate effective dates for GST and PST/QST components in one province.
   const latestByCode = new Map<string, any>();
