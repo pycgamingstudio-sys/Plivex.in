@@ -25,6 +25,10 @@ jobs:
         run: node --test src/api/transport.test.mjs
       - name: Enforce application architecture boundaries
         run: node scripts/verify-architecture-boundaries.mjs
+      - name: Guard migration version collisions
+        run: node scripts/verify-migration-version-uniqueness.mjs
+      - name: Test migration version guard
+        run: node --test scripts/verify-migration-version-uniqueness.test.mjs
       - name: Test architecture boundary guardrails
         run: node --test scripts/verify-architecture-boundaries.test.mjs
       - name: Enforce repository path hygiene
