@@ -13,7 +13,7 @@ test("unified signup authenticates first and collects country after sign-in", as
   assert.doesNotMatch(register, /signup-country|Business country/);
   assert.match(google, /countryCode = ""/);
   assert.match(google, /APP_EDITION !== "global" && countryCode/);
-  assert.match(backend, /signupMetadata/);
+  assert.match(authAdapter, /signupMetadata/);
   assert.match(onboarding, /Create my workspace/);
   assert.doesNotMatch(onboarding, /globalEnsureOwner/);
   assert.match(onboarding, /ensureOwnerRole/);
@@ -70,7 +70,7 @@ test("PLIVEX ONE persists country, currency, work type and optional modules unde
   assert.match(provisioner, /currency_code: currencyByCountry\[countryCode\]/);
   assert.match(provisioner, /workspace_type: workspaceType/);
   assert.match(provisioner, /optional_features: optionalFeatures/);
-  assert.match(backend, /currency_code: workspaceSettings\?\.currency_code/);
+  assert.match(authAdapter, /currency_code: workspaceSettings\?\.currency_code/);
 });
 
 test("invoice persistence reads country and currency only from canonical workspace settings", async () => {
@@ -163,7 +163,7 @@ test("existing signed-in workspaces with legacy review flags hydrate through Mai
   assert.doesNotMatch(auth, /currentUser\?\.migration_status|currentUser\?\.legacy_review_required/);
   assert.doesNotMatch(auth, /currentUser\?\.migration_status|currentUser\?\.legacy_review_required/);
   assert.match(app, /Number\(user\.onboarding_version \|\| 0\) < 1/);
-  assert.match(backend, /onboarding_version: Number\(workspaceSettings\?\.onboarding_version \|\| 0\)/);
+  assert.match(authAdapter, /onboarding_version: Number\(workspaceSettings\?\.onboarding_version \|\| 0\)/);
   assert.match(migration, /migration_status in \('legacy_pending','review_required','ready'\)/);
   assert.match(migration, /set onboarding_version = 0/);
 });
