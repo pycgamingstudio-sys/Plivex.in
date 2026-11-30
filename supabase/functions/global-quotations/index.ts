@@ -130,8 +130,8 @@ Deno.serve(async (req: Request) => {
         calculatedAt:new Date().toISOString(),
         warning:resolved.mode === "draft_test"
           ? (countryCode === "US"
-            ? "Draft-test state baseline only; not legally verified and excludes local city, county and special-district taxes."
-            : "Draft baseline rule for testing only; not legally verified.")
+            ? "Draft-test state baseline only; not published for production tax invoice issuance and excludes local city, county and special-district taxes."
+            : "Draft-test rule; not published for production tax invoice issuance.")
           : countryCode === "US" ? "State-level baseline only; local city, county and special-district taxes are not included."
           : countryCode === "CA" ? "Provincial baseline components only; product-specific place-of-supply exceptions may apply." : null,
         indiaSupplyType:countryCode === "IN" ? body.india_supply_type : null,
