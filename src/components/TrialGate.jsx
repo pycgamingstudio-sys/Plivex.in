@@ -1,5 +1,6 @@
 import { Outlet } from "react-router-dom";
 import { usePaywall } from "@/lib/paywall";
+import PlivexLogoLoader from "@/components/PlivexLogoLoader";
 
 // Keep the workspace accessible when a downgrade leaves saved records above the
 // new plan's limits. The backend blocks new over-limit inserts; users must still
@@ -8,11 +9,7 @@ export default function TrialGate({ children }) {
   const { planLoading, overLimit, openPaywall, planName } = usePaywall();
 
   if (planLoading) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-800" />
-      </div>
-    );
+    return <PlivexLogoLoader centered />;
   }
 
   return (
