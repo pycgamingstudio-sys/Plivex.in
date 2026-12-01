@@ -132,7 +132,7 @@ test("OpenRouter free-tier 429 stops before trying another shared-cap model", as
   assert.equal(result.retryAfterSeconds, 86400);
   assert.equal(result.provider, "openrouter");
   assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
-  assert.deepEqual(calls, ["gemini-3.8-flash", "gemini-3.5-flash-lite", DEFAULT_OPENROUTER_MODELS[0]]);
+  assert.deepEqual(calls, ["gemini-3.5-flash-lite", "gemini-3.8-flash", DEFAULT_OPENROUTER_MODELS[0]]);
 });
 
 test("provider status classification includes throttling and upstream outages", () => {
@@ -148,12 +148,12 @@ test("Gemini timeout moves to the alternate model before using the backup", asyn
     if (url.includes("generativelanguage.googleapis.com")) return response(504, { error: { message: "upstream timeout" } });
     return response(200, { choices: [{ message: { content: "Fast backup answer" } }] });
   };
-  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, true);
   assert.equal(result.provider, "openrouter");
   assert.equal(calls.length, 3);
-  assert.match(calls[0], /gemini-3\.8-flash/);
-  assert.match(calls[1], /gemini-3\.5-flash-lite/);
+  assert.match(calls[0], /gemini-3\.5-flash-lite/);
+  assert.match(calls[1], /gemini-3\.8-flash/);
 });
 
 test("Gemini 503 advances to the alternate model before accepting a recovery", async () => {
@@ -365,7 +365,7 @@ test("simple conversational requests prefer Flash Lite and remove the complex ac
     totalTimeoutMs: 8000,
   });
   assert.equal(result.ok, true);
-  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[0]);
   assert.match(calls[0].url, /gemini-3\.5-flash-lite/);
   assert.equal(calls[0].body.generationConfig.responseSchema, undefined);
   assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
@@ -415,7 +415,7 @@ test("OpenRouter ZDR endpoint mismatch is not misreported as rate limiting", asy
   const fetchImpl = async (url) => new URL(url).hostname === "generativelanguage.googleapis.com"
     ? response(503, { error: { message: "temporary outage" } })
     : response(404, { error: { message: "No endpoints found matching your data policy (Zero data retention)." } });
-  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, false);
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "NO_PRIVACY_COMPATIBLE_BACKUP");
