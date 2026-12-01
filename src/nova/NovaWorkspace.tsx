@@ -9,7 +9,7 @@ const SUGGEST=['Aaj ki sales ka summary do','Pending invoices kitne hain?','Is m
 type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void};
 export default function NovaWorkspace({adapter,onInvoiceDesk,onBack}:Props){
   const [chats,setChats]=useState<Chat[]>([]);const [cur,setCur]=useState<Chat>(()=>({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[]}));
-  const [q,setQ]=useState('');const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
+  const [q,setQ]=useState('');const [remoteResults,setRemoteResults]=useState<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>([]);const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
   const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);
   const [overview,setOverview]=useState<Block[]|null>(null);const [ovErr,setOvErr]=useState('');
   const [view,setView]=useState<'chat'|'memory'|'projects'|'schedule'|'settings'>('chat');const [art,setArt]=useState<Extract<Block,{type:'artifact'}>|null>(null);
@@ -20,6 +20,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack}:Props){
   const loadOv=useCallback(()=>{setOvErr('');adapter.overview().then(setOverview).catch(e=>setOvErr(String(e?.message||e)));},[adapter]);
   useEffect(()=>{adapter.listChats().then(setChats).catch(()=>{});adapter.listProjects?.().then(setProjects).catch(()=>{});loadOv();},[adapter,loadOv]);
   useEffect(()=>{end.current?.scrollIntoView({behavior:'smooth'});},[cur.messages]);
+  useEffect(()=>{if(!q.trim()||!adapter.searchMessages){setRemoteResults([]);return;}let active=true;adapter.searchMessages(q.trim()).then(rows=>{if(active)setRemoteResults(rows);}).catch(()=>{if(active)setRemoteResults([]);});return()=>{active=false;};},[q,adapter]);
   const shown=useMemo(()=>{const s=q.trim().toLowerCase();const base=proj?chats.filter(c=>c.projectId===proj):chats;return s?base.filter(c=>c.title.toLowerCase().includes(s)||c.messages.some(m=>m.text.toLowerCase().includes(s))):base;},[chats,q,proj]);
   const patch=(id:string,f:(m:Msg)=>Msg)=>setCur(c=>({...c,messages:c.messages.map(m=>m.id===id?f(m):m)}));
   const persist=(c:Chat)=>{adapter.saveChat(c).then(()=>adapter.listChats().then(setChats)).catch(()=>{});};
@@ -62,7 +63,8 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack}:Props){
     <aside className="nv-side"><button className="nv-link" style={{textAlign:'left'}} onClick={onBack}>‹ Back</button><button className="nv-btn" onClick={newChat}>+ New chat</button>
       <nav className="nv-nav">{(['chat','memory','projects','schedule','settings'] as const).map(v=><button key={v} className={view===v?'on':''} onClick={()=>{setView(v);setMenu(false);}}>{({chat:'Chats',memory:'Memory',projects:'Projects',schedule:'Scheduled',settings:'Settings'})[v]}</button>)}</nav>
       {proj&&<button className="nv-link" style={{textAlign:'left'}} onClick={()=>setProj('')}>Project: {projects.find(p=>p.id===proj)?.name||'selected'} · show all</button>}
-      <input className="nv-in" placeholder="Search chats" value={q} onChange={e=>setQ(e.target.value)}/>
+      <input className="nv-in" placeholder="Search chats and old messages" value={q} onChange={e=>setQ(e.target.value)}/>
+      {q.trim()&&remoteResults.length>0&&<div className="nv-search-results">{remoteResults.map(result=><button key={result.message_id} className="nv-card nv-art" onClick={async()=>{const chat=await adapter.getChat?.(result.conversation_id);if(chat){setCur(chat);setProj(chat.projectId||"");setMenu(false);}}}><b>{result.title}</b><small>{result.snippet}</small></button>)}</div>}
       <ul>{shown.map(c=><li key={c.id}><button className={c.id===cur.id?'on':''} onClick={()=>{setCur(c);setMenu(false);}}>{c.title}</button></li>)}{!shown.length&&<li className="nv-empty">{q?'No chats match.':'No chats yet.'}</li>}</ul></aside>
     <main className="nv-main">{view==='memory'?<MemoryView adapter={adapter}/>:view==='projects'?<ProjectsView adapter={adapter} onPick={id=>{setProj(id);setView('chat');setMenu(true);}}/>:view==='schedule'?<ScheduleView adapter={adapter}/>:view==='settings'?<SettingsView s={settings} set={saveSettings}/>:<>
       <div className="nv-scrollarea">{!cur.messages.length?<div className="nv-hello"><h2>What should we look at today?</h2><p>Ask about sales, invoices, stock or expenses in Hindi, Hinglish or English.</p>
