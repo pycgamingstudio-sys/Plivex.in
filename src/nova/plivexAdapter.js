@@ -76,12 +76,21 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
             title: "Ready for your confirmation",
             sensitive: true,
             summary: actions.map((action) => ["Proposed action", String(action?.summary || action?.type || "Review the requested change")]),
+            actions,
+            idempotencyKey,
           },
         };
       }
     },
     async confirm(blockId, approve) {
-      const proposal = pending.get(blockId);
+      let proposal = pending.get(blockId);
+      if (!proposal) {
+        const chats = await backend.listChats();
+        for (const chat of chats) {
+          const block = chat.messages?.flatMap((message) => message.blocks || []).find((item) => item?.type === "confirm" && item.id === blockId);
+          if (block?.actions?.length) { proposal = { actions: block.actions, idempotencyKey: block.idempotencyKey }; break; }
+        }
+      }
       if (!proposal) return { ok: false, text: "This confirmation has expired. Please send the request again." };
       pending.delete(blockId);
       if (!approve) return { ok: true, text: "Cancelled. No changes were made." };
