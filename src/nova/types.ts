@@ -1,4 +1,5 @@
 export type Block =
+  | {type:'briefing';headline:string;points:{text:string;severity?:string;prompt:string}[]}
   | {type:'kpis';items:{label:string;value:string;delta?:string;tone?:'up'|'down';prompt?:string}[]}
   | {type:'insights';items:{title:string;summary:string;severity?:string;prompt?:string}[]}
   | {type:'actions';items:{label:string;prompt:string}[]}
