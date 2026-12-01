@@ -9,7 +9,7 @@ export default function TrialGate({ children }) {
   const { planLoading, overLimit, openPaywall, planName } = usePaywall();
 
   if (planLoading) {
-    return <PlivexLogoLoader />;
+    return <PlivexLogoLoader centered />;
   }
 
   return (
