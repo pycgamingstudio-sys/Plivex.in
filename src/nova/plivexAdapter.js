@@ -30,9 +30,9 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
       return rows.map((task) => ({
         id: task.id,
         prompt: task.prompt,
-        when: task.schedule_kind === "weekly" ? "Every Monday, 9:00 AM"
-          : task.schedule_kind === "monthly" ? "1st of every month, 9:00 AM"
-          : "Every day, 9:00 AM",
+        when: task.schedule_kind === "weekly" ? "Every Monday, " + (task.metadata?.localTime || "09:00")
+          : task.schedule_kind === "monthly" ? "1st of every month, " + (task.metadata?.localTime || "09:00")
+          : "Every day, " + (task.metadata?.localTime || "09:00"),
         enabled: Boolean(task.enabled),
         schedule_kind: task.schedule_kind,
         timezone: task.timezone,
