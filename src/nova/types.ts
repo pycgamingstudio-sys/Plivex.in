@@ -1,0 +1,26 @@
+export type Block =
+  | {type:'kpis';items:{label:string;value:string;delta?:string;tone?:'up'|'down'}[]}
+  | {type:'chart';kind:'bar'|'line';title:string;labels:string[];values:number[]}
+  | {type:'table';title?:string;columns:string[];rows:string[][]}
+  | {type:'confirm';id:string;title:string;summary:[string,string][];sensitive?:boolean}
+  | {type:'status';ok:boolean;text:string}
+  | {type:'artifact';id:string;title:string;kind:'report'|'invoice'|'text';content:string};
+export type Msg={id:string;role:'user'|'nova';text:string;blocks?:Block[];files?:string[];pending?:boolean;error?:string};
+export type Chat={id:string;title:string;updatedAt:number;messages:Msg[];projectId?:string};
+export type Memory={id:string;text:string;scope?:string;projectId?:string};
+export type Schedule={id:string;prompt:string;when:string;enabled:boolean};
+export type Project={id:string;name:string};
+export type Settings={voiceLang:string;autoSpeak:boolean};
+export type NovaEvent={type:'text';delta:string}|{type:'block';block:Block};
+/** Plivex's AI must implement this. UI never talks to Supabase/Gemini directly. */
+export interface NovaAdapter{
+  isDemo?:boolean;
+  stream(chatId:string,messages:Msg[],files:File[],signal:AbortSignal):AsyncIterable<NovaEvent>;
+  confirm(blockId:string,approve:boolean):Promise<{ok:boolean;text:string}>;
+  overview():Promise<Block[]>;
+  listChats():Promise<Chat[]>;
+  saveChat(chat:Chat):Promise<void>;
+  listMemory?():Promise<Memory[]>;saveMemory?(m:Memory):Promise<void>;deleteMemory?(id:string):Promise<void>;
+  listSchedules?():Promise<Schedule[]>;saveSchedule?(s:Schedule):Promise<void>;deleteSchedule?(id:string):Promise<void>;
+  listProjects?():Promise<Project[]>;saveProject?(p:Project):Promise<void>;
+}
