@@ -548,3 +548,55 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 @keyframes plivex-logo-shine { 0%,15% { transform:translateX(-90%); } 72%,100% { transform:translateX(90%); } }
 @keyframes plivex-brand-arrive { from { opacity:0; transform:translateY(6px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
 @media (prefers-reduced-motion:reduce) { .plivex-loading-brand, .plivex-loading-logo::after { animation:none !important; } }
+
+
+/* Compact, consistent logo-only loading indicator for all non-skeleton states. */
+.plivex-logo-loader {
+  display: inline-grid;
+  width: var(--plivex-loader-size, 34px);
+  height: var(--plivex-loader-size, 34px);
+  flex: 0 0 auto;
+  place-items: center;
+  vertical-align: middle;
+}
+.plivex-logo-loader-mark {
+  position: relative;
+  display: block;
+  width: var(--plivex-loader-size, 34px);
+  height: var(--plivex-loader-size, 34px);
+  overflow: hidden;
+  border-radius: 10px;
+  isolation: isolate;
+}
+.plivex-logo-loader-mark::after {
+  position: absolute;
+  inset: -45% -85%;
+  z-index: 1;
+  content: "";
+  pointer-events: none;
+  background: linear-gradient(108deg, transparent 40%, rgba(255,255,255,.18) 46%, rgba(255,255,255,.92) 50%, rgba(255,255,255,.18) 54%, transparent 60%);
+  transform: translateX(-90%);
+  animation: plivex-logo-shimmer 1.8s ease-in-out infinite;
+}
+.plivex-logo-loader-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  display: grid;
+  min-height: 100dvh;
+  place-items: center;
+  background: radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.075), transparent 48%), #fff;
+}
+.plivex-logo-loader-screen .plivex-logo-loader-mark {
+  --plivex-loader-size: 42px;
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+@keyframes plivex-logo-shimmer {
+  0%, 18% { transform: translateX(-90%); }
+  72%, 100% { transform: translateX(90%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plivex-logo-loader-mark::after { animation: none !important; }
+}
