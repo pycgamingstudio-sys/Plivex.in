@@ -2,14 +2,14 @@ import { createNovaAdapter } from "@/lib/novaAdapter";
 import { loadPlivexOverview } from "./plivexOverview";
 import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../shared/nova-schedule-utils.mjs";
 
-export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
+export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) {
   const backend = createNovaAdapter({ workspaceId, userId });
   const pending = new Map();
 
   return {
     isDemo: false,
     async overview() {
-      return loadPlivexOverview({ workspaceId });
+      return loadPlivexOverview({ workspaceId, countryCode });
     },
     listChats: backend.listChats,
     getChat: backend.getChat,
