@@ -1,5 +1,6 @@
 import { createNovaAdapter } from "@/lib/novaAdapter";
 import { loadPlivexOverview } from "./plivexOverview";
+import { loadTasks, searchAll, loadActivity, loadSetup } from "./plivexPhase2";
 import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../shared/nova-schedule-utils.mjs";
 
 export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) {
@@ -8,6 +9,10 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
 
   return {
     isDemo: false,
+    tasks: () => loadTasks({ workspaceId }),
+    search: (query) => searchAll({ workspaceId, query }),
+    activity: () => loadActivity({ workspaceId }),
+    setup: () => loadSetup({ workspaceId }),
     async overview() {
       return loadPlivexOverview({ workspaceId, countryCode });
     },

@@ -106,3 +106,9 @@
  .nv{grid-template-columns:300px 1fr 380px;font-size:17px}
  .nv-scrollarea,.nv-comp{padding-left:max(24px,calc((100% - 960px)/2));padding-right:max(24px,calc((100% - 960px)/2))}
 }
+
+/* Phase 2: tasks, search, activity timeline, setup checklist */
+.nv-page{width:100%;max-width:840px;margin:0 auto;padding:18px;display:grid;align-content:start;gap:12px;overflow:auto;min-height:0}
+.nv-task{display:grid;gap:4px;border-left:4px solid var(--nv-primary)}.nv-task.high{border-left-color:var(--nv-bad)}.nv-task span{color:var(--nv-muted);font-size:14px}.nv-task a.nv-btn{text-decoration:none;display:inline-block}
+.nv-tl{list-style:none;margin:0;padding:0 0 0 14px;border-left:2px solid var(--nv-line);display:grid;gap:12px}.nv-tl li{position:relative;display:grid;gap:2px}.nv-tl li::before{content:"";position:absolute;left:-21px;top:6px;width:10px;height:10px;border-radius:50%;background:var(--nv-primary)}.nv-tl li.reminder::before{background:#d97706}.nv-tl li.expense::before{background:var(--nv-muted)}.nv-tl span,.nv-tl time{color:var(--nv-muted);font-size:14px}.nv-tl time{font-size:12px}
+.nv-setup{display:grid;gap:8px;background:var(--nv-surface)}.nv-bar{height:8px;border-radius:99px;background:var(--nv-line);overflow:hidden}.nv-bar i{display:block;height:100%;background:var(--nv-primary);border-radius:99px}.nv-step{background:none;border:0;text-align:left;padding:6px 0;color:var(--nv-text);font-size:15px}button.nv-step{cursor:pointer;font-weight:600}.nv-step.done{color:var(--nv-muted)}
