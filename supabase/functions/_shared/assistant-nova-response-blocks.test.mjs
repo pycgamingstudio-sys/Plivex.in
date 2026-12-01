@@ -40,3 +40,18 @@ test("monthly sales chart keeps currency explicit", () => {
   assert.equal(result.blocks[0].type, "chart");
   assert.match(result.blocks[0].title, /INR/);
 });
+
+test("verified Global workspace analytics produce currency-safe cards and charts", () => {
+  const globalBusinessContext = {
+    business_analytics: { ok: true, verified: true, expenses: { monthly: [] } },
+    sales_analytics: [{ month: "2026-11-01", currency: "AUD", sales_minor: 12500, invoice_count: 2 }],
+    receivables_analytics: [{ currency: "AUD", open_invoice_count: 3, overdue_invoice_count: 1 }],
+    inventory_analytics: { low_stock_count: 2 },
+    products: [{ id: "p1", name: "Rice", sku: "R-1" }],
+    stock_levels: [{ product_id: "p1", quantity: 2, reorder_level: 5 }],
+  };
+  const result = buildNovaResponseBlocks({ userText: "low stock dikhao sales summary", globalBusinessContext });
+  assert.ok(result.blocks.some((block) => block.type === "table" && block.rows[0][0] === "Rice"));
+  assert.ok(result.blocks.some((block) => block.type === "chart" && block.title.includes("AUD")));
+  assert.ok(result.suggestions.length <= 4);
+});
