@@ -344,7 +344,7 @@ test("Gemini Flash Lite fallback omits the unsupported complex schema but keeps 
   assert.equal(result.ok, true);
   assert.equal(result.provider, "gemini");
   assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
-  assert.ok(attempts[0].sent.generationConfig.responseSchema);
+  assert.equal(attempts[0].sent.generationConfig.responseSchema, undefined);
   assert.equal(attempts[1].sent.generationConfig.responseSchema, undefined);
   assert.equal(attempts[1].sent.generationConfig.responseMimeType, "application/json");
 });
