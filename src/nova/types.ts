@@ -19,6 +19,8 @@ export interface NovaAdapter{
   confirm(blockId:string,approve:boolean):Promise<{ok:boolean;text:string}>;
   overview():Promise<Block[]>;
   listChats():Promise<Chat[]>;
+  getChat?(id:string):Promise<Chat|null>;
+  searchMessages?(query:string):Promise<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>;
   saveChat(chat:Chat):Promise<void>;
   listMemory?():Promise<Memory[]>;saveMemory?(m:Memory):Promise<void>;deleteMemory?(id:string):Promise<void>;
   listSchedules?():Promise<Schedule[]>;saveSchedule?(s:Schedule):Promise<void>;deleteSchedule?(id:string):Promise<void>;
