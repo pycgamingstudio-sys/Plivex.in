@@ -17,6 +17,37 @@ export function buildNovaResponseBlocks({ userText = "", liveContext = {}, curre
   const unavailable = new Set(liveContext?.unavailableModules || []);
   const blocks = [];
   const suggestions = [];
+  const globalAnalytics = globalBusinessContext?.business_analytics;
+  if (globalAnalytics?.verified && globalAnalytics?.ok) {
+    const sales = Array.isArray(globalBusinessContext.sales_analytics) ? globalBusinessContext.sales_analytics : [];
+    const expenses = Array.isArray(globalAnalytics.expenses?.monthly) ? globalAnalytics.expenses.monthly : [];
+    const receivables = Array.isArray(globalBusinessContext.receivables_analytics) ? globalBusinessContext.receivables_analytics : [];
+    const inventory = globalBusinessContext.inventory_analytics || {};
+    if (/low\\s*stock|reorder|stock|स्टॉक/i.test(query)) {
+      const products = Array.isArray(globalBusinessContext.products) ? globalBusinessContext.products : [];
+      const levels = Array.isArray(globalBusinessContext.stock_levels) ? globalBusinessContext.stock_levels : [];
+      const byId = new Map(products.map((item) => [String(item.id), item]));
+      const low = levels.filter((row) => Number(row.reorder_level) > 0 && Number(row.quantity) <= Number(row.reorder_level));
+      const configured = inventory.low_stock_count !== null && inventory.low_stock_count !== undefined;
+      blocks.push({ type: 'kpis', items: [{ label: 'Low-stock items', value: configured ? String(finite(inventory.low_stock_count)) : 'Reorder levels not configured' }] });
+      if (low.length) blocks.push({ type: 'table', title: 'Low-stock products', columns: ['Product','SKU','Qty','Reorder level'], rows: low.slice(0,50).map((row) => { const p = byId.get(String(row.product_id)) || {}; return [clean(p.name),clean(p.sku),String(finite(row.quantity)),String(finite(row.reorder_level))]; }) });
+      addSuggestion(suggestions, 'Prepare purchase order', 'Low stock items ka purchase order prepare karo');
+      addSuggestion(suggestions, 'Show all stock', 'Mere saare stock products dikhao');
+    }
+    if (/pending|outstanding|overdue|baki|बकाया/i.test(query)) {
+      blocks.push({ type: 'table', title: 'Open receivables by currency', columns: ['Currency','Open invoices','Overdue invoices'], rows: receivables.map((row) => [clean(row.currency,5),String(finite(row.open_invoice_count)),String(finite(row.overdue_invoice_count))]) });
+      addSuggestion(suggestions, 'Review overdue invoices', 'Overdue invoices ki list dikhao');
+    }
+    if (/sales|revenue|bikri|बिक्री|summary|overview/i.test(query) && sales.length) {
+      const currencies = [...new Set(sales.map((row) => clean(row.currency,5)))];
+      if (currencies.length === 1) blocks.push({ type: 'chart', kind: 'bar', title: 'Invoice sales by month (' + currencies[0] + ', minor units)', labels: sales.slice(-7).map((row) => clean(row.month,7)), values: sales.slice(-7).map((row) => finite(row.sales_minor)) });
+      else blocks.push({ type: 'table', title: 'Invoice sales by month and currency (minor units)', columns: ['Month','Currency','Sales minor units','Invoices'], rows: sales.slice(-18).map((row) => [clean(row.month,7),clean(row.currency,5),String(finite(row.sales_minor)),String(finite(row.invoice_count))]) });
+      addSuggestion(suggestions, 'Pending invoices', 'Pending invoices kitne hain?');
+      addSuggestion(suggestions, 'Expense vs sales', 'Is mahine ka expense vs sales dikhao');
+    }
+    if (/expense|kharcha|खर्च/i.test(query) && expenses.length) blocks.push({ type: 'table', title: 'Recorded expenses by month and currency (minor units)', columns: ['Month','Currency','Expenses','Records'], rows: expenses.slice(-18).map((row) => [clean(row.month,7),clean(row.currency,5),String(finite(row.expenses_minor)),String(finite(row.expense_count))]) });
+    return { blocks: blocks.slice(0,4), suggestions: suggestions.slice(0,4) };
+  }
   if (!analytics || !liveContext?.records) return { blocks, suggestions };
 
   const wantsLowStock = /low\s*stock|reorder|kam\s*stock|stock\s*kam|स्टॉक\s*कम|कम\s*स्टॉक/i.test(query);
