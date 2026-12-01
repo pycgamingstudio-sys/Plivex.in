@@ -5,8 +5,10 @@ const formatMoney = (value, currency) => {
 };
 const major = (minor) => (Number(minor) || 0) / 100;
 
-async function loadGlobalOverview(workspaceId) {
-  const { data, error } = await supabase.rpc("global_workspace_nova_analytics", { p_workspace_id: workspaceId, p_months: 6 });
+async function loadGlobalOverview(globalWorkspaceId) {
+  if (!globalWorkspaceId) throw new Error("This Main Workspace is not linked to its Global analytics workspace.");
+  // Main Workspace IDs are text keys; Global analytics requires the linked UUID from workspace_settings.
+  const { data, error } = await supabase.rpc("global_workspace_nova_analytics", { p_workspace_id: globalWorkspaceId, p_months: 6 });
   if (error) throw new Error(error.message || "Could not load Global workspace analytics.");
   if (!data?.ok) throw new Error("Global workspace analytics could not verify this membership.");
   const currency = String(data.workspace_currency || "USD");
@@ -42,12 +44,37 @@ async function loadGlobalOverview(workspaceId) {
     prompt: item.type === "low_stock" ? "Low stock products dikhao" : item.type === "overdue_receivables" ? "Overdue invoices dikhao" : "Business insights dikhao",
   }));
   if (insights.length) blocks.push({ type: "insights", items: insights });
-  return blocks;
+  return withBriefing(blocks);
+}
+
+
+function withBriefing(blocks) {
+  const plural = (count, one, many) => String(count) + " " + (count === 1 ? one : many);
+  const kpis = blocks.find((block) => block.type === "kpis")?.items || [];
+  const numberFor = (label) => {
+    const item = kpis.find((entry) => entry.label === label);
+    const value = String(item?.value ?? "").replace(/[^0-9.-]/g, "");
+    return value ? Number(value) : null;
+  };
+  const points = [];
+  const pending = numberFor("Pending invoices");
+  const lowStock = numberFor("Low stock");
+  if (pending > 0) points.push({ text: plural(pending, "invoice is", "invoices are") + " waiting for payment", severity: "normal", prompt: "Pending invoices dikhao" });
+  if (lowStock > 0) points.push({ text: plural(lowStock, "item is", "items are") + " low on stock", severity: "normal", prompt: "Low stock products dikhao aur purchase order ka suggestion do" });
+  const insights = blocks.find((block) => block.type === "insights")?.items || [];
+  insights.filter((item) => item.severity === "high").slice(0, 2).forEach((item) => points.push({ text: item.title, severity: "high", prompt: item.prompt || ("Is baare mein batao: " + item.title) }));
+  const headline = points.length ? points.length + (points.length === 1 ? " thing needs" : " things need") + " your attention today." : "Your business overview is up to date.";
+  return [{ type: "briefing", headline, points }, ...blocks];
 }
 
 export async function loadPlivexOverview({ workspaceId, countryCode }) {
   if (!workspaceId) throw new Error("Your signed-in Main Workspace could not be verified.");
-  if (countryCode && String(countryCode).toUpperCase() !== "IN") return loadGlobalOverview(workspaceId);
+  const { data: settings, error: settingsError } = await supabase.from("workspace_settings")
+    .select("country_code,currency_code,legacy_global_workspace_id")
+    .eq("workspace_id", workspaceId).maybeSingle();
+  if (settingsError) throw new Error(settingsError.message || "Could not verify Main Workspace settings.");
+  const country = String(settings?.country_code || countryCode || "IN").trim().toUpperCase();
+  if (country !== "IN") return loadGlobalOverview(settings?.legacy_global_workspace_id);
   // SECURITY INVOKER RPC checks workspace membership and each source table's RLS.
   // SQL aggregates the complete workspace dataset, avoiding browser-side row caps.
   // Totals use only the workspace base currency; foreign-currency rows are never mixed.
@@ -75,5 +102,5 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
   if (access.invoices && Number(data.overdue_invoice_count) > 0) insights.push({ title: "Overdue invoices need attention", summary: String(data.overdue_invoice_count) + " open invoices have passed their due date.", severity: "high", prompt: "Overdue invoices dikhao" });
   if (access.stock && Number(data.low_stock_count) > 0) insights.push({ title: "Some products are at reorder level", summary: String(data.low_stock_count) + " products are at or below their configured reorder level.", severity: "medium", prompt: "Low stock products dikhao" });
   if (insights.length) blocks.push({ type: "insights", items: insights });
-  return blocks;
+  return withBriefing(blocks);
 }

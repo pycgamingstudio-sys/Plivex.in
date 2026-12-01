@@ -7,6 +7,7 @@ import {Blocks} from './blocks';
 import NovaHome from './NovaHome';
 import './nova.css';
 const uid=()=>crypto.randomUUID();
+const BrandMark=()=>{const [ok,setOk]=useState(true);return ok?<img className="nv-logo" src="/favicon.svg" alt="Plivex" onError={()=>setOk(false)}/>:<span className="nv-logo nv-logo-fb" aria-label="Plivex">P</span>;};
 const SUGGEST=['Aaj ki sales ka summary do','Pending invoices kitne hain?','Is mahine ka expense vs sales','Low stock products dikhao'];
 type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void;userName?:string;workspaceChip?:string};
 export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,workspaceChip}:Props){
@@ -55,9 +56,9 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
   const newChat=()=>{setCur({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[],projectId:proj||undefined});setView('chat');setMenu(false);};
   return <div className="nv" data-menu={menu} data-panel={panel} style={{'--nv-top':'0px','--nv-bottom':'calc(88px + env(safe-area-inset-bottom, 0px))'} as React.CSSProperties}>
     <header className="nv-head">
-      <button className="nv-ic nv-only-m" onClick={()=>{setMenu(true);setPanel(false);}} aria-label="Menu">☰</button>
-      <div className="nv-title"><b>Nova</b><small>AI Business Manager</small></div>
-      <button className="nv-btn ghost nv-only-m" onClick={()=>{setPanel(true);setMenu(false);}}>Overview</button>
+      <button className="nv-ic nv-menu-btn" onClick={()=>{setMenu(true);setPanel(false);}} aria-label="Menu">☰</button>
+      <BrandMark/><div className="nv-title"><b>Plivex Nova</b><small>AI Business Manager</small></div>
+      <button className="nv-btn ghost nv-ov-btn" onClick={()=>{setPanel(true);setMenu(false);}}>Overview</button>
       <button className="nv-btn" onClick={onInvoiceDesk}>← Invoice Desk</button>
     </header>
     {adapter.isDemo&&<div className="nv-demo">Demo data. Not connected to Plivex yet.</div>}
@@ -73,7 +74,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
         :cur.messages.map(m=><div key={m.id} className={`nv-msg ${m.role}`}>
           {m.files?.map(f=><span className="nv-file" key={f}>📎 {f}</span>)}
           {m.role==='user'?(editing?.id===m.id?<><textarea className="nv-in" rows={3} value={editing.text} onChange={e=>setEditing({id:m.id,text:e.target.value})}/><div className="nv-row"><button className="nv-btn ghost" onClick={()=>setEditing(null)}>Cancel</button><button className="nv-btn" onClick={saveEdit}>Save and resend</button></div></>:<p className="nv-user-text" data-message-content={m.id} onContextMenu={e=>{e.preventDefault();setMessageMenu({id:m.id,x:Math.min(e.clientX,window.innerWidth-230),y:Math.min(e.clientY,window.innerHeight-230)});}} onPointerDown={e=>{if(e.pointerType==='touch'){holdTimer.current=setTimeout(()=>setMessageMenu({id:m.id,x:Math.min(e.clientX,window.innerWidth-230),y:Math.min(e.clientY,window.innerHeight-230)}),520);}}} onPointerUp={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}} onPointerLeave={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}} onPointerMove={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}}>{m.text}</p>):<>{m.text&&<Rich text={m.text}/>}{m.pending&&!m.text&&<span className="nv-dots" aria-label="Nova is thinking"><i/><i/><i/></span>}
-            {m.blocks&&<Blocks blocks={m.blocks} adapter={adapter} onResult={addResult} onOpen={setArt}/>}
+            {m.blocks&&<Blocks blocks={m.blocks} adapter={adapter} onResult={addResult} onOpen={setArt} onAsk={p=>send(p)}/>}
             {m.error&&<div className="nv-status bad" role="alert">{m.error} <button className="nv-link" onClick={()=>regen(m.id)}>Retry</button></div>}
             {!m.pending&&!m.error&&m.text&&<div className="nv-message-actions" aria-label="Message actions"><button title="Copy response" aria-label="Copy response" onClick={()=>navigator.clipboard?.writeText(m.text)}><Copy size={18}/></button><button title="Listen" aria-label="Listen" onClick={()=>speak(m.text)}><Volume2 size={19}/></button>{!busy&&<button title="Regenerate" aria-label="Regenerate" onClick={()=>regen(m.id)}><RefreshCw size={18}/></button>}<button title="More options" aria-label="More options" onClick={e=>setMessageMenu({id:m.id,x:Math.min(e.currentTarget.getBoundingClientRect().right,window.innerWidth-230),y:Math.min(e.currentTarget.getBoundingClientRect().bottom,window.innerHeight-230)})}><MoreHorizontal size={19}/></button></div>}</>}
         </div>)}<div ref={end}/></div>
@@ -87,7 +88,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
         </div></div>
     </>}</main>
     <section className="nv-panel"><h3>Business overview</h3>
-      {ovErr?<div className="nv-status bad">Could not load overview. <button className="nv-link" onClick={loadOv}>Retry</button></div>:!overview?<p className="nv-empty">Loading…</p>:overview.length?<Blocks blocks={overview} adapter={adapter} onResult={addResult}/>:<p className="nv-empty">Overview will appear when connected data is available.</p>}</section>
+      {ovErr?<div className="nv-status bad">Could not load overview. <button className="nv-link" onClick={loadOv}>Retry</button></div>:!overview?<p className="nv-empty">Loading…</p>:overview.length?<Blocks blocks={overview} adapter={adapter} onResult={addResult} onAsk={p=>{setPanel(false);send(p);}}/>:<p className="nv-empty">Overview will appear when connected data is available.</p>}</section>
     {messageMenu&&<><button className="nv-context-dismiss" aria-label="Close message menu" onClick={()=>setMessageMenu(null)}/><div className="nv-context-menu" style={{left:messageMenu.x,top:messageMenu.y}} role="menu"><div className="nv-context-time">Message options</div><button role="menuitem" onClick={()=>{const el=document.querySelector(`[data-message-content="${messageMenu.id}"]`);if(el)navigator.clipboard?.writeText(el.textContent||'');setMessageMenu(null);}}><Copy size={18}/>Copy</button><button role="menuitem" onClick={()=>{const el=document.querySelector(`[data-message-content="${messageMenu.id}"]`);if(el){const range=document.createRange();range.selectNodeContents(el);const selection=window.getSelection();selection?.removeAllRanges();selection?.addRange(range);}setMessageMenu(null);}}><TextSelect size={18}/>Select text</button>{cur.messages.find(m=>m.id===messageMenu.id)?.role==='user'&&<button role="menuitem" onClick={()=>{const m=cur.messages.find(x=>x.id===messageMenu.id);if(m)setEditing({id:m.id,text:m.text});setMessageMenu(null);}}><Pencil size={18}/>Edit message</button>}<button role="menuitem" onClick={()=>{const m=cur.messages.find(x=>x.id===messageMenu.id);if(m){if(navigator.share)navigator.share({text:m.text}).catch(()=>{});else navigator.clipboard?.writeText(m.text);}setMessageMenu(null);}}><Share2 size={18}/>Share prompt</button></div></>}
     {art&&<ArtifactModal a={art} onClose={()=>setArt(null)}/>}
   </div>;

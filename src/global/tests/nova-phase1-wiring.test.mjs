@@ -73,3 +73,22 @@ test("sales summary keeps currencies separate in chat tables", () => {
   assert.deepEqual(table.rows, [["INR", "5,000"], ["USD", "100"]]);
   assert.equal(result.blocks.some((block) => block.type === "chart"), false);
 });
+
+
+test("Global Nova overview resolves the linked Global workspace UUID", () => {
+  const overview = read("../../nova/plivexOverview.js");
+  assert.match(overview, /legacy_global_workspace_id/);
+  assert.match(overview, /loadGlobalOverview\(settings\?\.legacy_global_workspace_id\)/);
+  assert.match(overview, /p_workspace_id: globalWorkspaceId/);
+  assert.doesNotMatch(overview, /global_workspace_nova_analytics.*p_workspace_id: workspaceId/);
+});
+
+test("Nova Phase 1B home renders a real-data briefing and branded workspace header", () => {
+  const home = read("../../nova/NovaHome.tsx");
+  const workspace = read("../../nova/NovaWorkspace.tsx");
+  const blocks = read("../../nova/blocks.tsx");
+  assert.match(home, /toLocaleDateString/);
+  assert.ok(blocks.includes("b.type==='briefing'"));
+  assert.match(workspace, /Plivex Nova/);
+  assert.match(workspace, /BrandMark/);
+});

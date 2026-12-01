@@ -63,3 +63,46 @@
 .nv-insights{display:grid;gap:8px}.nv-ins{text-align:left;display:grid;gap:4px;color:var(--nv-text);background:var(--nv-surface);border-left:4px solid var(--nv-primary);cursor:pointer}.nv-ins.high{border-left-color:var(--nv-bad)}.nv-ins span{color:var(--nv-muted);font-size:14px}.nv-ins em{font-style:normal;color:var(--nv-primary);font-size:13px;font-weight:600}
 .nv-follow{display:flex;flex-wrap:wrap;gap:8px}.nv-follow button{background:var(--nv-surface);border:1px solid var(--nv-line);color:var(--nv-primary);border-radius:999px;padding:8px 14px;font-weight:600}
 @media (prefers-reduced-motion:reduce){.nvh-skel i{animation:none}}
+
+/* Phase 1B manager identity and responsive overview */
+.nv-head{background:linear-gradient(135deg,#4c1d95,#7c3aed);border-bottom:0;color:#fff;gap:10px}
+.nv-head .nv-title b,.nv-head .nv-ic{color:#fff}.nv-head .nv-title small{color:rgba(255,255,255,.82)}
+.nv-head .nv-btn{background:#fff;color:#5b21b6}.nv-head .nv-btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+.nv-logo{width:34px;height:34px;border-radius:10px;background:#fff;padding:4px;flex:none;object-fit:contain}
+.nv-logo-fb{display:grid;place-items:center;color:#5b21b6;font-weight:800}
+.nv-menu-btn,.nv-ov-btn{display:none}
+.nv-msg.nova::before{content:"Nova";font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--nv-primary)}
+.nv-brief{background:var(--nv-surface);border:1px solid var(--nv-line);border-radius:18px;padding:16px;display:grid;gap:8px;box-shadow:0 6px 22px rgba(109,40,217,.08)}
+.nv-brief h3{margin:0 0 4px;font-size:19px;letter-spacing:-.01em}
+.nv-brief button{display:flex;align-items:center;gap:10px;text-align:left;background:var(--nv-bg);border:0;border-radius:12px;padding:11px 12px;color:var(--nv-text);font-size:15px}
+.nv-brief button i{width:9px;height:9px;border-radius:50%;background:var(--nv-primary);flex:none}
+.nv-brief button.high i{background:var(--nv-bad)}.nv-brief button span{flex:1}
+.nv-brief button em{font-style:normal;color:var(--nv-primary)}
+.nvh-blocks{display:grid;gap:14px}.nvh-top{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.nvh-top p{margin:2px 0 0}
+@media(max-width:699px){.nv-menu-btn{display:grid}}
+@media(max-width:1099px){
+ .nv-ov-btn{display:inline-block}
+ .nv-panel{position:fixed;top:0;bottom:0;right:0;width:min(88vw,380px);transform:translateX(100%);z-index:6;transition:transform .2s;border-left:1px solid var(--nv-line);padding-top:max(14px,env(safe-area-inset-top))}
+ .nv[data-panel=true] .nv-panel{transform:none}
+ .nv[data-panel=true] .nv-scrim{display:block;opacity:1;pointer-events:auto}
+}
+@media(min-width:700px) and (max-width:1099px){
+ .nv{grid-template-columns:230px 1fr;grid-template-areas:"h h" "d d" "s m"}
+ .nv-side{position:static;transform:none;width:auto;z-index:auto;padding-top:12px}
+ .nv-title small{display:block}
+}
+@media(min-width:1100px){
+ .nv{grid-template-columns:264px 1fr 340px;font-size:16px}
+ .nv-title small{display:block}
+ .nv-scrollarea,.nv-comp{padding-left:max(18px,calc((100% - 840px)/2));padding-right:max(18px,calc((100% - 840px)/2))}
+ .nv-page{max-width:840px;margin:0 auto;width:100%}
+ .nvh{max-width:none}.nvh-blocks{grid-template-columns:1fr 1fr}
+ .nvh-blocks>.nv-brief,.nvh-blocks>.nv-insights{grid-column:1/-1}
+ .nv-kpis{grid-template-columns:repeat(2,1fr)}
+ .nvh-top h2{font-size:28px}.nv-brief h3{font-size:22px}
+}
+@media(min-width:1600px){
+ .nv{grid-template-columns:300px 1fr 380px;font-size:17px}
+ .nv-scrollarea,.nv-comp{padding-left:max(24px,calc((100% - 960px)/2));padding-right:max(24px,calc((100% - 960px)/2))}
+}
