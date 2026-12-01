@@ -232,7 +232,8 @@ export function hasPdfAttachmentRequest(body) {
 function requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema) {
   if (attempt.provider !== "gemini") return requestOptions;
   const body = JSON.parse(requestOptions.body);
-  const shouldStripSchema = simplifySchema || attempt.model !== preferredGeminiModel;
+  // Gemini 3.5 Flash Lite rejects Nova's full nested action schema even when it is the primary model. Always use JSON mode without responseSchema for this model; the server validates and normalizes the returned JSON before any action can run.
+  const shouldStripSchema = simplifySchema || attempt.model !== preferredGeminiModel || attempt.model === "gemini-3.5-flash-lite";
   if (!shouldStripSchema || !body?.generationConfig?.responseSchema) return requestOptions;
   const fallbackBody = {
     ...body,
