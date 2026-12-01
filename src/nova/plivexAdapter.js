@@ -68,9 +68,50 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
       if (files.length > 1) {
         throw new Error("Please attach one image or PDF at a time.");
       }
-      const result = await backend.ask(messages, files, signal, () => {}, projectId || null);
+      const queue = [];
+      let wake = null;
+      let settled = false;
+      let failure = null;
+      let result = null;
+      const task = backend.ask(messages, files, signal, (partial) => {
+        queue.push(String(partial || ""));
+        if (wake) { const resume = wake; wake = null; resume(); }
+      }, projectId || null).then((value) => {
+        result = value;
+        settled = true;
+        if (wake) { const resume = wake; wake = null; resume(); }
+      }).catch((error) => {
+        failure = error;
+        settled = true;
+        if (wake) { const resume = wake; wake = null; resume(); }
+      });
+      let sent = "";
+      while (!settled || queue.length) {
+        if (signal.aborted) throw new DOMException("Request stopped", "AbortError");
+        if (!queue.length) {
+          await new Promise((resolve) => { wake = resolve; });
+          continue;
+        }
+        const partial = queue.shift();
+        if (partial.startsWith(sent)) {
+          const delta = partial.slice(sent.length);
+          if (delta) yield { type: "text", delta };
+          sent = partial;
+        } else if (partial !== sent) {
+          yield { type: "text", delta: partial };
+          sent += partial;
+        }
+      }
+      await task;
+      if (failure) throw failure;
       if (signal.aborted) throw new DOMException("Request stopped", "AbortError");
-      if (result?.reply) yield { type: "text", delta: String(result.reply) };
+      const finalText = String(result?.reply || "");
+      if (finalText.startsWith(sent)) {
+        const delta = finalText.slice(sent.length);
+        if (delta) yield { type: "text", delta };
+      } else if (finalText && finalText !== sent) {
+        yield { type: "text", delta: finalText };
+      }
       const actions = result?.pendingActions || (result?.pendingAction ? [result.pendingAction] : []);
       if (actions.length) {
         const id = crypto.randomUUID();
