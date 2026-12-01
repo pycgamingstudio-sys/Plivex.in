@@ -50,7 +50,7 @@ test("PDF attachments are routed only to Gemini because OpenAI-compatible image_
 });
 
 test("free fallback list is explicit and Groq remains opt-in", () => {
-  assert.deepEqual(DEFAULT_GEMINI_MODELS, ["gemini-3.8-flash", "gemini-3.5-flash-lite"]);
+  assert.deepEqual(DEFAULT_GEMINI_MODELS, ["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
   assert.deepEqual(DEFAULT_OPENROUTER_MODELS, ["openrouter/free"]);
   assert.equal(DEFAULT_GROQ_MODELS.length, 2);
 });
@@ -92,7 +92,7 @@ test("fallback advances from Gemini 429 through OpenRouter and returns normalize
     assert.equal(model, "openrouter/free");
     return response(200, { choices: [{ message: { content: "Helpful fallback answer" } }] });
   };
-  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, true);
   assert.equal(result.provider, "openrouter");
   const normalized = JSON.parse(result.result.candidates[0].content.parts[0].text);
@@ -126,13 +126,13 @@ test("OpenRouter free-tier 429 stops before trying another shared-cap model", as
       headers: { get: (name) => name === "retry-after" ? "86400" : null },
     };
   };
-  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, false);
   assert.equal(result.status, 429);
   assert.equal(result.retryAfterSeconds, 86400);
   assert.equal(result.provider, "openrouter");
   assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
-  assert.deepEqual(calls, ["gemini-3.8-flash", "gemini-3.5-flash-lite", DEFAULT_OPENROUTER_MODELS[0]]);
+  assert.deepEqual(calls, ["gemini-3.5-flash-lite", "gemini-3.8-flash", DEFAULT_OPENROUTER_MODELS[0]]);
 });
 
 test("provider status classification includes throttling and upstream outages", () => {
@@ -148,12 +148,12 @@ test("Gemini timeout moves to the alternate model before using the backup", asyn
     if (url.includes("generativelanguage.googleapis.com")) return response(504, { error: { message: "upstream timeout" } });
     return response(200, { choices: [{ message: { content: "Fast backup answer" } }] });
   };
-  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, true);
   assert.equal(result.provider, "openrouter");
   assert.equal(calls.length, 3);
-  assert.match(calls[0], /gemini-3\.8-flash/);
-  assert.match(calls[1], /gemini-3\.5-flash-lite/);
+  assert.match(calls[0], /gemini-3\.5-flash-lite/);
+  assert.match(calls[1], /gemini-3\.8-flash/);
 });
 
 test("Gemini 503 advances to the alternate model before accepting a recovery", async () => {
@@ -177,14 +177,14 @@ test("Gemini primary timeout tries the lightweight Gemini model before OpenRoute
   const calls = [];
   const fetchImpl = async (url) => {
     calls.push(url);
-    if (url.includes("gemini-3.8-flash:")) return response(504, { error: { message: "primary timeout" } });
-    if (url.includes("gemini-3.5-flash-lite:")) return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Lite recovered", actions: [] }) }] } }] });
+    if (url.includes("gemini-3.5-flash-lite:")) return response(504, { error: { message: "primary timeout" } });
+    if (url.includes("gemini-3.8-flash:")) return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Lite recovered", actions: [] }) }] } }] });
     throw new Error("OpenRouter should not be called after Gemini model recovery");
   };
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(result.ok, true);
   assert.equal(result.provider, "gemini");
-  assert.equal(result.model, "gemini-3.5-flash-lite");
+  assert.equal(result.model, "gemini-3.8-flash");
   assert.equal(calls.length, 2);
 });
 
@@ -193,7 +193,7 @@ test("mixed Gemini timeout and OpenRouter 429 are not mislabeled as Gemini quota
     if (url.includes("generativelanguage.googleapis.com")) return response(504, { error: { message: "upstream timeout" } });
     return response(429, { error: { message: "free daily cap" } });
   };
-  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(result.ok, false);
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "MIXED_PROVIDER_FAILURES");
@@ -283,18 +283,18 @@ test("open provider circuit is bypassed while a healthy fallback answers", async
     if (url.includes("generativelanguage.googleapis.com")) return response(503, { error: { message: "upstream unavailable" } });
     return response(200, { choices: [{ message: { content: "Recovered by fallback" } }] });
   };
-  const first = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  const first = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(first.ok, true);
   assert.equal(first.provider, "openrouter");
   const geminiCallsAfterFirst = calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length;
   assert.equal(geminiCallsAfterFirst, 2);
   calls.length = 0;
-  const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(second.ok, true);
   assert.equal(second.provider, "openrouter");
   assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 2);
   calls.length = 0;
-  const third = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 12000 });
+  const third = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(third.ok, true);
   assert.equal(third.provider, "openrouter");
   assert.equal(calls.some((url) => url.includes("generativelanguage.googleapis.com")), false);
@@ -314,7 +314,7 @@ test("Gemini Flash Lite fallback omits the unsupported complex schema but keeps 
   const fetchImpl = async (url, options) => {
     const sent = JSON.parse(options.body);
     attempts.push({ url, sent });
-    if (url.includes("gemini-3.8-flash:")) return response(503, { error: { message: "primary capacity" } });
+    if (url.includes("gemini-3.5-flash-lite:")) return response(503, { error: { message: "primary capacity" } });
     assert.equal(sent.generationConfig.responseMimeType, "application/json");
     if (sent.generationConfig.responseSchema) return response(400, { error: { message: "schema has too many states" } });
     return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Backup model recovered", actions: [] }) }] } }] });
@@ -359,13 +359,13 @@ test("simple conversational requests prefer Flash Lite and remove the complex ac
   const result = await generateWithFallback({
     requestOptions: requestWithSchema,
     geminiKey: "test",
-    preferredGeminiModel: DEFAULT_GEMINI_MODELS[1],
+    preferredGeminiModel: DEFAULT_GEMINI_MODELS[0],
     simplifySchema: true,
     fetchImpl,
     totalTimeoutMs: 8000,
   });
   assert.equal(result.ok, true);
-  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[0]);
   assert.match(calls[0].url, /gemini-3\.5-flash-lite/);
   assert.equal(calls[0].body.generationConfig.responseSchema, undefined);
   assert.equal(calls[0].body.generationConfig.responseMimeType, "application/json");
@@ -415,7 +415,7 @@ test("OpenRouter ZDR endpoint mismatch is not misreported as rate limiting", asy
   const fetchImpl = async (url) => new URL(url).hostname === "generativelanguage.googleapis.com"
     ? response(503, { error: { message: "temporary outage" } })
     : response(404, { error: { message: "No endpoints found matching your data policy (Zero data retention)." } });
-  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, false);
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "NO_PRIVACY_COMPATIBLE_BACKUP");

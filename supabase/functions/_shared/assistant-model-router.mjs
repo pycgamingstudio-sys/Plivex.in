@@ -1,7 +1,8 @@
 import { acquireProviderPermit, recordProviderFailure, recordProviderSuccess } from "./assistant-provider-circuit-breaker.mjs";
 
 const GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-export const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+// Prefer the model that has been returning successful responses in production.
+export const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
@@ -250,6 +251,7 @@ export async function generateWithFallback({
   groqKey,
   openRouterKey,
   enableGroq = false,
+  enableOpenRouterZdrCompatible = false,
   preferredGeminiModel = DEFAULT_GEMINI_MODELS[0],
   simplifySchema = false,
   fetchImpl = fetch,
@@ -263,7 +265,7 @@ export async function generateWithFallback({
   if (geminiKey) {
     const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
     for (const [index, model] of orderedGeminiModels.entries()) {
-      attempts.push({ provider: "gemini", model, timeoutMs: model === DEFAULT_GEMINI_MODELS[1] ? 8000 : 12000 });
+      attempts.push({ provider: "gemini", model, timeoutMs: model === "gemini-3.5-flash-lite" ? 20000 : 8000 });
     }
   }
   // Groq's current GPT-OSS endpoints are metered. Keep them off unless the
@@ -271,7 +273,8 @@ export async function generateWithFallback({
   if (!hasPdfAttachment && groqKey && enableGroq) {
     for (const model of DEFAULT_GROQ_MODELS) attempts.push({ provider: "groq", model });
   }
-  if (!hasPdfAttachment && openRouterKey) {
+  // Production logs show no OpenRouter free endpoint satisfies strict ZDR. Require an explicit verified compatible route.
+  if (!hasPdfAttachment && openRouterKey && enableOpenRouterZdrCompatible) {
     for (const model of DEFAULT_OPENROUTER_MODELS) attempts.push({ provider: "openrouter", model });
   }
   let lastStatus = 503;
@@ -330,6 +333,11 @@ export async function generateWithFallback({
           const errorPayload = await response.json().catch(() => ({}));
           const providerError = errorPayload?.error || {};
           const detail = String(providerError.message || providerError.status || "upstream_error").slice(0, 180);
+          const retryHint = detail.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
+          if (retryHint) {
+            const hinted = Number(retryHint[1] || 0) * 3600 + Number(retryHint[2] || 0) * 60 + Number(retryHint[3] || 0);
+            if (hinted > 0) retryAfterSeconds = Math.ceil(hinted);
+          }
           lastStatus = response.status;
           providerFailures.push({ provider: "gemini", model: attempt.model, status: response.status, reason: detail });
           recordProviderFailure("gemini", response.status, Date.now(), retryAfterSeconds, attempt.model);

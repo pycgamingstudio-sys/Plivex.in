@@ -264,6 +264,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
   const groqKey = Deno.env.get("GROQ_API_KEY");
   const openRouterKey = Deno.env.get("OPENROUTER_API_KEY");
   const enableGroq = Deno.env.get("NOVA_ENABLE_GROQ") === "true";
+  const enableOpenRouterZdrCompatible = Deno.env.get("NOVA_ENABLE_OPENROUTER_ZDR_COMPATIBLE") === "true";
   if (!supabaseUrl || !anonKey || (!geminiKey && !openRouterKey && !(groqKey && enableGroq))) {
     console.error("Assistant configuration missing", { supabaseUrl: !!supabaseUrl, anonKey: !!anonKey, geminiKey: !!geminiKey, groqKey: !!groqKey, openRouterKey: !!openRouterKey });
     return json({ error: "AI assistant is not configured yet. Please contact support." }, 503);
@@ -726,7 +727,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       groqKey,
       openRouterKey,
       enableGroq,
-      preferredGeminiModel: requestPolicy.requestClass === "simple" ? "gemini-3.5-flash-lite" : "gemini-3.8-flash",
+      enableOpenRouterZdrCompatible,
+      // Gemini 3.5 Flash Lite is the production-first free model; 3.8 remains a secondary fallback.
+      preferredGeminiModel: "gemini-3.5-flash-lite",
       simplifySchema: requestPolicy.requestClass === "simple",
       onTextChunk: onTextChunk ? (chunk) => {
         if (typeof metricContext.ttftMs !== "number") metricContext.ttftMs = Math.max(0, Date.now() - Number(metricContext.startedAt || Date.now()));
