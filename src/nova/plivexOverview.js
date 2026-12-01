@@ -1,9 +1,56 @@
 import { supabase } from "@/api/backendClient";
-// WIRE-1: SECURITY INVOKER RPC enforces workspace membership and each source table's RLS.
-// WIRE-2: SQL aggregates the full workspace dataset; browser-side 2,000-row truncation is avoided.
-// WIRE-3: only the workspace base currency is totalled. Other currencies are never silently converted or mixed.
-export async function loadPlivexOverview({ workspaceId }) {
+const formatMoney = (value, currency) => {
+  try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(value); }
+  catch { return currency + " " + Math.round(value); }
+};
+const major = (minor) => (Number(minor) || 0) / 100;
+
+async function loadGlobalOverview(workspaceId) {
+  const { data, error } = await supabase.rpc("global_workspace_nova_analytics", { p_workspace_id: workspaceId, p_months: 6 });
+  if (error) throw new Error(error.message || "Could not load Global workspace analytics.");
+  if (!data?.ok) throw new Error("Global workspace analytics could not verify this membership.");
+  const currency = String(data.workspace_currency || "USD");
+  const month = new Date().toISOString().slice(0, 7);
+  const sales = Array.isArray(data.sales?.monthly) ? data.sales.monthly : [];
+  const expenses = Array.isArray(data.expenses?.monthly) ? data.expenses.monthly : [];
+  const currentSales = sales.filter((row) => String(row.month).slice(0, 7) === month);
+  const currentExpenses = expenses.filter((row) => String(row.month).slice(0, 7) === month);
+  const salesCurrencies = [...new Set(currentSales.map((row) => row.currency))];
+  const expenseCurrencies = [...new Set(currentExpenses.map((row) => row.currency))];
+  const receivables = Array.isArray(data.receivables) ? data.receivables : [];
+  const openCount = receivables.reduce((sum, row) => sum + (Number(row.open_invoice_count) || 0), 0);
+  const overdueCount = receivables.reduce((sum, row) => sum + (Number(row.overdue_invoice_count) || 0), 0);
+  const lowCount = data.inventory?.low_stock_count;
+  const salesValue = salesCurrencies.length === 1 ? formatMoney(currentSales.reduce((sum,row)=>sum+major(row.sales_minor),0),salesCurrencies[0]) : salesCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
+  const expenseValue = expenseCurrencies.length === 1 ? formatMoney(currentExpenses.reduce((sum,row)=>sum+major(row.expenses_minor),0),expenseCurrencies[0]) : expenseCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
+  const blocks = [{ type: "kpis", items: [
+    { label: "Sales this month", value: salesValue, prompt: "Is mahine ki sales ka summary do" },
+    { label: "Pending invoices", value: String(openCount), delta: overdueCount ? overdueCount + " overdue" : undefined, tone: overdueCount ? "down" : undefined, prompt: "Pending invoices dikhao" },
+    { label: "Expenses this month", value: expenseValue, prompt: "Is mahine ka expense vs sales batao" },
+    { label: "Low stock", value: lowCount === null || lowCount === undefined ? "Not configured" : String(lowCount), tone: Number(lowCount) ? "down" : undefined, prompt: "Low stock products dikhao" },
+  ] }];
+  const currencies = [...new Set(sales.map((row) => row.currency))];
+  if (sales.length && currencies.length === 1) {
+    blocks.push({ type: "chart", kind: "bar", title: "Invoice sales by month (" + currencies[0] + ")", labels: sales.slice(-7).map((row) => String(row.month).slice(0,7)), values: sales.slice(-7).map((row) => major(row.sales_minor)) });
+  } else if (sales.length) {
+    blocks.push({ type: "table", title: "Invoice sales by month and currency", columns: ["Month","Currency","Sales","Invoices"], rows: sales.slice(-18).map((row) => [String(row.month).slice(0,7),String(row.currency),formatMoney(major(row.sales_minor),row.currency),String(row.invoice_count)]) });
+  }
+  const insights = (Array.isArray(data.insights) ? data.insights : []).slice(0,3).map((item) => ({
+    title: String(item.type || "Business insight").replaceAll("_"," "),
+    summary: String(item.count ?? 0) + " verified records need review.",
+    severity: item.severity || "medium",
+    prompt: item.type === "low_stock" ? "Low stock products dikhao" : item.type === "overdue_receivables" ? "Overdue invoices dikhao" : "Business insights dikhao",
+  }));
+  if (insights.length) blocks.push({ type: "insights", items: insights });
+  return blocks;
+}
+
+export async function loadPlivexOverview({ workspaceId, countryCode }) {
   if (!workspaceId) throw new Error("Your signed-in Main Workspace could not be verified.");
+  if (countryCode && String(countryCode).toUpperCase() !== "IN") return loadGlobalOverview(workspaceId);
+  // SECURITY INVOKER RPC checks workspace membership and each source table's RLS.
+  // SQL aggregates the complete workspace dataset, avoiding browser-side row caps.
+  // Totals use only the workspace base currency; foreign-currency rows are never mixed.
   const { data, error } = await supabase.rpc("get_nova_overview", { p_workspace_id: workspaceId });
   if (error) throw new Error(error.message || "Could not load the live workspace overview.");
   if (!data || typeof data !== "object") throw new Error("The workspace overview returned an invalid result.");
@@ -11,8 +58,7 @@ export async function loadPlivexOverview({ workspaceId }) {
   const access = data.access || {};
   const money = (value) => {
     if (value === null || value === undefined) return "Access restricted";
-    try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(value) || 0); }
-    catch { return currency + " " + Math.round(Number(value) || 0); }
+    return formatMoney(Number(value) || 0, currency);
   };
   const items = [
     { label: "Sales this month", value: access.invoices ? money(data.sales_this_month) : "Access restricted", prompt: "Is mahine ki sales ka summary do" },
