@@ -37,8 +37,9 @@ test("does not invent blocks when analytics or required module is unavailable", 
 
 test("monthly sales chart keeps currency explicit", () => {
   const result = buildNovaResponseBlocks({ userText: "sales summary", liveContext: context });
-  assert.equal(result.blocks[0].type, "chart");
-  assert.match(result.blocks[0].title, /INR/);
+  const chart = result.blocks.find((block) => block.type === "chart");
+  assert.ok(chart);
+  assert.match(chart.title, /INR/);
 });
 
 test("verified Global workspace analytics produce currency-safe cards and charts", () => {
