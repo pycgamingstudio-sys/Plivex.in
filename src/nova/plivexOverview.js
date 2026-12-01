@@ -73,7 +73,7 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
     .select("country_code,currency_code,legacy_global_workspace_id")
     .eq("workspace_id", workspaceId).maybeSingle();
   if (settingsError) throw new Error(settingsError.message || "Could not verify Main Workspace settings.");
-  const country = String(countryCode || settings?.country_code || "IN").trim().toUpperCase();
+  const country = String(settings?.country_code || countryCode || "IN").trim().toUpperCase();
   if (country !== "IN") return loadGlobalOverview(settings?.legacy_global_workspace_id);
   // SECURITY INVOKER RPC checks workspace membership and each source table's RLS.
   // SQL aggregates the complete workspace dataset, avoiding browser-side row caps.
