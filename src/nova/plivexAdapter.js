@@ -37,8 +37,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
       }));
     },
     async saveSchedule(schedule) {
-      const mode = classifyNovaScheduledPrompt(schedule.prompt);
-      if (!mode) {
+      if (!classifyNovaScheduledPrompt(schedule.prompt)) {
         throw new Error("Scheduled tasks are limited to read-only business reports. Write actions always require your approval.");
       }
       const schedule_kind = schedule.when.includes("Monday") ? "weekly"
@@ -59,6 +58,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
     },
     deleteSchedule: backend.deleteSchedule,
     async *stream(chatId, messages, files, signal, projectId) {
+      if (!chatId) throw new Error("A Nova conversation is required.");
       if (files.length > 1) {
         throw new Error("Please attach one image or PDF at a time.");
       }
