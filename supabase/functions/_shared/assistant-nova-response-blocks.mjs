@@ -23,7 +23,7 @@ export function buildNovaResponseBlocks({ userText = "", liveContext = {}, globa
     const expenses = Array.isArray(globalAnalytics.expenses?.monthly) ? globalAnalytics.expenses.monthly : [];
     const receivables = Array.isArray(globalBusinessContext.receivables_analytics) ? globalBusinessContext.receivables_analytics : [];
     const inventory = globalBusinessContext.inventory_analytics || {};
-    if (/low\\s*stock|reorder|kam\\s*stock|स्टॉक\\s*कम|कम\\s*स्टॉक/i.test(query)) {
+    if (/low\s*stock|reorder|kam\s*stock|स्टॉक\s*कम|कम\s*स्टॉक/i.test(query)) {
       const products = Array.isArray(globalBusinessContext.products) ? globalBusinessContext.products : [];
       const levels = Array.isArray(globalBusinessContext.stock_levels) ? globalBusinessContext.stock_levels : [];
       const byId = new Map(products.map((item) => [String(item.id), item]));
