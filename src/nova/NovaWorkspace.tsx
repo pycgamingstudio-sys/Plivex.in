@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Copy,ThumbsUp,ThumbsDown,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect} from 'lucide-react';
+import {Copy,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect} from 'lucide-react';
 import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
 import {MemoryView,ProjectsView,ScheduleView,SettingsView,ArtifactModal} from './panels';
 import {Rich} from './markdown';
