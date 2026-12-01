@@ -1,0 +1,90 @@
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
+import {MemoryView,ProjectsView,ScheduleView,SettingsView,ArtifactModal} from './panels';
+import {Rich} from './markdown';
+import {Blocks} from './blocks';
+import './nova.css';
+const uid=()=>crypto.randomUUID();
+const SUGGEST=['Aaj ki sales ka summary do','Pending invoices kitne hain?','Is mahine ka expense vs sales','Low stock products dikhao'];
+type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void};
+export default function NovaWorkspace({adapter,onInvoiceDesk,onBack}:Props){
+  const [chats,setChats]=useState<Chat[]>([]);const [cur,setCur]=useState<Chat>(()=>({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[]}));
+  const [q,setQ]=useState('');const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
+  const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);
+  const [overview,setOverview]=useState<Block[]|null>(null);const [ovErr,setOvErr]=useState('');
+  const [view,setView]=useState<'chat'|'memory'|'projects'|'schedule'|'settings'>('chat');const [art,setArt]=useState<Extract<Block,{type:'artifact'}>|null>(null);
+  const [editing,setEditing]=useState<{id:string;text:string}|null>(null);const [projects,setProjects]=useState<Project[]>([]);const [proj,setProj]=useState('');
+  const [settings,setSettings]=useState<Settings>(()=>{try{return JSON.parse(localStorage.getItem('nova.settings')||'')}catch{return {voiceLang:'hi-IN',autoSpeak:false}}});
+  const saveSettings=(n:Settings)=>{setSettings(n);try{localStorage.setItem('nova.settings',JSON.stringify(n));}catch{}};
+  const [listening,setListening]=useState(false);const abort=useRef<AbortController|null>(null);const end=useRef<HTMLDivElement>(null);
+  const loadOv=useCallback(()=>{setOvErr('');adapter.overview().then(setOverview).catch(e=>setOvErr(String(e?.message||e)));},[adapter]);
+  useEffect(()=>{adapter.listChats().then(setChats).catch(()=>{});adapter.listProjects?.().then(setProjects).catch(()=>{});loadOv();},[adapter,loadOv]);
+  useEffect(()=>{end.current?.scrollIntoView({behavior:'smooth'});},[cur.messages]);
+  const shown=useMemo(()=>{const s=q.trim().toLowerCase();const base=proj?chats.filter(c=>c.projectId===proj):chats;return s?base.filter(c=>c.title.toLowerCase().includes(s)||c.messages.some(m=>m.text.toLowerCase().includes(s))):base;},[chats,q,proj]);
+  const patch=(id:string,f:(m:Msg)=>Msg)=>setCur(c=>({...c,messages:c.messages.map(m=>m.id===id?f(m):m)}));
+  const persist=(c:Chat)=>{adapter.saveChat(c).then(()=>adapter.listChats().then(setChats)).catch(()=>{});};
+  async function run(base:Chat,fs:File[]){
+    await adapter.saveChat(base);
+    const nid=uid();const withN:Chat={...base,messages:[...base.messages,{id:nid,role:'nova',text:'',pending:true}]};setCur(withN);setBusy(true);
+    const ac=new AbortController();abort.current=ac;let acc='';const blocks:Block[]=[];
+    try{for await(const ev of adapter.stream(base.id,base.messages,fs,ac.signal,base.projectId)){
+        if(ev.type==='text')acc+=ev.delta;else blocks.push(ev.block);
+        patch(nid,m=>({...m,text:acc,blocks:[...blocks]}));}
+      patch(nid,m=>({...m,pending:false}));if(settings.autoSpeak&&acc)speak(acc);
+    }catch(e){patch(nid,m=>({...m,pending:false,error:ac.signal.aborted?'Stopped.':String((e as Error).message||'Could not reach Nova.')}));}
+    setBusy(false);setCur(c=>{persist(c);return c;});
+  }
+  function send(t=text){
+    const v=t.trim();if((!v&&!files.length)||busy)return;
+    const um:Msg={id:uid(),role:'user',text:v,files:files.map(f=>f.name)};
+    const next:Chat={...cur,title:cur.messages.length?cur.title:(v||files[0]?.name||'New chat').slice(0,40),updatedAt:Date.now(),messages:[...cur.messages,um]};
+    const fs=files;setText('');setFiles([]);run(next,fs);
+  }
+  function regen(id:string){const i=cur.messages.findIndex(m=>m.id===id);if(i<1||busy)return;run({...cur,messages:cur.messages.slice(0,i)},[]);}
+  function saveEdit(){if(!editing||busy)return;const i=cur.messages.findIndex(m=>m.id===editing.id);const t=editing.text.trim();if(i<0||!t)return;setEditing(null);run({...cur,messages:[...cur.messages.slice(0,i),{...cur.messages[i],text:t}]},[]);}
+  function voice(){
+    const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR)return alert('Voice input is not supported in this browser.');
+    const r=new SR();r.lang=settings.voiceLang;r.interimResults=false;r.onstart=()=>setListening(true);r.onend=()=>setListening(false);
+    r.onresult=(e:any)=>setText(t=>(t+' '+e.results[0][0].transcript).trim());r.start();
+  }
+  const speak=(s:string)=>{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(s.replace(/[#*\`|]/g,''));speechSynthesis.cancel();speechSynthesis.speak(u);};
+  const addResult=(b:Block)=>setCur(c=>{const n={...c,messages:[...c.messages,{id:uid(),role:'nova' as const,text:'',blocks:[b]}]};persist(n);if(b.type==='status'&&b.ok)loadOv();return n;});
+  const newChat=()=>{setCur({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[],projectId:proj||undefined});setView('chat');setMenu(false);};
+  return <div className="nv" data-menu={menu} data-panel={panel} style={{'--nv-top':'0px','--nv-bottom':'calc(62px + env(safe-area-inset-bottom, 0px))'} as React.CSSProperties}>
+    <header className="nv-head">
+      <button className="nv-ic nv-only-m" onClick={()=>{setMenu(true);setPanel(false);}} aria-label="Menu">☰</button>
+      <div className="nv-title"><b>Nova</b><small>AI Business Manager</small></div>
+      <button className="nv-btn ghost nv-only-m" onClick={()=>{setPanel(true);setMenu(false);}}>Overview</button>
+      <button className="nv-btn" onClick={onInvoiceDesk}>← Invoice Desk</button>
+    </header>
+    {adapter.isDemo&&<div className="nv-demo">Demo data. Not connected to Plivex yet.</div>}
+    <div className="nv-scrim" onClick={()=>{setMenu(false);setPanel(false);}}/>
+    <aside className="nv-side"><button className="nv-link" style={{textAlign:'left'}} onClick={onBack}>‹ Back</button><button className="nv-btn" onClick={newChat}>+ New chat</button>
+      <nav className="nv-nav">{(['chat','memory','projects','schedule','settings'] as const).map(v=><button key={v} className={view===v?'on':''} onClick={()=>{setView(v);setMenu(false);}}>{({chat:'Chats',memory:'Memory',projects:'Projects',schedule:'Scheduled',settings:'Settings'})[v]}</button>)}</nav>
+      {proj&&<button className="nv-link" style={{textAlign:'left'}} onClick={()=>setProj('')}>Project: {projects.find(p=>p.id===proj)?.name||'selected'} · show all</button>}
+      <input className="nv-in" placeholder="Search chats" value={q} onChange={e=>setQ(e.target.value)}/>
+      <ul>{shown.map(c=><li key={c.id}><button className={c.id===cur.id?'on':''} onClick={()=>{setCur(c);setMenu(false);}}>{c.title}</button></li>)}{!shown.length&&<li className="nv-empty">{q?'No chats match.':'No chats yet.'}</li>}</ul></aside>
+    <main className="nv-main">{view==='memory'?<MemoryView adapter={adapter}/>:view==='projects'?<ProjectsView adapter={adapter} onPick={id=>{setProj(id);setView('chat');setMenu(true);}}/>:view==='schedule'?<ScheduleView adapter={adapter}/>:view==='settings'?<SettingsView s={settings} set={saveSettings}/>:<>
+      <div className="nv-scrollarea">{!cur.messages.length?<div className="nv-hello"><h2>What should we look at today?</h2><p>Ask about sales, invoices, stock or expenses in Hindi, Hinglish or English.</p>
+        <div className="nv-chips">{SUGGEST.map(s=><button key={s} onClick={()=>send(s)}>{s}</button>)}</div></div>
+        :cur.messages.map(m=><div key={m.id} className={`nv-msg ${m.role}`}>
+          {m.files?.map(f=><span className="nv-file" key={f}>📎 {f}</span>)}
+          {m.role==='user'?(editing?.id===m.id?<><textarea className="nv-in" rows={3} value={editing.text} onChange={e=>setEditing({id:m.id,text:e.target.value})}/><div className="nv-row"><button className="nv-btn ghost" onClick={()=>setEditing(null)}>Cancel</button><button className="nv-btn" onClick={saveEdit}>Save and resend</button></div></>:<><p>{m.text}</p>{!busy&&<button className="nv-link nv-edit" onClick={()=>setEditing({id:m.id,text:m.text})}>Edit</button>}</>):<>{m.text&&<Rich text={m.text}/>}{m.pending&&!m.text&&<span className="nv-dots" aria-label="Nova is thinking"><i/><i/><i/></span>}
+            {m.blocks&&<Blocks blocks={m.blocks} adapter={adapter} onResult={addResult} onOpen={setArt}/>}
+            {m.error&&<div className="nv-status bad" role="alert">{m.error} <button className="nv-link" onClick={()=>regen(m.id)}>Retry</button></div>}
+            {!m.pending&&!m.error&&<div className="nv-row">{m.text&&<button className="nv-link" onClick={()=>speak(m.text)}>Listen</button>}{!busy&&<button className="nv-link" onClick={()=>regen(m.id)}>Regenerate</button>}</div>}</>}
+        </div>)}<div ref={end}/></div>
+      <div className="nv-comp">
+        {files.length>0&&<div className="nv-row">{files.map((f,i)=><span className="nv-file" key={i}>{f.name} <button className="nv-link" onClick={()=>setFiles(files.filter((_,k)=>k!==i))} aria-label="Remove">×</button></span>)}</div>}
+        <div className="nv-box">
+          <label className="nv-ic" aria-label="Attach">＋<input hidden type="file" multiple accept="image/*,.pdf,.csv,.xlsx,.docx,.txt" onChange={e=>setFiles([...files,...Array.from(e.target.files||[])])}/></label>
+          <textarea rows={1} value={text} placeholder="Ask Nova anything" onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!/Android|iPhone/i.test(navigator.userAgent)){e.preventDefault();send();}}}/>
+          <button className={`nv-ic ${listening?'live':''}`} onClick={voice} aria-label="Voice input">🎤</button>
+          {busy?<button className="nv-btn" aria-label="Stop" onClick={()=>abort.current?.abort()}>■</button>:<button className="nv-btn" aria-label="Send" onClick={()=>send()} disabled={!text.trim()&&!files.length}>↑</button>}
+        </div></div>
+    </>}</main>
+    <section className="nv-panel"><h3>Business overview</h3>
+      {ovErr?<div className="nv-status bad">Could not load overview. <button className="nv-link" onClick={loadOv}>Retry</button></div>:!overview?<p className="nv-empty">Loading…</p>:overview.length?<Blocks blocks={overview} adapter={adapter} onResult={addResult}/>:<p className="nv-empty">Overview will appear when connected data is available.</p>}</section>
+    {art&&<ArtifactModal a={art} onClose={()=>setArt(null)}/>}
+  </div>;
+}
