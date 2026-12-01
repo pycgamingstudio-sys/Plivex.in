@@ -49,6 +49,7 @@ async function loadGlobalOverview(globalWorkspaceId) {
 
 
 function withBriefing(blocks) {
+  const plural = (count, one, many) => String(count) + " " + (count === 1 ? one : many);
   const kpis = blocks.find((block) => block.type === "kpis")?.items || [];
   const numberFor = (label) => {
     const item = kpis.find((entry) => entry.label === label);
