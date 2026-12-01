@@ -31,7 +31,7 @@ export default function HomeGate({ initialTab: routeInitialTab }) {
   }, [isAuthenticated]);
 
   if (isLoadingPublicSettings || isLoadingAuth) {
-    return <PlivexLoadingScreen label="Preparing your Plivex workspace" />;
+    return <PlivexLoadingScreen />;
   }
 
   if (!isAuthenticated) return <GuestDashboard />;
