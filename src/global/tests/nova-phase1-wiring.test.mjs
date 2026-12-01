@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 test("Nova overview RPC is security-invoker and workspace-scoped", () => {
-  const sql = read("../../../../supabase/migrations/20261201071624_nova_phase1_overview_rpc.sql");
+  const sql = read("../../../supabase/migrations/20261201071624_nova_phase1_overview_rpc.sql");
   assert.match(sql, /security invoker/i);
   assert.match(sql, /has_ws_role\(p_workspace_id/i);
   assert.match(sql, /workspace_id\s*=\s*p_workspace_id/i);
@@ -14,7 +14,7 @@ test("Nova overview RPC is security-invoker and workspace-scoped", () => {
 });
 
 test("assistant-chat emits structured blocks and suggestions from the verified context builder", () => {
-  const entry = read("../../../../supabase/functions/assistant-chat/index.ts");
+  const entry = read("../../../supabase/functions/assistant-chat/index.ts");
   assert.match(entry, /buildNovaResponseBlocks\(\{ userText: String\(latestUserText\), liveContext, globalBusinessContext/);
   assert.match(entry, /blocks: novaUi\.blocks/);
   assert.match(entry, /suggestions: novaUi\.suggestions/);
