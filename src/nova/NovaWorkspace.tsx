@@ -1,4 +1,4 @@
-import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {useEffect,useMemo,useRef,useState} from 'react';
 import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
 import {MemoryView,ProjectsView,ScheduleView,SettingsView,ArtifactModal} from './panels';
 import {Rich} from './markdown';
