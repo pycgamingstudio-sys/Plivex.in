@@ -92,12 +92,30 @@ export function buildNovaResponseBlocks({ userText = "", liveContext = {}, globa
 
   if ((wantsSales || wantsOverview) && !unavailable.has("invoices")) {
     const monthly = Array.isArray(analytics?.sales?.monthlyInvoiceTotals) ? analytics.sales.monthlyInvoiceTotals : [];
+    const invoiceSummary = summaries.invoices || {};
     if (monthly.length) {
       const currencies = [...new Set(monthly.map((item) => clean(item.currency, 5)))];
       if (currencies.length === 1) {
         blocks.push({ type: "chart", kind: "bar", title: `Invoice sales by month (${currencies[0]})`, labels: monthly.slice(-7).map((item) => clean(item.month, 7)), values: monthly.slice(-7).map((item) => finite(item.amount)) });
       } else {
         blocks.push({ type: "table", title: "Invoice sales by month and currency", columns: ["Month", "Currency", "Sales", "Invoices"], rows: monthly.slice(-18).map((item) => [clean(item.month, 7), clean(item.currency, 5), finite(item.amount).toLocaleString("en-IN"), String(finite(item.recordCount))]) });
+      }
+    } else {
+      // Even when no valid monthly trend dates exist, give the chat a useful,
+      // truthful structured answer from the same RLS-filtered invoice summary.
+      const byCurrency = invoiceSummary.totalValueByCurrency && typeof invoiceSummary.totalValueByCurrency === "object"
+        ? invoiceSummary.totalValueByCurrency : {};
+      const currencies = Object.entries(byCurrency).filter(([currency, amount]) => currency !== "UNKNOWN" && Number.isFinite(Number(amount)));
+      blocks.push({ type: "kpis", items: [
+        { label: "Invoices loaded", value: String(finite(invoiceSummary.loadedRecords)) },
+        { label: "Recorded invoices", value: String(finite(invoiceSummary.reportableCount)) },
+        { label: "Paid invoices", value: String(finite(invoiceSummary.paidCount)) },
+        { label: "Pending invoices", value: String(finite(invoiceSummary.pendingCount)) },
+      ] });
+      if (currencies.length) {
+        blocks.push({ type: "table", title: "Invoiced value by currency (loaded records)", columns: ["Currency", "Invoiced value"], rows: currencies.map(([currency, amount]) => [clean(currency, 5), Number(amount).toLocaleString("en-IN")]) });
+      } else {
+        blocks.push({ type: "table", title: "Sales data availability", columns: ["Metric", "Value"], rows: [["Monthly trend", "No dated invoice records available"], ["Loaded invoices", String(finite(invoiceSummary.loadedRecords))]] });
       }
     }
     addSuggestion(suggestions, "Pending invoices", "Pending invoices kitne hain?");
