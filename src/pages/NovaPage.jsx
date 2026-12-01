@@ -24,7 +24,7 @@ export default function NovaPage() {
         setCurrencyCode(error ? "Currency unavailable" : String(data?.currency_code || "Currency not set"));
       });
     return () => { active = false; };
-  }, [user?.workspace_id]);
+  }, [user?.workspace_id, user?.currency_code]);
 
   const userName = String(user?.full_name || "").trim().split(/\s+/)[0];
   const country = String(user?.country_code || "").trim().toUpperCase();
