@@ -15,7 +15,7 @@ export type NovaEvent={type:'text';delta:string}|{type:'block';block:Block};
 /** Plivex's AI must implement this. UI never talks to Supabase/Gemini directly. */
 export interface NovaAdapter{
   isDemo?:boolean;
-  stream(chatId:string,messages:Msg[],files:File[],signal:AbortSignal):AsyncIterable<NovaEvent>;
+  stream(chatId:string,messages:Msg[],files:File[],signal:AbortSignal,projectId?:string):AsyncIterable<NovaEvent>;
   confirm(blockId:string,approve:boolean):Promise<{ok:boolean;text:string}>;
   overview():Promise<Block[]>;
   listChats():Promise<Chat[]>;
