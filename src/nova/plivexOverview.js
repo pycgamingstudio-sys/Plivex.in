@@ -1,46 +1,33 @@
 import { supabase } from "@/api/backendClient";
-// Real workspace figures only. Queries use the signed-in user's JWT, workspace_id and database RLS.
-// workspace_business_insights deliberately denies client reads, so insights are derived from RLS-readable records instead.
-const ymd = (d) => d.toLocaleDateString("en-CA");
-const money = (n, cur) => { try { return new Intl.NumberFormat(undefined, { style: "currency", currency: cur, maximumFractionDigits: 0 }).format(n); } catch { return cur + " " + Math.round(n); } };
-const sum = (rows, key) => rows.reduce((t, r) => t + (Number(r[key]) || 0), 0);
-const fail = (...rs) => { const e = rs.find((r) => r.error); if (e) throw new Error(e.error.message || "Could not load overview"); };
-const capped = (result, label) => { if ((result.count ?? 0) >= 2000) throw new Error(label + " has reached the 2,000-row overview limit. A database aggregate is required before totals can be shown safely."); };
-
+// WIRE-1: SECURITY INVOKER RPC enforces workspace membership and each source table's RLS.
+// WIRE-2: SQL aggregates the full workspace dataset; browser-side 2,000-row truncation is avoided.
+// WIRE-3: only the workspace base currency is totalled. Other currencies are never silently converted or mixed.
 export async function loadPlivexOverview({ workspaceId }) {
   if (!workspaceId) throw new Error("Your signed-in Main Workspace could not be verified.");
-  const now = new Date();
-  const today = ymd(now);
-  const monthStart = ymd(new Date(now.getFullYear(), now.getMonth(), 1));
-  const q = (t, cols) => supabase.from(t).select(cols, { count: "exact" }).eq("workspace_id", workspaceId);
-  const [ws, inv, exp, stk] = await Promise.all([
-    supabase.from("workspace_settings").select("currency_code").eq("workspace_id", workspaceId).maybeSingle(),
-    q("invoices", "number,client_name,issue_date,due_date,status,total,currency,is_draft").eq("is_draft", false).limit(2000),
-    q("expenses", "amount,date,currency_code").gte("date", monthStart).limit(2000),
-    q("stock", "name,sku,quantity,unit,low_stock").limit(2000),
-  ]);
-  fail(ws, inv, exp, stk);
-  capped(inv, "Invoices"); capped(exp, "Expenses"); capped(stk, "Stock");
-  const cur = ws.data?.currency_code || "INR";
-  const same = (c) => !c || c === cur;
-  const invoices = (inv.data || []).filter((r) => same(r.currency));
-  const sales = invoices.filter((r) => r.issue_date >= monthStart && !["cancelled","void"].includes(String(r.status||"").toLowerCase()));
-  const pending = invoices.filter((r) => !["paid", "cancelled", "void", "written_off"].includes(String(r.status || "").toLowerCase()));
-  const overdue = pending.filter((r) => r.due_date && r.due_date < today);
-  const spent = (exp.data || []).filter((r) => same(r.currency_code));
-  const low = (stk.data || []).filter((r) => Number(r.low_stock ?? 5) > 0 && Number(r.quantity) <= Number(r.low_stock ?? 5));
-  const days = Array.from({ length: 7 }, (_, i) => new Date(now.getTime() - (6 - i) * 864e5));
-  const daily = days.map((d) => sum(invoices.filter((r) => r.issue_date === ymd(d)), "total"));
+  const { data, error } = await supabase.rpc("get_nova_overview", { p_workspace_id: workspaceId });
+  if (error) throw new Error(error.message || "Could not load the live workspace overview.");
+  if (!data || typeof data !== "object") throw new Error("The workspace overview returned an invalid result.");
+  const currency = String(data.currency_code || "INR");
+  const access = data.access || {};
+  const money = (value) => {
+    if (value === null || value === undefined) return "Access restricted";
+    try { return new Intl.NumberFormat(undefined, { style: "currency", currency, maximumFractionDigits: 0 }).format(Number(value) || 0); }
+    catch { return currency + " " + Math.round(Number(value) || 0); }
+  };
+  const items = [
+    { label: "Sales this month", value: access.invoices ? money(data.sales_this_month) : "Access restricted", prompt: "Is mahine ki sales ka summary do" },
+    { label: "Pending invoices", value: access.invoices ? String(data.pending_invoice_count ?? 0) : "Access restricted", delta: access.invoices && Number(data.overdue_invoice_count) ? String(data.overdue_invoice_count) + " overdue" : undefined, tone: Number(data.overdue_invoice_count) ? "down" : undefined, prompt: "Pending invoices dikhao" },
+    { label: "Expenses this month", value: access.expenses ? money(data.expenses_this_month) : "Access restricted", prompt: "Is mahine ka expense vs sales batao" },
+    { label: "Low stock", value: access.stock ? String(data.low_stock_count ?? 0) : "Access restricted", tone: Number(data.low_stock_count) ? "down" : undefined, prompt: "Low stock products dikhao" },
+  ];
+  const blocks = [{ type: "kpis", items }];
+  const daily = Array.isArray(data.daily_sales) ? data.daily_sales : [];
+  if (access.invoices && daily.some((row) => Number(row.total) > 0)) {
+    blocks.push({ type: "chart", kind: "bar", title: "Sales, last 7 days (" + currency + ")", labels: daily.map((row) => String(row.day).slice(5)), values: daily.map((row) => Number(row.total) || 0) });
+  }
   const insights = [];
-  if (overdue.length) insights.push({ title: "Overdue invoices need attention", summary: overdue.length + " open invoices have passed their due date.", severity: "high", prompt: "Overdue invoices dikhao" });
-  if (low.length) insights.push({ title: "Some products are at reorder level", summary: low.length + " products are at or below their configured reorder level.", severity: "medium", prompt: "Low stock products dikhao" });
-  const blocks = [{ type: "kpis", items: [
-    { label: "Sales this month", value: money(sum(sales, "total"), cur), prompt: "Is mahine ki sales ka summary do" },
-    { label: "Pending invoices", value: String(pending.length), delta: overdue.length ? overdue.length + " overdue" : undefined, tone: overdue.length ? "down" : undefined, prompt: "Pending invoices dikhao" },
-    { label: "Expenses this month", value: money(sum(spent, "amount"), cur), prompt: "Is mahine ka expense vs sales batao" },
-    { label: "Low stock", value: String(low.length), tone: low.length ? "down" : undefined, prompt: "Low stock products dikhao" },
-  ] }];
-  if (daily.some((v) => v > 0)) blocks.push({ type: "chart", kind: "bar", title: "Sales, last 7 days (" + cur + ")", labels: days.map((d) => d.toLocaleDateString(undefined, { weekday: "short" })), values: daily });
+  if (access.invoices && Number(data.overdue_invoice_count) > 0) insights.push({ title: "Overdue invoices need attention", summary: String(data.overdue_invoice_count) + " open invoices have passed their due date.", severity: "high", prompt: "Overdue invoices dikhao" });
+  if (access.stock && Number(data.low_stock_count) > 0) insights.push({ title: "Some products are at reorder level", summary: String(data.low_stock_count) + " products are at or below their configured reorder level.", severity: "medium", prompt: "Low stock products dikhao" });
   if (insights.length) blocks.push({ type: "insights", items: insights });
   return blocks;
 }
