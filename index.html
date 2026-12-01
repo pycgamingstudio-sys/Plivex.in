@@ -91,31 +91,24 @@
     </script>
     <style>
       .plivex-boot-screen{display:grid;min-height:100dvh;place-items:center;padding:24px;overflow:hidden;background:radial-gradient(ellipse at 50% 8%,rgba(139,92,246,.105),transparent 48%),#fff;color:#20143b;font-family:system-ui,sans-serif}
-      .plivex-boot-brand{display:flex;width:min(100%,340px);flex-direction:column;align-items:center;gap:12px;animation:plivex-boot-arrive .42s ease-out both}
-      .plivex-boot-logo{position:relative;display:grid;width:76px;height:76px;place-items:center;overflow:hidden;border:0;border-radius:20px;background:transparent;box-shadow:none}
-      .plivex-boot-logo img{width:54px;height:54px;object-fit:contain}
+      .plivex-boot-brand{display:flex;flex-direction:column;align-items:center;gap:18px;animation:plivex-boot-arrive .42s ease-out both}
+      .plivex-boot-logo{position:relative;display:grid;width:88px;height:88px;place-items:center;overflow:hidden;border-radius:22px}
+      .plivex-boot-logo img{width:64px;height:64px;object-fit:contain}
       .plivex-boot-logo:after{position:absolute;inset:-40% -70%;content:"";background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.15) 44%,#fff 50%,rgba(255,255,255,.15) 56%,transparent 62%);transform:translateX(-85%);animation:plivex-boot-shine 1.45s ease-in-out infinite;pointer-events:none}
-      .plivex-boot-brand strong{font-size:25px;font-weight:800;letter-spacing:-.055em}
-      .plivex-boot-brand strong span{color:#6d28d9}
-      .plivex-boot-brand p{margin:0;color:#777187;font-size:12px;font-weight:600}
-      .plivex-boot-progress{position:relative;display:block;width:116px;height:3px;margin-top:7px;overflow:hidden;border-radius:999px;background:#e9e3f5}
-      .plivex-boot-progress i{position:absolute;inset:0 auto 0 0;width:42%;border-radius:inherit;background:linear-gradient(90deg,#8b5cf6,#6d28d9);animation:plivex-boot-progress 1.1s ease-in-out infinite}
+      .plivex-boot-brand p{margin:0;color:#777187;font-size:13px;font-weight:600}
       .plivex-boot-noscript{position:absolute;bottom:20px;padding:0 20px;color:#777187;font-size:12px;text-align:center}
       .plivex-boot-noscript a{color:#6d28d9}
       @keyframes plivex-boot-shine{0%,18%{transform:translateX(-85%)}72%,100%{transform:translateX(85%)}}
-      @keyframes plivex-boot-progress{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
       @keyframes plivex-boot-arrive{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
-      @media(prefers-reduced-motion:reduce){.plivex-boot-brand,.plivex-boot-logo:after,.plivex-boot-progress i{animation:none!important}}
+      @media(prefers-reduced-motion:reduce){.plivex-boot-brand,.plivex-boot-logo:after{animation:none!important}}
     </style>
   </head>
   <body>
     <div id="root">
       <main id="plivex-boot-fallback" class="plivex-boot-screen" role="status" aria-live="polite" aria-label="Preparing Plivex">
         <div class="plivex-boot-brand">
-          <span class="plivex-boot-logo"><img src="/favicon.ico" alt="" width="54" height="54" /></span>
-          <strong>Pl<span>ivex</span></strong>
-          <p>Preparing your workspace…</p>
-          <span class="plivex-boot-progress" aria-hidden="true"><i></i></span>
+          <span class="plivex-boot-logo"><img src="/favicon.ico" alt="Plivex" width="64" height="64" /></span>
+          <p>Plivex is loading…</p>
         </div>
         <noscript><p class="plivex-boot-noscript">JavaScript is required to use the interactive Plivex workspace. You can still visit <a href="/features">features</a> and <a href="/pricing">pricing</a>.</p></noscript>
       </main>
