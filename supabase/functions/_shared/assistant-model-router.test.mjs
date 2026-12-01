@@ -257,6 +257,27 @@ test("Gemini SSE streaming surfaces provider stream errors", async () => {
 });
 
 
+test("Gemini Flash Lite primary request strips unsupported schema before first attempt", async () => {
+  const bodyWithSchema = {
+    ...geminiBody,
+    generationConfig: {
+      responseMimeType: "application/json",
+      responseSchema: { type: "OBJECT", properties: { reply: { type: "STRING" }, actions: { type: "ARRAY", items: { type: "OBJECT", properties: { type: { type: "STRING" } } } } } },
+    },
+  };
+  const requestWithSchema = { ...requestOptions, body: JSON.stringify(bodyWithSchema) };
+  let sent;
+  const fetchImpl = async (url, options) => {
+    sent = JSON.parse(options.body);
+    assert.match(url, /gemini-3\\.5-flash-lite/);
+    return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Namaste", actions: [] }) }] } }] });
+  };
+  const result = await generateWithFallback({ requestOptions: requestWithSchema, geminiKey: "test", fetchImpl, totalTimeoutMs: 10000 });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, "gemini-3.5-flash-lite");
+  assert.equal(sent.generationConfig.responseMimeType, "application/json");
+  assert.equal("responseSchema" in sent.generationConfig, false);
+});
 test("provider circuit breaker opens after consecutive transient failures and allows one half-open probe", () => {
   assert.equal(acquireProviderPermit("gemini", 1000), true);
   recordProviderFailure("gemini", 503, 1000);
