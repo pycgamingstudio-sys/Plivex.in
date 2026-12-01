@@ -269,7 +269,7 @@ test("Gemini Flash Lite primary request strips unsupported schema before first a
   let sent;
   const fetchImpl = async (url, options) => {
     sent = JSON.parse(options.body);
-    assert.match(url, /gemini-3\\.5-flash-lite/);
+    assert.ok(url.includes("gemini-3.5-flash-lite"));
     return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Namaste", actions: [] }) }] } }] });
   };
   const result = await generateWithFallback({ requestOptions: requestWithSchema, geminiKey: "test", fetchImpl, totalTimeoutMs: 10000 });
