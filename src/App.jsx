@@ -73,7 +73,7 @@ const AuthenticatedApp = () => {
 
   // Keep the initial brand moment brief, then show a dashboard skeleton while auth resolves.
   if (isLoadingPublicSettings || isLoadingAuth) {
-    return <PlivexLoadingScreen label="Preparing your Plivex workspace" />;
+    return <PlivexLoadingScreen />;
   }
 
   // Handle authentication errors
@@ -240,7 +240,7 @@ function App() {
           <WorkspaceTeamProvider>
             <Router>
               <ScrollToTop />
-              <Suspense fallback={<PlivexLoadingScreen variant="skeleton" label="Loading page" />}><AuthenticatedApp /></Suspense>
+              <Suspense fallback={<PlivexLoadingScreen />}><AuthenticatedApp /></Suspense>
             </Router>
           </WorkspaceTeamProvider>
           <Toaster />
