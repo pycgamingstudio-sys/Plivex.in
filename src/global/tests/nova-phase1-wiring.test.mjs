@@ -49,7 +49,8 @@ test("sales summary always renders verified chat cards when monthly trend is emp
   });
   assert.ok(result.blocks.some((block) => block.type === "kpis"));
   assert.ok(result.blocks.some((block) => block.type === "table"));
-  const kpis = result.blocks.find((block) => block.type === "kpis");
+  const kpis = result.blocks.find((block) => block.type === "kpis" && block.items.some((item) => item.label === "Invoices loaded"));
+  assert.ok(kpis, "sales KPI block should be present alongside any overview KPI block");
   assert.deepEqual(kpis.items.map((item) => item.value), ["12", "10", "7", "3"]);
   assert.deepEqual(kpis.items.map((item) => item.label), ["Invoices loaded", "Recorded invoices", "Paid invoices", "Pending invoices"]);
   assert.ok(result.suggestions.length > 0);
