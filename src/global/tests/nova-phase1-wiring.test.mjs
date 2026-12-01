@@ -31,3 +31,44 @@ test("Nova identity uses verified AuthContext fields and the workspace currency 
   assert.match(page, /workspace_settings/);
   assert.doesNotMatch(page, /user\?\.name\s*\|\|/);
 });
+
+import { buildNovaResponseBlocks } from "../../../supabase/functions/_shared/assistant-nova-response-blocks.mjs";
+
+test("sales summary always renders verified chat cards when monthly trend is empty", () => {
+  const result = buildNovaResponseBlocks({
+    userText: "Aaj ki sales ka summary do",
+    liveContext: {
+      businessAnalytics: { sales: { monthlyInvoiceTotals: [] } },
+      unavailableModules: [],
+      summaries: { invoices: {
+        loadedRecords: 12, reportableCount: 10, paidCount: 7, pendingCount: 3,
+        totalValueByCurrency: { INR: 125000 },
+      } },
+      records: { invoices: [] },
+    },
+  });
+  assert.ok(result.blocks.some((block) => block.type === "kpis"));
+  assert.ok(result.blocks.some((block) => block.type === "table"));
+  const kpis = result.blocks.find((block) => block.type === "kpis");
+  assert.equal(kpis.items.find((item) => item.label === "Invoices loaded").value, "12");
+  assert.equal(kpis.items.find((item) => item.label === "Paid invoices").value, "7");
+  assert.ok(result.suggestions.length > 0);
+});
+
+test("sales summary keeps currencies separate in chat tables", () => {
+  const result = buildNovaResponseBlocks({
+    userText: "sales summary",
+    liveContext: {
+      businessAnalytics: { sales: { monthlyInvoiceTotals: [] } },
+      unavailableModules: [],
+      summaries: { invoices: {
+        loadedRecords: 2, reportableCount: 2, paidCount: 1, pendingCount: 1,
+        totalValueByCurrency: { INR: 5000, USD: 100 },
+      } },
+      records: { invoices: [] },
+    },
+  });
+  const table = result.blocks.find((block) => block.type === "table");
+  assert.deepEqual(table.rows, [["INR", "5,000"], ["USD", "100"]]);
+  assert.equal(result.blocks.some((block) => block.type === "chart"), false);
+});
