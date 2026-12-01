@@ -1,8 +1,8 @@
-import {useEffect,useRef,useState} from 'react';
+import {useCallback,useEffect,useRef,useState} from 'react';
 import type {Activity,NovaAdapter,SetupStep,Task,Hit} from './types';
 const Off=({what}:{what:string})=><p className="nv-empty">Not connected: adapter.{what} is missing.</p>;
-function useAsync<T>(fn?:()=>Promise<T>){const [d,setD]=useState<T|null>(null);const [err,setErr]=useState('');
-  const run=()=>{if(!fn)return;setErr('');setD(null);fn().then(setD).catch(e=>setErr(String(e?.message||e)));};useEffect(()=>{run();},[fn]);return {d,err,run};}
+function useAsync<T>(fn?:()=>Promise<T>){const [d,setD]=useState<T|null>(null);const [err,setErr]=useState('');const fnRef=useRef(fn);fnRef.current=fn;
+  const run=useCallback(()=>{const current=fnRef.current;if(!current)return;setErr('');setD(null);current().then(setD).catch(e=>setErr(String(e?.message||e)));},[]);useEffect(()=>{run();},[run]);return {d,err,run};}
 const Err=({err,run}:{err:string;run:()=>void})=><div className="nv-status bad" role="alert">{err} <button className="nv-link" onClick={run}>Retry</button></div>;
 export function TasksView({adapter,onAsk}:{adapter:NovaAdapter;onAsk:(p:string)=>void}){
  const {d,err,run}=useAsync<Task[]>(adapter.tasks?()=>adapter.tasks!():undefined);
