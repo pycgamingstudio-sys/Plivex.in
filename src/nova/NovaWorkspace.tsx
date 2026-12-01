@@ -1,4 +1,4 @@
-import {useEffect,useMemo,useRef,useState} from 'react';
+import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
 import {MemoryView,ProjectsView,ScheduleView,SettingsView,ArtifactModal} from './panels';
 import {Rich} from './markdown';
@@ -64,7 +64,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack}:Props){
       <nav className="nv-nav">{(['chat','memory','projects','schedule','settings'] as const).map(v=><button key={v} className={view===v?'on':''} onClick={()=>{setView(v);setMenu(false);}}>{({chat:'Chats',memory:'Memory',projects:'Projects',schedule:'Scheduled',settings:'Settings'})[v]}</button>)}</nav>
       {proj&&<button className="nv-link" style={{textAlign:'left'}} onClick={()=>setProj('')}>Project: {projects.find(p=>p.id===proj)?.name||'selected'} · show all</button>}
       <input className="nv-in" placeholder="Search chats and old messages" value={q} onChange={e=>setQ(e.target.value)}/>
-      {q.trim()&&remoteResults.length>0&&<div className="nv-search-results">{remoteResults.map(result=><button key={result.message_id} className="nv-card nv-art" onClick={async()=>{const chat=await adapter.getChat?.(result.conversation_id);if(chat){setCur(chat);setProj(chat.projectId||"");setMenu(false);}}}><b>{result.title}</b><small>{result.snippet}</small></button>)}</div>}
+      {q.trim()&&remoteResults.length>0&&<div className="nv-search-results">{remoteResults.map(result=><button key={result.message_id} className="nv-card nv-art" onClick={async()=>{const chat=await adapter.getChat?.(result.conversation_id);if(chat){setCur(chat);setProj(chat.projectId||"");setView("chat");setMenu(false);}}}><b>{result.title}</b><small>{result.snippet}</small></button>)}</div>}
       <ul>{shown.map(c=><li key={c.id}><button className={c.id===cur.id?'on':''} onClick={()=>{setCur(c);setMenu(false);}}>{c.title}</button></li>)}{!shown.length&&<li className="nv-empty">{q?'No chats match.':'No chats yet.'}</li>}</ul></aside>
     <main className="nv-main">{view==='memory'?<MemoryView adapter={adapter}/>:view==='projects'?<ProjectsView adapter={adapter} onPick={id=>{setProj(id);setView('chat');setMenu(true);}}/>:view==='schedule'?<ScheduleView adapter={adapter}/>:view==='settings'?<SettingsView s={settings} set={saveSettings}/>:<>
       <div className="nv-scrollarea">{!cur.messages.length?<div className="nv-hello"><h2>What should we look at today?</h2><p>Ask about sales, invoices, stock or expenses in Hindi, Hinglish or English.</p>
