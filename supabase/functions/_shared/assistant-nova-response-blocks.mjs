@@ -9,7 +9,7 @@ function addSuggestion(list, label, prompt) {
  * Build UI blocks only from the signed-in workspace's RLS-filtered live context.
  * Never accepts model-authored numbers or model-authored table rows.
  */
-export function buildNovaResponseBlocks({ userText = "", liveContext = {}, currencyCode = "INR" } = {}) {
+export function buildNovaResponseBlocks({ userText = "", liveContext = {}, globalBusinessContext = null, currencyCode = "INR" } = {}) {
   const query = String(userText).toLowerCase();
   const analytics = liveContext?.businessAnalytics;
   const records = liveContext?.records || {};
@@ -23,7 +23,7 @@ export function buildNovaResponseBlocks({ userText = "", liveContext = {}, curre
     const expenses = Array.isArray(globalAnalytics.expenses?.monthly) ? globalAnalytics.expenses.monthly : [];
     const receivables = Array.isArray(globalBusinessContext.receivables_analytics) ? globalBusinessContext.receivables_analytics : [];
     const inventory = globalBusinessContext.inventory_analytics || {};
-    if (/low\\s*stock|reorder|stock|स्टॉक/i.test(query)) {
+    if (/low\\s*stock|reorder|kam\\s*stock|स्टॉक\\s*कम|कम\\s*स्टॉक/i.test(query)) {
       const products = Array.isArray(globalBusinessContext.products) ? globalBusinessContext.products : [];
       const levels = Array.isArray(globalBusinessContext.stock_levels) ? globalBusinessContext.stock_levels : [];
       const byId = new Map(products.map((item) => [String(item.id), item]));
@@ -40,12 +40,12 @@ export function buildNovaResponseBlocks({ userText = "", liveContext = {}, curre
     }
     if (/sales|revenue|bikri|बिक्री|summary|overview/i.test(query) && sales.length) {
       const currencies = [...new Set(sales.map((row) => clean(row.currency,5)))];
-      if (currencies.length === 1) blocks.push({ type: 'chart', kind: 'bar', title: 'Invoice sales by month (' + currencies[0] + ', minor units)', labels: sales.slice(-7).map((row) => clean(row.month,7)), values: sales.slice(-7).map((row) => finite(row.sales_minor)) });
-      else blocks.push({ type: 'table', title: 'Invoice sales by month and currency (minor units)', columns: ['Month','Currency','Sales minor units','Invoices'], rows: sales.slice(-18).map((row) => [clean(row.month,7),clean(row.currency,5),String(finite(row.sales_minor)),String(finite(row.invoice_count))]) });
+      if (currencies.length === 1) blocks.push({ type: 'chart', kind: 'bar', title: 'Invoice sales by month (' + currencies[0] + ')', labels: sales.slice(-7).map((row) => clean(row.month,7)), values: sales.slice(-7).map((row) => finite(row.sales_minor) / 100) });
+      else blocks.push({ type: 'table', title: 'Invoice sales by month and currency', columns: ['Month','Currency','Sales minor units','Invoices'], rows: sales.slice(-18).map((row) => [clean(row.month,7),clean(row.currency,5),(finite(row.sales_minor)/100).toLocaleString('en-IN'),String(finite(row.invoice_count))]) });
       addSuggestion(suggestions, 'Pending invoices', 'Pending invoices kitne hain?');
       addSuggestion(suggestions, 'Expense vs sales', 'Is mahine ka expense vs sales dikhao');
     }
-    if (/expense|kharcha|खर्च/i.test(query) && expenses.length) blocks.push({ type: 'table', title: 'Recorded expenses by month and currency (minor units)', columns: ['Month','Currency','Expenses','Records'], rows: expenses.slice(-18).map((row) => [clean(row.month,7),clean(row.currency,5),String(finite(row.expenses_minor)),String(finite(row.expense_count))]) });
+    if (/expense|kharcha|खर्च/i.test(query) && expenses.length) blocks.push({ type: 'table', title: 'Recorded expenses by month and currency', columns: ['Month','Currency','Expenses','Records'], rows: expenses.slice(-18).map((row) => [clean(row.month,7),clean(row.currency,5),(finite(row.expenses_minor)/100).toLocaleString('en-IN'),String(finite(row.expense_count))]) });
     return { blocks: blocks.slice(0,4), suggestions: suggestions.slice(0,4) };
   }
   if (!analytics || !liveContext?.records) return { blocks, suggestions };
