@@ -2,7 +2,7 @@ export type Block =
   | {type:'kpis';items:{label:string;value:string;delta?:string;tone?:'up'|'down'}[]}
   | {type:'chart';kind:'bar'|'line';title:string;labels:string[];values:number[]}
   | {type:'table';title?:string;columns:string[];rows:string[][]}
-  | {type:'confirm';id:string;title:string;summary:[string,string][];sensitive?:boolean}
+  | {type:'confirm';id:string;title:string;summary:[string,string][];sensitive?:boolean;actions?:unknown[];idempotencyKey?:string|null}
   | {type:'status';ok:boolean;text:string}
   | {type:'artifact';id:string;title:string;kind:'report'|'invoice'|'text';content:string};
 export type Msg={id:string;role:'user'|'nova';text:string;blocks?:Block[];files?:string[];pending?:boolean;error?:string};
