@@ -1,7 +1,7 @@
 import {useEffect,useState} from 'react';
 import type {Block,Memory,NovaAdapter,Project,Schedule,Settings} from './types';
 import {Rich} from './markdown';
-const uid=()=>Math.random().toString(36).slice(2,10);
+const uid=()=>crypto.randomUUID();
 const Off=({what}:{what:string})=><p className="nv-empty">Not connected: adapter.{what} is missing.</p>;
 function useList<T>(load?:()=>Promise<T[]>){const [l,setL]=useState<T[]>([]);const [err,setErr]=useState('');
   const r=()=>{if(!load)return;setErr('');load().then(setL).catch(e=>setErr(String(e?.message||e)));};useEffect(r,[]);return {l,err,r};}
