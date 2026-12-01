@@ -1199,7 +1199,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const idempotencyKey = proposedActions.length ? crypto.randomUUID() : null;
     const pendingActions = proposedActions.map((item: any) => ({ type: item.type, payload: item.payload, summary: item.summary }));
     // WIRE-4: cards/tables/charts and follow-up suggestions are derived only from the verified RLS-filtered workspace context, never from model-generated figures.
-    const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, currencyCode: profile.currency_code || "INR" });
+    const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, globalBusinessContext, currencyCode: profile.currency_code || "INR" });
     return json({
       reply,
       blocks: novaUi.blocks,
