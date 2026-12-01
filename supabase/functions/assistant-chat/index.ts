@@ -28,6 +28,7 @@ import { detectPurchasingWriteIntent } from "../_shared/assistant-purchasing-wri
 import { validatePurchaseOrderAgainstContext } from "../_shared/assistant-purchase-order-context.mjs";
 import { validateGoodsReceiptAgainstContext } from "../_shared/assistant-goods-receipt-context.mjs";
 import { consumeNovaRequestQuota } from "../_shared/assistant-rate-limit.mjs";
+import { buildNovaResponseBlocks } from "../_shared/assistant-nova-response-blocks.mjs";
 
 function persistNovaMetricInBackground(metric: Record<string, unknown>, alert: Record<string, unknown> | null = null) {
   const url = Deno.env.get("SUPABASE_URL");
@@ -1197,8 +1198,12 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
     const idempotencyKey = proposedActions.length ? crypto.randomUUID() : null;
     const pendingActions = proposedActions.map((item: any) => ({ type: item.type, payload: item.payload, summary: item.summary }));
+    // WIRE-4: cards/tables/charts and follow-up suggestions are derived only from the verified RLS-filtered workspace context, never from model-generated figures.
+    const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, globalBusinessContext, currencyCode: profile.currency_code || "INR" });
     return json({
       reply,
+      blocks: novaUi.blocks,
+      suggestions: novaUi.suggestions,
       pendingAction: pendingActions.length === 1 ? { ...pendingActions[0], idempotencyKey } : null,
       pendingActions: pendingActions.length > 1 ? pendingActions : null,
       idempotencyKey,

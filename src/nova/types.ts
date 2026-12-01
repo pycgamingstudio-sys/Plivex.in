@@ -1,5 +1,7 @@
 export type Block =
-  | {type:'kpis';items:{label:string;value:string;delta?:string;tone?:'up'|'down'}[]}
+  | {type:'kpis';items:{label:string;value:string;delta?:string;tone?:'up'|'down';prompt?:string}[]}
+  | {type:'insights';items:{title:string;summary:string;severity?:string;prompt?:string}[]}
+  | {type:'actions';items:{label:string;prompt:string}[]}
   | {type:'chart';kind:'bar'|'line';title:string;labels:string[];values:number[]}
   | {type:'table';title?:string;columns:string[];rows:string[][]}
   | {type:'confirm';id:string;title:string;summary:[string,string][];sensitive?:boolean;actions?:unknown[];idempotencyKey?:string|null}
@@ -12,17 +14,4 @@ export type Schedule={id:string;prompt:string;when:string;enabled:boolean;schedu
 export type Project={id:string;name:string};
 export type Settings={voiceLang:string;autoSpeak:boolean};
 export type NovaEvent={type:'text';delta:string}|{type:'block';block:Block};
-/** Plivex's AI must implement this. UI never talks to Supabase/Gemini directly. */
-export interface NovaAdapter{
-  isDemo?:boolean;
-  stream(chatId:string,messages:Msg[],files:File[],signal:AbortSignal,projectId?:string):AsyncIterable<NovaEvent>;
-  confirm(blockId:string,approve:boolean):Promise<{ok:boolean;text:string}>;
-  overview():Promise<Block[]>;
-  listChats():Promise<Chat[]>;
-  getChat?(id:string):Promise<Chat|null>;
-  searchMessages?(query:string):Promise<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>;
-  saveChat(chat:Chat):Promise<void>;
-  listMemory?():Promise<Memory[]>;saveMemory?(m:Memory):Promise<void>;deleteMemory?(id:string):Promise<void>;
-  listSchedules?():Promise<Schedule[]>;saveSchedule?(s:Schedule):Promise<void>;deleteSchedule?(id:string):Promise<void>;
-  listProjects?():Promise<Project[]>;saveProject?(p:Project):Promise<void>;
-}
+export interface NovaAdapter{isDemo?:boolean;stream(chatId:string,messages:Msg[],files:File[],signal:AbortSignal,projectId?:string):AsyncIterable<NovaEvent>;confirm(blockId:string,approve:boolean):Promise<{ok:boolean;text:string}>;overview():Promise<Block[]>;listChats():Promise<Chat[]>;getChat?(id:string):Promise<Chat|null>;searchMessages?(query:string):Promise<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>;saveChat(chat:Chat):Promise<void>;listMemory?():Promise<Memory[]>;saveMemory?(m:Memory):Promise<void>;deleteMemory?(id:string):Promise<void>;listSchedules?():Promise<Schedule[]>;saveSchedule?(s:Schedule):Promise<void>;deleteSchedule?(id:string):Promise<void>;listProjects?():Promise<Project[]>;saveProject?(p:Project):Promise<void>;}

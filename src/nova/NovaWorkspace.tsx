@@ -4,11 +4,12 @@ import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
 import {MemoryView,ProjectsView,ScheduleView,SettingsView,ArtifactModal} from './panels';
 import {Rich} from './markdown';
 import {Blocks} from './blocks';
+import NovaHome from './NovaHome';
 import './nova.css';
 const uid=()=>crypto.randomUUID();
 const SUGGEST=['Aaj ki sales ka summary do','Pending invoices kitne hain?','Is mahine ka expense vs sales','Low stock products dikhao'];
-type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void};
-export default function NovaWorkspace({adapter,onInvoiceDesk,onBack}:Props){
+type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void;userName?:string;workspaceChip?:string};
+export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,workspaceChip}:Props){
   const [chats,setChats]=useState<Chat[]>([]);const [cur,setCur]=useState<Chat>(()=>({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[]}));
   const [q,setQ]=useState('');const [remoteResults,setRemoteResults]=useState<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>([]);const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
   const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);
@@ -68,8 +69,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack}:Props){
       {q.trim()&&remoteResults.length>0&&<div className="nv-search-results">{remoteResults.map(result=><button key={result.message_id} className="nv-card nv-art" onClick={async()=>{const chat=await adapter.getChat?.(result.conversation_id);if(chat){setCur(chat);setProj(chat.projectId||"");setView("chat");setMenu(false);}}}><b>{result.title}</b><small>{result.snippet}</small></button>)}</div>}
       <ul>{shown.map(c=><li key={c.id}><button className={c.id===cur.id?'on':''} onClick={()=>{setCur(c);setMenu(false);}}>{c.title}</button></li>)}{!shown.length&&<li className="nv-empty">{q?'No chats match.':'No chats yet.'}</li>}</ul></aside>
     <main className="nv-main">{view==='memory'?<MemoryView adapter={adapter}/>:view==='projects'?<ProjectsView adapter={adapter} onPick={id=>{setProj(id);setView('chat');setMenu(true);}}/>:view==='schedule'?<ScheduleView adapter={adapter}/>:view==='settings'?<SettingsView s={settings} set={saveSettings}/>:<>
-      <div className="nv-scrollarea">{!cur.messages.length?<div className="nv-hello"><h2>What should we look at today?</h2><p>Ask about sales, invoices, stock or expenses in Hindi, Hinglish or English.</p>
-        <div className="nv-chips">{SUGGEST.map(s=><button key={s} onClick={()=>send(s)}>{s}</button>)}</div></div>
+      <div className="nv-scrollarea">{!cur.messages.length?<NovaHome overview={overview} err={ovErr} onRetry={loadOv} userName={userName} chip={workspaceChip} adapter={adapter} onAsk={p=>send(p)} onResult={addResult} onOpen={setArt}/>
         :cur.messages.map(m=><div key={m.id} className={`nv-msg ${m.role}`}>
           {m.files?.map(f=><span className="nv-file" key={f}>📎 {f}</span>)}
           {m.role==='user'?(editing?.id===m.id?<><textarea className="nv-in" rows={3} value={editing.text} onChange={e=>setEditing({id:m.id,text:e.target.value})}/><div className="nv-row"><button className="nv-btn ghost" onClick={()=>setEditing(null)}>Cancel</button><button className="nv-btn" onClick={saveEdit}>Save and resend</button></div></>:<p className="nv-user-text" data-message-content={m.id} onContextMenu={e=>{e.preventDefault();setMessageMenu({id:m.id,x:Math.min(e.clientX,window.innerWidth-230),y:Math.min(e.clientY,window.innerHeight-230)});}} onPointerDown={e=>{if(e.pointerType==='touch'){holdTimer.current=setTimeout(()=>setMessageMenu({id:m.id,x:Math.min(e.clientX,window.innerWidth-230),y:Math.min(e.clientY,window.innerHeight-230)}),520);}}} onPointerUp={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}} onPointerLeave={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}} onPointerMove={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}}>{m.text}</p>):<>{m.text&&<Rich text={m.text}/>}{m.pending&&!m.text&&<span className="nv-dots" aria-label="Nova is thinking"><i/><i/><i/></span>}
