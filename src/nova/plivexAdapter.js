@@ -1,4 +1,5 @@
 import { createNovaAdapter } from "@/lib/novaAdapter";
+import { loadPlivexOverview } from "./plivexOverview";
 import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../shared/nova-schedule-utils.mjs";
 
 export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
@@ -8,9 +9,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
   return {
     isDemo: false,
     async overview() {
-      // The supplied UI supports overview blocks; the existing Plivex adapter does not
-      // expose a separate overview query, so don't fabricate business figures.
-      return [];
+      return loadPlivexOverview({ workspaceId });
     },
     listChats: backend.listChats,
     getChat: backend.getChat,
@@ -111,6 +110,11 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
         if (delta) yield { type: "text", delta };
       } else if (finalText && finalText !== sent) {
         yield { type: "text", delta: finalText };
+      }
+      // WIRE-4: render only blocks produced by assistant-chat from verified workspace queries.
+      for (const block of Array.isArray(result?.blocks) ? result.blocks : []) yield { type: "block", block };
+      if (Array.isArray(result?.suggestions) && result.suggestions.length) {
+        yield { type: "block", block: { type: "actions", items: result.suggestions.slice(0, 4).map((item) => ({ label: String(item.label || "").slice(0, 48), prompt: String(item.prompt || item.label || "") })) } };
       }
       const actions = result?.pendingActions || (result?.pendingAction ? [result.pendingAction] : []);
       if (actions.length) {
