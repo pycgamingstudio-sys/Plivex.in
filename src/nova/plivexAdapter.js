@@ -34,16 +34,22 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
           : task.schedule_kind === "monthly" ? "1st of every month, 9:00 AM"
           : "Every day, 9:00 AM",
         enabled: Boolean(task.enabled),
+        schedule_kind: task.schedule_kind,
+        timezone: task.timezone,
+        metadata: task.metadata || {},
+        next_run_at: task.next_run_at || null,
+        approval_required: task.approval_required,
+        last_status: task.last_status,
       }));
     },
     async saveSchedule(schedule) {
       if (!classifyNovaScheduledPrompt(schedule.prompt)) {
         throw new Error("Scheduled tasks are limited to read-only business reports. Write actions always require your approval.");
       }
-      const schedule_kind = schedule.when.includes("Monday") ? "weekly"
-        : schedule.when.includes("month") ? "monthly" : "daily";
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-      const metadata = { localTime: "09:00", weekday: 1, dayOfMonth: 1 };
+      const schedule_kind = schedule.schedule_kind || (schedule.when.includes("Monday") ? "weekly"
+        : schedule.when.includes("month") ? "monthly" : "daily");
+      const timezone = schedule.timezone || Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+      const metadata = schedule.metadata || { localTime: "09:00", weekday: 1, dayOfMonth: 1 };
       return backend.saveSchedule({
         id: schedule.id,
         prompt: schedule.prompt,
