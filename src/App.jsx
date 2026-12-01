@@ -241,7 +241,7 @@ function App() {
           <WorkspaceTeamProvider>
             <Router>
               <ScrollToTop />
-              <Suspense fallback={<PlivexLogoLoader />}><AuthenticatedApp /></Suspense>
+              <Suspense fallback={<PlivexLogoLoader centered />}><AuthenticatedApp /></Suspense>
             </Router>
           </WorkspaceTeamProvider>
           <Toaster />
