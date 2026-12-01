@@ -22,9 +22,10 @@ test("assistant-chat emits structured blocks and suggestions from the verified c
 
 test("Nova identity uses verified AuthContext fields and the workspace currency source", () => {
   const page = read("../../pages/NovaPage.jsx");
-  const auth = read("../../lib/AuthContext.jsx");
+  const auth = read("../../api/auth-adapter.js");
   assert.match(auth, /full_name/);
   assert.match(auth, /country_code/);
+  assert.match(auth, /currency_code/);
   assert.match(page, /user\?\.full_name/);
   assert.match(page, /user\?\.country_code/);
   assert.match(page, /workspace_settings/);
