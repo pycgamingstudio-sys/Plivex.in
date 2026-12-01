@@ -13,6 +13,8 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId }) {
       return [];
     },
     listChats: backend.listChats,
+    getChat: backend.getChat,
+    searchMessages: backend.searchMessages,
     saveChat: backend.saveChat,
     listProjects: backend.listProjects,
     async saveProject(project) {
