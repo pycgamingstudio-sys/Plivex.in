@@ -13,8 +13,9 @@ test("all seven supported countries have explicit local currencies and prices", 
   }
 });
 
-test("Cashfree currency allowlist does not overstate AED availability", () => {
-  assert.deepEqual(CASHFREE_CURRENCIES, ["INR","USD","GBP","CAD","AUD","SGD"]);
+test("Cashfree is restricted to INR while international billing is routed separately", () => {
+  assert.deepEqual(CASHFREE_CURRENCIES, ["INR"]);
+  assert.equal(getBillingForCountry("IN").paymentEnabled, true);
   assert.equal(getBillingForCountry("AE").paymentEnabled, false);
   assert.equal(getBillingForCountry("US").currency, "USD");
 });
