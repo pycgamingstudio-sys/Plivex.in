@@ -42,6 +42,9 @@ test("production Worker is configured to build the unified single-app edition", 
   const workflow = read(".github/workflows/deploy-cloudflare.yml");
   assert.equal(config.vars.VITE_APP_EDITION, "unified");
   assert.equal(config.previews.vars.VITE_APP_EDITION, "unified");
-  assert.match(workflow, /VITE_APP_EDITION=unified npm run build/);
+  assert.match(workflow, /VITE_APP_EDITION:\s+unified/);
+  assert.match(workflow, /VITE_PADDLE_ENV:\s+production/);
+  assert.match(workflow, /VITE_PADDLE_CLIENT_TOKEN:\s+\$\{\{\s*secrets\.VITE_PADDLE_CLIENT_TOKEN\s*\}\}/);
+  assert.match(workflow, /run:\s+npm run build/);
   assert.match(workflow, /VITE_APP_EDITION=unified npm run verify:build-env/);
 });
