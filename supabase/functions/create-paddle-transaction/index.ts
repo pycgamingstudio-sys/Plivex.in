@@ -65,7 +65,8 @@ Deno.serve(async (req: Request) => {
     if (!billing) return json({ error: "This workspace country has no billing configuration." }, 409, origin);
     if (!billing.paymentEnabled) return json({ error: "Subscriptions are not enabled for this workspace country yet." }, 409, origin);
     const currency = billing.currency;
-    if (workspace?.currency_code && workspace.currency_code !== currency) return json({ error: "Workspace currency does not match its selected country." }, 409, origin);
+    const expectedWorkspaceCurrency = countryCode === "AE" ? "AED" : currency;
+    if (workspace?.currency_code && workspace.currency_code !== expectedWorkspaceCurrency) return json({ error: "Workspace currency does not match its selected country." }, 409, origin);
     const plan = PLANS[planId];
     const amountMinor = plan.period === "year" ? undefined : billing.monthly?.[plan.tier];
     if (typeof amountMinor !== "number" || !Number.isSafeInteger(amountMinor) || amountMinor <= 0) return json({ error: "This plan is not available for the selected workspace country." }, 409, origin);
@@ -107,7 +108,7 @@ Deno.serve(async (req: Request) => {
           items: [{ price_id: priceId, quantity: 1 }],
           collection_mode: "automatic",
           enable_checkout: true,
-          checkout: { url: appBase + "/payment-result" },
+          checkout: { url: appBase + "/payment-result?provider=paddle&payment=pending" },
           custom_data: {
             plivex_order_id: orderId,
             plivex_subscription_id: order.id,

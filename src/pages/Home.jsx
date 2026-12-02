@@ -9,6 +9,7 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import { KEYS, pushItem, genId, deductStockForInvoice, loadState, removeState, tenantKey, saveInvoiceToServer } from "@/lib/stores";
 import { useAuth } from "@/lib/AuthContext";
 import { startCashfreeCheckout } from "@/lib/cashfree";
+import { startPaddleCheckout } from "@/lib/paddle";
 import { usePaywall } from "@/lib/paywall";
 import { createInvoiceShareLink } from "@/lib/invoiceShare";
 import { trackStaffAction } from "@/lib/staffTracking";
@@ -82,7 +83,7 @@ function Sidebar({ onNew, onPricing }) {
     ? "Choose and verify your Workspace country to see regional pricing."
     : user.country_code !== "IN"
       ? regionalBilling
-        ? `Basic ${formatPlanPrice(regionalBilling.monthly.basic, regionalBilling.currency, regionalLocale)} · Pro ${formatPlanPrice(regionalBilling.monthly.pro, regionalBilling.currency, regionalLocale)}/month. International checkout is not active yet.`
+        ? `Basic ${formatPlanPrice(regionalBilling.monthly.basic, regionalBilling.currency, regionalLocale)} · Pro ${formatPlanPrice(regionalBilling.monthly.pro, regionalBilling.currency, regionalLocale)}/month. Secure international checkout via Paddle.${user.country_code === "AE" ? " Workspace invoices remain in AED." : ""}`
         : `Workspace currency ${user.currency_code || ""}. Pricing is unavailable until country and currency are verified.`
       : "Three polished PDF exports, then keep going for ₹249/month.";
   return (
@@ -542,14 +543,25 @@ export default function Home() {
   }, [location.key]);
   const checkout = async (plan) => {
     setCheckoutNotice("");
-    // Cashfree opens a hosted page with a full browser redirect; remember the intent so
-    // the download resumes when the verified payment brings the user back here.
-    try { sessionStorage.setItem("plivex:pendingDownload", "1"); } catch { /* ignore */ }
     try {
-      await startCashfreeCheckout({ planId: plan.id });
+      if (activeWorkspaceCountry === "IN") {
+        // Keep the existing India Cashfree flow and its post-payment download intent unchanged.
+        try { sessionStorage.setItem("plivex:pendingDownload", "1"); } catch { /* ignore */ }
+        await startCashfreeCheckout({ planId: plan.id });
+        return;
+      }
+      const paddlePlanId = plan.id === "basic_global"
+        ? "basic_monthly"
+        : plan.id === "pro_global" ? "pro_monthly" : null;
+      if (!paddlePlanId) throw new Error("This international plan is not configured for Paddle checkout.");
+      await startPaddleCheckout({ planId: paddlePlanId });
     } catch (error) {
-      setCheckoutNotice(error?.message || "Cashfree checkout could not be started. Please try again.");
-      try { sessionStorage.removeItem("plivex:pendingDownload"); } catch { /* ignore */ }
+      setCheckoutNotice(error?.message || (activeWorkspaceCountry === "IN"
+        ? "Cashfree checkout could not be started. Please try again."
+        : "Paddle checkout could not be started. Please try again."));
+      if (activeWorkspaceCountry === "IN") {
+        try { sessionStorage.removeItem("plivex:pendingDownload"); } catch { /* ignore */ }
+      }
     }
   };
   const handleWhatsApp = () => {
