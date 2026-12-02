@@ -35,7 +35,7 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   const pricingModal = await read("../../../src/components/invoice/InvoicePricingModal.jsx");
   const resultPage = await read("../../../src/pages/PaymentResult.jsx");
   assert.match(client, /create-paddle-transaction/);
-  assert.match(home, /startPaddleCheckout\\(\\{ planId: paddlePlanId \\}\\)/);
+  assert.match(home, /startPaddleCheckout\(\{ planId: paddlePlanId \}\)/);
   assert.match(home, /activeWorkspaceCountry === "IN"/);
   assert.match(pricingModal, /normalizedCountryCode === "AE" \? "AED" : billingConfig\.currency/);
   assert.match(pricingModal, /Secure checkout via Paddle/);
