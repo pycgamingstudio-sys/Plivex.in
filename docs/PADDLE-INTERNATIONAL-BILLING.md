@@ -41,6 +41,17 @@ Apply and verify the appearance separately in the Sandbox and Live Paddle enviro
 
 Subscribe to `transaction.completed` and `subscription.canceled`. Signature verification uses the raw request body and the endpoint-specific `PADDLE_WEBHOOK_SECRET`. Access is activated only after a verified completed transaction is applied to the subscription ledger.
 
+## Production readiness audit (2026-12-02)
+
+Read-only inspection of the connected Paddle production account found:
+- `plivex.in` is an approved checkout domain.
+- The production Paddle catalog currently returns **zero Price records** and only one active product (Basic). The required country/plan recurring Price IDs are therefore not ready.
+- The default payment link is unset. The transaction function supplies its own Plivex return URL, but confirm Paddle's current checkout requirements before enabling live transactions.
+- The notification destination list did not return destination records (the API pagination metadata reported an estimated total of two, so this needs Dashboard/API reconciliation). Do not assume the webhook is receiving events until its active destination and signing secret are confirmed.
+- The currently deployed `create-paddle-transaction` function's embedded AU price map differs from the canonical repository source: deployed values are 79900/149900 minor units while the source map is 799/1499. Deploy the canonical shared helper before enabling AU checkout.
+
+Until prices, webhook delivery, Supabase Edge Function secrets, and the deployed helper are reconciled, international Paddle checkout must be treated as **not production-ready**.
+
 ## Security and launch notes
 
 - Paddle API keys and webhook secrets stay in Supabase Edge Function secrets; no Paddle secret belongs in frontend environment variables.
