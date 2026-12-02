@@ -12,6 +12,9 @@ test("Paddle international checkout is isolated from India Cashfree and uses per
   assert.match(create, /countryCode === "IN"/);
   assert.match(create, /transaction\?\.currency_code !== currency/);
   assert.match(create, /subtotalMinor !== amountMinor/);
+  assert.match(create, /countryCode === "AE" \? "AED" : currency/);
+  assert.match(create, /PADDLE_PRICE_ID_/);
+  assert.match(create, /currency, amountMinor, countryCode, planId/);
 });
 
 test("Paddle webhook verifies raw-body signatures and activates only completed transactions", async () => {
@@ -29,8 +32,15 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
 
 test("Paddle frontend opens only a server-created HTTPS checkout URL", async () => {
   const client = await read("../../../src/lib/paddle.js");
+  const home = await read("../../../src/pages/Home.jsx");
+  const pricingModal = await read("../../../src/components/invoice/InvoicePricingModal.jsx");
   const resultPage = await read("../../../src/pages/PaymentResult.jsx");
   assert.match(client, /create-paddle-transaction/);
+  assert.match(home, /startPaddleCheckout\(\{ planId: paddlePlanId \}\)/);
+  assert.match(home, /activeWorkspaceCountry === "IN"/);
+  assert.match(pricingModal, /normalizedCountryCode === "AE" \? "AED" : billingConfig\.currency/);
+  assert.match(pricingModal, /Secure checkout via Paddle/);
+  assert.match(pricingModal, /billingConfig\?\.paymentEnabled/);
   assert.match(client, /checkoutUrl\.startsWith\("https:\/\/"\)/);
   assert.match(client, /window\.location\.assign/);
   assert.match(client, /VITE_PADDLE_ENV/);
