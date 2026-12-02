@@ -19,10 +19,12 @@ export default function PaymentResult() {
   const navigate = useNavigate();
   const status = params.get("payment") || "pending";
   const provider = params.get("provider") || "";
-  const paddleTransactionId = params.get("_ptxn") || params.get("txnid");
+  const paddleTransactionId = params.get("_ptxn");
   const isPaddleFlow = provider === "paddle" || Boolean(params.get("_ptxn"));
   const [paddleStatus, setPaddleStatus] = useState("pending");
+  const [paddleError, setPaddleError] = useState("");
   const [paddleCheckMessage, setPaddleCheckMessage] = useState("");
+  const paddleOpened = useRef(false);
   const [isChecking, setIsChecking] = useState(false);
   const checkingRef = useRef(false);
   const nextPath = useMemo(() => safeNextPath(params.get("next")), [params]);
@@ -63,6 +65,50 @@ export default function PaymentResult() {
       setIsChecking(false);
     }
   }, [txnid]);
+
+  useEffect(() => {
+    // Paddle payment links append _ptxn. Initialize Paddle.js only on that
+    // checkout-entry URL; the success URL carries txnid instead so it never
+    // reopens a completed checkout.
+    if (!paddleTransactionId || paddleOpened.current) return undefined;
+    const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN;
+    if (!token) {
+      setPaddleError("Paddle checkout is not configured. Please contact Plivex support.");
+      return undefined;
+    }
+    let active = true;
+    let script = document.querySelector('script[src="https://cdn.paddle.com/paddle/v2/paddle.js"]');
+    const openCheckout = () => {
+      if (!active || paddleOpened.current || !window.Paddle) return;
+      try {
+        if ((import.meta.env.VITE_PADDLE_ENV || "sandbox") === "sandbox") window.Paddle.Environment.set("sandbox");
+        const successUrl = window.location.origin + "/payment-result?provider=paddle&payment=pending&txnid=" + encodeURIComponent(paddleTransactionId);
+        paddleOpened.current = true;
+        window.Paddle.Initialize({
+          token,
+          checkout: { settings: { successUrl, displayMode: "overlay", theme: "light" } },
+          eventCallback: (event) => {
+            if (event?.name === "checkout.completed") {
+              setPaddleCheckMessage("Payment submitted. Waiting for Plivex to verify the signed Paddle confirmation…");
+            }
+          },
+        });
+      } catch (error) {
+        setPaddleError(error?.message || "Paddle Checkout could not be opened. Please retry from Plivex.");
+      }
+    };
+    if (window.Paddle) openCheckout();
+    else if (script) script.addEventListener("load", openCheckout, { once: true });
+    else {
+      script = document.createElement("script");
+      script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
+      script.async = true;
+      script.addEventListener("load", openCheckout, { once: true });
+      script.addEventListener("error", () => setPaddleError("Paddle Checkout could not load. Please retry later."), { once: true });
+      document.head.appendChild(script);
+    }
+    return () => { active = false; };
+  }, [paddleTransactionId]);
 
   useEffect(() => {
     if (!isPaddleFlow || !txnid) return undefined;
@@ -144,6 +190,7 @@ export default function PaymentResult() {
         )}
 
         {isSuccess && <p className="mt-5 text-xs font-medium text-emerald-700">Your subscription has been verified by Plivex.</p>}
+        {isPaddleFlow && paddleError && <p role="alert" className="mt-5 text-xs text-rose-700">{paddleError}</p>}
         {isPaddleFlow && paddleCheckMessage && <p role="status" aria-live="polite" className="mt-5 text-xs leading-5 text-slate-600">{paddleCheckMessage}</p>}
         {isPaddleFlow && !isSuccess && !isFailed && <button type="button" disabled={isChecking} onClick={() => void refreshPaddleStatus()} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D8CCF5] bg-white px-4 py-2 text-sm font-semibold text-[#6D28D9] transition hover:bg-[#F8F5FF] disabled:cursor-wait disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${isChecking ? "animate-spin" : ""}`} />Check payment status</button>}
         {isFailed && <Link to="/pricing" className="mt-5 text-sm font-semibold text-[#6D28D9] underline underline-offset-4">View plans and try again</Link>}
