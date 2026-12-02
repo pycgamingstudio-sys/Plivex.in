@@ -49,7 +49,11 @@ jobs:
         run: npm run test:global
 
       - name: Build the single unified production app
-        run: VITE_APP_EDITION=unified npm run build
+        env:
+          VITE_APP_EDITION: unified
+          VITE_PADDLE_ENV: production
+          VITE_PADDLE_CLIENT_TOKEN: ${{ secrets.VITE_PADDLE_CLIENT_TOKEN }}
+        run: npm run build
       - name: Verify unified public build configuration
         run: VITE_APP_EDITION=unified npm run verify:build-env
 
