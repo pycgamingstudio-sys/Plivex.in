@@ -1,7 +1,7 @@
 export const PADDLE_BILLING: Record<string,{currency:string;paymentEnabled:boolean;monthly:{basic:number;pro:number}}> = {
   US:{currency:"USD",paymentEnabled:true,monthly:{basic:599,pro:999}},
   GB:{currency:"GBP",paymentEnabled:true,monthly:{basic:499,pro:899}},
-  AE:{currency:"AED",paymentEnabled:false,monthly:{basic:1900,pro:3500}},
+  AE:{currency:"USD",paymentEnabled:true,monthly:{basic:517,pro:953}},
   CA:{currency:"CAD",paymentEnabled:true,monthly:{basic:799,pro:1299}},
   AU:{currency:"AUD",paymentEnabled:true,monthly:{basic:799,pro:1499}},
   SG:{currency:"SGD",paymentEnabled:true,monthly:{basic:699,pro:1299}},
