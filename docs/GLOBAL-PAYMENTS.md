@@ -43,7 +43,7 @@ India yearly prices remain INR 999 (Basic) and INR 1,599 (Pro). International ye
 - Only a verified `transaction.completed` webhook can apply the Paddle payment through `apply_paddle_subscription_payment`.
 - Paddle cancellation events sync cancellation state to the matching Paddle subscription only.
 - Required server secrets: `PADDLE_API_KEY`, `PADDLE_ENV`, `PADDLE_WEBHOOK_SECRET`, and country/plan-specific `PADDLE_PRICE_ID_*` values.
-- Paddle hosted checkout appearance is controlled in Paddle Dashboard. Match Plivex with a light appearance, logo, and primary colour `#6D28D9`; verify Sandbox and Live separately.
+- Paddle production checkout styles have been aligned with Plivex: light-mode primary colour `#6D28D9`, white backgrounds, rounded controls, and sans-serif typography. The overlay primary colour is also `#6D28D9`. Logo/account identity is managed separately in Paddle's account branding. Sandbox styling must be configured and verified separately.
 
 ## Release and operational boundaries
 
