@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowRight, CheckCircle2, Clock3, Home, RefreshCw, X, XCircle } from "lucide-react";
@@ -24,6 +24,7 @@ export default function PaymentResult() {
   const [paddleStatus, setPaddleStatus] = useState("pending");
   const [paddleCheckMessage, setPaddleCheckMessage] = useState("");
   const [isChecking, setIsChecking] = useState(false);
+  const checkingRef = useRef(false);
   const nextPath = useMemo(() => safeNextPath(params.get("next")), [params]);
   const [seconds, setSeconds] = useState(15);
   const currency = (params.get("currency") || "INR").toUpperCase();
@@ -33,7 +34,8 @@ export default function PaymentResult() {
   const plan = params.get("plan");
 
   const refreshPaddleStatus = useCallback(async () => {
-    if (!txnid || isChecking) return;
+    if (!txnid || checkingRef.current) return;
+    checkingRef.current = true;
     setIsChecking(true);
     setPaddleCheckMessage("Checking your Plivex payment record…");
     try {
@@ -57,9 +59,10 @@ export default function PaymentResult() {
     } catch {
       setPaddleCheckMessage("We could not refresh the payment record just now. Please try again shortly.");
     } finally {
+      checkingRef.current = false;
       setIsChecking(false);
     }
-  }, [txnid, isChecking]);
+  }, [txnid]);
 
   useEffect(() => {
     if (!isPaddleFlow || !txnid) return undefined;
