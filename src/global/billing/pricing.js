@@ -4,7 +4,7 @@ export const GLOBAL_BILLING = Object.freeze({
   IN: Object.freeze({ currency: "INR", paymentEnabled: true, monthly: Object.freeze({ basic: 19900, pro: 24900 }), yearly: Object.freeze({ basic: 99900, pro: 159900 }) }),
   US: Object.freeze({ currency: "USD", paymentEnabled: true, monthly: Object.freeze({ basic: 599, pro: 999 }) }),
   GB: Object.freeze({ currency: "GBP", paymentEnabled: true, monthly: Object.freeze({ basic: 499, pro: 899 }) }),
-  AE: Object.freeze({ currency: "AED", paymentEnabled: false, monthly: Object.freeze({ basic: 1900, pro: 3500 }) }),
+  AE: Object.freeze({ currency: "USD", paymentEnabled: true, monthly: Object.freeze({ basic: 517, pro: 953 }) }),
   CA: Object.freeze({ currency: "CAD", paymentEnabled: true, monthly: Object.freeze({ basic: 799, pro: 1299 }) }),
   AU: Object.freeze({ currency: "AUD", paymentEnabled: true, monthly: Object.freeze({ basic: 799, pro: 1499 }) }),
   SG: Object.freeze({ currency: "SGD", paymentEnabled: true, monthly: Object.freeze({ basic: 699, pro: 1299 }) }),
@@ -27,8 +27,9 @@ export function resolveWorkspaceBillingContext(countryCode, currencyCode) {
   const config = getBillingForCountry(normalizedCountry);
   if (!config) return { ok:false, reason:"country_not_configured", countryCode:normalizedCountry, config:null, currencyCode:"" };
   const normalizedCurrency = typeof currencyCode === "string" ? currencyCode.trim().toUpperCase() : "";
-  if (normalizedCurrency && normalizedCurrency !== config.currency) {
-    return { ok:false, reason:"workspace_currency_mismatch", countryCode:normalizedCountry, expectedCurrency:config.currency, config:null, currencyCode:"" };
+  const expectedWorkspaceCurrency = normalizedCountry === "AE" ? "AED" : config.currency;
+  if (normalizedCurrency && normalizedCurrency !== expectedWorkspaceCurrency) {
+    return { ok:false, reason:"workspace_currency_mismatch", countryCode:normalizedCountry, expectedCurrency:expectedWorkspaceCurrency, config:null, currencyCode:"" };
   }
-  return { ok:true, reason:null, countryCode:normalizedCountry, config, currencyCode:config.currency };
+  return { ok:true, reason:null, countryCode:normalizedCountry, config, currencyCode:config.currency, workspaceCurrencyCode:expectedWorkspaceCurrency };
 }
