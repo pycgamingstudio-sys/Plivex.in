@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { CASHFREE_CURRENCIES, GLOBAL_BILLING, formatPlanPrice, getBillingForCountry } from "../billing/pricing.js";
+import { CASHFREE_CURRENCIES, GLOBAL_BILLING, formatPlanPrice, getBillingForCountry, resolveWorkspaceBillingContext } from "../billing/pricing.js";
 import { COUNTRY_REGISTRY } from "../countries/country-registry.js";
 
 test("all seven supported countries have explicit local currencies and prices", () => {
@@ -8,7 +8,7 @@ test("all seven supported countries have explicit local currencies and prices", 
   for (const country of COUNTRY_REGISTRY) {
     const config = GLOBAL_BILLING[country.code];
     assert.ok(config, `Missing billing configuration for ${country.code}`);
-    assert.equal(config.currency, country.currencyCode);
+    assert.equal(config.currency, country.code === "AE" ? "USD" : country.currencyCode);
     assert.ok(config.monthly.basic > 0 && config.monthly.pro > config.monthly.basic, `Invalid tier pricing for ${country.code}`);
   }
 });
@@ -16,8 +16,18 @@ test("all seven supported countries have explicit local currencies and prices", 
 test("Cashfree is restricted to INR while international billing is routed separately", () => {
   assert.deepEqual(CASHFREE_CURRENCIES, ["INR"]);
   assert.equal(getBillingForCountry("IN").paymentEnabled, true);
-  assert.equal(getBillingForCountry("AE").paymentEnabled, false);
+  assert.equal(getBillingForCountry("AE").paymentEnabled, true);
   assert.equal(getBillingForCountry("US").currency, "USD");
+});
+
+test("UAE subscription prices use USD while UAE workspace invoices retain AED", () => {
+  const billing = getBillingForCountry("AE");
+  assert.equal(COUNTRY_REGISTRY.find((country) => country.code === "AE").currencyCode, "AED");
+  assert.equal(billing.currency, "USD");
+  assert.deepEqual(billing.monthly, { basic: 517, pro: 953 });
+  assert.equal(formatPlanPrice(billing.monthly.basic, billing.currency, "en-AE"), new Intl.NumberFormat("en-AE", { style:"currency", currency:"USD" }).format(5.17));
+  assert.equal(resolveWorkspaceBillingContext("AE", "AED").ok, true);
+  assert.equal(resolveWorkspaceBillingContext("AE", "AED").currencyCode, "USD");
 });
 
 test("unknown country is not silently converted to India", () => {
