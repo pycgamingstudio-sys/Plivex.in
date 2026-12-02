@@ -12,6 +12,7 @@ test("Paddle international checkout is isolated from India Cashfree and uses per
   assert.match(create, /countryCode === "IN"/);
   assert.match(create, /transaction\?\.currency_code !== currency/);
   assert.match(create, /subtotalMinor !== amountMinor/);
+  assert.match(create, /payment-result\?provider=paddle&payment=pending/);
 });
 
 test("Paddle webhook verifies raw-body signatures and activates only completed transactions", async () => {
@@ -19,7 +20,7 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
   const webhook = await read("../../../supabase/functions/paddle-webhook/index.ts");
   const migration = await read("../../../supabase/migrations/20261122190000_paddle_billing.sql");
   assert.match(helper, /HMAC/);
-  assert.match(helper, /Paddle-Signature|h1/);
+  assert.match(helper, /h1/);
   assert.match(webhook, /verifyPaddleWebhookSignature/);
   assert.match(webhook, /transaction.completed/);
   assert.match(webhook, /apply_paddle_subscription_payment/);
@@ -27,20 +28,27 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
   assert.match(migration, /GRANT EXECUTE.*service_role/s);
 });
 
-test("Paddle frontend opens only a server-created HTTPS checkout URL", async () => {
+test("Paddle hosted checkout returns to Plivex without reopening the checkout", async () => {
   const client = await read("../../../src/lib/paddle.js");
   const resultPage = await read("../../../src/pages/PaymentResult.jsx");
   assert.match(client, /create-paddle-transaction/);
   assert.match(client, /checkoutUrl\.startsWith\("https:\/\/"\)/);
   assert.match(client, /window\.location\.assign/);
-  assert.match(client, /VITE_PADDLE_ENV/);
-  assert.match(resultPage, /VITE_PADDLE_CLIENT_TOKEN/);
-  assert.match(resultPage, /Paddle\.Initialize/);
-  assert.match(resultPage, /checkout:\{ settings:\{ successUrl/);
-  assert.match(resultPage, /subscriptions.*status/);
+  assert.doesNotMatch(client, /VITE_PADDLE_CLIENT_TOKEN/);
+  assert.match(resultPage, /subscriptions/);
+  assert.match(resultPage, /setInterval/);
+  assert.match(resultPage, /Check payment status/);
+  assert.doesNotMatch(resultPage, /Paddle\.Initialize/);
 });
 
-test("Australian Basic monthly pricing preserves the pre-existing configured minor-unit values", async () => {
+test("Paddle return screen uses the Plivex light purple brand palette", async () => {
+  const resultPage = await read("../../../src/pages/PaymentResult.jsx");
+  assert.match(resultPage, /#6D28D9/);
+  assert.match(resultPage, /#F8F7FC/);
+  assert.match(resultPage, /PLIVEX/);
+});
+
+test("Australian Basic monthly pricing preserves the configured minor-unit values", async () => {
   const pricing = await read("../billing/pricing.js");
   const helper = await read("../../../supabase/functions/_shared/paddle.ts");
   assert.match(pricing, /AU: Object\.freeze\(\{ currency: "AUD".*monthly: Object\.freeze\(\{ basic: 799, pro: 1499/);
