@@ -40,6 +40,8 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /Check payment status/);
   assert.match(resultPage, /if \(!paddleTransactionId \|\| paddleOpened\.current\)/);
   assert.match(resultPage, /successUrl.*txnid=/s);
+  assert.match(resultPage, /if \(!paddleTransactionId \|\| paddleOpened\.current\)/);
+  assert.match(resultPage, /successUrl.*txnid=/s);
   assert.match(resultPage, /Paddle\.Initialize/);
 });
 
