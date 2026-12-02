@@ -29,9 +29,10 @@ export function PricingModal({ onClose, onCheckout, checkoutNotice, currentPlan,
   const billingLocale = getCountryByCode(normalizedCountryCode)?.locales?.[0] || "en";
   // Pricing is shown only when both the canonical workspace country and its
   // exact base currency are verified. A blank currency is never treated as a match.
+  // UAE invoices remain in AED, while Paddle subscription prices are charged in USD.
   const currencyMatches = isIndiaPricing
     ? normalizedCurrencyCode === "INR"
-    : Boolean(billingConfig && normalizedCurrencyCode === billingConfig.currency);
+    : Boolean(billingConfig && normalizedCurrencyCode === (normalizedCountryCode === "AE" ? "AED" : billingConfig.currency));
   const pricingVerified = !profileLoading && (isIndiaPricing ? currencyMatches : Boolean(isGlobalPricing && billingConfig && currencyMatches));
   const displayPlans = isIndiaPricing && pricingVerified
     ? PRICING_PLANS.map((plan) => isVirendraAccount && plan.id === "basic_monthly" ? { ...plan, price:25, amount:2500, badge:"SPECIAL PRICE" } : plan)
@@ -68,7 +69,7 @@ export function PricingModal({ onClose, onCheckout, checkoutNotice, currentPlan,
             <CurrentPlanCard planName={currentPlan.planName} benefits={activePlan?.included || []} startedAt={currentPlan.startedAt} expiresAt={currentPlan.expiresAt} />
           )}
           {profileLoading && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Loading your verified Workspace country and currency…</p>}
-          {!profileLoading && isGlobalPricing && pricingVerified && <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-950">Prices are displayed for your verified workspace country and currency. International subscription checkout is not active yet; invoice base-currency downloads remain separate from additional-currency access.</p>}
+          {!profileLoading && isGlobalPricing && pricingVerified && <p className="mb-4 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[11px] leading-relaxed text-amber-950">{normalizedCountryCode === "AE" ? "UAE subscriptions are charged in USD. Your workspace invoices and records remain in AED." : "Prices are displayed for your verified workspace country. International subscriptions are charged through Paddle."} Invoice base-currency documents remain separate from subscription currency.</p>}
           {!profileLoading && !normalizedCountryCode && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Your workspace country is still being verified. Plivex will not substitute Indian pricing. Your saved invoice data remains available.</p>}
           {!profileLoading && normalizedCountryCode && !pricingVerified && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Workspace country and currency do not match a verified pricing configuration. No substitute pricing is shown.</p>}
           {!profileLoading && isGlobalPricing && !pricingVerified && <p className="rounded-xl border border-dashed p-5 text-center text-sm text-muted-foreground">Subscription pricing for this workspace country is not available or could not be verified. Plivex has not substituted Indian pricing. Your workspace base-currency invoices and PDF downloads remain available.</p>}
@@ -82,7 +83,7 @@ export function PricingModal({ onClose, onCheckout, checkoutNotice, currentPlan,
                   {plan.included.map((f) => <div key={f} className="flex items-start gap-2 text-[11px] font-medium text-foreground"><span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Check className="h-2.5 w-2.5" /></span>{f}</div>)}
                   {plan.locked.map((f) => <div key={f} className="flex items-start gap-2 text-[11px] font-medium text-muted-foreground/70"><span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-600"><X className="h-2.5 w-2.5" /></span>{f} (Locked)</div>)}
                 </div>
-                <button data-testid={`button-checkout-${plan.id}`} onClick={() => onCheckout(plan)} disabled={isGlobalPricing} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-bold transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${plan.accent ? "bg-primary text-primary-foreground" : "border border-primary text-primary hover:bg-secondary"}`}>{plan.accent ? <Zap className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}{isGlobalPricing ? "International checkout not active" : `Buy ${priceLabel(plan.price)}/${plan.period}`}</button>
+                <button data-testid={`button-checkout-${plan.id}`} onClick={() => onCheckout(plan)} disabled={isGlobalPricing && !billingConfig?.paymentEnabled} className={`mt-4 flex w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-bold transition-transform hover:-translate-y-0.5 disabled:cursor-not-allowed disabled:opacity-60 ${plan.accent ? "bg-primary text-primary-foreground" : "border border-primary text-primary hover:bg-secondary"}`}>{plan.accent ? <Zap className="h-3.5 w-3.5" /> : <LockKeyhole className="h-3.5 w-3.5" />}{isGlobalPricing && !billingConfig?.paymentEnabled ? "International checkout not active" : `Buy ${priceLabel(plan.price)}/${plan.period}`}</button>
               </div>
             ))}
           </div>
@@ -91,7 +92,7 @@ export function PricingModal({ onClose, onCheckout, checkoutNotice, currentPlan,
         <div className="border-t px-6 py-4">
           <button data-testid="button-close-pricing-text" onClick={onClose} className="w-full text-center text-[11px] font-medium text-muted-foreground transition-colors hover:text-foreground">Close</button>
         </div>
-        <div className="flex items-center justify-center gap-1 border-t px-6 py-3 text-[10px] text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" />{isGlobalPricing ? "International checkout is not active yet" : "Secure checkout via Cashfree"}</div>
+        <div className="flex items-center justify-center gap-1 border-t px-6 py-3 text-[10px] text-muted-foreground"><ShieldCheck className="h-3.5 w-3.5" />{isGlobalPricing ? (billingConfig?.paymentEnabled ? "Secure checkout via Paddle" : "International checkout is not active yet") : "Secure checkout via Cashfree"}</div>
       </div>
     </div>
   );
