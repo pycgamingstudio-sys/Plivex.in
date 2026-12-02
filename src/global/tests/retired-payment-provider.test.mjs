@@ -13,12 +13,11 @@ test("retired PayU checkout cannot be invoked through the frontend function allo
   assert.match(paywall, /startCashfreeCheckout/);
 });
 
-
 test("retired PayU server endpoints cannot create or verify payments", () => {
-  assert.match(createPayU, /status:410/);
+  assert.match(createPayU, /status:\s*410/);
   assert.match(createPayU, /PAYU_RETIRED/);
   assert.match(createPayU, /India subscriptions use Cashfree/);
-  assert.match(verifyPayU, /status:410/);
+  assert.match(verifyPayU, /status:\s*410/);
   assert.match(verifyPayU, /PAYU_RETIRED/);
   assert.doesNotMatch(verifyPayU, /reverseHash|PAYU_MERCHANT_SALT|subscriptions.*update/s);
 });
