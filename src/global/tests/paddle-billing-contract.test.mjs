@@ -38,7 +38,9 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /subscriptions/);
   assert.match(resultPage, /setInterval/);
   assert.match(resultPage, /Check payment status/);
-  assert.doesNotMatch(resultPage, /Paddle\.Initialize/);
+  assert.match(resultPage, /if \(!paddleTransactionId \|\| paddleOpened\.current\)/);
+  assert.match(resultPage, /successUrl.*txnid=/s);
+  assert.match(resultPage, /Paddle\.Initialize/);
 });
 
 test("Paddle return screen uses the Plivex light purple brand palette", async () => {
