@@ -83,7 +83,7 @@ function Sidebar({ onNew, onPricing }) {
     ? "Choose and verify your Workspace country to see regional pricing."
     : user.country_code !== "IN"
       ? regionalBilling
-        ? `Basic ${formatPlanPrice(regionalBilling.monthly.basic, regionalBilling.currency, regionalLocale)} · Pro ${formatPlanPrice(regionalBilling.monthly.pro, regionalBilling.currency, regionalLocale)}/month. International checkout is not active yet.`
+        ? `Basic ${formatPlanPrice(regionalBilling.monthly.basic, regionalBilling.currency, regionalLocale)} · Pro ${formatPlanPrice(regionalBilling.monthly.pro, regionalBilling.currency, regionalLocale)}/month. Secure international checkout via Paddle.${user.country_code === "AE" ? " Workspace invoices remain in AED." : ""}`
         : `Workspace currency ${user.currency_code || ""}. Pricing is unavailable until country and currency are verified.`
       : "Three polished PDF exports, then keep going for ₹249/month.";
   return (
