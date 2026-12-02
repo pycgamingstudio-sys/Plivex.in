@@ -26,7 +26,7 @@ Paddle creates the hosted checkout URL on the server. Its success URL returns to
 
 Paddle appends its transaction reference (`_ptxn`) to the payment-link URL. The Plivex page initializes Paddle.js only when `_ptxn` is present, allowing Paddle.js to open the hosted transaction. Its Paddle.js `successUrl` redirects back with `provider=paddle` and the transaction ID in `txnid` (without `_ptxn`), so checkout is not reopened. The return page polls the matching `subscriptions.txnid` record and displays success only after the signed `transaction.completed` webhook has activated the subscription. It never treats a browser redirect as proof of payment and provides a manual status refresh if webhook delivery is delayed.
 
-The hosted checkout is rendered by Paddle, so its checkout branding is configured in the Paddle Dashboard, not by CSS in Plivex. Match the Plivex website using:
+The hosted checkout is rendered by Paddle. Paddle production checkout styles have now been aligned through Paddle's checkout-style settings: light-mode primary colour `#6D28D9`, white backgrounds, rounded controls, and sans-serif typography. The overlay primary colour is also `#6D28D9`. Logo/account identity is managed separately in Paddle account branding. Sandbox styles are separate and still need verification. The Plivex brand settings are:
 - Brand/business name: **Plivex**
 - Primary brand colour: **#6D28D9**
 - Light appearance (not dark)
