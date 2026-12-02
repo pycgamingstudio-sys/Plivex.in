@@ -10,7 +10,8 @@ export const GLOBAL_BILLING = Object.freeze({
   SG: Object.freeze({ currency: "SGD", paymentEnabled: true, monthly: Object.freeze({ basic: 699, pro: 1299 }) }),
 });
 
-export const CASHFREE_CURRENCIES = Object.freeze(["INR", "USD", "GBP", "CAD", "AUD", "SGD"]);
+// Cashfree is the India provider; international workspaces are routed to Paddle.
+export const CASHFREE_CURRENCIES = Object.freeze(["INR"]);
 
 export function getBillingForCountry(countryCode) {
   if (typeof countryCode !== "string") return null;
