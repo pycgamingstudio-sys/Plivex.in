@@ -12,11 +12,12 @@ India subscriptions use Cashfree. Non-India workspaces use Paddle Billing when t
 - `PADDLE_WEBHOOK_SECRET`: endpoint-specific secret from the Paddle notification destination.
 - `PADDLE_PRICE_ID_US_BASIC_MONTHLY`, `PADDLE_PRICE_ID_US_PRO_MONTHLY`
 - `PADDLE_PRICE_ID_GB_BASIC_MONTHLY`, `PADDLE_PRICE_ID_GB_PRO_MONTHLY`
+- `PADDLE_PRICE_ID_AE_BASIC_MONTHLY`, `PADDLE_PRICE_ID_AE_PRO_MONTHLY`
 - `PADDLE_PRICE_ID_CA_BASIC_MONTHLY`, `PADDLE_PRICE_ID_CA_PRO_MONTHLY`
 - `PADDLE_PRICE_ID_AU_BASIC_MONTHLY`, `PADDLE_PRICE_ID_AU_PRO_MONTHLY`
 - `PADDLE_PRICE_ID_SG_BASIC_MONTHLY`, `PADDLE_PRICE_ID_SG_PRO_MONTHLY`
 
-AE is intentionally payment-disabled in the current country billing config. Enable it only after the AED plan and provider setup have been reviewed. Each configured Price ID must be a recurring Paddle Price in that country's Workspace currency. The backend compares the Paddle transaction currency and subtotal with Plivex's configured country price before returning a checkout link.
+UAE subscriptions are enabled in USD because Paddle does not support AED as a transaction currency. UAE workspaces and invoices retain AED as their base currency. UAE Basic is USD 5.17/month and Pro is USD 9.53/month. Each configured Price ID must be a recurring Paddle Price in the configured subscription currency. The backend compares the Paddle transaction currency and subtotal with Plivex's configured country price before returning a checkout link.
 
 ## Checkout return and payment verification
 
@@ -45,12 +46,12 @@ Subscribe to `transaction.completed` and `subscription.canceled`. Signature veri
 
 Read-only inspection of the connected Paddle production account found:
 - `plivex.in` is an approved checkout domain.
-- The production Paddle catalog currently returns **zero Price records** and only one active product (Basic). The required country/plan recurring Price IDs are therefore not ready.
+- The production Paddle catalog has recurring monthly prices configured for US, GB, AE, CA, AU, and SG. UAE prices are USD 5.17 (Basic) and USD 9.53 (Pro); India remains on Cashfree.
 - The default payment link is unset. The transaction function supplies its own Plivex return URL, but confirm Paddle's current checkout requirements before enabling live transactions.
-- The notification destination list did not return destination records (the API pagination metadata reported an estimated total of two, so this needs Dashboard/API reconciliation). Do not assume the webhook is receiving events until its active destination and signing secret are confirmed.
-- The currently deployed `create-paddle-transaction` function's embedded AU price map differs from the canonical repository source: deployed values are 79900/149900 minor units while the source map is 799/1499. Deploy the canonical shared helper before enabling AU checkout.
+- The active production notification destination is `Plivex Production Webhook`, pointing to the Supabase `paddle-webhook` function with transaction and subscription lifecycle events. Verify delivery in Paddle logs before relying on any live payment.
+- The canonical `create-paddle-transaction` function must be deployed with the current shared country-price map before enabling UAE checkout.
 
-Until prices, webhook delivery, Supabase Edge Function secrets, and the deployed helper are reconciled, international Paddle checkout must be treated as **not production-ready**.
+Production price IDs and secrets are configured. Keep live checkout subject to a controlled end-to-end verification; never use an unverified browser redirect as proof of payment.
 
 ## Security and launch notes
 
