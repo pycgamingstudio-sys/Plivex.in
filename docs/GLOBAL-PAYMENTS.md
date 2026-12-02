@@ -5,19 +5,19 @@
 - **India workspaces (IN): Cashfree only.**
 - **International workspaces (US, GB, AE, CA, AU, SG): Paddle Billing**, only where the country is enabled and the recurring Price ID is configured.
 - PayU is retired from the current checkout path. Do not add new PayU checkout, webhook, or subscription logic.
-- AE is intentionally disabled until the AED price and provider setup are approved.
+- UAE workspaces keep AED as their invoice/workspace base currency; Paddle subscriptions are charged in USD because AED is not a supported Paddle transaction currency.
 - The workspace's saved country and currency determine provider routing. Client-supplied country, price, and currency are never trusted.
 
 ## Pricing source of truth
 
-Country pricing is defined in `src/global/billing/pricing.js`; provider-side prices are independently checked against this server-side configuration. Amounts are stored in `subscriptions.amount_minor_units`. `subscriptions.amount_major` is the exact decimal major-unit snapshot; legacy `amount` and `amount_paise` columns remain for historical India compatibility.
+Country subscription pricing is defined in `src/global/billing/pricing.js`; UAE invoice/workspace base currency remains AED while its Paddle subscription currency is USD. Provider-side prices are independently checked against this server-side configuration. Amounts are stored in `subscriptions.amount_minor_units`. `subscriptions.amount_major` is the exact decimal major-unit snapshot; legacy `amount` and `amount_paise` columns remain for historical India compatibility.
 
 | Country | Currency | Basic / month | Pro / month |
 |---|---|---:|---:|
 | India | INR | 199 | 249 |
 | United States | USD | 5.99 | 9.99 |
 | United Kingdom | GBP | 4.99 | 8.99 |
-| UAE | AED | 19 | 35 |
+| UAE | USD | 5.17 | 9.53 |
 | Canada | CAD | 7.99 | 12.99 |
 | Australia | AUD | 7.99 | 14.99 |
 | Singapore | SGD | 6.99 | 12.99 |
