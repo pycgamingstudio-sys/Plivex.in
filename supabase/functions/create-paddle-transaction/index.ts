@@ -107,7 +107,7 @@ Deno.serve(async (req: Request) => {
           items: [{ price_id: priceId, quantity: 1 }],
           collection_mode: "automatic",
           enable_checkout: true,
-          checkout: { url: appBase + "/payment-result" },
+          checkout: { url: appBase + "/payment-result?provider=paddle&payment=pending" },
           custom_data: {
             plivex_order_id: orderId,
             plivex_subscription_id: order.id,
