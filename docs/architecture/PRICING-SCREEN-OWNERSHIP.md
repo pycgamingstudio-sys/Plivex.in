@@ -1,6 +1,6 @@
 # Pricing screen ownership and AI change guide
 
-**Owner decision:** The Dashboard paywall is Plivex's primary/canonical pricing experience. The Invoice Desk / Invoice Tax pricing modal is a separate secondary/legacy entry point. Do not confuse them or assume a fix to one fixes the other.
+**Owner decision:** The Dashboard paywall is Plivex's single canonical in-app pricing experience. Invoice Desk pricing and upgrade actions reuse it; the public landing-page pricing remains a separate marketing surface.
 
 ## The pricing surfaces
 
@@ -18,7 +18,7 @@ The former `src/components/invoice/InvoicePricingModal.jsx` was removed. Invoice
 3. If the user says Invoice Desk, invoice tax, or the top icon, inspect `src/pages/Home.jsx` and verify that it delegates to `usePaywall().openPaywall()` rather than creating a second modal or checkout handler.
 4. If the user asks for pricing consistency, compare the canonical in-app paywall with the public landing section, country/currency availability, monthly/yearly plans, plan IDs, provider routing and displayed features.
 5. India subscriptions use Cashfree. Configured international workspace subscriptions use Paddle. UAE workspace base currency remains AED even where Paddle transaction currency is USD. Do not alter these rules without explicit owner approval.
-6. The Dashboard paywall is the source of truth for primary plan selection. Do not silently make Invoice Desk pricing the canonical source.
+6. The Dashboard paywall is the single source of truth for in-app plan selection and checkout.
 
 ## Consolidation result and regression rules
 
