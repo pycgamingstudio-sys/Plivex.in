@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [backend, authAdapter, authContext, stores, paywall, login, register, app, onboarding, migration] = await Promise.all([
+const [backend, authAdapter, authContext, stores, paywall, home, login, register, app, onboarding, migration] = await Promise.all([
   read("../../api/backendClient.js"),
   read("../../api/auth-adapter.js"),
   read("../../lib/AuthContext.jsx"),
   read("../../lib/stores.js"),
   read("../../lib/paywall.jsx"),
+  read("../../pages/Home.jsx"),
   read("../../pages/Login.jsx"),
   read("../../pages/Register.jsx"),
   read("../../App.jsx"),
@@ -52,13 +53,21 @@ test("legacy login and registration keep invite verification edition-gated", () 
   assert.match(register, /APP_EDITION === "global" && code/);
 });
 
-test("legacy provider-neutral checkout warm-up does not change subscriptions", () => {
-  assert.match(paywall, /if \(APP_EDITION === "global"\)/);
-  assert.match(paywall, /International subscription checkout is not active yet/);
-  assert.match(paywall, /Your plan and workspace have not been changed/);
+test("dashboard and Invoice Desk share one canonical pricing paywall", () => {
+  assert.match(home, /onPricing=\{\(\) => openPaywall\(\)\}/);
+  assert.match(home, /onLocked=\{\(\) => openPaywall\(/);
+  assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen|startCashfreeCheckout|startPaddleCheckout/);
+  assert.doesNotMatch(home, /const checkout = async \(plan\)/);
+});
+
+test("dashboard paywall routes international subscriptions to Paddle and India to Cashfree", () => {
+  assert.match(paywall, /import \{ startPaddleCheckout \} from ["\']@\/lib\/paddle["\']/);
   const start = paywall.indexOf("const startCheckout");
   const end = paywall.indexOf("const validPhone", start);
   assert.ok(start >= 0 && end > start);
   const checkout = paywall.slice(start, end);
-  assert.ok(checkout.indexOf('if (APP_EDITION === "global")') < checkout.indexOf("startCashfreeCheckout"));
+  assert.match(checkout, /if \(isGlobalWorkspace\)\s*\{\s*await startPaddleCheckout\(\{ planId: plan\.id \}\)/);
+  assert.match(checkout, /await startCashfreeCheckout\(\{ planId: plan\.id \}\)/);
+  assert.ok(paywall.includes("Pay with Paddle"));
+  assert.ok(paywall.includes("Pay with Cashfree"));
 });
