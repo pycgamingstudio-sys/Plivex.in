@@ -27,6 +27,10 @@ export default defineConfig(({ mode }) => {
     VITE_SUPABASE_ANON_KEY: env.VITE_SUPABASE_ANON_KEY || workerVars.VITE_SUPABASE_ANON_KEY,
     VITE_API_BASE_URL: env.VITE_API_BASE_URL || workerVars.VITE_API_BASE_URL,
     VITE_ASSISTANT_API_BASE_URL: env.VITE_ASSISTANT_API_BASE_URL || workerVars.VITE_ASSISTANT_API_BASE_URL,
+    // Paddle's browser token is public by design; inject it explicitly because
+    // Vite builds static assets before Wrangler deploys the Worker.
+    VITE_PADDLE_ENV: process.env.VITE_PADDLE_ENV || env.VITE_PADDLE_ENV || 'sandbox',
+    VITE_PADDLE_CLIENT_TOKEN: process.env.VITE_PADDLE_CLIENT_TOKEN || env.VITE_PADDLE_CLIENT_TOKEN || '',
   }
 
   if (!publicBuildEnv.VITE_SUPABASE_URL || !publicBuildEnv.VITE_SUPABASE_ANON_KEY) {
