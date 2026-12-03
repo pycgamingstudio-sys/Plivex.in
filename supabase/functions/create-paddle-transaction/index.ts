@@ -153,7 +153,7 @@ Deno.serve(async (req: Request) => {
       if (updateError) throw new Error("Could not save the Paddle transaction reference.");
       return json({
         ok: true, checkoutUrl, transactionId: transaction.id, environment: paddle.environment,
-        currency, amountMinor, countryCode, planId, email,
+        currency, amountMinor, countryCode, planId,
       }, 200, origin);
     } catch (error) {
       await admin.from("subscriptions").update({ status: "failed", payment_status: "failed", provider_payment_status: "failed", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "created");
