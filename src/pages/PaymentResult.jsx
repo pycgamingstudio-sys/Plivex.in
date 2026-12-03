@@ -71,7 +71,9 @@ export default function PaymentResult() {
     // checkout-entry URL; the success URL carries txnid instead so it never
     // reopens a completed checkout.
     if (!paddleTransactionId || paddleOpened.current) return undefined;
-    const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN;
+    const runtimePaddleConfig = window.__PLIVEX_PADDLE_CONFIG__ || {};
+    const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN || runtimePaddleConfig.token || "";
+    const paddleEnvironment = import.meta.env.VITE_PADDLE_ENV || runtimePaddleConfig.environment || "sandbox";
     if (!token) {
       setPaddleError("Paddle checkout is not configured. Please contact Plivex support.");
       return undefined;
@@ -81,7 +83,7 @@ export default function PaymentResult() {
     const openCheckout = () => {
       if (!active || paddleOpened.current || !window.Paddle) return;
       try {
-        const isProduction = import.meta.env.VITE_PADDLE_ENV === "production";
+        const isProduction = paddleEnvironment === "production";
         if (isProduction && !token.startsWith("live_")) {
           throw new Error("The production Paddle client token is missing or invalid. Please contact Plivex support.");
         }

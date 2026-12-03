@@ -38,6 +38,8 @@ if (buildEdition === "unified") {
     const paddleToken = process.env.VITE_PADDLE_CLIENT_TOKEN || "";
     assert.ok(paddleToken.startsWith("live_"), "Unified production build requires a Paddle live client-side token");
     assert.ok(bundle.includes(paddleToken), "Built assets do not contain the configured Paddle client-side token");
+    assert.ok(indexHtml.includes(paddleToken), "Built HTML does not contain the configured Paddle runtime token");
+    assert.ok(indexHtml.includes("production"), "Built HTML is missing the Paddle production runtime setting");
     const paddleTokenAsset = assets.find((asset) => asset.includes(paddleToken));
     assert.ok(paddleTokenAsset, "Built assets do not contain the configured Paddle client-side token");
     assert.ok(paddleTokenAsset.includes("production"), "Paddle token asset is missing its production environment setting");
