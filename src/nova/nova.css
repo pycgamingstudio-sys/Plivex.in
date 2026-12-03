@@ -207,3 +207,9 @@
 }
 @media(max-width:380px){.nvh-hero-copy h1{font-size:27px}.nvh .nv-kpis{gap:7px}.nvh .nv-kpis .nv-card{padding:10px}.nvh .nv-kpis b{font-size:19px}}
 @media(prefers-reduced-motion:reduce){.nv-action-card{transition:none}.nv-action-card:hover{transform:none}}
+
+@media(min-width:768px) and (max-width:1099px){
+ .nvh-hero{align-items:flex-start;flex-direction:column}
+ .nvh-hero-meta{justify-items:start;display:flex;flex-wrap:wrap;align-items:center}
+ .nvh-quick{grid-template-columns:1fr}
+}
