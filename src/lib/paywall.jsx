@@ -307,9 +307,20 @@ function PaywallModal({ blocked, blockReason = "", currentPlan, onClose }) {
           .select("country_code, currency_code")
           .eq("workspace_id", profile.workspace_id)
           .maybeSingle();
-        const countryCode = String(workspaceSettings?.country_code || "").trim().toUpperCase();
+        let fallbackBusiness = null;
+        let fallbackError = null;
+        if (!settingsError && !workspaceSettings) {
+          const result = await supabase
+            .from("business_profile")
+            .select("country_code")
+            .eq("workspace_id", profile.workspace_id)
+            .maybeSingle();
+          fallbackBusiness = result.data;
+          fallbackError = result.error;
+        }
+        const countryCode = String(workspaceSettings?.country_code || fallbackBusiness?.country_code || "").trim().toUpperCase();
         const currencyCode = String(workspaceSettings?.currency_code || "").trim().toUpperCase();
-        const billing = !settingsError
+        const billing = !settingsError && !fallbackError
           ? resolveWorkspaceBillingContext(countryCode, currencyCode)
           : { ok: false, currencyCode: "" };
 
