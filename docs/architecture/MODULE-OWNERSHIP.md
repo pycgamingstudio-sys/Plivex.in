@@ -42,4 +42,4 @@ Before creating a module, identify its existing owner and confirm whether a cano
 | --- | --- | --- |
 | Canonical in-app pricing/paywall | `src/lib/paywall.jsx` | Shared pricing experience opened by Dashboard and Invoice Desk through `usePaywall().openPaywall()`. Single source of truth for in-app plans and checkout. |
 
-| Public landing pricing | `src/components/landing/PricingSection.jsx` | Public marketing surface; does not automatically update either in-app pricing screen. |
+| Public landing pricing | `src/components/landing/PricingSection.jsx` | Public marketing surface; keep plan facts consistent with the canonical in-app paywall. |
