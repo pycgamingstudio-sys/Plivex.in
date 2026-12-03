@@ -83,13 +83,6 @@ async function loadGlobalOverview(globalWorkspaceId) {
     if (currencies.length === 1) {
       const series = salesRows.slice(-7);
       blocks.push({ type: "chart", kind: "bar", title: "Monthly sales trend (" + currencies[0] + ")", labels: series.map((row) => String(row.month).slice(0, 7)), values: series.map((row) => Number(row.sales_total) || 0) });
-      const latest = series[series.length - 1], previous = series[series.length - 2];
-      if (latest && previous && String(latest.month).slice(0, 7) === new Date().toISOString().slice(0, 7)) {
-        const current = Number(latest.sales_total) || 0, prior = Number(previous.sales_total) || 0;
-        const pct = prior > 0 ? ((current - prior) / prior) * 100 : null;
-        const salesKpi = items.find((item) => item.label === "Sales this month");
-        if (salesKpi && pct !== null) { salesKpi.delta = (pct >= 0 ? "+" : "") + pct.toFixed(1) + "% vs last month"; salesKpi.tone = pct >= 0 ? "up" : "down"; }
-      }
     } else {
       blocks.push({ type: "table", title: "Monthly sales by currency", columns: ["Month", "Currency", "Sales", "Invoices"], rows: salesRows.slice(-18).map((row) => [String(row.month).slice(0, 7), String(row.currency), formatMoney(row.sales_total, row.currency || currency), String(row.invoice_count ?? 0)]) });
     }
