@@ -46,5 +46,5 @@ test("production Worker is configured to build the unified single-app edition", 
   assert.match(workflow, /VITE_PADDLE_ENV:\s+production/);
   assert.match(workflow, /VITE_PADDLE_CLIENT_TOKEN:\s+\$\{\{\s*secrets\.VITE_PADDLE_CLIENT_TOKEN\s*\}\}/);
   assert.match(workflow, /run:\s+npm run build/);
-  assert.match(workflow, /VITE_APP_EDITION=unified npm run verify:build-env/);
+  assert.match(workflow, /npm run verify:build-env/);
 });

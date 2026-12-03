@@ -73,9 +73,6 @@ Deno.serve(async (req: Request) => {
     const expectedWorkspaceCurrency = countryCode === "AE" ? "AED" : currency;
     if (workspace?.currency_code && workspace.currency_code !== expectedWorkspaceCurrency) return json({ error: "Workspace currency does not match its selected country." }, 409, origin);
     const plan = PLANS[planId];
-    const amountMinor = plan.period === "year" ? undefined : billing.monthly?.[plan.tier];
-    if (typeof amountMinor !== "number" || !Number.isSafeInteger(amountMinor) || amountMinor <= 0) return json({ error: "This plan is not available for the selected workspace country." }, 409, origin);
-
     const priceSecret = `PADDLE_PRICE_ID_${countryCode}_${planId.toUpperCase()}`;
     const priceId = Deno.env.get(priceSecret);
     if (!priceId || !/^pri_[a-z0-9]{20,30}$/i.test(priceId)) {
@@ -84,6 +81,22 @@ Deno.serve(async (req: Request) => {
     let paddle;
     try { paddle = paddleConfig(); } catch {
       return json({ error: "Paddle is not configured yet. Add PADDLE_API_KEY and PADDLE_ENV in Supabase Edge Function secrets.", code: "PADDLE_NOT_CONFIGURED" }, 503, origin);
+    }
+
+    // Resolve the authoritative Paddle catalog price for both monthly and yearly
+    // plans. Annual plans previously had no local amount, which made every
+    // yearly checkout fail before a transaction could be created.
+    const priceResponse = await paddleApi(`/prices/${priceId}`);
+    const paddlePrice = priceResponse?.data;
+    const amountMinor = minorUnits(paddlePrice?.unit_price?.amount);
+    const priceCurrency = String(paddlePrice?.unit_price?.currency_code || "").toUpperCase();
+    const priceInterval = String(paddlePrice?.billing_cycle?.interval || "");
+    const priceFrequency = Number(paddlePrice?.billing_cycle?.frequency || 0);
+    const configuredMonthlyAmount = billing.monthly?.[plan.tier];
+    if (paddlePrice?.status !== "active" || amountMinor === null || amountMinor <= 0
+      || priceCurrency !== currency || priceInterval !== plan.period || priceFrequency !== 1
+      || (plan.period === "month" && amountMinor !== configuredMonthlyAmount)) {
+      return json({ error: "The configured Paddle price does not match this workspace country, currency, or billing period." }, 409, origin);
     }
 
     const orderId = newOrderId();
