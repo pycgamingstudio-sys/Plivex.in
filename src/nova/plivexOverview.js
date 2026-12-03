@@ -25,6 +25,12 @@ async function loadGlobalOverview(globalWorkspaceId) {
   const lowCount = data.inventory?.low_stock_count;
   const salesValue = salesCurrencies.length === 1 ? formatMoney(currentSales.reduce((sum,row)=>sum+major(row.sales_minor),0),salesCurrencies[0]) : salesCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
   const expenseValue = expenseCurrencies.length === 1 ? formatMoney(currentExpenses.reduce((sum,row)=>sum+major(row.expenses_minor),0),expenseCurrencies[0]) : expenseCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
+  const blocks = [{ type: "kpis", items: [
+    { label: "Sales this month", value: salesValue, prompt: "Is mahine ki sales ka summary do" },
+    { label: "Pending invoices", value: String(openCount), delta: overdueCount ? overdueCount + " overdue" : undefined, tone: overdueCount ? "down" : undefined, prompt: "Pending invoices dikhao" },
+    { label: "Expenses this month", value: expenseValue, prompt: "Is mahine ka expense vs sales batao" },
+    { label: "Low stock", value: lowCount === null || lowCount === undefined ? "Not configured" : String(lowCount), tone: Number(lowCount) ? "down" : undefined, prompt: "Low stock products dikhao" },
+  ] }];
   if (receivables.length) blocks.push({
     type: "table", title: "Collections at a glance · by currency",
     columns: ["Currency", "Open invoices", "Overdue invoices", "Outstanding", "Overdue amount"],
@@ -36,12 +42,6 @@ async function loadGlobalOverview(globalWorkspaceId) {
       formatMoney(major(row.overdue_minor), row.currency),
     ]),
   });
-  const blocks = [{ type: "kpis", items: [
-    { label: "Sales this month", value: salesValue, prompt: "Is mahine ki sales ka summary do" },
-    { label: "Pending invoices", value: String(openCount), delta: overdueCount ? overdueCount + " overdue" : undefined, tone: overdueCount ? "down" : undefined, prompt: "Pending invoices dikhao" },
-    { label: "Expenses this month", value: expenseValue, prompt: "Is mahine ka expense vs sales batao" },
-    { label: "Low stock", value: lowCount === null || lowCount === undefined ? "Not configured" : String(lowCount), tone: Number(lowCount) ? "down" : undefined, prompt: "Low stock products dikhao" },
-  ] }];
   const currencies = [...new Set(sales.map((row) => row.currency))];
   if (sales.length && currencies.length === 1) {
     blocks.push({ type: "chart", kind: "bar", title: "Invoice sales by month (" + currencies[0] + ")", labels: sales.slice(-7).map((row) => String(row.month).slice(0,7)), values: sales.slice(-7).map((row) => major(row.sales_minor)) });
