@@ -97,7 +97,11 @@ export default function PaymentResult() {
               setPaddleCheckMessage("Payment submitted. Waiting for Plivex to verify the signed Paddle confirmation…");
             }
             if (event?.name === "checkout.error") {
-              setPaddleError("Paddle reported a checkout error. Please retry from Plivex or contact support.");
+              const details = event?.data?.error || event?.data || {};
+              const code = String(details?.code || details?.type || event?.code || "checkout_error").slice(0, 80);
+              const message = String(details?.message || details?.detail || event?.message || "Paddle could not open this checkout.").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
+              console.error("Paddle checkout error", { code, message, eventName: event?.name });
+              setPaddleError(`Paddle checkout error (${code}): ${message}`);
             }
           },
         });
