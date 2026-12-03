@@ -23,8 +23,8 @@ async function loadGlobalOverview(globalWorkspaceId) {
   const openCount = receivables.reduce((sum, row) => sum + (Number(row.open_invoice_count) || 0), 0);
   const overdueCount = receivables.reduce((sum, row) => sum + (Number(row.overdue_invoice_count) || 0), 0);
   const lowCount = data.inventory?.low_stock_count;
-  const salesValue = salesCurrencies.length === 1 ? formatMoney(currentSales.reduce((sum,row)=>sum+major(row.sales_minor),0),salesCurrencies[0]) : salesCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
-  const expenseValue = expenseCurrencies.length === 1 ? formatMoney(currentExpenses.reduce((sum,row)=>sum+major(row.expenses_minor),0),expenseCurrencies[0]) : expenseCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
+  const salesValue = salesCurrencies.length === 1 ? formatMoney(currentSales.reduce((sum,row)=>sum+major(row.sales_minor),0),salesCurrencies[0]) : salesCurrencies.length ? "Multiple currencies" : sales.length ? "No sales this month" : "No invoice data yet";
+  const expenseValue = expenseCurrencies.length === 1 ? formatMoney(currentExpenses.reduce((sum,row)=>sum+major(row.expenses_minor),0),expenseCurrencies[0]) : expenseCurrencies.length ? "Multiple currencies" : expenses.length ? "No expenses this month" : "No expense data yet";
   const blocks = [{ type: "kpis", items: [
     { label: "Sales this month", value: salesValue, prompt: "Is mahine ki sales ka summary do" },
     { label: "Pending invoices", value: String(openCount), delta: overdueCount ? overdueCount + " overdue" : undefined, tone: overdueCount ? "down" : undefined, prompt: "Pending invoices dikhao" },
@@ -83,8 +83,8 @@ async function loadGlobalOverview(globalWorkspaceId) {
   });
   if (insights.length) blocks.push({ type: "insights", items: insights });
   blocks.push({ type: "actions", items: [
-    { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
-    { label: "Top products", prompt: "Pichhle 6 mahine ke invoice line items ke basis par top selling products, quantity aur sales dikhao" },
+    { label: "Top customers", prompt: "Agar complete 6-month invoice dataset server se available hai tabhi top customers ko invoice totals aur outstanding amounts se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
+    { label: "Top products", prompt: "Agar complete 6-month invoice line-item dataset server se available hai tabhi top invoiced products ko quantity aur sales se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
     { label: "Explain cashflow", prompt: "Cashflow forecast ki calculation aur limitations samjhao" },
   ] });
   return withBriefing(blocks);
@@ -181,8 +181,8 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
   });
   if (insights.length) blocks.push({ type: "insights", items: insights });
   blocks.push({ type: "actions", items: [
-    { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
-    { label: "Top products", prompt: "Pichhle 6 mahine ke invoice line items ke basis par top selling products, quantity aur sales dikhao" },
+    { label: "Top customers", prompt: "Agar complete 6-month invoice dataset server se available hai tabhi top customers ko invoice totals aur outstanding amounts se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
+    { label: "Top products", prompt: "Agar complete 6-month invoice line-item dataset server se available hai tabhi top invoiced products ko quantity aur sales se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
     { label: "Explain cashflow", prompt: "Mera 3 month cashflow forecast detail mein samjhao" },
   ] });
   return withBriefing(blocks);
