@@ -25,6 +25,17 @@ async function loadGlobalOverview(globalWorkspaceId) {
   const lowCount = data.inventory?.low_stock_count;
   const salesValue = salesCurrencies.length === 1 ? formatMoney(currentSales.reduce((sum,row)=>sum+major(row.sales_minor),0),salesCurrencies[0]) : salesCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
   const expenseValue = expenseCurrencies.length === 1 ? formatMoney(currentExpenses.reduce((sum,row)=>sum+major(row.expenses_minor),0),expenseCurrencies[0]) : expenseCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
+  if (receivables.length) blocks.push({
+    type: "table", title: "Collections at a glance · by currency",
+    columns: ["Currency", "Open invoices", "Overdue invoices", "Outstanding", "Overdue amount"],
+    rows: receivables.map((row) => [
+      String(row.currency),
+      String(row.open_invoice_count ?? 0),
+      String(row.overdue_invoice_count ?? 0),
+      formatMoney(major(row.outstanding_minor), row.currency),
+      formatMoney(major(row.overdue_minor), row.currency),
+    ]),
+  });
   const blocks = [{ type: "kpis", items: [
     { label: "Sales this month", value: salesValue, prompt: "Is mahine ki sales ka summary do" },
     { label: "Pending invoices", value: String(openCount), delta: overdueCount ? overdueCount + " overdue" : undefined, tone: overdueCount ? "down" : undefined, prompt: "Pending invoices dikhao" },
