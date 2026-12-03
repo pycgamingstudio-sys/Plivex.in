@@ -81,9 +81,12 @@ export default function PaymentResult() {
     const openCheckout = () => {
       if (!active || paddleOpened.current || !window.Paddle) return;
       try {
-        if ((import.meta.env.VITE_PADDLE_ENV || "sandbox") === "sandbox") window.Paddle.Environment.set("sandbox");
+        const isProduction = import.meta.env.VITE_PADDLE_ENV === "production";
+        if (isProduction && !token.startsWith("live_")) {
+          throw new Error("The production Paddle client token is missing or invalid. Please contact Plivex support.");
+        }
+        if (!isProduction) window.Paddle.Environment.set("sandbox");
         const successUrl = window.location.origin + "/payment-result?provider=paddle&payment=pending&txnid=" + encodeURIComponent(paddleTransactionId);
-        paddleOpened.current = true;
         window.Paddle.Initialize({
           token,
           checkout: { settings: { successUrl, displayMode: "overlay", theme: "light" } },
@@ -91,9 +94,18 @@ export default function PaymentResult() {
             if (event?.name === "checkout.completed") {
               setPaddleCheckMessage("Payment submitted. Waiting for Plivex to verify the signed Paddle confirmation…");
             }
+            if (event?.name === "checkout.error") {
+              setPaddleError("Paddle reported a checkout error. Please retry from Plivex or contact support.");
+            }
           },
         });
+        if (typeof window.Paddle.Checkout?.open !== "function") {
+          throw new Error("Paddle Checkout did not initialize correctly. Please reload and retry.");
+        }
+        paddleOpened.current = true;
+        window.Paddle.Checkout.open({ transactionId: paddleTransactionId });
       } catch (error) {
+        paddleOpened.current = false;
         setPaddleError(error?.message || "Paddle Checkout could not be opened. Please retry from Plivex.");
       }
     };
