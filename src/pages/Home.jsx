@@ -175,7 +175,9 @@ export default function Home() {
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { canAccess, isPremium, planName, planId, planStartedAt, planExpiresAt, limits, usage, remaining, openPaywall, refreshAccessStatus } = usePaywall();
+  const { canAccess, isPremium, planName, planId, planStartedAt, planExpiresAt, limits, usage, remaining, openPaywall: openCanonicalPaywall, refreshAccessStatus } = usePaywall();
+  // Invoice Desk upgrades preserve the existing post-checkout PDF continuation.
+  const openPaywall = (reason = "") => openCanonicalPaywall(reason, { resumeInvoiceDownload: true });
   const [invoice, setInvoice] = useStored("invoicepulse-draft", initialInvoice, "invoicepulse-empty-draft-v1");
   const [workspaceTaxProfile, setWorkspaceTaxProfile] = useState(null);
   const [workspaceTaxProfileLoading, setWorkspaceTaxProfileLoading] = useState(true);
