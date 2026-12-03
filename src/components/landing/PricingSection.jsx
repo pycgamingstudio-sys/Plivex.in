@@ -77,7 +77,6 @@ export default function PricingSection() {
   const currency = billingContext.ok ? billingContext.currencyCode : "";
 
   const changeCountry = (value) => {
-    setCountryTouched(true);
     setCountryCode(value);
     setCheckoutError("");
     if (!GLOBAL_BILLING[value]?.yearly) setBilling("monthly");
