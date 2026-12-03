@@ -18,6 +18,7 @@ Read this file before changing source, configuration, database, or deployment fi
 - Keep plan names, amounts, billing periods, country/currency rules, and provider routing consistent. India routes to Cashfree; configured international workspaces route to Paddle. Do not change provider secrets, prices, tax, subscription activation, or webhooks without explicit authorization.
 - Preserve invoice creation, tax editing, preview, save/export, and navigation when changing Invoice Desk UI. Pricing visibility must not own or gate those invoice workflows.
 - See [PRICING-SCREEN-OWNERSHIP.md](docs/architecture/PRICING-SCREEN-OWNERSHIP.md) for the consolidated screen map and regression requirements.
+
 ## Workspace lifecycle — mandatory
 - **Main Workspace is the only active Plivex workspace model.** All new workspace features, onboarding, routes, data access, and AI automation must target the authenticated Main Workspace.
 - **The separate legacy “Global Workspace” application/concept is RETIRED.** Do not create, extend, revive, or add new dependencies on a separate Global Workspace, Global-only provisioning, or an isGlobalWorkspace branch.
