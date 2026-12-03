@@ -45,7 +45,11 @@ export async function verifyPaddleWebhookSignature(rawBody: string, signatureHea
   const signatures = fields.filter(([key]) => key === "h1").map(([, value]) => value).filter(Boolean);
   if (!/^\d{10}$/.test(timestamp) || !signatures.length) return false;
   const timestampMs = Number(timestamp) * 1000;
-  if (!Number.isSafeInteger(timestampMs) || Math.abs(nowMs - timestampMs) > 5000) return false;
+  // Paddle may retry webhook delivery after transient network delays. Keep a
+  // bounded five-minute clock-skew window; HMAC validation remains mandatory.
+  // Subscription activation is idempotent at the database RPC boundary.
+  const MAX_WEBHOOK_CLOCK_SKEW_MS = 5 * 60 * 1000;
+  if (!Number.isSafeInteger(timestampMs) || Math.abs(nowMs - timestampMs) > MAX_WEBHOOK_CLOCK_SKEW_MS) return false;
   const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
   const digest = await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(`${timestamp}:${rawBody}`));
   const expected = [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
