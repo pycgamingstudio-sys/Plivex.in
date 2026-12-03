@@ -60,50 +60,21 @@ async function loadGlobalOverview(globalWorkspaceId) {
       String(row.coverage_status || "unknown").replaceAll("_", " "),
     ]),
   });
-  blocks.push({ type: "actions", items: [
-    { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
-    { label: "Top products", prompt: "Pichhle 6 mahine ke invoice line items ke basis par top selling products, quantity aur sales dikhao" },
-    { label: "Explain cashflow", prompt: "Cashflow forecast ki calculation aur limitations samjhao" },
-  ] });
   const insights = (Array.isArray(data.insights) ? data.insights : []).slice(0,3).map((item) => ({
     title: String(item.type || "Business insight").replaceAll("_"," "),
     summary: String(item.count ?? 0) + " records · " + String(item.severity || "medium") + " priority.",
     severity: item.severity || "medium",
     prompt: item.type === "low_stock" ? "Low stock products dikhao" : item.type === "overdue_receivables" ? "Overdue invoices dikhao" : "Business insights dikhao",
   }));
-  if (persistedInsights.length) blocks.push({ type: "insights", items: persistedInsights.slice(0, 6).map((item) => ({
-    title: String(item.title || item.type || "Business insight"),
-    summary: String(item.summary || item.recommendation || "Review this verified business signal.") +
-      (item.count != null ? " · " + String(item.count) + " records" : ""),
-    severity: item.severity || "medium",
-    prompt: String(item.recommendation || item.title || "Business insight details dikhao"),
-  })) });
-  if (salesRows.length) {
-    const currencies = [...new Set(salesRows.map((row) => String(row.currency || currency)))];
-    if (currencies.length === 1) {
-      const series = salesRows.slice(-7);
-      blocks.push({ type: "chart", kind: "bar", title: "Monthly sales trend (" + currencies[0] + ")", labels: series.map((row) => String(row.month).slice(0, 7)), values: series.map((row) => Number(row.sales_total) || 0) });
-    } else {
-      blocks.push({ type: "table", title: "Monthly sales by currency", columns: ["Month", "Currency", "Sales", "Invoices"], rows: salesRows.slice(-18).map((row) => [String(row.month).slice(0, 7), String(row.currency), formatMoney(row.sales_total, row.currency || currency), String(row.invoice_count ?? 0)]) });
-    }
-  }
-  if (cashflowRows.length) blocks.push({
-    type: "table", title: "Cashflow outlook · next 3 months",
-    columns: ["Month", "Currency", "Expected receipts", "Projected expenses", "Projected net"],
-    rows: cashflowRows.slice(0, 18).map((row) => [String(row.month_start).slice(0, 7), String(row.currency), formatMoney(row.expected_receivables, row.currency), formatMoney(row.projected_expenses, row.currency), formatMoney(row.projected_net, row.currency)]),
+  if (Array.isArray(data.limitations) && data.limitations.length) insights.push({
+    title: "Analytics coverage and limitations", summary: data.limitations.slice(0, 3).join(" "),
+    severity: "low", prompt: "Business analytics ki data coverage aur limitations samjhao",
   });
-  if (cashflowRows.length && cashflowResult.data?.method) insights.push({
-    title: "Cashflow forecast assumptions",
-    summary: String(cashflowResult.data.method),
-    severity: "low",
-    prompt: "Cashflow forecast ki calculation aur limitations samjhao",
-  });
-  if (Array.isArray(data.limitations) && data.limitations.length) insights.push({ title: "Analytics coverage and limitations", summary: data.limitations.slice(0, 3).join(" "), severity: "low", prompt: "Business analytics ki data coverage aur limitations samjhao" });
   if (insights.length) blocks.push({ type: "insights", items: insights });
   blocks.push({ type: "actions", items: [
     { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
     { label: "Top products", prompt: "Pichhle 6 mahine ke invoice line items ke basis par top selling products, quantity aur sales dikhao" },
-    { label: "Explain cashflow", prompt: "Mera 3 month cashflow forecast detail mein samjhao" },
+    { label: "Explain cashflow", prompt: "Cashflow forecast ki calculation aur limitations samjhao" },
   ] });
   return withBriefing(blocks);
 }
@@ -154,8 +125,8 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
     { label: "Expenses this month", value: access.expenses ? money(data.expenses_this_month) : "Access restricted", prompt: "Is mahine ka expense vs sales batao" },
     { label: "Low stock", value: access.stock ? String(data.low_stock_count ?? 0) : "Access restricted", tone: Number(data.low_stock_count) ? "down" : undefined, prompt: "Low stock products dikhao" },
   ];
-  // Each optional RPC enforces its own role gate. Forbidden responses are omitted,
-  // never converted into zero-value business metrics.
+  // Optional RPCs enforce role permissions server-side. Forbidden results are omitted,
+  // never represented as zero-value metrics.
   const [salesResult, cashflowResult, insightResult] = await Promise.all([
     access.invoices ? supabase.rpc("main_workspace_sales_analytics", { p_workspace_id: workspaceId }) : Promise.resolve({ data: null, error: null }),
     supabase.rpc("main_workspace_cashflow_forecast", { p_workspace_id: workspaceId }),
@@ -172,6 +143,36 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
   const insights = [];
   if (access.invoices && Number(data.overdue_invoice_count) > 0) insights.push({ title: "Overdue invoices need attention", summary: String(data.overdue_invoice_count) + " open invoices have passed their due date.", severity: "high", prompt: "Overdue invoices dikhao" });
   if (access.stock && Number(data.low_stock_count) > 0) insights.push({ title: "Some products are at reorder level", summary: String(data.low_stock_count) + " products are at or below their configured reorder level.", severity: "medium", prompt: "Low stock products dikhao" });
+  if (persistedInsights.length) blocks.push({ type: "insights", items: persistedInsights.slice(0, 6).map((item) => ({
+    title: String(item.title || item.type || "Business insight"),
+    summary: String(item.summary || item.recommendation || "Review this verified business signal.") +
+      (item.count != null ? " · " + String(item.count) + " records" : ""),
+    severity: item.severity || "medium",
+    prompt: String(item.recommendation || item.title || "Business insight details dikhao"),
+  })) });
+  if (salesRows.length) {
+    const currencies = [...new Set(salesRows.map((row) => String(row.currency || currency)))];
+    if (currencies.length === 1) {
+      const series = salesRows.slice(-7);
+      blocks.push({ type: "chart", kind: "bar", title: "Monthly sales trend (" + currencies[0] + ")", labels: series.map((row) => String(row.month).slice(0, 7)), values: series.map((row) => Number(row.sales_total) || 0) });
+    } else {
+      blocks.push({ type: "table", title: "Monthly sales by currency", columns: ["Month", "Currency", "Sales", "Invoices"], rows: salesRows.slice(-18).map((row) => [String(row.month).slice(0, 7), String(row.currency), formatMoney(row.sales_total, row.currency || currency), String(row.invoice_count ?? 0)]) });
+    }
+  }
+  if (cashflowRows.length) blocks.push({
+    type: "table", title: "Cashflow outlook · next 3 months",
+    columns: ["Month", "Currency", "Expected receipts", "Projected expenses", "Projected net"],
+    rows: cashflowRows.slice(0, 18).map((row) => [String(row.month_start).slice(0, 7), String(row.currency), formatMoney(row.expected_receivables, row.currency), formatMoney(row.projected_expenses, row.currency), formatMoney(row.projected_net, row.currency)]),
+  });
+  if (cashflowRows.length && cashflowResult.data?.method) insights.push({
+    title: "Cashflow forecast assumptions", summary: String(cashflowResult.data.method),
+    severity: "low", prompt: "Cashflow forecast ki calculation aur limitations samjhao",
+  });
   if (insights.length) blocks.push({ type: "insights", items: insights });
+  blocks.push({ type: "actions", items: [
+    { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
+    { label: "Top products", prompt: "Pichhle 6 mahine ke invoice line items ke basis par top selling products, quantity aur sales dikhao" },
+    { label: "Explain cashflow", prompt: "Mera 3 month cashflow forecast detail mein samjhao" },
+  ] });
   return withBriefing(blocks);
 }
