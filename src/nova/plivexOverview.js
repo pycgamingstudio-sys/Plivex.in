@@ -44,9 +44,9 @@ async function loadGlobalOverview(globalWorkspaceId) {
   });
   const currencies = [...new Set(sales.map((row) => row.currency))];
   if (sales.length && currencies.length === 1) {
-    blocks.push({ type: "chart", kind: "bar", title: "Invoice sales by month (" + currencies[0] + ")", labels: sales.slice(-7).map((row) => String(row.month).slice(0,7)), values: sales.slice(-7).map((row) => major(row.sales_minor)) });
+    blocks.push({ type: "chart", kind: "bar", title: "Invoice sales · last 6 months (" + currencies[0] + ")", labels: sales.slice(-7).map((row) => String(row.month).slice(0,7)), values: sales.slice(-7).map((row) => major(row.sales_minor)) });
   } else if (sales.length) {
-    blocks.push({ type: "table", title: "Invoice sales by month and currency", columns: ["Month","Currency","Sales","Invoices"], rows: sales.slice(-18).map((row) => [String(row.month).slice(0,7),String(row.currency),formatMoney(major(row.sales_minor),row.currency),String(row.invoice_count)]) });
+    blocks.push({ type: "table", title: "Invoice sales · last 6 months by currency", columns: ["Month","Currency","Sales","Invoices"], rows: sales.slice(-18).map((row) => [String(row.month).slice(0,7),String(row.currency),formatMoney(major(row.sales_minor),row.currency),String(row.invoice_count)]) });
   }
   const forecast = Array.isArray(data.cashflow_forecast) ? data.cashflow_forecast : [];
   if (forecast.length) blocks.push({
@@ -61,12 +61,12 @@ async function loadGlobalOverview(globalWorkspaceId) {
   });
   const profit = Array.isArray(data.gross_profit_estimate) ? data.gross_profit_estimate : [];
   if (profit.length) blocks.push({
-    type: "table", title: "Gross-profit estimate · invoice cost snapshots",
+    type: "table", title: "Gross-profit estimate · last 6 months of invoice cost snapshots",
     columns: ["Month", "Currency", "Revenue", "Cost of goods", "Gross profit", "Coverage"],
     rows: profit.slice(-12).map((row) => [
       String(row.month).slice(0, 7), String(row.currency),
       formatMoney(major(row.revenue_minor), row.currency),
-      formatMoney(major(row.cost_of_goods_sold_minor), row.currency),
+      row.cost_of_goods_sold_minor == null ? "Incomplete" : formatMoney(major(row.cost_of_goods_sold_minor), row.currency),
       row.gross_profit_minor == null ? "Incomplete" : formatMoney(major(row.gross_profit_minor), row.currency),
       String(row.coverage_status || "unknown").replaceAll("_", " "),
     ]),
@@ -165,7 +165,7 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
     const currencies = [...new Set(salesRows.map((row) => String(row.currency || currency)))];
     if (currencies.length === 1) {
       const series = salesRows.slice(-7);
-      blocks.push({ type: "chart", kind: "bar", title: "Monthly sales trend (" + currencies[0] + ")", labels: series.map((row) => String(row.month).slice(0, 7)), values: series.map((row) => Number(row.sales_total) || 0) });
+      blocks.push({ type: "chart", kind: "bar", title: "Monthly sales · last 6 months (" + currencies[0] + ")", labels: series.map((row) => String(row.month).slice(0, 7)), values: series.map((row) => Number(row.sales_total) || 0) });
     } else {
       blocks.push({ type: "table", title: "Monthly sales by currency", columns: ["Month", "Currency", "Sales", "Invoices"], rows: salesRows.slice(-18).map((row) => [String(row.month).slice(0, 7), String(row.currency), formatMoney(row.sales_total, row.currency || currency), String(row.invoice_count ?? 0)]) });
     }
