@@ -58,6 +58,10 @@ test("dashboard and Invoice Desk share one canonical pricing paywall", () => {
   assert.match(home, /onLocked=\{\(\) => openPaywall\(/);
   assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen|startCashfreeCheckout|startPaddleCheckout/);
   assert.doesNotMatch(home, /const checkout = async \(plan\)/);
+  assert.match(home, /resumeInvoiceDownload: true/);
+  assert.match(paywall, /setResumeInvoiceDownload\(Boolean\(options\?\.resumeInvoiceDownload\)\)/);
+  assert.match(paywall, /sessionStorage\.setItem\("plivex:pendingDownload", "1"\)/);
+  assert.match(paywall, /sessionStorage\.removeItem\("plivex:pendingDownload"\)/);
 });
 
 test("dashboard paywall routes international subscriptions to Paddle and India to Cashfree", () => {
