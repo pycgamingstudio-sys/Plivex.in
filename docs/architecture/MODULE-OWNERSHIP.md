@@ -35,3 +35,11 @@ Before creating a module, identify its existing owner and confirm whether a cano
 | Nova conversation parsing | `supabase/functions/_shared/assistant-conversation-parsers.mjs` | Pure conversation-to-draft parsing only; never writes records. |
 | Nova action validation and summaries | `supabase/functions/_shared/assistant-action-validation.mjs` | Pure proposal validation/summary normalization only; it does not authorize or write. `assistant-chat` still applies context checks and `assistant-confirm` remains the write boundary. |
 | Nova confirmation validation | `supabase/functions/assistant-confirm/index.ts`, `supabase/functions/_shared/assistant-*-validation.mjs` | Confirmation re-validates draft actions on the server before writes. Do not move authorization or persistence into browser code. |
+
+
+## Pricing and subscription UI
+| Capability | Current primary locations | Ownership rule |
+| --- | --- | --- |
+| Canonical Dashboard pricing/paywall | `src/lib/paywall.jsx` | Main pricing experience opened from Dashboard current-plan status. Dashboard pricing fixes belong here first. |
+| Invoice Desk / Invoice Tax pricing modal | `src/components/invoice/InvoicePricingModal.jsx`, composed by `src/pages/Home.jsx` | Separate secondary/legacy entry point with its own catalogue and checkout callback. Do not assume it shares Dashboard UI/state; see `PRICING-SCREEN-OWNERSHIP.md`. |
+| Public landing pricing | `src/components/landing/PricingSection.jsx` | Public marketing surface; does not automatically update either in-app pricing screen. |
