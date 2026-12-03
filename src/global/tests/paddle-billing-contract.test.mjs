@@ -55,7 +55,9 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /successUrl.*txnid=/s);
   assert.match(resultPage, /Paddle\.Initialize/);
   assert.match(resultPage, /Paddle checkout error/);
-  assert.match(resultPage, /details/);
+  assert.match(resultPage, /event\?\.detail/);
+  assert.match(resultPage, /details\?\.errors/);
+  assert.match(resultPage, /documentation_url/);
 });
 
 test("Paddle return screen uses the Plivex light purple brand palette", async () => {
