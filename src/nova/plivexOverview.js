@@ -61,8 +61,8 @@ async function loadGlobalOverview(globalWorkspaceId) {
     ]),
   });
   blocks.push({ type: "actions", items: [
-    { label: "Top customers", prompt: "Pichhle 6 mahine ke top customers unke invoice totals ke saath dikhao" },
-    { label: "Top products", prompt: "Pichhle 6 mahine ke top selling products quantity aur sales ke saath dikhao" },
+    { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
+    { label: "Top products", prompt: "Pichhle 6 mahine ke invoice line items ke basis par top selling products, quantity aur sales dikhao" },
     { label: "Explain cashflow", prompt: "Cashflow forecast ki calculation aur limitations samjhao" },
   ] });
   const insights = (Array.isArray(data.insights) ? data.insights : []).slice(0,3).map((item) => ({
@@ -101,8 +101,8 @@ async function loadGlobalOverview(globalWorkspaceId) {
   });
   if (insights.length) blocks.push({ type: "insights", items: insights });
   blocks.push({ type: "actions", items: [
-    { label: "Top customers", prompt: "Pichhle 6 mahine ke top customers unke invoice totals aur pending amounts ke saath dikhao" },
-    { label: "Top products", prompt: "Pichhle 6 mahine ke top selling products quantity aur sales ke saath dikhao" },
+    { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
+    { label: "Top products", prompt: "Pichhle 6 mahine ke invoice line items ke basis par top selling products, quantity aur sales dikhao" },
     { label: "Explain cashflow", prompt: "Mera 3 month cashflow forecast detail mein samjhao" },
   ] });
   return withBriefing(blocks);
