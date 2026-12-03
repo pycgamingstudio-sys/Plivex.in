@@ -92,6 +92,13 @@ async function loadGlobalOverview(globalWorkspaceId) {
     columns: ["Month", "Currency", "Expected receipts", "Projected expenses", "Projected net"],
     rows: cashflowRows.slice(0, 18).map((row) => [String(row.month_start).slice(0, 7), String(row.currency), formatMoney(row.expected_receivables, row.currency), formatMoney(row.projected_expenses, row.currency), formatMoney(row.projected_net, row.currency)]),
   });
+  if (cashflowRows.length && cashflowResult.data?.method) insights.push({
+    title: "Cashflow forecast assumptions",
+    summary: String(cashflowResult.data.method),
+    severity: "low",
+    prompt: "Cashflow forecast ki calculation aur limitations samjhao",
+  });
+  if (Array.isArray(data.limitations) && data.limitations.length) insights.push({ title: "Analytics coverage and limitations", summary: data.limitations.slice(0, 3).join(" "), severity: "low", prompt: "Business analytics ki data coverage aur limitations samjhao" });
   if (insights.length) blocks.push({ type: "insights", items: insights });
   blocks.push({ type: "actions", items: [
     { label: "Top customers", prompt: "Pichhle 6 mahine ke invoice totals aur pending invoice amounts ke basis par top customers dikhao" },
