@@ -97,10 +97,22 @@ export default function PaymentResult() {
               setPaddleCheckMessage("Payment submitted. Waiting for Plivex to verify the signed Paddle confirmation…");
             }
             if (event?.name === "checkout.error") {
-              const details = event?.data?.error || event?.data || {};
-              const code = String(details?.code || details?.type || event?.code || "checkout_error").slice(0, 80);
-              const message = String(details?.message || details?.detail || event?.message || "Paddle could not open this checkout.").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
-              console.error("Paddle checkout error", { code, message, eventName: event?.name });
+              // Paddle checkout.error payloads use top-level type/code/detail/errors;
+              // they do not reliably nest the provider error under event.data.
+              const details = event?.data?.error || event?.data || event?.error || event || {};
+              const code = String(details?.code || event?.code || details?.type || event?.type || "checkout_error").slice(0, 80);
+              const fieldErrors = Array.isArray(details?.errors)
+                ? details.errors.slice(0, 4).map((item) => {
+                    const field = String(item?.field || "").slice(0, 80);
+                    const reason = String(item?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 160);
+                    return [field, reason].filter(Boolean).join(": ");
+                  }).filter(Boolean)
+                : [];
+              const detail = String(details?.detail || details?.message || event?.detail || event?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 200);
+              const message = [detail, ...fieldErrors].filter(Boolean).join(" — ").slice(0, 360)
+                || "Paddle could not open this checkout. Check the browser console for provider details.";
+              const documentationUrl = String(details?.documentation_url || event?.documentation_url || "").slice(0, 300);
+              console.error("Paddle checkout error", { code, message, fieldErrors, documentationUrl, eventName: event?.name });
               setPaddleError(`Paddle checkout error (${code}): ${message}`);
             }
           },
