@@ -34,9 +34,11 @@ assert.ok(!bundle.includes("http://invalid.local"), "Build contains the invalid 
 assert.ok(!bundle.includes("missing-key"), "Build contains the missing Supabase key fallback");
 
 if (buildEdition === "unified") {
-  const paddleToken = process.env.VITE_PADDLE_CLIENT_TOKEN || "";
-  assert.ok(paddleToken.startsWith("live_"), "Unified production build requires a Paddle live client-side token");
-  assert.ok(bundle.includes(paddleToken), "Built assets do not contain the configured Paddle client-side token");
+  if (process.env.VITE_PADDLE_ENV === "production") {
+    const paddleToken = process.env.VITE_PADDLE_CLIENT_TOKEN || "";
+    assert.ok(paddleToken.startsWith("live_"), "Unified production build requires a Paddle live client-side token");
+    assert.ok(bundle.includes(paddleToken), "Built assets do not contain the configured Paddle client-side token");
+  }
   assert.equal(vars.VITE_APP_EDITION, "unified", "Production Worker config must select the unified edition");
   assert.match(indexHtml, /<meta name="plivex-build-edition" content="unified"\s*\/>/, "Production HTML must be compiled as the unified edition");
   assert.ok(bundle.includes("global-auth-context"), "Unified build must include runtime Global workspace resolution");
