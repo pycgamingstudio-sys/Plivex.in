@@ -10,7 +10,7 @@ This is a navigation aid by capability, not a complete import graph or proof tha
 | Customers and CRM | src/components/dashboard/CrmTab.jsx, src/components/workspace/WorkspaceCRMPanel.jsx, src/pages/ClientDatabase.jsx | Confirm active route and API owner before adding another CRM implementation. |
 | Catalog and inventory | src/components/dashboard/StockTab.jsx, workspace panels, inventory Edge Functions and tests | Keep stock movements and inventory writes on trusted server paths. |
 | Purchasing and suppliers | Dashboard/workspace purchasing panels, supplier portal components, related Edge Functions | Reuse existing purchase-order, supplier and goods-receipt contracts. |
-| Sales, invoices and quotations | src/components/dashboard/SalesTab.jsx, src/components/invoice/, src/pages/InvoiceHistory.jsx, invoice/quotation Edge Functions | Keep document calculations and writes on tested canonical paths. The invoice desk route composes UI; `InvoiceEditor.jsx` owns invoice form controls, `InvoicePreview.jsx` owns preview rendering, `InvoiceDialogs.jsx` owns invoice dialogs, `InvoicePricingModal.jsx` owns country-aware pricing UI, and `src/lib/invoice-document-utils.js` owns pure formatting/total/phone helpers. |
+| Sales, invoices and quotations | src/components/dashboard/SalesTab.jsx, src/components/invoice/, src/pages/InvoiceHistory.jsx, invoice/quotation Edge Functions | Keep document calculations and writes on tested canonical paths. The invoice desk route composes UI; `InvoiceEditor.jsx` owns invoice form controls, `InvoicePreview.jsx` owns preview rendering, `InvoiceDialogs.jsx` owns invoice dialogs, and `src/lib/invoice-document-utils.js` owns pure formatting/total/phone helpers. |
 | Accounting and banking | src/components/global/GlobalAccountingPanel.jsx, src/components/workspace/WorkspaceBankAccounting.jsx, src/global/banking/, accounting Edge Functions | “Global” in a module name does not mean a separate Global Workspace. Verify route usage. |
 | Tax and country compliance | src/global/tax/, src/components/invoice/GlobalTaxEditor.jsx, supabase/functions/_shared/tax/, save-invoice local tax copies | Country-aware tax domain. Compare frontend/server responsibilities before sharing or consolidating code. |
 | Payments and subscriptions | Payment adapters in src/lib/, payment/subscription Edge Functions, webhooks | Keep secrets server-side; preserve provider callback and idempotency contracts. |
@@ -40,6 +40,6 @@ Before creating a module, identify its existing owner and confirm whether a cano
 ## Pricing and subscription UI
 | Capability | Current primary locations | Ownership rule |
 | --- | --- | --- |
-| Canonical Dashboard pricing/paywall | `src/lib/paywall.jsx` | Main pricing experience opened from Dashboard current-plan status. Dashboard pricing fixes belong here first. |
-| Invoice Desk / Invoice Tax pricing modal | `src/components/invoice/InvoicePricingModal.jsx`, composed by `src/pages/Home.jsx` | Separate secondary/legacy entry point with its own catalogue and checkout callback. Do not assume it shares Dashboard UI/state; see `PRICING-SCREEN-OWNERSHIP.md`. |
+| Canonical in-app pricing/paywall | `src/lib/paywall.jsx` | Shared pricing experience opened by Dashboard and Invoice Desk through `usePaywall().openPaywall()`. Single source of truth for in-app plans and checkout. |
+
 | Public landing pricing | `src/components/landing/PricingSection.jsx` | Public marketing surface; does not automatically update either in-app pricing screen. |
