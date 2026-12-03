@@ -26,7 +26,7 @@ The Invoice Desk sidebar, top bar, mobile menu, and locked-feature upgrade actio
 
 Keep the following behavior intact when changing Invoice Desk:
 - Invoice creation, tax editing, preview, save/export, and navigation remain available independently of the pricing modal.
-- The canonical paywall owns current-plan display, country/currency verification, monthly/yearly selection, and India Cashfree / configured international Paddle routing. When the Invoice Desk opens the paywall, pass the invoice-resume intent so a successful upgrade can continue the existing pending PDF download; only set the session flag when checkout actually starts, and clear it if checkout startup fails.
+- The canonical paywall owns current-plan display, country/currency verification, monthly/yearly selection, and India Cashfree / configured international Paddle routing. When the Invoice Desk opens the paywall, pass the invoice-resume intent so a successful upgrade can continue the existing pending PDF download; only set the session flag when checkout actually starts, and clear it if checkout startup fails. When the Invoice Desk opens the paywall, pass the invoice-resume intent so a successful upgrade can continue the existing pending PDF download; only set the session flag when checkout actually starts, and clear it if checkout startup fails.
 - Do not add a second checkout callback or pricing catalogue to `src/pages/Home.jsx`.
 - Tests must prove Invoice Desk pricing entry points call `openPaywall()` and do not import/render the retired modal.
 - Public landing pricing remains a distinct marketing surface and should be kept consistent with the canonical plan definitions without making it a separate in-app checkout flow.
