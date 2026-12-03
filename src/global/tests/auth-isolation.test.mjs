@@ -52,13 +52,14 @@ test("legacy login and registration keep invite verification edition-gated", () 
   assert.match(register, /APP_EDITION === "global" && code/);
 });
 
-test("legacy provider-neutral checkout warm-up does not change subscriptions", () => {
-  assert.match(paywall, /if \(APP_EDITION === "global"\)/);
-  assert.match(paywall, /International subscription checkout is not active yet/);
-  assert.match(paywall, /Your plan and workspace have not been changed/);
+test("dashboard paywall routes international subscriptions to Paddle and India to Cashfree", () => {
+  assert.match(paywall, /import \{ startPaddleCheckout \} from ["\']@\/lib\/paddle["\']/);
   const start = paywall.indexOf("const startCheckout");
   const end = paywall.indexOf("const validPhone", start);
   assert.ok(start >= 0 && end > start);
   const checkout = paywall.slice(start, end);
-  assert.ok(checkout.indexOf('if (APP_EDITION === "global")') < checkout.indexOf("startCashfreeCheckout"));
+  assert.match(checkout, /if \(isGlobalWorkspace\)\s*\{\s*await startPaddleCheckout\(\{ planId: plan\.id \}\)/);
+  assert.match(checkout, /await startCashfreeCheckout\(\{ planId: plan\.id \}\)/);
+  assert.ok(paywall.includes("Pay with Paddle"));
+  assert.ok(paywall.includes("Pay with Cashfree"));
 });
