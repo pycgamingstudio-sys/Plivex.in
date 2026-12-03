@@ -23,27 +23,70 @@ async function loadGlobalOverview(globalWorkspaceId) {
   const openCount = receivables.reduce((sum, row) => sum + (Number(row.open_invoice_count) || 0), 0);
   const overdueCount = receivables.reduce((sum, row) => sum + (Number(row.overdue_invoice_count) || 0), 0);
   const lowCount = data.inventory?.low_stock_count;
-  const salesValue = salesCurrencies.length === 1 ? formatMoney(currentSales.reduce((sum,row)=>sum+major(row.sales_minor),0),salesCurrencies[0]) : salesCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
-  const expenseValue = expenseCurrencies.length === 1 ? formatMoney(currentExpenses.reduce((sum,row)=>sum+major(row.expenses_minor),0),expenseCurrencies[0]) : expenseCurrencies.length ? "Multiple currencies" : formatMoney(0,currency);
+  const salesValue = salesCurrencies.length === 1 ? formatMoney(currentSales.reduce((sum,row)=>sum+major(row.sales_minor),0),salesCurrencies[0]) : salesCurrencies.length ? "Multiple currencies" : sales.length ? "No sales this month" : "No invoice data yet";
+  const expenseValue = expenseCurrencies.length === 1 ? formatMoney(currentExpenses.reduce((sum,row)=>sum+major(row.expenses_minor),0),expenseCurrencies[0]) : expenseCurrencies.length ? "Multiple currencies" : expenses.length ? "No expenses this month" : "No expense data yet";
   const blocks = [{ type: "kpis", items: [
     { label: "Sales this month", value: salesValue, prompt: "Is mahine ki sales ka summary do" },
     { label: "Pending invoices", value: String(openCount), delta: overdueCount ? overdueCount + " overdue" : undefined, tone: overdueCount ? "down" : undefined, prompt: "Pending invoices dikhao" },
     { label: "Expenses this month", value: expenseValue, prompt: "Is mahine ka expense vs sales batao" },
     { label: "Low stock", value: lowCount === null || lowCount === undefined ? "Not configured" : String(lowCount), tone: Number(lowCount) ? "down" : undefined, prompt: "Low stock products dikhao" },
   ] }];
+  if (receivables.length) blocks.push({
+    type: "table", title: "Collections at a glance · by currency",
+    columns: ["Currency", "Open invoices", "Overdue invoices", "Outstanding", "Overdue amount"],
+    rows: receivables.map((row) => [
+      String(row.currency),
+      String(row.open_invoice_count ?? 0),
+      String(row.overdue_invoice_count ?? 0),
+      formatMoney(major(row.outstanding_minor), row.currency),
+      formatMoney(major(row.overdue_minor), row.currency),
+    ]),
+  });
   const currencies = [...new Set(sales.map((row) => row.currency))];
   if (sales.length && currencies.length === 1) {
-    blocks.push({ type: "chart", kind: "bar", title: "Invoice sales by month (" + currencies[0] + ")", labels: sales.slice(-7).map((row) => String(row.month).slice(0,7)), values: sales.slice(-7).map((row) => major(row.sales_minor)) });
+    blocks.push({ type: "chart", kind: "bar", title: "Invoice sales · last 6 months (" + currencies[0] + ")", labels: sales.slice(-7).map((row) => String(row.month).slice(0,7)), values: sales.slice(-7).map((row) => major(row.sales_minor)) });
   } else if (sales.length) {
-    blocks.push({ type: "table", title: "Invoice sales by month and currency", columns: ["Month","Currency","Sales","Invoices"], rows: sales.slice(-18).map((row) => [String(row.month).slice(0,7),String(row.currency),formatMoney(major(row.sales_minor),row.currency),String(row.invoice_count)]) });
+    blocks.push({ type: "table", title: "Invoice sales · last 6 months by currency", columns: ["Month","Currency","Sales","Invoices"], rows: sales.slice(-18).map((row) => [String(row.month).slice(0,7),String(row.currency),formatMoney(major(row.sales_minor),row.currency),String(row.invoice_count)]) });
   }
+  const forecast = Array.isArray(data.cashflow_forecast) ? data.cashflow_forecast : [];
+  if (forecast.length) blocks.push({
+    type: "table", title: "Cashflow outlook · next 3 months (separate currencies)",
+    columns: ["Month", "Currency", "Expected receipts", "Projected expenses", "Projected net"],
+    rows: forecast.slice(0, 18).map((row) => [
+      String(row.month).slice(0, 7), String(row.currency),
+      formatMoney(major(row.expected_receivables_minor), row.currency),
+      row.projected_expenses_minor == null ? "Not enough history" : formatMoney(major(row.projected_expenses_minor), row.currency),
+      row.projected_net_minor == null ? "Not enough history" : formatMoney(major(row.projected_net_minor), row.currency),
+    ]),
+  });
+  const profit = Array.isArray(data.gross_profit_estimate) ? data.gross_profit_estimate : [];
+  if (profit.length) blocks.push({
+    type: "table", title: "Gross-profit estimate · last 6 months of invoice cost snapshots",
+    columns: ["Month", "Currency", "Revenue", "Cost of goods", "Gross profit", "Coverage"],
+    rows: profit.slice(-12).map((row) => [
+      String(row.month).slice(0, 7), String(row.currency),
+      formatMoney(major(row.revenue_minor), row.currency),
+      row.cost_of_goods_sold_minor == null ? "Incomplete" : formatMoney(major(row.cost_of_goods_sold_minor), row.currency),
+      row.gross_profit_minor == null ? "Incomplete" : formatMoney(major(row.gross_profit_minor), row.currency),
+      String(row.coverage_status || "unknown").replaceAll("_", " "),
+    ]),
+  });
   const insights = (Array.isArray(data.insights) ? data.insights : []).slice(0,3).map((item) => ({
     title: String(item.type || "Business insight").replaceAll("_"," "),
-    summary: String(item.count ?? 0) + " verified records need review.",
+    summary: String(item.count ?? 0) + " records · " + String(item.severity || "medium") + " priority.",
     severity: item.severity || "medium",
     prompt: item.type === "low_stock" ? "Low stock products dikhao" : item.type === "overdue_receivables" ? "Overdue invoices dikhao" : "Business insights dikhao",
   }));
+  if (Array.isArray(data.limitations) && data.limitations.length) insights.push({
+    title: "Analytics coverage and limitations", summary: data.limitations.slice(0, 3).join(" "),
+    severity: "low", prompt: "Business analytics ki data coverage aur limitations samjhao",
+  });
   if (insights.length) blocks.push({ type: "insights", items: insights });
+  blocks.push({ type: "actions", items: [
+    { label: "Top customers", prompt: "Agar complete 6-month invoice dataset server se available hai tabhi top customers ko invoice totals aur outstanding amounts se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
+    { label: "Top products", prompt: "Agar complete 6-month invoice line-item dataset server se available hai tabhi top invoiced products ko quantity aur sales se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
+    { label: "Explain cashflow", prompt: "Cashflow forecast ki calculation aur limitations samjhao" },
+  ] });
   return withBriefing(blocks);
 }
 
@@ -93,6 +136,16 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
     { label: "Expenses this month", value: access.expenses ? money(data.expenses_this_month) : "Access restricted", prompt: "Is mahine ka expense vs sales batao" },
     { label: "Low stock", value: access.stock ? String(data.low_stock_count ?? 0) : "Access restricted", tone: Number(data.low_stock_count) ? "down" : undefined, prompt: "Low stock products dikhao" },
   ];
+  // Optional RPCs enforce role permissions server-side. Forbidden results are omitted,
+  // never represented as zero-value metrics.
+  const [salesResult, cashflowResult, insightResult] = await Promise.all([
+    access.invoices ? supabase.rpc("main_workspace_sales_analytics", { p_workspace_id: workspaceId }) : Promise.resolve({ data: null, error: null }),
+    supabase.rpc("main_workspace_cashflow_forecast", { p_workspace_id: workspaceId }),
+    supabase.rpc("main_workspace_list_business_insights", { p_workspace_id: workspaceId, p_limit: 8 }),
+  ]);
+  const salesRows = !salesResult.error && salesResult.data?.ok && Array.isArray(salesResult.data.sales) ? salesResult.data.sales : [];
+  const cashflowRows = !cashflowResult.error && cashflowResult.data?.ok && Array.isArray(cashflowResult.data.forecast) ? cashflowResult.data.forecast : [];
+  const persistedInsights = !insightResult.error && insightResult.data?.ok && Array.isArray(insightResult.data.insights) ? insightResult.data.insights : [];
   const blocks = [{ type: "kpis", items }];
   const daily = Array.isArray(data.daily_sales) ? data.daily_sales : [];
   if (access.invoices && daily.some((row) => Number(row.total) > 0)) {
@@ -101,6 +154,36 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
   const insights = [];
   if (access.invoices && Number(data.overdue_invoice_count) > 0) insights.push({ title: "Overdue invoices need attention", summary: String(data.overdue_invoice_count) + " open invoices have passed their due date.", severity: "high", prompt: "Overdue invoices dikhao" });
   if (access.stock && Number(data.low_stock_count) > 0) insights.push({ title: "Some products are at reorder level", summary: String(data.low_stock_count) + " products are at or below their configured reorder level.", severity: "medium", prompt: "Low stock products dikhao" });
+  if (persistedInsights.length) blocks.push({ type: "insights", items: persistedInsights.slice(0, 6).map((item) => ({
+    title: String(item.title || item.type || "Business insight"),
+    summary: String(item.summary || item.recommendation || "Review this verified business signal.") +
+      (item.count != null ? " · " + String(item.count) + " records" : ""),
+    severity: item.severity || "medium",
+    prompt: String(item.recommendation || item.title || "Business insight details dikhao"),
+  })) });
+  if (salesRows.length) {
+    const currencies = [...new Set(salesRows.map((row) => String(row.currency || currency)))];
+    if (currencies.length === 1) {
+      const series = salesRows.slice(-7);
+      blocks.push({ type: "chart", kind: "bar", title: "Monthly sales · last 6 months (" + currencies[0] + ")", labels: series.map((row) => String(row.month).slice(0, 7)), values: series.map((row) => Number(row.sales_total) || 0) });
+    } else {
+      blocks.push({ type: "table", title: "Monthly sales by currency", columns: ["Month", "Currency", "Sales", "Invoices"], rows: salesRows.slice(-18).map((row) => [String(row.month).slice(0, 7), String(row.currency), formatMoney(row.sales_total, row.currency || currency), String(row.invoice_count ?? 0)]) });
+    }
+  }
+  if (cashflowRows.length) blocks.push({
+    type: "table", title: "Cashflow outlook · next 3 months",
+    columns: ["Month", "Currency", "Expected receipts", "Projected expenses", "Projected net"],
+    rows: cashflowRows.slice(0, 18).map((row) => [String(row.month_start).slice(0, 7), String(row.currency), formatMoney(row.expected_receivables, row.currency), formatMoney(row.projected_expenses, row.currency), formatMoney(row.projected_net, row.currency)]),
+  });
+  if (cashflowRows.length && cashflowResult.data?.method) insights.push({
+    title: "Cashflow forecast assumptions", summary: String(cashflowResult.data.method),
+    severity: "low", prompt: "Cashflow forecast ki calculation aur limitations samjhao",
+  });
   if (insights.length) blocks.push({ type: "insights", items: insights });
+  blocks.push({ type: "actions", items: [
+    { label: "Top customers", prompt: "Agar complete 6-month invoice dataset server se available hai tabhi top customers ko invoice totals aur outstanding amounts se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
+    { label: "Top products", prompt: "Agar complete 6-month invoice line-item dataset server se available hai tabhi top invoiced products ko quantity aur sales se rank karo. Agar dataset partial ya limited hai to ranking mat banao; limitation aur source clearly batao." },
+    { label: "Explain cashflow", prompt: "Mera 3 month cashflow forecast detail mein samjhao" },
+  ] });
   return withBriefing(blocks);
 }
