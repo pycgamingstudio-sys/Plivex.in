@@ -103,7 +103,22 @@ export default function PaymentResult() {
           throw new Error("Paddle Checkout did not initialize correctly. Please reload and retry.");
         }
         paddleOpened.current = true;
-        window.Paddle.Checkout.open({ transactionId: paddleTransactionId });
+        let customer = undefined;
+        try {
+          const stored = window.sessionStorage.getItem(`plivex:paddle-checkout:${paddleTransactionId}`);
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            const email = typeof parsed?.email === "string" ? parsed.email.trim() : "";
+            const countryCode = typeof parsed?.countryCode === "string" ? parsed.countryCode.trim().toUpperCase() : "";
+            if (email && /^[A-Z]{2}$/.test(countryCode)) {
+              customer = { email, address: { countryCode } };
+            }
+          }
+        } catch {
+          // Never block checkout if optional prefill data is unavailable.
+        }
+        window.Paddle.Checkout.open({ transactionId: paddleTransactionId, ...(customer ? { customer } : {}) });
+        try { window.sessionStorage.removeItem(`plivex:paddle-checkout:${paddleTransactionId}`); } catch {}
       } catch (error) {
         paddleOpened.current = false;
         setPaddleError(error?.message || "Paddle Checkout could not be opened. Please retry from Plivex.");
