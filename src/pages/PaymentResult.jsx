@@ -103,6 +103,7 @@ export default function PaymentResult() {
           throw new Error("Paddle Checkout did not initialize correctly. Please reload and retry.");
         }
         paddleOpened.current = true;
+        // Let Paddle collect customer email and billing address in its checkout flow.
         window.Paddle.Checkout.open({ transactionId: paddleTransactionId });
       } catch (error) {
         paddleOpened.current = false;
