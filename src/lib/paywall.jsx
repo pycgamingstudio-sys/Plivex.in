@@ -142,6 +142,7 @@ export function PaywallProvider({ children }) {
   }, [refreshAccessStatus]);
   const [showPaywall, setShowPaywall] = useState(false);
   const [blocked, setBlocked] = useState(false);
+  const [resumeInvoiceDownload, setResumeInvoiceDownload] = useState(false);
 
   const plan = accessStatus.plan || subscription || "free";
   const isPremium = plan === "basic" || plan === "pro" || plan === "enterprise";
@@ -201,16 +202,16 @@ export function PaywallProvider({ children }) {
     setBlocked(false); setShowPaywall(false);
   }, []);
 
-  const openPaywall = useCallback((reason = "") => { setBlockReason(reason); setBlocked(Boolean(reason)); setShowPaywall(true); }, []);
+  const openPaywall = useCallback((reason = "", options = {}) => { setBlockReason(reason); setBlocked(Boolean(reason)); setResumeInvoiceDownload(Boolean(options?.resumeInvoiceDownload)); setShowPaywall(true); }, []);
   const closePaywall = useCallback(() => {
     if (overLimit) return; // Over-limit workspaces stay locked until the plan is upgraded or brought back within limits.
-    setShowPaywall(false); setBlocked(false); setBlockReason("");
+    setShowPaywall(false); setBlocked(false); setBlockReason(""); setResumeInvoiceDownload(false);
   }, [overLimit]);
 
   return (
     <PaywallContext.Provider value={{ plan, limits, usage, remaining, requireFeature, refreshAccessStatus, isPremium, subscription, planName, planId, planStartedAt, planExpiresAt, planResetsAt, planLoading, requestAction, canAccess, applySubscription, upgrade: applySubscription, showPaywall, blocked, overLimit, openPaywall, closePaywall }}>
       {children}
-      {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} currentPlan={{ active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
+      {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
     </PaywallContext.Provider>
   );
 }
@@ -273,7 +274,7 @@ const PLANS = [
   },
 ];
 
-function PaywallModal({ blocked, blockReason = "", currentPlan, onClose }) {
+function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false, currentPlan, onClose }) {
   const { user, checkUserAuth } = useAuth();
   const [notice, setNotice] = useState("");
   const [billing, setBilling] = useState("monthly");
@@ -396,12 +397,18 @@ function PaywallModal({ blocked, blockReason = "", currentPlan, onClose }) {
     setCheckoutLoading(true);
     setNotice("");
     try {
+      if (resumeInvoiceDownload) {
+        try { sessionStorage.setItem("plivex:pendingDownload", "1"); } catch { /* ignore */ }
+      }
       if (isGlobalWorkspace) {
         await startPaddleCheckout({ planId: plan.id });
       } else {
         await startCashfreeCheckout({ planId: plan.id });
       }
     } catch (error) {
+      if (resumeInvoiceDownload) {
+        try { sessionStorage.removeItem("plivex:pendingDownload"); } catch { /* ignore */ }
+      }
       setNotice(error?.message || (isGlobalWorkspace ? "Paddle checkout could not be started. Please try again." : "Cashfree checkout could not be started. Please try again."));
       setCheckoutLoading(false);
     }

@@ -3,12 +3,13 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
-const [backend, authAdapter, authContext, stores, paywall, login, register, app, onboarding, migration] = await Promise.all([
+const [backend, authAdapter, authContext, stores, paywall, home, login, register, app, onboarding, migration] = await Promise.all([
   read("../../api/backendClient.js"),
   read("../../api/auth-adapter.js"),
   read("../../lib/AuthContext.jsx"),
   read("../../lib/stores.js"),
   read("../../lib/paywall.jsx"),
+  read("../../pages/Home.jsx"),
   read("../../pages/Login.jsx"),
   read("../../pages/Register.jsx"),
   read("../../App.jsx"),
@@ -50,6 +51,17 @@ test("legacy isolated storage never imports India localStorage keys", () => {
 test("legacy login and registration keep invite verification edition-gated", () => {
   assert.match(login, /APP_EDITION === "global" && code/);
   assert.match(register, /APP_EDITION === "global" && code/);
+});
+
+test("dashboard and Invoice Desk share one canonical pricing paywall", () => {
+  assert.match(home, /onPricing=\{\(\) => openPaywall\(\)\}/);
+  assert.match(home, /onLocked=\{\(\) => openPaywall\(/);
+  assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen|startCashfreeCheckout|startPaddleCheckout/);
+  assert.doesNotMatch(home, /const checkout = async \(plan\)/);
+  assert.match(home, /resumeInvoiceDownload: true/);
+  assert.match(paywall, /setResumeInvoiceDownload\(Boolean\(options\?\.resumeInvoiceDownload\)\)/);
+  assert.match(paywall, /sessionStorage\.setItem\("plivex:pendingDownload", "1"\)/);
+  assert.match(paywall, /sessionStorage\.removeItem\("plivex:pendingDownload"\)/);
 });
 
 test("dashboard paywall routes international subscriptions to Paddle and India to Cashfree", () => {

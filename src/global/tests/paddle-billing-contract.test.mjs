@@ -32,14 +32,15 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
 test("Paddle hosted checkout returns to Plivex without reopening the checkout", async () => {
   const client = await read("../../../src/lib/paddle.js");
   const home = await read("../../../src/pages/Home.jsx");
-  const pricingModal = await read("../../../src/components/invoice/InvoicePricingModal.jsx");
+  const paywall = await read("../../../src/lib/paywall.jsx");
   const resultPage = await read("../../../src/pages/PaymentResult.jsx");
   assert.match(client, /create-paddle-transaction/);
-  assert.match(home, /startPaddleCheckout\(\{ planId: paddlePlanId \}\)/);
-  assert.match(home, /activeWorkspaceCountry === "IN"/);
-  assert.match(pricingModal, /normalizedCountryCode === "AE" \? "AED" : billingConfig\.currency/);
-  assert.match(pricingModal, /Secure checkout via Paddle/);
-  assert.match(pricingModal, /billingConfig\?\.paymentEnabled/);
+  assert.match(home, /openPaywall: openCanonicalPaywall/);
+  assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|startPaddleCheckout/);
+  assert.match(paywall, /startPaddleCheckout\(\{ planId: plan\.id \}\)/);
+  assert.match(paywall, /startCashfreeCheckout\(\{ planId: plan\.id \}\)/);
+  assert.match(paywall, /Pay with Paddle/);
+  assert.match(paywall, /Pay with Cashfree/);
   assert.match(client, /checkoutUrl\.startsWith\("https:\/\/"\)/);
   assert.match(client, /window\.location\.assign/);
   assert.doesNotMatch(client, /VITE_PADDLE_CLIENT_TOKEN/);
