@@ -10,6 +10,16 @@ Read this file before changing source, configuration, database, or deployment fi
 - Never put service-role keys, payment secrets, AI provider keys, or other privileged credentials in frontend code, VITE_* variables, or committed files.
 - Applied SQL migrations are immutable. Add forward migrations; never rewrite or delete applied history to tidy folders.
 
+## Pricing screens — mandatory, read before any pricing or checkout change
+- Plivex currently has **two distinct in-app pricing entry points**. They are not interchangeable and a change to one does not update the other:
+  1. **Main Dashboard pricing/paywall (canonical primary pricing experience):** `src/lib/paywall.jsx` — opened from the Dashboard's current-plan/Active/Renew/plan-status area. This is the primary plan-selection and upgrade experience. New pricing behavior and checkout routing must be implemented here unless the owner explicitly changes this decision.
+  2. **Invoice Desk / Invoice Tax pricing modal (separate secondary/legacy entry point):** `src/components/invoice/InvoicePricingModal.jsx` — composed by `src/pages/Home.jsx`. It is a separate screen with its own displayed plan catalogue and must not be assumed to share the Dashboard modal's UI or state.
+- **Critical:** changing `src/components/landing/PricingSection.jsx` updates neither of the above automatically. It is the public landing-page pricing section and is a third surface.
+- Before modifying pricing, inspect all relevant surfaces plus their checkout handlers, country/currency resolution, plan IDs, and tests. Verify the exact entry point the owner reported.
+- Keep plan names, amounts, billing periods, country/currency rules, and provider routing consistent across active surfaces. India routes to Cashfree; configured international workspaces route to Paddle. Do not change provider secrets, prices, tax, subscription activation, or webhooks without explicit authorization.
+- The owner's current direction is that the Dashboard paywall is the **main/canonical pricing experience**. The Invoice Desk / Invoice Tax pricing modal is secondary/legacy and must not become the source of truth. Do not delete or bypass it blindly: first map its trigger, invoice-desk dependencies, checkout callback, current-plan state, and tests. If consolidating it, make its entry point open/reuse the canonical Dashboard pricing experience and remove duplicate pricing logic only after regression tests prove invoice creation, tax editing, and navigation remain intact.
+- See [PRICING-SCREEN-OWNERSHIP.md](docs/architecture/PRICING-SCREEN-OWNERSHIP.md) for the screen map, owner decision, and safe consolidation procedure.
+
 ## Workspace lifecycle — mandatory
 - **Main Workspace is the only active Plivex workspace model.** All new workspace features, onboarding, routes, data access, and AI automation must target the authenticated Main Workspace.
 - **The separate legacy “Global Workspace” application/concept is RETIRED.** Do not create, extend, revive, or add new dependencies on a separate Global Workspace, Global-only provisioning, or an isGlobalWorkspace branch.
