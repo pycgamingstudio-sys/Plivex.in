@@ -33,3 +33,22 @@ test("the single-domain build uses the existing Plivex Worker configuration", as
   assert.equal(worker.name, "plivex-in");
   assert.match(vite, /edition === 'global' \? '\.\/wrangler\.global\.jsonc' : '\.\/wrangler\.jsonc'/);
 });
+
+test("the retired standalone Global Workspace UI is not imported or mounted", async () => {
+  const homeGate = await read("../../components/HomeGate.jsx");
+  assert.doesNotMatch(homeGate, /@\/global\/GlobalApp/);
+  assert.doesNotMatch(homeGate, /<GlobalApp/);
+  assert.match(homeGate, /isRetiredStandaloneGlobalBuild = !isUnifiedBuild && APP_EDITION === "global"/);
+  assert.match(homeGate, /<RetiredStandaloneGlobalWorkspaceNotice \/>/);
+  assert.match(homeGate, /This standalone Global Workspace is retired/);
+  assert.match(homeGate, /does not affect Global-country workspaces inside the current Main Workspace/);
+});
+
+test("Nova keeps Global-country Main Workspace analytics separate from the retired standalone UI", async () => {
+  const overview = await read("../../nova/plivexOverview.js");
+  assert.match(overview, /legacy_global_workspace_id/);
+  assert.match(overview, /global_workspace_nova_analytics/);
+  assert.match(overview, /if \(country !== "IN"\) return loadGlobalOverview/);
+  const homeGate = await read("../../components/HomeGate.jsx");
+  assert.doesNotMatch(homeGate, /@\/global\/GlobalApp/);
+});
