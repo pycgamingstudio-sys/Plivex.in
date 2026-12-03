@@ -52,10 +52,15 @@ Deno.serve(async (req: Request) => {
     if (!profile?.workspace_id) return json({ error: "Your account is not linked to a workspace yet." }, 409, origin);
     if (!["admin","owner"].includes(String(profile.role || "").toLowerCase())) return json({ error: "Only the workspace owner or admin can purchase or change a subscription." }, 403, origin);
 
-    const [{ data: business }, { data: workspace }] = await Promise.all([
+    const [{ data: business, error: businessError }, { data: workspace, error: workspaceError }] = await Promise.all([
       authClient.from("business_profile").select("country_code,locale_code").eq("workspace_id", profile.workspace_id).maybeSingle(),
       authClient.from("workspace_settings").select("country_code,locale_code,currency_code").eq("workspace_id", profile.workspace_id).maybeSingle(),
     ]);
+    if (businessError || workspaceError) {
+      console.error("Paddle workspace billing lookup failed", { businessCode: businessError?.code, workspaceCode: workspaceError?.code });
+      return json({ error: "Could not verify workspace billing country." }, 500, origin);
+    }
+    // Keep the exact same canonical source order as the Pricing page.
     const countryCode = String(workspace?.country_code || business?.country_code || "").trim().toUpperCase();
     if (countryCode === "IN") return json({ error: "India subscriptions use Cashfree. Paddle is reserved for international workspaces." }, 409, origin);
     if (!["US", "GB", "AE", "CA", "AU", "SG"].includes(countryCode)) {

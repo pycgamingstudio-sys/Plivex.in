@@ -7,6 +7,7 @@ import { GLOBAL_BILLING, formatPlanPrice, resolveWorkspaceBillingContext } from 
 import { getCountryByCode, getCountryFlag, COUNTRY_REGISTRY } from "@/global/countries/country-registry.js";
 import { startCashfreeCheckout } from "@/lib/cashfree";
 import { startPaddleCheckout } from "@/lib/paddle";
+import { supabase } from "@/api/backendClient";
 
 const PLANS = [
   { id: "free", name: "Free", accent: false, badge: null, tagline: "For getting started with no card needed.", included: ["30 invoices / month", "20 clients and stock items", "PDF downloads with Made with Plivex footer", "Basic invoicing and expense tracking"], locked: ["WhatsApp sharing", "Team and lead pipeline", "GSTR-1 export and custom logo"] },
@@ -18,17 +19,57 @@ export default function PricingSection() {
   const { user, isAuthenticated } = useAuth();
   const { planName } = usePaywall();
   const [countryCode, setCountryCode] = useState("");
-  const [countryTouched, setCountryTouched] = useState(false);
+  const [workspaceBilling, setWorkspaceBilling] = useState({ status: "idle", countryCode: "", currencyCode: "" });
   useEffect(() => {
-    if (isAuthenticated && !countryTouched && user?.country_code && GLOBAL_BILLING[user.country_code]) {
-      setCountryCode(user.country_code);
+    if (!isAuthenticated) {
+      setWorkspaceBilling({ status: "idle", countryCode: "", currencyCode: "" });
+      return undefined;
     }
-  }, [isAuthenticated, user?.country_code, user?.currency_code, countryTouched]);
+    let cancelled = false;
+    const loadWorkspaceBilling = async () => {
+      if (!user?.workspace_id) {
+        setWorkspaceBilling({ status: "unavailable", countryCode: "", currencyCode: "" });
+        return;
+      }
+      setWorkspaceBilling({ status: "loading", countryCode: "", currencyCode: "" });
+      try {
+        // Match the checkout Edge Function: workspace_settings is canonical;
+        // business_profile is only a legacy fallback when no settings row exists.
+        const { data: settings, error: settingsError } = await supabase
+          .from("workspace_settings")
+          .select("country_code,currency_code")
+          .eq("workspace_id", user.workspace_id)
+          .maybeSingle();
+        if (settingsError) throw settingsError;
+        let resolved = settings;
+        if (!resolved) {
+          const { data: business, error: businessError } = await supabase
+            .from("business_profile")
+            .select("country_code")
+            .eq("workspace_id", user.workspace_id)
+            .maybeSingle();
+          if (businessError) throw businessError;
+          resolved = business;
+        }
+        const resolvedCountry = String(resolved?.country_code || "").trim().toUpperCase();
+        const resolvedCurrency = String(settings?.currency_code || "").trim().toUpperCase();
+        if (!resolvedCountry || !GLOBAL_BILLING[resolvedCountry]) {
+          throw new Error("Workspace billing country is not configured.");
+        }
+        if (!cancelled) setWorkspaceBilling({ status: "ready", countryCode: resolvedCountry, currencyCode: resolvedCurrency });
+      } catch (error) {
+        console.error("[Plivex] Workspace billing context could not be loaded:", error);
+        if (!cancelled) setWorkspaceBilling({ status: "unavailable", countryCode: "", currencyCode: "" });
+      }
+    };
+    loadWorkspaceBilling();
+    return () => { cancelled = true; };
+  }, [isAuthenticated, user?.workspace_id]);
   const [billing, setBilling] = useState("monthly");
   const [checkoutBusy, setCheckoutBusy] = useState("");
   const [checkoutError, setCheckoutError] = useState("");
-  const activeCountryCode = isAuthenticated ? String(user?.country_code || "").trim().toUpperCase() : countryCode;
-  const billingContext = resolveWorkspaceBillingContext(activeCountryCode, isAuthenticated ? user?.currency_code : "");
+  const activeCountryCode = isAuthenticated ? workspaceBilling.countryCode : countryCode;
+  const billingContext = resolveWorkspaceBillingContext(activeCountryCode, isAuthenticated ? workspaceBilling.currencyCode : "");
   const country = billingContext.ok ? billingContext.config : null;
   const countryInfo = getCountryByCode(activeCountryCode);
   const locale = countryInfo?.locales?.[0] || "en";
@@ -36,7 +77,6 @@ export default function PricingSection() {
   const currency = billingContext.ok ? billingContext.currencyCode : "";
 
   const changeCountry = (value) => {
-    setCountryTouched(true);
     setCountryCode(value);
     setCheckoutError("");
     if (!GLOBAL_BILLING[value]?.yearly) setBilling("monthly");
@@ -49,6 +89,7 @@ export default function PricingSection() {
     setCheckoutBusy(planId);
     setCheckoutError("");
     try {
+      if (!billingContext.ok) throw new Error("Workspace country and base currency could not be verified. Please refresh or contact support.");
       if (!GLOBAL_BILLING[activeCountryCode]?.paymentEnabled) throw new Error("Subscriptions are not enabled for this country yet.");
       if (activeCountryCode === "IN") await startCashfreeCheckout({ planId });
       else await startPaddleCheckout({ planId });
@@ -81,7 +122,8 @@ export default function PricingSection() {
           <button type="button" onClick={() => setBilling("yearly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "yearly" ? "bg-white text-[#6D28D9] shadow-sm" : "text-slate-500"}`}>Yearly</button>
         </div>}
 
-        {isAuthenticated && !billingContext.ok && <p role="alert" className="mx-auto mt-5 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Workspace country and base currency could not be verified. Plivex has not substituted Indian pricing.</p>}
+        {isAuthenticated && workspaceBilling.status === "loading" && <p role="status" className="mx-auto mt-5 max-w-xl rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">Loading your workspace country and billing currency…</p>}
+        {isAuthenticated && !billingContext.ok && workspaceBilling.status !== "loading" && <p role="alert" className="mx-auto mt-5 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Workspace country and base currency could not be verified. Plivex has not substituted Indian pricing.</p>}
         {!country ? <div className="mt-7 rounded-2xl border border-dashed border-[#D8CCF5] bg-[#FAF8FF] px-5 py-9 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">🌍</div><h3 className="mt-3 text-sm font-bold text-slate-900">Your pricing, in your currency</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-500">Select your business country above to view the plans and prices available in your region.</p></div> : <><div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {PLANS.map((plan) => {
             const amountMinor = plan.id === "free" ? 0 : country[billing === "yearly" ? "yearly" : "monthly"]?.[plan.id];
@@ -108,7 +150,7 @@ export default function PricingSection() {
                 {plan.id === "free" || !isAuthenticated ? (
                   <Link to={plan.id === "free" ? "/register" : "/register?plan=" + checkoutPlanId} className={actionClass}>{plan.accent ? <Crown className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}{plan.id === "free" ? "Get Free" : "Get " + plan.name}</Link>
                 ) : (
-                  <button type="button" onClick={() => startPaidPlan(plan)} disabled={Boolean(checkoutBusy) || !GLOBAL_BILLING[activeCountryCode]?.paymentEnabled} className={actionClass}>{!GLOBAL_BILLING[activeCountryCode]?.paymentEnabled ? "Coming soon" : checkoutBusy ? "Opening secure checkout…" : "Get " + plan.name}</button>
+                  <button type="button" onClick={() => startPaidPlan(plan)} disabled={Boolean(checkoutBusy) || !billingContext.ok || !GLOBAL_BILLING[activeCountryCode]?.paymentEnabled} className={actionClass}>{!billingContext.ok ? "Checkout unavailable" : !GLOBAL_BILLING[activeCountryCode]?.paymentEnabled ? "Coming soon" : checkoutBusy ? "Opening secure checkout…" : "Get " + plan.name}</button>
                 )}
               </div>
             );
