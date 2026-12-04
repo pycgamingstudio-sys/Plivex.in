@@ -27,7 +27,7 @@ const explainPaddleError = (code, type, message) => {
   if (["forbidden"].includes(normalizedCode) || normalizedType === "permission_error") {
     return { heading: "Paddle permission denied (exact cause not yet identified)", cause: "Paddle ne request ko permission nahi di. Is code se akela domain approval prove nahi hota.", action: "Paddle documentation link aur request ID dekhein; checkout domain approval, token permissions/environment aur account checkout settings ko alag-alag verify karein." };
   }
-  if (["invalid_field", "checkout_creation_invalid_field", "invalid_json", "bad_request"].includes(normalizedCode) || /validation/.test(normalizedCode)) {
+  if (["invalid_field", "checkout_creation_invalid_field", "invalid_json", "bad_request"].includes(normalizedCode)) {
     return { heading: "Paddle checkout input validation failed", cause: "Paddle ne bheje gaye checkout data mein invalid ya missing field identify ki hai.", action: "Paddle ke field-wise errors mein diye gaye exact field path aur message ko follow karein. Sirf confirmed field mapping ko fix karein; price/currency configuration ko andaze se na badlein." };
   }
   if (["not_found", "transaction_not_found"].includes(normalizedCode) || /not found/.test(haystack)) {
