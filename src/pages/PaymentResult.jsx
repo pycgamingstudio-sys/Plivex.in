@@ -239,7 +239,7 @@ export default function PaymentResult() {
         } catch {
           // Optional prefill must never prevent checkout.
         }
-        window.Paddle.Checkout.open({ transactionId: paddleTransactionId, ...(customer ? { customer } : {}) });
+        window.Paddle.Checkout.open({ transactionId: paddleTransactionId, discountCode: null, ...(customer ? { customer } : {}) });
         try { window.sessionStorage.removeItem(`plivex:paddle-checkout:${paddleTransactionId}`); } catch {}
       } catch (error) {
         paddleOpened.current = false;
