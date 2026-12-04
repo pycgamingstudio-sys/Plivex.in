@@ -12,7 +12,15 @@ const STEPS = ["Country & region", "Your business", "A local welcome", "Your wor
 export default function UnifiedWorkspaceOnboarding() {
   const { user } = useAuth();
   const draftKey = `${DRAFT_KEY}:${user?.id || "unknown"}`;
-  const initial = useMemo(() => readDraft(draftKey), [draftKey]);
+  const initial = useMemo(() => {
+    const draft = readDraft(draftKey);
+    try {
+      const pending = JSON.parse(window.localStorage.getItem("plivex.signup.region") || "null");
+      const pendingCountry = COUNTRY_REGISTRY.find((entry) => entry.code === String(pending?.countryCode || "").trim().toUpperCase());
+      if (pendingCountry) return { ...draft, countryCode: pendingCountry.code, localeCode: pending.localeCode || pendingCountry.locales?.[0] || "" };
+    } catch { /* Ignore malformed signup context and retain the saved draft. */ }
+    return draft;
+  }, [draftKey]);
   const [step, setStep] = useState(() => Math.min(4, Math.max(0, Number(initial.step) || 0)));
   const [businessName, setBusinessName] = useState(() => initial.businessName || "");
   const [countryCode, setCountryCode] = useState(() => initial.countryCode || "");
