@@ -127,12 +127,25 @@ export default function PaymentResult() {
     // The HTML runtime config is served with index.html (no-cache) and is the
     // canonical config for this exact deployed Worker version. Prefer it over
     // potentially stale JS chunk constants after a rolling deployment.
-    const runtimeToken = typeof runtimePaddleConfig.token === "string" ? runtimePaddleConfig.token.trim() : "";
-    const bundledToken = typeof import.meta.env.VITE_PADDLE_CLIENT_TOKEN === "string" ? import.meta.env.VITE_PADDLE_CLIENT_TOKEN.trim() : "";
-    const tokenCandidate = runtimeToken && !runtimeToken.startsWith("%VITE_") ? runtimeToken : bundledToken;
-    const token = tokenCandidate.startsWith("live_") || tokenCandidate.startsWith("test_") ? tokenCandidate : "";
+    const normalizeToken = (value) => typeof value === "string" ? value.trim() : "";
+    const runtimeToken = normalizeToken(runtimePaddleConfig.token);
+    const bundledToken = normalizeToken(import.meta.env.VITE_PADDLE_CLIENT_TOKEN);
+    const tokenKindOf = (value) => {
+      if (!value || value.startsWith("%VITE_")) return "missing";
+      if (/^live_[A-Za-z0-9_-]+$/.test(value)) return "live";
+      if (/^test_[A-Za-z0-9_-]+$/.test(value)) return "test";
+      return "invalid";
+    };
+    const runtimeTokenKind = tokenKindOf(runtimeToken);
+    const bundledTokenKind = tokenKindOf(bundledToken);
     const isProductionHost = ["plivex.in", "www.plivex.in"].includes(window.location.hostname.toLowerCase());
     const configuredEnvironment = runtimePaddleConfig.environment || import.meta.env.VITE_PADDLE_ENV || "sandbox";
+    // Select a valid token from either source. An invalid runtime value must not
+    // mask a valid build-time token; production hosts accept live_ tokens only.
+    const validTokens = [runtimeToken, bundledToken].filter((value) => ["live", "test"].includes(tokenKindOf(value)));
+    const token = isProductionHost
+      ? validTokens.find((value) => value.startsWith("live_")) || ""
+      : validTokens.find((value) => value.startsWith(configuredEnvironment === "production" ? "live_" : "test_")) || validTokens[0] || "";
     // Public production domains must never silently initialize Paddle sandbox.
     const paddleEnvironment = isProductionHost ? "production" : configuredEnvironment;
     if (!token) {
@@ -141,7 +154,7 @@ export default function PaymentResult() {
         eventName: "configuration.preflight", code: "missing_client_token", type: "front-end_error",
         detail: "Paddle client-side token missing from build and runtime configuration.",
         fieldErrors: [], requestId: "", ...explanation,
-        context: { pageHost: window.location.hostname, paddleEnvironment, tokenPresent: false, tokenKind: "missing", transactionId: paddleTransactionId },
+        context: { pageHost: window.location.hostname, paddleEnvironment, tokenPresent: false, tokenKind: "missing", runtimeTokenKind, bundledTokenKind, transactionId: paddleTransactionId },
       });
       setPaddleError(explanation.heading);
       return undefined;
