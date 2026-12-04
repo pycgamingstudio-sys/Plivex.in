@@ -20,6 +20,8 @@ declare
  v_event_at timestamptz:=now();
  v_blocked boolean:=false;
  v_country record;
+ v_contract uuid;
+ v_override uuid;
 begin
  insert into auth.users(id,aud,role,email,created_at,updated_at)
  values(v_user,'authenticated','authenticated','part3-approval-v2@example.test',now(),now()) on conflict(id) do nothing;
@@ -178,6 +180,21 @@ begin
   or not exists(select 1 from public.workspace_plan_entitlement_map where internal_plan_key='basic' and feature_key='lead_pipeline' and enabled) then
   raise exception 'Versioned internal plan catalogue was not seeded from the current entitlement baseline';
  end if;
+ if exists (
+  select plan, feature, allowed from public.plan_features
+  except
+  select internal_plan_key, feature_key, enabled from public.workspace_plan_entitlement_map where plan_version=1
+ ) or exists (
+  select internal_plan_key, feature_key, enabled from public.workspace_plan_entitlement_map
+  where plan_version=1 and internal_plan_key in ('free','basic','pro')
+  except
+  select plan, feature, allowed from public.plan_features
+ ) then
+  raise exception 'Free, Basic or Pro changed while copying the entitlement baseline';
+ end if;
+ if public.main_workspace_has_entitlement(v_workspace,'team') is not true then
+  raise exception 'Active Pro subscription lost the existing team entitlement';
+ end if;
  v_blocked:=false;
  for v_country in select * from (values ('IN','INR'),('US','USD'),('GB','GBP'),('AE','AED'),('CA','CAD'),('AU','AUD'),('SG','SGD')) as c(country_code,currency_code) loop
   insert into public.workspace_provider_price_objects(provider,internal_plan_key,plan_version,country_code,currency_code,provider_price_id,effective_from)
@@ -195,6 +212,29 @@ begin
 
  insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
  values(v_paddle_workspace,'US','en-US','USD',v_user) on conflict(workspace_id) do nothing;
+
+ -- Simulate an independently configured Enterprise contract without seeding any customer plan.
+ insert into public.workspace_plan_catalogue(internal_plan_key,plan_version,display_name,lifecycle_status)
+ values('enterprise_fixture',1,'Enterprise fixture','retired'),('enterprise_fixture',2,'Enterprise fixture','active');
+ insert into public.workspace_plan_entitlement_map(internal_plan_key,plan_version,feature_key,enabled)
+ values('enterprise_fixture',1,'team',true),('enterprise_fixture',2,'team',false);
+ insert into public.workspace_grandfathered_contracts(workspace_id,internal_plan_key,plan_version,contract_version,
+  starts_at,ends_at,currency_code,approved_by,reason)
+ values(v_paddle_workspace,'enterprise_fixture',1,'legacy-fixture',now()-interval '2 days',now()+interval '1 day',
+  'USD',v_user,'Disposable historical entitlement') returning id into v_contract;
+ if public.main_workspace_has_entitlement(v_paddle_workspace,'team') is not true then
+  raise exception 'Grandfathered entitlement ignored the historical plan version';
+ end if;
+ insert into public.workspace_entitlement_overrides(workspace_id,feature_key,enabled,approved_by,reason)
+ values(v_paddle_workspace,'team',false,v_user,'Disposable explicit denial') returning id into v_override;
+ if public.main_workspace_has_entitlement(v_paddle_workspace,'team') is not false then
+  raise exception 'Explicit entitlement override did not take precedence';
+ end if;
+ delete from public.workspace_entitlement_overrides where id=v_override;
+ update public.workspace_grandfathered_contracts set ends_at=now()-interval '1 day' where id=v_contract;
+ if public.main_workspace_has_entitlement(v_paddle_workspace,'team') is not false then
+  raise exception 'Expired grandfathered entitlement remained active';
+ end if;
  insert into public.subscriptions(
   workspace_id,user_id,plan_id,plan_name,tier,status,amount,currency,gateway,billing_period,
   provider,payment_status,amount_minor_units,country_code,locale_code,idempotency_key
