@@ -177,6 +177,7 @@ export default function PaymentResult() {
           ? "https://plivex.in"
           : window.location.origin;
         const successUrl = successOrigin + "/payment-result?provider=paddle&payment=pending&txnid=" + encodeURIComponent(paddleTransactionId);
+        let checkoutCustomer = null;
         window.Paddle.Initialize({
           token,
           checkout: { settings: { successUrl, displayMode: "overlay", theme: "light" } },
@@ -186,6 +187,19 @@ export default function PaymentResult() {
               return;
             }
             if (event?.name === "checkout.loaded") {
+              // Reapply the verified Workspace customer details after Paddle has
+              // mounted the overlay. This prevents a browser/IP country suggestion
+              // from replacing the Workspace country prefill on the first screen.
+              if (checkoutCustomer && typeof window.Paddle.Checkout?.updateCheckout === "function") {
+                try {
+                  window.Paddle.Checkout.updateCheckout({ customer: checkoutCustomer });
+                } catch (prefillError) {
+                  console.warn("Paddle workspace country prefill retry failed", {
+                    transactionId: paddleTransactionId,
+                    countryCode: checkoutCustomer.address?.countryCode || "",
+                  });
+                }
+              }
               setPaddleCheckMessage("Paddle checkout loaded. Payment is not complete until Paddle confirms it.");
               return;
             }
@@ -256,8 +270,9 @@ export default function PaymentResult() {
           } catch { /* Optional prefill must never prevent checkout. */ }
         }
         if (!active) return;
+        checkoutCustomer = customer || null;
         paddleOpened.current = true;
-        window.Paddle.Checkout.open({ transactionId: paddleTransactionId, discountCode: null, ...(customer ? { customer } : {}) });
+        window.Paddle.Checkout.open({ transactionId: paddleTransactionId, discountCode: null, ...(checkoutCustomer ? { customer: checkoutCustomer } : {}) });
         try { window.sessionStorage.removeItem(`plivex:paddle-checkout:${paddleTransactionId}`); } catch {}
       } catch (error) {
         paddleOpened.current = false;
