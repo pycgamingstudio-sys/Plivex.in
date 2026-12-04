@@ -40,11 +40,16 @@ test("landing page labels Global functionality as a staged rollout", () => {
 test("production Worker is configured to build the unified single-app edition", () => {
   const config = JSON.parse(read("wrangler.jsonc"));
   const workflow = read(".github/workflows/deploy-cloudflare.yml");
+  const viteConfig = read("vite.config.js");
   assert.equal(config.vars.VITE_APP_EDITION, "unified");
   assert.equal(config.previews.vars.VITE_APP_EDITION, "unified");
+  assert.equal(config.vars.VITE_PADDLE_ENV, "production");
+  assert.match(config.vars.VITE_PADDLE_CLIENT_TOKEN, /^live_[A-Za-z0-9]{27}$/);
+  assert.equal(config.previews.vars.VITE_PADDLE_CLIENT_TOKEN, undefined);
+  assert.match(viteConfig, /workerVars\.VITE_PADDLE_CLIENT_TOKEN\s*\|\|/);
   assert.match(workflow, /VITE_APP_EDITION:\s+unified/);
   assert.match(workflow, /VITE_PADDLE_ENV:\s+production/);
-  assert.match(workflow, /VITE_PADDLE_CLIENT_TOKEN:\s+\$\{\{\s*secrets\.VITE_PADDLE_CLIENT_TOKEN\s*\}\}/);
+  assert.doesNotMatch(workflow, /secrets\.VITE_PADDLE_CLIENT_TOKEN/);
   assert.match(workflow, /run:\s+npm run build/);
   assert.match(workflow, /npm run verify:build-env/);
 });
