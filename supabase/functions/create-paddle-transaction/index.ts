@@ -184,7 +184,7 @@ Deno.serve(async (req: Request) => {
           // selected country price into a different display/transaction currency.
           currency_code: currency,
           customer_id: paddleCustomerId,
-          ...(paddleAddressId ? { address_id: paddleAddressId } : {}),
+          address_id: paddleAddressId,
           collection_mode: "automatic",
           enable_checkout: true,
           checkout: { url: appBase + "/payment-result?provider=paddle&payment=pending" },
