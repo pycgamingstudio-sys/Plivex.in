@@ -1,4 +1,5 @@
 import { supabase } from "@/api/backendClient";
+import { addPaddleHostedCheckoutPrefill } from "@/lib/paddle-checkout-url.mjs";
 
 export async function startPaddleCheckout({ planId }) {
   const { data, error } = await supabase.functions.invoke("create-paddle-transaction", {
@@ -15,6 +16,12 @@ export async function startPaddleCheckout({ planId }) {
   if (!data?.ok || typeof data.checkoutUrl !== "string" || !data.checkoutUrl.startsWith("https://")) {
     throw new Error(data?.error || "Paddle did not return a valid checkout link.");
   }
+
+  const checkoutUrl = addPaddleHostedCheckoutPrefill(data.checkoutUrl, {
+    email: data.email,
+    countryCode: data.countryCode,
+  });
+
   try {
     if (data.transactionId && data.email && data.countryCode) {
       window.sessionStorage.setItem(`plivex:paddle-checkout:${data.transactionId}`, JSON.stringify({
@@ -25,5 +32,5 @@ export async function startPaddleCheckout({ planId }) {
   } catch {
     // If storage is unavailable, Paddle will collect the details itself.
   }
-  window.location.assign(data.checkoutUrl);
+  window.location.assign(checkoutUrl);
 }
