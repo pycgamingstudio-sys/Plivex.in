@@ -26,9 +26,10 @@ const routes = [];
 const isTag = (node) => ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
 const attribute = (node, name) => node.attributes.properties.find(prop => prop.name?.getText() === name);
 visit(app, node => {
-  if (!ts.isVariableDeclaration(node) || !ts.isCallExpression(node.initializer) || node.initializer.expression.getText() !== 'lazy') return;
+  if (!ts.isVariableDeclaration(node) || !node.initializer || !ts.isCallExpression(node.initializer) || node.initializer.expression.getText() !== 'lazy') return;
   visit(node.initializer, expression => {
-    if (ts.isCallExpression(expression) && expression.expression.kind === ts.SyntaxKind.ImportKeyword) {
+    if (ts.isCallExpression(expression) && expression.expression.kind === ts.SyntaxKind.ImportKeyword &&
+        expression.arguments[0] && ts.isStringLiteral(expression.arguments[0])) {
       imports.set(node.name.getText(), expression.arguments[0].text);
     }
   });

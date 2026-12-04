@@ -37,7 +37,6 @@ CREATE TABLE IF NOT EXISTS auth.users (
   aud varchar(255),
   role varchar(255),
   email varchar(255) UNIQUE,
-  email_confirmed_at timestamptz,
   encrypted_password varchar(255),
   email_confirmed_at timestamptz,
   invited_at timestamptz,
@@ -69,6 +68,9 @@ CREATE TABLE IF NOT EXISTS auth.users (
   deleted_at timestamptz,
   is_anonymous boolean NOT NULL DEFAULT false
 );
+
+-- Supabase images can provision the Auth table before this test bootstrap runs.
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz;
 
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid LANGUAGE sql STABLE AS $function$
