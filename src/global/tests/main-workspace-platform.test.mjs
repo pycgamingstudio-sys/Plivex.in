@@ -297,3 +297,13 @@ test("Main Workspace API scopes are runtime-filtered and digest inputs use an ow
   assert.match(platform,/API_READ_FAILED/);
   assert.match(platform,/readPublicApiPage/);
 });
+
+test("GSTR-2B review saves the values displayed by the expense and ITC controls",()=>{
+  assert.match(gstUi,/const expenseId=matches\[line\.id\]\?\?line\.matched_expense_id\?\?""/);
+  assert.match(gstUi,/const eligible=itcEligible\[line\.id\]\?\?line\.itc_eligible\?\?false/);
+  assert.match(gstUi,/value=\{expenseId\}/);
+  assert.match(gstUi,/checked=\{eligible\}/);
+  assert.match(gstUi,/match\(line\.id,expenseId,eligible\)/);
+  assert.match(gstUi,/p_expense_id:expenseId \|\| null/);
+  assert.match(gstUi,/p_itc_eligible:eligible/);
+});

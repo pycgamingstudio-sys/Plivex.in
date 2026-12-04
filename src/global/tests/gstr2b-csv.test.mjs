@@ -35,3 +35,10 @@ test("GSTR-2B CSV rejects broken quoting, duplicate headers, malformed rows and 
   assert.throws(()=>parseGstr2bCsv(csv([valid+",extra"]),"2026-04-01","2026-04-30"),/unexpected number of columns/);
   assert.throws(()=>parseGstr2bCsv(csv(Array(5001).fill(valid)),"2026-04-01","2026-04-30"),/5,000 data rows/);
 });
+
+test("GSTR-2B CSV reports duplicate invoice rows before a partial import can occur",()=>{
+  const duplicate=valid.toLowerCase().replace("inv-001","INV-001").replace("1000.00","1200.00");
+  assert.throws(()=>parseGstr2bCsv(csv([valid,duplicate]),"2026-04-01","2026-04-30"),/row 3 duplicates the supplier invoice on row 2/);
+  const differentDate=valid.replace("2026-04-15","2026-04-16");
+  assert.equal(parseGstr2bCsv(csv([valid,differentDate]),"2026-04-01","2026-04-30").length,2);
+});

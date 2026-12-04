@@ -53,6 +53,7 @@ export function parseGstr2bCsv(text, periodStart, periodEnd) {
     throw new Error("CSV must contain unique required columns: " + required.join(", "));
   }
   const column = (values, key) => String(values[headers.indexOf(key)] ?? "").trim();
+  const firstInvoiceRows = new Map();
   return rows.map((values, index) => {
     if (values.length !== headers.length) {
       throw new Error("GSTR-2B row " + (index + 2) + " has an unexpected number of columns.");
@@ -79,6 +80,13 @@ export function parseGstr2bCsv(text, periodStart, periodEnd) {
       // Keep the original decimal text; converting large GST amounts to Number loses paise precision.
       amounts[key] = raw;
     }
+    const invoiceKey = JSON.stringify([supplierGstin, invoiceNumber, invoiceDate]);
+    const rowNumber = index + 2;
+    const firstRow = firstInvoiceRows.get(invoiceKey);
+    if (firstRow !== undefined) {
+      throw new Error(`GSTR-2B row ${rowNumber} duplicates the supplier invoice on row ${firstRow}.`);
+    }
+    firstInvoiceRows.set(invoiceKey, rowNumber);
     return {
       supplier_gstin: supplierGstin,
       invoice_number: invoiceNumber,

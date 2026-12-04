@@ -19,7 +19,6 @@ test("primary workspace modules have stable direct URLs", () => {
 });
 
 test("the workspace AI shortcut links to the persistent Nova page", () => {
-  assert.match(dashboard, /<NavLink to="\/nova"/);
   assert.doesNotMatch(dashboard, /<AssistantWidget\b/);
   assert.match(app, /path="\/nova" element=\{<NovaPage/);
 });

@@ -8,7 +8,6 @@ const dashboard = readFileSync(new URL("../../pages/Dashboard.jsx", import.meta.
 const roles = readFileSync(new URL("../../lib/roles.js", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
 const homeGate = readFileSync(new URL("../../components/HomeGate.jsx", import.meta.url), "utf8");
-const assistant = readFileSync(new URL("../../components/AssistantWidget.jsx", import.meta.url), "utf8");
 
 test("Main Workspace accounting reports are authenticated, role-scoped and read posted entries only", () => {
   assert.match(migration, /create or replace function public\.main_workspace_accounting_summary/);
@@ -34,14 +33,13 @@ test("Books UI uses the protected Main Workspace accounting RPCs rather than dir
   assert.doesNotMatch(books, /supabase\.from\(["'](?:accounting_accounts|journal_entries|journal_entry_lines)["']\)/);
 });
 
-test("Books and AI tabs respect workspace roles and preserve the existing assistant", () => {
+test("Books and AI tabs respect workspace roles and link to the persistent Nova page", () => {
   assert.match(roles, /admin: \["dashboard", "sales", "purchase", "books", "ai"/);
   assert.match(roles, /manager: \["dashboard", "sales", "purchase", "books", "ai"/);
   assert.match(roles, /accountant: \["dashboard", "sales", "purchase", "books", "ai"/);
   assert.match(dashboard, /import BooksTab from "@\/components\/dashboard\/BooksTab"/);
   assert.match(dashboard, /tab === "books" && <BooksTab \/>/);
-  assert.match(dashboard, /<AssistantWidget openOnMount=\{tab === "ai"\} \/>/);
-  assert.match(assistant, /openOnMount = false/);
+  assert.match(dashboard, /<NavLink to="\/nova"/);
 });
 
 test("Books and AI have stable Main Workspace routes while the mobile primary bar exposes four core destinations", () => {
