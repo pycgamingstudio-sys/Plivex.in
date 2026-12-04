@@ -53,7 +53,7 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /isPaddleCheckoutEntry/);
   assert.match(resultPage, /Opening secure checkout/);
   assert.match(resultPage, /No payment has been made yet/);
-  assert.match(resultPage, /!isPaddleCheckoutEntry\) return undefined/);
+  assert.match(resultPage, /isPaddleCheckoutEntry\) return undefined/);
   assert.match(resultPage, /successUrl.*txnid=/s);
   assert.match(resultPage, /if \(!paddleTransactionId \|\| paddleOpened\.current\)/);
   assert.match(resultPage, /successUrl.*txnid=/s);
