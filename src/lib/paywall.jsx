@@ -4,7 +4,7 @@ import { startCashfreeCheckout } from "@/lib/cashfree";
 import { startPaddleCheckout } from "@/lib/paddle";
 
 import { createContext, useContext, useState, useCallback, useEffect } from "react";
-import { X, Check, Sparkles, Lock, Crown, Star, XCircle } from "lucide-react";
+import { X, Check, Sparkles, Lock, Crown, Star, XCircle, ArrowRight } from "lucide-react";
 
 import CurrentPlanCard from "@/components/CurrentPlanCard";
 import { toast } from "@/components/ui/use-toast";
