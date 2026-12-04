@@ -45,7 +45,7 @@ jobs:
         run: npm run test:global
 
       - name: Verify the repository blueprint inventory
-        run: node scripts/report-blueprint-baseline.mjs > "$RUNNER_TEMP/plivex-blueprint-baseline.json"
+        run: node --test scripts/report-blueprint-baseline.test.mjs
 
       - name: Type-check the supplier portal Edge Function
         run: deno check supabase/functions/workspace-supplier-portal/index.ts
@@ -228,7 +228,7 @@ jobs:
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-gstr2b.integration.sql
 
-      - name: Verify currency-scoped cash-flow forecasts
+      - name: Verify currency-scoped cash flow and AR/AP ageing
         env:
           PGHOST: 127.0.0.1
           PGUSER: supabase_admin

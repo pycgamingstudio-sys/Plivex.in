@@ -1,34 +1,63 @@
-import { existsSync, readFileSync } from "node:fs";
-import { resolve } from "node:path";
-const content = readFileSync(resolve(process.cwd(), "docs/PART-4-MASTER-DELIVERY-TRACKER.md"), "utf8");
+import { readFileSync, statSync } from "node:fs";
+import { isAbsolute, relative, resolve } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
+
+const root = fileURLToPath(new URL("../", import.meta.url));
 const allowed = new Set(["Pending", "In progress", "Implemented", "Automated tests passed", "Production verified"]);
-const rows = content.split(/\r?\n/).filter((line) => /^\|\s*\d+\s*\|/.test(line));
-const ids = [], errors = [];
-for (const row of rows) {
-  const cells = row.split("|").map((cell) => cell.trim());
-  const id = Number(cells[1]), status = cells[3], evidence = cells[4] || "";
-  ids.push(id);
-  if (!allowed.has(status)) errors.push(`Item ${id}: invalid status "${status}"`);
-  if (evidence.length < 12) errors.push(`Item ${id}: missing evidence/acceptance detail`);
-  if (status === "Production verified" && !/production evidence|deployed|smoke|reviewer/i.test(evidence)) errors.push(`Item ${id}: production evidence missing`);
+const itemIds = Array.from({ length: 52 }, (_, index) => index + 1);
+const rows = (markdown) => markdown.split(/\r?\n/).filter((line) => /^\|\s*\d+\s*\|/.test(line));
+const cells = (row) => row.split("|").map((cell) => cell.trim());
+
+function isRepositoryFile(cell) {
+  const path = /^`([^`]+)`$/.exec(cell ?? "")?.[1];
+  if (!path || isAbsolute(path)) return false;
+  const absolutePath = resolve(root, path);
+  const repoPath = relative(root, absolutePath);
+  if (repoPath === ".." || repoPath.startsWith("../")) return false;
+  return statSync(absolutePath, { throwIfNoEntry: false })?.isFile() === true;
 }
-const unique = new Set(ids);
-if (rows.length !== 52) errors.push(`Expected 52 tracker rows, found ${rows.length}`);
-if (unique.size !== 52) errors.push("Tracker item numbers must be unique");
-for (let id=1; id<=52; id++) if (!unique.has(id)) errors.push(`Missing item ${id}`);
-const crosswalk = readFileSync(resolve(process.cwd(), "docs/PART-4-REQUIREMENT-CROSSWALK.md"), "utf8");
-const mappedIds = new Set();
-for (const row of crosswalk.split(/\r?\n/).filter(line => /^\|\s*\d+\s*\|/.test(line))) {
-  const [, idCell, , owner, database, verification] = row.split("|").map(cell => cell.trim());
-  const id = Number(idCell);
-  if (mappedIds.has(id) || !unique.has(id)) errors.push(`Crosswalk has an unexpected or duplicate item ${id}`);
-  mappedIds.add(id);
-  for (const [label, cell] of Object.entries({owner, database, verification})) {
-    if (cell === "—" && (label === "database" || (label === "verification" && id === 52))) continue;
-    const repoPath = /^`([^`]+)`$/.exec(cell ?? "")?.[1];
-    if (!repoPath || !existsSync(resolve(process.cwd(), repoPath))) errors.push(`Crosswalk item ${id} needs an existing ${label} reference`);
+
+export function verifyDeliveryTracker(tracker, crosswalk) {
+  const errors = [];
+  const tracked = new Set();
+  for (const row of rows(tracker)) {
+    const [, idCell, , status, evidence = ""] = cells(row);
+    const id = Number(idCell);
+    if (tracked.has(id) || !itemIds.includes(id)) errors.push(`Tracker has an unexpected or duplicate item ${id}`);
+    tracked.add(id);
+    if (!allowed.has(status)) errors.push(`Item ${id}: invalid status "${status}"`);
+    if (evidence.length < 12) errors.push(`Item ${id}: missing evidence/acceptance detail`);
+    if (status === "Production verified" && !/production evidence|deployed|smoke|reviewer/i.test(evidence)) {
+      errors.push(`Item ${id}: production evidence missing`);
+    }
+  }
+  const mapped = new Set();
+  for (const row of rows(crosswalk)) {
+    const [, idCell, , owner, database, verification] = cells(row);
+    const id = Number(idCell);
+    if (mapped.has(id) || !itemIds.includes(id)) errors.push(`Crosswalk has an unexpected or duplicate item ${id}`);
+    mapped.add(id);
+    for (const [kind, value] of Object.entries({ owner, database, verification })) {
+      if (value === "—" && (kind === "database" || (kind === "verification" && id === 52))) continue;
+      if (!isRepositoryFile(value)) errors.push(`Crosswalk item ${id} needs an existing ${kind} file`);
+    }
+  }
+  for (const id of itemIds) {
+    if (!tracked.has(id)) errors.push(`Tracker is missing item ${id}`);
+    if (!mapped.has(id)) errors.push(`Crosswalk is missing item ${id}`);
+  }
+  return errors;
+}
+
+if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
+  const errors = verifyDeliveryTracker(
+    readFileSync(resolve(root, "docs/PART-4-MASTER-DELIVERY-TRACKER.md"), "utf8"),
+    readFileSync(resolve(root, "docs/PART-4-REQUIREMENT-CROSSWALK.md"), "utf8"),
+  );
+  if (errors.length) {
+    console.error(errors.join("\n"));
+    process.exitCode = 1;
+  } else {
+    console.log("PASS: 52 unique non-AI workstreams, valid statuses, evidence notes and traceable references.");
   }
 }
-for (const id of unique) if (!mappedIds.has(id)) errors.push(`Crosswalk is missing item ${id}`);
-if (errors.length) { console.error(errors.join("\n")); process.exit(1); }
-console.log("PASS: 52 unique non-AI workstreams, valid statuses, evidence notes and traceable references.");

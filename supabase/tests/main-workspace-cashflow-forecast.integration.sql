@@ -49,6 +49,19 @@ values
  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Ongoing month',99900,'CAD',99900,'CAD',
   current_date,'66666666-6666-4666-8666-666666666666',
   :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction');
+
+-- Synthetic issued and void credit notes. The return ledger is covered separately.
+insert into global.supplier_credit_notes(
+ workspace_id,purchase_return_id,supplier_id,supplier_name,credit_note_number,credit_date,currency_code,amount_minor,status,created_by
+)
+select 'cccccccc-cccc-4ccc-8ccc-cccccccccccc',gen_random_uuid(),supplier_id,'Forecast Supplier',
+       credit_note_number,current_date,currency_code,amount_minor,status,'66666666-6666-4666-8666-666666666666'
+from (values
+ ('f0123456-1000-4000-8000-000000000004'::uuid,'AGE-CAD','CAD',300,'issued'),
+ ('f0123456-1000-4000-8000-000000000004'::uuid,'AGE-USD','USD',700,'issued'),
+ ('f0123456-1000-4000-8000-000000000004'::uuid,'AGE-VOID','USD',900,'void'),
+ (null::uuid,'AGE-UNLINKED','USD',100,'issued')
+) credits(supplier_id,credit_note_number,currency_code,amount_minor,status);
 set local session_replication_role=origin;
 
 select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
@@ -60,6 +73,9 @@ declare
   forecast jsonb;
   cad jsonb;
   aed jsonb;
+  ageing jsonb;
+  supplier_id constant text := 'f0123456-1000-4000-8000-000000000004';
+  supplier_row jsonb;
 begin
   forecast:=public.main_workspace_cashflow_forecast('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
   select value into cad from jsonb_array_elements(forecast->'forecast')
@@ -80,6 +96,32 @@ begin
   if public.main_workspace_cashflow_forecast('dddddddd-dddd-4ddd-8ddd-dddddddddddd')->>'reason'
     is distinct from 'forbidden' then
     raise exception 'Cross-workspace forecast request must be denied';
+  end if;
+
+  ageing:=public.main_workspace_party_balance_aging('cccccccc-cccc-4ccc-8ccc-cccccccccccc',current_date);
+  if ageing->>'ok' is distinct from 'true' or not exists (
+    select 1 from jsonb_array_elements(ageing->'accounts_receivable') ar
+    where ar->>'currency_code'='CAD' and ar->>'overdue_1_30_minor'='6000'
+      and ar->>'outstanding_minor'='6000' and ar->>'payment_ledger_difference_minor'='4000'
+  ) then raise exception 'Outstanding receivable or missing-payment reconciliation is incorrect: %',ageing; end if;
+
+  select value into supplier_row from jsonb_array_elements(ageing->'accounts_payable')
+  where value->>'party_id'=supplier_id and value->>'currency_code'='CAD';
+  if not coalesce(supplier_row @> '{"overdue_31_60_minor":2000,"supplier_credit_minor":300,"net_payable_after_credits_minor":1700,"payment_ledger_difference_minor":3000}',false) then
+    raise exception 'Bill balance and same-currency credit did not reconcile: %',supplier_row;
+  end if;
+
+  select value into supplier_row from jsonb_array_elements(ageing->'accounts_payable')
+  where value->>'party_id'=supplier_id and value->>'currency_code'='USD';
+  if not coalesce(supplier_row @> '{"outstanding_minor":0,"supplier_credit_minor":700,"net_payable_after_credits_minor":0,"credit_surplus_minor":700}',false) then
+    raise exception 'Credit-only USD balance or void-note exclusion is incorrect: %',supplier_row;
+  end if;
+  if not exists (select 1 from jsonb_array_elements(ageing->'accounts_payable') ap
+    where ap @> '{"party_id":null,"party_name":"Forecast Supplier","currency_code":"USD","credit_surplus_minor":100}') then
+    raise exception 'Unlinked credit note disappeared or was assigned to another supplier';
+  end if;
+  if public.main_workspace_party_balance_aging('dddddddd-dddd-4ddd-8ddd-dddddddddddd')->>'ok' is distinct from 'false' then
+    raise exception 'Cross-workspace ageing request must be denied';
   end if;
 end $$;
 

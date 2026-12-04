@@ -1,15 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-test("tracker has 52 unique workstreams and allowed statuses", () => {
- const md=readFileSync(new URL("../docs/PART-4-MASTER-DELIVERY-TRACKER.md",import.meta.url),"utf8");
- const rows=md.split(/\r?\n/).filter(x=>/^\|\s*\d+\s*\|/.test(x));
- const ids=rows.map(x=>Number(x.split("|")[1].trim()));
- assert.equal(rows.length,52);
- assert.deepEqual([...ids].sort((a,b)=>a-b),Array.from({length:52},(_,i)=>i+1));
- for(const row of rows){const c=row.split("|").map(x=>x.trim());assert.ok(["Pending","In progress","Implemented","Automated tests passed","Production verified"].includes(c[3]));assert.ok(c[4].length>=12);}
+import { verifyDeliveryTracker } from "./verify-delivery-tracker.mjs";
+
+const read = (name) => readFileSync(new URL(`../docs/${name}.md`, import.meta.url), "utf8");
+const tracker = read("PART-4-MASTER-DELIVERY-TRACKER");
+const crosswalk = read("PART-4-REQUIREMENT-CROSSWALK");
+
+test("all 52 workstreams have valid statuses and traceable owners, migrations and checks", () => {
+  assert.deepEqual(verifyDeliveryTracker(tracker, crosswalk), []);
 });
-test("tracker does not falsely claim production verification",()=>{
- const md=readFileSync(new URL("../docs/PART-4-MASTER-DELIVERY-TRACKER.md",import.meta.url),"utf8");
- assert.doesNotMatch(md,/^\|\s*\d+\s*\|[^\n]*\|\s*Production verified\s*\|/m);
+
+test("missing, duplicate and invalid crosswalk evidence fails delivery governance", () => {
+  const row1 = crosswalk.match(/^\| 1 \|.*$/m)[0];
+  const row2 = crosswalk.match(/^\| 2 \|.*$/m)[0];
+  const broken = crosswalk.replace(row2, row1).replace("scripts/report-blueprint-baseline.mjs", "scripts");
+  const errors = verifyDeliveryTracker(tracker, broken);
+  assert.ok(errors.includes("Crosswalk has an unexpected or duplicate item 1"));
+  assert.ok(errors.includes("Crosswalk is missing item 2"));
+  assert.ok(errors.includes("Crosswalk item 1 needs an existing owner file"));
+});
+
+test("the draft candidate does not claim hosted production verification", () => {
+  assert.doesNotMatch(tracker, /^\|\s*\d+\s*\|[^\n]*\|\s*Production verified\s*\|/m);
 });

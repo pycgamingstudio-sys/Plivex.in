@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 186,
+  "local_migration_files": 187,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -519,7 +519,8 @@
     "20261130280000_part4_service_only_rls_deny_policies.sql",
     "20261204080358_india_portal_tax_preparation.sql",
     "20261204091638_main_workspace_cashflow_due_balances.sql",
-    "20261204093235_bank_statement_pdf_source.sql"
+    "20261204093235_bank_statement_pdf_source.sql",
+    "20261204145108_main_workspace_ageing_unapplied_credits.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
