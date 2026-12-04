@@ -124,6 +124,10 @@ Deno.serve(async (req: Request) => {
         headers: { "Idempotency-Key": orderId },
         body: JSON.stringify({
           items: [{ price_id: priceId, quantity: 1 }],
+          // Lock the transaction to the workspace's configured billing currency.
+          // This prevents Paddle's checkout locale from silently converting the
+          // selected country price into a different display/transaction currency.
+          currency_code: currency,
           collection_mode: "automatic",
           enable_checkout: true,
           checkout: { url: appBase + "/payment-result?provider=paddle&payment=pending" },
