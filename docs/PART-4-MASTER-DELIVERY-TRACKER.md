@@ -16,7 +16,7 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 | 8 | CRM and lead management | In progress | CRM pipeline, ownership, activities, conversion and reminders exist; all-source dedupe and external lead adapter acceptance remain. |
 | 9 | Customer and supplier records | Implemented | Customer/supplier records, onboarding and portal boundaries exist; complete merge and production lifecycle evidence remain. |
 | 10 | Onboarding and discovery | In progress | Country/entity/currency/tax onboarding foundations exist; seven-country end-to-end acceptance remains. |
-| 11 | Tax rules registry | In progress | Versioned tax registry and baseline rule set exist; legal approval/promotion governance and full effective-date matrix remain. |
+| 11 | Tax rules registry | In progress | Live Supabase on 4 December 2026 reports 88 baseline rules in verified status across all seven countries, each with a recorded reviewer. Effective-date, jurisdiction and end-to-end issuance tests remain. |
 | 12 | Seven-country localization | In progress | Seven-country identity/currency foundations exist; full localized UI, document and regression matrix remains. |
 | 13 | GST and TDS | In progress | PR #260 includes a quarter review export and date-specific TDS forms for the 2026 Act transition. Threshold automation, final Protean validation and statutory review remain. |
 | 14 | GSTR-1 preparation | In progress | PR #260 exports an accountant review CSV and the Plivex draft JSON. A GST Portal upload format and official utility acceptance remain. |
