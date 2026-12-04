@@ -161,7 +161,7 @@ export default function PaymentResult() {
     }
     let active = true;
     let script = document.querySelector('script[src="https://cdn.paddle.com/paddle/v2/paddle.js"]');
-    const openCheckout = () => {
+    const openCheckout = async () => {
       if (!active || paddleOpened.current || !window.Paddle) return;
       try {
         const isProduction = paddleEnvironment === "production";
@@ -225,20 +225,37 @@ export default function PaymentResult() {
         if (typeof window.Paddle.Checkout?.open !== "function") {
           throw new Error("Paddle Checkout did not initialize correctly. Please reload and retry.");
         }
-        paddleOpened.current = true;
-        // Prefill only the authenticated account email and verified workspace country.
+        // Read the persisted order context from Supabase first. Unlike sessionStorage,
+        // this survives Paddle's apex/www return-host normalization.
         let customer;
         try {
-          const raw = window.sessionStorage.getItem(`plivex:paddle-checkout:${paddleTransactionId}`);
-          const saved = raw ? JSON.parse(raw) : null;
-          const email = typeof saved?.email === "string" ? saved.email.trim() : "";
-          const countryCode = typeof saved?.countryCode === "string" ? saved.countryCode.trim().toUpperCase() : "";
-          if (email && /^[A-Z]{2}$/.test(countryCode)) {
-            customer = { email, address: { countryCode } };
+          const { data: authData } = await supabase.auth.getUser();
+          const currentUserId = authData?.user?.id;
+          if (currentUserId) {
+            const { data: orderContext } = await supabase
+              .from("subscriptions")
+              .select("user_email,country_code")
+              .eq("txnid", paddleTransactionId)
+              .eq("user_id", currentUserId)
+              .maybeSingle();
+            const email = typeof orderContext?.user_email === "string" ? orderContext.user_email.trim() : "";
+            const countryCode = typeof orderContext?.country_code === "string" ? orderContext.country_code.trim().toUpperCase() : "";
+            if (email && /^[A-Z]{2}$/.test(countryCode)) customer = { email, address: { countryCode } };
           }
         } catch {
-          // Optional prefill must never prevent checkout.
+          // Fall back to the same-origin hint if the order lookup is temporarily unavailable.
         }
+        if (!customer) {
+          try {
+            const raw = window.sessionStorage.getItem(`plivex:paddle-checkout:${paddleTransactionId}`);
+            const saved = raw ? JSON.parse(raw) : null;
+            const email = typeof saved?.email === "string" ? saved.email.trim() : "";
+            const countryCode = typeof saved?.countryCode === "string" ? saved.countryCode.trim().toUpperCase() : "";
+            if (email && /^[A-Z]{2}$/.test(countryCode)) customer = { email, address: { countryCode } };
+          } catch { /* Optional prefill must never prevent checkout. */ }
+        }
+        if (!active) return;
+        paddleOpened.current = true;
         window.Paddle.Checkout.open({ transactionId: paddleTransactionId, discountCode: null, ...(customer ? { customer } : {}) });
         try { window.sessionStorage.removeItem(`plivex:paddle-checkout:${paddleTransactionId}`); } catch {}
       } catch (error) {
