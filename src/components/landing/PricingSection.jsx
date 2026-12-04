@@ -148,7 +148,7 @@ export default function PricingSection() {
                   {plan.locked.map((feature) => <div key={feature} className="flex items-start gap-2 text-[11px] font-medium text-slate-400"><span className="mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full bg-rose-100 text-rose-500"><X className="h-2.5 w-2.5" /></span>{feature}</div>)}
                 </div>
                 {plan.id === "free" || !isAuthenticated ? (
-                  <Link to={plan.id === "free" ? "/register" : "/register?plan=" + checkoutPlanId} className={actionClass}>{plan.accent ? <Crown className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}{plan.id === "free" ? "Get Free" : "Get " + plan.name}</Link>
+                  <Link to={plan.id === "free" ? "/register" : `/register?plan=${encodeURIComponent(checkoutPlanId)}&country=${encodeURIComponent(activeCountryCode)}`} className={actionClass}>{plan.accent ? <Crown className="h-3.5 w-3.5" /> : <Sparkles className="h-3.5 w-3.5" />}{plan.id === "free" ? "Get Free" : "Get " + plan.name}</Link>
                 ) : (
                   <button type="button" onClick={() => startPaidPlan(plan)} disabled={Boolean(checkoutBusy) || !billingContext.ok || !GLOBAL_BILLING[activeCountryCode]?.paymentEnabled} className={actionClass}>{!billingContext.ok ? "Checkout unavailable" : !GLOBAL_BILLING[activeCountryCode]?.paymentEnabled ? "Coming soon" : checkoutBusy ? "Opening secure checkout…" : "Get " + plan.name}</button>
                 )}
