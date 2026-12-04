@@ -4,14 +4,14 @@ The row numbers match the [52-workstream delivery tracker](PART-4-MASTER-DELIVER
 
 | # | Requirement | Owning implementation or runbook | Database boundary | Automated verification |
 |---:|---|---|---|---|
-| 1 | Inventory and baseline | `scripts/report-blueprint-baseline.mjs` | `supabase/recovered_remote_migrations/manifest.json` | `.github/workflows/global-foundation.yml` |
-| 2 | Competitive workflow gaps | `docs/PLIVEX-BLUEPRINT-GAP-CLOSURE.md` | — | `scripts/verify-delivery-tracker.mjs` |
+| 1 | Inventory and baseline | `scripts/report-blueprint-baseline.mjs` | `supabase/recovered_remote_migrations/manifest.json` | `scripts/report-blueprint-baseline.test.mjs` |
+| 2 | Competitive workflow gaps | `docs/PLIVEX-BLUEPRINT-GAP-CLOSURE.md` | — | `scripts/verify-delivery-tracker.test.mjs` |
 | 3 | Main Workspace | `src/App.jsx` | `supabase/migrations/20261118121500_plivex_one_workspace_settings.sql` | `supabase/tests/tenant-isolation.sql` |
 | 4 | Desktop and mobile navigation | `src/pages/Dashboard.jsx` | — | `src/global/tests/workspace-navigation-experience.test.mjs` |
 | 5 | Industry workflows | `src/components/dashboard/IndiaPart4Tab.jsx` | — | `src/global/tests/global-part4-crm-warehouse.test.mjs` |
 | 6 | Private documents and retention | `src/components/workspace/WorkspaceStage3Center.jsx` | `supabase/migrations/20261129100002_stage3_document_retention_archive.sql` | `supabase/tests/stage3-retention-archive.integration.sql` |
 | 7 | Sales documents | `src/components/workspace/WorkspaceSalesDocuments.jsx` | `supabase/migrations/20261123032023_main_workspace_sales_documents_management.sql` | `supabase/tests/main-workspace-sales-documents.integration.sql` |
-| 8 | CRM and leads | `src/components/workspace/WorkspaceCRMPanel.jsx` | `supabase/migrations/20261129030000_stage2_configurable_crm_pipeline.sql` | `supabase/tests/main-workspace-crm-conversion.integration.sql` |
+| 8 | CRM and leads | `src/components/workspace/WorkspaceCRMPanel.jsx` | `supabase/migrations/20261204150000_main_workspace_crm_contact_match.sql` | `supabase/tests/main-workspace-crm-conversion.integration.sql` |
 | 9 | Customer and supplier records | `src/components/workspace/WorkspaceCRMPanel.jsx` | `supabase/migrations/20261130120000_part1_verified_customer_portal.sql` | `supabase/tests/main-workspace-party-portals.integration.sql` |
 | 10 | Onboarding and discovery | `src/components/global/UnifiedWorkspaceOnboarding.jsx` | `supabase/migrations/20261118160000_plivex_one_mandatory_legacy_onboarding.sql` | `src/global/tests/post-signup-country-onboarding.test.mjs` |
 | 11 | Tax rule publication | `src/components/global/PlatformTaxPublisherCard.jsx` | `supabase/migrations/20261130110000_global_tax_fractional_basis_point_publication.sql` | `supabase/tests/global-tax-audit.integration.sql` |
@@ -25,7 +25,7 @@ The row numbers match the [52-workstream delivery tracker](PART-4-MASTER-DELIVER
 | 19 | Chart of accounts and ledger | `src/components/workspace/WorkspaceAccountingReports.jsx` | `supabase/migrations/20261128150000_main_workspace_accounting_reports.sql` | `supabase/tests/main-workspace-accounting-reports.integration.sql` |
 | 20 | Bank reconciliation | `src/components/workspace/WorkspaceBankAccounting.jsx` | `supabase/migrations/20261123033332_main_workspace_bank_fx_matching_hardening.sql` | `supabase/tests/main-workspace-bank-pdf.integration.sql` |
 | 21 | Financial statements | `src/components/workspace/WorkspaceAccountingReports.jsx` | `supabase/migrations/20261128150000_main_workspace_accounting_reports.sql` | `supabase/tests/main-workspace-accounting-reports.integration.sql` |
-| 22 | Cash flow and ageing | `src/components/workspace/WorkspaceAccountingReports.jsx` | `supabase/migrations/20261204091638_main_workspace_cashflow_due_balances.sql` | `supabase/tests/main-workspace-cashflow-forecast.integration.sql` |
+| 22 | Cash flow and ageing | `src/components/workspace/WorkspaceAccountingReports.jsx` | `supabase/migrations/20261204145108_main_workspace_ageing_unapplied_credits.sql` | `supabase/tests/main-workspace-cashflow-forecast.integration.sql` |
 | 23 | Payments and allocations | `src/components/workspace/WorkspaceBankAccounting.jsx` | `supabase/migrations/20261130244000_part2_accounting_reversals_and_reports.sql` | `supabase/tests/global-invoice-ledger.integration.sql` |
 | 24 | Invoice and quotation taxes | `src/components/invoice/GlobalTaxEditor.jsx` | `supabase/migrations/20261120043115_unified_workspace_commercial_invoice_issuance.sql` | `supabase/tests/global-invoice-tax.integration.sql` |
 | 25 | Warehouses | `src/components/dashboard/IndiaPart4Tab.jsx` | — | `src/global/tests/premium-warehouse-workspace.test.mjs` |

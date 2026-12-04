@@ -6,8 +6,8 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 
 | # | Workstream | Status | Evidence / remaining acceptance |
 |---:|---|---|---|
-| 1 | Feature inventory and baseline | Implemented | The repository inventory command maps app routes, route components and gates, workspace features, checkout configuration names, Edge Function entry points and migration files. Hosted provider ID values require a provider-side inventory. |
-| 2 | Competitive workflow gap matrix | Implemented | The [requirement crosswalk](PART-4-REQUIREMENT-CROSSWALK.md) maps all 52 items to owning modules or runbooks, applicable migrations and available test sources. The governance check validates row coverage and file references. |
+| 1 | Feature inventory and baseline | Automated tests passed | The baseline tests verify deterministic output, route owners and gates, Edge Function entrypoints, candidate migration files and Paddle setting names. Hosted provider IDs require a provider-side inventory. |
+| 2 | Competitive workflow gap matrix | Automated tests passed | The [requirement crosswalk](PART-4-REQUIREMENT-CROSSWALK.md) maps all 52 workstreams. Governance tests reject missing and duplicate entries and invalid evidence paths. |
 | 3 | Main Workspace end-to-end | In progress | Single-workspace architecture and country context exist; complete role-based E2E matrix across all seven countries remains. |
 | 4 | Desktop and mobile navigation | Automated tests passed | Navigation and mobile layout regression tests passed in candidate CI; production browser smoke evidence remains. |
 | 5 | Industry workflows | In progress | Retail, wholesale, services and manufacturing foundations exist; complete scenario acceptance remains. |
@@ -27,7 +27,7 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 | 19 | Chart of accounts and ledger | Automated tests passed | Ledger/reporting schema and accounting regression suites passed on candidate; production reconciliation remains. |
 | 20 | Bank reconciliation | In progress | CSV and supported selectable-text PDFs use review-first reconciliation. PDFs retain private source evidence and must balance before import. Scanned or encrypted statements can use the bank CSV export. Authenticated provider verification and live feeds remain. |
 | 21 | Financial statements | Automated tests passed | Disposable PostgreSQL reconciles posted journals to trial balance, general ledger, P&L, balance sheet and cash flow. It covers draft exclusion, non-cash entries and cross-workspace denial. Reconciliation with production source records remains. |
-| 22 | Cash flow and ageing | In progress | Forecast tests cover partial receipts, supplier dues, currency isolation and insufficient history. Posted cash-flow statement reconciliation also passes in CI. AR/AP ageing still needs independent reconciliation against source balances and production data. |
+| 22 | Cash flow and ageing | Automated tests passed | Disposable PostgreSQL reconciles forecast and ageing balances, including mismatched payment snapshots, void notes, supplier credits without bills and cross-workspace access. Production source reconciliation remains. |
 | 23 | Payments and allocations | Automated tests passed | Partial allocation, refund and idempotency regression suites passed on candidate; live provider lifecycle remains external. |
 | 24 | Invoice and quotation tax | In progress | Tax calculation/snapshot foundations exist; complete seven-country acceptance matrix remains. |
 | 25 | Multi-warehouse | Automated tests passed | Warehouse and location-scope regression suites passed on candidate; production transfer reconciliation remains. |

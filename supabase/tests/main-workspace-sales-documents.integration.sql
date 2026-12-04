@@ -16,8 +16,8 @@ values ('66666666-6666-4666-8666-666666666666','sales-documents-regression@examp
 on conflict(id) do update set role='admin',workspace_id='workspace-sales-documents-regression';
 select set_config('request.jwt.claim.role','authenticated',true);
 
-insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
-values ('workspace-sales-documents-regression','IN','en-IN','INR','66666666-6666-4666-8666-666666666666')
+insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,workspace_type,created_by)
+values ('workspace-sales-documents-regression','IN','en-IN','INR','business','66666666-6666-4666-8666-666666666666')
 on conflict(workspace_id) do nothing;
 
 do $$

@@ -47,6 +47,9 @@ jobs:
       - name: Verify the repository blueprint inventory
         run: node --test scripts/report-blueprint-baseline.test.mjs
 
+      - name: Verify the historical enterprise_yearly checkout mapping
+        run: deno test --filter enterprise_yearly supabase/functions/_shared/cashfree.test.ts
+
       - name: Type-check the supplier portal Edge Function
         run: deno check supabase/functions/workspace-supplier-portal/index.ts
 
@@ -235,6 +238,14 @@ jobs:
           PGPASSWORD: postgres
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-cashflow-forecast.integration.sql
+
+      - name: Verify sales-order reservations and dispatch lifecycle
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-sales-documents.integration.sql
 
       - name: Verify private bank PDF evidence and balance validation
         env:

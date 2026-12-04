@@ -60,6 +60,18 @@ declare
   v_client uuid;
   v_activity_count integer;
 begin
+  if (select count(*) from public.main_workspace_find_lead_contact_matches(
+      v_workspace,' EXISTING@example.test ','+44 (7700) 900111',null)) <> 2 then
+    raise exception 'Normalized contact search did not include leads from both configured sources';
+  end if;
+  if (select count(*) from public.main_workspace_find_lead_contact_matches(
+      v_workspace,null,'+44 (7700) 900111','cccccccc-cccc-4ccc-8ccc-ccccccccccc1')) <> 0 then
+    raise exception 'A lead matched itself or another lead with a different number';
+  end if;
+  if exists (select 1 from public.main_workspace_find_lead_contact_matches(
+      'cccccccc-cccc-4ccc-8ccc-cccccccccccc','existing@example.test',null,null)) then
+    raise exception 'Contact search crossed workspace scope';
+  end if;
   v_result:=public.main_workspace_convert_lead_to_client(v_workspace,'cccccccc-cccc-4ccc-8ccc-ccccccccccc1');
   if v_result->>'ok'<>'true' or v_result->>'duplicate'<>'true'
     or v_result->>'linked_existing'<>'true'
