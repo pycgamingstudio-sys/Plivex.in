@@ -54,7 +54,7 @@ const PricingPage = lazy(() => import("./pages/PublicInfoPages").then((module) =
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
-const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
+import WorkspacePlatformPage from "./pages/WorkspacePlatformPage";
 const NovaPage = lazy(() => import("./pages/NovaPage"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
 const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOnboardingPage"));

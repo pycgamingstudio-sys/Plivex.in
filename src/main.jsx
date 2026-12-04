@@ -1,7 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
 import App from '@/App.jsx'
-import Logo from '@/components/Logo'
+import PlivexLogoLoader from '@/components/PlivexLogoLoader'
 import '@/index.css'
 
 const CHUNK_RETRY_KEY = 'plivex:chunk-retry-at'
@@ -73,7 +73,7 @@ class AppErrorBoundary extends React.Component {
           }}
         >
           <section style={{ width: '100%', maxWidth: '420px' }}>
-            <Logo className="mx-auto mb-4 h-12 w-12" />
+            <div style={{ marginBottom: 16 }}><PlivexLogoLoader size={64} /></div>
             <h1 style={{ margin: '0 0 8px', fontSize: '22px', fontWeight: 750 }}>
               Plivex couldn’t load this page
             </h1>
