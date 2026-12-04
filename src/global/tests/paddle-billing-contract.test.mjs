@@ -61,6 +61,8 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(paywall, /billing_addresses/);
   assert.match(paywall, /saveBillingAddressAndContinue/);
   assert.match(paywall, /getCountryFlag/);
+  assert.match(paywall, /BILLING_COUNTRY_CODES = \["IN", "US", "GB", "AE", "CA", "AU", "SG"\]/);
+  assert.doesNotMatch(paywall, /listSelectableCountries/);
   assert.match(paywall, /payment === "pending"/);
   assert.match(client, /checkoutUrl\.startsWith\("https:\/\/"\)/);
   assert.match(client, /customerId: data\.customerId/);
