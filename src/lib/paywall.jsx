@@ -10,7 +10,7 @@ import CurrentPlanCard from "@/components/CurrentPlanCard";
 import { toast } from "@/components/ui/use-toast";
 import { PLANS as DISPLAY_PLANS } from "@/lib/plans";
 import { GLOBAL_BILLING, formatPlanPrice, resolveWorkspaceBillingContext } from "@/global/billing/pricing.js";
-import { getCountryByCode } from "@/global/countries/country-registry.js";
+import { getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
 
 // Read subscription limits directly from the authoritative Supabase RPC.
 // The old Lovable getAccessStatus endpoint can return stale Free-plan limits
@@ -43,6 +43,8 @@ async function loadAccessStatus() {
   // The profile creation timestamp is the authoritative fallback for the first plan date.
   return { ...status, startedAt: status.startedAt || status.started_at || profile.created_at || "" };
 }
+
+const BILLING_COUNTRY_CODES = ["IN", "US", "GB", "AE", "CA", "AU", "SG"];
 
 const FEATURE_ALIASES = { gstr1: "gstr1_export", team_management: "team", lead_pipeline: "lead_pipeline", payment_reminders: "payment_reminders", whatsapp_share: "whatsapp_share", custom_logo: "custom_logo", multi_currency: "multi_currency", premium_designs: "premium_designs" };
 
@@ -119,7 +121,9 @@ export function PaywallProvider({ children }) {
     if (!payment) return;
     let active = true;
     const finishPaymentReturn = async () => {
-      if (payment === "success") {
+      if (payment === "pending") {
+        // Checkout entry is not a failed or unverified payment.
+      } else if (payment === "success") {
         const refreshed = await refreshAccessStatus();
         if (!active) return;
         if (refreshed) {
@@ -279,6 +283,13 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
   const [notice, setNotice] = useState("");
   const [billing, setBilling] = useState("monthly");
   const [resolvedBillingContext, setResolvedBillingContext] = useState({ loading: true, countryCode: "", currencyCode: "", edition: "", error: false });
+  const [savedBillingCountry, setSavedBillingCountry] = useState("");
+  const [showBillingCountryPrompt, setShowBillingCountryPrompt] = useState(false);
+  const [selectedBillingCountry, setSelectedBillingCountry] = useState("");
+  const [savingBillingCountry, setSavingBillingCountry] = useState(false);
+  const [showBillingAddressPrompt, setShowBillingAddressPrompt] = useState(false);
+  const [savedBillingAddress, setSavedBillingAddress] = useState(null);
+  const [billingAddress, setBillingAddress] = useState({ firstLine: "", secondLine: "", city: "", region: "", postalCode: "" });
   useEffect(() => {
     let active = true;
     const loadBillingContext = async () => {
@@ -295,7 +306,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
       if (isUnifiedBuild) {
         const { data: profile, error: profileError } = await supabase
           .from("profiles")
-          .select("workspace_id")
+          .select("workspace_id,billing_country_code")
           .eq("id", user.id)
           .maybeSingle();
         if (profileError || !profile?.workspace_id || profile.workspace_id !== user.workspace_id) {
@@ -319,11 +330,22 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
           fallbackBusiness = result.data;
           fallbackError = result.error;
         }
-        const countryCode = String(workspaceSettings?.country_code || fallbackBusiness?.country_code || "").trim().toUpperCase();
-        const currencyCode = String(workspaceSettings?.currency_code || "").trim().toUpperCase();
+        const workspaceCountryCode = String(workspaceSettings?.country_code || fallbackBusiness?.country_code || "").trim().toUpperCase();
+        const savedCountryCode = String(profile.billing_country_code || "").trim().toUpperCase();
+        const countryCode = savedCountryCode || workspaceCountryCode;
+        const currencyCode = savedCountryCode ? (countryCode === "AE" ? "AED" : GLOBAL_BILLING[countryCode]?.currency || "") : String(workspaceSettings?.currency_code || "").trim().toUpperCase();
         const billing = !settingsError && !fallbackError
           ? resolveWorkspaceBillingContext(countryCode, currencyCode)
           : { ok: false, currencyCode: "" };
+        if (active) setSavedBillingCountry(savedCountryCode);
+        const { data: addressData, error: addressError } = await supabase.from("billing_addresses").select("country_code,first_line,second_line,city,region,postal_code").eq("user_id", user.id).maybeSingle();
+        if (addressError) { if (active) setNotice("Could not load your saved billing address. Please try again."); }
+        else if (active && addressData) {
+          setSavedBillingAddress(addressData);
+          setBillingAddress(String(addressData.country_code || "").toUpperCase() === savedCountryCode
+            ? { firstLine: addressData.first_line || "", secondLine: addressData.second_line || "", city: addressData.city || "", region: addressData.region || "", postalCode: addressData.postal_code || "" }
+            : { firstLine: "", secondLine: "", city: "", region: "", postalCode: "" });
+        }
 
         if (active) setResolvedBillingContext({
           loading: false,
@@ -369,12 +391,12 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
     return () => { active = false; };
   }, [user?.id, user?.workspace_id, user?.country_code, isUnifiedBuild, APP_EDITION]);
 
-  const billingCountryCode = resolvedBillingContext.countryCode;
-  const isGlobalWorkspace = APP_EDITION === "global" || resolvedBillingContext.edition === "global";
+  const billingCountryCode = selectedBillingCountry || resolvedBillingContext.countryCode;
+  const isGlobalWorkspace = billingCountryCode !== "IN";
   const billingContext = resolvedBillingContext.loading
     ? { ok: false, config: null, currencyCode: "" }
     : isGlobalWorkspace
-      ? resolveWorkspaceBillingContext(billingCountryCode, resolvedBillingContext.currencyCode)
+      ? resolveWorkspaceBillingContext(billingCountryCode, billingCountryCode === "AE" ? "AED" : (GLOBAL_BILLING[billingCountryCode]?.currency || resolvedBillingContext.currencyCode))
       : { ok: !resolvedBillingContext.error, config: resolvedBillingContext.error ? null : GLOBAL_BILLING.IN, currencyCode: "INR" };
   const billingConfig = billingContext.ok ? billingContext.config : null;
   const billingLocale = getCountryByCode(billingCountryCode)?.locales?.[0] || "en";
@@ -393,14 +415,14 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
   ] : [];
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const startCheckout = async (plan) => {
+  const startCheckout = async (plan, checkoutCountryCode = billingCountryCode) => {
     setCheckoutLoading(true);
     setNotice("");
     try {
       if (resumeInvoiceDownload) {
         try { sessionStorage.setItem("plivex:pendingDownload", "1"); } catch { /* ignore */ }
       }
-      if (isGlobalWorkspace) {
+      if (checkoutCountryCode !== "IN") {
         await startPaddleCheckout({ planId: plan.id });
       } else {
         await startCashfreeCheckout({ planId: plan.id });
@@ -413,15 +435,29 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
       setCheckoutLoading(false);
     }
   };
-  const validPhone = (value) => billingCountryCode === "IN" ? /^[0-9]{10}$/.test(value) : /^[0-9]{8,15}$/.test(value);
-  const normalizePhone = (value) => {
+  const validPhone = (value, countryCode = billingCountryCode) => countryCode === "IN" ? /^[0-9]{10}$/.test(value) : /^[0-9]{8,15}$/.test(value);
+  const normalizePhone = (value, countryCode = billingCountryCode) => {
     const digits = String(value || "").replace(/[^0-9]/g, "");
-    return billingCountryCode === "IN" && digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+    return countryCode === "IN" && digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
   };
   const checkout = async (plan) => {
+    if (!savedBillingCountry) {
+      setPendingPlan(plan);
+      setSelectedBillingCountry(resolvedBillingContext.countryCode || "IN");
+      setShowBillingCountryPrompt(true);
+      setNotice("");
+      return;
+    }
+    if (!savedBillingAddress || savedBillingAddress.country_code !== savedBillingCountry) {
+      setPendingPlan(plan);
+      setSelectedBillingCountry(savedBillingCountry);
+      setShowBillingAddressPrompt(true);
+      setNotice("");
+      return;
+    }
     // Paddle securely collects international customer details; only Cashfree
     // India checkout needs the existing saved-phone confirmation step.
-    if (isGlobalWorkspace) {
+    if (billingCountryCode !== "IN") {
       await startCheckout(plan);
       return;
     }
@@ -435,6 +471,58 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
     }
     await startCheckout(plan);
   };
+  const continueToBillingAddress = () => {
+    if (!GLOBAL_BILLING[selectedBillingCountry]) { setNotice("Please choose one of the supported billing countries."); return; }
+    setNotice("");
+    setShowBillingCountryPrompt(false);
+    setShowBillingAddressPrompt(true);
+  };
+
+  const saveBillingAddressAndContinue = async () => {
+    const countryCode = selectedBillingCountry;
+    const address = {
+      first_line: billingAddress.firstLine.trim(),
+      second_line: billingAddress.secondLine.trim() || null,
+      city: billingAddress.city.trim(),
+      region: billingAddress.region.trim() || null,
+      postal_code: billingAddress.postalCode.trim() || null,
+    };
+    const postalRequired = ["IN", "US", "GB", "CA", "AU", "SG"].includes(countryCode);
+    if (!GLOBAL_BILLING[countryCode]) { setNotice("Please choose one of the supported billing countries."); return; }
+    if (!address.first_line || !address.city) { setNotice("Please enter your street address and city."); return; }
+    if (postalRequired && !address.postal_code) { setNotice("Please enter your ZIP or postal code."); return; }
+    setSavingBillingCountry(true); setNotice("");
+    try {
+      const { data: currentAuth, error: authError } = await supabase.auth.getUser();
+      if (authError || !currentAuth?.user) throw authError || new Error("Please sign in again.");
+      const { data: profile, error: profileError } = await supabase.from("profiles").select("workspace_id").eq("id", currentAuth.user.id).maybeSingle();
+      if (profileError || !profile?.workspace_id) throw profileError || new Error("Your workspace could not be verified.");
+      const { error: addressError } = await supabase.from("billing_addresses").upsert({
+        user_id: currentAuth.user.id, workspace_id: profile.workspace_id, country_code: countryCode, ...address, updated_at: new Date().toISOString(),
+      }, { onConflict: "user_id" });
+      if (addressError) throw addressError;
+      const { error: countryError } = await supabase.from("profiles").update({ billing_country_code: countryCode }).eq("id", currentAuth.user.id);
+      if (countryError) throw countryError;
+      const [{ data: savedAddress, error: verifyAddressError }, { data: savedProfile, error: verifyProfileError }] = await Promise.all([
+        supabase.from("billing_addresses").select("country_code,first_line,second_line,city,region,postal_code").eq("user_id", currentAuth.user.id).maybeSingle(),
+        supabase.from("profiles").select("billing_country_code").eq("id", currentAuth.user.id).maybeSingle(),
+      ]);
+      if (verifyAddressError || verifyProfileError || savedProfile?.billing_country_code !== countryCode || savedAddress?.country_code !== countryCode) {
+        throw verifyAddressError || verifyProfileError || new Error("Your billing details could not be confirmed as saved.");
+      }
+      setSavedBillingCountry(countryCode);
+      setSavedBillingAddress(savedAddress);
+      setResolvedBillingContext((prev) => ({ ...prev, countryCode, currencyCode: countryCode === "AE" ? "AED" : GLOBAL_BILLING[countryCode].currency, edition: countryCode === "IN" ? "india" : "global", error: false }));
+      setShowBillingAddressPrompt(false);
+      const plan = pendingPlan; setPendingPlan(null);
+      if (plan) {
+        if (countryCode === "IN" && !validPhone(normalizePhone(user?.phone || "", countryCode), countryCode)) { setPhone(user?.phone || ""); setPendingPlan(plan); setPhonePrompt(true); return; }
+        await startCheckout(plan, countryCode);
+      }
+    } catch (error) { setNotice(error?.message || "Could not save your billing details. Please try again."); }
+    finally { setSavingBillingCountry(false); }
+  };
+
   const savePhoneAndContinue = async () => {
     const normalized = normalizePhone(phone);
     if (!validPhone(normalized)) {
@@ -514,6 +602,32 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
           )}
         </div>
       </div>
+      {showBillingCountryPrompt && (
+        <div className="fixed inset-0 z-[150] flex items-center justify-center overflow-y-auto bg-[#171329]/70 p-3 backdrop-blur-lg" role="dialog" aria-modal="true" aria-labelledby="billing-country-title">
+          <div className="w-full max-w-md overflow-hidden rounded-[28px] border border-white/70 bg-white shadow-[0_28px_90px_rgba(25,15,55,.32)] animate-in fade-in zoom-in-95 duration-300">
+            <div className="relative overflow-hidden bg-gradient-to-br from-[#6D28D9] via-[#5B21B6] to-[#3B167E] px-6 py-7 text-white"><div className="absolute -right-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-2xl" /><div className="relative flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-violet-100"><Sparkles className="h-4 w-4" /> Plivex billing setup</div><h4 id="billing-country-title" className="relative mt-3 text-2xl font-extrabold tracking-tight">What’s your billing country?</h4><p className="relative mt-2 text-sm leading-6 text-white/80">Choose the country where your billing address is located.</p></div>
+            <div className="p-5 sm:p-6"><div className="grid grid-cols-2 gap-2.5">{BILLING_COUNTRY_CODES.map((code) => getCountryByCode(code)).filter(Boolean).map((country) => <button key={country.code} type="button" onClick={() => { if (selectedBillingCountry !== country.code) setBillingAddress({ firstLine: "", secondLine: "", city: "", region: "", postalCode: "" }); setSelectedBillingCountry(country.code); setNotice(""); }} className={`group flex min-h-[66px] items-center gap-3 rounded-2xl border px-3 text-left transition-all duration-200 active:scale-[.98] ${selectedBillingCountry === country.code ? "border-[#6D28D9] bg-[#F5F0FF] shadow-[0_0_0_3px_rgba(109,40,217,.10)]" : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-violet-300 hover:bg-violet-50/50"}`}><span className="text-[27px] leading-none">{getCountryFlag(country.code)}</span><span className="min-w-0 flex-1"><span className="block truncate text-[13px] font-bold text-slate-800">{country.name}</span><span className="mt-0.5 block text-[11px] text-slate-500">{country.code} · {GLOBAL_BILLING[country.code]?.currency}</span></span><span className={`grid h-5 w-5 shrink-0 place-items-center rounded-full border transition ${selectedBillingCountry === country.code ? "border-[#6D28D9] bg-[#6D28D9] text-white" : "border-slate-300 text-transparent group-hover:border-violet-300"}`}><Check className="h-3 w-3" /></span></button>)}</div>
+              {notice && <p className="mt-3 text-sm text-rose-600" role="alert">{notice}</p>}<button type="button" onClick={continueToBillingAddress} disabled={!GLOBAL_BILLING[selectedBillingCountry]} className="mt-5 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#5B21B6] px-4 text-sm font-bold text-white shadow-lg shadow-violet-200 transition hover:brightness-105 disabled:opacity-60">Continue <ArrowRight className="h-4 w-4" /></button><button type="button" onClick={() => { setShowBillingCountryPrompt(false); setPendingPlan(null); setNotice(""); }} className="mt-2 w-full rounded-xl py-2.5 text-sm font-semibold text-slate-500 hover:bg-slate-50">Cancel</button></div>
+          </div>
+        </div>
+      )}
+      {showBillingAddressPrompt && (
+        <div className="fixed inset-0 z-[151] flex items-center justify-center overflow-y-auto bg-[#171329]/70 p-3 backdrop-blur-lg" role="dialog" aria-modal="true" aria-labelledby="billing-address-title">
+          <div className="my-auto w-full max-w-md overflow-hidden rounded-[28px] border border-white/70 bg-white shadow-[0_28px_90px_rgba(25,15,55,.32)] animate-in fade-in zoom-in-95 duration-300">
+            <div className="bg-gradient-to-br from-[#6D28D9] via-[#5B21B6] to-[#3B167E] px-6 py-6 text-white"><div className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.18em] text-violet-100">{getCountryFlag(selectedBillingCountry)} Billing details</div><h4 id="billing-address-title" className="mt-3 text-2xl font-extrabold">Your billing address</h4><p className="mt-2 text-sm leading-6 text-white/80">Enter the address for {getCountryByCode(selectedBillingCountry)?.name || "your selected country"}. It will be securely saved for future subscriptions.</p></div>
+            <div className="max-h-[58dvh] space-y-3 overflow-y-auto p-5 sm:p-6">
+              <label className="block text-xs font-semibold text-slate-600">Street address <span className="text-rose-500">*</span><input autoComplete="address-line1" value={billingAddress.firstLine} onChange={(e) => setBillingAddress((v) => ({ ...v, firstLine: e.target.value }))} maxLength={200} placeholder="House number and street" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" /></label>
+              <label className="block text-xs font-semibold text-slate-600">Apartment, suite, etc. <span className="font-normal text-slate-400">(optional)</span><input autoComplete="address-line2" value={billingAddress.secondLine} onChange={(e) => setBillingAddress((v) => ({ ...v, secondLine: e.target.value }))} maxLength={200} placeholder="Flat, unit or building" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" /></label>
+              <div className="grid grid-cols-2 gap-3"><label className="block text-xs font-semibold text-slate-600">City <span className="text-rose-500">*</span><input autoComplete="address-level2" value={billingAddress.city} onChange={(e) => setBillingAddress((v) => ({ ...v, city: e.target.value }))} maxLength={120} placeholder="City" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" /></label><label className="block text-xs font-semibold text-slate-600">State / Region<input autoComplete="address-level1" value={billingAddress.region} onChange={(e) => setBillingAddress((v) => ({ ...v, region: e.target.value }))} maxLength={120} placeholder="State or region" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" /></label></div>
+              <label className="block text-xs font-semibold text-slate-600">ZIP / Postal code {["IN","US","GB","CA","AU","SG"].includes(selectedBillingCountry) && <span className="text-rose-500">*</span>}<input autoComplete="postal-code" value={billingAddress.postalCode} onChange={(e) => setBillingAddress((v) => ({ ...v, postalCode: e.target.value }))} maxLength={30} placeholder="Postal code" className="mt-1.5 w-full rounded-xl border border-slate-200 px-3 py-3 text-sm text-slate-900 outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" /></label>
+              <p className="flex items-start gap-2 rounded-xl bg-slate-50 p-3 text-[11px] leading-5 text-slate-500"><Lock className="mt-0.5 h-3.5 w-3.5 shrink-0" /> Your billing address is private to your Plivex account and reused for future subscriptions. Payment card details stay with Paddle or Cashfree.</p>
+              {notice && <p className="text-sm text-rose-600" role="alert">{notice}</p>}
+              <button type="button" onClick={saveBillingAddressAndContinue} disabled={savingBillingCountry || checkoutLoading} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#6D28D9] to-[#5B21B6] px-4 text-sm font-bold text-white shadow-lg shadow-violet-200 disabled:opacity-60">{savingBillingCountry ? "Saving billing details…" : "Save & continue"} <ArrowRight className="h-4 w-4" /></button>
+              <button type="button" onClick={() => { setShowBillingAddressPrompt(false); setPendingPlan(null); setNotice(""); }} className="w-full rounded-xl py-2 text-sm font-semibold text-slate-500 hover:bg-slate-50">Cancel</button>
+            </div>
+          </div>
+        </div>
+      )}
       {phonePrompt && (
         <div className="fixed inset-0 z-[140] flex items-start justify-center overflow-y-auto overscroll-contain bg-slate-950/60 px-4 py-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] sm:items-center" role="dialog" aria-modal="true" aria-labelledby="cashfree-phone-title">
           <div className="relative my-auto max-h-[calc(100dvh-2rem)] w-full max-w-md overflow-y-auto overscroll-contain rounded-2xl bg-white p-5 shadow-2xl sm:p-6">

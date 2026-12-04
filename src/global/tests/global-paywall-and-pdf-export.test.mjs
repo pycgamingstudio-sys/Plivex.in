@@ -16,7 +16,7 @@ test("unified View Plans uses public workspace settings while standalone Global 
   assert.doesNotMatch(unifiedBranch, /global-auth-context|user\.country_code|user\.currency_code/);
   assert.match(modal.slice(globalStart), /supabase\.functions\.invoke\("global-auth-context"/);
   assert.match(modal, /globalUser\?\.id === user\.id/);
-  assert.match(modal, /const isGlobalWorkspace = APP_EDITION === "global" \|\| resolvedBillingContext\.edition === "global"/);
+  assert.match(modal, /const isGlobalWorkspace = billingCountryCode !== "IN"/);
   assert.doesNotMatch(modal, /selectedBillingConfig \|\| \(APP_EDITION === "global" \? null : GLOBAL_BILLING\.IN\)/);
 });
 
