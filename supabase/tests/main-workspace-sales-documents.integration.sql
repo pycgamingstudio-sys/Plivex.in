@@ -232,8 +232,8 @@ BEGIN
   INSERT INTO public.warehouses(workspace_id,code,name) VALUES(v_workspace,'SER-IN','Serial inward') RETURNING id INTO v_source;
   INSERT INTO public.warehouses(workspace_id,code,name) VALUES(v_workspace,'SER-OUT','Serial outward') RETURNING id INTO v_destination;
   INSERT INTO public.stock(workspace_id,name,quantity,warehouse_id) VALUES(v_workspace,'Serial regression stock',5,v_source) RETURNING id INTO v_stock;
-  INSERT INTO public.invoices(workspace_id,number,created_by,is_draft)
-    VALUES(v_workspace,'SER-TRACE-01',v_actor,true) RETURNING id INTO v_invoice;
+  INSERT INTO public.invoices(workspace_id,number,created_by,is_draft,subtotal,total)
+    VALUES(v_workspace,'SER-TRACE-01',v_actor,true,50,50) RETURNING id INTO v_invoice;
 
   v_result:=public.main_workspace_register_inventory_serials(v_workspace,v_stock,v_source,ARRAY['SER-01','x'],'SERIAL-BATCH',v_key);
   IF v_result->>'reason' IS DISTINCT FROM 'invalid_serial_number'

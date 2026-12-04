@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { backend as db, supabase, setRuntimeEdition } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { COUNTRY_REGISTRY, getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
+import { WORKSPACE_INDUSTRY_TEMPLATES } from "@/lib/workspace-industry-templates.js";
 import { getSuggestedWorkspaceFeatures } from "@/lib/workspaceFeatures";
 import { Check, ChevronLeft, ChevronRight, Globe2, MapPin, Search, Sparkles, Store, UserRound, Building2, ShieldCheck } from "lucide-react";
 
@@ -29,6 +30,8 @@ export default function UnifiedWorkspaceOnboarding() {
   const [taxType, setTaxType] = useState(() => initial.taxType || "");
   const [taxNumber, setTaxNumber] = useState(() => initial.taxNumber || "");
   const [workTypes, setWorkTypes] = useState(() => Array.isArray(initial.workTypes) ? initial.workTypes : []);
+  const [industryId, setIndustryId] = useState(() => initial.industryId || "");
+  const industry = workTypes[0] === "business" ? WORKSPACE_INDUSTRY_TEMPLATES.find(entry => entry.id === industryId) : null;
   const [countrySearch, setCountrySearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -40,9 +43,9 @@ export default function UnifiedWorkspaceOnboarding() {
   ), [countrySearch]);
 
   useEffect(() => {
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes })); }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes, industryId })); }
     catch { /* Setup remains usable when browser storage is unavailable. */ }
-  }, [draftKey, step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes]);
+  }, [draftKey, step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes, industryId]);
 
   // One primary workspace profile: Freelancer OR Business. Optional modules remain configurable later.
   const chooseWorkType = (type) => {
@@ -74,7 +77,7 @@ export default function UnifiedWorkspaceOnboarding() {
         localeCode: selectedLocale,
         businessName: businessName.trim(),
         businessType: workTypes[0],
-        optionalFeatures: getSuggestedWorkspaceFeatures(workTypes),
+        optionalFeatures: industry?.optionalFeatures ?? getSuggestedWorkspaceFeatures(workTypes),
         phone: phone.trim() || null,
       });
       if (!result?.data?.ok) throw new Error(result?.data?.error || "Your workspace could not be created.");
@@ -177,7 +180,14 @@ export default function UnifiedWorkspaceOnboarding() {
               <button type="button" onClick={() => chooseWorkType("freelancer")} aria-pressed={workTypes.includes("freelancer")} className={`rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${workTypes.includes("freelancer") ? "border-violet-500 bg-violet-50 ring-2 ring-violet-100" : "border-slate-200 hover:border-violet-200"}`}><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-100 text-violet-700"><UserRound className="h-5 w-5" /></span><span className="mt-4 block text-base font-bold">Freelancer</span><span className="mt-1 block text-xs leading-5 text-slate-500">For independent professionals and service providers managing clients, quotations, expenses and follow-ups.</span>{workTypes.includes("freelancer") && <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-violet-700"><Check className="h-4 w-4" />Selected</span>}</button>
               <button type="button" onClick={() => chooseWorkType("business")} aria-pressed={workTypes.includes("business")} className={`rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${workTypes.includes("business") ? "border-violet-500 bg-violet-50 ring-2 ring-violet-100" : "border-slate-200 hover:border-violet-200"}`}><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><Building2 className="h-5 w-5" /></span><span className="mt-4 block text-base font-bold">Business</span><span className="mt-1 block text-xs leading-5 text-slate-500">For shops and growing teams that manage sales, purchases, stock, warehouses and operations.</span>{workTypes.includes("business") && <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-violet-700"><Check className="h-4 w-4" />Selected</span>}</button>
             </div>
-            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">Freelancer keeps the dashboard focused on client work, invoices and everyday tools. Stock Inventory, Team Members and other modules remain available in More Features. Business shows the complete workspace dashboard with all modules enabled.</p>
+            {workTypes[0] === "business" && <label className="mt-5 block text-sm font-semibold">Industry template
+              <select className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" value={industryId} onChange={(event) => setIndustryId(event.target.value)}>
+                <option value="">General business</option>
+                {WORKSPACE_INDUSTRY_TEMPLATES.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
+              </select>
+              {industry && <span className="mt-2 block text-xs font-normal text-slate-500">{industry.description}</span>}
+            </label>}
+            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">Freelancer keeps the dashboard focused on client work, invoices and everyday tools. Stock Inventory, Team Members and other modules remain available in More Features. General business enables all standard modules. Choose an industry template to start with the tools for your workflow.</p>
           </>}
 
           {step === 4 && <>
@@ -188,6 +198,7 @@ export default function UnifiedWorkspaceOnboarding() {
               {[
                 ["Workspace", businessName], ["Country", country ? `${getCountryFlag(country.code)} ${country.name}` : "Not selected"],
                 ["Base currency", country?.currencyCode || "—"], ["Work type", workTypes.map((type) => type === "freelancer" ? "Freelancer" : "Business").join(" + ")],
+                ...(industry ? [["Industry template", industry.name]] : []),
                 ["Mobile", phone.trim() || "Skipped"],
                 ["Tax registration", taxType || taxNumber ? [taxType, taxNumber].filter(Boolean).join(" · ") : "Not provided"],
               ].map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3 text-sm"><dt className="text-slate-500">{label}</dt><dd className="max-w-[62%] break-words text-right font-semibold text-slate-900">{value}</dd></div>)}

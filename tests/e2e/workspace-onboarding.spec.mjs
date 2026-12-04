@@ -21,6 +21,14 @@ const countries = [
   ["SG", "Singapore", "SGD", "ta-SG"],
 ];
 
+const templates = {
+  IN: ["retail", ["expenses", "reports", "inventoryWorkspace"]],
+  US: ["wholesale", ["expenses", "crm", "reports", "inventoryWorkspace"]],
+  GB: ["services", ["expenses", "crm", "leads", "reports"]],
+  AE: ["manufacturing", ["expenses", "reports", "inventoryWorkspace"]],
+};
+const restrictedRoles = { IN: "employee", US: "manager", GB: "accountant", AE: "storekeeper" };
+
 for (const [countryCode, countryName, currency, localeCode] of countries) {
   test(`Main Workspace onboarding submits ${countryCode} and displays ${currency}`, async ({ page }) => {
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
@@ -38,6 +46,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }, session);
 
     let submission;
+    let role = "admin";
     const workspaceId = `WS-${user.id.toUpperCase()}`;
     await page.route(`${apiOrigin}/**`, async route => {
       const request = route.request();
@@ -52,7 +61,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       const respond = json => route.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
       if (path === "/auth/v1/user") return respond(user);
       if (path === "/rest/v1/profiles") return respond(submission ? {
-        id: user.id, role: "admin", workspace_id: workspaceId, full_name: submission.businessName,
+        id: user.id, role, workspace_id: workspaceId, full_name: submission.businessName,
         trial_expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
       } : { id: user.id, role: "admin", workspace_id: null });
       if (path === "/rest/v1/workspace_settings") return respond({
@@ -80,15 +89,25 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     await expect(page.getByText(`Regional format: ${localeCode}`, { exact: true })).toBeVisible();
     await next.click();
     await page.getByRole("button", { name: /^Business For shops/ }).click();
+    const template = templates[countryCode];
+    if (template) await page.getByLabel("Industry template").selectOption(template[0]);
     await next.click();
     await expect(page.getByRole("heading", { name: "Your workspace is ready to be created." })).toBeVisible();
     const provisioned = page.waitForResponse(response => response.url().endsWith("/functions/v1/ensure-owner-role") && response.request().method() === "POST");
+    const hydrated = page.waitForResponse(response => new URL(response.url()).pathname === "/rest/v1/workspace_settings");
     await page.getByRole("button", { name: "Create my workspace" }).click();
     expect((await provisioned).ok()).toBe(true);
     expect(submission).toMatchObject({
       countryCode, localeCode, businessName: `Fixture ${countryCode}`, businessType: "business", phone: null,
     });
-    expect(submission.optionalFeatures).toContain("inventoryWorkspace");
-    await expect(page.getByRole("heading", { name: "Choose your country." })).toHaveCount(0);
+    if (template) expect(submission.optionalFeatures).toEqual(template[1]);
+    else expect(submission.optionalFeatures).toContain("inventoryWorkspace");
+    expect((await hydrated).ok()).toBe(true);
+    await page.goto("/settings", { waitUntil: "domcontentloaded" });
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+
+    role = restrictedRoles[countryCode] || "employee";
+    await page.reload({ waitUntil: "domcontentloaded" });
+    await expect(page).not.toHaveURL(/\/settings$/);
   });
 }
