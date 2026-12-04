@@ -12,11 +12,10 @@
 # redirect before the SPA fallback so checkout always loads the production
 # Cloudflare Worker build and its verified Paddle production configuration.
 [[redirects]]
-  from = "/*"
+  from = "https://www.plivex.in/*"
   to = "https://plivex.in/:splat"
   status = 301
   force = true
-  conditions = {Host = ["www.plivex.in"]}
 
 # Single-page app: send every path to index.html
 [[redirects]]
