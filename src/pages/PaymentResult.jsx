@@ -88,7 +88,13 @@ export default function PaymentResult() {
           throw new Error("The production Paddle client token is missing or invalid. Please contact Plivex support.");
         }
         if (!isProduction) window.Paddle.Environment.set("sandbox");
-        const successUrl = window.location.origin + "/payment-result?provider=paddle&payment=pending&txnid=" + encodeURIComponent(paddleTransactionId);
+        // Paddle's approved checkout domain and default payment link use the apex host.
+        // Keep the success URL on that same canonical origin even when the customer
+        // entered Plivex through www; this avoids mixing two checkout return hosts.
+        const successOrigin = window.location.hostname === "www.plivex.in"
+          ? "https://plivex.in"
+          : window.location.origin;
+        const successUrl = successOrigin + "/payment-result?provider=paddle&payment=pending&txnid=" + encodeURIComponent(paddleTransactionId);
         window.Paddle.Initialize({
           token,
           checkout: { settings: { successUrl, displayMode: "overlay", theme: "light" } },
