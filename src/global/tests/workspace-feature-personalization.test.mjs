@@ -104,7 +104,7 @@ test("optional Workspace modules stay gated when users open direct URLs", async 
 
 test("workspace feature preferences confirm that a canonical settings row was actually updated", async () => {
   const helper = await read("../../lib/workspaceFeatures.js");
-  assert.match(helper, /select\("workspace_id,billing_country_code"\)/);
+  assert.match(helper, /select\("workspace_id"\)/);
   assert.match(helper, /Workspace settings were not found, so feature changes could not be saved/);
 });
 
