@@ -124,8 +124,17 @@ export default function PaymentResult() {
     // reopens a completed checkout.
     if (!paddleTransactionId || paddleOpened.current) return undefined;
     const runtimePaddleConfig = window.__PLIVEX_PADDLE_CONFIG__ || {};
-    const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN || runtimePaddleConfig.token || "";
-    const paddleEnvironment = import.meta.env.VITE_PADDLE_ENV || runtimePaddleConfig.environment || "sandbox";
+    // The HTML runtime config is served with index.html (no-cache) and is the
+    // canonical config for this exact deployed Worker version. Prefer it over
+    // potentially stale JS chunk constants after a rolling deployment.
+    const runtimeToken = typeof runtimePaddleConfig.token === "string" ? runtimePaddleConfig.token.trim() : "";
+    const bundledToken = typeof import.meta.env.VITE_PADDLE_CLIENT_TOKEN === "string" ? import.meta.env.VITE_PADDLE_CLIENT_TOKEN.trim() : "";
+    const tokenCandidate = runtimeToken && !runtimeToken.startsWith("%VITE_") ? runtimeToken : bundledToken;
+    const token = tokenCandidate.startsWith("live_") || tokenCandidate.startsWith("test_") ? tokenCandidate : "";
+    const isProductionHost = ["plivex.in", "www.plivex.in"].includes(window.location.hostname.toLowerCase());
+    const configuredEnvironment = runtimePaddleConfig.environment || import.meta.env.VITE_PADDLE_ENV || "sandbox";
+    // Public production domains must never silently initialize Paddle sandbox.
+    const paddleEnvironment = isProductionHost ? "production" : configuredEnvironment;
     if (!token) {
       const explanation = explainPaddleError("missing_client_token", "front-end_error", "No Paddle client-side token was available in the production runtime configuration.");
       setPaddleDiagnostic({
