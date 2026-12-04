@@ -1,17 +1,17 @@
-import Logo from "@/components/Logo";
+
 
 /**
  * Compact, text-free Plivex loader for in-app loading states.
  * Use centered for full-screen route/workspace transitions.
  */
-export default function PlivexLogoLoader({ size = 34, centered = false, className = "" }) {
+export default function PlivexLogoLoader({ size = 44, centered = false, className = "" }) {
   const mark = (
     <span
       className="plivex-logo-loader-mark"
       style={{ "--plivex-loader-size": `${size}px` }}
       aria-hidden="true"
     >
-      <Logo className="h-full w-full" rounded="rounded-[9px]" />
+      <img src="/plivex-loading-logo.png" alt="" className="h-full w-full object-contain" />
     </span>
   );
 

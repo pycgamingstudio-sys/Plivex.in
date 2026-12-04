@@ -542,7 +542,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 /* Minimal Plivex loading state: real logo, subtle shine, white/lavender backdrop. */
 .plivex-loading-screen { position:fixed; inset:0; z-index:9999; display:grid; min-height:100dvh; overflow:hidden; place-items:center; background:radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.105), transparent 48%), #fff; color:#171329; }
 .plivex-loading-brand { display:flex; flex-direction:column; align-items:center; gap:18px; animation:plivex-brand-arrive .38s ease-out both; }
-.plivex-loading-logo { position:relative; display:grid; width:88px; height:88px; place-items:center; overflow:hidden; border-radius:22px; }
+.plivex-loading-logo { position:relative; display:grid; width:clamp(76px, 20vw, 88px); height:clamp(76px, 20vw, 88px); place-items:center; overflow:hidden; border-radius:22px; }
 .plivex-loading-logo::after { position:absolute; inset:-45% -85%; background:linear-gradient(108deg, transparent 39%, rgba(255,255,255,.12) 45%, rgba(255,255,255,.98) 50%, rgba(255,255,255,.12) 55%, transparent 61%); content:""; transform:translateX(-90%); animation:plivex-logo-shine 1.45s ease-in-out infinite; pointer-events:none; }
 .plivex-loading-caption { margin:0; color:#777187; font-size:13px; font-weight:600; letter-spacing:.01em; }
 @keyframes plivex-logo-shine { 0%,15% { transform:translateX(-90%); } 72%,100% { transform:translateX(90%); } }
@@ -553,8 +553,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 /* Compact, consistent logo-only loading indicator for all non-skeleton states. */
 .plivex-logo-loader {
   display: inline-grid;
-  width: var(--plivex-loader-size, 34px);
-  height: var(--plivex-loader-size, 34px);
+  width: var(--plivex-loader-size, 44px);
+  height: var(--plivex-loader-size, 44px);
   flex: 0 0 auto;
   place-items: center;
   vertical-align: middle;
@@ -562,8 +562,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-logo-loader-mark {
   position: relative;
   display: block;
-  width: var(--plivex-loader-size, 34px);
-  height: var(--plivex-loader-size, 34px);
+  width: var(--plivex-loader-size, 44px);
+  height: var(--plivex-loader-size, 44px);
   overflow: hidden;
   border-radius: 10px;
   isolation: isolate;
@@ -588,9 +588,9 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   background: radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.075), transparent 48%), #fff;
 }
 .plivex-logo-loader-screen .plivex-logo-loader-mark {
-  --plivex-loader-size: 42px;
-  width: 42px;
-  height: 42px;
+  --plivex-loader-size: 56px;
+  width: 56px;
+  height: 56px;
   border-radius: 11px;
 }
 @keyframes plivex-logo-shimmer {
