@@ -206,9 +206,9 @@ export default function PaymentResult() {
         paddleOpened.current = false;
         const message = String(error?.message || "Paddle Checkout could not be opened.").slice(0, 360);
         const code = String(error?.code || error?.name || "checkout_initialization_error").slice(0, 80);
-        const explanation = explainPaddleError(code, message, Number(error?.status) || null);
-        setPaddleDiagnostic({ code, message, httpStatus: Number(error?.status) || null, fieldErrors: [], ...explanation });
-        setPaddleError(`${explanation.heading}: ${explanation.cause}`);
+        const explanation = explainPaddleError(code, "front-end_error", message);
+        setPaddleDiagnostic({ eventName: "checkout.initialize", code, type: "front-end_error", detail: message, fieldErrors: [], requestId: "", ...explanation });
+        setPaddleError(explanation.heading);
       }
     };
     if (window.Paddle) openCheckout();
