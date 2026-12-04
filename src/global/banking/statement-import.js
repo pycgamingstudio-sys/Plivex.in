@@ -1,3 +1,5 @@
+import { isValidIsoDate } from "../date-validation.js";
+
 const normalizeHeader = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
 
 function parseRows(source) {
@@ -37,15 +39,28 @@ function parseAmount(value) {
   return negative ? -Math.abs(amount) : amount;
 }
 
-function validIsoDate(value) {
-  const date = String(value || "").trim();
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return false;
-  const parsed = new Date(date + "T00:00:00.000Z");
-  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === date;
+const DATE_FORMATS = {
+  iso: "YYYY-MM-DD",
+  dmy: "DD/MM/YYYY",
+  mdy: "MM/DD/YYYY",
+};
+
+function normalizeStatementDate(value, dateFormat) {
+  const raw = String(value ?? "").trim();
+  if (isValidIsoDate(raw)) return raw;
+  if (dateFormat === "iso") return null;
+  const match = /^(\d{1,2})([/-])(\d{1,2})\2(\d{4})$/.exec(raw);
+  if (!match) return null;
+  const [, first, , second, year] = match;
+  const [day, month] = dateFormat === "dmy" ? [first, second] : [second, first];
+  const iso = year + "-" + month.padStart(2, "0") + "-" + day.padStart(2, "0");
+  return isValidIsoDate(iso) ? iso : null;
 }
 
-export function parseBankStatementImport(csvText) {
+export function parseBankStatementImport(csvText, { dateFormat = "iso" } = {}) {
+  if (!Object.hasOwn(DATE_FORMATS,dateFormat)) throw new Error("Select a supported CSV date format.");
   const rows = parseRows(String(csvText || "").replace(/^\uFEFF/, ""));
+  if (rows.length > 5001) throw new Error("CSV cannot contain more than 5,000 transactions.");
   if (rows.length < 2) throw new Error("CSV must contain a header and at least one transaction.");
   const headers = rows[0].map(normalizeHeader);
   const find = (aliases) => headers.findIndex((header) => aliases.includes(header));
@@ -65,10 +80,10 @@ export function parseBankStatementImport(csvText) {
     const rawRow = Object.fromEntries(headers.map((header, i) => [header || ("column_" + (i + 1)), cells[i] ?? ""]));
     const issue = (reason) => errors.push({ sourceRow, reason, rawRow });
     if (cells.length !== headers.length) { issue("Column count does not match the CSV header."); return; }
-    const date = String(cells[dateIndex] || "").trim();
+    const date = normalizeStatementDate(cells[dateIndex], dateFormat);
     const description = String(cells[descriptionIndex] || "").trim();
     const reference = referenceIndex >= 0 ? String(cells[referenceIndex] || "").trim() : "";
-    if (!validIsoDate(date)) { issue("Date must be a valid ISO date (YYYY-MM-DD)."); return; }
+    if (!date) { issue("Date must be valid in " + DATE_FORMATS[dateFormat] + " format."); return; }
     if (!description) { issue("Description is required."); return; }
     let amount;
     let direction;

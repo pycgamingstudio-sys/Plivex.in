@@ -12,7 +12,7 @@ const startDate=days=>{const d=new Date();d.setDate(d.getDate()-days);return d.t
 export default function WorkspaceAnalyticsPanel(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;
  const [reports,setReports]=useState([]);const [reportName,setReportName]=useState("");const [metrics,setMetrics]=useState(["invoice_count","invoice_total","expense_total"]);const [groupBy,setGroupBy]=useState("month");const [days,setDays]=useState("90");const [rows,setRows]=useState([]);
- const [forecast,setForecast]=useState([]);const [sales,setSales]=useState([]);
+ const [forecast,setForecast]=useState({rows:[],method:""});const [sales,setSales]=useState([]);
 
  const [healthReview,setHealthReview]=useState(null);const [reviewBusy,setReviewBusy]=useState(false);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
@@ -24,7 +24,7 @@ export default function WorkspaceAnalyticsPanel(){
    rpc("main_workspace_cashflow_forecast",{p_workspace_id:workspaceId}),
    rpc("main_workspace_sales_analytics",{p_workspace_id:workspaceId})
   ]);
-  setReports(r.reports||[]);setForecast(c.forecast||[]);setSales(s.sales||[]);
+  setReports(r.reports||[]);setForecast({rows:c.forecast||[],method:c.method||""});setSales(s.sales||[]);
  },[workspaceId]);
  useEffect(()=>{if(["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message));},[load,user?.role]);
  const toggleMetric=m=>setMetrics(v=>v.includes(m)?v.filter(x=>x!==m):[...v,m]);
@@ -95,7 +95,25 @@ export default function WorkspaceAnalyticsPanel(){
   <div className="mt-3 flex flex-wrap gap-2"><button className={button} disabled={busy||!metrics.length} onClick={()=>run(()=>runReport(),"Custom report generated.")}>Run report</button><button className={outline} disabled={busy||!reportName.trim()||!metrics.length} onClick={save}><Save className="mr-1 inline h-3.5 w-3.5"/>Save report</button><button className={outline} disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}><RefreshCw className="mr-1 inline h-3.5 w-3.5"/>Refresh</button></div>
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[540px] text-left text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2">Group</th><th>Currency</th>{metrics.map(m=><th key={m} className="text-right">{m.replaceAll("_"," ")}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i} className="border-b"><td className="py-2">{r.group}</td><td>{r.currency}</td>{metrics.map(m=><td key={m} className="text-right tabular-nums">{Number(r[m]||0).toLocaleString(undefined,{maximumFractionDigits:2})}</td>)}</tr>)}{!rows.length&&<tr><td colSpan={metrics.length+2} className="py-4 text-center text-slate-500">Run a report to see results.</td></tr>}</tbody></table></div>
   <div className="mt-5 border-t pt-4"><h3 className="text-sm font-semibold">Saved reports</h3><div className="mt-2 space-y-2">{reports.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-xs"><button className="text-left font-semibold text-violet-700" onClick={()=>{setMetrics(r.metrics);setGroupBy(r.group_by);setDays(String(r.date_window_days));run(()=>runReport({metrics:r.metrics,groupBy:r.group_by,days:r.date_window_days}),"Saved report loaded.");}}>{r.report_name} · {r.group_by} · {r.date_window_days} days</button><button className={outline} disabled={busy} onClick={()=>deleteReport(r.id)}><Trash2 className="h-3.5 w-3.5"/></button></div>)}{!reports.length&&<p className="text-xs text-slate-500">No saved reports yet.</p>}</div></div>
-  <div className="mt-5 border-t pt-4"><h3 className="text-sm font-semibold">3-month cash-flow forecast</h3><p className="mt-1 text-xs text-slate-500">Rule-based estimate: open invoice totals by due month minus average monthly expenses from the trailing three months. Currencies are kept separate; partial receipts are not netted.</p><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[540px] text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2">Month</th><th>Currency</th><th className="text-right">Receivables</th><th className="text-right">Expenses</th><th className="text-right">Net estimate</th></tr></thead><tbody>{forecast.map((r,i)=><tr key={i} className="border-b"><td className="py-2">{String(r.month).slice(0,7)}</td><td>{r.currency}</td><td className="text-right">{Number(r.expected_receivables).toLocaleString()}</td><td className="text-right">{Number(r.projected_expenses).toLocaleString()}</td><td className="text-right">{Number(r.projected_net).toLocaleString()}</td></tr>)}</tbody></table></div></div>
+  <div className="mt-5 border-t pt-4">
+   <h3 className="text-sm font-semibold">3-month cash-flow forecast</h3>
+   {forecast.method&&<p className="mt-1 text-xs text-slate-500">{forecast.method}</p>}
+   <div className="mt-2 overflow-x-auto">
+    <table className="w-full min-w-[650px] text-xs">
+     <thead><tr className="border-b text-slate-500">
+      <th className="py-2 text-left">Month</th><th className="text-left">Currency</th>
+      <th className="text-right">Receivables</th><th className="text-right">Supplier dues</th>
+      <th className="text-right">Projected expenses</th><th className="text-right">Net estimate</th>
+     </tr></thead>
+     <tbody>{forecast.rows.map(r=><tr key={r.month+"-"+r.currency} className="border-b">
+      <td className="py-2">{String(r.month).slice(0,7)}</td><td>{r.currency}</td>
+      {[r.expected_receivables,r.expected_payables,r.projected_expenses,r.projected_net].map((value,index)=>
+       <td key={index} className="text-right tabular-nums">{value==null?"—":Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}</td>)}
+     </tr>)}</tbody>
+    </table>
+   </div>
+   {!forecast.rows.length&&<p className="mt-2 text-xs text-slate-500">No balances or expense history in this forecast window.</p>}
+  </div>
   <div className="mt-5 border-t pt-4"><h3 className="text-sm font-semibold">Six-month sales analytics</h3><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[500px] text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2">Month</th><th>Currency</th><th className="text-right">Invoices</th><th className="text-right">Sales</th><th className="text-right">Paid</th><th className="text-right">Open</th></tr></thead><tbody>{sales.map((r,i)=><tr key={i} className="border-b"><td className="py-2">{String(r.month).slice(0,7)}</td><td>{r.currency}</td><td className="text-right">{r.invoice_count}</td><td className="text-right">{Number(r.sales_total).toLocaleString()}</td><td className="text-right">{r.paid_count}</td><td className="text-right">{r.open_count}</td></tr>)}</tbody></table></div></div>
   {(error||notice)&&<p role={error?"alert":"status"} className={"mt-3 rounded-lg p-2 text-xs "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-700")}>{error||notice}</p>}
  </section>;

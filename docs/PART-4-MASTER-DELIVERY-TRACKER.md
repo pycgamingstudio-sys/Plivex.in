@@ -1,6 +1,6 @@
 # Plivex — Master Delivery Tracker (Non-AI)
 
-**Scope:** 52 non-AI workstreams in Part 4. Nova/AI excluded. **Workspace:** Main Workspace only. **Countries:** India, USA, UK, UAE, Canada, Australia and Singapore. **Date:** 30 November 2026.
+**Scope:** 52 non-AI workstreams in Part 4. Nova/AI excluded. **Workspace:** Main Workspace only. **Countries:** India, USA, UK, UAE, Canada, Australia and Singapore. **Updated:** 4 December 2026.
 
 No item is marked Production verified: the consolidated PR is unmerged and production acceptance evidence is incomplete. Statuses follow Pending → In progress → Implemented → Automated tests passed → Production verified.
 
@@ -18,16 +18,16 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 | 10 | Onboarding and discovery | In progress | Country/entity/currency/tax onboarding foundations exist; seven-country end-to-end acceptance remains. |
 | 11 | Tax rules registry | In progress | Versioned tax registry and baseline rule set exist; legal approval/promotion governance and full effective-date matrix remain. |
 | 12 | Seven-country localization | In progress | Seven-country identity/currency foundations exist; full localized UI, document and regression matrix remains. |
-| 13 | GST and TDS | In progress | GST/TDS preparation foundations exist; complete thresholds, reports, reconciliations and statutory review remain. |
-| 14 | GSTR-1 preparation | In progress | Draft preparation/export foundations and tests exist; complete source reconciliation and export acceptance remain. |
-| 15 | GSTR-2B and ITC reconciliation | In progress | CSV import, matching and discrepancy review foundations exist; full statutory ITC rules and production evidence remain. |
+| 13 | GST and TDS | In progress | PR #260 includes a quarter review export and date-specific TDS forms for the 2026 Act transition. Threshold automation, final Protean validation and statutory review remain. |
+| 14 | GSTR-1 preparation | In progress | PR #260 exports an accountant review CSV and the Plivex draft JSON. A GST Portal upload format and official utility acceptance remain. |
+| 15 | GSTR-2B and ITC reconciliation | In progress | CSV and regular B2B portal JSON import preserve ITC review. The disposable PostgreSQL suite covers recipient GSTIN, prior-period invoices and duplicate imports. Other portal sections and statutory ITC acceptance remain. |
 | 16 | GSTR-3B and calendar | In progress | Worksheet and due-date calendar foundations exist; statutory cross-head utilization and QRMP acceptance remain. |
-| 17 | E-invoice and e-way bill | Pending | Internal preparation only; authorized IRP/GSTN adapter, sandbox and acknowledgement lifecycle are prerequisites. |
+| 17 | E-invoice and e-way bill | In progress | Internal preparation and an IRIS sandbox operator runner exist. Provider credentials, live sandbox acknowledgement, authorized production submission and lifecycle acceptance remain. |
 | 18 | Double-entry accounting | Automated tests passed | Journal balance and immutability integration suites passed on candidate; production posting/reconciliation acceptance remains. |
 | 19 | Chart of accounts and ledger | Automated tests passed | Ledger/reporting schema and accounting regression suites passed on candidate; production reconciliation remains. |
-| 20 | Bank reconciliation | In progress | CSV import, matching, review and period guards exist; full provider feeds and end-to-end evidence remain. |
+| 20 | Bank reconciliation | In progress | CSV preview supports an explicit date order, duplicate reports and review-first matching. The Setu sandbox runner shares the CSV parser. Authenticated provider verification, PDF import and live feeds remain. |
 | 21 | Financial statements | In progress | P&L, balance-sheet and cash-flow foundations exist; independent source-to-statement reconciliation remains. |
-| 22 | Cash flow and ageing | In progress | Cash-flow and AR/AP ageing foundations exist; as-of and full classification reconciliation remains. |
+| 22 | Cash flow and ageing | In progress | Candidate forecast accounts for partial receipts, issued notes and posted supplier dues in transaction currency. Prior full months drive expense estimates and insufficient history leaves net unknown. Independent statement and production reconciliation remain. |
 | 23 | Payments and allocations | Automated tests passed | Partial allocation, refund and idempotency regression suites passed on candidate; live provider lifecycle remains external. |
 | 24 | Invoice and quotation tax | In progress | Tax calculation/snapshot foundations exist; complete seven-country acceptance matrix remains. |
 | 25 | Multi-warehouse | Automated tests passed | Warehouse and location-scope regression suites passed on candidate; production transfer reconciliation remains. |
@@ -53,7 +53,7 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 | 45 | Commercial engine | Implemented | Existing Paddle/Cashfree provider code and identifiers are preserved; sandbox purchases and seven-country price verification deferred until website readiness. |
 | 46 | FX and multi-currency | In progress | Dated FX snapshots and currency-scoped posting/report foundations exist; full realized/unrealized close reconciliation remains. |
 | 47 | Consolidated reporting | In progress | Entity/currency reporting foundations exist; inter-entity mapping and elimination acceptance remains. |
-| 48 | Security remediation | In progress | Live advisors report Candidate migration `20261130280000_part4_service_only_rls_deny_policies.sql` adds deny-all policies and revokes API-role grants on 18 verified service-only tables; catalog regression checks caller identity, pinned search_path and workspace guard patterns for authenticated SECURITY DEFINER RPCs. Hosted leaked-password protection and live advisor recheck remain open. |
+| 48 | Security remediation | In progress | Candidate migration `20261130280000_part4_service_only_rls_deny_policies.sql` adds deny-all policies and revokes API-role grants on 18 verified service-only tables; catalog regression checks caller identity, pinned search_path and workspace guard patterns for authenticated SECURITY DEFINER RPCs. Hosted leaked-password protection and live advisor recheck remain open. |
 | 49 | Reliability and monitoring | In progress | Retry, idempotency, metrics and alert foundations exist; production alert thresholds, queue recovery and on-call evidence remain. |
 | 50 | Backup and restore | Implemented | Backup/restore runbook and isolated restore workflow exist; successful signed restore drill is not yet evidenced. |
 | 51 | Release and rollback | Implemented | Staged-release and forward-repair/rollback runbooks exist; production rollback drill and automatic disable thresholds remain. |
@@ -62,9 +62,10 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 ## Evidence boundary
 
 - Primary PR: [#260](https://github.com/pycgamingstudio-sys/Plivex.in/pull/260), branch `integration/stages-1-3-consolidated`. Part 4 baseline commit: `79b44670c12b0b699cb1ea8053773e5340c76148`.
-- PR #260 is open/draft and diverged from `main`; it is not production code.
-- Candidate CI passed on that head, including build, lint, typecheck, membership/global tests and disposable PostgreSQL migration replay.
-- Live Supabase read-only inventory: 145 base tables, 227 functions, 166 policies, 169 migration-ledger entries; latest live migration `20261130114319`.
+- PR #260 is open and draft. Apply the acceptance rules to the current PR head and its exact checks.
+- India preparation baseline `9088f6a2`: [Global Foundation CI](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/47296419773) passed the GSTR-2B portal import and ITC integration test in disposable PostgreSQL on 4 December 2026. Provider setup and external validation steps are in [India compliance provider setup](india-compliance-provider-setup.md).
+- The initial live Supabase inventory was a 30 November 2026 snapshot. Refresh the live migration and advisor inventory during release verification.
+- Nova acceptance is tracked in the [21-item Nova ledger](PLIVEX-NOVA-FINAL-COMPLETE-21-ACCEPTANCE.md).
 - No candidate migrations were applied to production. No production deployment or provider purchase is claimed.
 
 Every status update must cite commit/PR, migration, exact test run, environment, timestamp and reviewer. Production verified requires deployed commit and smoke-test evidence from the actual target environment.
