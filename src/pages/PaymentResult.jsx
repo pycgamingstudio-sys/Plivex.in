@@ -70,6 +70,7 @@ export default function PaymentResult() {
   const status = params.get("payment") || "pending";
   const provider = params.get("provider") || "";
   const paddleTransactionId = params.get("_ptxn");
+  const isPaddleCheckoutEntry = Boolean(paddleTransactionId);
   const isPaddleFlow = provider === "paddle" || Boolean(params.get("_ptxn"));
   const [paddleStatus, setPaddleStatus] = useState("pending");
   const [paddleError, setPaddleError] = useState("");
@@ -299,7 +300,7 @@ export default function PaymentResult() {
   }, [paddleTransactionId]);
 
   useEffect(() => {
-    if (!isPaddleFlow || !txnid) return undefined;
+    if (!isPaddleFlow || !txnid || isPaddleCheckoutEntry) return undefined;
     let active = true;
     let attempts = 0;
     const check = async () => {
@@ -319,7 +320,7 @@ export default function PaymentResult() {
       active = false;
       window.clearInterval(timer);
     };
-  }, [isPaddleFlow, txnid, refreshPaddleStatus]);
+  }, [isPaddleFlow, isPaddleCheckoutEntry, txnid, refreshPaddleStatus]);
 
   useEffect(() => {
     if (isPaddleFlow || (status !== "success" && status !== "failed" && status !== "pending")) return;
@@ -336,10 +337,14 @@ export default function PaymentResult() {
   const displayStatus = isPaddleFlow ? paddleStatus : status;
   const isSuccess = displayStatus === "success";
   const isFailed = displayStatus === "failed";
-  const title = isSuccess ? "Payment successful!" : isFailed ? "Payment not completed" : "Payment is being verified";
-  const description = isPaddleFlow && !isSuccess && !isFailed
-    ? "Your checkout has returned to Plivex. We are securely matching the payment with Paddle's signed confirmation before activating your subscription."
-    : isSuccess
+  const title = isPaddleCheckoutEntry
+    ? (paddleError ? "Checkout could not be opened" : "Opening secure checkout")
+    : isSuccess ? "Payment successful!" : isFailed ? "Payment not completed" : "Payment is being verified";
+  const description = isPaddleCheckoutEntry
+    ? (paddleError ? "Plivex could not open Paddle checkout. Review the checkout details below and retry when ready." : "Connecting you to Paddle's secure payment page. No payment has been made yet.")
+    : isPaddleFlow && !isSuccess && !isFailed
+      ? "Your checkout has returned to Plivex. We are securely matching the payment with Paddle's signed confirmation before activating your subscription."
+      : isSuccess
       ? "Thank you! Your Plivex plan has been activated. You’re all set."
       : isFailed
         ? "We couldn’t confirm this payment. No paid plan has been activated from this attempt."
@@ -403,10 +408,10 @@ export default function PaymentResult() {
             <p className="mt-3 text-[11px] leading-4 text-rose-800">Yeh diagnostic guidance returned error data par based hai. Agar Paddle ne status ya detail nahi bheji, to exact root cause confirm karne ke liye browser network response / Paddle event payload inspect karna hoga. Payment isse activate nahi hota.</p>
           </section>
         )}
-        {isPaddleFlow && paddleCheckMessage && <p role="status" aria-live="polite" className="mt-5 text-xs leading-5 text-slate-600">{paddleCheckMessage}</p>}
-        {isPaddleFlow && !isSuccess && !isFailed && <button type="button" disabled={isChecking} onClick={() => void refreshPaddleStatus()} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D8CCF5] bg-white px-4 py-2 text-sm font-semibold text-[#6D28D9] transition hover:bg-[#F8F5FF] disabled:cursor-wait disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${isChecking ? "animate-spin" : ""}`} />Check payment status</button>}
+        {isPaddleFlow && !isPaddleCheckoutEntry && paddleCheckMessage && <p role="status" aria-live="polite" className="mt-5 text-xs leading-5 text-slate-600">{paddleCheckMessage}</p>}
+        {isPaddleFlow && !isPaddleCheckoutEntry && !isSuccess && !isFailed && <button type="button" disabled={isChecking} onClick={() => void refreshPaddleStatus()} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D8CCF5] bg-white px-4 py-2 text-sm font-semibold text-[#6D28D9] transition hover:bg-[#F8F5FF] disabled:cursor-wait disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${isChecking ? "animate-spin" : ""}`} />Check payment status</button>}
         {isFailed && <Link to="/pricing" className="mt-5 text-sm font-semibold text-[#6D28D9] underline underline-offset-4">View plans and try again</Link>}
-        {displayStatus === "pending" && <p className="mt-5 text-xs text-amber-700">Please don’t make another payment until the status is clear.</p>}
+        {isPaddleFlow && !isPaddleCheckoutEntry && displayStatus === "pending" && <p className="mt-5 text-xs text-amber-700">Please don’t make another payment until the status is clear.</p>}
 
         <div className="mt-9 w-full">
           <button type="button" onClick={goNow} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-200 transition hover:bg-[#5B21B6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
