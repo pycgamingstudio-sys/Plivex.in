@@ -70,7 +70,7 @@ test("dashboard paywall routes international subscriptions to Paddle and India t
   const end = paywall.indexOf("const validPhone", start);
   assert.ok(start >= 0 && end > start);
   const checkout = paywall.slice(start, end);
-  assert.match(checkout, /if \(isGlobalWorkspace\)\s*\{\s*await startPaddleCheckout\(\{ planId: plan\.id \}\)/);
+  assert.match(checkout, /if \(checkoutCountryCode !== "IN"\)\s*\{\s*await startPaddleCheckout\(\{ planId: plan\.id \}\)/);
   assert.match(checkout, /await startCashfreeCheckout\(\{ planId: plan\.id \}\)/);
   assert.ok(paywall.includes("Pay with Paddle"));
   assert.ok(paywall.includes("Pay with Cashfree"));
