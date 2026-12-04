@@ -393,7 +393,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
   ] : [];
 
   const [checkoutLoading, setCheckoutLoading] = useState(false);
-  const startCheckout = async (plan) => {
+  const startCheckout = async (plan, checkoutCountryCode = billingCountryCode) => {
     setCheckoutLoading(true);
     setNotice("");
     try {
