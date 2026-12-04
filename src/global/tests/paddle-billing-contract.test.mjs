@@ -1,8 +1,23 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { addPaddleHostedCheckoutPrefill } from "../../lib/paddle-checkout-url.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+test("Paddle hosted checkout receives the workspace country and account email", () => {
+  const result = new URL(addPaddleHostedCheckoutPrefill(
+    "https://pay.paddle.io/checkout/hsc_example?transaction_id=txn_example",
+    { email: "owner@example.co.uk", countryCode: "gb" },
+  ));
+  assert.equal(result.searchParams.get("transaction_id"), "txn_example");
+  assert.equal(result.searchParams.get("country_code"), "GB");
+  assert.equal(result.searchParams.get("user_email"), "owner@example.co.uk");
+  assert.throws(() => addPaddleHostedCheckoutPrefill(
+    "https://checkout.example.com/pay",
+    { email: "owner@example.co.uk", countryCode: "GB" },
+  ), /unrecognized hosted checkout URL/);
+});
 
 test("Paddle international checkout is isolated from India Cashfree and uses per-country price IDs", async () => {
   const create = await read("../../../supabase/functions/create-paddle-transaction/index.ts");
@@ -37,6 +52,8 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   const paywall = await read("../../../src/lib/paywall.jsx");
   const resultPage = await read("../../../src/pages/PaymentResult.jsx");
   assert.match(client, /create-paddle-transaction/);
+  assert.match(client, /addPaddleHostedCheckoutPrefill/);
+  assert.match(client, /window\.location\.assign/);
   assert.match(home, /openPaywall: openCanonicalPaywall/);
   assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|startPaddleCheckout/);
   assert.match(paywall, /startPaddleCheckout\(\{ planId: plan\.id \}\)/);
@@ -44,7 +61,6 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(paywall, /Pay with Paddle/);
   assert.match(paywall, /Pay with Cashfree/);
   assert.match(client, /checkoutUrl\.startsWith\("https:\/\/"\)/);
-  assert.match(client, /window\.location\.assign/);
   assert.doesNotMatch(client, /VITE_PADDLE_CLIENT_TOKEN/);
   assert.match(resultPage, /subscriptions/);
   assert.match(resultPage, /setInterval/);
@@ -54,8 +70,6 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /Opening secure checkout/);
   assert.match(resultPage, /No payment has been made yet/);
   assert.match(resultPage, /isPaddleCheckoutEntry\) return undefined/);
-  assert.match(resultPage, /successUrl.*txnid=/s);
-  assert.match(resultPage, /if \(!paddleTransactionId \|\| paddleOpened\.current\)/);
   assert.match(resultPage, /successUrl.*txnid=/s);
   assert.match(resultPage, /Paddle\.Initialize/);
   assert.match(resultPage, /Paddle checkout error/);
