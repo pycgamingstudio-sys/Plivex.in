@@ -106,14 +106,14 @@ export default function PricingSection() {
         <div className="text-center">
           <div className="inline-flex items-center gap-1.5 rounded-full bg-[#6D28D9]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]"><Sparkles className="h-3 w-3" />Pricing</div>
           <h2 className="mt-3 text-balance text-[22px] font-bold tracking-[-0.035em] text-slate-900 sm:text-[27px]">Simple, honest pricing for every business.</h2>
-          <p className="mx-auto mt-1.5 max-w-xl text-[12px] leading-relaxed text-slate-600">Free plan, no card needed. Choose your country to see local pricing and currency.</p>
+          <p className="mx-auto mt-1.5 max-w-xl text-[12px] leading-relaxed text-slate-600">Free plan, no card needed. Choose your country to see its configured plan price and checkout currency.</p>
           {isAuthenticated && <p className="mt-2 text-[11px] font-semibold text-violet-700">Current plan: {planName || "Free"} · Workspace billing currency is shown below.</p>}
         </div>
 
         <div className="mx-auto mt-5 flex w-full max-w-sm flex-col gap-1.5 text-left">
           <label htmlFor="pricing-country" className="text-xs font-semibold text-slate-700">{isAuthenticated ? "Workspace country and billing currency" : "Select country to see pricing"}</label>
           <select id="pricing-country" disabled={isAuthenticated} value={activeCountryCode} onChange={(event) => changeCountry(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.025)] focus:border-[#6D28D9] focus:outline-none focus:ring-2 focus:ring-[#6D28D9]/10">
-            <option value="">🌍 Select your country</option>{COUNTRY_REGISTRY.filter(({ code }) => GLOBAL_BILLING[code]).map((entry) => <option key={entry.code} value={entry.code}>{getCountryFlag(entry.code)}  {entry.name} · {entry.currencyCode}</option>)}
+            <option value="">🌍 Select your country</option>{COUNTRY_REGISTRY.filter(({ code }) => GLOBAL_BILLING[code]).map((entry) => <option key={entry.code} value={entry.code}>{getCountryFlag(entry.code)}  {entry.name} · {GLOBAL_BILLING[entry.code].currency}</option>)}
           </select>
         </div>
 
