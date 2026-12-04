@@ -15,8 +15,8 @@ values ('77777777-7777-4777-8777-777777777777','cash-flow-regression@example.tes
 on conflict(id) do update set role='admin',workspace_id='workspace-cash-flow-regression';
 select set_config('request.jwt.claim.role','authenticated',true);
 
-insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
-values ('workspace-cash-flow-regression','IN','en-IN','INR','77777777-7777-4777-8777-777777777777')
+insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,workspace_type,created_by)
+values ('workspace-cash-flow-regression','IN','en-IN','INR','business','77777777-7777-4777-8777-777777777777')
 on conflict(workspace_id) do nothing;
 
 insert into public.accounting_accounts(
@@ -59,7 +59,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Opening journal post failed: %',v_result; end if;
 
  -- Current-period operating inflow +200.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Cash sale','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Cash sale','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_cash,'debit',200,'credit',0),
                     jsonb_build_object('account_id',v_revenue,'debit',0,'credit',200)),
   '77777777-7777-4777-8777-111111111112');
@@ -68,7 +68,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Cash sale post failed: %',v_result; end if;
 
  -- Current-period operating outflow -50.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Cash expense','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Cash expense','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_expense,'debit',50,'credit',0),
                     jsonb_build_object('account_id',v_cash,'debit',0,'credit',50)),
   '77777777-7777-4777-8777-111111111113');
@@ -77,7 +77,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Cash expense post failed: %',v_result; end if;
 
  -- Investing outflow -100.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Fixed asset purchase','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Fixed asset purchase','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_fixed_asset,'debit',100,'credit',0),
                     jsonb_build_object('account_id',v_cash,'debit',0,'credit',100)),
   '77777777-7777-4777-8777-111111111114');
@@ -86,7 +86,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Fixed asset post failed: %',v_result; end if;
 
  -- Financing inflow +75.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Owner contribution','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Owner contribution','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_cash,'debit',75,'credit',0),
                     jsonb_build_object('account_id',v_equity,'debit',0,'credit',75)),
   '77777777-7777-4777-8777-111111111115');
@@ -95,7 +95,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Owner contribution post failed: %',v_result; end if;
 
  -- A non-cash depreciation journal must not be misreported as cash movement.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Non-cash depreciation','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Non-cash depreciation','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_expense,'debit',10,'credit',0),
                     jsonb_build_object('account_id',v_accumulated_depreciation,'debit',0,'credit',10)),
   '77777777-7777-4777-8777-111111111117');
@@ -104,7 +104,7 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true then raise exception 'Non-cash post failed: %',v_result; end if;
 
  -- Unclassified cash outflow -20 must be visible, not silently hidden.
- v_result:=public.main_workspace_create_journal_entry(v_workspace,v_from+1,'Unclassified cash expense','INR',
+ v_result:=public.main_workspace_create_journal_entry(v_workspace,v_to,'Unclassified cash expense','INR',
   jsonb_build_array(jsonb_build_object('account_id',v_unclassified,'debit',20,'credit',0),
                     jsonb_build_object('account_id',v_cash,'debit',0,'credit',20)),
   '77777777-7777-4777-8777-111111111116');
@@ -144,6 +144,9 @@ begin
  v_result:=public.main_workspace_set_account_cash_flow_activity(v_workspace,v_revenue,'cash');
  if v_result->>'reason' is distinct from 'cash_account_must_be_asset' then
    raise exception 'Non-asset account was incorrectly accepted as cash: %',v_result;
+ end if;
+ if public.main_workspace_cash_flow_statement('workspace-india-regression',v_from,v_to)->>'reason' is distinct from 'forbidden' then
+  raise exception 'Cross-workspace cash flow statements must be denied';
  end if;
 end;
 $$;

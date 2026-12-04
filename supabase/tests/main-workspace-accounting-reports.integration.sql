@@ -15,8 +15,8 @@ values ('88888888-8888-4888-8888-888888888888','accounting-reports-regression@ex
 on conflict(id) do update set role='admin',workspace_id='workspace-accounting-reports-regression';
 select set_config('request.jwt.claim.role','authenticated',true);
 
-insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
-values ('workspace-accounting-reports-regression','IN','en-IN','INR','88888888-8888-4888-8888-888888888888')
+insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,workspace_type,created_by)
+values ('workspace-accounting-reports-regression','IN','en-IN','INR','business','88888888-8888-4888-8888-888888888888')
 on conflict(workspace_id) do nothing;
 
 insert into public.accounting_accounts(
@@ -102,7 +102,7 @@ begin
    or (v_tb->>'balanced')::boolean is not true
    or (v_tb->>'debit_total')::numeric<>1200
    or (v_tb->>'credit_total')::numeric<>1200 then
-   raise exception 'Trial balance should include posted journals only and balance at 1250: %',v_tb;
+   raise exception 'Trial balance should include posted journals only and balance at 1200: %',v_tb;
  end if;
 
  v_gl:=public.main_workspace_general_ledger(v_workspace,'1000',v_from,v_to);
@@ -128,6 +128,9 @@ begin
   select 1 from jsonb_array_elements(v_gl->'entries') as entries(entry)
   where entries.entry->>'entry_id'=v_entry::text
  ) then raise exception 'Draft journal appeared in the general ledger'; end if;
+ if public.main_workspace_financial_statements('workspace-india-regression',v_from,v_to)->>'reason' is distinct from 'forbidden' then
+  raise exception 'Cross-workspace financial statements must be denied';
+ end if;
 end;
 $$;
 

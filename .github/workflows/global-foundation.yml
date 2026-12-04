@@ -252,6 +252,16 @@ jobs:
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-party-portals.integration.sql
 
+      - name: Reconcile posted journals against Main Workspace financial statements
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-accounting-reports.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-cash-flow.integration.sql
+
       - name: Always stop disposable databases
         if: always()
         run: |
