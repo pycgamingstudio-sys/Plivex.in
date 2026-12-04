@@ -243,6 +243,8 @@ export default function PaymentResult() {
         // Read the persisted order context from Supabase first. Unlike sessionStorage,
         // this survives Paddle's apex/www return-host normalization.
         let customer;
+        let paddleCustomerId = "";
+        let paddleAddressId = "";
         try {
           const { data: authData } = await supabase.auth.getUser();
           const currentUserId = authData?.user?.id;
@@ -260,17 +262,20 @@ export default function PaymentResult() {
         } catch {
           // Fall back to the same-origin hint if the order lookup is temporarily unavailable.
         }
-        if (!customer) {
-          try {
-            const raw = window.sessionStorage.getItem(`plivex:paddle-checkout:${paddleTransactionId}`);
-            const saved = raw ? JSON.parse(raw) : null;
-            const email = typeof saved?.email === "string" ? saved.email.trim() : "";
-            const countryCode = typeof saved?.countryCode === "string" ? saved.countryCode.trim().toUpperCase() : "";
-            if (email && /^[A-Z]{2}$/.test(countryCode)) customer = { email, address: { countryCode } };
-          } catch { /* Optional prefill must never prevent checkout. */ }
-        }
+        try {
+          const raw = window.sessionStorage.getItem(`plivex:paddle-checkout:${paddleTransactionId}`);
+          const saved = raw ? JSON.parse(raw) : null;
+          const email = typeof saved?.email === "string" ? saved.email.trim() : "";
+          const countryCode = typeof saved?.countryCode === "string" ? saved.countryCode.trim().toUpperCase() : "";
+          paddleCustomerId = typeof saved?.customerId === "string" ? saved.customerId : "";
+          paddleAddressId = typeof saved?.addressId === "string" ? saved.addressId : "";
+          if (!customer && email && /^[A-Z]{2}$/.test(countryCode)) customer = { email, address: { countryCode } };
+        } catch { /* Optional prefill must never prevent checkout. */ }
         if (!active) return;
         checkoutCustomer = customer || null;
+        if (paddleCustomerId && /^ctm_[a-z0-9]{26}$/i.test(paddleCustomerId) && checkoutCustomer) {
+          checkoutCustomer = { id: paddleCustomerId, address: paddleAddressId && /^add_[a-z0-9]{26}$/i.test(paddleAddressId) ? { id: paddleAddressId } : checkoutCustomer.address };
+        }
         paddleOpened.current = true;
         window.Paddle.Checkout.open({ transactionId: paddleTransactionId, discountCode: null, ...(checkoutCustomer ? { customer: checkoutCustomer } : {}) });
         try { window.sessionStorage.removeItem(`plivex:paddle-checkout:${paddleTransactionId}`); } catch {}
