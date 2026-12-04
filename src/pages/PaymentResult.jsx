@@ -174,7 +174,17 @@ export default function PaymentResult() {
                 tokenKind: token.startsWith("live_") ? "live" : token.startsWith("test_") ? "test" : "unknown",
                 httpStatus: "not supplied by Paddle.js event",
               });
-              setPaddleDiagnostic(enriched);
+              setPaddleDiagnostic({
+                ...enriched,
+                context: {
+                  pageHost: window.location.hostname,
+                  paddleEnvironment,
+                  tokenPresent: Boolean(token),
+                  tokenKind: token.startsWith("live_") ? "live" : token.startsWith("test_") ? "test" : "unknown",
+                  successUrlHost: new URL(successUrl).hostname,
+                  transactionId: paddleTransactionId,
+                },
+              });
               if (event.name === "checkout.warning") {
                 setPaddleNotice(enriched);
               } else {
@@ -207,7 +217,17 @@ export default function PaymentResult() {
         const message = String(error?.message || "Paddle Checkout could not be opened.").slice(0, 360);
         const code = String(error?.code || error?.name || "checkout_initialization_error").slice(0, 80);
         const explanation = explainPaddleError(code, "front-end_error", message);
-        setPaddleDiagnostic({ eventName: "checkout.initialize", code, type: "front-end_error", detail: message, fieldErrors: [], requestId: "", ...explanation });
+        setPaddleDiagnostic({
+          eventName: "checkout.initialize", code, type: "front-end_error", detail: message,
+          fieldErrors: [], requestId: "", ...explanation,
+          context: {
+            pageHost: window.location.hostname,
+            paddleEnvironment,
+            tokenPresent: Boolean(token),
+            tokenKind: token.startsWith("live_") ? "live" : token.startsWith("test_") ? "test" : "unknown",
+            transactionId: paddleTransactionId,
+          },
+        });
         setPaddleError(explanation.heading);
       }
     };
@@ -304,7 +324,7 @@ export default function PaymentResult() {
         )}
 
         {isSuccess && <p className="mt-5 text-xs font-medium text-emerald-700">Your subscription has been verified by Plivex.</p>}
-        {isPaddleFlow && paddleNotice && <section role="status" className="mt-5 w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-left"><p className="text-sm font-bold text-amber-900">Paddle warning: {paddleNotice.heading}</p><p className="mt-1 text-xs text-amber-800">{paddleNotice.detail}</p>{paddleNotice.fieldErrors?.map((item, index) => <p key={index} className="mt-1 text-xs text-amber-800">{item}</p>}</section>}
+        {isPaddleFlow && paddleNotice && <section role="status" className="mt-5 w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-left"><p className="text-sm font-bold text-amber-900">Paddle warning: {paddleNotice.heading}</p><p className="mt-1 text-xs text-amber-800">{paddleNotice.detail}</p><p className="mt-1 text-xs text-amber-800">Code: {paddleNotice.code} · Type: {paddleNotice.type}</p>{paddleNotice.fieldErrors?.map((item, index) => <p key={index} className="mt-1 text-xs text-amber-800">{item}</p>}{paddleNotice.fieldErrors?.map((item, index) => <p key={index} className="mt-1 text-xs text-amber-800">{item}</p>}</section>}
         {isPaddleFlow && paddleError && (
           <section role="alert" aria-live="assertive" className="mt-5 w-full rounded-2xl border border-rose-200 bg-rose-50 p-4 text-left">
             <p className="text-sm font-extrabold text-rose-900">Checkout mein dikkat kahan hai?</p>
@@ -320,7 +340,8 @@ export default function PaymentResult() {
               <p><strong>HTTP status:</strong> Paddle.js event mein provide nahi hua</p>
               {paddleDiagnostic?.requestId && <p><strong>Paddle request ID:</strong> <span className="break-all font-mono">{paddleDiagnostic.requestId}</span></p>}
               {paddleDiagnostic?.eventName && <p><strong>Event:</strong> <span className="font-mono">{paddleDiagnostic.eventName}</span></p>}
-              {paddleDiagnostic?.message && <p><strong>Paddle detail:</strong> {paddleDiagnostic.message}</p>}
+              {paddleDiagnostic?.detail && <p><strong>Paddle detail:</strong> {paddleDiagnostic.detail}</p>}
+              {paddleDiagnostic?.context && <div className="mt-2 rounded-lg bg-slate-50 p-2"><p><strong>Browser host:</strong> {paddleDiagnostic.context.pageHost}</p><p><strong>Checkout domain:</strong> {paddleDiagnostic.context.successUrlHost || "not created (initialization failed)"}</p><p><strong>Paddle environment:</strong> {paddleDiagnostic.context.paddleEnvironment}</p><p><strong>Client token:</strong> {paddleDiagnostic.context.tokenPresent ? `${paddleDiagnostic.context.tokenKind} token detected (value hidden)` : "missing"}</p></div>}
               {paddleDiagnostic?.fieldErrors?.length > 0 && <div><strong>Invalid fields:</strong><ul className="mt-1 list-disc pl-5">{paddleDiagnostic.fieldErrors.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
               {txnid && <p><strong>Transaction:</strong> <span className="break-all font-mono">{txnid}</span></p>}
               {paddleDiagnostic?.documentationUrl && <a className="mt-2 inline-block font-semibold text-rose-800 underline" href={paddleDiagnostic.documentationUrl} target="_blank" rel="noreferrer">Paddle error documentation</a>}
