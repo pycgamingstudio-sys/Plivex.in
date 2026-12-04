@@ -17,10 +17,13 @@ export function tdsReportingPeriod(date) {
 
 export function tdsFilingDetails({ deductionDate, creditDate, paymentDate, section, form, reference }) {
   const events = [creditDate, paymentDate].filter(Boolean).sort();
-  const eventDate = events[0] ?? deductionDate;
+  const salary = section === "192" || section === "392";
+  // Salary withholding follows the payment date. Vendor payments generally use
+  // the earlier credit or payment date.
+  const eventDate = salary ? (paymentDate ?? deductionDate) : (events[0] ?? deductionDate);
   const isCurrentAct = eventDate >= TDS_ACT_TRANSITION;
   if (isCurrentAct) {
-    if (!events.length || !currentSections.has(section) || !currentForms.has(form) ||
+    if ((salary ? !paymentDate : !events.length) || !currentSections.has(section) || !currentForms.has(form) ||
         (section === "392") !== (form === "138") ||
         (section === "393(1)" && form === "144") ||
         (section === "393(2)" && form === "140") ||
@@ -28,7 +31,7 @@ export function tdsFilingDetails({ deductionDate, creditDate, paymentDate, secti
         (section !== "392" && !/^\d{1,2}(?:\([IVXLCDM]{1,6}\))?$/.test(reference))) {
       return null;
     }
-  } else if (!legacySections.has(section) || (form && !legacyForms.has(form))) {
+  } else if (!legacySections.has(section) || (form && (!legacyForms.has(form) || salary !== (form === "24Q")))) {
     return null;
   }
   return {

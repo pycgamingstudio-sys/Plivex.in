@@ -16,8 +16,9 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
  const [exportPeriod,setExportPeriod]=useState({year:"",quarter:""});
  const taxEvent=[tds.credit_date,tds.payment_date].filter(Boolean).sort()[0]||tds.deduction_date;
  const newAct=taxEvent>="2026-04-01";
- const sections=newAct?["392","393(1)","393(2)","393(3)"]:["192","192A","194","194A","194C","194D","194H","194I","194J","194N","194Q","194R","194S","194T","195","196D"];
- const forms=newAct?["138","140","141","144"]:["24Q","26Q","27Q"];
+ const salaryNewAct=(tds.payment_date||tds.deduction_date)>="2026-04-01";
+ const sections=[salaryNewAct?"392":"192",...(newAct?["393(1)","393(2)","393(3)"]:["192A","194","194A","194C","194D","194H","194I","194J","194N","194Q","194R","194S","194T","195","196D"])];
+ const forms=[salaryNewAct?"138":"24Q",...(newAct?["140","141","144"]:["26Q","27Q"])];
  const [einvoiceId,setEinvoiceId]=useState("");
  const [eway,setEway]=useState({invoice_id:"",document_date:today(),distance_km:"100",transport_mode:"road",vehicle_number:"",transporter_id:""});
  const [challan,setChallan]=useState({number:"",date:today(),bsr:""});
@@ -84,7 +85,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
   <div className="mt-5 grid gap-4 lg:grid-cols-2">
    <form onSubmit={addTds} className="rounded-xl border p-3">
     <h3 className="text-sm font-semibold">Create TDS deduction record</h3>
-    <p className="mt-1 text-xs text-slate-500">Enter the section and rate confirmed by your accountant. Use the earlier credit or payment date to select the applicable Act. Record the rate confirmed by your accountant.</p>
+    <p className="mt-1 text-xs text-slate-500">Enter the section and rate confirmed by your accountant. Use the payment date for salary and the earlier credit or payment date for most other deductions. Record the rate confirmed by your accountant.</p>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
      <label className="text-xs text-slate-600">Deductee name<input required maxLength="200" className={field+" mt-1"} value={tds.deductee_name} onChange={e=>setTds(v=>({...v,deductee_name:e.target.value}))}/></label>
      <label className="text-xs text-slate-600">PAN<input maxLength="10" className={field+" mt-1 uppercase"} value={tds.deductee_pan} onChange={e=>setTds(v=>({...v,deductee_pan:e.target.value.toUpperCase()}))} placeholder="ABCDE1234F"/></label>

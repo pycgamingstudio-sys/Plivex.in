@@ -21,3 +21,11 @@ test("TDS review export carries challan data and neutralizes spreadsheet formula
   assert.match(csv,/"275"/);
   assert.match(csv,/"12345"/);
 });
+
+test("salary uses the payment date even when credited before the transition",()=>{
+  const dates={deductionDate:"2026-04-01",creditDate:"2026-03-31",paymentDate:"2026-04-01"};
+  assert.deepEqual(tdsFilingDetails({...dates,section:"392",form:"138"}),{
+    period:{financial_year:"2026-27",quarter:"Q1"},statement_form:"138",section_reference:null,
+  });
+  assert.equal(tdsFilingDetails({...dates,section:"192",form:"24Q"}),null);
+});
