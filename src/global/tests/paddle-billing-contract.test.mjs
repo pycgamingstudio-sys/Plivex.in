@@ -40,7 +40,7 @@ test("Paddle webhook verifies raw-body signatures and activates only completed t
   assert.match(migration, /GRANT EXECUTE.*service_role/s);
   assert.match(billingCountryMigration, /CREATE TABLE IF NOT EXISTS public\.billing_addresses/);
   assert.match(billingCountryMigration, /ENABLE ROW LEVEL SECURITY/);
-  assert.match(billingCountryMigration, /auth\\.uid\\(\\) = user_id/);
+  assert.match(billingCountryMigration, /auth\.uid\(\) = user_id/);
 });
 
 test("Paddle hosted checkout returns to Plivex without reopening the checkout", async () => {
