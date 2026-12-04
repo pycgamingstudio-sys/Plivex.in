@@ -324,7 +324,7 @@ export default function PaymentResult() {
         )}
 
         {isSuccess && <p className="mt-5 text-xs font-medium text-emerald-700">Your subscription has been verified by Plivex.</p>}
-        {isPaddleFlow && paddleNotice && <section role="status" className="mt-5 w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-left"><p className="text-sm font-bold text-amber-900">Paddle warning: {paddleNotice.heading}</p><p className="mt-1 text-xs text-amber-800">{paddleNotice.detail}</p><p className="mt-1 text-xs text-amber-800">Code: {paddleNotice.code} · Type: {paddleNotice.type}</p>{paddleNotice.fieldErrors?.map((item, index) => <p key={index} className="mt-1 text-xs text-amber-800">{item}</p>}{paddleNotice.fieldErrors?.map((item, index) => <p key={index} className="mt-1 text-xs text-amber-800">{item}</p>}</section>}
+        {isPaddleFlow && paddleNotice && <section role="status" className="mt-5 w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-left"><p className="text-sm font-bold text-amber-900">Paddle warning: {paddleNotice.heading}</p><p className="mt-1 text-xs text-amber-800">{paddleNotice.detail}</p><p className="mt-1 text-xs text-amber-800">Code: {paddleNotice.code} · Type: {paddleNotice.type}</p>{paddleNotice.fieldErrors?.map((item, index) => <p key={index} className="mt-1 text-xs text-amber-800">{item}</p>)}</section>}
         {isPaddleFlow && paddleError && (
           <section role="alert" aria-live="assertive" className="mt-5 w-full rounded-2xl border border-rose-200 bg-rose-50 p-4 text-left">
             <p className="text-sm font-extrabold text-rose-900">Checkout mein dikkat kahan hai?</p>
