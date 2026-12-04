@@ -73,7 +73,10 @@ begin
       and coalesce(b.due_date,b.purchase_date+30)<v_limit
     group by 1,2
   ), global_history as (
-    select id,currency_code as currency,amount_minor::numeric/100 as amount
+    select id,transaction_currency_code as currency,
+      transaction_amount_minor::numeric /
+        case when transaction_currency_code in ('JPY','KRW') then 1
+             when transaction_currency_code in ('BHD','JOD','KWD','OMR') then 1000 else 100 end as amount
     from global.expenses
     where v_global_access and workspace_id=v_workspace and expense_date>=v_history_start and expense_date<v_month
   ), expense_history as (
@@ -85,7 +88,10 @@ begin
       and lower(coalesce(e.status,'')) not in ('draft','cancelled','canceled','void')
       and not exists (select 1 from global_history g where g.id=e.id)
   ), expense_average as (
-    select currency,round(sum(amount)/3,2) as amount,count(*) as records
+    select currency,round(sum(amount)/3,
+      case when currency in ('JPY','KRW') then 0
+           when currency in ('BHD','JOD','KWD','OMR') then 3 else 2 end
+    ) as amount,count(*) as records
     from expense_history group by currency
   ), currencies as (
     select currency from receipts
@@ -97,7 +103,7 @@ begin
     'expected_receivables',coalesce(r.amount,0),
     'expected_payables',coalesce(p.amount,0),
     'projected_expenses',e.amount,
-    'projected_net',round(coalesce(r.amount,0)-coalesce(p.amount,0)-e.amount,2),
+    'projected_net',coalesce(r.amount,0)-coalesce(p.amount,0)-e.amount,
     'expense_sample_count',coalesce(e.records,0)
   ) order by m.month,c.currency),'[]'::jsonb)
   into v_rows

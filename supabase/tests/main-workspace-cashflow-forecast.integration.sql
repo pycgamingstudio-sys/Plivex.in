@@ -29,24 +29,24 @@ values ('f0123456-1000-4000-8000-000000000004','cccccccc-cccc-4ccc-8ccc-cccccccc
 insert into global.purchase_bills(
  workspace_id,supplier_id,supplier_invoice_number,purchase_date,due_date,currency_code,
  subtotal_minor,base_currency_code,base_subtotal_minor,fx_rate_numerator,fx_rate_denominator,
- fx_rate_date,fx_rate_source,amount_paid_minor,status,idempotency_key,created_by,
+ fx_rate_date,fx_rate_source,amount_paid_minor,base_amount_paid_minor,base_outstanding_minor,status,idempotency_key,request_fingerprint,created_by,
  legal_entity_id,country_code,functional_currency_code,tax_jurisdiction_id
 ) values (
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','f0123456-1000-4000-8000-000000000004','FORECAST-BILL',
- current_date-40,current_date-35,'CAD',5000,'GBP',2500,1,2,current_date-40,'fixture',3000,
- 'partially_paid','f0123456-1000-4000-8000-000000000005','66666666-6666-4666-8666-666666666666',
+ current_date-40,current_date-35,'CAD',5000,'GBP',2500,1,2,current_date-40,'fixture',3000,1500,1000,
+ 'partially_paid','f0123456-1000-4000-8000-000000000005',md5('forecast-bill-fixture'),'66666666-6666-4666-8666-666666666666',
  :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction'
 );
 
 insert into global.expenses(
- workspace_id,category,amount_minor,currency_code,expense_date,created_by,
+ workspace_id,category,amount_minor,currency_code,transaction_amount_minor,transaction_currency_code,expense_date,created_by,
  legal_entity_id,country_code,functional_currency_code,tax_jurisdiction_id
 )
 values
- ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Forecast expense',3000,'CAD',
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Forecast expense',3000,'CAD',3000,'CAD',
   date_trunc('month',current_date)::date-1,'66666666-6666-4666-8666-666666666666',
   :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction'),
- ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Ongoing month',99900,'CAD',
+ ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Ongoing month',99900,'CAD',99900,'CAD',
   current_date,'66666666-6666-4666-8666-666666666666',
   :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction');
 set local session_replication_role=origin;
