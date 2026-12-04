@@ -64,6 +64,10 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /Paddle.js event mein provide nahi hua/);
   assert.match(resultPage, /checkout_url_domain_not_approved/);
   assert.match(resultPage, /no_payment_methods_available/);
+  assert.match(resultPage, /successUrlHost/);
+  assert.match(resultPage, /paddleEnvironment/);
+  assert.match(resultPage, /missing_client_token/);
+  assert.match(resultPage, /paddle_js_load_failed/);
   assert.doesNotMatch(resultPage, /httpStatus === 403/);
 });
 
