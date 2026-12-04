@@ -52,11 +52,11 @@ const readPaddleErrorEvent = (event) => {
   const payload = Object.keys(nested).length ? nested : data;
   const code = String(source.code || payload.code || "unknown").slice(0, 100);
   const type = String(source.type || payload.type || "unknown").slice(0, 100);
-  const detail = String(source.detail || source.message || payload.detail || payload.message || "Paddle did not provide a readable detail.").replace(/[\\r\\n\\t]+/g, " ").slice(0, 500);
+  const detail = String(source.detail || source.message || payload.detail || payload.message || "Paddle did not provide a readable detail.").replace(/[\r\n\t]+/g, " ").slice(0, 500);
   const errors = Array.isArray(source.errors) ? source.errors : Array.isArray(payload.errors) ? payload.errors : [];
   const fieldErrors = errors.slice(0, 8).map((item) => {
     const field = String(item?.field || item?.path || "Field").slice(0, 120);
-    const reason = String(item?.message || "Invalid value").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
+    const reason = String(item?.message || "Invalid value").replace(/[\r\n\t]+/g, " ").slice(0, 240);
     return `${field}: ${reason}`;
   });
   const documentationUrl = String(source.documentation_url || payload.documentation_url || "").slice(0, 500);
@@ -127,7 +127,14 @@ export default function PaymentResult() {
     const token = import.meta.env.VITE_PADDLE_CLIENT_TOKEN || runtimePaddleConfig.token || "";
     const paddleEnvironment = import.meta.env.VITE_PADDLE_ENV || runtimePaddleConfig.environment || "sandbox";
     if (!token) {
-      setPaddleError("Paddle checkout is not configured. Please contact Plivex support.");
+      const explanation = explainPaddleError("missing_client_token", "front-end_error", "No Paddle client-side token was available in the production runtime configuration.");
+      setPaddleDiagnostic({
+        eventName: "configuration.preflight", code: "missing_client_token", type: "front-end_error",
+        detail: "Paddle client-side token missing from build and runtime configuration.",
+        fieldErrors: [], requestId: "", ...explanation,
+        context: { pageHost: window.location.hostname, paddleEnvironment, tokenPresent: false, tokenKind: "missing", transactionId: paddleTransactionId },
+      });
+      setPaddleError(explanation.heading);
       return undefined;
     }
     let active = true;
@@ -238,7 +245,15 @@ export default function PaymentResult() {
       script.src = "https://cdn.paddle.com/paddle/v2/paddle.js";
       script.async = true;
       script.addEventListener("load", openCheckout, { once: true });
-      script.addEventListener("error", () => setPaddleError("Paddle Checkout could not load. Please retry later."), { once: true });
+      script.addEventListener("error", () => {
+        const explanation = explainPaddleError("paddle_js_load_failed", "front-end_error", "The Paddle.js CDN script failed to load in this browser.");
+        setPaddleDiagnostic({
+          eventName: "script.load", code: "paddle_js_load_failed", type: "front-end_error",
+          detail: "Paddle.js CDN script failed to load.", fieldErrors: [], requestId: "", ...explanation,
+          context: { pageHost: window.location.hostname, paddleEnvironment, tokenPresent: Boolean(token), tokenKind: token.startsWith("live_") ? "live" : token.startsWith("test_") ? "test" : "unknown", transactionId: paddleTransactionId },
+        });
+        setPaddleError(explanation.heading);
+      }, { once: true });
       document.head.appendChild(script);
     }
     return () => { active = false; };
