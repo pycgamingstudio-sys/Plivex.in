@@ -54,7 +54,7 @@ export function InvoicePreview({ invoice, design }) {
   const isGlobalInvoice = invoice.globalTaxCalculation && invoice.globalTaxCalculation.status !== "india_legacy";
   const renderedTaxValue = globalCalculation ? globalCalculation.taxMinor / 100 : isGlobalInvoice ? 0 : taxValue;
   const renderedTotal = globalCalculation ? globalCalculation.totalMinor / 100 : isGlobalInvoice ? taxable : taxable + taxValue;
-  const upiId = (invoice.upiId || "").trim();
+  const upiId = invoice.shareUpiPayment === true ? (invoice.upiId || "").trim() : "";
   const upiValid = invoiceCountry === "IN" && Boolean(upiId) && /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-_]{1,64}$/.test(upiId);
   const upiUri = upiValid ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(invoice.business.name || "Business")}&am=${renderedTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Invoice ${invoice.number || ""}`)}` : "";
   const qrUrl = upiValid ? `https://quickchart.io/qr?size=600&margin=2&ecLevel=Q&text=${encodeURIComponent(upiUri)}` : "";

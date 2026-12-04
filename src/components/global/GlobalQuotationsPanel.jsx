@@ -46,7 +46,7 @@ export default function GlobalQuotationsPanel({ account }) {
   });
 
   const request = useCallback(async (payload) => {
-    if (!account?.workspace_id) throw new Error("Your Global workspace is not ready.");
+    if (!account?.workspace_id) throw new Error("Your Main Workspace is not ready.");
     const { data, error: invokeError } = await supabase.functions.invoke("global-quotations", {
       body: { ...payload, workspace_id: account.workspace_id },
     });
@@ -222,7 +222,7 @@ export default function GlobalQuotationsPanel({ account }) {
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(280px,0.8fr)]">
         <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
-          <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-bold text-slate-900">Quotation register</h2><p className="text-xs text-slate-500">Your latest quotations, scoped to this Global workspace.</p></div>
+          <div className="border-b border-slate-100 px-4 py-3"><h2 className="font-bold text-slate-900">Quotation register</h2><p className="text-xs text-slate-500">Your latest quotations, scoped to this Main Workspace.</p></div>
           {records.length === 0 ? <div className="p-10 text-center"><FileText className="mx-auto h-9 w-9 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">No quotations yet</p><p className="mt-1 text-xs text-slate-500">Create your first estimate to get started.</p></div> : (
             <div className="divide-y divide-slate-100">
               {records.map((entry) => {
@@ -260,7 +260,7 @@ export default function GlobalQuotationsPanel({ account }) {
 
       {showCreate && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}>
         <form onSubmit={createQuotation} className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">New sales document</p><h2 className="mt-1 text-xl font-bold text-slate-900">Create quotation</h2><p className="mt-1 text-xs text-slate-500">Currency follows your verified Global workspace settings: {currency}.</p></div><button type="button" onClick={() => setShowCreate(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-100">Close</button></div>
+          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">New sales document</p><h2 className="mt-1 text-xl font-bold text-slate-900">Create quotation</h2><p className="mt-1 text-xs text-slate-500">Currency follows your Main Workspace settings: {currency}.</p></div><button type="button" onClick={() => setShowCreate(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-100">Close</button></div>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <label className="text-xs font-semibold text-slate-600 sm:col-span-1">Customer<select className={field + " mt-1"} value={form.client_id} onChange={(event) => setForm({ ...form, client_id: event.target.value })}><option value="">Walk-in / not selected</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
             <label className="text-xs font-semibold text-slate-600">Quotation date<input required type="date" className={field + " mt-1"} value={form.issue_date} onChange={(event) => setForm({ ...form, issue_date: event.target.value })} /></label>

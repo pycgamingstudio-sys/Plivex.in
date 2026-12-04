@@ -49,10 +49,10 @@ const initialInvoice = {
   client: { name: "", company: "", email: "", phone: "", gstin: "", address: "" },
   number: "", issueDate: "", dueDate: "", currency: "", globalDraftRequestId: crypto.randomUUID(),
   items: [
-    { id: "item-1", description: "", quantity: "", rate: "", gstRate: 18 },
+    { id: "item-1", description: "", quantity: "", rate: "", gstRate: 18, unitCode: "OTH" },
   ],
   taxRate: 18, taxMode: "split", discountType: "percent", discount: "",
-  notes: "", terms: "", upiId: "", design: "classic",
+  notes: "", terms: "", upiId: "", shareUpiPayment: false, design: "classic",
 };
 
 function useStored(key, fallback, resetMarker) {
@@ -584,7 +584,7 @@ export default function Home() {
       const clientName = invoice.client.name || "there";
       const totalAmt = money(computeTotal(invoiceForPreview), invoiceForPreview.currency);
       const due = invoice.dueDate ? dateLabel(invoice.dueDate, workspaceTaxProfile?.localeCode || "en-IN") : "—";
-      const upi = (invoice.upiId || "").trim();
+      const upi = invoice.shareUpiPayment === true ? (invoice.upiId || "").trim() : "";
       const bizName = invoice.business.name || "Plivex";
       const paymentLine = upi ? `💳 Payment Details / UPI: ${upi}` : "💳 Payment Details: Please contact us for payment details.";
       const message = `Hi ${clientName}! 👋\nHope you are doing well!\n\nThank you for your business. Here is your invoice #${safeNumber} for ${totalAmt}.\n📅 Due Date: ${due}\n${paymentLine}\n\n🔗 View / download your invoice securely: ${shareLink.url}\n\nIf you have any questions, feel free to reply to this message.\nBest regards,\n${bizName}`;

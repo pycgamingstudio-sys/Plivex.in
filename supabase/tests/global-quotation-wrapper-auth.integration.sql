@@ -14,6 +14,11 @@ BEGIN
     'EXECUTE') THEN
     RAISE EXCEPTION 'Authenticated role can execute the tax-aware quotation RPC directly';
   END IF;
+  IF has_function_privilege('authenticated',
+    'public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)',
+    'EXECUTE') THEN
+    RAISE EXCEPTION 'Authenticated role can call the legacy quotation RPC with a spoofable user id';
+  END IF;
 END
 $quotation_wrapper_browser_acl$;
 
@@ -32,6 +37,11 @@ DECLARE
   v_tax_quote_id uuid;
   v_tax_snapshot jsonb := '{"country_code":"GB","tax_type":"VAT","components":[{"code":"VAT_STANDARD","rate_bps":2000,"amount_minor":1900}]}'::jsonb;
 BEGIN
+  IF NOT has_function_privilege('service_role',
+    'public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)',
+    'EXECUTE') THEN
+    RAISE EXCEPTION 'Service role cannot call the protected legacy quotation implementation';
+  END IF;
   -- The service-only RPC still delegates membership enforcement to the
   -- legacy overload, which rejects a user id that is not an active member.
   v_spoofed := public.global_manage_quotation(

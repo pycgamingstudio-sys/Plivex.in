@@ -56,8 +56,10 @@ test("Main Workspace MCP read tools enforce scopes, workspace isolation and boun
   const mcp = endpoint.slice(start, end);
   for (const tool of ["list_expenses", "list_leads", "list_low_stock"]) assert.ok(mcp.includes(tool));
   assert.match(mcp, /key\.scopes\.includes\(listTool\.scope\)/);
-  assert.match(mcp, /\.eq\("workspace_id",key\.workspace_id\)/);
-  assert.match(mcp, /Math\.min\(100, Math\.max\(1, Number\(args\.limit\) \|\| 50\)\)/);
+  assert.match(mcp, /readPublicApiPage\(admin, listTool\.table, listTool\.fields, key\.workspace_id, limit, cursor\)/);
+  assert.match(endpoint, /\.eq\("workspace_id", workspaceId\)/);
+  assert.match(mcp, /parsePublicApiLimit\(args\.limit\)/);
+  assert.match(mcp, /decodePublicApiCursor\(args\.cursor\)/);
   assert.match(mcp, /Number\(x\.quantity\)<=Number\(x\.low_stock\)/);
 });
 

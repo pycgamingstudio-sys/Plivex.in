@@ -54,6 +54,7 @@ const PricingPage = lazy(() => import("./pages/PublicInfoPages").then((module) =
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
+const CustomerPortalPage = lazy(() => import("./pages/CustomerPortalPage"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
 const NovaPage = lazy(() => import("./pages/NovaPage"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
@@ -88,7 +89,7 @@ const AuthenticatedApp = () => {
     }
   }
 
-  // One shared post-auth onboarding provisions either regional workspace.
+  // Customer accounts use a verified customer mapping and do not need workspace membership.\n  if (window.location.pathname === "/customer-portal") {\n    return <Routes><Route path="/customer-portal" element={<CustomerPortalPage />} /></Routes>;\n  }\n\n  // One shared post-auth onboarding provisions either regional workspace.
   if (isUnifiedBuild && isAuthenticated && user && (!user.workspace_id || !user.country_code || !user.workspace_type || Number(user.onboarding_version || 0) < 1) && (!getPendingInviteCode() || Boolean(user.workspace_id))) {
     const canProvisionWorkspace = !user.workspace_id || !user.role || user.role === "admin" || user.role === "user";
     if (canProvisionWorkspace) return <UnifiedWorkspaceOnboarding />;
@@ -129,6 +130,9 @@ const AuthenticatedApp = () => {
       <Route path="/dashboard" element={<HomeGate />} />
       <Route path="/workspace/dashboard" element={<HomeGate initialTab="dashboard" />} />
       <Route path="/workspace/sales" element={<HomeGate initialTab="sales" />} />
+      <Route path="/workspace/books" element={<HomeGate initialTab="books" />} />
+      <Route path="/workspace/ai" element={<HomeGate initialTab="ai" />} />
+      <Route path="/workspace/more" element={<HomeGate initialTab="more" />} />
       <Route path="/workspace/purchase" element={<HomeGate initialTab="purchase" />} />
       <Route path="/workspace/reports" element={<HomeGate initialTab="reports" />} />
       <Route path="/workspace/crm" element={<HomeGate initialTab="crm" />} />
@@ -143,7 +147,7 @@ const AuthenticatedApp = () => {
           <Route path="/nova" element={<NovaPage />} />
           <Route path="/products" element={<Navigate to="/dashboard" replace state={{ initialTab: "stock" }} />} />
           <Route path="/expenses" element={<Navigate to="/dashboard" replace state={{ initialTab: "purchase" }} />} />
-          <Route path="/accounting" element={<Navigate to="/dashboard" replace state={{ initialTab: "reconciliation" }} />} />
+          <Route path="/accounting" element={<Navigate to="/workspace/books" replace />} />
           <Route path="/enterprise" element={<Navigate to="/dashboard" replace state={{ initialTab: "team" }} />} />
           <Route path="/invoice-history" element={<InvoiceHistory />} />
           <Route path="/quotations" element={<Navigate to="/dashboard" replace state={{ initialTab: "sales", initialSub: "quotations" }} />} />

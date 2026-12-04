@@ -20,14 +20,17 @@ const scoreLead = (lead) => Math.min(100,
 export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
   const [section, setSection] = useState(initialSection);
   useEffect(() => {
-    if (["crm", "warehouses", "transfers", "purchasing", "sales_docs", "suppliers", "traceability", "movements"].includes(initialSection)) setSection(initialSection);
+    if (["crm", "warehouses", "transfers", "purchasing", "sales_docs", "suppliers", "traceability", "movements", "aging"].includes(initialSection)) setSection(initialSection);
   }, [initialSection]);
-  const [data, setData] = useState({ leads: [], activities: [], warehouses: [], stock: [], batches: [], movements: [], transfers: [], orders: [], orderItems: [], products: [], suppliers: [], salesOrders: [], challans: [], notes: [], clients: [], invoices: [], serials: [] });
+  const [data, setData] = useState({ leads: [], activities: [], warehouses: [], stock: [], batches: [], movements: [], transfers: [], orders: [], orderItems: [], receipts: [], receiptItems: [], products: [], suppliers: [], salesOrders: [], challans: [], notes: [], clients: [], invoices: [], serials: [] });
+  const [agingData, setAgingData] = useState(null);
+  const [agingAsOf, setAgingAsOf] = useState(dateOnly());
   const [lead, setLead] = useState(blankLead);
   const [warehouse, setWarehouse] = useState(blankWarehouse);
   const [activity, setActivity] = useState({ lead_id: "", activity_type: "note", body: "" });
   const [transfer, setTransfer] = useState({ from: "", to: "", product_id: "", quantity: "" });
   const [order, setOrder] = useState({ supplier_name: "", supplier_reference: "", expected_date: "", product_id: "", quantity: "1", unit_cost: "" });
+  const [orderKey, setOrderKey] = useState(uid());
   const [supplierGstinLookup, setSupplierGstinLookup] = useState("");
   const [supplierPortalRows, setSupplierPortalRows] = useState([]);
   const [supplierForm, setSupplierForm] = useState({ supplier_id: "", name: "", email: "", phone: "", tax_registration_number: "" });
@@ -42,6 +45,8 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
   const [receipt, setReceipt] = useState({ order_id: "", warehouse_id: "", item_id: "", quantity: "", batch_number: "", expires_on: "" });
   const [transferKey, setTransferKey] = useState(uid());
   const [receiptKey, setReceiptKey] = useState(uid());
+  const [purchaseReturn, setPurchaseReturn] = useState({ receipt_id: "", receipt_item_id: "", quantity: "", supplier_name: "", reason: "" });
+  const [purchaseReturnKey, setPurchaseReturnKey] = useState(uid());
   const [barcodeForm, setBarcodeForm] = useState({ product_id: "", barcode: "" });
   const [serialForm, setSerialForm] = useState({ product_id: "", warehouse_id: "", batch_id: "", serial_number: "", notes: "", idempotency_key: uid() });
   const [busy, setBusy] = useState(false);
@@ -84,7 +89,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
   }, [callSupplierPortal]);
 
   const refresh = useCallback(async () => {
-    const resources = ["crm_leads", "crm_activities", "warehouses", "warehouse_stock_levels", "inventory_batches", "warehouse_stock_movements", "stock_transfers", "purchase_orders", "purchase_order_items", "suppliers", "sales_orders", "delivery_challans", "credit_debit_notes", "inventory_serials"];
+    const resources = ["crm_leads", "crm_activities", "warehouses", "warehouse_stock_levels", "inventory_batches", "warehouse_stock_movements", "stock_transfers", "purchase_orders", "purchase_order_items", "purchase_receipts", "purchase_receipt_items", "suppliers", "sales_orders", "delivery_challans", "credit_debit_notes", "inventory_serials"];
     const pairs = await Promise.all(resources.map(async (resource) => {
       const result = await call({ action: "list", resource, limit: 250 });
       return [resource, result.records || []];
@@ -97,7 +102,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
     setData({
       leads: mapped.crm_leads, activities: mapped.crm_activities, warehouses: mapped.warehouses,
       stock: mapped.warehouse_stock_levels, batches: mapped.inventory_batches, movements: mapped.warehouse_stock_movements,
-      transfers: mapped.stock_transfers, orders: mapped.purchase_orders, orderItems: mapped.purchase_order_items,
+      transfers: mapped.stock_transfers, orders: mapped.purchase_orders, orderItems: mapped.purchase_order_items, receipts: mapped.purchase_receipts || [], receiptItems: mapped.purchase_receipt_items || [],
       products: products.data?.records || [], suppliers: mapped.suppliers || [],
       salesOrders:mapped.sales_orders||[],challans:mapped.delivery_challans||[],notes:mapped.credit_debit_notes||[],
       clients:clients.data?.records||[],invoices:invoices.data?.records||[], serials:mapped.inventory_serials||[],
@@ -105,6 +110,22 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
   }, [account.workspace_id, call]);
 
   useEffect(() => { refresh().catch((e) => setError(e.message)); }, [refresh]);
+
+  const loadAging = useCallback(async () => {
+    const { data: authData, error: authError } = await supabase.auth.getUser();
+    if (authError || !authData?.user?.id) throw new Error("Sign in again to view receivables and payables.");
+    const { data: result, error: rpcError } = await supabase.rpc("global_get_ar_ap_aging", {
+      p_user_id: authData.user.id, p_workspace_id: account.workspace_id, p_as_of: agingAsOf, p_limit: 200,
+    });
+    if (rpcError) throw new Error("Receivables and payables ageing could not be loaded.");
+    if (!result?.ok) throw new Error(result?.reason === "forbidden" ? "Your workspace role cannot view financial ageing." : "Financial ageing is unavailable for this workspace.");
+    setAgingData(result);
+  }, [account.workspace_id, agingAsOf]);
+  useEffect(() => {
+    if (section === "aging" && ["owner", "admin", "accountant", "manager"].includes(account.role)) {
+      loadAging().catch((e) => setError(e.message));
+    }
+  }, [section, account.role, loadAging]);
   useEffect(() => {
     if (section === "suppliers" && ["owner", "admin", "manager"].includes(account.role)) {
       loadSupplierPortal().catch((e) => setError(e.message));
@@ -193,9 +214,11 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       await call({ action: "mutate", operation: "create_purchase_order", values: {
         supplier_name: order.supplier_name.trim(), supplier_reference: order.supplier_reference.trim() || null,
         currency_code: account.currency_code, order_date: dateOnly(), expected_date: order.expected_date || null,
+        idempotency_key: orderKey,
         items: [{ product_id: order.product_id, quantity_ordered: Number(order.quantity), unit_cost_minor: minor }],
       }});
       setOrder({ supplier_name: "", supplier_reference: "", expected_date: "", product_id: "", quantity: "1", unit_cost: "" });
+      setOrderKey(uid());
       setSupplierGstinLookup("");
     }, "Purchase order created.");
   };
@@ -213,6 +236,23 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       setReceiptKey(uid());
       setReceipt({ order_id: receipt.order_id, warehouse_id: receipt.warehouse_id, item_id: "", quantity: "", batch_number: "", expires_on: "" });
     }, "Goods received. Warehouse stock and movement history updated.");
+  };
+
+  const savePurchaseReturn = (event) => {
+    event.preventDefault();
+    const selectedReceipt = data.receipts.find((item) => item.id === purchaseReturn.receipt_id);
+    if (!selectedReceipt || !purchaseReturn.receipt_item_id) { setError("Select a valid goods receipt and receipt line."); return; }
+    return run(async () => {
+      await call({ action: "mutate", operation: "create_purchase_return", values: {
+        receipt_id: purchaseReturn.receipt_id, return_date: dateOnly(),
+        supplier_name: purchaseReturn.supplier_name.trim(), reason: purchaseReturn.reason.trim(),
+        idempotency_key: purchaseReturnKey,
+        items: [{ receipt_item_id: purchaseReturn.receipt_item_id, quantity: Number(purchaseReturn.quantity) }],
+      }});
+      setPurchaseReturn({ receipt_id: "", receipt_item_id: "", quantity: "", supplier_name: "", reason: "" });
+      setPurchaseReturnKey(uid());
+      await refresh();
+    }, "Supplier return recorded. A supplier credit note was issued and warehouse stock updated.");
   };
 
   const saveSalesOrder=(event)=>{
@@ -293,6 +333,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       { id: "transfers", label: "Transfers", icon: ArrowLeftRight },
       { id: "purchasing", label: "Purchase orders", icon: ClipboardList },
       { id: "sales_docs", label: "Sales documents", icon: FileText },
+      ...(["owner", "admin", "accountant", "manager"].includes(account.role) ? [{ id: "aging", label: "AR/AP ageing", icon: ClipboardList }] : []),
       ...(["owner", "admin", "manager"].includes(account.role) ? [{ id: "suppliers", label: "Supplier onboarding", icon: ClipboardList }] : []),
       { id: "traceability", label: "Serials & barcodes", icon: ClipboardList },
       { id: "movements", label: "Movement history", icon: History },
@@ -303,6 +344,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       : section === "transfers" ? "Stock transfers"
         : section === "purchasing" ? "Purchase orders"
           : section === "sales_docs" ? "Sales documents"
+            : section === "aging" ? "Receivables & payables ageing"
             : section === "suppliers" ? "Vendor onboarding & supplier portal"
             : section === "traceability" ? "Serial & barcode traceability"
           : "Movement history";
@@ -311,6 +353,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       : section === "transfers" ? "Move stock between locations with a traceable transfer record."
         : section === "purchasing" ? "Create supplier orders and receive goods into the right warehouse."
           : section === "sales_docs" ? "Prepare sales orders, delivery challans and credit/debit notes."
+            : section === "aging" ? "Track unpaid customer invoices and supplier bills in currency-separated due-date buckets."
             : section === "suppliers" ? "Invite suppliers to submit their business profile through a secure one-time link, then review and approve submissions."
             : section === "traceability" ? "Assign unique product barcodes and track individual serialized units across stock status changes."
           : "A searchable audit trail of receipts, transfers and stock adjustments.";
@@ -323,7 +366,7 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
           <h1 className="mt-1 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">{sectionTitle}</h1>
           <p className="mt-1 text-xs leading-relaxed text-slate-500 sm:text-sm">{sectionDescription}</p>
         </div>
-        <button type="button" className={secondary + " inline-flex items-center gap-2"} onClick={() => (section === "suppliers" ? loadSupplierPortal() : refresh()).catch((e) => setError(e.message))}>
+        <button type="button" className={secondary + " inline-flex items-center gap-2"} onClick={() => (section === "suppliers" ? loadSupplierPortal() : section === "aging" ? loadAging() : refresh()).catch((e) => setError(e.message))}>
           <RefreshCw className="h-4 w-4" /> Refresh data
         </button>
       </div>
@@ -430,6 +473,19 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
         <input type="date" className={input} value={receipt.expires_on} onChange={(e)=>setReceipt({...receipt,expires_on:e.target.value})}/>
         <button disabled={busy || !selectedOrderItems.length || !receipt.warehouse_id} className={button+" sm:col-span-2 lg:col-span-3"}>Confirm goods receipt</button>
       </form>}
+      <form onSubmit={savePurchaseReturn} className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div className="sm:col-span-2 lg:col-span-3"><h3 className="text-sm font-bold text-slate-900">Supplier purchase return</h3><p className="text-xs text-slate-500">Return received goods against a posted receipt. Quantity and available stock are revalidated atomically.</p></div>
+        <select required className={input} value={purchaseReturn.receipt_id} onChange={(e)=>{const selected=data.receipts.find(x=>x.id===e.target.value);setPurchaseReturn({...purchaseReturn,receipt_id:e.target.value,receipt_item_id:"",supplier_name:selected?.supplier_name||purchaseReturn.supplier_name});}}>
+          <option value="">Select goods receipt</option>{data.receipts.map((r)=><option key={r.id} value={r.id}>{data.orders.find(o=>o.id===r.purchase_order_id)?.supplier_name||"Supplier"} · {String(r.id).slice(0,8)}</option>)}
+        </select>
+        <select required className={input} value={purchaseReturn.receipt_item_id} onChange={(e)=>setPurchaseReturn({...purchaseReturn,receipt_item_id:e.target.value})}>
+          <option value="">Select received item</option>{data.receiptItems.filter(x=>x.receipt_id===purchaseReturn.receipt_id).map(x=><option key={x.id} value={x.id}>{productMap.get(x.product_id)?.name||"Product"} · received {Number(x.quantity).toFixed(4)}</option>)}
+        </select>
+        <input required type="number" min="0.0001" step="0.0001" className={input} placeholder="Return quantity" value={purchaseReturn.quantity} onChange={(e)=>setPurchaseReturn({...purchaseReturn,quantity:e.target.value})}/>
+        <input required className={input} maxLength="200" placeholder="Supplier name" value={purchaseReturn.supplier_name} onChange={(e)=>setPurchaseReturn({...purchaseReturn,supplier_name:e.target.value})}/>
+        <input required className={input} maxLength="1000" placeholder="Return reason" value={purchaseReturn.reason} onChange={(e)=>setPurchaseReturn({...purchaseReturn,reason:e.target.value})}/>
+        <button disabled={busy||!data.receipts.length||!data.receiptItems.length} className={button+" sm:col-span-2 lg:col-span-3"}>Record supplier return</button>
+      </form>
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[650px] text-sm"><thead className="bg-[#F8F7FC] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr><th className="px-4 py-3 text-left">Supplier</th><th className="px-4 py-3 text-left">Order date</th><th className="px-4 py-3 text-right">Order value</th><th className="px-4 py-3 text-left">Status</th><th className="px-4 py-3 text-left">Expected</th></tr></thead><tbody className="divide-y divide-slate-100">{data.orders.map((o)=><tr key={o.id} className="hover:bg-violet-50/30"><td className="px-4 py-3 font-semibold">{o.supplier_name}</td><td className="px-4 py-3 text-slate-500">{o.order_date}</td><td className="px-4 py-3 text-right tabular-nums">{money(o.subtotal_minor, o.currency_code)}</td><td className="px-4 py-3 capitalize">{o.status.replaceAll("_"," ")}</td><td className="px-4 py-3 text-slate-500">{o.expected_date || "—"}</td></tr>)}</tbody></table>{!data.orders.length && <p className="p-8 text-center text-sm text-slate-500">No purchase orders yet. Create an order to start tracking incoming stock.</p>}</div>
     </>}
 
@@ -472,6 +528,21 @@ export default function GlobalPart4Panel({ account, initialSection = "crm" }) {
       <p className="text-xs text-slate-500">Sales orders, delivery challans and credit/debit notes are saved as workspace documents. Issuing a note does not automatically post a journal adjustment; reconcile and review the source invoice before accounting treatment.</p>
     </>}
 
+    {section === "aging" && !["owner", "admin", "accountant", "manager"].includes(account.role) && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Only workspace owners, admins, accountants and managers can view financial ageing.</p>}
+    {section === "aging" && ["owner", "admin", "accountant", "manager"].includes(account.role) && <>
+      <div className="flex flex-wrap items-end justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4">
+        <div><h2 className="text-sm font-bold">Open balances by due date</h2><p className="mt-1 text-xs text-slate-500">Totals include all qualifying records; detail rows are capped at 200 per side.</p></div>
+        <label className="text-xs font-semibold text-slate-600">Ageing as of<input type="date" className={input+" mt-1 block"} value={agingAsOf} onChange={(e)=>setAgingAsOf(e.target.value)}/></label>
+        <button type="button" className={secondary} disabled={busy} onClick={()=>loadAging().catch((e)=>setError(e.message))}>Refresh ageing</button>
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {[{title:"Accounts receivable",rows:agingData?.ar_totals_by_currency||[]},{title:"Accounts payable",rows:agingData?.ap_totals_by_currency||[]}].map((group)=><div key={group.title} className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><div className="border-b px-4 py-3"><h3 className="text-sm font-bold">{group.title}</h3></div><table className="w-full min-w-[520px] text-xs"><thead className="bg-slate-50"><tr>{["Currency","Current","1–30 days","31–60 days","61–90 days","90+ days","Undated"].map((label)=><th key={label} className="px-3 py-2 text-right first:text-left">{label}</th>)}</tr></thead><tbody className="divide-y">{group.rows.map((row)=><tr key={row.currency_code}><td className="px-3 py-2 font-semibold">{row.currency_code}</td>{["current_minor","days_1_30_minor","days_31_60_minor","days_61_90_minor","over_90_minor","undated_minor"].map((field)=><td key={field} className="px-3 py-2 text-right tabular-nums">{money(row[field],row.currency_code)}</td>)}</tr>)}</tbody></table>{!group.rows.length&&<p className="p-4 text-center text-xs text-slate-500">No outstanding balances.</p>}</div>)}
+      </div>
+      <div className="grid gap-4 xl:grid-cols-2">
+        {[{title:"Open customer invoices",rows:agingData?.accounts_receivable||[]},{title:"Open supplier bills",rows:agingData?.accounts_payable||[]}].map((group)=><div key={group.title} className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><div className="border-b px-4 py-3"><h3 className="text-sm font-bold">{group.title}</h3></div><table className="w-full min-w-[560px] text-xs"><thead className="bg-slate-50"><tr>{["Reference","Counterparty","Due date","Days overdue","Bucket","Outstanding"].map((label)=><th key={label} className="px-3 py-2 text-left">{label}</th>)}</tr></thead><tbody className="divide-y">{group.rows.map((row)=><tr key={row.id}><td className="px-3 py-2 font-mono">{row.reference||"—"}</td><td className="px-3 py-2">{row.counterparty}</td><td className="px-3 py-2">{row.due_date||"Undated"}</td><td className="px-3 py-2 tabular-nums">{row.overdue_days===null?"—":row.overdue_days}</td><td className="px-3 py-2 capitalize">{String(row.ageing_bucket||"").replaceAll("_"," ")}</td><td className="px-3 py-2 text-right font-semibold">{money(row.outstanding_minor,row.currency_code)}</td></tr>)}</tbody></table>{!group.rows.length&&<p className="p-4 text-center text-xs text-slate-500">No outstanding records in the detail sample.</p>}</div>)}
+      </div>
+      <p className="text-xs text-slate-500">Ageing is calculated from invoice and supplier-bill due dates. Records without a due date are shown separately as Undated, not Current. Monetary totals remain separated by currency.</p>
+    </>}
     {section === "suppliers" && !["owner", "admin", "manager"].includes(account.role) && <p role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">Only workspace owners, admins and managers can manage supplier onboarding.</p>}
     {section === "suppliers" && ["owner", "admin", "manager"].includes(account.role) && <>
       <div className="rounded-xl border border-violet-100 bg-violet-50/60 p-4 text-xs leading-relaxed text-violet-900">

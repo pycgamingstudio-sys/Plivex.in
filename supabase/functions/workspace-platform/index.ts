@@ -1,11 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
+import { decodePublicApiCursor, encodePublicApiCursor, normalizePublicApiLead, parsePublicApiLimit, publicApiError } from "../_shared/public-api-contract.ts";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
-const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin && allowed(origin) ? origin : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-plivex-key, x-hub-signature-256", "Access-Control-Allow-Methods": "POST, OPTIONS" });
+const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin && allowed(origin) ? origin : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-plivex-key, x-hub-signature-256, idempotency-key, x-correlation-id, x-plivex-api-version", "Access-Control-Allow-Methods": "POST, OPTIONS" });
 const json = (body: unknown, status = 200, origin: string | null = null) => new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const encoder = new TextEncoder();
+const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const HEX = /^[a-f0-9]{64}$/;
 const clean = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
@@ -53,6 +55,13 @@ async function setup(req: Request) {
 const canManage = (role: string) => ["admin", "manager"].includes(role);
 const canSign = (role: string) => ["admin", "manager", "accountant"].includes(role);
 
+async function requirePermission(ctx: any, permissionKey: string) {
+  const { data, error } = await ctx.admin.rpc("main_workspace_user_has_permission", {
+    p_workspace_id: ctx.workspaceId, p_user_id: ctx.user.id, p_permission_key: permissionKey,
+  });
+  if (error || data !== true) throw new Error("ACCESS_DENIED");
+}
+
 async function ensureBucket(admin: any, name: string, mimeTypes: string[]) {
   const { data, error } = await admin.storage.listBuckets();
   if (error) throw new Error("STORAGE_UNAVAILABLE");
@@ -63,6 +72,7 @@ async function ensureBucket(admin: any, name: string, mimeTypes: string[]) {
 }
 async function signatureCreate(ctx: any, body: any) {
   if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "document.sign");
   const signerName = clean(body.signerName, 160), signerEmail = clean(body.signerEmail, 254).toLowerCase();
   if (signerName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signerEmail)) throw new Error("INVALID_SIGNER");
   const { data: invoice, error } = await ctx.admin.from("invoices").select("id,number,invoice_snapshot,status,total,currency,issue_date,due_date").eq("workspace_id", ctx.workspaceId).eq("id", body.invoiceId).maybeSingle();
@@ -110,6 +120,7 @@ async function signatureComplete(admin: any, req: Request, body: any) {
 }
 async function processOcr(ctx: any, body: any) {
   if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "document.ocr");
   const mime = clean(body.mimeType, 40);
   if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mime)) throw new Error("UNSUPPORTED_FILE_TYPE");
   const bytes = fromBase64(clean(body.fileBase64, 6 * 1024 * 1024));
@@ -168,6 +179,7 @@ async function processOcr(ctx: any, body: any) {
 }
 async function whatsappSend(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "message.send");
   const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN"), phoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
   if (!accessToken || !phoneId) throw new Error("WHATSAPP_PROVIDER_NOT_CONFIGURED");
   const phone = clean(body.recipientPhone, 20);
@@ -203,6 +215,7 @@ async function whatsappSend(ctx: any, body: any) {
 }
 async function apiManagement(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "api.manage");
   if (body.action === "api-key.list") {
     const { data, error } = await ctx.admin.from("public_api_keys").select("id,label,key_prefix,scopes,last_used_at,expires_at,revoked_at,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false});
     if (error) throw new Error("API_KEY_LIST_FAILED");
@@ -216,8 +229,8 @@ async function apiManagement(ctx: any, body: any) {
   const label = clean(body.label,80);
   const scopeValues: unknown[] = Array.isArray(body.scopes) ? body.scopes as unknown[] : [];
   const scopes: string[] = [...new Set<string>(scopeValues.filter((scope): scope is string => typeof scope === "string"))];
-  const allowedScopes = ["workspace.read","invoices.read","clients.read","expenses.read","leads.read","inventory.read","suppliers.read","mcp.read"];
-  if (label.length < 2 || !scopes.length || scopes.length > 8 || scopes.some((s:string)=>!allowedScopes.includes(s)) || (scopes.includes("mcp.read") && !scopes.includes("workspace.read"))) throw new Error("INVALID_API_KEY");
+  const allowedScopes = ["workspace.read","invoices.read","clients.read","expenses.read","leads.read","leads.write","inventory.read","suppliers.read","mcp.read"];
+  if (label.length < 2 || !scopes.length || scopes.length > 9 || scopes.some((s:string)=>!allowedScopes.includes(s)) || (scopes.includes("mcp.read") && !scopes.includes("workspace.read"))) throw new Error("INVALID_API_KEY");
   const prefix = "plx_" + crypto.randomUUID().replaceAll("-","").slice(0,6); const secret = prefix + "_" + token(32), keyHash = await sha256(secret);
   const days = Math.min(365,Math.max(1,Number(body.expiryDays)||90));
   const { data, error } = await ctx.admin.from("public_api_keys").insert({ workspace_id:ctx.workspaceId,created_by:ctx.user.id,label,key_hash:keyHash,key_prefix:prefix,scopes,expires_at:new Date(Date.now()+days*86400000).toISOString() }).select("id,label,key_prefix,scopes,expires_at,created_at").single();
@@ -225,7 +238,24 @@ async function apiManagement(ctx: any, body: any) {
   await ctx.admin.from("workspace_audit_events").insert({ workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"api_key.created",entity_type:"api_key",entity_id:data.id,metadata:{scopes,expires_at:data.expires_at} });
   return { ok:true,key:data,secret };
 }
+type PublicApiCursor = { created_at: string; id: string };
+async function readPublicApiPage(admin: any, table: string, fields: string, workspaceId: string, limit: number, cursor: PublicApiCursor | null) {
+  let query = admin.from(table).select(fields).eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
+  if (cursor) {
+    query = query.or("created_at.lt." + cursor.created_at + ",and(created_at.eq." + cursor.created_at + ",id.lt." + cursor.id + ")");
+  }
+  const { data, error } = await query;
+  if (error) return { data: null, error, hasMore: false, nextCursor: null };
+  const rows = Array.isArray(data) ? data : [];
+  const hasMore = rows.length > limit;
+  const pageRows = rows.slice(0, limit);
+  const last = pageRows[pageRows.length - 1];
+  return { data: pageRows, error: null, hasMore, nextCursor: hasMore && last ? encodePublicApiCursor(last) : null };
+}
 async function publicApi(req: Request, admin: any, body: any): Promise<any> {
+  const apiVersion = clean(req.headers.get("x-plivex-api-version") || body.apiVersion, 10);
+  if (apiVersion !== "v1") throw new Error("API_VERSION_UNSUPPORTED");
   const secret = clean(req.headers.get("x-plivex-key"),256);
   if (!secret) throw new Error("API_KEY_REQUIRED");
   const hash = await sha256(secret);
@@ -237,15 +267,44 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   const businessInsightScopes = ["invoices.read","expenses.read","leads.read","inventory.read"];
   const canReadBusinessInsights = businessInsightScopes.every((requiredScope) => scope(requiredScope));
   const action = clean(body.action,80);
+  if (action === "leads.create") {
+    if (!scope("leads.write")) throw new Error("API_SCOPE_DENIED");
+    const rawIdempotencyKey = req.headers.get("idempotency-key") || "";
+    const idempotencyKey = clean(rawIdempotencyKey, 129);
+    if (!idempotencyKey) throw new Error("API_IDEMPOTENCY_KEY_REQUIRED");
+    if (idempotencyKey.length < 8 || idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_INVALID");
+    const normalized = normalizePublicApiLead(body);
+    if (!normalized.ok) throw new Error(normalized.code);
+    const leadInput = normalized.value;
+    const requestHash = await sha256(JSON.stringify(leadInput));
+    const candidateCorrelation = req.headers.get("x-correlation-id") || "";
+    const correlationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateCorrelation)
+      ? candidateCorrelation : crypto.randomUUID();
+    const { data, error } = await admin.rpc("main_workspace_api_create_lead", {
+      p_api_key_id: key.id,
+      p_idempotency_key: idempotencyKey,
+      p_request_hash: requestHash,
+      p_correlation_id: correlationId,
+      p_name: leadInput.name,
+      p_company: leadInput.company,
+      p_email: leadInput.email,
+      p_phone: leadInput.phone,
+      p_requirement: leadInput.requirement,
+      p_value: leadInput.value,
+    });
+    if (error || !data?.ok) throw new Error(data?.error || "API_WRITE_FAILED");
+    await admin.from("public_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
+    return { api_version: "v1", ...data };
+  }
   if(action.startsWith("mcp.") && (!scope("mcp.read") || !scope("workspace.read"))) throw new Error("API_SCOPE_DENIED");
   if (action === "mcp.initialize") return { jsonrpc:"2.0", id:body.id ?? null, result:{ protocolVersion:"2025-03-26", capabilities:{tools:{}}, serverInfo:{name:"Plivex Main Workspace",version:"1.0.0"} } };
   if (action === "mcp.tools/list") return { jsonrpc:"2.0", id:body.id ?? null, result:{ tools:[
     {name:"workspace_summary",description:"Read aggregate workspace settings and counts",inputSchema:{type:"object",properties:{},additionalProperties:false}},
-    ...(key.scopes.includes("invoices.read") ? [{name:"list_invoices",description:"List recent workspace invoices",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("clients.read") ? [{name:"list_clients",description:"List workspace clients",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("expenses.read") ? [{name:"list_expenses",description:"List recent workspace expenses",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("leads.read") ? [{name:"list_leads",description:"List workspace CRM leads",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("inventory.read") ? [{name:"list_low_stock",description:"List workspace low-stock inventory items",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("invoices.read") ? [{name:"list_invoices",description:"List recent workspace invoices",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("clients.read") ? [{name:"list_clients",description:"List workspace clients",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("expenses.read") ? [{name:"list_expenses",description:"List recent workspace expenses",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("leads.read") ? [{name:"list_leads",description:"List workspace CRM leads",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("inventory.read") ? [{name:"list_low_stock",description:"List workspace low-stock inventory items",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
     ...(canReadBusinessInsights ? [{name:"business_insights",description:"Generate aggregate AI business insights without customer PII",inputSchema:{type:"object",properties:{},additionalProperties:false}}] : [])
   ] } };
   if (action === "mcp.tools/call") {
@@ -253,21 +312,28 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     const args = isObject(body.arguments) ? body.arguments : (isObject(body.params?.arguments) ? body.params.arguments : {});
     if (!key.scopes.includes("mcp.read") || !key.scopes.includes("workspace.read")) throw new Error("API_SCOPE_DENIED");
     if (name === "workspace_summary") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"workspace.summary",_workspaceId:key.workspace_id}))}]}};
-    if (name === "list_invoices") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"invoices.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
-    if (name === "list_clients") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"clients.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
+    if (name === "list_invoices") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"invoices.list",_workspaceId:key.workspace_id,limit:args.limit,cursor:args.cursor}))}]}};
+    if (name === "list_clients") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"clients.list",_workspaceId:key.workspace_id,limit:args.limit,cursor:args.cursor}))}]}};
     const mcpLists: Record<string,{action:string;table:string;scope:string;fields:string}> = {
-      list_expenses: {action:"expenses.list",table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status"},
-      list_leads: {action:"leads.list",table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code"},
-      list_low_stock: {action:"inventory.low_stock",table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id"}
+      list_expenses: {action:"expenses.list",table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status,created_at"},
+      list_leads: {action:"leads.list",table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code,created_at"},
+      list_low_stock: {action:"inventory.low_stock",table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id,created_at"}
     };
     const listTool = mcpLists[name];
     if (listTool) {
       if (!key.scopes.includes(listTool.scope)) throw new Error("API_SCOPE_DENIED");
-      const limit = Math.min(100, Math.max(1, Number(args.limit) || 50));
-      const {data,error} = await admin.from(listTool.table).select(listTool.fields).eq("workspace_id",key.workspace_id).limit(limit);
-      if (error) throw new Error("API_READ_FAILED");
-      const records = name === "list_low_stock" ? (data||[]).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock)) : (data||[]);
-      return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify({ok:true,records})}]}};
+      const limit = parsePublicApiLimit(args.limit);
+      if (limit === null) throw new Error("API_LIMIT_INVALID");
+      const cursor = decodePublicApiCursor(args.cursor);
+      if (args.cursor !== undefined && args.cursor !== null && args.cursor !== "" && !cursor) throw new Error("API_CURSOR_INVALID");
+      const page = await readPublicApiPage(admin, listTool.table, listTool.fields, key.workspace_id, limit, cursor);
+      if (page.error) throw new Error("API_READ_FAILED");
+      const records = name === "list_low_stock"
+        ? (page.data||[]).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock))
+        : (page.data||[]);
+      return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify({
+        ok:true,records,pagination:{limit,has_more:page.hasMore,next_cursor:page.nextCursor}
+      })}]}};
     }
     if (name === "business_insights") {
       if (!canReadBusinessInsights) throw new Error("API_SCOPE_DENIED");
@@ -299,19 +365,25 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     return {ok:true,workspace:settings,metrics:{invoices:invoices||0,clients:clients||0}};
   }
   const listMap: Record<string,{table:string;scope:string;fields:string}> = {
-    "invoices.list":{table:"invoices",scope:"invoices.read",fields:"id,number,client_name,issue_date,due_date,status,total,currency"},
+    "invoices.list":{table:"invoices",scope:"invoices.read",fields:"id,number,client_name,issue_date,due_date,status,total,currency,created_at"},
     "clients.list":{table:"clients",scope:"clients.read",fields:"id,name,company,email,phone,created_at"},
-    "expenses.list":{table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status"},
-    "leads.list":{table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code"},
-    "inventory.low_stock":{table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id"},
+    "expenses.list":{table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status,created_at"},
+    "leads.list":{table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code,created_at"},
+    "inventory.low_stock":{table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id,created_at"},
   };
   const target = listMap[action];
   if (!target || !scope(target.scope)) throw new Error("API_SCOPE_DENIED");
-  const {data,error: readError}=await admin.from(target.table).select(target.fields).eq("workspace_id",key.workspace_id).limit(Math.min(100,Math.max(1,Number(body.limit)||100)));
-  if(readError) throw new Error("API_READ_FAILED");
-  const records = action === "inventory.low_stock" ? (data||[]).filter((x:any)=>Number(x.quantity)<=Number(x.low_stock)) : (data||[]);
+  const requestedLimit = parsePublicApiLimit(body.limit);
+  if (requestedLimit === null) throw new Error("API_LIMIT_INVALID");
+  const cursor = decodePublicApiCursor(body.cursor);
+  if (body.cursor !== undefined && body.cursor !== null && body.cursor !== "" && !cursor) throw new Error("API_CURSOR_INVALID");
+  const page = await readPublicApiPage(admin, target.table, target.fields, key.workspace_id, requestedLimit, cursor);
+  if (page.error) throw new Error("API_READ_FAILED");
+  const records = action === "inventory.low_stock"
+    ? (page.data || []).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock))
+    : (page.data || []);
   await admin.from("public_api_keys").update({last_used_at:new Date().toISOString()}).eq("id",key.id);
-  return {ok:true,records};
+  return {ok:true,api_version:"v1",records,pagination:{limit:requestedLimit,has_more:page.hasMore,next_cursor:page.nextCursor}};
 }
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -319,7 +391,10 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok",{headers:cors(origin)});
   if (req.method !== "POST") return json({error:"Method not allowed"},405,origin);
   try {
-    const body = await req.json().catch(()=>({}));
+    const rawBody = await req.text();
+    if (encoder.encode(rawBody).byteLength > MAX_REQUEST_BYTES) return json({error:"REQUEST_TOO_LARGE"},413,origin);
+    let body: any;
+    try { body = JSON.parse(rawBody); } catch { return json({error:"INVALID_JSON"},400,origin); }
     if (!isObject(body)) return json({error:"Invalid request"},400,origin);
     if (body.method === "notifications/initialized") return new Response(null,{status:202,headers:cors(origin)});
     if (!body.action && typeof body.method === "string") body.action = body.method === "initialize" ? "mcp.initialize" : body.method === "tools/list" ? "mcp.tools/list" : body.method === "tools/call" ? "mcp.tools/call" : body.method;
@@ -337,6 +412,7 @@ Deno.serve(async (req: Request) => {
     if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
       if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "document.sign");
       const {data,error}=await ctx.admin.from("document_signing_requests").update({status:"revoked",updated_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("id",body.requestId).eq("status","pending").select("id").maybeSingle();
       if(error||!data) throw new Error("SIGN_REQUEST_REVOKE_FAILED");
       await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"document.signing_request_revoked",entity_type:"signature_request",entity_id:data.id,metadata:{}});
@@ -346,6 +422,7 @@ Deno.serve(async (req: Request) => {
     else if (body.action === "whatsapp.send") result = await whatsappSend(ctx,body);
     else if (body.action === "whatsapp.list") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "message.send");
       const {data,error}=await ctx.admin.from("whatsapp_delivery_logs").select("id,recipient_phone,message_type,template_name,status,error_code,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(50);
       if(error) throw new Error("WHATSAPP_LIST_FAILED"); result={ok:true,messages:data||[]};
     } else if (body.action?.startsWith("api-key.")) result = await apiManagement(ctx,body);
@@ -353,7 +430,15 @@ Deno.serve(async (req: Request) => {
     return json(result,200,origin);
   } catch (error) {
     const code = error instanceof Error ? error.message : "REQUEST_FAILED";
-    const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
+    if (req.headers.get("x-plivex-key")) {
+      const candidateRequestId = req.headers.get("x-correlation-id") || "";
+      const requestId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateRequestId)
+        ? candidateRequestId : crypto.randomUUID();
+      const apiError = publicApiError(code, requestId);
+      return json(apiError.body, apiError.status, origin);
+    }
+    const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" || code === "API_SCOPE_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
+      : code === "IDEMPOTENCY_KEY_REUSED" || code === "IDEMPOTENCY_IN_PROGRESS" ? 409
       : code.includes("NOT_FOUND") ? 404 : code.includes("INVALID") || code.includes("REQUIRED") ? 400
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503 : 500;
     return json({ok:false,error:code},status,origin);

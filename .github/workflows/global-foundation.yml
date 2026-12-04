@@ -1,10 +1,12 @@
+# Includes the Main Workspace Part 3 approval, grace-period entitlement, webhook and document-vault replay suite (final resolver check).
 name: Global Foundation CI
 
 on:
+  workflow_dispatch:
   push:
-    branches: [global-dev, feat/part9-approval-gates-unified, feat/unified-international-invoice-issuance-final]
+    branches: [global-dev, feat/part9-approval-gates-unified, feat/unified-international-invoice-issuance-final, integration/stages-1-3-consolidated]
   pull_request:
-    branches: [global-dev, main]
+    branches: [global-dev, main, integration/stages-1-3-consolidated]
 
 permissions:
   contents: read
@@ -42,8 +44,19 @@ jobs:
       - name: Run Global foundation and country selection tests
         run: npm run test:global
 
+      - name: Verify the repository blueprint inventory
+        run: node --test scripts/report-blueprint-baseline.test.mjs
+
+      - name: Verify the historical enterprise_yearly checkout mapping
+        run: deno test --filter enterprise_yearly supabase/functions/_shared/cashfree.test.ts
+
+      - name: Type-check the supplier portal Edge Function
+        run: deno check supabase/functions/workspace-supplier-portal/index.ts
+
       - name: Type-check assistant Edge Functions with Deno
-        run: deno check supabase/functions/assistant-chat/source/index.ts supabase/functions/assistant-confirm/source/index.ts supabase/functions/assistant-chat/index.ts supabase/functions/assistant-confirm/index.ts supabase/functions/_shared/global.ts supabase/functions/global-auth-context/index.ts supabase/functions/global-ensure-owner/index.ts supabase/functions/global-update-profile/index.ts supabase/functions/global-business-records/index.ts supabase/functions/global-accounting/index.ts supabase/functions/global-enterprise/index.ts supabase/functions/global-export/index.ts supabase/functions/global-quotations/index.ts supabase/functions/reset-workspace-country/index.ts supabase/functions/update-workspace-locale/index.ts
+        run: deno check supabase/functions/assistant-chat/source/index.ts supabase/functions/assistant-confirm/source/index.ts supabase/functions/assistant-chat/index.ts supabase/functions/assistant-confirm/index.ts supabase/functions/_shared/global.ts supabase/functions/global-auth-context/index.ts supabase/functions/global-ensure-owner/index.ts supabase/functions/global-update-profile/index.ts supabase/functions/global-business-records/index.ts supabase/functions/global-accounting/index.ts supabase/functions/global-enterprise/index.ts supabase/functions/global-export/index.ts supabase/functions/workspace-stage3/index.ts supabase/functions/workspace-approvals/index.ts supabase/functions/workspace-platform/index.ts supabase/functions/paddle-webhook/index.ts supabase/functions/global-quotations/index.ts supabase/functions/reset-workspace-country/index.ts supabase/functions/update-workspace-locale/index.ts
+      - name: Test public API cursor, validation and error contracts
+        run: deno test supabase/functions/_shared/public-api-contract_test.ts supabase/functions/_shared/webhook-security_test.ts supabase/functions/_shared/document-security_test.ts supabase/functions/_shared/date-validation_test.ts
 
       - name: Run ESLint
         run: npm run lint
@@ -150,8 +163,115 @@ jobs:
           PGPASSWORD: postgres
           PGPORT: "5434"
         run: |
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130170000_workspace_business_insights_events.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130170001_workspace_business_insights_events.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-business-insights.integration.sql
+
+      - name: Verify Stage 3 RLS, event capture and service-role boundaries
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-foundation.integration.sql
+          psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/stage3-retention-archive.integration.sql
+          psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/part3-governance-hardening.integration.sql
+          psql -X -U supabase_admin -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/part3-approval-entitlement-document-versioning.integration.sql
+
+      - name: Verify international invoice, payment, quotation and accounting business flows
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          set -euo pipefail
+          db=plivex_migration_replay
+          # The replay script already runs the business-data, invoice-ledger, approval, quotation,
+          # accounting, FX, tax-audit and enterprise suites. Add the missing full issue/pay/refund flow.
+          psql -X -v ON_ERROR_STOP=1 -d "$db" -f supabase/tests/global-invoice-issuance.integration.sql
+
+      - name: Run Main Workspace recurring invoice integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-recurring-invoices.integration.sql
+
+      - name: Reapply Part 4 deny policies after post-manifest service tables
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130280000_part4_service_only_rls_deny_policies.sql
+
+      - name: Verify Part 4 service-only RLS and SECURITY DEFINER boundaries
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/part4-security-boundaries.integration.sql
+
+      - name: Run Main Workspace CRM conversion integration tests
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-crm-conversion.integration.sql
+
+      - name: Verify GSTR-2B portal import and ITC boundaries
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-gstr2b.integration.sql
+
+      - name: Verify currency-scoped cash flow and AR/AP ageing
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-cashflow-forecast.integration.sql
+
+      - name: Verify sales-order reservations and dispatch lifecycle
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-sales-documents.integration.sql
+
+      - name: Verify private bank PDF evidence and balance validation
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-bank-pdf.integration.sql
+
+      - name: Verify customer access and supplier invitation lifecycle
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-party-portals.integration.sql
+
+      - name: Reconcile posted journals against Main Workspace financial statements
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-accounting-reports.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-cash-flow.integration.sql
 
       - name: Always stop disposable databases
         if: always()

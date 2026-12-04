@@ -11,11 +11,16 @@ const nav = read("../../lib/nav.js");
 const tools = read("../../pages/WorkspacePlatformPage.jsx");
 
 test("primary workspace modules have stable direct URLs", () => {
-  for (const route of ["dashboard", "sales", "purchase", "reports", "crm", "stock", "warehouses", "reconciliation"]) {
+  for (const route of ["dashboard", "sales", "purchase", "books", "ai", "reports", "crm", "stock", "warehouses", "reconciliation", "more"]) {
     assert.match(app, new RegExp('path="/workspace/' + route + '"'));
   }
   assert.match(dashboard, /if \(initialTab\) setTab\(initialTab\)/);
   assert.doesNotMatch(homeGate, /key=\{location\.pathname\}/);
+});
+
+test("the workspace AI shortcut links to the persistent Nova page", () => {
+  assert.doesNotMatch(dashboard, /<AssistantWidget\b/);
+  assert.match(app, /path="\/nova" element=\{<NovaPage/);
 });
 
 test("Business Tools is a primary destination with category and individual tool routes", () => {
@@ -31,7 +36,8 @@ test("workspace shell has responsive desktop sidebar and a dedicated mobile prim
   assert.match(dashboard, /fixed inset-y-0 left-0[\s\S]*md:flex/);
   assert.match(appLayout, /aria-label="Primary workspace navigation"/);
   assert.match(appLayout, /aria-label="Main workspace navigation"/);
-  assert.match(homeGate, /label: "Business Tools"/);
+  assert.doesNotMatch(homeGate, /label: "AI"/);
+  for (const label of ["Home", "Sales", "Books", "More"]) assert.match(homeGate, new RegExp('label: "' + label + '"'));
 });
 
 test("individual tool pages mount only their selected feature and load only its own data", () => {

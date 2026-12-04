@@ -97,3 +97,120 @@ export function buildSalesTrend({invoices=[],expenses=[],currency="INR",asOf=new
     currency
   }));
 }
+
+
+const clampScore=(value)=>Math.max(0,Math.min(100,Math.round(value)));
+const validFinancialRows=(rows,currency,statusField="status")=>(Array.isArray(rows)?rows:[]).filter(row=>
+  String(row?.currency||row?.currency_code||row?.currencyCode||"").toUpperCase()===currency
+  && !["draft","cancelled","canceled","void"].includes(String(row?.[statusField]||"").toLowerCase())
+);
+
+/**
+ * Transparent, currency-scoped operational health indicators. This is a
+ * decision-support summary, not an accounting balance or a credit score.
+ */
+export function buildBusinessHealthScore({
+  invoices=[],expenses=[],stock=[],currency="INR",asOf=new Date().toISOString().slice(0,10),isPaid=()=>false
+}={}) {
+  const code=String(currency||"").toUpperCase();
+  if(!/^[A-Z]{3}$/.test(code))return {score:null,currency:code,dimensions:[],reason:"valid_currency_required"};
+  const validInvoices=validFinancialRows(invoices,code).filter(x=>x.is_draft!==true);
+  const validExpenses=validFinancialRows(expenses,code);
+  const dimensions=[];
+  const totalInvoiced=validInvoices.reduce((sum,x)=>sum+Math.max(0,amountOf(x.total)),0);
+  const collected=validInvoices.reduce((sum,x)=>{
+    const paid=amountOf(x.amountPaid??x.amount_paid);
+    return sum+Math.min(Math.max(0,amountOf(x.total)),Math.max(0,paid||(isPaid(x)?amountOf(x.total):0)));
+  },0);
+  const outstanding=Math.max(0,totalInvoiced-collected);
+  const overdue=validInvoices.reduce((sum,x)=>{
+    const total=Math.max(0,amountOf(x.total));
+    const paid=Math.min(total,Math.max(0,amountOf(x.amountPaid??x.amount_paid)||(isPaid(x)?total:0)));
+    const due=dateOf(x.dueDate||x.due_date);
+    return /^\d{4}-\d{2}-\d{2}$/.test(due)&&due<asOf?sum+Math.max(0,total-paid):sum;
+  },0);
+  if(totalInvoiced>0){
+    dimensions.push({key:"collections",label:"Collections",score:clampScore(collected/totalInvoiced*100),weight:30,detail:{collected:round2(collected),invoiced:round2(totalInvoiced)}});
+    dimensions.push({key:"overdue_receivables",label:"Overdue receivables",score:clampScore((1-(outstanding?overdue/outstanding:0))*100),weight:30,detail:{overdue:round2(overdue),outstanding:round2(outstanding)}});
+  }
+  const stockRows=Array.isArray(stock)?stock:[];
+  if(stockRows.length){
+    const low=stockRows.filter(x=>amountOf(x.quantity)<=Math.max(0,amountOf(x.low_stock))).length;
+    dimensions.push({key:"inventory",label:"Inventory availability",score:clampScore((1-low/stockRows.length)*100),weight:20,detail:{lowStockItems:low,trackedItems:stockRows.length}});
+  }
+  if(totalInvoiced>0){
+    const expenseTotal=validExpenses.reduce((sum,x)=>sum+Math.max(0,amountOf(x.amount)),0);
+    const margin=(totalInvoiced-expenseTotal)/totalInvoiced;
+    dimensions.push({key:"operating_margin",label:"Operating margin signal",score:clampScore((margin+0.1)/0.5*100),weight:20,detail:{invoiceTotal:round2(totalInvoiced),expenseTotal:round2(expenseTotal),marginPercent:round2(margin*100)}});
+  }
+  const weight=dimensions.reduce((sum,x)=>sum+x.weight,0);
+  const score=weight?clampScore(dimensions.reduce((sum,x)=>sum+x.score*x.weight,0)/weight):null;
+  return {
+    score,currency:code,asOf,dimensions,
+    counts:{invoices:validInvoices.length,expenses:validExpenses.length,stockItems:stockRows.length},
+    caveat:"Operational indicators from loaded records only; not a statutory financial statement, forecast guarantee or substitute for ledger reconciliation."
+  };
+}
+
+/** Flags review candidates only; never changes, deletes or blocks business records. */
+export function buildInvoiceAuditFindings({invoices=[]}={}) {
+  const rows=Array.isArray(invoices)?invoices:[];
+  const active=rows.filter(x=>x?.is_draft!==true&&!["draft","cancelled","canceled","void"].includes(String(x?.status||"").toLowerCase()));
+  const counts=new Map();
+  for(const row of active){
+    const key=String(row?.number||row?.invoice_number||"").trim().toLowerCase();
+    if(key)counts.set(key,(counts.get(key)||0)+1);
+  }
+  const findings=[];
+  for(const row of active){
+    const id=String(row?.id||row?.number||"unknown");
+    const number=String(row?.number||row?.invoice_number||"").trim().toLowerCase();
+    const issue=dateOf(row?.issueDate||row?.issue_date);
+    const due=dateOf(row?.dueDate||row?.due_date);
+    if(number&&counts.get(number)>1)findings.push({id,code:"duplicate_invoice_number",severity:"high"});
+    if(!String(row?.clientName||row?.client_name||"").trim())findings.push({id,code:"missing_customer",severity:"medium"});
+    if(!/^\d{4}-\d{2}-\d{2}$/.test(issue))findings.push({id,code:"missing_or_invalid_issue_date",severity:"medium"});
+    if(due&&issue&&due<issue)findings.push({id,code:"due_date_before_issue_date",severity:"medium"});
+    if(Number(row?.total)<0)findings.push({id,code:"negative_invoice_total",severity:"high"});
+  }
+  return findings;
+}
+
+/** Groups exact expense duplicates for human review; no automatic deletion. */
+export function buildExpenseDuplicateCandidates({expenses=[]}={}) {
+  const groups=new Map();
+  for(const row of Array.isArray(expenses)?expenses:[]){
+    const vendor=String(row?.vendor||row?.vendor_name||"").trim().toLowerCase();
+    const date=dateOf(row?.date);
+    const amount=round2(amountOf(row?.amount));
+    const currency=String(row?.currencyCode||row?.currency_code||"").trim().toUpperCase();
+    if(!vendor||!date||!currency||amount<=0)continue;
+    const key=[vendor,date,amount.toFixed(2),currency].join("|");
+    const group=groups.get(key)||[];
+    group.push(String(row?.id||""));
+    groups.set(key,group);
+  }
+  return [...groups.entries()].filter(([,ids])=>ids.length>1).map(([fingerprint,ids])=>({
+    fingerprint,expenseIds:ids,matchType:"exact_vendor_date_amount_currency",requiresHumanReview:true
+  }));
+}
+
+/** Suggests reorder quantities from configured lead time and observed demand. */
+export function buildInventoryReorderSuggestions({items=[],safetyStockDays=7}={}) {
+  const buffer=Math.max(0,Math.min(90,amountOf(safetyStockDays)));
+  return (Array.isArray(items)?items:[]).flatMap(item=>{
+    const quantity=Math.max(0,amountOf(item?.quantity));
+    const minimum=Math.max(0,amountOf(item?.low_stock));
+    const dailyDemand=Math.max(0,amountOf(item?.average_daily_sales));
+    const leadDays=Math.max(0,Math.min(180,amountOf(item?.lead_time_days)));
+    const target=dailyDemand>0?Math.max(minimum,dailyDemand*(leadDays+buffer)):minimum;
+    if(quantity>target)return [];
+    return [{
+      itemId:String(item?.id||""),name:String(item?.name||item?.description||"Unnamed item"),
+      currentQuantity:round2(quantity),reorderThreshold:round2(target),
+      suggestedQuantity:round2(Math.max(0,target*2-quantity)),
+      unit:String(item?.unit||"").slice(0,24),
+      reason:dailyDemand>0?"lead_time_plus_safety_stock":"configured_low_stock_threshold"
+    }];
+  });
+}

@@ -108,8 +108,10 @@ test("Main Workspace approvals are sequential, self-approval protected and escal
   assert.match(enterpriseMigration,/main_workspace_escalate_overdue_approvals/);
   assert.match(enterpriseMigration,/\*\/5 \* \* \* \*/);
   assert.match(enterpriseFixes,/main_workspace_list_approval_requests/);
-  assert.match(enterpriseControls,/Multi-level approvals/);
-  assert.match(enterpriseControls,/main_workspace_decide_approval/);
+  assert.match(enterpriseControls,/Sequential groups/); 
+  assert.match(enterpriseControls,/Parallel group/);
+  assert.match(enterpriseControls,/workspace-approvals/); 
+  assert.match(enterpriseControls,/request\.decide/);
 });
 
 test("Main Workspace permission delegations and overrides are time-bounded and audited",()=>{
@@ -221,7 +223,7 @@ test("Main Workspace bank imports, matching and statement reconciliation are pri
   assert.match(bankMigration,/Customer receipt/);
   assert.match(bankMigration,/main_workspace_reconcile_bank_import/);
   assert.match(bankHardening,/v_candidates=1/);
-  assert.match(bankUi,/CSV import only/);
+  assert.match(bankUi,/Upload a CSV or a text PDF/);
   assert.match(bankUi,/Confirm match/);
   assert.match(bankUi,/does not automatically mark an invoice paid/);
 });
@@ -292,5 +294,16 @@ test("Main Workspace API scopes are runtime-filtered and digest inputs use an ow
   assert.match(platform,/input\.buffer as ArrayBuffer/);
   assert.match(platform,/async function publicApi\([\s\S]*?Promise<any>/);
   assert.match(platform,/error: keyError/);
-  assert.match(platform,/error: readError/);
+  assert.match(platform,/API_READ_FAILED/);
+  assert.match(platform,/readPublicApiPage/);
+});
+
+test("GSTR-2B review saves the values displayed by the expense and ITC controls",()=>{
+  assert.match(gstUi,/const expenseId=matches\[line\.id\]\?\?line\.matched_expense_id\?\?""/);
+  assert.match(gstUi,/const eligible=itcEligible\[line\.id\]\?\?line\.itc_eligible\?\?false/);
+  assert.match(gstUi,/value=\{expenseId\}/);
+  assert.match(gstUi,/checked=\{eligible\}/);
+  assert.match(gstUi,/match\(line\.id,expenseId,eligible\)/);
+  assert.match(gstUi,/p_expense_id:expenseId \|\| null/);
+  assert.match(gstUi,/p_itc_eligible:eligible/);
 });

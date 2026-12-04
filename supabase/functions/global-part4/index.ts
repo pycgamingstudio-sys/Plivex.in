@@ -33,6 +33,7 @@ function validateMutation(operation: string, values: Record<string, unknown>): s
       || (values.activity_type !== undefined && !["note","call","email","meeting","stage_change","follow_up"].includes(String(values.activity_type)))) return "Lead activity details are invalid.";
   } else if (operation === "create_purchase_order") {
     if (typeof values.supplier_name !== "string" || !values.supplier_name.trim() || values.supplier_name.length > 200
+      || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)
       || !Array.isArray(values.items) || values.items.length < 1 || values.items.length > 200) return "Purchase order details are invalid.";
     if (values.items.some(item => !object(item) || typeof item.product_id !== "string" || !UUID.test(item.product_id)
       || typeof item.quantity_ordered !== "number" || !Number.isFinite(item.quantity_ordered) || item.quantity_ordered <= 0
@@ -86,6 +87,16 @@ function validateMutation(operation: string, values: Record<string, unknown>): s
       ||!validMinor(values.total_minor)||values.total_minor!==values.taxable_minor+values.tax_minor) return "Credit/debit note details are invalid.";
   } else if (operation === "update_credit_debit_note_status") {
     if(typeof values.note_id!=="string"||!UUID.test(values.note_id)||!["issued","void"].includes(String(values.status||""))) return "Credit/debit note status update is invalid.";
+  } else if (operation === "create_purchase_return") {
+    if (typeof values.receipt_id !== "string" || !UUID.test(values.receipt_id)
+      || typeof values.idempotency_key !== "string" || !UUID.test(values.idempotency_key)
+      || typeof values.supplier_name !== "string" || !values.supplier_name.trim() || values.supplier_name.length > 200
+      || typeof values.reason !== "string" || !values.reason.trim() || values.reason.length > 1000
+      || (values.return_date !== undefined && !validDate(values.return_date))
+      || !Array.isArray(values.items) || values.items.length < 1 || values.items.length > 200) return "Purchase return details are invalid.";
+    if (values.items.some(item => !object(item) || typeof item.receipt_item_id !== "string" || !UUID.test(item.receipt_item_id)
+      || typeof item.quantity !== "number" || !Number.isFinite(item.quantity) || item.quantity <= 0
+      || Math.round(item.quantity * 10000) !== item.quantity * 10000)) return "Purchase return lines are invalid.";
   } else if (operation === "receive_purchase_order") {
     if (typeof values.purchase_order_id !== "string" || !UUID.test(values.purchase_order_id)
       || typeof values.warehouse_id !== "string" || !UUID.test(values.warehouse_id)
@@ -171,16 +182,20 @@ Deno.serve(async (req: Request) => {
     }
 
     if (body.action === "mutate") {
-      const allowed = new Set(["create_warehouse","create_lead","update_lead","add_lead_activity","create_purchase_order","receive_purchase_order","create_sales_order","update_sales_order_status","create_delivery_challan","update_delivery_challan_status","create_credit_debit_note","update_credit_debit_note_status","set_product_barcode","register_inventory_serial","update_inventory_serial_status"]);
+      const allowed = new Set(["create_warehouse","create_lead","update_lead","add_lead_activity","create_purchase_order","create_purchase_return","receive_purchase_order","create_sales_order","update_sales_order_status","create_delivery_challan","update_delivery_challan_status","create_credit_debit_note","update_credit_debit_note_status","set_product_barcode","register_inventory_serial","update_inventory_serial_status"]);
       if (typeof body.operation !== "string" || !allowed.has(body.operation) || !object(body.values)) {
         return globalJson({ error: "Unsupported Part 4 operation or invalid values." }, 400, origin);
       }
       const validationError = validateMutation(body.operation, body.values);
       if (validationError) return globalJson({ error: validationError }, 400, origin);
-      const { data, error } = await auth.admin.rpc("global_part4_mutate", {
-        p_user_id: auth.user.id, p_workspace_id: body.workspace_id,
-        p_action: body.operation, p_values: body.values,
-      });
+      const dedicatedRpc = ["create_purchase_order","create_purchase_return","receive_purchase_order"].includes(body.operation);
+      const rpcName = body.operation === "create_purchase_order" ? "global_part4_create_purchase_order"
+        : body.operation === "create_purchase_return" ? "global_part4_create_purchase_return"
+        : body.operation === "receive_purchase_order" ? "global_part4_receive_purchase_order" : "global_part4_mutate";
+      const rpcArgs = dedicatedRpc
+        ? { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_values: body.values }
+        : { p_user_id: auth.user.id, p_workspace_id: body.workspace_id, p_action: body.operation, p_values: body.values };
+      const { data, error } = await auth.admin.rpc(rpcName, rpcArgs);
       if (error) {
         console.error("Global Part 4 mutation RPC failed", { code: error.code });
         return globalJson({ error: "Part 4 operation service is not ready." }, 503, origin);
@@ -189,12 +204,21 @@ Deno.serve(async (req: Request) => {
         const reason = String(data?.reason || "request_failed");
         const status = reason === "access_denied" || reason === "forbidden" ? 403
           : reason === "purchase_order_not_found" || reason === "warehouse_not_found" || reason === "lead_not_found" || reason === "client_not_found" || reason === "invoice_not_found" || reason === "sales_order_not_found" || reason === "delivery_challan_not_found" || reason === "credit_debit_note_not_found" || reason === "product_not_found" || reason === "warehouse_not_found" || reason === "batch_not_found" || reason === "serial_not_found" ? 404
-          : reason === "idempotency_conflict" || reason === "receipt_quantity_exceeded" ? 409 : 400;
+          : reason === "idempotency_conflict" || reason === "receipt_quantity_exceeded" || reason === "return_quantity_exceeded" || reason === "insufficient_stock" || reason === "insufficient_batch_stock" || reason === "supplier_mismatch" ? 409 : 400;
         const messages: Record<string,string> = {
           access_denied: "You do not have access to this workspace.",
           forbidden: "Your workspace role cannot perform this operation.",
           invalid_currency: "Purchase order currency must match the workspace currency.",
           purchase_order_not_found: "Purchase order not found.",
+          receipt_not_found: "Purchase receipt not found.",
+          supplier_mismatch: "The return supplier must match the supplier on the original purchase order.",
+          receipt_item_not_found: "The selected line does not belong to this goods receipt.",
+          invalid_purchase_return: "Purchase return details are invalid.",
+          invalid_purchase_return_item: "Return quantity or item details are invalid.",
+          return_quantity_exceeded: "Returned quantity cannot exceed the received quantity less previous returns.",
+          insufficient_stock: "The selected warehouse no longer has enough stock for this return.",
+          insufficient_batch_stock: "The selected batch no longer has enough stock for this return.",
+          idempotency_conflict: "This request ID was already used for a different purchase return.",
           warehouse_not_found: "Choose an active warehouse.",
           lead_not_found: "Lead not found.",
           invalid_lead: "Lead details are invalid.",
@@ -213,8 +237,6 @@ Deno.serve(async (req: Request) => {
           serial_count_exceeds_batch: "Registered serials cannot exceed the selected batch quantity.",
           invalid_serial_status: "Serial status details are invalid.",
           invalid_serial_transition: "This serial status transition is not allowed.",
-          insufficient_stock: "There is not enough stock to make this serial status change.",
-          insufficient_batch_stock: "There is not enough quantity in the selected batch.",
           invalid_note_amount: "The note taxable value, tax and total do not match.",
           credit_note_exceeds_invoice: "Total credit notes cannot exceed the source invoice amount.",
         };
