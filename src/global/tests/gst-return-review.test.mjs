@@ -43,4 +43,5 @@ test("GSTR-3B retains unused IGST and omits allocation for incomplete or negativ
   assert.ok(result.allocations.every(allocation => allocation.credit_head === "igst"));
   assert.equal(estimateGstr3bCreditUse({ igst: 0, cgst: 0, sgst: 0 }, { igst: 0, cgst: -1, sgst: 0 }), null);
   assert.equal(estimateGstr3bCreditUse({ igst: 0, cgst: 0, sgst: 0 }, { igst: 0, cgst: 0 }), null);
+  assert.equal(estimateGstr3bCreditUse({ igst: 1e12, cgst: 0, sgst: 0 }, { igst: 0, cgst: 0, sgst: 0 }), null);
 });

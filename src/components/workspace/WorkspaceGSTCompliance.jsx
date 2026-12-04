@@ -147,13 +147,31 @@ export default function WorkspaceGSTCompliance(){
     {!data.gstr2b_lines.length&&<p className="text-xs text-slate-500">No GSTR-2B lines imported yet.</p>}
    </div>
   </div>
-  <div className="mt-4 border-t pt-3"><h3 className="text-sm font-semibold">GSTR-3B worksheets</h3>{data.gstr3b_worksheets.map(w=><div key={w.id} className="border-b py-2 text-xs"><p className="font-semibold">{w.period_start} – {w.period_end}</p><p>Output CGST/SGST/IGST: ₹{w.output_cgst} / ₹{w.output_sgst} / ₹{w.output_igst}</p><p>Eligible ITC: ₹{w.itc_cgst} / ₹{w.itc_sgst} / ₹{w.itc_igst}</p><p>Net estimate: ₹{w.net_cgst} / ₹{w.net_sgst} / ₹{w.net_igst}</p></div>)}{!data.gstr3b_worksheets.length&&<p className="text-xs text-slate-500">No worksheets generated yet.</p>}</div>
-  {data.gstr3b_worksheets[0]&&<Gstr3bPortalComparison key={data.gstr3b_worksheets[0].id} worksheet={data.gstr3b_worksheets[0]}/>}
+  <div className="mt-4 border-t pt-3"><h3 className="text-sm font-semibold">GSTR-3B worksheets</h3>{data.gstr3b_worksheets.map(w=><div key={w.id} className="border-b py-2 text-xs"><p className="font-semibold">{w.period_start} – {w.period_end}</p><p>Output CGST/SGST/IGST: ₹{w.output_cgst} / ₹{w.output_sgst} / ₹{w.output_igst}</p><p>Eligible ITC: ₹{w.itc_cgst} / ₹{w.itc_sgst} / ₹{w.itc_igst}</p><p>Saved same-head estimate: ₹{w.net_cgst} / ₹{w.net_sgst} / ₹{w.net_igst}</p></div>)}{!data.gstr3b_worksheets.length&&<p className="text-xs text-slate-500">No worksheets generated yet.</p>}</div>
+  {data.gstr3b_worksheets[0]&&<>
+    <Gstr3bCreditPreview worksheet={data.gstr3b_worksheets[0]}/>
+    <Gstr3bPortalComparison key={data.gstr3b_worksheets[0].id} worksheet={data.gstr3b_worksheets[0]}/>
+  </>}
   <div className="mt-4 border-t pt-3"><h3 className="text-sm font-semibold">GST filing calendar</h3>{data.calendar.map(c=><div key={c.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-xs"><span>{c.return_type} · {c.period_start} – {c.period_end}</span><span>Due {c.due_date} · {c.status}</span></div>)}{!data.calendar.length&&<p className="text-xs text-slate-500">No GST calendar entries yet.</p>}</div>
   {worksheet&&<div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 p-3"><div className="flex items-center gap-2"><Scale className="h-4 w-4 text-violet-700"/><p className="text-sm font-semibold">Latest calculation snapshot</p></div><pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(worksheet,null,2)}</pre></div>}
   <p className="mt-4 text-xs text-slate-500">The credit allocation preview uses manually matched GSTR-2B credit against ordinary outward tax. Review opening credit balances, reversals, reverse charge and other cash-only liabilities in the GST Portal before filing.</p>
   {(error||notice)&&<p role={error?"alert":"status"} className={"mt-3 rounded-lg p-2 text-xs "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-700")}>{error||notice}</p>}
  </section><WorkspaceIndiaComplianceRecords workspaceId={workspaceId}/></>;
+}
+
+function Gstr3bCreditPreview({worksheet}){
+ const heads=["igst","cgst","sgst"];
+ const output=Object.fromEntries(heads.map(head=>[head,worksheet[`output_${head}`]]));
+ const input=Object.fromEntries(heads.map(head=>[head,worksheet[`itc_${head}`]]));
+ const preview=estimateGstr3bCreditUse(output,input);
+ if(!preview)return null;
+ return <div className="mt-3 rounded-lg border p-3 text-xs">
+  <h4 className="font-semibold">Ordinary outward tax after matched credit</h4>
+  <table className="mt-2 w-full text-left tabular-nums">
+   <thead><tr className="border-b text-slate-600"><th className="py-1" scope="col">Tax head</th><th scope="col">Remaining tax</th><th scope="col">Unused matched credit</th></tr></thead>
+   <tbody>{heads.map(head=><tr key={head}><th className="py-1 font-medium" scope="row">{head.toUpperCase()}</th><td>₹{preview.remaining_output_tax[head]}</td><td>₹{preview.unused_matched_itc[head]}</td></tr>)}</tbody>
+  </table>
+ </div>;
 }
 
 function Gstr3bPortalComparison({worksheet}){

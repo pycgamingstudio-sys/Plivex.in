@@ -40,7 +40,11 @@ const gstDecimal = (units) => {
 // CBIC Circular 98/17/2019-GST and GST Portal's GSTR-3B payment guidance.
 // This preview applies matched period credit to ordinary outward tax only.
 export function estimateGstr3bCreditUse(outputTax, eligibleItc) {
-  const toHeads = (amounts) => Object.fromEntries(GST_HEADS.map(head => [head, decimalUnits(amounts?.[head])]));
+  const toHeads = (amounts) => Object.fromEntries(GST_HEADS.map(head => {
+    const amount = amounts?.[head];
+    const unsafeNumber = typeof amount === "number" && Math.abs(amount) > Number.MAX_SAFE_INTEGER / 10000;
+    return [head, unsafeNumber ? null : decimalUnits(amount)];
+  }));
   const due = toHeads(outputTax);
   const credit = toHeads(eligibleItc);
   if ([...Object.values(due), ...Object.values(credit)].some(value => value === null || value < 0n)) return null;
