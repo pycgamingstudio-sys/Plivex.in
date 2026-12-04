@@ -22,13 +22,13 @@ on conflict(workspace_id) do nothing;
 insert into public.accounting_accounts(
  id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active,cash_flow_activity
 ) values
- ('77777777-7777-4777-8777-000000000001','workspace-cash-flow-regression',gen_random_uuid(),'1000','Regression Cash','asset','debit',true,'cash'),
- ('77777777-7777-4777-8777-000000000002','workspace-cash-flow-regression',gen_random_uuid(),'4000','Regression Revenue','revenue','credit',true,'operating'),
- ('77777777-7777-4777-8777-000000000003','workspace-cash-flow-regression',gen_random_uuid(),'6000','Regression Expense','expense','debit',true,'operating'),
- ('77777777-7777-4777-8777-000000000004','workspace-cash-flow-regression',gen_random_uuid(),'1500','Regression Fixed Asset','asset','debit',true,'investing'),
- ('77777777-7777-4777-8777-000000000005','workspace-cash-flow-regression',gen_random_uuid(),'3000','Regression Equity','equity','credit',true,'financing'),
- ('77777777-7777-4777-8777-000000000006','workspace-cash-flow-regression',gen_random_uuid(),'9999','Regression Unclassified Expense','expense','debit',true,'unclassified'),
- ('77777777-7777-4777-8777-000000000007','workspace-cash-flow-regression',gen_random_uuid(),'1590','Regression Accumulated Depreciation','asset','debit',true,'investing')
+ ('77777777-7777-4777-8777-000000000001','workspace-cash-flow-regression',gen_random_uuid(),'9710','Regression Cash','asset','debit',true,'cash'),
+ ('77777777-7777-4777-8777-000000000002','workspace-cash-flow-regression',gen_random_uuid(),'9711','Regression Revenue','revenue','credit',true,'operating'),
+ ('77777777-7777-4777-8777-000000000003','workspace-cash-flow-regression',gen_random_uuid(),'9712','Regression Expense','expense','debit',true,'operating'),
+ ('77777777-7777-4777-8777-000000000004','workspace-cash-flow-regression',gen_random_uuid(),'9713','Regression Fixed Asset','asset','debit',true,'investing'),
+ ('77777777-7777-4777-8777-000000000005','workspace-cash-flow-regression',gen_random_uuid(),'9714','Regression Equity','equity','credit',true,'financing'),
+ ('77777777-7777-4777-8777-000000000006','workspace-cash-flow-regression',gen_random_uuid(),'9715','Regression Unclassified Expense','expense','debit',true,'unclassified'),
+ ('77777777-7777-4777-8777-000000000007','workspace-cash-flow-regression',gen_random_uuid(),'9716','Regression Accumulated Depreciation','asset','debit',true,'investing')
 on conflict(id) do nothing;
 
 do $$

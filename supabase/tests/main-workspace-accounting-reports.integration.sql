@@ -22,10 +22,10 @@ on conflict(workspace_id) do nothing;
 insert into public.accounting_accounts(
  id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active
 ) values
- ('88888888-8888-4888-8888-000000000001','workspace-accounting-reports-regression',gen_random_uuid(),'1000','Regression Cash','asset','debit',true),
- ('88888888-8888-4888-8888-000000000002','workspace-accounting-reports-regression',gen_random_uuid(),'3000','Regression Equity','equity','credit',true),
- ('88888888-8888-4888-8888-000000000003','workspace-accounting-reports-regression',gen_random_uuid(),'4000','Regression Revenue','revenue','credit',true),
- ('88888888-8888-4888-8888-000000000004','workspace-accounting-reports-regression',gen_random_uuid(),'6000','Regression Expense','expense','debit',true)
+ ('88888888-8888-4888-8888-000000000001','workspace-accounting-reports-regression',gen_random_uuid(),'9710','Regression Cash','asset','debit',true),
+ ('88888888-8888-4888-8888-000000000002','workspace-accounting-reports-regression',gen_random_uuid(),'9714','Regression Equity','equity','credit',true),
+ ('88888888-8888-4888-8888-000000000003','workspace-accounting-reports-regression',gen_random_uuid(),'9711','Regression Revenue','revenue','credit',true),
+ ('88888888-8888-4888-8888-000000000004','workspace-accounting-reports-regression',gen_random_uuid(),'9712','Regression Expense','expense','debit',true)
 on conflict(id) do nothing;
 
 do $$
@@ -105,7 +105,7 @@ begin
    raise exception 'Trial balance should include posted journals only and balance at 1200: %',v_tb;
  end if;
 
- v_gl:=public.main_workspace_general_ledger(v_workspace,'1000',v_from,v_to);
+ v_gl:=public.main_workspace_general_ledger(v_workspace,'9710',v_from,v_to);
  if coalesce((v_gl->>'ok')::boolean,false) is not true
    or (v_gl->>'opening_balance')::numeric<>1000
    or jsonb_array_length(v_gl->'entries')<>2
