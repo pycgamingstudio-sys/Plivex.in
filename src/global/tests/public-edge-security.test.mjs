@@ -63,6 +63,7 @@ test("non-JWT workspace platform and payment return handlers perform their own v
   assert.match(phonepeReturn, /checkout\/v2\/order/);
   assert.match(phonepeReturn, /status\?\.state==="COMPLETED"/);
   assert.match(cashfreeReturn, /activatePaidOrder/);
-  assert.match(payuReturn, /reverseHash/);
-  assert.match(payuReturn, /safeEqualHex/);
+  assert.match(payuReturn, /status:\s*410/);
+  assert.match(payuReturn, /PAYU_RETIRED/);
+  assert.doesNotMatch(payuReturn, /reverseHash|PAYU_MERCHANT_SALT|subscriptions.*update/s);
 });

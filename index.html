@@ -3,6 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="plivex-build-edition" content="%VITE_APP_EDITION%" />
+    <script>window.__PLIVEX_PADDLE_CONFIG__ = { token: "%VITE_PADDLE_CLIENT_TOKEN%", environment: "%VITE_PADDLE_ENV%" };</script>
     <link rel="icon" type="image/png" sizes="32x32" href="https://plivex.in/plivex-identity-2026.png?v=999999">
     <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
     <link rel="shortcut icon" href="https://plivex.in/plivex-identity-2026.png?v=999999" type="image/x-icon">
@@ -89,37 +90,28 @@
       "description": "Plivex provides a unified invoicing and business workspace. India GST workflows are available today; Global capabilities are being introduced in stages."
     }
     </script>
+    <style>
+      .plivex-boot-screen{display:grid;min-height:100dvh;place-items:center;padding:24px;overflow:hidden;background:radial-gradient(ellipse at 50% 8%,rgba(139,92,246,.105),transparent 48%),#fff;color:#20143b;font-family:system-ui,sans-serif}
+      .plivex-boot-brand{display:flex;flex-direction:column;align-items:center;gap:18px;animation:plivex-boot-arrive .42s ease-out both}
+      .plivex-boot-logo{position:relative;display:grid;width:88px;height:88px;place-items:center;overflow:hidden;border-radius:22px}
+      .plivex-boot-logo img{width:64px;height:64px;object-fit:contain}
+      .plivex-boot-logo:after{position:absolute;inset:-40% -70%;content:"";background:linear-gradient(110deg,transparent 38%,rgba(255,255,255,.15) 44%,#fff 50%,rgba(255,255,255,.15) 56%,transparent 62%);transform:translateX(-85%);animation:plivex-boot-shine 1.45s ease-in-out infinite;pointer-events:none}
+      .plivex-boot-brand p{margin:0;color:#777187;font-size:13px;font-weight:600}
+      .plivex-boot-noscript{position:absolute;bottom:20px;padding:0 20px;color:#777187;font-size:12px;text-align:center}
+      .plivex-boot-noscript a{color:#6d28d9}
+      @keyframes plivex-boot-shine{0%,18%{transform:translateX(-85%)}72%,100%{transform:translateX(85%)}}
+      @keyframes plivex-boot-arrive{from{opacity:0;transform:translateY(7px) scale(.985)}to{opacity:1;transform:translateY(0) scale(1)}}
+      @media(prefers-reduced-motion:reduce){.plivex-boot-brand,.plivex-boot-logo:after{animation:none!important}}
+    </style>
   </head>
   <body>
     <div id="root">
-      <!-- Useful, crawlable public content while the React app starts. React replaces this
-           fallback after mounting; visitors and preview bots never see an empty app shell. -->
-      <main id="plivex-boot-fallback" style="min-height:100dvh;background:#F8F7FC;color:#171717;font-family:system-ui,sans-serif">
-        <header style="max-width:1120px;margin:0 auto;padding:22px 24px;display:flex;align-items:center;justify-content:space-between;gap:16px">
-          <a href="/" aria-label="Plivex home" style="display:flex;align-items:center;gap:10px;color:#171717;text-decoration:none;font-weight:800;font-size:21px"><span aria-hidden="true" style="display:grid;place-items:center;width:38px;height:38px;border-radius:11px;background:#6D28D9;color:white">P</span>Plivex</a>
-          <nav aria-label="Main navigation" style="display:flex;gap:18px;align-items:center;font-size:14px"><a href="/features" style="color:#4B5563;text-decoration:none">Features</a><a href="/pricing" style="color:#4B5563;text-decoration:none">Pricing</a><a href="/login" style="color:#4B5563;text-decoration:none">Log in</a></nav>
-        </header>
-        <section style="max-width:1120px;margin:0 auto;padding:58px 24px 72px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:42px;align-items:center">
-          <div>
-            <p style="margin:0 0 14px;color:#6D28D9;font-size:13px;font-weight:800;letter-spacing:.08em;text-transform:uppercase">Smart invoicing and business management</p>
-            <h1 style="max-width:620px;margin:0 0 18px;font-size:clamp(36px,6vw,58px);line-height:1.08;letter-spacing:-.04em">Invoicing and everyday business, in one workspace.</h1>
-            <p style="max-width:570px;margin:0 0 26px;color:#5B6472;font-size:17px;line-height:1.7">Bring invoices, customers, stock, expenses and reports into one connected workspace. India GST workflows are available today; Global capabilities are being introduced in stages.</p>
-            <div style="display:flex;flex-wrap:wrap;gap:12px"><a href="/register" style="display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border-radius:10px;background:#6D28D9;color:white;text-decoration:none;font-weight:750">Create your free account</a><a href="/features" style="display:inline-flex;align-items:center;justify-content:center;min-height:48px;padding:0 22px;border:1px solid #DDD6FE;border-radius:10px;color:#5B21B6;text-decoration:none;font-weight:700">Explore features</a></div>
-            <p style="margin:14px 0 0;color:#6B7280;font-size:12px">Invoices · Inventory · CRM · Quotations · Expenses · Reports</p>
-          </div>
-          <div aria-label="Plivex product feature preview" style="padding:24px;border:1px solid #E9E5F2;border-radius:22px;background:white;box-shadow:0 18px 55px rgba(31,24,50,.08)">
-            <div style="display:flex;justify-content:space-between;align-items:center;padding-bottom:18px;border-bottom:1px solid #F0EDF5"><strong style="font-size:17px">Business overview</strong><span style="padding:6px 10px;border-radius:20px;background:#F3EEFF;color:#6D28D9;font-size:11px;font-weight:700">PRODUCT PREVIEW</span></div>
-            <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:18px 0">
-              <div style="padding:16px;border-radius:13px;background:#F8F7FC"><span style="color:#6B7280;font-size:12px">Invoicing</span><strong style="display:block;margin-top:7px;font-size:20px">GST invoices</strong></div>
-              <div style="padding:16px;border-radius:13px;background:#F8F7FC"><span style="color:#6B7280;font-size:12px">Inventory</span><strong style="display:block;margin-top:7px;font-size:20px">Stock tracking</strong></div>
-              <div style="padding:16px;border-radius:13px;background:#F8F7FC"><span style="color:#6B7280;font-size:12px">Customers</span><strong style="display:block;margin-top:7px;font-size:20px">CRM records</strong></div>
-              <div style="padding:16px;border-radius:13px;background:#F8F7FC"><span style="color:#6B7280;font-size:12px">Operations</span><strong style="display:block;margin-top:7px;font-size:20px">Expenses & reports</strong></div>
-            </div>
-            <p style="margin:0;color:#7B8190;font-size:12px;line-height:1.6">Illustrative feature summary, not live customer or business data.</p>
-          </div>
-        </section>
-        <footer style="padding:20px 24px;border-top:1px solid #E9E5F2;text-align:center;color:#7B8190;font-size:12px">Plivex · GST billing and business management software</footer>
-        <noscript><p style="max-width:700px;margin:0 auto;padding:0 24px 30px;color:#6B7280;text-align:center">JavaScript is required for the interactive Plivex workspace. You can still explore the <a href="/features">features</a> and <a href="/pricing">pricing</a>.</p></noscript>
+      <main id="plivex-boot-fallback" class="plivex-boot-screen" role="status" aria-live="polite" aria-label="Preparing Plivex">
+        <div class="plivex-boot-brand">
+          <span class="plivex-boot-logo"><img src="/favicon.ico" alt="Plivex" width="64" height="64" /></span>
+          <p>Plivex is loading…</p>
+        </div>
+        <noscript><p class="plivex-boot-noscript">JavaScript is required to use the interactive Plivex workspace. You can still visit <a href="/features">features</a> and <a href="/pricing">pricing</a>.</p></noscript>
       </main>
     </div>
     <script>

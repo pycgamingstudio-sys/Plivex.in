@@ -47,16 +47,24 @@ Deno.serve(async (req: Request) => {
     const planId = requestedPlanId;
 
     const { data: profile, error: profileError } = await authClient.from("profiles")
-      .select("email,full_name,workspace_id,role").eq("id", user.id).maybeSingle();
+      .select("email,full_name,workspace_id,role,billing_country_code").eq("id", user.id).maybeSingle();
     if (profileError) return json({ error: "Could not load profile." }, 500, origin);
+    const { data: savedBillingAddress, error: addressProfileError } = await authClient.from("billing_addresses")
+      .select("country_code,first_line,second_line,city,region,postal_code").eq("user_id", user.id).maybeSingle();
+    if (addressProfileError) return json({ error: "Could not load your saved billing address." }, 500, origin);
     if (!profile?.workspace_id) return json({ error: "Your account is not linked to a workspace yet." }, 409, origin);
     if (!["admin","owner"].includes(String(profile.role || "").toLowerCase())) return json({ error: "Only the workspace owner or admin can purchase or change a subscription." }, 403, origin);
 
-    const [{ data: business }, { data: workspace }] = await Promise.all([
+    const [{ data: business, error: businessError }, { data: workspace, error: workspaceError }] = await Promise.all([
       authClient.from("business_profile").select("country_code,locale_code").eq("workspace_id", profile.workspace_id).maybeSingle(),
       authClient.from("workspace_settings").select("country_code,locale_code,currency_code").eq("workspace_id", profile.workspace_id).maybeSingle(),
     ]);
-    const countryCode = String(workspace?.country_code || business?.country_code || "").trim().toUpperCase();
+    if (businessError || workspaceError) {
+      console.error("Paddle workspace billing lookup failed", { businessCode: businessError?.code, workspaceCode: workspaceError?.code });
+      return json({ error: "Could not verify workspace billing country." }, 500, origin);
+    }
+    // Keep the exact same canonical source order as the Pricing page.
+    const countryCode = String(profile.billing_country_code || workspace?.country_code || business?.country_code || "").trim().toUpperCase();
     if (countryCode === "IN") return json({ error: "India subscriptions use Cashfree. Paddle is reserved for international workspaces." }, 409, origin);
     if (!["US", "GB", "AE", "CA", "AU", "SG"].includes(countryCode)) {
       return json({ error: "International Paddle checkout is only available for non-India workspaces. India uses Cashfree." }, 409, origin);
@@ -65,11 +73,9 @@ Deno.serve(async (req: Request) => {
     if (!billing) return json({ error: "This workspace country has no billing configuration." }, 409, origin);
     if (!billing.paymentEnabled) return json({ error: "Subscriptions are not enabled for this workspace country yet." }, 409, origin);
     const currency = billing.currency;
-    if (workspace?.currency_code && workspace.currency_code !== currency) return json({ error: "Workspace currency does not match its selected country." }, 409, origin);
+    const expectedWorkspaceCurrency = countryCode === "AE" ? "AED" : currency;
+    // Billing country is an account-level preference and may differ from the workspace operating currency.
     const plan = PLANS[planId];
-    const amountMinor = plan.period === "year" ? undefined : billing.monthly?.[plan.tier];
-    if (typeof amountMinor !== "number" || !Number.isSafeInteger(amountMinor) || amountMinor <= 0) return json({ error: "This plan is not available for the selected workspace country." }, 409, origin);
-
     const priceSecret = `PADDLE_PRICE_ID_${countryCode}_${planId.toUpperCase()}`;
     const priceId = Deno.env.get(priceSecret);
     if (!priceId || !/^pri_[a-z0-9]{20,30}$/i.test(priceId)) {
@@ -80,11 +86,79 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Paddle is not configured yet. Add PADDLE_API_KEY and PADDLE_ENV in Supabase Edge Function secrets.", code: "PADDLE_NOT_CONFIGURED" }, 503, origin);
     }
 
+    // Resolve the authoritative Paddle catalog price for both monthly and yearly
+    // plans. Annual plans previously had no local amount, which made every
+    // yearly checkout fail before a transaction could be created.
+    const priceResponse = await paddleApi(`/prices/${priceId}`);
+    const paddlePrice = priceResponse?.data;
+    const amountMinor = minorUnits(paddlePrice?.unit_price?.amount);
+    const priceCurrency = String(paddlePrice?.unit_price?.currency_code || "").toUpperCase();
+    const priceInterval = String(paddlePrice?.billing_cycle?.interval || "");
+    const priceFrequency = Number(paddlePrice?.billing_cycle?.frequency || 0);
+    const configuredMonthlyAmount = billing.monthly?.[plan.tier];
+    if (paddlePrice?.status !== "active" || amountMinor === null || amountMinor <= 0
+      || priceCurrency !== currency || priceInterval !== plan.period || priceFrequency !== 1
+      || (plan.period === "month" && amountMinor !== configuredMonthlyAmount)) {
+      return json({ error: "The configured Paddle price does not match this workspace country, currency, or billing period." }, 409, origin);
+    }
+
     const orderId = newOrderId();
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const email = String(profile.email || user.email || "").trim().toLowerCase();
     if (!email) return json({ error: "Account email is missing." }, 400, origin);
     const localeCode = String(workspace?.locale_code || business?.locale_code || PADDLE_DEFAULT_LOCALE[countryCode] || "en");
+    if (!savedBillingAddress || String(savedBillingAddress.country_code || "").toUpperCase() !== countryCode) {
+      return json({ error: "Please complete your billing address in Plivex before continuing to Paddle." }, 409, origin);
+    }
+    const addressPayload = {
+      first_line: String(savedBillingAddress.first_line || "").trim(),
+      ...(savedBillingAddress.second_line ? { second_line: String(savedBillingAddress.second_line).trim() } : {}),
+      city: String(savedBillingAddress.city || "").trim(),
+      ...(savedBillingAddress.region ? { region: String(savedBillingAddress.region).trim() } : {}),
+      ...(savedBillingAddress.postal_code ? { postal_code: String(savedBillingAddress.postal_code).trim() } : {}),
+      country_code: countryCode,
+    };
+    if (!addressPayload.first_line || !addressPayload.city || (["US","GB","CA","AU","SG"].includes(countryCode) && !addressPayload.postal_code)) {
+      return json({ error: "Your saved billing address is incomplete. Please update it in Plivex." }, 409, origin);
+    }
+    // Reuse the Paddle customer and create/reuse the exact billing address saved in Plivex.
+    const customerList = await paddleApi(`/customers?email=${encodeURIComponent(email)}`);
+    const existingCustomer = (Array.isArray(customerList?.data) ? customerList.data : [])
+      .find((item: any) => String(item?.email || "").toLowerCase() === email && item?.status === "active");
+    let paddleCustomerId = String(existingCustomer?.id || "");
+    if (!paddleCustomerId) {
+      const createdCustomer = await paddleApi("/customers", {
+        method: "POST",
+        body: JSON.stringify({ email, locale: localeCode.split("-")[0] || "en" }),
+      });
+      paddleCustomerId = String(createdCustomer?.data?.id || "");
+    }
+    if (!/^ctm_[a-z0-9]{26}$/i.test(paddleCustomerId)) throw new Error("Paddle customer could not be prepared.");
+    const addressList = await paddleApi(`/customers/${paddleCustomerId}/addresses`);
+    const matchingAddress = (Array.isArray(addressList?.data) ? addressList.data : [])
+      .find((item: any) => item?.status === "active"
+        && String(item?.country_code || "").toUpperCase() === countryCode
+        && String(item?.first_line || "").trim().toLowerCase() === addressPayload.first_line.toLowerCase()
+        && String(item?.second_line || "").trim().toLowerCase() === String(addressPayload.second_line || "").toLowerCase()
+        && String(item?.city || "").trim().toLowerCase() === addressPayload.city.toLowerCase()
+        && String(item?.region || "").trim().toLowerCase() === String(addressPayload.region || "").toLowerCase()
+        && String(item?.postal_code || "").trim().toLowerCase() === String(addressPayload.postal_code || "").toLowerCase());
+    let paddleAddressId = matchingAddress?.id && /^add_[a-z0-9]{26}$/i.test(String(matchingAddress.id))
+      ? String(matchingAddress.id) : "";
+    if (!paddleAddressId) {
+      const createdAddress = await paddleApi(`/customers/${paddleCustomerId}/addresses`, {
+        method: "POST",
+        body: JSON.stringify({ description: "Plivex billing address", ...addressPayload }),
+      });
+      const createdId = String(createdAddress?.data?.id || "");
+      if (!/^add_[a-z0-9]{26}$/i.test(createdId)
+        || String(createdAddress?.data?.country_code || "").toUpperCase() !== countryCode) {
+        throw new Error("Paddle could not save the billing address.");
+      }
+      paddleAddressId = createdId;
+    }
+
+
     const { data: order, error: insertError } = await admin.from("subscriptions").insert({
       user_id: user.id, user_email: email, workspace_id: profile.workspace_id,
       plan: planId, plan_id: planId, plan_name: plan.name, tier: plan.tier,
@@ -105,9 +179,15 @@ Deno.serve(async (req: Request) => {
         headers: { "Idempotency-Key": orderId },
         body: JSON.stringify({
           items: [{ price_id: priceId, quantity: 1 }],
+          // Lock the transaction to the workspace's configured billing currency.
+          // This prevents Paddle's checkout locale from silently converting the
+          // selected country price into a different display/transaction currency.
+          currency_code: currency,
+          customer_id: paddleCustomerId,
+          address_id: paddleAddressId,
           collection_mode: "automatic",
           enable_checkout: true,
-          checkout: { url: appBase + "/payment-result" },
+          checkout: { url: appBase + "/payment-result?provider=paddle&payment=pending" },
           custom_data: {
             plivex_order_id: orderId,
             plivex_subscription_id: order.id,
@@ -123,7 +203,8 @@ Deno.serve(async (req: Request) => {
       const checkoutUrl = transaction?.checkout?.url;
       const subtotalMinor = minorUnits(transaction?.details?.totals?.subtotal);
       if (typeof checkoutUrl !== "string" || !checkoutUrl.startsWith("https://")
-        || transaction?.currency_code !== currency || subtotalMinor !== amountMinor) {
+        || transaction?.currency_code !== currency || subtotalMinor !== amountMinor || transaction?.customer_id !== paddleCustomerId
+        || transaction?.address_id !== paddleAddressId) {
         throw new Error("Paddle price configuration does not match the workspace currency and saved plan price.");
       }
       const { error: updateError } = await admin.from("subscriptions").update({
@@ -134,7 +215,7 @@ Deno.serve(async (req: Request) => {
       if (updateError) throw new Error("Could not save the Paddle transaction reference.");
       return json({
         ok: true, checkoutUrl, transactionId: transaction.id, environment: paddle.environment,
-        currency, amountMinor, countryCode, planId,
+        currency, amountMinor, countryCode, planId, email, customerId: paddleCustomerId, addressId: paddleAddressId,
       }, 200, origin);
     } catch (error) {
       await admin.from("subscriptions").update({ status: "failed", payment_status: "failed", provider_payment_status: "failed", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "created");

@@ -1,0 +1,39 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt } from "./nova-scheduled-tasks.mjs";
+
+test("only explicit read-only report prompts are auto-classified", () => {
+  assert.equal(classifyNovaScheduledPrompt("Show me yesterday's sales summary"), "sales");
+  assert.equal(classifyNovaScheduledPrompt("Pending invoices report"), "pending_invoices");
+  assert.equal(classifyNovaScheduledPrompt("Low stock alerts"), "low_stock");
+  assert.equal(classifyNovaScheduledPrompt("Add expense for Yash"), null);
+  assert.equal(classifyNovaScheduledPrompt("Create an invoice and show sales"), null);
+  assert.equal(classifyNovaScheduledPrompt("Remind me to call the supplier"), null);
+});
+
+test("daily schedule resolves in the requested timezone and advances after its local time", () => {
+  const task = { schedule_kind: "daily", timezone: "Asia/Kolkata", metadata: { localTime: "09:00" } };
+  const before = new Date("2026-11-30T02:00:00.000Z");
+  const next = new Date(nextNovaRunAt(task, before));
+  assert.equal(next.toISOString(), "2026-11-30T03:30:00.000Z");
+  const after = new Date("2026-11-30T04:00:00.000Z");
+  const nextAfter = new Date(nextNovaRunAt(task, after));
+  assert.equal(nextAfter.toISOString(), "2026-12-01T03:30:00.000Z");
+});
+
+test("weekly and monthly schedules move forward when today's run has passed", () => {
+  const weekly = nextNovaRunAt({ schedule_kind: "weekly", timezone: "UTC", metadata: { localTime: "08:00", weekday: 1 } }, new Date("2026-11-30T09:00:00Z"));
+  assert.equal(weekly, "2026-12-07T08:00:00.000Z");
+  const monthly = nextNovaRunAt({ schedule_kind: "monthly", timezone: "UTC", metadata: { localTime: "08:00", dayOfMonth: 1 } }, new Date("2026-11-30T09:00:00Z"));
+  assert.equal(monthly, "2026-12-01T08:00:00.000Z");
+});
+
+test("scheduled report summaries clearly separate counts and totals", () => {
+  const report = buildNovaScheduledReport("pending_invoices", { invoices: [
+    { is_draft: false, status: "Pending", total: 120, currency: "INR" },
+    { is_draft: false, status: "Paid", total: 80, currency: "INR" },
+    { is_draft: true, status: "Pending", total: 40, currency: "INR" },
+  ] });
+  assert.match(report.text, /Pending invoices: 1/);
+  assert.match(report.text, /₹120/);
+});

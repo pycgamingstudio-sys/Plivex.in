@@ -15,18 +15,18 @@ test("production build edition cannot be downgraded by a local .env value", asyn
   assert.match(verifier, /content="unified"/);
 });
 
-test("the actual View Plans modal uses the authenticated workspace country and never defaults to INR", async () => {
+test("the canonical in-app paywall resolves authenticated workspace country and never defaults to INR", async () => {
   const home = await read("../../pages/Home.jsx");
-  const modal = await read("../../components/invoice/InvoicePricingModal.jsx");
-  assert.match(home, /countryCode=\{user\?\.country_code \|\| workspaceTaxProfile\?\.countryCode \|\| ""\}/);
-  assert.match(home, /currencyCode=\{user\?\.currency_code \|\| workspaceTaxProfile\?\.currencyCode \|\| ""\}/);
-  assert.match(home, /profileLoading=\{workspaceTaxProfileLoading && !\(user\?\.country_code && user\?\.currency_code\)\}/);
-  assert.match(modal, /countryCode = "", currencyCode = ""/);
-  assert.match(modal, /normalizedCountryCode === "IN"/);
-  assert.match(modal, /No substitute pricing is shown/);
-  assert.match(modal, /normalizedCurrencyCode === "INR"/);
-  assert.match(modal, /normalizedCurrencyCode === billingConfig\.currency/);
-  assert.doesNotMatch(modal, /countryCode = "IN", currencyCode = "INR"/);
+  const paywall = await read("../../lib/paywall.jsx");
+  assert.match(home, /openPaywall: openCanonicalPaywall/);
+  assert.match(home, /resumeInvoiceDownload: true/);
+  assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen/);
+  assert.match(paywall, /resolveWorkspaceBillingContext\(countryCode, currencyCode\)/);
+  assert.match(paywall, /select\("country_code, currency_code"\)/);
+  assert.match(paywall, /Workspace country and currency could not be verified/);
+  assert.match(paywall, /startPaddleCheckout/);
+  assert.match(paywall, /startCashfreeCheckout/);
+  assert.doesNotMatch(paywall, /countryCode = "IN", currencyCode = "INR"/);
 });
 
 test("pricing and regional invoice currency use the authenticated canonical workspace country without a second settings request", async () => {

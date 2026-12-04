@@ -2,11 +2,11 @@
 
 **Snapshot:** Priority 4 business intelligence branch, inspected 2026-11-30. Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
-There are **61 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
+There are **62 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 
 ## Entry points and gateway JWT configuration
 
-- `verify_jwt = false` is explicitly configured for seven handlers. Each has a documented handler-level authentication contract; see comments in `supabase/config.toml` and the handler itself.
+- `verify_jwt = false` is explicitly configured for eight handlers. Each has a documented handler-level authentication contract; see comments in `supabase/config.toml` and the handler itself.
 - `verify_jwt = true` is explicit for ten handlers.
 - All remaining functions have no per-function override in `supabase/config.toml`; the Supabase platform default applies. This table does not replace inspection of the deployed project configuration.
 
@@ -45,6 +45,7 @@ There are **61 top-level function entrypoints**. A folder name is an externally 
 | `list-invoices` | Sales & documents | platform default — no override |
 | `manage-cashfree-subscription` | Payments | true — explicit |
 | `manage-workspace-member` | Workspace & operations | platform default — no override |
+| `nova-scheduled-runner` | Nova / scheduled reports | false — private cron secret required in handler |
 | `paddle-webhook` | Payments | platform default — no override |
 | `phonepe-return` | Payments | platform default — no override |
 | `phonepe-webhook` | Payments | platform default — no override |
@@ -81,6 +82,7 @@ There are **61 top-level function entrypoints**. A folder name is an externally 
 | `cashfree-webhook` | Cashfree HMAC webhook signature. |
 | `cashfree-return` | Signed opaque order ID followed by server-to-server Cashfree verification. |
 | `global-supplier-portal` | Single-use hashed public tokens for portal actions; management actions validate Supabase JWT in-handler. |
+| `nova-scheduled-runner` | Private random cron secret is checked in-handler; browser JWT is not accepted as scheduler authorization. |
 | `workspace-platform` | One-time hashes for public signing links and API-key/MCP calls; workspace actions authenticate in-handler. |
 | `workspace-whatsapp-webhook` | Meta webhook HMAC signature. |
 | `workspace-supplier-portal` | Single-use hashed supplier onboarding tokens; management actions authenticate in-handler. |

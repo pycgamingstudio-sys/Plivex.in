@@ -12,7 +12,6 @@ import StockTab from "@/components/dashboard/StockTab";
 import IndiaPart4Tab from "@/components/dashboard/IndiaPart4Tab";
 import TeamManagement from "@/pages/TeamManagement";
 import ChatWidget from "@/components/dashboard/ChatWidget";
-import AssistantWidget from "@/components/AssistantWidget";
 import ReconciliationTab from "@/components/dashboard/ReconciliationTab";
 import WelcomePopup from "@/components/WelcomePopup";
 import { seedDashboard } from "@/lib/dashboardData";
@@ -210,7 +209,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}
           {tab === "books" && <BooksTab />}
-          {tab === "ai" && <section className="mx-auto max-w-3xl rounded-2xl border border-violet-100 bg-white p-6 shadow-sm"><div className="flex items-center gap-2 text-lg font-bold text-slate-900"><Sparkles className="h-5 w-5 text-violet-700" />Plivex AI assistant</div><p className="mt-2 text-sm leading-6 text-slate-600">Ask business questions in Hindi or English, or use the assistant to review documents and workspace information. The existing assistant panel has been opened for you.</p></section>}
+          {tab === "ai" && <section className="mx-auto max-w-3xl rounded-2xl border border-violet-100 bg-white p-6 shadow-sm"><div className="flex items-center gap-2 text-lg font-bold text-slate-900"><Sparkles className="h-5 w-5 text-violet-700" />Plivex AI assistant</div><p className="mt-2 text-sm leading-6 text-slate-600">Ask business questions in Hindi or English, or use the assistant to review documents and workspace information.</p><NavLink to="/nova" className="mt-4 inline-flex rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white">Open Plivex Nova</NavLink></section>}
           {tab === "reports" && <ReportsTab />}
           {tab === "crm" && <CrmTab intent={intent} onConsumeIntent={consume} />}
           {tab === "stock" && <StockTab />}
@@ -230,7 +229,6 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
       <PresenceBeacon />
       <WelcomePopup userId={user?.id} planName={planName} plan={plan} planLoading={planLoading} />
       <ChatWidget />
-      <AssistantWidget openOnMount={tab === "ai"} />
 
       {moreOpen && (
         <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => setMoreOpen(false)}>

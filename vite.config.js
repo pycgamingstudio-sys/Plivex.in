@@ -5,8 +5,8 @@ import { defineConfig, loadEnv } from 'vite'
 
 // Vite builds static assets before Wrangler deploys the Worker. Wrangler vars
 // are therefore not automatically available as import.meta.env during build.
-// Use explicit VITE_* environment values first, then the public allowlisted
-// values in the edition-specific Wrangler config so clean CI builds match the Worker configuration.
+// Read the public allowlisted values from the edition-specific Wrangler config
+// so clean CI builds and the deployed Worker use the same Paddle configuration.
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), 'VITE_')
   // CI/deploy command-line edition is authoritative; .env files must never silently turn a unified production build back into India-only.
@@ -27,6 +27,11 @@ export default defineConfig(({ mode }) => {
     VITE_SUPABASE_ANON_KEY: env.VITE_SUPABASE_ANON_KEY || workerVars.VITE_SUPABASE_ANON_KEY,
     VITE_API_BASE_URL: env.VITE_API_BASE_URL || workerVars.VITE_API_BASE_URL,
     VITE_ASSISTANT_API_BASE_URL: env.VITE_ASSISTANT_API_BASE_URL || workerVars.VITE_ASSISTANT_API_BASE_URL,
+    // Paddle client-side tokens are explicitly public. The production Worker
+    // config is authoritative so GitHub/Cloudflare secret-scope differences
+    // cannot silently produce a tokenless browser bundle.
+    VITE_PADDLE_ENV: workerVars.VITE_PADDLE_ENV || process.env.VITE_PADDLE_ENV || env.VITE_PADDLE_ENV || 'sandbox',
+    VITE_PADDLE_CLIENT_TOKEN: workerVars.VITE_PADDLE_CLIENT_TOKEN || process.env.VITE_PADDLE_CLIENT_TOKEN || env.VITE_PADDLE_CLIENT_TOKEN || '',
   }
 
   if (!publicBuildEnv.VITE_SUPABASE_URL || !publicBuildEnv.VITE_SUPABASE_ANON_KEY) {

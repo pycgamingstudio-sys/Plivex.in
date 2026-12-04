@@ -18,6 +18,12 @@ test("primary workspace modules have stable direct URLs", () => {
   assert.doesNotMatch(homeGate, /key=\{location\.pathname\}/);
 });
 
+test("the workspace AI shortcut links to the persistent Nova page", () => {
+  assert.match(dashboard, /<NavLink to="\/nova"/);
+  assert.doesNotMatch(dashboard, /<AssistantWidget\b/);
+  assert.match(app, /path="\/nova" element=\{<NovaPage/);
+});
+
 test("Business Tools is a primary destination with category and individual tool routes", () => {
   assert.match(nav, /to: "\/platform", label: "Business tools center"/);
   assert.match(app, /path="\/platform\/:group"/);

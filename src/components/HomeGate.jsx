@@ -3,11 +3,9 @@ import { Link, Navigate, useLocation } from "react-router-dom";
 import { LayoutDashboard, ReceiptText, BookOpen, MoreHorizontal } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { APP_EDITION, isUnifiedBuild } from "@/api/backendClient";
-import AppLayout from "@/components/AppLayout";
-import Logo from "@/components/Logo";
+import PlivexLoadingScreen from "@/components/PlivexLoadingScreen";
 import { lazy } from "react";
 const Dashboard = lazy(() => import("@/pages/Dashboard"));
-const GlobalApp = lazy(() => import("@/global/GlobalApp"));
 const GuestDashboard = lazy(() => import("@/pages/GuestDashboard"));
 import TrialGate from "@/components/TrialGate";
 
@@ -29,22 +27,18 @@ export default function HomeGate({ initialTab: routeInitialTab }) {
   }, [isAuthenticated]);
 
   if (isLoadingPublicSettings || isLoadingAuth) {
-    return (
-      <div className="plivex-auth-shell fixed inset-0 flex flex-col items-center justify-center gap-3" role="status" aria-label="Loading Plivex">
-        <Logo className="h-12 w-12" />
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-violet-100 border-t-[#6D28D9]" aria-hidden="true" />
-        <span className="text-xs font-semibold text-slate-500">Preparing your Plivex workspace…</span>
-      </div>
-    );
+    return <PlivexLoadingScreen />;
   }
 
   if (!isAuthenticated) return <GuestDashboard />;
-  // A unified Plivex build always uses the canonical Main Workspace UI.
-  // Non-India country settings must never route an account into GlobalApp.
-  const isGlobalWorkspace = !isUnifiedBuild && APP_EDITION === "global";
+
+  // The former standalone Global Workspace product is retired. Only its
+  // non-unified legacy edition build sees this notice; unified Main Workspace
+  // country workspaces (including non-India countries) are not affected.
+  const isRetiredStandaloneGlobalBuild = !isUnifiedBuild && APP_EDITION === "global";
+  if (isRetiredStandaloneGlobalBuild) return <RetiredStandaloneGlobalWorkspaceNotice />;
 
   if (pending === "create-invoice") return <Navigate to="/invoice-builder" replace />;
-  if (isGlobalWorkspace) return <TrialGate><AppLayout><GlobalApp section="overview" /></AppLayout></TrialGate>;
   if (pending === "settings") return <Navigate to="/settings" replace />;
   // The workspace dashboard is an internal screen, so it sits behind the same
   // Apply the same plan-limit recovery banner as other internal routes; expired subscriptions fall back to Free.
@@ -76,4 +70,25 @@ export default function HomeGate({ initialTab: routeInitialTab }) {
       </Link>)}
     </nav>
   </div></TrialGate>;
+}
+
+function RetiredStandaloneGlobalWorkspaceNotice() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-slate-50 px-5 py-12 text-slate-900">
+      <section className="w-full max-w-xl rounded-3xl border border-slate-200 bg-white p-8 shadow-sm sm:p-10" aria-labelledby="retired-workspace-title">
+        <div className="mb-6 inline-flex items-center rounded-full border border-rose-200 bg-rose-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-rose-700">
+          Retired workspace
+        </div>
+        <h1 id="retired-workspace-title" className="text-2xl font-bold tracking-tight sm:text-3xl">
+          This standalone Global Workspace is retired
+        </h1>
+        <p className="mt-4 text-sm leading-7 text-slate-600 sm:text-base">
+          Plivex now operates through one unified Main Workspace for all supported countries. This legacy standalone interface is no longer available.
+        </p>
+        <p className="mt-3 text-sm leading-7 text-slate-600">
+          Historical records and compatibility services are being preserved. This notice does not affect Global-country workspaces inside the current Main Workspace.
+        </p>
+      </section>
+    </main>
+  );
 }

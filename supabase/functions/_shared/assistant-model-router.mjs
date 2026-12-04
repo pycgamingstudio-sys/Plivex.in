@@ -1,18 +1,16 @@
 import { acquireProviderPermit, recordProviderFailure, recordProviderSuccess } from "./assistant-provider-circuit-breaker.mjs";
 
 const GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
-export const DEFAULT_GEMINI_MODELS = ["gemini-3.8-flash", "gemini-3.5-flash-lite"];
+// Prefer the model that has been returning successful responses in production.
+export const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 export const DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
-// Use the live free-model router first, then current explicit free fallbacks.
-// Explicit free models with provider-side no-training policies. Avoid the
-// dynamic free router and providers that are incompatible with data_collection=deny.
-export const DEFAULT_OPENROUTER_MODELS = [
-  "google/gemma-4-31b-it:free",
-  "google/gemma-4-26b-a4b-it:free",
-];
+// Use OpenRouter's dynamic free-model router to avoid stale provider endpoints.
+// The request payload below still enforces strict ZDR and denies data collection;
+// never loosen those constraints merely to make a provider respond.
+export const DEFAULT_OPENROUTER_MODELS = ["openrouter/free"];
 
 function openAiMessages(geminiBody) {
   const systemText = (geminiBody?.system_instruction?.parts || [])
@@ -234,7 +232,8 @@ export function hasPdfAttachmentRequest(body) {
 function requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema) {
   if (attempt.provider !== "gemini") return requestOptions;
   const body = JSON.parse(requestOptions.body);
-  const shouldStripSchema = simplifySchema || attempt.model !== preferredGeminiModel;
+  // Gemini 3.5 Flash Lite rejects Nova's full nested action schema even when it is the primary model. Always use JSON mode without responseSchema for this model; the server validates and normalizes the returned JSON before any action can run.
+  const shouldStripSchema = simplifySchema || attempt.model !== preferredGeminiModel || attempt.model === "gemini-3.5-flash-lite";
   if (!shouldStripSchema || !body?.generationConfig?.responseSchema) return requestOptions;
   const fallbackBody = {
     ...body,
@@ -253,6 +252,7 @@ export async function generateWithFallback({
   groqKey,
   openRouterKey,
   enableGroq = false,
+  enableOpenRouterZdrCompatible = false,
   preferredGeminiModel = DEFAULT_GEMINI_MODELS[0],
   simplifySchema = false,
   fetchImpl = fetch,
@@ -266,7 +266,7 @@ export async function generateWithFallback({
   if (geminiKey) {
     const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
     for (const [index, model] of orderedGeminiModels.entries()) {
-      attempts.push({ provider: "gemini", model, timeoutMs: model === DEFAULT_GEMINI_MODELS[1] ? 8000 : 12000 });
+      attempts.push({ provider: "gemini", model, timeoutMs: model === "gemini-3.5-flash-lite" ? 20000 : 8000 });
     }
   }
   // Groq's current GPT-OSS endpoints are metered. Keep them off unless the
@@ -274,7 +274,8 @@ export async function generateWithFallback({
   if (!hasPdfAttachment && groqKey && enableGroq) {
     for (const model of DEFAULT_GROQ_MODELS) attempts.push({ provider: "groq", model });
   }
-  if (!hasPdfAttachment && openRouterKey) {
+  // Production logs show no OpenRouter free endpoint satisfies strict ZDR. Require an explicit verified compatible route.
+  if (!hasPdfAttachment && openRouterKey && enableOpenRouterZdrCompatible) {
     for (const model of DEFAULT_OPENROUTER_MODELS) attempts.push({ provider: "openrouter", model });
   }
   let lastStatus = 503;
@@ -333,6 +334,11 @@ export async function generateWithFallback({
           const errorPayload = await response.json().catch(() => ({}));
           const providerError = errorPayload?.error || {};
           const detail = String(providerError.message || providerError.status || "upstream_error").slice(0, 180);
+          const retryHint = detail.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
+          if (retryHint) {
+            const hinted = Number(retryHint[1] || 0) * 3600 + Number(retryHint[2] || 0) * 60 + Number(retryHint[3] || 0);
+            if (hinted > 0) retryAfterSeconds = Math.ceil(hinted);
+          }
           lastStatus = response.status;
           providerFailures.push({ provider: "gemini", model: attempt.model, status: response.status, reason: detail });
           recordProviderFailure("gemini", response.status, Date.now(), retryAfterSeconds, attempt.model);
@@ -372,13 +378,14 @@ export async function generateWithFallback({
   }
   const allProvidersRateLimited = providerFailures.length > 0 && providerFailures.every((failure) => failure.status === 429);
   const hadTimeout = providerFailures.some((failure) => failure.status === 504);
+  const noPrivacyCompatibleBackup = providerFailures.some((failure) => failure.provider === "openrouter" && failure.status === 404 && /no endpoints found matching your data policy|zero data retention/i.test(String(failure.reason || "")));
   const lastProviderFailure = providerFailures[providerFailures.length - 1] || null;
   return {
     ok: false,
     provider: lastProviderFailure?.provider || "unknown",
     model: lastProviderFailure?.model || "unknown",
-    status: allProvidersRateLimited ? 429 : hadTimeout ? 503 : lastStatus === 504 ? 504 : 503,
-    failureCode: allProvidersRateLimited ? "ALL_PROVIDERS_RATE_LIMITED" : hadTimeout ? "MIXED_PROVIDER_FAILURES" : "PROVIDERS_UNAVAILABLE",
+    status: allProvidersRateLimited ? 429 : hadTimeout || noPrivacyCompatibleBackup ? 503 : lastStatus === 504 ? 504 : 503,
+    failureCode: allProvidersRateLimited ? "ALL_PROVIDERS_RATE_LIMITED" : noPrivacyCompatibleBackup ? "NO_PRIVACY_COMPATIBLE_BACKUP" : hadTimeout ? "MIXED_PROVIDER_FAILURES" : "PROVIDERS_UNAVAILABLE",
     providerFailures,
     retryAfterSeconds,
   };

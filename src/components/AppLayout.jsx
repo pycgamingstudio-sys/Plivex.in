@@ -1,4 +1,4 @@
-import { NavLink, Outlet } from "react-router-dom";
+import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import PresenceBeacon from "@/components/PresenceBeacon";
 import Logo from "@/components/Logo";
@@ -9,10 +9,11 @@ import { useAuth } from "@/lib/AuthContext";
 import { APP_EDITION } from "@/api/backendClient";
 import { getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
-import { LayoutDashboard, Users, Package, FileText, Handshake, Warehouse, Calculator, ShoppingCart, MoreHorizontal, ChevronDown, Moon, Sun, ShieldCheck } from "lucide-react";
+import { LayoutDashboard, Users, Package, FileText, Handshake, Warehouse, Calculator, ShoppingCart, MoreHorizontal, ChevronDown, Moon, Sun, ShieldCheck, Sparkles } from "lucide-react";
 
 const GLOBAL_NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
+  { to: "/nova", label: "Nova AI", icon: Sparkles },
   { to: "/quotations", label: "Quotations", icon: FileText },
   { to: "/expenses", label: "Purchase", icon: ShoppingCart },
   { to: "/accounting", label: "Reports", icon: Calculator },
@@ -27,6 +28,8 @@ const navPillClass = (isActive) =>
 
 export default function AppLayout({ children }) {
   const { role } = useRole();
+  const location = useLocation();
+  const isNovaRoute = location.pathname === "/nova";
   const { user, logout } = useAuth();
   const { features: workspaceFeatures } = useWorkspaceFeatures(user?.workspace_id);
   const { canAccess, openPaywall } = usePaywall();
@@ -79,8 +82,8 @@ export default function AppLayout({ children }) {
   });
 
   return (
-    <div className={`plivex-main-layout min-h-screen bg-background ${!isGlobal && isDark ? "dark" : ""}`}>
-      <header className="sticky top-0 z-20 border-b border-[#E8E7EF] bg-white/95 shadow-[0_1px_2px_rgba(24,24,40,.025)] backdrop-blur-xl">
+    <div className={`plivex-main-layout ${isNovaRoute ? "flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-background" : "min-h-screen bg-background"} ${!isGlobal && isDark ? "dark" : ""}`}>
+      {!isNovaRoute && <header className="sticky top-0 z-20 border-b border-[#E8E7EF] bg-white/95 shadow-[0_1px_2px_rgba(24,24,40,.025)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex min-w-0 items-center gap-2">
             <NavLink to="/" className="flex shrink-0 items-center gap-2">
@@ -161,9 +164,9 @@ export default function AppLayout({ children }) {
             )}
           </div>
         </nav>
-      </header>
-      <div className="mx-auto flex max-w-[1600px] items-start">
-        {!isGlobal && <aside aria-label="Primary workspace navigation" className="sticky top-[76px] hidden h-[calc(100dvh-76px)] w-64 shrink-0 flex-col overflow-y-auto border-r border-[#E8E7EF] bg-white px-3 py-5 xl:flex">
+      </header>}
+      <div className={`mx-auto flex ${isNovaRoute ? "nova-route-content min-h-0 w-full max-w-none flex-1 items-stretch" : "max-w-[1600px] items-start"}`}>
+        {!isGlobal && !isNovaRoute && <aside aria-label="Primary workspace navigation" className="sticky top-[76px] hidden h-[calc(100dvh-76px)] w-64 shrink-0 flex-col overflow-y-auto border-r border-[#E8E7EF] bg-white px-3 py-5 xl:flex">
           <p className="px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Workspace</p>
           <nav className="mt-2 space-y-1">
             {items.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors " + (isActive ? "bg-violet-50 text-violet-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950")}>
@@ -179,7 +182,7 @@ export default function AppLayout({ children }) {
             </nav>
           </div>
         </aside>}
-        <main className={`mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-6 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F8F7FC]" : "xl:px-8"}`}>{children ?? <Outlet />}</main>
+        <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-6 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F8F7FC]" : "xl:px-8"}`}>{children ?? <Outlet />}</main>
       </div>
       {!isGlobal && <nav aria-label="Main workspace navigation" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-[#E8E7EF] bg-white/95 shadow-[0_-8px_28px_rgba(24,24,40,.08)] backdrop-blur-xl md:hidden" style={{ gridTemplateColumns: "repeat(" + mobilePrimaryItems.length + ", minmax(0, 1fr))", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
         {mobilePrimaryItems.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-[62px] flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors " + (isActive ? "text-violet-700" : "text-slate-500 hover:text-slate-900")}>

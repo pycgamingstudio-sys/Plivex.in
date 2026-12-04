@@ -1,7 +1,6 @@
 import { supabase } from "@/api/backendClient";
 
 export async function startPaddleCheckout({ planId }) {
-  if (!import.meta.env.VITE_PADDLE_CLIENT_TOKEN) throw new Error("Paddle client token is missing. Add VITE_PADDLE_CLIENT_TOKEN to the frontend environment.");
   const { data, error } = await supabase.functions.invoke("create-paddle-transaction", {
     body: { planId },
   });
@@ -13,10 +12,20 @@ export async function startPaddleCheckout({ planId }) {
     } catch {}
     throw new Error(message);
   }
-  const frontendEnvironment = import.meta.env.VITE_PADDLE_ENV || "sandbox";
-  if (data?.environment && data.environment !== frontendEnvironment) throw new Error("Paddle sandbox/live environment does not match the frontend client token.");
   if (!data?.ok || typeof data.checkoutUrl !== "string" || !data.checkoutUrl.startsWith("https://")) {
     throw new Error(data?.error || "Paddle did not return a valid checkout link.");
+  }
+  try {
+    if (data.transactionId && data.email && data.countryCode) {
+      window.sessionStorage.setItem(`plivex:paddle-checkout:${data.transactionId}`, JSON.stringify({
+        email: data.email,
+        countryCode: data.countryCode,
+        customerId: data.customerId || "",
+        addressId: data.addressId || "",
+      }));
+    }
+  } catch {
+    // If storage is unavailable, Paddle will collect the details itself.
   }
   window.location.assign(data.checkoutUrl);
 }

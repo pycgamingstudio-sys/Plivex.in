@@ -18,7 +18,7 @@ Deno.serve(async(req:Request)=>{
   if(authError||!user)return json({error:"Session expired. Sign in again."},401,origin);
   const body=await req.json().catch(()=>({}));
   if(!isPlanId(body?.planId))return json({error:"Invalid plan."},400,origin);
-  const {data:profile,error:profileError}=await authClient.from("profiles").select("email,full_name,workspace_id,role").eq("id",user.id).maybeSingle();
+  const {data:profile,error:profileError}=await authClient.from("profiles").select("email,full_name,workspace_id,role,billing_country_code").eq("id",user.id).maybeSingle();
   if(profileError)return json({error:"Could not load profile."},500,origin);
   const email=String(profile?.email||user.email||"").trim();
   if(!email)return json({error:"Account email is missing."},400,origin);
@@ -30,10 +30,10 @@ Deno.serve(async(req:Request)=>{
   ]);
   if(businessError||workspaceSettingsError)return json({error:"Could not verify workspace billing country."},500,origin);
   // Canonical workspace_settings takes precedence over the legacy business profile.
-  const countryCode=String(workspaceSettings?.country_code||business?.country_code||"IN").toUpperCase();
+  const countryCode=String(profile.billing_country_code||workspaceSettings?.country_code||business?.country_code||"IN").toUpperCase();
   if(countryCode!=="IN")return json({error:"International subscriptions use Paddle. Cashfree checkout is reserved for India workspaces.",code:"USE_PADDLE"},409,origin);
   const localeCode=String(workspaceSettings?.locale_code||business?.locale_code||"en-IN");
-  if(workspaceSettings?.currency_code && workspaceSettings.currency_code!=="INR")return json({error:"Workspace currency does not match India Cashfree billing.",code:"WORKSPACE_CURRENCY_MISMATCH"},409,origin);
+  // Billing country is account-level and does not change the workspace currency.
   const plan=resolvePlan(body.planId,countryCode);
   if(!plan.available){
     if(plan.reason==="cashfree_currency_unavailable")return json({error:"Cashfree checkout is not yet enabled for "+plan.currency+". Your plan price is saved, but payment will open only after the merchant account confirms this currency.",code:"CURRENCY_NOT_ENABLED"},409,origin);

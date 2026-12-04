@@ -14,6 +14,7 @@ import { safeReturnTo } from "@/lib/authReturnTo";
 import { parseAndValidateInviteCode } from "@/lib/workspace";
 import { clearSessionCache } from "@/lib/sessionCache";
 import { getPendingInviteCode, rememberPendingInviteCode, authPageLink } from "@/components/auth/workspaceInvite";
+import { COUNTRY_REGISTRY } from "@/global/countries/country-registry.js";
 
 function passwordRequirementError(password) {
   if (password.length < 6) return "Password must be at least 6 characters.";
@@ -32,6 +33,15 @@ export default function Register() {
   // Smart role invite links: /register?invite_token=XXXXXX (or ?invite_code=) auto-maps
   // the new user into the parent workspace with their predefined staff role.
   useEffect(() => {
+    // Carry the country selected on public pricing through email confirmation
+    // into the unified workspace onboarding flow.
+    try {
+      const selectedCountry = new URLSearchParams(window.location.search).get("country")?.trim().toUpperCase();
+      const country = COUNTRY_REGISTRY.find((entry) => entry.code === selectedCountry);
+      if (country) {
+        window.localStorage.setItem("plivex.signup.region", JSON.stringify({ countryCode: country.code, localeCode: country.locales?.[0] || "en" }));
+      }
+    } catch { /* Country selection remains manually available in onboarding. */ }
     // Fresh signup in a possibly stale browser session — flush any cached auth
     // tokens / workspace state from a previous account so role & trial data never leak.
     const code = getPendingInviteCode();

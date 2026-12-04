@@ -54,7 +54,9 @@ test("PLIVEX ONE saves non-India invoices as canonical public drafts", async () 
   assert.doesNotMatch(home, /action:"issue_commercial"/);
   assert.match(home, /createInvoiceShareLink\(savedInvoice\.id\)/);
   assert.match(home, /allowGlobalDraftExport: isGlobalWorkspace/);
-  assert.match(home, /profileLoading=\{workspaceTaxProfileLoading && !\(user\?\.country_code && user\?\.currency_code\)\}/);
+  assert.match(home, /openPaywall: openCanonicalPaywall/);
+  assert.match(home, /resumeInvoiceDownload: true/);
+  assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen/);
   assert.match(shareHelper, /invoice-share/);
   assert.match(home, /This is not an issued tax invoice; payment-provider collection is not connected yet/);
 });

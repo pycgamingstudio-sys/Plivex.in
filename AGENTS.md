@@ -10,6 +10,15 @@ Read this file before changing source, configuration, database, or deployment fi
 - Never put service-role keys, payment secrets, AI provider keys, or other privileged credentials in frontend code, VITE_* variables, or committed files.
 - Applied SQL migrations are immutable. Add forward migrations; never rewrite or delete applied history to tidy folders.
 
+## Pricing screens — mandatory, read before any pricing or checkout change
+- Plivex has **one canonical in-app pricing/paywall experience**: `src/lib/paywall.jsx`. Dashboard current-plan actions and Invoice Desk pricing/upgrade actions both open this same Dashboard paywall through `usePaywall().openPaywall()`.
+- The former Invoice Desk / Invoice Tax pricing modal (`src/components/invoice/InvoicePricingModal.jsx`) has been retired. Do not recreate a second in-app plan catalogue or checkout handler.
+- `src/components/landing/PricingSection.jsx` remains the separate **public landing-page marketing** pricing section; it is not a second in-app checkout screen.
+- Before modifying pricing, inspect the canonical paywall, its callers, country/currency resolution, plan IDs, provider routing, and tests. Keep the Invoice Desk entry points connected to `openPaywall()`.
+- Keep plan names, amounts, billing periods, country/currency rules, and provider routing consistent. India routes to Cashfree; configured international workspaces route to Paddle. Do not change provider secrets, prices, tax, subscription activation, or webhooks without explicit authorization.
+- Preserve invoice creation, tax editing, preview, save/export, and navigation when changing Invoice Desk UI. Pricing visibility must not own or gate those invoice workflows.
+- See [PRICING-SCREEN-OWNERSHIP.md](docs/architecture/PRICING-SCREEN-OWNERSHIP.md) for the consolidated screen map and regression requirements.
+
 ## Workspace lifecycle — mandatory
 - **Main Workspace is the only active Plivex workspace model.** All new workspace features, onboarding, routes, data access, and AI automation must target the authenticated Main Workspace.
 - **The separate legacy “Global Workspace” application/concept is RETIRED.** Do not create, extend, revive, or add new dependencies on a separate Global Workspace, Global-only provisioning, or an isGlobalWorkspace branch.

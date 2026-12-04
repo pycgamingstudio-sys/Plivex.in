@@ -142,9 +142,12 @@ test("invoice editor and pricing use authenticated canonical workspace country r
   assert.match(loader, /setWorkspaceTaxProfileLoading\(false\)/);
   assert.doesNotMatch(loader, /supabase\.from\("workspace_settings"\)/);
   assert.match(home, /const effectiveWorkspaceTaxProfile = workspaceTaxProfile/);
-  assert.match(home, /countryCode=\{user\?\.country_code \|\| workspaceTaxProfile\?\.countryCode \|\| ""\}/);
-  assert.match(home, /currencyCode=\{user\?\.currency_code \|\| workspaceTaxProfile\?\.currencyCode \|\| ""\}/);
-  assert.match(home, /countryCode=\{user\?\.country_code \|\| workspaceTaxProfile/);
+  assert.match(home, /openPaywall: openCanonicalPaywall/);
+  assert.match(home, /resumeInvoiceDownload: true/);
+  assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen/);
+  const paywall = await read("../../lib/paywall.jsx");
+  assert.match(paywall, /resolveWorkspaceBillingContext\(countryCode, currencyCode\)/);
+  assert.match(paywall, /select\("country_code, currency_code"\)/);
 });
 
 
@@ -170,7 +173,7 @@ test("unified dashboard paywall resolves billing from canonical public workspace
   const globalStart = paywall.indexOf("if (APP_EDITION === \"global\")", unifiedStart);
   const unifiedBranch = paywall.slice(unifiedStart, globalStart);
   assert.ok(unifiedStart >= 0 && globalStart > unifiedStart);
-  assert.match(unifiedBranch, /from\("profiles"\)[\s\S]*select\("workspace_id"\)[\s\S]*eq\("id", user\.id\)/);
+  assert.match(unifiedBranch, /from\("profiles"\)[\s\S]*select\("workspace_id,billing_country_code"\)[\s\S]*eq\("id", user\.id\)/);
   assert.match(unifiedBranch, /profile\.workspace_id !== user\.workspace_id/);
   assert.match(unifiedBranch, /from\("workspace_settings"\)[\s\S]*select\("country_code, currency_code"\)[\s\S]*eq\("workspace_id", profile\.workspace_id\)/);
   assert.match(unifiedBranch, /resolveWorkspaceBillingContext\(countryCode, currencyCode\)/);

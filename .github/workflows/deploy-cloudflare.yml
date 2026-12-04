@@ -49,9 +49,16 @@ jobs:
         run: npm run test:global
 
       - name: Build the single unified production app
-        run: VITE_APP_EDITION=unified npm run build
+        env:
+          VITE_APP_EDITION: unified
+          VITE_PADDLE_ENV: production
+        run: npm run build
+
       - name: Verify unified public build configuration
-        run: VITE_APP_EDITION=unified npm run verify:build-env
+        env:
+          VITE_APP_EDITION: unified
+          VITE_PADDLE_ENV: production
+        run: npm run verify:build-env
 
       - name: Deploy existing Plivex Worker
         uses: cloudflare/wrangler-action@v4

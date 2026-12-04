@@ -2,6 +2,8 @@ import { Toaster } from "@/components/ui/toaster"
 import { useToast } from "@/components/ui/use-toast"
 import { lazy, Suspense, useEffect } from "react"
 import LanguagePrompt from "@/components/LanguagePrompt"
+import PlivexLoadingScreen from "@/components/PlivexLoadingScreen"
+import PlivexLogoLoader from "@/components/PlivexLogoLoader"
 import { startTranslator } from "@/lib/i18n"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -14,6 +16,7 @@ import ProtectedRoute from '@/components/ProtectedRoute';
 import RoleGuard from '@/components/RoleGuard';
 import { PaywallProvider, usePaywall } from '@/lib/paywall';
 import AppLayout from './components/AppLayout';
+import NovaFloatingButton from "@/components/NovaFloatingButton";
 import WorkspaceTeamProvider from '@/components/team/WorkspaceTeamProvider';
 import TrialGate from './components/TrialGate';
 import { getPendingInviteCode } from "@/components/auth/workspaceInvite";
@@ -53,6 +56,7 @@ const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
 const CustomerPortalPage = lazy(() => import("./pages/CustomerPortalPage"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
+const NovaPage = lazy(() => import("./pages/NovaPage"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
 const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOnboardingPage"));
 
@@ -69,14 +73,9 @@ const AuthenticatedApp = () => {
     return <Routes><Route path="/payment-result" element={<PaymentResult />} /></Routes>;
   }
 
-  // Show loading spinner while checking app public settings or auth
+  // Keep the initial brand moment brief, then show a dashboard skeleton while auth resolves.
   if (isLoadingPublicSettings || isLoadingAuth) {
-    return (
-      <div className="fixed inset-0 flex items-center justify-center" role="status" aria-label="Loading your Plivex workspace">
-        <div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-[#6D28D9]" aria-hidden="true"></div>
-        <span className="sr-only">Loading your Plivex workspace…</span>
-      </div>
-    );
+    return <PlivexLoadingScreen />;
   }
 
   // Handle authentication errors
@@ -109,7 +108,8 @@ const AuthenticatedApp = () => {
 
   // Render the shared application routes
   return (
-    <Routes>
+    <>
+      <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/register" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
@@ -144,6 +144,7 @@ const AuthenticatedApp = () => {
           <Route element={<RoleGuard />}>
             <Route path="/invoice-builder" element={<Home />} />
         <Route element={<AppLayout />}>
+          <Route path="/nova" element={<NovaPage />} />
           <Route path="/products" element={<Navigate to="/dashboard" replace state={{ initialTab: "stock" }} />} />
           <Route path="/expenses" element={<Navigate to="/dashboard" replace state={{ initialTab: "purchase" }} />} />
           <Route path="/accounting" element={<Navigate to="/workspace/books" replace />} />
@@ -174,7 +175,9 @@ const AuthenticatedApp = () => {
         </Route>
       </Route>
       <Route path="*" element={<PageNotFound />} />
-    </Routes>
+      </Routes>
+      <NovaFloatingButton />
+    </>
   );
 };
 
@@ -242,7 +245,7 @@ function App() {
           <WorkspaceTeamProvider>
             <Router>
               <ScrollToTop />
-              <Suspense fallback={<div className="fixed inset-0 flex items-center justify-center bg-background"><div className="h-8 w-8 animate-spin rounded-full border-4 border-slate-200 border-t-slate-800" role="status" aria-label="Loading page" /></div>}><AuthenticatedApp /></Suspense>
+              <Suspense fallback={<PlivexLogoLoader centered />}><AuthenticatedApp /></Suspense>
             </Router>
           </WorkspaceTeamProvider>
           <Toaster />
