@@ -47,7 +47,7 @@ Deno.serve(async (req: Request) => {
     const planId = requestedPlanId;
 
     const { data: profile, error: profileError } = await authClient.from("profiles")
-      .select("email,full_name,workspace_id,role").eq("id", user.id).maybeSingle();
+      .select("email,full_name,workspace_id,role,billing_country_code").eq("id", user.id).maybeSingle();
     if (profileError) return json({ error: "Could not load profile." }, 500, origin);
     if (!profile?.workspace_id) return json({ error: "Your account is not linked to a workspace yet." }, 409, origin);
     if (!["admin","owner"].includes(String(profile.role || "").toLowerCase())) return json({ error: "Only the workspace owner or admin can purchase or change a subscription." }, 403, origin);
@@ -61,7 +61,7 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Could not verify workspace billing country." }, 500, origin);
     }
     // Keep the exact same canonical source order as the Pricing page.
-    const countryCode = String(workspace?.country_code || business?.country_code || "").trim().toUpperCase();
+    const countryCode = String(profile.billing_country_code || workspace?.country_code || business?.country_code || "").trim().toUpperCase();
     if (countryCode === "IN") return json({ error: "India subscriptions use Cashfree. Paddle is reserved for international workspaces." }, 409, origin);
     if (!["US", "GB", "AE", "CA", "AU", "SG"].includes(countryCode)) {
       return json({ error: "International Paddle checkout is only available for non-India workspaces. India uses Cashfree." }, 409, origin);
@@ -71,7 +71,7 @@ Deno.serve(async (req: Request) => {
     if (!billing.paymentEnabled) return json({ error: "Subscriptions are not enabled for this workspace country yet." }, 409, origin);
     const currency = billing.currency;
     const expectedWorkspaceCurrency = countryCode === "AE" ? "AED" : currency;
-    if (workspace?.currency_code && workspace.currency_code !== expectedWorkspaceCurrency) return json({ error: "Workspace currency does not match its selected country." }, 409, origin);
+    // Billing country is an account-level preference and may differ from the workspace operating currency.
     const plan = PLANS[planId];
     const priceSecret = `PADDLE_PRICE_ID_${countryCode}_${planId.toUpperCase()}`;
     const priceId = Deno.env.get(priceSecret);
@@ -103,6 +103,28 @@ Deno.serve(async (req: Request) => {
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
     const email = String(profile.email || user.email || "").trim().toLowerCase();
     if (!email) return json({ error: "Account email is missing." }, 400, origin);
+    // Reuse this account's Paddle customer. Reuse an address only if it
+    // already matches the selected billing country; otherwise Checkout must
+    // collect required postal/address fields before Paddle creates its address.
+    const customerList = await paddleApi(`/customers?email=${encodeURIComponent(email)}`);
+    const existingCustomer = (Array.isArray(customerList?.data) ? customerList.data : [])
+      .find((item: any) => String(item?.email || "").toLowerCase() === email && item?.status === "active");
+    let paddleCustomerId = String(existingCustomer?.id || "");
+    if (!paddleCustomerId) {
+      const createdCustomer = await paddleApi("/customers", {
+        method: "POST",
+        body: JSON.stringify({ email, locale: localeCode.split("-")[0] || "en" }),
+      });
+      paddleCustomerId = String(createdCustomer?.data?.id || "");
+    }
+    if (!/^ctm_[a-z0-9]{26}$/i.test(paddleCustomerId)) throw new Error("Paddle customer could not be prepared.");
+    const addressList = await paddleApi(`/customers/${paddleCustomerId}/addresses`);
+    const matchingAddress = (Array.isArray(addressList?.data) ? addressList.data : [])
+      .find((item: any) => item?.status === "active" && String(item?.country_code || "").toUpperCase() === countryCode
+        && (countryCode !== "GB" || Boolean(item?.postal_code)));
+    const paddleAddressId = matchingAddress?.id && /^add_[a-z0-9]{26}$/i.test(String(matchingAddress.id))
+      ? String(matchingAddress.id) : "";
+
     const localeCode = String(workspace?.locale_code || business?.locale_code || PADDLE_DEFAULT_LOCALE[countryCode] || "en");
     const { data: order, error: insertError } = await admin.from("subscriptions").insert({
       user_id: user.id, user_email: email, workspace_id: profile.workspace_id,
@@ -128,6 +150,8 @@ Deno.serve(async (req: Request) => {
           // This prevents Paddle's checkout locale from silently converting the
           // selected country price into a different display/transaction currency.
           currency_code: currency,
+          customer_id: paddleCustomerId,
+          ...(paddleAddressId ? { address_id: paddleAddressId } : {}),
           collection_mode: "automatic",
           enable_checkout: true,
           checkout: { url: appBase + "/payment-result?provider=paddle&payment=pending" },
@@ -146,7 +170,8 @@ Deno.serve(async (req: Request) => {
       const checkoutUrl = transaction?.checkout?.url;
       const subtotalMinor = minorUnits(transaction?.details?.totals?.subtotal);
       if (typeof checkoutUrl !== "string" || !checkoutUrl.startsWith("https://")
-        || transaction?.currency_code !== currency || subtotalMinor !== amountMinor) {
+        || transaction?.currency_code !== currency || subtotalMinor !== amountMinor || transaction?.customer_id !== paddleCustomerId
+        || (paddleAddressId && transaction?.address_id !== paddleAddressId)) {
         throw new Error("Paddle price configuration does not match the workspace currency and saved plan price.");
       }
       const { error: updateError } = await admin.from("subscriptions").update({
@@ -157,7 +182,7 @@ Deno.serve(async (req: Request) => {
       if (updateError) throw new Error("Could not save the Paddle transaction reference.");
       return json({
         ok: true, checkoutUrl, transactionId: transaction.id, environment: paddle.environment,
-        currency, amountMinor, countryCode, planId, email,
+        currency, amountMinor, countryCode, planId, email, customerId: paddleCustomerId, addressId: paddleAddressId,
       }, 200, origin);
     } catch (error) {
       await admin.from("subscriptions").update({ status: "failed", payment_status: "failed", provider_payment_status: "failed", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "created");
