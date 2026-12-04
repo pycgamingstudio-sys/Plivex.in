@@ -121,9 +121,7 @@ Deno.serve(async (req: Request) => {
     if (!addressPayload.first_line || !addressPayload.city || (["US","GB","CA","AU","SG"].includes(countryCode) && !addressPayload.postal_code)) {
       return json({ error: "Your saved billing address is incomplete. Please update it in Plivex." }, 409, origin);
     }
-    // Reuse this account's Paddle customer. Reuse an address only if it
-    // already matches the selected billing country; otherwise Checkout must
-    // collect required postal/address fields before Paddle creates its address.
+    // Reuse the Paddle customer and create/reuse the exact billing address saved in Plivex.
     const customerList = await paddleApi(`/customers?email=${encodeURIComponent(email)}`);
     const existingCustomer = (Array.isArray(customerList?.data) ? customerList.data : [])
       .find((item: any) => String(item?.email || "").toLowerCase() === email && item?.status === "active");
@@ -160,7 +158,7 @@ Deno.serve(async (req: Request) => {
       paddleAddressId = createdId;
     }
 
-    const localeCode = String(workspace?.locale_code || business?.locale_code || PADDLE_DEFAULT_LOCALE[countryCode] || "en");
+
     const { data: order, error: insertError } = await admin.from("subscriptions").insert({
       user_id: user.id, user_email: email, workspace_id: profile.workspace_id,
       plan: planId, plan_id: planId, plan_name: plan.name, tier: plan.tier,
