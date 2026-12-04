@@ -11,6 +11,10 @@ test("Paddle international checkout is isolated from India Cashfree and uses per
   assert.match(create, /PADDLE_ENV/);
   assert.match(create, /countryCode === "IN"/);
   assert.match(create, /transaction\?\.currency_code !== currency/);
+  assert.match(create, /billing_country_code/);
+  assert.match(create, /customer_id: paddleCustomerId/);
+  assert.match(create, /address_id: paddleAddressId/);
+  assert.match(create, /customers\/.*addresses/);
   assert.match(create, /subtotalMinor !== amountMinor/);
   assert.match(create, /countryCode === "AE" \? "AED" : currency/);
   assert.match(create, /payment-result\?provider=paddle&payment=pending/);
@@ -43,7 +47,12 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(paywall, /startCashfreeCheckout\(\{ planId: plan\.id \}\)/);
   assert.match(paywall, /Pay with Paddle/);
   assert.match(paywall, /Pay with Cashfree/);
+  assert.match(paywall, /What’s your billing country/);
+  assert.match(paywall, /billing_country_code/);
+  assert.match(paywall, /getCountryFlag/);
+  assert.match(paywall, /payment === "pending"/);
   assert.match(client, /checkoutUrl\.startsWith\("https:\/\/"\)/);
+  assert.match(client, /customerId: data\.customerId/);
   assert.match(client, /window\.location\.assign/);
   assert.doesNotMatch(client, /VITE_PADDLE_CLIENT_TOKEN/);
   assert.match(resultPage, /subscriptions/);
@@ -61,6 +70,7 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /let checkoutCustomer = null/);
   assert.match(resultPage, /checkoutCustomer = customer \|\| null/);
   assert.match(resultPage, /Paddle\.Checkout\.updateCheckout\(\{ customer: checkoutCustomer \}\)/);
+  assert.match(resultPage, /paddleCustomerId/);
   assert.match(resultPage, /event\?\.name === "checkout\.loaded"/);
   assert.match(resultPage, /Paddle checkout error/);
   assert.match(resultPage, /source\.detail/);
