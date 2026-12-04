@@ -41,16 +41,17 @@ test("PDF attachments are routed only to Gemini because OpenAI-compatible image_
     groqKey: "test",
     openRouterKey: "test",
     enableGroq: true,
+    enableOpenRouterZdrCompatible: true,
     fetchImpl,
     totalTimeoutMs: 10000,
   });
   assert.equal(result.ok, false);
-  assert.deepEqual(calls.map((url) => url.match(/models\/([^:]+):/)?.[1]), DEFAULT_GEMINI_MODELS);
+  assert.deepEqual(calls.slice(0, DEFAULT_GEMINI_MODELS.length).map((url) => url.match(/models\/([^:]+):/)?.[1]), DEFAULT_GEMINI_MODELS);
   assert.equal(calls.some((url) => url.includes("openrouter") || url.includes("groq")), false);
 });
 
 test("free fallback list is explicit and Groq remains opt-in", () => {
-  assert.deepEqual(DEFAULT_GEMINI_MODELS, ["gemini-3.5-flash-lite", "gemini-3.8-flash"]);
+  assert.deepEqual(DEFAULT_GEMINI_MODELS, ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"]);
   assert.deepEqual(DEFAULT_OPENROUTER_MODELS, ["openrouter/free"]);
   assert.equal(DEFAULT_GROQ_MODELS.length, 2);
 });
@@ -99,7 +100,7 @@ test("fallback advances from Gemini 429 through OpenRouter and returns normalize
   assert.equal(normalized.reply, "Helpful fallback answer");
   assert.deepEqual(normalized.actions, []);
   assert.equal(normalized.action.type, "none");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, DEFAULT_GEMINI_MODELS.length + 1);
 });
 
 test("Groq is never called unless explicitly enabled", async () => {
@@ -129,10 +130,10 @@ test("OpenRouter free-tier 429 stops before trying another shared-cap model", as
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, false);
   assert.equal(result.status, 429);
-  assert.equal(result.retryAfterSeconds, 86400);
+  assert.ok(result.retryAfterSeconds >= 59 && result.retryAfterSeconds <= 60);
   assert.equal(result.provider, "openrouter");
   assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
-  assert.deepEqual(calls, ["gemini-3.5-flash-lite", "gemini-3.8-flash", DEFAULT_OPENROUTER_MODELS[0]]);
+  assert.deepEqual(calls, [...DEFAULT_GEMINI_MODELS, DEFAULT_OPENROUTER_MODELS[0]]);
 });
 
 test("provider status classification includes throttling and upstream outages", () => {
@@ -151,7 +152,7 @@ test("Gemini timeout moves to the alternate model before using the backup", asyn
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
   assert.equal(result.ok, true);
   assert.equal(result.provider, "openrouter");
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, DEFAULT_GEMINI_MODELS.length + 1);
   assert.match(calls[0], /gemini-3\.5-flash-lite/);
   assert.match(calls[1], /gemini-3\.8-flash/);
 });
@@ -199,7 +200,8 @@ test("mixed Gemini timeout and OpenRouter 429 are not mislabeled as Gemini quota
   assert.equal(result.failureCode, "MIXED_PROVIDER_FAILURES");
   assert.equal(result.provider, "openrouter");
   assert.equal(result.model, DEFAULT_OPENROUTER_MODELS[0]);
-  assert.deepEqual(result.providerFailures.map((failure) => failure.status), [504, 504, 429]);
+  assert.deepEqual(result.providerFailures.map((failure) => failure.status), [...DEFAULT_GEMINI_MODELS.map(() => 504), 429]);
+  assert.equal(result.retryAfterSeconds, null);
 });
 
 
@@ -308,12 +310,12 @@ test("open provider circuit is bypassed while a healthy fallback answers", async
   assert.equal(first.ok, true);
   assert.equal(first.provider, "openrouter");
   const geminiCallsAfterFirst = calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length;
-  assert.equal(geminiCallsAfterFirst, 2);
+  assert.equal(geminiCallsAfterFirst, DEFAULT_GEMINI_MODELS.length);
   calls.length = 0;
   const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(second.ok, true);
   assert.equal(second.provider, "openrouter");
-  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, 2);
+  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, DEFAULT_GEMINI_MODELS.length);
   calls.length = 0;
   const third = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(third.ok, true);
@@ -440,4 +442,54 @@ test("OpenRouter ZDR endpoint mismatch is not misreported as rate limiting", asy
   assert.equal(result.ok, false);
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "NO_PRIVACY_COMPATIBLE_BACKUP");
+});
+
+test("Gemini model quota cooldown does not suppress a healthy Gemini alternate", async () => {
+  const calls = [];
+  const [primary, alternate] = DEFAULT_GEMINI_MODELS;
+  const fetchImpl = async (url) => {
+    const model = url.match(/models\/([^:]+):/)[1];
+    calls.push(model);
+    if (model === primary) {
+      return Response.json({ error: { code: 429, details: [
+        { "@type": "type.googleapis.com/google.rpc.RetryInfo", retryDelay: "17.2s" },
+      ] } }, { status: 429 });
+    }
+    return response(200, { candidates: [{ content: { parts: [{ text: '{"reply":"Recovered"}' }] } }] });
+  };
+  const options = { requestOptions, geminiKey: "test", fetchImpl };
+  assert.equal((await generateWithFallback(options)).model, alternate);
+  assert.equal((await generateWithFallback(options)).model, alternate);
+  assert.deepEqual(calls, [primary, alternate, alternate]);
+});
+
+test("a third Gemini route can recover from timeout while OpenRouter is quota limited", async () => {
+  recordProviderFailure("openrouter", 429, Date.now(), 86400);
+  const calls = [];
+  const fetchImpl = async (url) => {
+    const model = url.match(/models\/([^:]+):/)[1];
+    calls.push(model);
+    if (model === DEFAULT_GEMINI_MODELS[0]) throw new DOMException("Timed out", "TimeoutError");
+    if (model === DEFAULT_GEMINI_MODELS[1]) return response(429, { error: { message: "model quota" } });
+    return response(200, { candidates: [{ content: { parts: [{ text: '{"reply":"Recovered"}' }] } }] });
+  };
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "backup", enableOpenRouterZdrCompatible: true, fetchImpl });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[2]);
+  assert.deepEqual(calls, DEFAULT_GEMINI_MODELS);
+});
+
+test("Nova retries a brief Gemini outage once after the other routes fail", async () => {
+  const counts = new Map();
+  const fetchImpl = async (url) => {
+    const model = url.match(/models\/([^:]+):/)[1];
+    const count = (counts.get(model) || 0) + 1;
+    counts.set(model, count);
+    if (model !== DEFAULT_GEMINI_MODELS[0]) return response(404, {});
+    if (count === 1) return response(503, {});
+    return response(200, { candidates: [{ content: { parts: [{ text: '{"reply":"Recovered"}' }] } }] });
+  };
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", fetchImpl });
+  assert.equal(result.ok, true);
+  assert.deepEqual([...counts.values()], [2, 1, 1]);
 });

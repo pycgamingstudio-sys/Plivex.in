@@ -70,6 +70,10 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
         const partial = extractPartialJsonStringField(rawModelText, "reply");
         if (partial !== lastPartial) { lastPartial = partial; if (typeof onPartial === "function") onPartial(partial); }
       }
+    } else if (parsed.event === "reset") {
+      rawModelText = "";
+      if (lastPartial) onPartial?.("");
+      lastPartial = "";
     } else if (parsed.event === "complete") {
       result = JSON.parse(parsed.data);
     } else if (parsed.event === "error") {

@@ -34,7 +34,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
     const nid=uid();const withN:Chat={...base,messages:[...base.messages,{id:nid,role:'nova',text:'',pending:true}]};setCur(withN);setBusy(true);
     const ac=new AbortController();abort.current=ac;let acc='';const blocks:Block[]=[];
     try{for await(const ev of adapter.stream(base.id,base.messages,fs,ac.signal,base.projectId)){
-        if(ev.type==='text')acc+=ev.delta;else blocks.push(ev.block);
+        if(ev.type==='text')acc+=ev.delta;else if(ev.type==='replace')acc=ev.text;else blocks.push(ev.block);
         patch(nid,m=>({...m,text:acc,blocks:[...blocks]}));}
       patch(nid,m=>({...m,pending:false}));if(settings.autoSpeak&&acc)speak(acc);
     }catch(e){patch(nid,m=>({...m,pending:false,error:ac.signal.aborted?'Stopped.':String((e as Error).message||'Could not reach Nova.')}));}

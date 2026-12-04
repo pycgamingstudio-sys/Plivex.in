@@ -1,9 +1,10 @@
-import { acquireProviderPermit, recordProviderFailure, recordProviderSuccess } from "./assistant-provider-circuit-breaker.mjs";
+import { acquireProviderPermit, getProviderCooldown, recordProviderFailure, recordProviderSuccess } from "./assistant-provider-circuit-breaker.mjs";
 
 const GEMINI_URL_BASE = "https://generativelanguage.googleapis.com/v1beta/models";
 // Prefer the model that has been returning successful responses in production.
-export const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash"];
+export const DEFAULT_GEMINI_MODELS = ["gemini-3.5-flash-lite", "gemini-3.8-flash", "gemini-3.6-flash"];
 const GROQ_URL = "https://api.groq.com/openai/v1/chat/completions";
+const GEMINI_FALLBACK_THINKING = { "gemini-3.8-flash": "low", "gemini-3.6-flash": "minimal" };
 const OPENROUTER_URL = "https://openrouter.ai/api/v1/chat/completions";
 
 export const DEFAULT_GROQ_MODELS = ["openai/gpt-oss-120b", "openai/gpt-oss-20b"];
@@ -46,7 +47,7 @@ export function toOpenAiChatPayload(geminiBody, model) {
 
 function assertJsonModelResult(result) {
   const raw = result?.candidates?.[0]?.content?.parts
-    ?.map((part) => typeof part?.text === "string" ? part.text : "")
+    ?.map((part) => !part?.thought && typeof part?.text === "string" ? part.text : "")
     .join("")
     .trim();
   if (!raw) throw new Error("empty_model_response");
@@ -55,6 +56,7 @@ function assertJsonModelResult(result) {
   try {
     parsed = JSON.parse(raw);
   } catch {
+    if (/^[{\[]/.test(raw)) throw new Error("incomplete_model_response");
     // Some compatible free models return plain text despite response_format.
     // Wrap it in the exact chat contract and force the turn to be read-only.
     const normalized = { reply: raw.slice(0, 12000), actions: [], action: { type: "none", payload: {} } };
@@ -151,6 +153,17 @@ export function isRetryableProviderStatus(status) {
   return [401, 402, 403, 404].includes(status) || status === 408 || status === 409 || status === 425 || status === 429 || status >= 500;
 }
 
+function geminiRequestError(payload, status, headers) {
+  const upstream = payload?.error || {};
+  const message = String(upstream.message || upstream.status || "gemini_unavailable");
+  const retryInfo = upstream.details?.find?.((detail) => detail?.["@type"] === "type.googleapis.com/google.rpc.RetryInfo");
+  const delay = /^(\d+(?:\.\d+)?)s$/.exec(retryInfo?.retryDelay || "");
+  const error = new Error(message.slice(0, 180));
+  error.status = Number(upstream.code) || status || 503;
+  error.retryAfterSeconds = parseRetryAfterSeconds(headers) ?? (delay ? Math.ceil(Number(delay[1])) : null);
+  return error;
+}
+
 async function callOpenAiProvider({ provider, model, key, body, fetchImpl, deadline }) {
   const remaining = deadline - Date.now();
   if (remaining <= 0) throw new Error("router_deadline_exceeded");
@@ -167,7 +180,7 @@ async function callOpenAiProvider({ provider, model, key, body, fetchImpl, deadl
     signal: AbortSignal.timeout(Math.min(7500, remaining)),
   });
   const retryAfterSeconds = parseRetryAfterSeconds(response.headers);
-  const result = await response.json().catch(() => ({}));
+  const result = response.ok ? await response.json() : await response.json().catch(() => ({}));
   if (!response.ok) {
     const providerError = result?.error || {};
     const detail = typeof providerError?.message === "string" ? providerError.message.slice(0, 180) : "";
@@ -189,10 +202,7 @@ export async function streamGeminiResponse({ requestOptions, geminiKey, model, f
   });
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
-    const error = new Error(String(payload?.error?.message || payload?.error?.status || "gemini_stream_unavailable"));
-    error.status = response.status;
-    error.retryAfterSeconds = parseRetryAfterSeconds(response.headers);
-    throw error;
+    throw geminiRequestError(payload, response.status, response.headers);
   }
   if (!response.body) throw new Error("stream_body_unavailable");
   const reader = response.body.getReader();
@@ -203,21 +213,30 @@ export async function streamGeminiResponse({ requestOptions, geminiKey, model, f
     const data = block.split(/\r?\n/).filter((line) => line.startsWith("data:")).map((line) => line.slice(5).trimStart()).join("\n").trim();
     if (!data || data === "[DONE]") return;
     const payload = JSON.parse(data);
-    if (payload?.error) throw new Error(String(payload.error.message || "gemini_stream_error"));
+    if (payload?.error) throw geminiRequestError(payload, null, response.headers);
     if (payload?.promptFeedback?.blockReason) throw new Error("gemini_stream_blocked");
-    const chunk = (payload?.candidates?.[0]?.content?.parts || []).map((part) => typeof part?.text === "string" ? part.text : "").join("");
+    const candidate = payload?.candidates?.[0];
+    if (candidate?.finishReason && candidate.finishReason !== "STOP") throw new Error("gemini_stream_" + candidate.finishReason);
+    const chunk = (candidate?.content?.parts || []).map((part) => !part?.thought && typeof part?.text === "string" ? part.text : "").join("");
     if (chunk) { rawText += chunk; if (typeof onTextChunk === "function") onTextChunk(chunk); }
   };
-  while (true) {
-    const { value, done } = await reader.read();
-    if (done) break;
-    buffer += decoder.decode(value, { stream: true });
-    const blocks = buffer.split(/\r?\n\r?\n/);
-    buffer = blocks.pop() || "";
-    for (const block of blocks) consume(block);
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const blocks = buffer.split(/\r?\n\r?\n/);
+      buffer = blocks.pop() || "";
+      for (const block of blocks) consume(block);
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) consume(buffer);
+  } catch (error) {
+    void reader.cancel().catch(() => {});
+    throw error;
+  } finally {
+    reader.releaseLock();
   }
-  buffer += decoder.decode();
-  if (buffer.trim()) consume(buffer);
   if (!rawText.trim()) throw new Error("empty_model_response");
   return { candidates: [{ content: { parts: [{ text: rawText }] } }] };
 }
@@ -229,21 +248,32 @@ export function hasPdfAttachmentRequest(body) {
   );
 }
 
-function requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema) {
-  if (attempt.provider !== "gemini") return requestOptions;
-  const body = JSON.parse(requestOptions.body);
-  // Gemini 3.5 Flash Lite rejects Nova's full nested action schema even when it is the primary model. Always use JSON mode without responseSchema for this model; the server validates and normalizes the returned JSON before any action can run.
-  const shouldStripSchema = simplifySchema || attempt.model !== preferredGeminiModel || attempt.model === "gemini-3.5-flash-lite";
-  if (!shouldStripSchema || !body?.generationConfig?.responseSchema) return requestOptions;
-  const fallbackBody = {
-    ...body,
-    generationConfig: { ...body.generationConfig },
-  };
-  // Gemini Flash Lite rejects the full Nova action schema (HTTP 400:
-  // schema has too many states). Keep JSON mode but rely on server-side
-  // action normalization/validation for this compatibility fallback.
-  delete fallbackBody.generationConfig.responseSchema;
-  return { ...requestOptions, body: JSON.stringify(fallbackBody) };
+function requestOptionsForAttempt(requestOptions, body, model, preferredGeminiModel, simplifySchema) {
+  const generationConfig = { ...body.generationConfig };
+  // These fallback models use a lower supported thinking level to fit their deadline.
+  const fallbackThinking = model !== preferredGeminiModel && GEMINI_FALLBACK_THINKING[model];
+  if (fallbackThinking) generationConfig.thinkingConfig = { thinkingLevel: fallbackThinking };
+  else if (simplifySchema && model === DEFAULT_GEMINI_MODELS[0]) generationConfig.thinkingConfig = { thinkingLevel: "minimal" };
+  // Flash-Lite rejects Nova's nested response schema. Server validation still applies.
+  if (simplifySchema || model !== preferredGeminiModel || model === "gemini-3.5-flash-lite") {
+    delete generationConfig.responseSchema;
+  }
+  return { ...requestOptions, body: JSON.stringify({ ...body, generationConfig }) };
+}
+
+async function callGemini({ attempt, requestOptions, geminiKey, fetchImpl, timeoutMs, onTextChunk }) {
+  const { model } = attempt;
+  if (onTextChunk) return streamGeminiResponse({ requestOptions, geminiKey, model, fetchImpl, timeoutMs, onTextChunk });
+  const response = await fetchImpl(`${GEMINI_URL_BASE}/${model}:generateContent`, {
+    ...requestOptions,
+    headers: { ...requestOptions.headers, "x-goog-api-key": geminiKey },
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  if (!response.ok) throw geminiRequestError(await response.json().catch(() => ({})), response.status, response.headers);
+  const result = await response.json();
+  const candidate = result?.candidates?.[0];
+  if (candidate?.finishReason && candidate.finishReason !== "STOP") throw new Error("gemini_" + candidate.finishReason);
+  return result;
 }
 
 export async function generateWithFallback({
@@ -258,6 +288,7 @@ export async function generateWithFallback({
   fetchImpl = fetch,
   totalTimeoutMs = 45000,
   onTextChunk = /** @type {((chunk: string) => void) | null} */ (null),
+  onStreamReset = /** @type {(() => void) | null} */ (null),
 }) {
   const body = JSON.parse(requestOptions.body);
   const deadline = Date.now() + totalTimeoutMs;
@@ -265,8 +296,8 @@ export async function generateWithFallback({
   const hasPdfAttachment = hasPdfAttachmentRequest(body);
   if (geminiKey) {
     const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
-    for (const [index, model] of orderedGeminiModels.entries()) {
-      attempts.push({ provider: "gemini", model, timeoutMs: model === "gemini-3.5-flash-lite" ? 20000 : 8000 });
+    for (const model of orderedGeminiModels) {
+      attempts.push({ provider: "gemini", model, timeoutMs: model === preferredGeminiModel ? 20000 : 10000 });
     }
   }
   // Groq's current GPT-OSS endpoints are metered. Keep them off unless the
@@ -278,115 +309,77 @@ export async function generateWithFallback({
   if (!hasPdfAttachment && openRouterKey && enableOpenRouterZdrCompatible) {
     for (const model of DEFAULT_OPENROUTER_MODELS) attempts.push({ provider: "openrouter", model });
   }
-  let lastStatus = 503;
-  let retryAfterSeconds = null;
   const providerFailures = [];
-  let streamedAny = false;
   const disabledProviders = new Set();
-  for (const attempt of attempts) {
-    if (Date.now() >= deadline) break;
-    if (disabledProviders.has(attempt.provider)) continue;
-    if (!acquireProviderPermit(attempt.provider, attempt.model)) {
-      providerFailures.push({ provider: attempt.provider, model: attempt.model, status: 503, reason: "provider_circuit_open" });
-      lastStatus = 503;
+  let retry = null;
+  for (let index = 0; index <= attempts.length; index += 1) {
+    const isRetry = index === attempts.length;
+    const attempt = isRetry ? retry?.attempt : attempts[index];
+    if (!attempt || Date.now() >= deadline) break;
+    const { provider, model } = attempt;
+    if (disabledProviders.has(provider)) continue;
+    if (isRetry) {
+      const delay = Math.max(0, retry.readyAt - Date.now());
+      if (deadline - Date.now() < delay + 2000) break;
+      if (delay) await new Promise((resolve) => setTimeout(resolve, delay));
+    }
+    if (!acquireProviderPermit(provider, model)) {
+      const cooldown = getProviderCooldown(provider, model);
+      if (!isRetry) providerFailures.push({ provider, model, status: cooldown?.status || 503, reason: "provider_circuit_open", retryAt: cooldown?.until });
       continue;
     }
+    let streamed = false;
     try {
-      let result;
-      const attemptRequestOptions = requestOptionsForAttempt(requestOptions, attempt, preferredGeminiModel, simplifySchema);
-      if (attempt.provider === "gemini") {
-        // A timeout is already a long wait: fail over immediately instead of
-        // spending another full timeout on the same upstream. Retry only a
-        // fast explicit 502/503/500 response once with a short jitter.
-        const remaining = deadline - Date.now();
-        if (remaining <= 0) break;
-        let response;
-        try {
-          if (typeof onTextChunk === "function") {
-            result = await streamGeminiResponse({
-              requestOptions: attemptRequestOptions, geminiKey, model: attempt.model, fetchImpl,
-              timeoutMs: Math.min(attempt.timeoutMs, remaining),
-              onTextChunk: (chunk) => { streamedAny = true; onTextChunk(chunk); },
-            });
-          } else {
-            response = await fetchImpl(`${GEMINI_URL_BASE}/${attempt.model}:generateContent`, {
-              ...attemptRequestOptions,
-              headers: { ...requestOptions.headers, "x-goog-api-key": geminiKey },
-              signal: AbortSignal.timeout(Math.min(attempt.timeoutMs, remaining)),
-            });
-          }
-        } catch (error) {
-          lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
-          retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
-          providerFailures.push({ provider: "gemini", model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
-          recordProviderFailure("gemini", lastStatus, Date.now(), retryAfterSeconds, attempt.model);
-          if ([401, 402, 403].includes(lastStatus)) disabledProviders.add("gemini");
-          if (streamedAny) return { ok: false, provider: "gemini", model: attempt.model, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
-          console.warn("Nova Gemini request failed; switching provider", {
-            provider: "gemini", model: attempt.model, status: lastStatus,
-            reason: error?.message || "network_error",
-          });
-          continue;
-        }
-        if (typeof onTextChunk !== "function") {
-          retryAfterSeconds = parseRetryAfterSeconds(response.headers) ?? retryAfterSeconds;
-          if (!response.ok) {
-          const errorPayload = await response.json().catch(() => ({}));
-          const providerError = errorPayload?.error || {};
-          const detail = String(providerError.message || providerError.status || "upstream_error").slice(0, 180);
-          const retryHint = detail.match(/retry in\s+(?:(\d+)h)?(?:(\d+)m)?(?:(\d+(?:\.\d+)?)s)?/i);
-          if (retryHint) {
-            const hinted = Number(retryHint[1] || 0) * 3600 + Number(retryHint[2] || 0) * 60 + Number(retryHint[3] || 0);
-            if (hinted > 0) retryAfterSeconds = Math.ceil(hinted);
-          }
-          lastStatus = response.status;
-          providerFailures.push({ provider: "gemini", model: attempt.model, status: response.status, reason: detail });
-          recordProviderFailure("gemini", response.status, Date.now(), retryAfterSeconds, attempt.model);
-          if ([401, 402, 403].includes(response.status)) disabledProviders.add("gemini");
-          console.warn("Nova provider unavailable; switching provider", {
-            provider: "gemini", model: attempt.model, status: response.status, retryAfterSeconds, reason: detail,
-          });
-          continue;
-        }
-          result = await response.json().catch(() => ({}));
-        }
-      } else {
-        result = await callOpenAiProvider({ ...attempt, key: attempt.provider === "groq" ? groqKey : openRouterKey, body, fetchImpl, deadline });
-      }
-      result = assertJsonModelResult(result);
-      recordProviderSuccess(attempt.provider, attempt.model);
-      return { ok: true, provider: attempt.provider, model: attempt.model, result };
+      const remaining = Math.max(1, deadline - Date.now());
+      const result = provider === "gemini"
+        ? await callGemini({
+            attempt, geminiKey, fetchImpl,
+            requestOptions: requestOptionsForAttempt(requestOptions, body, model, preferredGeminiModel, simplifySchema),
+            timeoutMs: Math.min(attempt.timeoutMs, remaining),
+            onTextChunk: onTextChunk ? (chunk) => { streamed = true; onTextChunk(chunk); } : null,
+          })
+        : await callOpenAiProvider({ ...attempt, key: provider === "groq" ? groqKey : openRouterKey, body, fetchImpl, deadline });
+      const normalized = assertJsonModelResult(result);
+      recordProviderSuccess(provider, model);
+      return { ok: true, provider, model, result: normalized };
     } catch (error) {
-      lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
-      retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
-      providerFailures.push({ provider: attempt.provider, model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
-      recordProviderFailure(attempt.provider, lastStatus, Date.now(), retryAfterSeconds, attempt.model);
-      if ([401, 402, 403].includes(lastStatus)) disabledProviders.add(attempt.provider);
-      if (streamedAny) return { ok: false, provider: attempt.provider, model: attempt.model, status: lastStatus === 429 ? 429 : 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds };
-      console.warn("Nova provider attempt failed", {
-        provider: attempt.provider,
-        model: attempt.model,
-        status: lastStatus,
-        retryAfterSeconds,
-        reason: error?.message || "network_error",
-      });
-      // All configured OpenRouter variants are :free and share the account-level
-      // daily cap. A 429 may consume that cap even when it fails, so do not burn
-      // another failed request against a second free model.
-      if (attempt.provider === "openrouter" && lastStatus === 429) break;
+      const status = Number(error?.status) || (["TimeoutError", "AbortError"].includes(error?.name) ? 504 : 503);
+      const hint = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : null;
+      const now = Date.now();
+      recordProviderFailure(provider, status, now, hint, model);
+      const cooldown = getProviderCooldown(provider, model, now);
+      const retryAt = cooldown?.until ?? (hint !== null ? now + hint * 1000 : undefined);
+      const reason = String(error?.message || "network_error").slice(0, 160);
+      providerFailures.push({ provider, model, status, reason, retryAt });
+      if ([401, 402, 403].includes(status) || (status === 429 && provider !== "gemini")) disabledProviders.add(provider);
+      if (!isRetry && provider === "gemini") {
+        const readyAt = Math.max(retryAt ?? now, now + 250 + Math.random() * 250);
+        const shortRetry = [429, 500, 502, 503].includes(Number(error?.status)) && readyAt - now <= 2000;
+        if (shortRetry && (!retry || readyAt < retry.readyAt)) retry = { attempt, readyAt };
+      }
+      if (streamed) {
+        if (!onStreamReset) return { ok: false, provider, model, status: 503, failureCode: "STREAM_INTERRUPTED", providerFailures, retryAfterSeconds: hint };
+        onStreamReset();
+      }
+      console.warn("Nova provider attempt failed", { provider, model, status, retryAfterSeconds: hint, reason });
     }
   }
   const allProvidersRateLimited = providerFailures.length > 0 && providerFailures.every((failure) => failure.status === 429);
   const hadTimeout = providerFailures.some((failure) => failure.status === 504);
-  const noPrivacyCompatibleBackup = providerFailures.some((failure) => failure.provider === "openrouter" && failure.status === 404 && /no endpoints found matching your data policy|zero data retention/i.test(String(failure.reason || "")));
-  const lastProviderFailure = providerFailures[providerFailures.length - 1] || null;
+  const noPrivacyCompatibleBackup = providerFailures.some((failure) => failure.provider === "openrouter" && failure.status === 404 && /no endpoints found matching your data policy|zero data retention/i.test(failure.reason));
+  const lastFailure = providerFailures.at(-1);
+  // A long reset on the backup must not override an earlier recovery on Gemini.
+  const latestByModel = new Map(providerFailures.map((failure) => [`${failure.provider}:${failure.model}`, failure]));
+  const earliestRetryAt = Math.min(...[...latestByModel.values()].map((failure) =>
+    failure.retryAt ?? ([408, 429, 500, 502, 503, 504].includes(failure.status) ? Date.now() : Infinity)
+  ));
   return {
     ok: false,
-    provider: lastProviderFailure?.provider || "unknown",
-    model: lastProviderFailure?.model || "unknown",
-    status: allProvidersRateLimited ? 429 : hadTimeout || noPrivacyCompatibleBackup ? 503 : lastStatus === 504 ? 504 : 503,
+    provider: lastFailure?.provider || "unknown",
+    model: lastFailure?.model || "unknown",
+    status: allProvidersRateLimited ? 429 : 503,
     failureCode: allProvidersRateLimited ? "ALL_PROVIDERS_RATE_LIMITED" : noPrivacyCompatibleBackup ? "NO_PRIVACY_COMPATIBLE_BACKUP" : hadTimeout ? "MIXED_PROVIDER_FAILURES" : "PROVIDERS_UNAVAILABLE",
     providerFailures,
-    retryAfterSeconds,
+    retryAfterSeconds: Number.isFinite(earliestRetryAt) && earliestRetryAt > Date.now() ? Math.ceil((earliestRetryAt - Date.now()) / 1000) : null,
   };
 }

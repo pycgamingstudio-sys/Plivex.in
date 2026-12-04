@@ -40,3 +40,20 @@ test("surfaces stream errors without pretending a response succeeded", async () 
     fetchImpl: async () => new Response(events, { headers: { "Content-Type": "text/event-stream" } }),
   }), /Provider unavailable/);
 });
+
+test("a reset event clears partial text before a replacement provider replies", async () => {
+  const events = [
+    ["delta", { text: '{"reply":"Interrupted' }],
+    ["reset", {}],
+    ["delta", { text: '{"reply":"Recovered"}' }],
+    ["complete", { reply: "Recovered" }],
+  ].map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join("");
+  const partials = [];
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => new Response(events),
+    onPartial: (value) => partials.push(value),
+  });
+  assert.deepEqual(partials, ["Interrupted", "", "Recovered"]);
+  assert.equal(result.reply, "Recovered");
+});

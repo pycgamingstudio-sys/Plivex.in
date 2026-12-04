@@ -254,7 +254,7 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
 
 const validateAction = validateAssistantAction;
 
-async function handleRequest(req: Request, metricContext: Record<string, unknown> = {}, onTextChunk: ((chunk: string) => void) | null = null) {
+async function handleRequest(req: Request, metricContext: Record<string, unknown> = {}, onTextChunk: ((chunk: string) => void) | null = null, onStreamReset: (() => void) | null = null) {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const authorization = req.headers.get("Authorization");
@@ -266,7 +266,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
   const openRouterKey = Deno.env.get("OPENROUTER_API_KEY");
   const enableGroq = Deno.env.get("NOVA_ENABLE_GROQ") === "true";
   const enableOpenRouterZdrCompatible = Deno.env.get("NOVA_ENABLE_OPENROUTER_ZDR_COMPATIBLE") === "true";
-  if (!supabaseUrl || !anonKey || (!geminiKey && !openRouterKey && !(groqKey && enableGroq))) {
+  if (!supabaseUrl || !anonKey || (!geminiKey && !(openRouterKey && enableOpenRouterZdrCompatible) && !(groqKey && enableGroq))) {
     console.error("Assistant configuration missing", { supabaseUrl: !!supabaseUrl, anonKey: !!anonKey, geminiKey: !!geminiKey, groqKey: !!groqKey, openRouterKey: !!openRouterKey });
     return json({ error: "AI assistant is not configured yet. Please contact support." }, 503);
   }
@@ -729,34 +729,28 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       openRouterKey,
       enableGroq,
       enableOpenRouterZdrCompatible,
-      // Gemini 3.5 Flash Lite is the production-first free model; 3.8 remains a secondary fallback.
+      // Keep the production primary and let the router select healthy alternatives.
       preferredGeminiModel: "gemini-3.5-flash-lite",
       simplifySchema: requestPolicy.requestClass === "simple",
       onTextChunk: onTextChunk ? (chunk) => {
         if (typeof metricContext.ttftMs !== "number") metricContext.ttftMs = Math.max(0, Date.now() - Number(metricContext.startedAt || Date.now()));
         onTextChunk(chunk);
       } : null,
+      onStreamReset,
     });
     const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
     metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
     metricContext.model = routed.model || lastProviderFailure?.model || "unknown";
     if (!routed.ok) {
-      const message = routed.failureCode === "STREAM_INTERRUPTED"
-        ? "Nova response stream was interrupted. Please retry; your request was not saved."
-        : routed.failureCode === "NO_PRIVACY_COMPATIBLE_BACKUP"
-          ? "The free backup has no currently available provider that meets Nova's strict data-retention privacy requirements. No less-private provider was used; please retry later."
-          : routed.failureCode === "MIXED_PROVIDER_FAILURES"
-          ? "Gemini is temporarily timing out, and the free backup provider is currently unavailable. Please try again shortly."
-          : routed.status === 429
-          ? "All configured AI providers are rate-limited right now. Please try again after the quota reset."
-          : routed.status === 504
-            ? "AI providers took too long to respond. Please retry; your request was not saved."
-            : "AI providers are temporarily unavailable. Please try again.";
+      const message = routed.status === 429
+        ? "Nova’s AI models are at capacity. Your message is still here. Please retry after the quota resets."
+        : "Nova couldn’t get a complete reply. Your message is still here. Please try again shortly.";
       const retryAfter = Number.isFinite(routed.retryAfterSeconds) && routed.retryAfterSeconds >= 0
         ? Math.ceil(routed.retryAfterSeconds)
         : null;
       return json({
         error: message,
+        code: routed.failureCode,
         ...(retryAfter !== null ? { retry_after_seconds: retryAfter } : {}),
       }, routed.status, retryAfter !== null ? { "Retry-After": String(retryAfter) } : {});
     }
@@ -1248,7 +1242,7 @@ Deno.serve(async (req: Request) => {
         void (async () => {
           let status = 500;
           try {
-            const response = await handleRequest(req, metricContext, (chunk) => send("delta", { text: chunk }));
+            const response = await handleRequest(req, metricContext, (chunk) => send("delta", { text: chunk }), () => send("reset", {}));
             status = response.status;
             const data = await response.json().catch(() => ({ error: "Invalid assistant response." }));
             send("complete", data);
