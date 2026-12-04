@@ -6,6 +6,6 @@ const ui=readFileSync(new URL("../../components/workspace/WorkspaceBankAccountin
 test("inventory movement API rejects a missing movement type",()=>{
  assert.match(migration,/p_movement_type is null or p_movement_type not in/);
 });
-test("bank statement CSV upload always uses the allowed CSV content type",()=>{
- assert.match(ui,/upload\(storagePath,file,\{upsert:true,contentType:"text\/csv"\}\)/);
+test("bank source uploads set the MIME type from the selected statement format",()=>{
+ assert.match(ui,/upload\(storagePath,file,\{upsert:true,contentType:isPdf\?"application\/pdf":"text\/csv"\}\)/);
 });

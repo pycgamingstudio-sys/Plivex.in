@@ -223,7 +223,7 @@ test("Main Workspace bank imports, matching and statement reconciliation are pri
   assert.match(bankMigration,/Customer receipt/);
   assert.match(bankMigration,/main_workspace_reconcile_bank_import/);
   assert.match(bankHardening,/v_candidates=1/);
-  assert.match(bankUi,/CSV import only/);
+  assert.match(bankUi,/Upload a CSV or a text PDF/);
   assert.match(bankUi,/Confirm match/);
   assert.match(bankUi,/does not automatically mark an invoice paid/);
 });
