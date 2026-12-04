@@ -7,6 +7,16 @@
   VITE_APP_EDITION = "unified"
   SECRETS_SCAN_OMIT_KEYS = "VITE_SUPABASE_ANON_KEY,VITE_SUPABASE_URL,VITE_API_BASE_URL"
 
+# Keep the public landing-page pricing and Paddle checkout on the canonical
+# apex host. The www hostname is served by the legacy Netlify deployment;
+# redirect before the SPA fallback so checkout always loads the production
+# Cloudflare Worker build and its verified Paddle production configuration.
+[[redirects]]
+  from = "https://www.plivex.in/*"
+  to = "https://plivex.in/:splat"
+  status = 301
+  force = true
+
 # Single-page app: send every path to index.html
 [[redirects]]
   from = "/*"
