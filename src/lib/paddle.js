@@ -20,6 +20,8 @@ export async function startPaddleCheckout({ planId }) {
       window.sessionStorage.setItem(`plivex:paddle-checkout:${data.transactionId}`, JSON.stringify({
         email: data.email,
         countryCode: data.countryCode,
+        customerId: data.customerId || "",
+        addressId: data.addressId || "",
       }));
     }
   } catch {
