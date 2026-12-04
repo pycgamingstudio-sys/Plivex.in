@@ -100,19 +100,30 @@ declare
   v_rejected_count integer:=0;
   v_review_count integer:=0;
   v_accepted_count integer:=0;
+  v_net numeric;
+  v_pdf boolean;
+  v_existing_path text;
+  v_existing_hash text;
 begin
   if auth.uid() is null or not public.has_ws_role(
     p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]
   ) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
   if nullif(btrim(p_source_file_name),'') is null or length(p_source_file_name)>180
      or nullif(btrim(p_parser_version),'') is null or length(p_parser_version)>80
-     or p_source_file_sha256 is null or p_source_file_sha256 !~ '^[a-f0-9]{64}
+     or p_source_file_sha256 is null or p_source_file_sha256 !~ '^[a-f0-9]{64}$'
+     or p_source_storage_path is null or position('..' in p_source_storage_path)>0
+     or p_source_storage_path !~ '^[^/]+/[^/]+/[A-Za-z0-9_.-]+$'
      or split_part(p_source_storage_path,'/',1)<>p_workspace_id
      or split_part(p_source_storage_path,'/',2)<>p_idempotency_key::text
      or p_rejected_rows is null or jsonb_typeof(p_rejected_rows)<>'array'
      or jsonb_array_length(p_rejected_rows)>5000 then
     return jsonb_build_object('ok',false,'reason','invalid_import_source_metadata');
   end if;
+  v_pdf:=lower(p_source_storage_path) like '%.pdf';
+  if v_pdf is distinct from (p_parser_version like 'plivex-pdf-v1-%') then
+    return jsonb_build_object('ok',false,'reason','invalid_import_source_format');
+  end if;
+
   for v_rejected in select value from jsonb_array_elements(p_rejected_rows) loop
     if jsonb_typeof(v_rejected) is distinct from 'object'
        or coalesce(v_rejected->>'sourceRow','') !~ '^[1-9][0-9]*$'
@@ -135,69 +146,24 @@ begin
   );
   if coalesce((v_result->>'ok')::boolean,false)=false then return v_result; end if;
   v_import_id:=(v_result->>'import_id')::uuid;
-  select count(*)::integer into v_accepted_count from jsonb_array_elements(p_rows);
-  select count(*)::integer,
-         count(*) filter(where reason ilike '%duplicate%')::integer
-    into v_rejected_count,v_duplicate_count
-  from jsonb_to_recordset(p_rejected_rows) as x("sourceRow" integer,reason text,"rawRow" jsonb);
-  v_rejected_count:=v_rejected_count-v_duplicate_count;
-  select count(*)::integer into v_review_count
-  from jsonb_to_recordset(p_rows) as x(reference text);
-
-  update public.bank_statement_imports
-  set source_file_name=left(btrim(p_source_file_name),180),
-      source_file_sha256=p_source_file_sha256,
-      source_storage_path=p_source_storage_path,
-      parser_version=left(btrim(p_parser_version),80),
-      accepted_count=v_accepted_count,
-      duplicate_count=v_duplicate_count,
-      rejected_count=v_rejected_count,
-      review_required_count=v_review_count
-  where workspace_id=p_workspace_id and id=v_import_id;
-
-  insert into public.bank_statement_import_rejections(workspace_id,import_id,source_row,reason,raw_row)
-  select p_workspace_id,v_import_id,x."sourceRow",left(x.reason,1000),x."rawRow"
-  from jsonb_to_recordset(p_rejected_rows) as x("sourceRow" integer,reason text,"rawRow" jsonb)
-  on conflict(import_id,source_row) do nothing;
-
-  return v_result || jsonb_build_object(
-    'accepted_count',v_accepted_count,'duplicate_count',v_duplicate_count,
-    'rejected_count',v_rejected_count,'review_required_count',v_review_count
-  );
-end;
-$function$;
-
-revoke all on function public.main_workspace_import_bank_statement_with_report(
-  text,uuid,jsonb,numeric,numeric,date,date,uuid,text,text,text,text,jsonb
-) from public,anon;
-grant execute on function public.main_workspace_import_bank_statement_with_report(
-  text,uuid,jsonb,numeric,numeric,date,date,uuid,text,text,text,text,jsonb
-) to authenticated;
-
-commit;
-
-     or p_source_storage_path is null or position('..' in p_source_storage_path)>0
-     or split_part(p_source_storage_path,'/',1)<>p_workspace_id
-     or split_part(p_source_storage_path,'/',2)<>p_idempotency_key::text
-     or p_rejected_rows is null or jsonb_typeof(p_rejected_rows)<>'array'
-     or jsonb_array_length(p_rejected_rows)>5000 then
-    return jsonb_build_object('ok',false,'reason','invalid_import_source_metadata');
-  end if;
-  for v_rejected in select value from jsonb_array_elements(p_rejected_rows) loop
-    if jsonb_typeof(v_rejected) is distinct from 'object'
-       or coalesce(v_rejected->>'sourceRow','') !~ '^[1-9][0-9]*$'
-       or length(coalesce(v_rejected->>'reason','')) not between 1 and 1000
-       or jsonb_typeof(v_rejected->'rawRow') is distinct from 'object' then
-      return jsonb_build_object('ok',false,'reason','invalid_rejected_row');
+  if v_pdf then
+    select sum(case direction when 'credit' then amount else -amount end)
+    into v_net from jsonb_to_recordset(p_rows) as x(amount numeric,direction text);
+    if jsonb_array_length(p_rejected_rows)>0 or p_opening_balance+v_net<>p_closing_balance then
+      -- Undo the underlying statement import before reporting the failure.
+      raise exception using errcode='22023',message='pdf_statement_balance_mismatch';
     end if;
-  end loop;
+  end if;
 
-  v_result:=public.main_workspace_import_bank_statement(
-    p_workspace_id,p_bank_account_id,p_rows,p_opening_balance,p_closing_balance,
-    p_start,p_end,p_idempotency_key
-  );
-  if coalesce((v_result->>'ok')::boolean,false)=false then return v_result; end if;
-  v_import_id:=(v_result->>'import_id')::uuid;
+  select source_storage_path,source_file_sha256 into v_existing_path,v_existing_hash
+  from public.bank_statement_imports where workspace_id=p_workspace_id and id=v_import_id;
+  if v_existing_path is not null and (
+    v_existing_path is distinct from p_source_storage_path
+    or v_existing_hash is distinct from p_source_file_sha256
+  ) then
+    return jsonb_build_object('ok',false,'reason','statement_source_conflict');
+  end if;
+
   select count(*)::integer into v_accepted_count from jsonb_array_elements(p_rows);
   select count(*)::integer,
          count(*) filter(where reason ilike '%duplicate%')::integer
