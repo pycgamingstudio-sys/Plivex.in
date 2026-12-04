@@ -71,3 +71,7 @@ node scripts/preview-iris-sandbox.mjs lookup DOC_NUMBER DD/MM/YYYY
 Use two distinct sandbox invoice numbers for the first two commands. The files must use the IRIS schema and sandbox GSTIN provided for testing. Internal Plivex payload downloads are review files. After an ambiguous submission, look up the same document in IRIS before resending. Verify the sandbox acknowledgement and e-way bill number in IRIS. Standalone e-way bill preparation uses the [government bulk tool](https://docs.ewaybillgst.gov.in/html/faq_new.html). Keep production generation disabled until provider approval, configuration and acceptance tests are complete.
 
 The sandbox tools use environment variables on the operator's development machine. Any future hosted integration must use Supabase Edge Function Secrets. A fixture test does not establish provider access.
+
+## GSTR-3B credit allocation preview
+
+The worksheet download shows a deterministic allocation of matched period credit against ordinary outward GST. The preview follows [CBIC Circular 98/17/2019-GST](https://gstcouncil.gov.in/node/4817) and the [GST Portal GSTR-3B payment guidance](https://tutorial.gst.gov.in/userguide/returns/Create_and_Submit_GSTR3B.htm). It uses surplus IGST credit for uncovered local tax before using local credits. Review opening credit, reversals, reverse charge, other cash-only amounts and portal balances before filing.

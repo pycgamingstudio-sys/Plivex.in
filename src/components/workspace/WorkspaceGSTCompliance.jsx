@@ -4,7 +4,7 @@ import { supabase } from "@/api/backendClient";
 import WorkspaceIndiaComplianceRecords from "@/components/workspace/WorkspaceIndiaComplianceRecords";
 import { FileSpreadsheet,Download,CalendarDays,RefreshCw,Scale } from "lucide-react";
 import { parseGstr2bCsv, parseGstr2bPortalJson } from "@/global/gstr2b-csv.js";
-import { gstReviewDifference, gstr1ReviewCsv } from "@/global/tax/gst-return-review.js";
+import { estimateGstr3bCreditUse, gstReviewDifference, gstr1ReviewCsv } from "@/global/tax/gst-return-review.js";
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
@@ -84,7 +84,13 @@ export default function WorkspaceGSTCompliance(){
   setMatches(({[lineId]: _saved, ...drafts})=>drafts);
   setItcEligible(({[lineId]: _saved, ...drafts})=>drafts);
  });
- const compute=()=>run(async()=>{const d=await rpc("main_workspace_compute_gstr3b",{p_workspace_id:workspaceId,p_period_start:start,p_period_end:end});setWorksheet(d.snapshot);downloadJson("Plivex-GSTR3B-worksheet-"+start+"-"+end+".json",d.snapshot);},"GSTR-3B worksheet generated and exported. It is an estimate, not a filed return.");
+ const compute=()=>run(async()=>{
+  const {snapshot}=await rpc("main_workspace_compute_gstr3b",{p_workspace_id:workspaceId,p_period_start:start,p_period_end:end});
+  const preview=estimateGstr3bCreditUse(snapshot.output_tax,snapshot.eligible_itc);
+  const review={...snapshot,ordinary_output_tax_credit_preview:preview};
+  setWorksheet(review);
+  downloadJson("Plivex-GSTR3B-worksheet-"+start+"-"+end+".json",review);
+ },"GSTR-3B preparation worksheet downloaded.");
  const calendar=()=>run(()=>rpc("main_workspace_generate_gst_calendar",{p_workspace_id:workspaceId,p_period_start:start.slice(0,7)+"-01"}),"GST calendar generated.");
  if(user?.country_code!=="IN"||!["admin","manager","accountant"].includes(user?.role))return null;
  return <><section className="rounded-2xl border bg-white p-4 sm:p-5">
@@ -145,7 +151,7 @@ export default function WorkspaceGSTCompliance(){
   {data.gstr3b_worksheets[0]&&<Gstr3bPortalComparison key={data.gstr3b_worksheets[0].id} worksheet={data.gstr3b_worksheets[0]}/>}
   <div className="mt-4 border-t pt-3"><h3 className="text-sm font-semibold">GST filing calendar</h3>{data.calendar.map(c=><div key={c.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-xs"><span>{c.return_type} · {c.period_start} – {c.period_end}</span><span>Due {c.due_date} · {c.status}</span></div>)}{!data.calendar.length&&<p className="text-xs text-slate-500">No GST calendar entries yet.</p>}</div>
   {worksheet&&<div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 p-3"><div className="flex items-center gap-2"><Scale className="h-4 w-4 text-violet-700"/><p className="text-sm font-semibold">Latest calculation snapshot</p></div><pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(worksheet,null,2)}</pre></div>}
-  <p className="mt-4 text-xs text-slate-500">Important: GSTR-3B worksheet uses only manually matched, ITC-eligible GSTR-2B lines and calculates tax-head-wise estimates without GSTN cross-head utilisation rules. Verify the figures and applicable due dates with a qualified GST professional before filing.</p>
+  <p className="mt-4 text-xs text-slate-500">The credit allocation preview uses manually matched GSTR-2B credit against ordinary outward tax. Review opening credit balances, reversals, reverse charge and other cash-only liabilities in the GST Portal before filing.</p>
   {(error||notice)&&<p role={error?"alert":"status"} className={"mt-3 rounded-lg p-2 text-xs "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-700")}>{error||notice}</p>}
  </section><WorkspaceIndiaComplianceRecords workspaceId={workspaceId}/></>;
 }

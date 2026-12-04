@@ -55,7 +55,7 @@ export default function WorkspaceCRMPanel({initialTab="leads"}){
   const contactKey=JSON.stringify([workspaceId,form.id??null,email,phone]);
   const original=leads.find(lead=>lead.id===form.id);
   const contactChanged=!original||email!==(original.email?.trim()||null)||phone!==(original.phone?.trim()||null);
-  const score=(email?15:0)+(phone?20:0)+(form.company?.trim()?15:0)+(form.requirement?.trim()?20:0)+(amount>0?20:0)+(form.nextFollowUpAt?10:0);
+  const score=Math.min(100,(email?15:0)+(phone?20:0)+(form.company?.trim()?15:0)+(form.requirement?.trim()?20:0)+(amount>0?20:0)+(form.nextFollowUpAt?10:0));
 
   setBusy(true);
   setError("");
