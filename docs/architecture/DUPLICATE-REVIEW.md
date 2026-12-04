@@ -55,6 +55,12 @@ These groups include canonical root `supabase/functions/_shared/` files and func
 | `supabase/migrations/20261115072000_global_workspace_country_change.sql`, `supabase/migrations/20261115131630_global_workspace_country_change_part7.sql` | Historical migration duplicate | Applied migration history is immutable. Never delete/rename/rewrite either as cleanup. |
 | `supabase/migrations/202611170002_part9_manager_expense_accounting.sql`, `supabase/recovered_remote_migrations/20261117140651_ready_plivex_manager_expense_accounting.sql` | Migration / recovered remote copy | Preserve both as source history and remote recovery evidence. |
 
+## Loading artwork
+
+| Exact-content group | Classification | Safe handling |
+| --- | --- | --- |
+| `Thelogo`, `public/plivex-loading-logo.png` | Original artwork / runtime asset | Preserve the owner-uploaded original; public copy serves only branded loading components. Keep byte-identical. Do not use for favicon. |
+
 ## Future policy
 
 - New exact duplicates must be reviewed and added here before merging.
