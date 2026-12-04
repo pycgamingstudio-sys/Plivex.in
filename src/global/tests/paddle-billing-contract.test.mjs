@@ -55,9 +55,20 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /successUrl.*txnid=/s);
   assert.match(resultPage, /Paddle\.Initialize/);
   assert.match(resultPage, /Paddle checkout error/);
-  assert.match(resultPage, /event\?\.detail/);
-  assert.match(resultPage, /details\?\.errors/);
-  assert.match(resultPage, /documentation_url/);
+  assert.match(resultPage, /source\.detail/);
+  assert.match(resultPage, /source\.errors/);
+  assert.match(resultPage, /source\.documentation_url/);
+  assert.match(resultPage, /source\.meta\?\.request_id/);
+  assert.match(resultPage, /checkout\.warning/);
+  assert.match(resultPage, /checkout\.payment\.error/);
+  assert.match(resultPage, /Paddle.js event mein provide nahi hua/);
+  assert.match(resultPage, /checkout_url_domain_not_approved/);
+  assert.match(resultPage, /no_payment_methods_available/);
+  assert.match(resultPage, /successUrlHost/);
+  assert.match(resultPage, /paddleEnvironment/);
+  assert.match(resultPage, /missing_client_token/);
+  assert.match(resultPage, /paddle_js_load_failed/);
+  assert.doesNotMatch(resultPage, /httpStatus === 403/);
 });
 
 test("Paddle return screen uses the Plivex light purple brand palette", async () => {
