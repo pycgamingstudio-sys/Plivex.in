@@ -14,24 +14,54 @@ const money = (value, currency, locale) => {
   try { return new Intl.NumberFormat(locale || undefined, { style: "currency", currency, maximumFractionDigits: 2 }).format(minor / 100); } catch { return null; }
 };
 
-const explainPaddleError = (code, message, httpStatus) => {
-  const haystack = `${code} ${message}`.toLowerCase();
-  if (/token|unauthori[sz]ed|authentication|credential/.test(haystack) || httpStatus === 401) {
-    return { heading: "Paddle client token / authentication issue", cause: "Paddle checkout ko token accept nahi hua ya token environment se match nahi karta.", action: "Production site par live_ client token aur Paddle production environment configuration verify karein. Secret key ko browser mein kabhi expose na karein." };
+const explainPaddleError = (code, type, message) => {
+  const normalizedCode = String(code || "").toLowerCase();
+  const normalizedType = String(type || "").toLowerCase();
+  const haystack = `${normalizedCode} ${normalizedType} ${message || ""}`.toLowerCase();
+  if (["checkout_url_domain_not_approved", "checkout_domain_domain_not_approved"].includes(normalizedCode)) {
+    return { heading: "Paddle checkout domain approval missing", cause: "Paddle ke exact error code ke mutabik checkout URL ka domain approved/recognized nahi hai.", action: "Paddle account ke approved checkout domain ko browser ke current host aur transaction checkout URL se match karein. www aur apex host ko alag-alag verify karein." };
   }
-  if (/forbidden|domain|origin|host|referer/.test(haystack) || httpStatus === 403) {
-    return { heading: "Paddle domain / checkout permission issue", cause: "Paddle ne is website origin ya checkout request ko permission nahi di.", action: "Checkout domain approval, www-versus-apex hostname, aur Paddle account ke allowed checkout domain ko match karein." };
+  if (["invalid_client_token", "invalid_access_token", "authentication_missing", "authentication_malformed"].includes(normalizedCode) || /authentication/.test(normalizedType)) {
+    return { heading: "Paddle authentication / client token rejected", cause: "Paddle ne frontend checkout token ya authentication ko reject kiya.", action: "Production/sandbox environment aur usi environment ka active client-side token match karein. Client token hi frontend mein rahe; API secret kabhi browser mein na bhejein." };
   }
-  if (/price|currency|country|address|customer|field|validation|invalid/.test(haystack) || httpStatus === 400 || httpStatus === 422) {
-    return { heading: "Checkout data validation issue", cause: "Transaction ya customer details mein koi value Paddle ke expected format/rules se match nahi kar rahi.", action: "Neeche diye gaye Paddle field error ko dekhein; usi field ki mapping/value ko correct karein. Price IDs aur currency mapping ko bina evidence change na karein." };
+  if (["forbidden"].includes(normalizedCode) || normalizedType === "permission_error") {
+    return { heading: "Paddle permission denied (exact cause not yet identified)", cause: "Paddle ne request ko permission nahi di. Is code se akela domain approval prove nahi hota.", action: "Paddle documentation link aur request ID dekhein; checkout domain approval, token permissions/environment aur account checkout settings ko alag-alag verify karein." };
   }
-  if (/transaction.*(not found|invalid)|not found/.test(haystack) || httpStatus === 404) {
-    return { heading: "Transaction reference issue", cause: "Checkout ko diya gaya transaction reference Paddle par resolve nahi hua.", action: "Transaction create response aur Checkout.open ko pass ki gayi transaction ID ka exact match verify karein." };
+  if (["invalid_field", "checkout_creation_invalid_field", "invalid_json", "bad_request"].includes(normalizedCode) || /validation/.test(normalizedCode)) {
+    return { heading: "Paddle checkout input validation failed", cause: "Paddle ne bheje gaye checkout data mein invalid ya missing field identify ki hai.", action: "Paddle ke field-wise errors mein diye gaye exact field path aur message ko follow karein. Sirf confirmed field mapping ko fix karein; price/currency configuration ko andaze se na badlein." };
   }
-  if (/network|fetch|load|script|connection|timeout/.test(haystack)) {
-    return { heading: "Browser / network loading issue", cause: "Paddle.js ya checkout request browser/network se complete nahi ho paayi.", action: "Paddle.js load, browser network restrictions, ad/content blockers aur browser console/network failure verify karein." };
+  if (["not_found", "transaction_not_found"].includes(normalizedCode) || /not found/.test(haystack)) {
+    return { heading: "Paddle transaction reference not found", cause: "Checkout ke liye bheja gaya transaction reference Paddle par nahi mila.", action: "Backend create-transaction response ki txn_ ID aur Checkout.open({ transactionId }) wali ID ka exact match verify karein; transaction status bhi inspect karein." };
   }
-  return { heading: "Paddle checkout request failed", cause: "Paddle ne checkout open karne wali request reject ki, lekin returned detail se exact category confirm nahi hoti.", action: "Paddle error code, HTTP status aur field-level details ke basis par exact failing request trace karein. Is screen par koi payment activate nahi hota." };
+  if (normalizedCode === "no_payment_methods_available") {
+    return { heading: "Customer ke liye koi payment method available nahi", cause: "Paddle.js ne report kiya ki is customer/browser/country ke liye checkout par koi usable payment method nahi hai.", action: "Paddle account mein enabled methods, customer country aur browser/device compatibility verify karein. Customer ko available alternate payment method dikhayein." };
+  }
+  if (normalizedType === "front-end_error" || /network|fetch|load|script|connection|timeout/.test(haystack)) {
+    return { heading: "Paddle.js / browser integration failure", cause: "Error Paddle frontend integration, script load, browser request ya checkout initialization side par report hua.", action: "Paddle.js load, Initialize/Checkout.open inputs, browser console aur Network tab mein failed Paddle request inspect karein." };
+  }
+  if (normalizedType === "api_error") {
+    return { heading: "Paddle API rejected checkout request", cause: "Paddle API ne checkout request reject ki. Exact reason neeche diye gaye provider code/detail se decide hoga.", action: "Paddle code, detail, field errors, documentation link aur request ID ko use karke usi API validation/permission rule ko fix karein." };
+  }
+  return { heading: "Paddle checkout failure — exact category unconfirmed", cause: "Paddle event mila, lekin returned code/type se exact root cause safely classify nahi ho raha.", action: "Paddle ka raw top-level code/type/detail, documentation URL aur request ID dekhein. HTTP status event mein supplied nahi hota; usse guess nahi kiya jayega." };
+};
+
+const readPaddleErrorEvent = (event) => {
+  const source = event && typeof event === "object" ? event : {};
+  const nested = source.error && typeof source.error === "object" ? source.error : {};
+  const data = source.data && typeof source.data === "object" ? source.data : {};
+  const payload = Object.keys(nested).length ? nested : data;
+  const code = String(source.code || payload.code || "unknown").slice(0, 100);
+  const type = String(source.type || payload.type || "unknown").slice(0, 100);
+  const detail = String(source.detail || source.message || payload.detail || payload.message || "Paddle did not provide a readable detail.").replace(/[\\r\\n\\t]+/g, " ").slice(0, 500);
+  const errors = Array.isArray(source.errors) ? source.errors : Array.isArray(payload.errors) ? payload.errors : [];
+  const fieldErrors = errors.slice(0, 8).map((item) => {
+    const field = String(item?.field || item?.path || "Field").slice(0, 120);
+    const reason = String(item?.message || "Invalid value").replace(/[\\r\\n\\t]+/g, " ").slice(0, 240);
+    return `${field}: ${reason}`;
+  });
+  const documentationUrl = String(source.documentation_url || payload.documentation_url || "").slice(0, 500);
+  const requestId = String(source.meta?.request_id || payload.meta?.request_id || source.request_id || "").slice(0, 120);
+  return { eventName: String(source.name || "unknown").slice(0, 80), code, type, detail, fieldErrors, documentationUrl, requestId };
 };
 
 export default function PaymentResult() {
@@ -44,6 +74,7 @@ export default function PaymentResult() {
   const [paddleStatus, setPaddleStatus] = useState("pending");
   const [paddleError, setPaddleError] = useState("");
   const [paddleDiagnostic, setPaddleDiagnostic] = useState(null);
+  const [paddleNotice, setPaddleNotice] = useState(null);
   const [paddleCheckMessage, setPaddleCheckMessage] = useState("");
   const paddleOpened = useRef(false);
   const [isChecking, setIsChecking] = useState(false);
@@ -122,31 +153,35 @@ export default function PaymentResult() {
           eventCallback: (event) => {
             if (event?.name === "checkout.completed") {
               setPaddleCheckMessage("Payment submitted. Waiting for Plivex to verify the signed Paddle confirmation…");
+              return;
             }
-            if (event?.name === "checkout.error") {
-              // Paddle checkout.error payloads use top-level type/code/detail/errors;
-              // they do not reliably nest the provider error under event.data.
-              const details = event?.data?.error || event?.data || event?.error || event || {};
-              const code = String(details?.code || event?.code || details?.type || event?.type || "checkout_error").slice(0, 80);
-              const fieldErrors = Array.isArray(details?.errors)
-                ? details.errors.slice(0, 4).map((item) => {
-                    const field = String(item?.field || "").slice(0, 80);
-                    const reason = String(item?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 160);
-                    return [field, reason].filter(Boolean).join(": ");
-                  }).filter(Boolean)
-                : [];
-              const detail = String(details?.detail || details?.message || event?.detail || event?.message || "").replace(/[\\r\\n\\t]+/g, " ").slice(0, 200);
-              const message = [detail, ...fieldErrors].filter(Boolean).join(" — ").slice(0, 360)
-                || "Paddle did not return a readable message for this checkout failure.";
-              const documentationUrl = String(details?.documentation_url || event?.documentation_url || "").slice(0, 300);
-              const rawStatus = Number(details?.status || details?.status_code || event?.status || event?.statusCode);
-              const httpStatus = Number.isFinite(rawStatus) && rawStatus >= 100 && rawStatus <= 599 ? rawStatus : null;
-              const explanation = explainPaddleError(code, message, httpStatus);
-              console.error("Paddle checkout diagnostic", { code, message, fieldErrors, httpStatus, documentationUrl, eventName: event?.name, transactionId: paddleTransactionId });
-              setPaddleDiagnostic({ code, message, fieldErrors, httpStatus, documentationUrl, ...explanation });
-              setPaddleError(`${explanation.heading}: ${explanation.cause}`);
+            if (event?.name === "checkout.loaded") {
+              setPaddleCheckMessage("Paddle checkout loaded. Payment is not complete until Paddle confirms it.");
+              return;
             }
-          },
+            if (event?.name === "checkout.warning" || event?.name === "checkout.error" || event?.name === "checkout.payment.error") {
+              // Paddle documents these error fields at the event top level. Keep nested
+              // fallbacks only for forward compatibility; never infer HTTP status.
+              const diagnostic = readPaddleErrorEvent(event);
+              const explanation = explainPaddleError(diagnostic.code, diagnostic.type, diagnostic.detail);
+              const enriched = { ...diagnostic, ...explanation, severity: event.name === "checkout.warning" ? "warning" : "error" };
+              console.error("Paddle checkout diagnostic", {
+                ...diagnostic,
+                transactionId: paddleTransactionId,
+                currentHost: window.location.hostname,
+                paddleEnvironment,
+                tokenPresent: Boolean(token),
+                tokenKind: token.startsWith("live_") ? "live" : token.startsWith("test_") ? "test" : "unknown",
+                httpStatus: "not supplied by Paddle.js event",
+              });
+              setPaddleDiagnostic(enriched);
+              if (event.name === "checkout.warning") {
+                setPaddleNotice(enriched);
+              } else {
+                setPaddleError(enriched.heading);
+              }
+            }
+          }
         });
         if (typeof window.Paddle.Checkout?.open !== "function") {
           throw new Error("Paddle Checkout did not initialize correctly. Please reload and retry.");
@@ -269,6 +304,7 @@ export default function PaymentResult() {
         )}
 
         {isSuccess && <p className="mt-5 text-xs font-medium text-emerald-700">Your subscription has been verified by Plivex.</p>}
+        {isPaddleFlow && paddleNotice && <section role="status" className="mt-5 w-full rounded-xl border border-amber-200 bg-amber-50 p-3 text-left"><p className="text-sm font-bold text-amber-900">Paddle warning: {paddleNotice.heading}</p><p className="mt-1 text-xs text-amber-800">{paddleNotice.detail}</p>{paddleNotice.fieldErrors?.map((item, index) => <p key={index} className="mt-1 text-xs text-amber-800">{item}</p>}</section>}
         {isPaddleFlow && paddleError && (
           <section role="alert" aria-live="assertive" className="mt-5 w-full rounded-2xl border border-rose-200 bg-rose-50 p-4 text-left">
             <p className="text-sm font-extrabold text-rose-900">Checkout mein dikkat kahan hai?</p>
@@ -280,7 +316,10 @@ export default function PaymentResult() {
             </div>
             <div className="mt-3 space-y-1 border-t border-rose-200 pt-3 text-xs text-slate-700">
               <p><strong>Error code:</strong> <span className="font-mono break-all">{paddleDiagnostic?.code || "unknown"}</span></p>
-              {paddleDiagnostic?.httpStatus && <p><strong>HTTP status:</strong> {paddleDiagnostic.httpStatus}</p>}
+              {paddleDiagnostic?.type && <p><strong>Paddle error type:</strong> <span className="font-mono">{paddleDiagnostic.type}</span></p>}
+              <p><strong>HTTP status:</strong> Paddle.js event mein provide nahi hua</p>
+              {paddleDiagnostic?.requestId && <p><strong>Paddle request ID:</strong> <span className="break-all font-mono">{paddleDiagnostic.requestId}</span></p>}
+              {paddleDiagnostic?.eventName && <p><strong>Event:</strong> <span className="font-mono">{paddleDiagnostic.eventName}</span></p>}
               {paddleDiagnostic?.message && <p><strong>Paddle detail:</strong> {paddleDiagnostic.message}</p>}
               {paddleDiagnostic?.fieldErrors?.length > 0 && <div><strong>Invalid fields:</strong><ul className="mt-1 list-disc pl-5">{paddleDiagnostic.fieldErrors.map((item, index) => <li key={index}>{item}</li>)}</ul></div>}
               {txnid && <p><strong>Transaction:</strong> <span className="break-all font-mono">{txnid}</span></p>}
