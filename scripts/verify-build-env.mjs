@@ -34,16 +34,21 @@ assert.ok(!bundle.includes("http://invalid.local"), "Build contains the invalid 
 assert.ok(!bundle.includes("missing-key"), "Build contains the missing Supabase key fallback");
 
 if (buildEdition === "unified") {
-  if (process.env.VITE_PADDLE_ENV === "production") {
-    const paddleToken = process.env.VITE_PADDLE_CLIENT_TOKEN || "";
-    assert.ok(paddleToken.startsWith("live_"), "Unified production build requires a Paddle live client-side token");
-    assert.ok(bundle.includes(paddleToken), "Built assets do not contain the configured Paddle client-side token");
-    assert.ok(indexHtml.includes(paddleToken), "Built HTML does not contain the configured Paddle runtime token");
-    assert.ok(indexHtml.includes("production"), "Built HTML is missing the Paddle production runtime setting");
-    const paddleTokenAsset = assets.find((asset) => asset.includes(paddleToken));
-    assert.ok(paddleTokenAsset, "Built assets do not contain the configured Paddle client-side token");
-    assert.ok(paddleTokenAsset.includes("production"), "Paddle token asset is missing its production environment setting");
-  }
+  const paddleToken = vars.VITE_PADDLE_CLIENT_TOKEN || process.env.VITE_PADDLE_CLIENT_TOKEN || "";
+  const paddleEnvironment = vars.VITE_PADDLE_ENV || process.env.VITE_PADDLE_ENV || "";
+  assert.match(paddleToken, /^live_[A-Za-z0-9]{27}$/, "Unified production build requires a valid 27-character Paddle live client-side token");
+  assert.equal(paddleEnvironment, "production", "Unified production build must use the Paddle production environment");
+
+  // Verify all three runtime paths independently: HTML bootstrap, the exact
+  // lazy-loaded payment-result module, and the aggregate application bundle.
+  assert.ok(indexHtml.includes(`token: "${paddleToken}"`), "Built HTML runtime bootstrap is missing the configured Paddle token");
+  assert.ok(indexHtml.includes('environment: "production"'), "Built HTML runtime bootstrap is missing Paddle production mode");
+  assert.ok(bundle.includes(paddleToken), "Built assets do not contain the configured Paddle client-side token");
+  const paymentResultChunk = assets.find((asset) => asset.includes("missing_client_token"));
+  assert.ok(paymentResultChunk, "Built assets do not contain the Paddle payment-result module");
+  assert.ok(paymentResultChunk.includes(paddleToken), "Paddle payment-result module is missing the configured client-side token");
+  assert.ok(paymentResultChunk.includes("production"), "Paddle payment-result module is missing its production environment setting");
+
   assert.equal(vars.VITE_APP_EDITION, "unified", "Production Worker config must select the unified edition");
   assert.match(indexHtml, /<meta name="plivex-build-edition" content="unified"\s*\/>/, "Production HTML must be compiled as the unified edition");
   assert.ok(bundle.includes("global-auth-context"), "Unified build must include runtime Global workspace resolution");
