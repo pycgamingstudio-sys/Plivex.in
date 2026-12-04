@@ -154,6 +154,8 @@ export default function InvoiceHistory() {
       const hasOriginalSnapshot = saved && typeof saved === "object" && saved.business && saved.client && Array.isArray(saved.items);
       const invoice = hasOriginalSnapshot ? {
         ...saved,
+        workspaceCountryCode: saved.workspaceCountryCode || saved.globalTaxProfileSnapshot?.countryCode || user?.country_code,
+        workspaceLocaleCode: saved.workspaceLocaleCode || user?.locale_code,
         number: it.number || saved.number || "INV-000",
         issueDate: it.issueDate || saved.issueDate || "",
         dueDate: it.dueDate || saved.dueDate || "",
@@ -161,6 +163,8 @@ export default function InvoiceHistory() {
         items: saved.items,
         design: saved.design || "classic",
       } : {
+        workspaceCountryCode: user?.country_code,
+        workspaceLocaleCode: user?.locale_code,
         business: { name: it.businessName || "", email: "", phone: "", gstin: "", address: "" },
         client: { name: it.clientName || "", company: "", email: it.clientEmail || "", phone: "", gstin: "", address: "" },
         number: it.number || "INV-000",

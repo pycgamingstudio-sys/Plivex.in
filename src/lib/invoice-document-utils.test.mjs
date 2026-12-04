@@ -15,6 +15,21 @@ test("local and international phone formats are normalized",()=>{
  assert.equal(normalizePhone("+1 202 555 0123"),"12025550123");
  assert.equal(normalizePhone("123"),null);
 });
+test("national invoice recipient numbers use the active workspace country", () => {
+ const cases = [
+  ["IN", "09876543210", "919876543210"],
+  ["US", "(202) 555-0123", "12025550123"],
+  ["GB", "020 7946 0018", "442079460018"],
+  ["AE", "050 123 4567", "971501234567"],
+  ["CA", "416 555 0102", "14165550102"],
+  ["AU", "0412 345 678", "61412345678"],
+  ["SG", "8123 4567", "6581234567"],
+ ];
+ for (const [country, phone, expected] of cases) assert.equal(normalizePhone(phone, country), expected);
+ assert.equal(normalizePhone("0044 20 7946 0018", "IN"), "442079460018");
+ assert.equal(normalizePhone("81234567", "ZZ"), null);
+ assert.equal(normalizePhone("555-CALL-NOW", "US"), null);
+});
 test("date and currency format helpers preserve existing behavior",()=>{
  assert.equal(dateLabel(""),"—");
  assert.match(dateLabel("2026-11-30"),/2026/);

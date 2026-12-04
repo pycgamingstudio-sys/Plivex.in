@@ -295,6 +295,7 @@ export default function Home() {
       : {}),
     workspaceCountryCode: activeWorkspaceCountry,
     workspaceCurrencyCode: effectiveWorkspaceTaxProfile?.currencyCode || "",
+    workspaceLocaleCode: effectiveWorkspaceTaxProfile?.localeCode || "",
     ...(isGlobalWorkspace ? {
       globalTax: { ...(invoice.globalTax || {}), countryCode: activeWorkspaceCountry, mode: globalTaxCalculation?.mode || (["US", "CA"].includes(activeWorkspaceCountry) ? "manual" : (invoice.globalTax?.mode || "automatic")) },
       globalTaxCalculation,
@@ -542,7 +543,7 @@ export default function Home() {
     if (!canAccess("whatsapp_share")) { openPaywall("WhatsApp sharing is available on Pro."); return; }
     if ((Number.isFinite(remaining("invoices_monthly")) && remaining("invoices_monthly") <= 0) || (Number.isFinite(remaining("invoices")) && remaining("invoices") <= 0)) { openPaywall("Invoice limit reached for your current plan."); return; }
     if (!requireValid({ allowGlobalDraftExport: isGlobalWorkspace })) return;
-    const existing = normalizePhone(invoice.client.phone);
+    const existing = normalizePhone(invoice.client.phone, activeWorkspaceCountry);
     if (existing) {
       sendWhatsApp(existing);
     } else {
@@ -554,7 +555,7 @@ export default function Home() {
     if (!canAccess("whatsapp_share")) { openPaywall("WhatsApp sharing is available on Pro."); return; }
     if ((Number.isFinite(remaining("invoices_monthly")) && remaining("invoices_monthly") <= 0) || (Number.isFinite(remaining("invoices")) && remaining("invoices") <= 0)) { openPaywall("Invoice limit reached for your current plan."); return; }
     if (!requireValid({ allowGlobalDraftExport: isGlobalWorkspace })) return;
-    const digits = normalizePhone(phone);
+    const digits = normalizePhone(phone, activeWorkspaceCountry);
     if (!digits) { notify("Please enter a valid WhatsApp number with its country code.", "error"); return; }
     // Open the WhatsApp window synchronously (within the user gesture) to avoid
     // popup blockers, then navigate it to the final URL once the PDF link is ready.
@@ -697,7 +698,7 @@ export default function Home() {
     if (!requireValid({ allowGlobalDraftExport: isGlobalWorkspace })) return;
 
     const email = String(invoice.client.email || "").trim();
-    const phone = normalizePhone(invoice.client.phone);
+    const phone = normalizePhone(invoice.client.phone, activeWorkspaceCountry);
     if (channel === "email" && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
       notify("Add a valid customer email in the invoice details first.", "error");
       return;

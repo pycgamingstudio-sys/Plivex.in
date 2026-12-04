@@ -68,6 +68,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
 
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Choose your country." })).toBeVisible();
+    await page.getByRole("button", { name: "Skip · Continue in English", exact: true }).click();
     await page.getByRole("button", { name: new RegExp(`^${countryName} ${currency}`) }).click();
     const next = page.getByRole("button", { name: "Continue", exact: true });
     await next.click();

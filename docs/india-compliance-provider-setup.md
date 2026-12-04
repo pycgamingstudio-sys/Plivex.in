@@ -75,3 +75,7 @@ The sandbox tools use environment variables on the operator's development machin
 ## GSTR-3B credit allocation preview
 
 The worksheet download shows a deterministic allocation of matched period credit against ordinary outward GST. The preview follows [CBIC Circular 98/17/2019-GST](https://gstcouncil.gov.in/node/4817) and the [GST Portal GSTR-3B payment guidance](https://tutorial.gst.gov.in/userguide/returns/Create_and_Submit_GSTR3B.htm). It uses surplus IGST credit for uncovered local tax before using local credits. Review opening credit, reversals, reverse charge, other cash-only amounts and portal balances before filing.
+
+## QRMP calendar
+
+Select a month in the quarter, enter the GSTIN and confirm its filing frequency in the portal. The workspace shows standard quarterly GSTR-1 and GSTR-3B dates and the first two months' optional IFF and conditional PMT-06 dates. Use the portal to confirm extensions before filing. [GST Portal QRMP advisory](https://tutorial.gst.gov.in/offlineutilities/returns/QRMP_Advisory.pdf)

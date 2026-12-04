@@ -10,16 +10,16 @@ The row numbers match the [52-workstream delivery tracker](PART-4-MASTER-DELIVER
 | 4 | Desktop and mobile navigation | `src/pages/Dashboard.jsx` | — | `src/global/tests/workspace-navigation-experience.test.mjs` |
 | 5 | Industry workflows | `src/components/dashboard/IndiaPart4Tab.jsx` | — | `src/global/tests/global-part4-crm-warehouse.test.mjs` |
 | 6 | Private documents and retention | `src/components/workspace/WorkspaceStage3Center.jsx` | `supabase/migrations/20261129100002_stage3_document_retention_archive.sql` | `supabase/tests/stage3-retention-archive.integration.sql` |
-| 7 | Sales documents | `src/components/workspace/WorkspaceSalesDocuments.jsx` | `supabase/migrations/20261123032023_main_workspace_sales_documents_management.sql` | `supabase/tests/main-workspace-sales-documents.integration.sql` |
+| 7 | Sales documents | `src/components/workspace/WorkspaceSalesDocuments.jsx` | `supabase/migrations/20261123032023_main_workspace_sales_documents_management.sql` | `supabase/tests/global-quotations.integration.sql` |
 | 8 | CRM and leads | `src/components/workspace/WorkspaceCRMPanel.jsx` | `supabase/migrations/20261204150000_main_workspace_crm_contact_match.sql` | `supabase/tests/main-workspace-crm-conversion.integration.sql` |
 | 9 | Customer and supplier records | `src/components/workspace/WorkspaceCRMPanel.jsx` | `supabase/migrations/20261130120000_part1_verified_customer_portal.sql` | `supabase/tests/main-workspace-party-portals.integration.sql` |
-| 10 | Onboarding and discovery | `src/components/global/UnifiedWorkspaceOnboarding.jsx` | `supabase/migrations/20261118160000_plivex_one_mandatory_legacy_onboarding.sql` | `src/global/tests/post-signup-country-onboarding.test.mjs` |
+| 10 | Onboarding and discovery | `src/components/global/UnifiedWorkspaceOnboarding.jsx` | `supabase/migrations/20261118160000_plivex_one_mandatory_legacy_onboarding.sql` | `tests/e2e/workspace-onboarding.spec.mjs` |
 | 11 | Tax rule publication | `src/components/global/PlatformTaxPublisherCard.jsx` | `supabase/migrations/20261130110000_global_tax_fractional_basis_point_publication.sql` | `supabase/tests/global-tax-audit.integration.sql` |
 | 12 | Seven-country localization | `src/components/global/WorkspaceCountrySettings.jsx` | `supabase/migrations/20261118121500_plivex_one_workspace_settings.sql` | `src/global/tests/seven-country-tax-currency-matrix.test.mjs` |
 | 13 | GST and TDS | `src/components/workspace/WorkspaceIndiaComplianceRecords.jsx` | `supabase/migrations/20261128130000_main_workspace_india_compliance_records.sql` | `supabase/tests/india-compliance-records.integration.sql` |
 | 14 | GSTR-1 | `src/components/workspace/WorkspaceGSTCompliance.jsx` | — | `src/global/tests/gstr1-draft.test.mjs` |
 | 15 | GSTR-2B and ITC | `src/components/workspace/WorkspaceGSTCompliance.jsx` | `supabase/migrations/20261129100000_main_workspace_gstr2b_validation_and_itc_review.sql` | `supabase/tests/main-workspace-gstr2b.integration.sql` |
-| 16 | GSTR-3B and calendar | `src/components/global/GlobalGstr3bPanel.jsx` | — | `src/global/tests/gstr3b-draft.test.mjs` |
+| 16 | GSTR-3B and calendar | `src/components/workspace/WorkspaceGSTCompliance.jsx` | — | `src/global/tests/gst-qrmp-calendar.test.mjs` |
 | 17 | E-invoice and e-way bill | `docs/india-compliance-provider-setup.md` | `supabase/migrations/20261128130000_main_workspace_india_compliance_records.sql` | `supabase/tests/india-compliance-records.integration.sql` |
 | 18 | Double-entry posting | `src/components/workspace/WorkspaceAccountingReports.jsx` | `supabase/migrations/20261130244000_part2_accounting_reversals_and_reports.sql` | `supabase/tests/global-accounting.integration.sql` |
 | 19 | Chart of accounts and ledger | `src/components/workspace/WorkspaceAccountingReports.jsx` | `supabase/migrations/20261128150000_main_workspace_accounting_reports.sql` | `supabase/tests/main-workspace-accounting-reports.integration.sql` |
@@ -29,7 +29,7 @@ The row numbers match the [52-workstream delivery tracker](PART-4-MASTER-DELIVER
 | 23 | Payments and allocations | `src/components/workspace/WorkspaceBankAccounting.jsx` | `supabase/migrations/20261130244000_part2_accounting_reversals_and_reports.sql` | `supabase/tests/global-invoice-ledger.integration.sql` |
 | 24 | Invoice and quotation taxes | `src/components/invoice/GlobalTaxEditor.jsx` | `supabase/migrations/20261120043115_unified_workspace_commercial_invoice_issuance.sql` | `supabase/tests/global-invoice-tax.integration.sql` |
 | 25 | Warehouses | `src/components/dashboard/IndiaPart4Tab.jsx` | — | `src/global/tests/premium-warehouse-workspace.test.mjs` |
-| 26 | Batch and serial tracking | `src/components/workspace/WorkspaceSerialTraceability.jsx` | `supabase/migrations/20261123032619_main_workspace_inventory_serial_traceability.sql` | `src/global/tests/part2-main-workspace-batch-allocation-guards.test.mjs` |
+| 26 | Batch and serial tracking | `src/components/workspace/WorkspaceSerialTraceability.jsx` | `supabase/migrations/20261204154005_main_workspace_serial_registration_atomicity.sql` | `supabase/tests/main-workspace-sales-documents.integration.sql` |
 | 27 | Stock transfers | `src/components/dashboard/IndiaPart4Tab.jsx` | — | `src/global/tests/part2-transfer-status-and-batch-dates.test.mjs` |
 | 28 | Purchase orders and receipts | `src/components/dashboard/IndiaPart4Tab.jsx` | `supabase/migrations/20261130100000_part1_procurement_three_way_match.sql` | `src/global/tests/purchase-order-idempotency.test.mjs` |
 | 29 | Supplier portal | `supabase/functions/workspace-supplier-portal/index.ts` | `supabase/migrations/20261123032231_main_workspace_supplier_onboarding_portal.sql` | `supabase/tests/main-workspace-party-portals.integration.sql` |

@@ -216,4 +216,61 @@ $$;
 
 select 'PASS sales-order idempotency, draft challan reservations, overbooking rejection, reservation release, dispatch/receipt and cancellation lifecycle';
 
+DO $serial_trace$
+DECLARE
+  v_workspace constant text := 'workspace-sales-documents-regression';
+  v_other_workspace constant text := 'workspace-india-regression';
+  v_actor constant uuid := '66666666-6666-4666-8666-666666666666';
+  v_key constant uuid := '60975000-0000-4000-8000-000000000001';
+  v_source uuid;
+  v_destination uuid;
+  v_stock uuid;
+  v_invoice uuid;
+  v_serial uuid;
+  v_result jsonb;
+BEGIN
+  INSERT INTO public.warehouses(workspace_id,code,name) VALUES(v_workspace,'SER-IN','Serial inward') RETURNING id INTO v_source;
+  INSERT INTO public.warehouses(workspace_id,code,name) VALUES(v_workspace,'SER-OUT','Serial outward') RETURNING id INTO v_destination;
+  INSERT INTO public.stock(workspace_id,name,quantity,warehouse_id) VALUES(v_workspace,'Serial regression stock',5,v_source) RETURNING id INTO v_stock;
+  INSERT INTO public.invoices(workspace_id,number,created_by,is_draft)
+    VALUES(v_workspace,'SER-TRACE-01',v_actor,true) RETURNING id INTO v_invoice;
+
+  v_result:=public.main_workspace_register_inventory_serials(v_workspace,v_stock,v_source,ARRAY['SER-01','x'],'SERIAL-BATCH',v_key);
+  IF v_result->>'reason' IS DISTINCT FROM 'invalid_serial_number'
+    OR EXISTS (SELECT 1 FROM public.inventory_serial_units WHERE workspace_id=v_workspace AND registration_key=v_key) THEN
+    RAISE EXCEPTION 'Invalid bulk registration was not atomic: %',v_result;
+  END IF;
+
+  v_result:=public.main_workspace_register_inventory_serials(v_workspace,v_stock,v_source,ARRAY['SER-01','SER-02'],'SERIAL-BATCH',v_key);
+  IF v_result->>'created' IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'Valid registration failed: %',v_result; END IF;
+  v_serial:=(v_result->'serial_ids'->>0)::uuid;
+
+  v_result:=public.main_workspace_register_inventory_serials(v_workspace,v_stock,v_source,ARRAY['SER-01','SER-03'],'SERIAL-BATCH',v_key);
+  IF v_result->>'reason' IS DISTINCT FROM 'idempotency_conflict' THEN RAISE EXCEPTION 'Changed retry was accepted: %',v_result; END IF;
+  v_result:=public.main_workspace_update_inventory_serial(v_workspace,v_serial,NULL,v_destination,NULL,'Move to pick location');
+  IF v_result->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Serial transfer failed: %',v_result; END IF;
+  v_result:=public.main_workspace_register_inventory_serials(v_workspace,v_stock,v_source,ARRAY['SER-01','SER-02'],'SERIAL-BATCH',v_key);
+  IF v_result->>'created' IS DISTINCT FROM '0' OR v_result->'serial_ids'->>0 IS DISTINCT FROM v_serial::text THEN
+    RAISE EXCEPTION 'Replay after transfer lost receipt identity: %',v_result;
+  END IF;
+
+  v_result:=public.main_workspace_update_inventory_serial(v_workspace,v_serial,'sold',NULL,v_invoice,NULL);
+  IF v_result->>'reason' IS DISTINCT FROM 'issued_invoice_required' THEN RAISE EXCEPTION 'Draft invoice could sell a serial: %',v_result; END IF;
+  UPDATE public.invoices SET is_draft=false WHERE id=v_invoice;
+  v_result:=public.main_workspace_update_inventory_serial(v_workspace,v_serial,'sold',NULL,v_invoice,NULL);
+  IF v_result->>'ok' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'Issued invoice sale failed: %',v_result; END IF;
+  v_result:=public.main_workspace_update_inventory_serial(v_workspace,v_serial,'returned',NULL,NULL,'Returned to stock');
+  IF v_result->>'ok' IS DISTINCT FROM 'true' OR NOT EXISTS(
+    SELECT 1 FROM public.inventory_serial_events
+    WHERE workspace_id=v_workspace AND serial_unit_id=v_serial AND event_type='returned' AND invoice_id=v_invoice
+  ) THEN RAISE EXCEPTION 'Return event lost the original sale invoice: %',v_result; END IF;
+  IF (SELECT count(*) FROM public.inventory_serial_events WHERE workspace_id=v_workspace AND serial_unit_id=v_serial)<>4 THEN
+    RAISE EXCEPTION 'Serial audit should contain receipt, transfer, sale and return exactly once';
+  END IF;
+  IF public.main_workspace_list_inventory_serials(v_other_workspace)->>'reason' IS DISTINCT FROM 'forbidden' THEN
+    RAISE EXCEPTION 'Serial list crossed workspace scope';
+  END IF;
+END;
+$serial_trace$;
+
 rollback;

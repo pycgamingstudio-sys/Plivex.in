@@ -38,7 +38,7 @@ function ScaledPreview({ children }) {
 
 export function InvoicePreview({ invoice, design }) {
   const invoiceCountry = invoice.workspaceCountryCode || invoice.globalTaxProfileSnapshot?.countryCode || "";
-  const invoiceLocale = invoice.globalTaxProfileSnapshot?.localeCode || getCountryExperience(invoiceCountry)?.defaultLocale || getCountryByCode(invoiceCountry)?.locales?.[0] || "en";
+  const invoiceLocale = invoice.globalTaxProfileSnapshot?.localeCode || invoice.workspaceLocaleCode || getCountryExperience(invoiceCountry)?.defaultLocale || getCountryByCode(invoiceCountry)?.locales?.[0] || "en";
   const invoiceMoney = (value, currency) => formatMoney(value, currency, invoiceLocale);
   const invoiceDateLabel = (value, locale) => dateLabel(value, locale || invoiceLocale);
   const subtotal = useMemo(() => invoice.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.rate) || 0), 0), [invoice.items]);
