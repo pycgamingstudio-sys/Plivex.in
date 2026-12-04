@@ -8,7 +8,7 @@
 //    with the Supabase access token in the Authorization header.
 import { createClient } from '@supabase/supabase-js';
 import { resolveEditionId, isSupportedEditionId, UNIFIED_EDITION_ID } from '@/global/core/edition-contract.js';
-import { ApiError, createApiTransport } from "./transport.js";
+import { ApiError, createApiTransport, toKebabCase, dispatchPlanError as emitPlanError } from "./transport.js";
 import { createAuthAdapter } from "./auth-adapter.js";
 
 export const BUILD_EDITION = import.meta.env.VITE_APP_EDITION === UNIFIED_EDITION_ID
@@ -64,11 +64,13 @@ const adapters = {
   },
   getWorkspaceTeam: {
     response: (data) => {
+      // The migrated Edge Function already returns the canonical paginated v2 contract.
+      if (data?.schemaVersion === 2) return data;
       const members = Array.isArray(data.members) ? data.members : [];
       const roleCount = (role) => members.filter((m) => m.role === role).length;
       const statusCount = (status) => members.filter((m) => m.status === status).length;
       return {
-        schemaVersion: 1,
+        schemaVersion: 2,
         workspaceId: data.workspaceId,
         members,
         counts: {
@@ -76,8 +78,9 @@ const adapters = {
           storekeeper: roleCount('storekeeper'), accountant: roleCount('accountant'),
           pending: statusCount('invited'), accepted: statusCount('accepted'), active: statusCount('active'),
         },
-        totalMembers: members.length,
+        totalMembers: Number.isInteger(data.totalMembers) ? data.totalMembers : members.length,
         teammateCount: members.filter((m) => m.role !== 'admin').length,
+        nextCursor: data.nextCursor ?? null,
         requestId: data.requestId || '',
       };
     },
@@ -187,7 +190,7 @@ const functions = {
     // Migrated handlers run directly as Supabase Edge Functions. Unmigrated
     // operations intentionally retain the legacy fallback until their contracts
     // and runtime tests are complete.
-    const functionName = kebab(String(name || ""));
+    const functionName = toKebabCase(String(name || ""));
     if (APP_EDITION === "global" && functionName === "global-update-workspace-country") {
       const { data, error } = await supabase.functions.invoke(functionName, { body: payload || {} });
       if (error) {
