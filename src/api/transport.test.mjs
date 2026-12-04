@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ApiError, createApiTransport } from "./transport.js";
+import { ApiError, createApiTransport, toKebabCase } from "./transport.js";
 
 function makeSupabase(token = "test-access-token") {
   return {
@@ -104,4 +104,12 @@ test("transport validates required dependencies at construction", () => {
     () => createApiTransport({ supabase: makeSupabase(), fetchImpl: null }),
     /fetch implementation/,
   );
+});
+
+
+test("shared function-name normalizer converts camelCase Edge Function names", () => {
+  assert.equal(toKebabCase("ensureOwnerRole"), "ensure-owner-role");
+  assert.equal(toKebabCase("getWorkspaceTeam"), "get-workspace-team");
+  assert.equal(toKebabCase("saveInvoice"), "save-invoice");
+  assert.equal(toKebabCase("already-kebab-case"), "already-kebab-case");
 });
