@@ -58,6 +58,10 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.match(resultPage, /if \(!paddleTransactionId \|\| paddleOpened\.current\)/);
   assert.match(resultPage, /successUrl.*txnid=/s);
   assert.match(resultPage, /Paddle\.Initialize/);
+  assert.match(resultPage, /let checkoutCustomer = null/);
+  assert.match(resultPage, /checkoutCustomer = customer \|\| null/);
+  assert.match(resultPage, /Paddle\.Checkout\.updateCheckout\(\{ customer: checkoutCustomer \}\)/);
+  assert.match(resultPage, /event\?\.name === "checkout\.loaded"/);
   assert.match(resultPage, /Paddle checkout error/);
   assert.match(resultPage, /source\.detail/);
   assert.match(resultPage, /source\.errors/);
