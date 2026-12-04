@@ -422,10 +422,10 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
       setCheckoutLoading(false);
     }
   };
-  const validPhone = (value) => billingCountryCode === "IN" ? /^[0-9]{10}$/.test(value) : /^[0-9]{8,15}$/.test(value);
-  const normalizePhone = (value) => {
+  const validPhone = (value, countryCode = billingCountryCode) => countryCode === "IN" ? /^[0-9]{10}$/.test(value) : /^[0-9]{8,15}$/.test(value);
+  const normalizePhone = (value, countryCode = billingCountryCode) => {
     const digits = String(value || "").replace(/[^0-9]/g, "");
-    return billingCountryCode === "IN" && digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
+    return countryCode === "IN" && digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
   };
   const checkout = async (plan) => {
     if (!savedBillingCountry) {
@@ -468,7 +468,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
       setShowBillingCountryPrompt(false);
       const plan = pendingPlan; setPendingPlan(null);
       if (plan) {
-        if (countryCode === "IN" && !validPhone(normalizePhone(user?.phone || ""))) { setPhone(user?.phone || ""); setPendingPlan(plan); setPhonePrompt(true); return; }
+        if (countryCode === "IN" && !validPhone(normalizePhone(user?.phone || "", countryCode), countryCode)) { setPhone(user?.phone || ""); setPendingPlan(plan); setPhonePrompt(true); return; }
         await startCheckout(plan, countryCode);
       }
     } catch (error) { setNotice(error?.message || "Could not save your billing country. Please try again."); }
