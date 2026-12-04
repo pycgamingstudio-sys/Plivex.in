@@ -2,17 +2,26 @@
 begin;
 
 -- Load isolated balances into the existing two-workspace test fixture.
+select id as forecast_entity,country_code as forecast_country,
+  base_currency_code as forecast_functional_currency,default_tax_jurisdiction_id as forecast_jurisdiction
+from global.legal_entities
+where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and is_default
+\gset
+
 set local session_replication_role=replica;
 insert into global.invoices(
  id,workspace_id,invoice_number,status,currency_code,issue_date,due_date,subtotal_minor,total_minor,
- amount_paid_minor,created_by
+ amount_paid_minor,created_by,legal_entity_id,country_code,functional_currency_code,tax_jurisdiction_id
 ) values
  ('f0123456-1000-4000-8000-000000000001','cccccccc-cccc-4ccc-8ccc-cccccccccccc','FORECAST-1','partially_paid','CAD',
-  current_date-45,current_date-20,10000,10000,4000,'66666666-6666-4666-8666-666666666666'),
+  current_date-45,current_date-20,10000,10000,4000,'66666666-6666-4666-8666-666666666666',
+  :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction'),
  ('f0123456-1000-4000-8000-000000000002','cccccccc-cccc-4ccc-8ccc-cccccccccccc','FORECAST-2','draft','CAD',
-  current_date,current_date+2,10000,10000,0,'66666666-6666-4666-8666-666666666666'),
+  current_date,current_date+2,10000,10000,0,'66666666-6666-4666-8666-666666666666',
+  :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction'),
  ('f0123456-1000-4000-8000-000000000003','cccccccc-cccc-4ccc-8ccc-cccccccccccc','FORECAST-3','issued','AED',
-  current_date,current_date,2000,2000,0,'66666666-6666-4666-8666-666666666666');
+  current_date,current_date,2000,2000,0,'66666666-6666-4666-8666-666666666666',
+  :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction');
 
 insert into global.suppliers(id,workspace_id,name,created_by)
 values ('f0123456-1000-4000-8000-000000000004','cccccccc-cccc-4ccc-8ccc-cccccccccccc','Forecast Supplier','66666666-6666-4666-8666-666666666666');
@@ -20,19 +29,26 @@ values ('f0123456-1000-4000-8000-000000000004','cccccccc-cccc-4ccc-8ccc-cccccccc
 insert into global.purchase_bills(
  workspace_id,supplier_id,supplier_invoice_number,purchase_date,due_date,currency_code,
  subtotal_minor,base_currency_code,base_subtotal_minor,fx_rate_numerator,fx_rate_denominator,
- fx_rate_date,fx_rate_source,amount_paid_minor,status,idempotency_key,created_by
+ fx_rate_date,fx_rate_source,amount_paid_minor,status,idempotency_key,created_by,
+ legal_entity_id,country_code,functional_currency_code,tax_jurisdiction_id
 ) values (
  'cccccccc-cccc-4ccc-8ccc-cccccccccccc','f0123456-1000-4000-8000-000000000004','FORECAST-BILL',
  current_date-40,current_date-35,'CAD',5000,'GBP',2500,1,2,current_date-40,'fixture',3000,
- 'partially_paid','f0123456-1000-4000-8000-000000000005','66666666-6666-4666-8666-666666666666'
+ 'partially_paid','f0123456-1000-4000-8000-000000000005','66666666-6666-4666-8666-666666666666',
+ :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction'
 );
 
-insert into global.expenses(workspace_id,category,amount_minor,currency_code,expense_date,created_by)
+insert into global.expenses(
+ workspace_id,category,amount_minor,currency_code,expense_date,created_by,
+ legal_entity_id,country_code,functional_currency_code,tax_jurisdiction_id
+)
 values
  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Forecast expense',3000,'CAD',
-  date_trunc('month',current_date)::date-1,'66666666-6666-4666-8666-666666666666'),
+  date_trunc('month',current_date)::date-1,'66666666-6666-4666-8666-666666666666',
+  :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction'),
  ('cccccccc-cccc-4ccc-8ccc-cccccccccccc','Ongoing month',99900,'CAD',
-  current_date,'66666666-6666-4666-8666-666666666666');
+  current_date,'66666666-6666-4666-8666-666666666666',
+  :'forecast_entity',:'forecast_country',:'forecast_functional_currency',:'forecast_jurisdiction');
 set local session_replication_role=origin;
 
 select set_config('request.jwt.claim.sub','66666666-6666-4666-8666-666666666666',true);
