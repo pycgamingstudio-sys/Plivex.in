@@ -1,6 +1,10 @@
-import test from "node:test";
+import test, { beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { DEFAULT_GEMINI_MODELS, generateWithFallback, streamGeminiResponse } from "./assistant-model-router.mjs";
+
+import { resetProviderCircuitBreakers } from "./assistant-provider-circuit-breaker.mjs";
+
+beforeEach(() => resetProviderCircuitBreakers());
 
 const requestOptions = { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ contents: [{ role: "user", parts: [{ text: "hello" }] }] }) };
 const sse = (...chunks) => chunks.map((text) => "data: " + JSON.stringify({ candidates: [{ content: { parts: [{ text }] } }] }) + "\n\n").join("") + "data: [DONE]\n\n";
@@ -59,4 +63,31 @@ test("Gemini stream preserves upstream rate-limit status before output", async (
     requestOptions, geminiKey: "test", model: DEFAULT_GEMINI_MODELS[0],
     fetchImpl: async () => new Response(JSON.stringify({ error: { message: "quota" } }), { status: 429, headers: { "Content-Type": "application/json", "Retry-After": "12" } }),
   }), (error) => error.status === 429 && error.retryAfterSeconds === 12);
+});
+test("a stalled visible stream resets and resumes with the next Gemini model", async () => {
+  const received = [];
+  const fetchImpl = async (url) => {
+    if (!url.includes(DEFAULT_GEMINI_MODELS[0])) return new Response(sse('{"reply":"Recovered","actions":[]}'));
+    const partial = sse('{"reply":"Previous').split("data: [DONE]")[0];
+    return new Response(new ReadableStream({
+      start(controller) { controller.enqueue(new TextEncoder().encode(partial)); },
+      pull(controller) { controller.error(new DOMException("Timed out", "TimeoutError")); },
+    }));
+  };
+  const result = await generateWithFallback({
+    requestOptions, geminiKey: "test", fetchImpl,
+    onTextChunk: (chunk) => received.push(chunk), onStreamReset: () => received.push("reset"),
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.deepEqual(received, ['{"reply":"Previous', "reset", '{"reply":"Recovered","actions":[]}']);
+});
+
+test("truncated structured Gemini output triggers a clean fallback", async () => {
+  const fetchImpl = async (url) => new Response(url.includes(DEFAULT_GEMINI_MODELS[0])
+    ? sse('{"reply":"Incomplete')
+    : sse('{"reply":"Complete","actions":[]}'));
+  const result = await generateWithFallback({ requestOptions, geminiKey: "test", fetchImpl, onTextChunk: () => {}, onStreamReset: () => {} });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
 });

@@ -20,10 +20,11 @@ function acquireKey(key, now) {
   if (state?.openUntil && now >= state.openUntil) state.probeInFlight = true;
 }
 
-function recordFailureForKey(key, status, now, retryAfterSeconds) {
+function recordFailureForKey(key, status, now, retryAfterSeconds, quotaCooldownMs) {
   const state = circuits.get(key) || { failures: 0, openUntil: 0, probeInFlight: false };
   const code = Number(status);
   if ([401, 402, 403].includes(code)) {
+    state.status = code;
     state.failures = FAILURE_THRESHOLD;
     state.openUntil = now + CONFIGURATION_COOLDOWN_MS;
     state.probeInFlight = false;
@@ -37,12 +38,13 @@ function recordFailureForKey(key, status, now, retryAfterSeconds) {
     return;
   }
   state.failures += 1;
-  if (state.probeInFlight || state.failures >= FAILURE_THRESHOLD) {
-    const hintedCooldown = Number.isFinite(retryAfterSeconds) && retryAfterSeconds > 0
-      ? Math.min(MAX_PROVIDER_COOLDOWN_MS, retryAfterSeconds * 1000)
+  if (code === 429 || retryAfterSeconds > 0 || state.probeInFlight || state.failures >= FAILURE_THRESHOLD) {
+    state.status = code;
+    const hintedCooldown = Number.isFinite(retryAfterSeconds) && retryAfterSeconds >= 0
+      ? Math.min(MAX_PROVIDER_COOLDOWN_MS, Math.max(250, retryAfterSeconds * 1000))
       : null;
-    const cooldown = hintedCooldown ?? (code === 429 ? RATE_LIMIT_COOLDOWN_MS : COOLDOWN_MS);
-    state.openUntil = now + cooldown;
+    const cooldown = hintedCooldown ?? (code === 429 ? quotaCooldownMs : COOLDOWN_MS);
+    state.openUntil = Math.max(state.openUntil, now + cooldown);
     state.probeInFlight = false;
   }
   circuits.set(key, state);
@@ -59,16 +61,32 @@ export function acquireProviderPermit(provider, modelOrNow = null, maybeNow = Da
   return true;
 }
 
-export function recordProviderFailure(provider, status, now = Date.now(), retryAfterSeconds = null, model = null) {
-  const code = Number(status);
-  const providerWide = [401, 402, 403, 429].includes(code);
-  if (providerWide && model) circuits.delete(getCircuitKey(provider, model));
-  recordFailureForKey(getCircuitKey(provider, providerWide ? null : model), code, now, retryAfterSeconds);
+export function getProviderCooldown(provider, model, now = Date.now()) {
+  const scoped = circuits.get(getCircuitKey(provider, model));
+  const shared = circuits.get(getCircuitKey(provider));
+  const state = (scoped?.openUntil || 0) > (shared?.openUntil || 0) ? scoped : shared;
+  return state?.openUntil > now ? { status: state.status, until: state.openUntil } : null;
 }
 
-export function recordProviderSuccess(provider, model = null) {
-  if (model) circuits.delete(getCircuitKey(provider, model));
-  circuits.delete(getCircuitKey(provider));
+export function recordProviderFailure(provider, status, now = Date.now(), retryAfterSeconds = null, model = null) {
+  const code = Number(status);
+  // Gemini quotas are per model. OpenRouter's free cap is shared across its routes.
+  const providerWide = [401, 402, 403].includes(code) || (code === 429 && provider !== "gemini");
+  const providerKey = getCircuitKey(provider);
+  const modelKey = getCircuitKey(provider, model);
+  if (providerWide && model) circuits.delete(modelKey);
+  if (!providerWide && model) {
+    const shared = circuits.get(providerKey);
+    if (shared?.probeInFlight) shared.probeInFlight = false;
+  }
+  recordFailureForKey(providerWide ? providerKey : modelKey, code, now, retryAfterSeconds, provider === "gemini" ? 60_000 : RATE_LIMIT_COOLDOWN_MS);
+}
+
+export function recordProviderSuccess(provider, model = null, now = Date.now()) {
+  // An in-flight success must not clear a cooldown opened by another request.
+  for (const key of [getCircuitKey(provider), ...(model ? [getCircuitKey(provider, model)] : [])]) {
+    if ((circuits.get(key)?.openUntil || 0) <= now) circuits.delete(key);
+  }
 }
 
 export function resetProviderCircuitBreakers() {

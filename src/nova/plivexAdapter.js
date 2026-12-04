@@ -102,8 +102,8 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
           if (delta) yield { type: "text", delta };
           sent = partial;
         } else if (partial !== sent) {
-          yield { type: "text", delta: partial };
-          sent += partial;
+          yield { type: "replace", text: partial };
+          sent = partial;
         }
       }
       await task;
@@ -114,7 +114,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
         const delta = finalText.slice(sent.length);
         if (delta) yield { type: "text", delta };
       } else if (finalText && finalText !== sent) {
-        yield { type: "text", delta: finalText };
+        yield { type: "replace", text: finalText };
       }
       // WIRE-4: render only blocks produced by assistant-chat from verified workspace queries.
       for (const block of Array.isArray(result?.blocks) ? result.blocks : []) yield { type: "block", block };
