@@ -1,19 +1,13 @@
+import { isValidIsoDate } from "./date-validation.js";
+
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const AMOUNT_PATTERN = /^\d{1,14}(?:\.\d{1,4})?$/;
-
-function validIsoDate(value) {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-}
 
 export function parseGstr2bCsv(text, periodStart, periodEnd) {
   if (typeof text !== "string" || text.length === 0 || text.length > 5 * 1024 * 1024) {
     throw new Error("GSTR-2B CSV must be a non-empty file up to 5 MB.");
   }
-  if (!validIsoDate(periodStart) || !validIsoDate(periodEnd) || periodEnd < periodStart) {
+  if (!isValidIsoDate(periodStart) || !isValidIsoDate(periodEnd) || periodEnd < periodStart) {
     throw new Error("Choose a valid GSTR-2B period before importing.");
   }
 
@@ -53,8 +47,7 @@ export function parseGstr2bCsv(text, periodStart, periodEnd) {
     throw new Error("CSV must contain unique required columns: " + required.join(", "));
   }
   const column = (values, key) => String(values[headers.indexOf(key)] ?? "").trim();
-  const firstInvoiceRows = new Map();
-  return rows.map((values, index) => {
+  const parsed = rows.map((values, index) => {
     if (values.length !== headers.length) {
       throw new Error("GSTR-2B row " + (index + 2) + " has an unexpected number of columns.");
     }
@@ -67,7 +60,7 @@ export function parseGstr2bCsv(text, periodStart, periodEnd) {
     if (!invoiceNumber || invoiceNumber.length > 100) {
       throw new Error("GSTR-2B row " + (index + 2) + " has an invalid invoice number.");
     }
-    if (!validIsoDate(invoiceDate) || invoiceDate < periodStart || invoiceDate > periodEnd) {
+    if (!isValidIsoDate(invoiceDate) || invoiceDate < periodStart || invoiceDate > periodEnd) {
       throw new Error("GSTR-2B row " + (index + 2) + " has an invalid date or is outside the selected period.");
     }
     const amounts = {};
@@ -80,13 +73,6 @@ export function parseGstr2bCsv(text, periodStart, periodEnd) {
       // Keep the original decimal text; converting large GST amounts to Number loses paise precision.
       amounts[key] = raw;
     }
-    const invoiceKey = JSON.stringify([supplierGstin, invoiceNumber, invoiceDate]);
-    const rowNumber = index + 2;
-    const firstRow = firstInvoiceRows.get(invoiceKey);
-    if (firstRow !== undefined) {
-      throw new Error(`GSTR-2B row ${rowNumber} duplicates the supplier invoice on row ${firstRow}.`);
-    }
-    firstInvoiceRows.set(invoiceKey, rowNumber);
     return {
       supplier_gstin: supplierGstin,
       invoice_number: invoiceNumber,
@@ -94,4 +80,119 @@ export function parseGstr2bCsv(text, periodStart, periodEnd) {
       ...amounts,
     };
   });
+  rejectDuplicateInvoices(parsed);
+  return parsed;
+}
+
+const portalMonth = (date) => date.slice(5, 7) + date.slice(0, 4);
+const gstAmountFields = {
+  taxable_value: ["txval"],
+  cgst: ["cgst", "camt"],
+  sgst: ["sgst", "samt"],
+  igst: ["igst", "iamt"],
+  cess: ["cess", "csamt"],
+};
+
+function rejectDuplicateInvoices(rows) {
+  const firstRows = new Map();
+  rows.forEach((row, index) => {
+    const key = JSON.stringify([row.supplier_gstin, row.invoice_number, row.invoice_date]);
+    const rowNumber = index + 2;
+    if (firstRows.has(key)) {
+      throw new Error(`GSTR-2B row ${rowNumber} duplicates the supplier invoice on row ${firstRows.get(key)}.`);
+    }
+    firstRows.set(key, rowNumber);
+  });
+}
+
+function amountUnits(value) {
+  const raw = String(value);
+  if (!AMOUNT_PATTERN.test(raw) ||
+      (typeof value === "number" && Math.abs(value) > Number.MAX_SAFE_INTEGER / 10_000)) {
+    throw new Error("GSTR-2B JSON contains an invalid or imprecise amount.");
+  }
+  const [whole, fractional = ""] = raw.split(".");
+  return BigInt(whole + fractional.padEnd(4, "0"));
+}
+
+function invoiceAmounts(invoice) {
+  const items = invoice.items?.items ?? invoice.items ?? [invoice];
+  if (!Array.isArray(items) || items.length === 0) throw new Error("GSTR-2B invoice has no amounts.");
+  return Object.fromEntries(Object.entries(gstAmountFields).map(([key, aliases]) => {
+    const units = items.reduce((sum, item) => {
+      const field = aliases.find(alias => item?.[alias] !== undefined);
+      if (!field && key === "taxable_value") throw new Error("GSTR-2B invoice is missing taxable value.");
+      return sum + (field ? amountUnits(item[field]) : 0n);
+    }, 0n);
+    const raw = units.toString().padStart(5, "0");
+    const decimal = raw.slice(0, -4) + "." + raw.slice(-4);
+    if (!AMOUNT_PATTERN.test(decimal)) throw new Error("GSTR-2B invoice total exceeds the supported range.");
+    return [key, decimal];
+  }));
+}
+
+// The reconciliation ledger accepts regular B2B invoices. Retain a count of
+// all sections/flags needing a separate review without claiming their credit.
+export function parseGstr2bPortalJson(text, periodStart, periodEnd) {
+  if (typeof text !== "string" || !text.length || text.length > 5 * 1024 * 1024) {
+    throw new Error("GSTR-2B JSON must be a non-empty file up to 5 MB.");
+  }
+  if (!isValidIsoDate(periodStart) || !isValidIsoDate(periodEnd) || periodEnd < periodStart) {
+    throw new Error("Choose a valid GSTR-2B period before importing.");
+  }
+  let envelope;
+  try { envelope = JSON.parse(text.replace(/^\uFEFF/, "")); }
+  catch { throw new Error("GSTR-2B file contains invalid JSON."); }
+  const data = envelope?.data ?? envelope;
+  const recipient = String(data?.gstin ?? envelope?.gstin ?? "").toUpperCase();
+  const period = String(data?.rtnprd ?? data?.fp ?? envelope?.rtnprd ?? envelope?.fp ?? "");
+  const sections = data?.docdata;
+  if (!GSTIN_PATTERN.test(recipient) || !sections || typeof sections !== "object" || Array.isArray(sections)) {
+    throw new Error("Use the GSTR-2B document JSON downloaded from the GST Portal.");
+  }
+  if (period !== portalMonth(periodEnd)) throw new Error("Select the reporting period that ends in the GSTR-2B file month.");
+  const suppliers = sections.b2b?.items ?? sections.b2b;
+  if (suppliers != null && !Array.isArray(suppliers)) throw new Error("GSTR-2B B2B section is invalid.");
+
+  const excludedSections = Object.keys(sections).filter(key => key !== "b2b" &&
+    sections[key] != null && (!Array.isArray(sections[key]) || sections[key].length > 0));
+  const rows = [];
+  let excludedInvoices = 0;
+  let invoiceCount = 0;
+  for (const supplier of suppliers ?? []) {
+    const gstin = String(supplier?.ctin ?? "").toUpperCase();
+    const invoices = supplier?.inv?.items ?? supplier?.inv;
+    if (!GSTIN_PATTERN.test(gstin) || !Array.isArray(invoices)) {
+      throw new Error("GSTR-2B contains invalid supplier invoice details.");
+    }
+    for (const invoice of invoices) {
+      invoiceCount += 1;
+      if (invoiceCount > 5000) throw new Error("GSTR-2B cannot contain more than 5,000 B2B invoices.");
+      const normalizedDate = String(invoice?.dt ?? "").replace(/^(\d{2})-(\d{2})-(\d{4})$/, "$3-$2-$1");
+      const number = String(invoice?.inum ?? "").trim();
+      if (!number || number.length > 100 || !isValidIsoDate(normalizedDate) || normalizedDate > periodEnd) {
+        throw new Error("GSTR-2B contains an invalid invoice number or date.");
+      }
+      if (invoice.itcavl !== "Y" || invoice.rev !== "N" ||
+          ["R", "REJECTED", "P", "PENDING"].includes(String(invoice.imsStatus ?? "").toUpperCase())) {
+        excludedInvoices += 1;
+        continue;
+      }
+      const { cess, ...amounts } = invoiceAmounts(invoice);
+      if (cess !== "0.0000") {
+        excludedInvoices += 1;
+        continue;
+      }
+      rows.push({
+        supplier_gstin: gstin,
+        invoice_number: number,
+        invoice_date: normalizedDate,
+        recipient_gstin: recipient,
+        portal_period: period,
+        ...amounts,
+      });
+    }
+  }
+  rejectDuplicateInvoices(rows);
+  return { rows, excludedInvoices, excludedSections };
 }

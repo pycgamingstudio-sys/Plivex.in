@@ -1,17 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { isValidIsoDate } from "../_shared/date-validation.ts";
+import { tdsFilingDetails, tdsReviewCsv } from "../_shared/tax/india-tds-period.mjs";
 import { calculateIndiaInvoiceLines } from "../_shared/tax/india-invoice-math.mjs";
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin)
   || /^https:\/\/(?:[a-z0-9-]+\.)?plivex-in\.pages\.dev$/.test(origin)
   || /^https:\/\/[a-z0-9-]+-plivex-in\.plivex-helps\.workers\.dev$/.test(origin);
-const isValidIsoDate = (value: unknown): value is string => {
-  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split("-").map(Number);
-  if (year < 1 || month < 1 || month > 12 || day < 1) return false;
-  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
-  return day <= [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-};
 const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin && allowed(origin) ? origin : "https://plivex.in", "Vary":"Origin", "Access-Control-Allow-Headers":"authorization, apikey, content-type, x-client-info", "Access-Control-Allow-Methods":"POST, OPTIONS" });
 const json = (body: unknown,status=200,origin: string|null=null) => new Response(JSON.stringify(body),{status,headers:{...cors(origin),"Content-Type":"application/json","Cache-Control":"no-store"}});
 const isObject = (value: unknown): value is Record<string,any> => !!value && typeof value==="object" && !Array.isArray(value);
@@ -24,14 +19,6 @@ const sha256 = async (value: unknown) => {
 };
 const gstin = (value: unknown) => typeof value==="string" && /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value.toUpperCase());
 const pan = (value: unknown) => typeof value==="string" && /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.toUpperCase());
-const TDS_SECTIONS = new Set(["192","192A","194","194A","194C","194D","194H","194I","194J","194N","194Q","194R","194S","194T","195","196D"]);
-const fyQuarter = (date: string) => {
-  const [year,month] = date.split("-").map(Number);
-  const fyStart = month>=4 ? year : year-1;
-  const quarter = month>=4 && month<=6 ? "Q1" : month>=7 && month<=9 ? "Q2" : month>=10 && month<=12 ? "Q3" : "Q4";
-  return { financial_year:fyStart+"-"+String((fyStart+1)%100).padStart(2,"0"), quarter };
-};
-
 async function authenticate(req: Request) {
   const authorization=req.headers.get("Authorization")||"";
   if(!authorization.startsWith("Bearer ")) throw new Error("AUTH_REQUIRED");
@@ -84,23 +71,52 @@ Deno.serve(async(req:Request)=>{
       if(error) throw new Error("COMPLIANCE_RECORDS_UNAVAILABLE");
       return json({ok:true,tds_entries:tds.data||[],einvoices:eInvoices.data||[],eway_bills:eWay.data||[],providers:providers.data||[]},200,origin);
     }
+    if(action==="export_tds_review") {
+      if(!canAccount(role)) return json({error:"Accountant or workspace manager permission required."},403,origin);
+      const year=clean(body.financial_year,8),quarter=clean(body.quarter,2);
+      if(!/^20\d{2}-\d{2}$/.test(year)||!["Q1","Q2","Q3","Q4"].includes(quarter))
+        return json({error:"Select a financial year and quarter."},400,origin);
+      const {data,error,count}=await admin.from("workspace_tds_entries").select("*",{count:"exact"})
+        .eq("workspace_id",workspaceId).eq("financial_year",year).eq("quarter",quarter)
+        .order("deduction_date").order("id").limit(1000);
+      if(error) throw new Error("TDS_REVIEW_EXPORT_FAILED");
+      if(count===null||count!==data.length) return json({error:"This quarter exceeds the 1,000-row review export limit."},422,origin);
+      return json({ok:true,rows:data.length,csv:tdsReviewCsv(data)},200,origin);
+    }
     if(action==="create_tds_entry") {
       if(!canAccount(role)) return json({error:"Accountant or workspace manager permission required."},403,origin);
-      const section=clean(body.section_code,8).toUpperCase(),date=clean(body.deduction_date,10),name=clean(body.deductee_name,200),deducteePan=clean(body.deductee_pan,10).toUpperCase();
+      const section=clean(body.section_code,8).toUpperCase(),date=body.deduction_date,name=clean(body.deductee_name,200),deducteePan=clean(body.deductee_pan,10).toUpperCase();
       const gross=body.gross_amount_minor,rate=body.tds_rate_bps,key=body.idempotency_key;
       const sourceType=clean(body.source_type,40);
-      if(!["vendor_payment","professional_fee","rent","contractor","commission","other"].includes(sourceType)||!name||!TDS_SECTIONS.has(section)||!isValidIsoDate(date)||!validUuid(key)
+      if(!["vendor_payment","professional_fee","rent","contractor","commission","other"].includes(sourceType)||!name||!isValidIsoDate(date)||!validUuid(key)
         ||!Number.isSafeInteger(gross)||gross<=0||gross>9000000000000000||!Number.isInteger(rate)||rate<0||rate>10000
         ||(deducteePan&&!pan(deducteePan))) return json({error:"TDS details are invalid. Check deductee, PAN, section, date, gross amount, rate and idempotency key."},400,origin);
       if(body.payment_date && !isValidIsoDate(body.payment_date)) return json({error:"Payment date must be a valid ISO calendar date."},400,origin);
+      if(body.credit_date && !isValidIsoDate(body.credit_date)) return json({error:"Credit date must be a valid ISO calendar date."},400,origin);
+      const paymentDate=isValidIsoDate(body.payment_date)?body.payment_date:null;
+      const creditDate=isValidIsoDate(body.credit_date)?body.credit_date:null;
+      const filing=tdsFilingDetails({
+        deductionDate:date,creditDate,paymentDate,section,form:clean(body.statement_form,3).toUpperCase(),
+        reference:clean(body.section_reference,80).toUpperCase().replace(/\s/g,""),
+      });
       const tdsBig=(BigInt(gross)*BigInt(rate)+5000n)/10000n;
       const tds=Number(tdsBig);
       if(!Number.isSafeInteger(tds)||tds>gross) return json({error:"Calculated TDS amount is outside the permitted range."},400,origin);
-      const period=fyQuarter(date);
-      const normalized={source_type:sourceType,source_reference:clean(body.source_reference,120),deductee_name:name,deductee_pan:deducteePan,section_code:section,deduction_date:date,payment_date:isValidIsoDate(body.payment_date)?body.payment_date:null,gross_amount_minor:gross,tds_rate_bps:rate,tds_amount_minor:tds,financial_year:period.financial_year,quarter:period.quarter};
+      const {data:existing,error:existingError}=await admin.from("workspace_tds_entries").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",key).maybeSingle();
+      if(existingError) throw new Error("TDS_IDEMPOTENCY_LOOKUP_FAILED");
+      if(!filing && !existing) return json({error:"Confirm the credit or payment date, applicable TDS section, table serial and statement form."},400,origin);
+      const period=filing?.period;
+      // Match the exact pre-transition request shape for retries of historical records.
+      const legacyShape={source_type:sourceType,source_reference:clean(body.source_reference,120),deductee_name:name,deductee_pan:deducteePan,section_code:section,deduction_date:date,payment_date:paymentDate,gross_amount_minor:gross,tds_rate_bps:rate,tds_amount_minor:tds,financial_year:period?.financial_year??existing?.financial_year,quarter:period?.quarter??existing?.quarter};
+      const normalized={...legacyShape,credit_date:creditDate,statement_form:filing?.statement_form??null,section_reference:filing?.section_reference??null};
       const fingerprint=await sha256(normalized);
-      const {data:existing}=await admin.from("workspace_tds_entries").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",key).maybeSingle();
-      if(existing) return existing.request_fingerprint===fingerprint ? json({ok:true,duplicate:true,entry:existing},200,origin) : json({error:"Idempotency key was already used for different TDS data."},409,origin);
+      if(existing) {
+        const historicalRetry=!creditDate&&!body.statement_form&&!body.section_reference &&
+          existing.request_fingerprint===await sha256({...legacyShape,financial_year:existing.financial_year,quarter:existing.quarter});
+        return existing.request_fingerprint===fingerprint||historicalRetry
+          ?json({ok:true,duplicate:true,entry:existing},200,origin)
+          :json({error:"Idempotency key was already used for different TDS data."},409,origin);
+      }
       const {data,error}=await admin.from("workspace_tds_entries").insert({...normalized,workspace_id:workspaceId,currency_code:"INR",idempotency_key:key,request_fingerprint:fingerprint,created_by:user.id}).select("*").single();
       if(error) {
         const {data:retry}=await admin.from("workspace_tds_entries").select("*").eq("workspace_id",workspaceId).eq("idempotency_key",key).maybeSingle();

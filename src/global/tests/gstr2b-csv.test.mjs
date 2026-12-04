@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseGstr2bCsv } from "../gstr2b-csv.js";
+import { parseGstr2bCsv, parseGstr2bPortalJson } from "../gstr2b-csv.js";
 
 const header="supplier_gstin,invoice_number,invoice_date,taxable_value,cgst,sgst,igst";
 const valid="27ABCDE1234F1Z5,INV-001,2026-04-15,1000.00,90,90,0";
@@ -41,4 +41,30 @@ test("GSTR-2B CSV reports duplicate invoice rows before a partial import can occ
   assert.throws(()=>parseGstr2bCsv(csv([valid,duplicate]),"2026-04-01","2026-04-30"),/row 3 duplicates the supplier invoice on row 2/);
   const differentDate=valid.replace("2026-04-15","2026-04-16");
   assert.equal(parseGstr2bCsv(csv([valid,differentDate]),"2026-04-01","2026-04-30").length,2);
+});
+
+test("GST Portal JSON binds the recipient and return month, retaining earlier eligible invoices",()=>{
+  const data={gstin:"09ABCDE1234F1Z5",rtnprd:"042026",docdata:{
+    b2b:[{ctin:"27ABCDE1234F1Z5",inv:[
+      {inum:"P-20",dt:"31-03-2026",itcavl:"Y",rev:"N",items:[
+        {txval:"100.0100",iamt:"18.0018"},{txval:"10.0000",iamt:"1.8000"},
+      ]},
+      {inum:"P-21",dt:"15-04-2026",itcavl:"N",txval:100,igst:18},
+      {inum:"P-22",dt:"16-04-2026",itcavl:"Y",rev:"Y",txval:100,igst:18},
+      {inum:"P-23",dt:"17-04-2026",itcavl:"Y",txval:100,igst:18,cess:1},
+    ]}],
+    cdnr:[{items:[]}],
+  }};
+  const input=JSON.stringify({data});
+  const preview=parseGstr2bPortalJson(input,"2026-04-01","2026-04-30");
+  assert.deepEqual(preview.rows,[{
+    supplier_gstin:"27ABCDE1234F1Z5",invoice_number:"P-20",invoice_date:"2026-03-31",
+    recipient_gstin:"09ABCDE1234F1Z5",portal_period:"042026",
+    taxable_value:"110.0100",cgst:"0.0000",sgst:"0.0000",igst:"19.8018",
+  }]);
+  assert.deepEqual(preview.excludedSections,["cdnr"]);
+  assert.equal(preview.excludedInvoices,3);
+  assert.throws(()=>parseGstr2bPortalJson(input,"2026-05-01","2026-05-31"),/reporting period/);
+  data.docdata.b2b[0].inv[0].items[0].txval=-1;
+  assert.throws(()=>parseGstr2bPortalJson(JSON.stringify({data}),"2026-04-01","2026-04-30"),/invalid or imprecise/);
 });

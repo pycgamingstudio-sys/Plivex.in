@@ -35,8 +35,8 @@ test("India compliance records are workspace scoped and inaccessible to browser 
 test("TDS records use server-calculated minor-unit amounts and immutable idempotency fingerprints",()=>{
   assert.match(edge,/BigInt\(gross\)\*BigInt\(rate\)/);
   assert.match(edge,/request_fingerprint:fingerprint/);
-  assert.match(edge,/financial_year:period\.financial_year/);
-  assert.match(edge,/quarter:period\.quarter/);
+  assert.match(edge,/financial_year:period\?\.financial_year/);
+  assert.match(edge,/quarter:period\?\.quarter/);
   assert.match(edge,/idempotency key was already used for different TDS data/i);
   assert.match(edge,/transitions:Record<string,string\[]>/);
 });
@@ -240,7 +240,8 @@ test("Quotation money rounds half-up in minor units and rejects overflow or exce
 });
 
 
-test("India TDS API rejects unsupported section codes instead of accepting regex-shaped values",()=>{
- assert.match(edge,/const TDS_SECTIONS = new Set\(\[/);
- assert.match(edge,/!TDS_SECTIONS\.has\(section\)/);
+test("India TDS API validates filing details and scopes the review export to the authenticated workspace",()=>{
+ assert.match(edge,/tdsFilingDetails\(/);
+ assert.match(edge,/if\(!filing && !existing\)/);
+ assert.match(edge,/export_tds_review[\s\S]*?\.eq\("workspace_id",workspaceId\)\.eq\("financial_year",year\)\.eq\("quarter",quarter\)/);
 });

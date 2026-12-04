@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 182,
+  "local_migration_files": 183,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -515,7 +515,8 @@
     "20261130200000_part1_supplier_payment_destination_listing.sql",
     "20261130260000_part3_governance_hardening.sql",
     "20261130270000_part3_approval_entitlement_document_versioning.sql",
-    "20261130280000_part4_service_only_rls_deny_policies.sql"
+    "20261130280000_part4_service_only_rls_deny_policies.sql",
+    "20261204080358_india_portal_tax_preparation.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",

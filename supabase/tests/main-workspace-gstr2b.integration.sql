@@ -6,6 +6,9 @@ select set_config('request.jwt.claim.role','service_role',true);
 insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 values ('workspace-india-regression','IN','en-IN','INR','11111111-1111-4111-8111-111111111111')
 on conflict (workspace_id) do update set country_code='IN',currency_code='INR';
+insert into public.business_profile(workspace_id,gstin)
+values ('workspace-india-regression','09ABCDE1234F1Z5')
+on conflict(workspace_id) do update set gstin=excluded.gstin;
 select set_config('request.jwt.claim.role','authenticated',true);
 
 do $$
@@ -78,6 +81,38 @@ begin
   end if;
   if exists(select 1 from public.workspace_gstr2b_imports where import_key='99999999-9999-4999-8999-000000000003') then
     raise exception 'Invalid date import was not rolled back';
+  end if;
+
+  v_rows:='[{"supplier_gstin":"27ABCDE1234F1Z5","invoice_number":"PORTAL-PRIOR","invoice_date":"2026-03-31","recipient_gstin":"09ABCDE1234F1Z5","portal_period":"042026","taxable_value":"1000.0000","cgst":"90","sgst":"90","igst":"0"}]'::jsonb;
+  v_valid:=public.main_workspace_import_gstr2b(
+    'workspace-india-regression','2026-04-01','2026-04-30','portal.json',v_rows,
+    '99999999-9999-4999-8999-000000000005'
+  );
+  if (v_valid->>'imported_rows')::int is distinct from 1 then
+    raise exception 'Portal period must allow a prior invoice date: %',v_valid;
+  end if;
+  v_duplicate:=public.main_workspace_import_gstr2b(
+    'workspace-india-regression','2026-04-01','2026-04-30','renamed-portal.json',v_rows,
+    '99999999-9999-4999-8999-000000000006'
+  );
+  if v_duplicate->>'import_id' is distinct from v_valid->>'import_id' then
+    raise exception 'Re-uploading the same document must preserve original review rows: %',v_duplicate;
+  end if;
+  v_conflict:=public.main_workspace_import_gstr2b(
+    'workspace-india-regression','2026-04-01','2026-04-30','conflict-portal.json',
+    jsonb_set(v_rows,'{0,taxable_value}','1001'::jsonb),
+    '99999999-9999-4999-8999-000000000007'
+  );
+  if v_conflict->>'reason' is distinct from 'gstr2b_invoice_already_imported' then
+    raise exception 'Overlapping upload must not create a duplicate ITC line: %',v_conflict;
+  end if;
+  v_invalid_gstin:=public.main_workspace_import_gstr2b(
+    'workspace-india-regression','2026-04-01','2026-04-30','wrong-recipient.json',
+    jsonb_set(v_rows,'{0,recipient_gstin}','"29ABCDE1234F1Z5"'::jsonb),
+    '99999999-9999-4999-8999-000000000008'
+  );
+  if v_invalid_gstin->>'reason' is distinct from 'gstr2b_recipient_gstin_mismatch' then
+    raise exception 'Portal statement must belong to the workspace GSTIN: %',v_invalid_gstin;
   end if;
 end $$;
 rollback;

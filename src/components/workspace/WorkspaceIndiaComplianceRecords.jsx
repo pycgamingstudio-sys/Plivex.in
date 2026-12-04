@@ -6,12 +6,18 @@ const primary="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-whi
 const secondary="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const today=()=>new Date().toISOString().slice(0,10);
 const money=(minor)=>"₹"+(Number(minor||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
-const downloadJson=(name,value)=>{const blob=new Blob([JSON.stringify(value,null,2)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);};
+const download=(name,value,type)=>{const blob=new Blob([value],{type});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download=name;a.click();URL.revokeObjectURL(url);};
+const downloadJson=(name,value)=>download(name,JSON.stringify(value,null,2),"application/json");
 
 export default function WorkspaceIndiaComplianceRecords({workspaceId}){
  const [records,setRecords]=useState({tds_entries:[],einvoices:[],eway_bills:[],providers:[]});
  const [invoices,setInvoices]=useState([]);
- const [tds,setTds]=useState({deductee_name:"",deductee_pan:"",section_code:"194C",source_type:"contractor",deduction_date:today(),payment_date:"",gross_amount:"",tds_rate:"1"});
+ const [tds,setTds]=useState({deductee_name:"",deductee_pan:"",section_code:"",section_reference:"",statement_form:"",source_type:"contractor",deduction_date:today(),credit_date:"",payment_date:"",gross_amount:"",tds_rate:""});
+ const [exportPeriod,setExportPeriod]=useState({year:"",quarter:""});
+ const taxEvent=[tds.credit_date,tds.payment_date].filter(Boolean).sort()[0]||tds.deduction_date;
+ const newAct=taxEvent>="2026-04-01";
+ const sections=newAct?["392","393(1)","393(2)","393(3)"]:["192","192A","194","194A","194C","194D","194H","194I","194J","194N","194Q","194R","194S","194T","195","196D"];
+ const forms=newAct?["138","140","141","144"]:["24Q","26Q","27Q"];
  const [einvoiceId,setEinvoiceId]=useState("");
  const [eway,setEway]=useState({invoice_id:"",document_date:today(),distance_km:"100",transport_mode:"road",vehicle_number:"",transporter_id:""});
  const [challan,setChallan]=useState({number:"",date:today(),bsr:""});
@@ -47,7 +53,8 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
   e.preventDefault();
   const ok=await run(()=>call("create_tds_entry",{
    source_type:tds.source_type,deductee_name:tds.deductee_name,deductee_pan:tds.deductee_pan.toUpperCase(),
-   section_code:tds.section_code,deduction_date:tds.deduction_date,payment_date:tds.payment_date||null,
+   section_code:tds.section_code,section_reference:tds.section_reference,statement_form:tds.statement_form,
+   deduction_date:tds.deduction_date,credit_date:tds.credit_date||null,payment_date:tds.payment_date||null,
    gross_amount_minor:Math.round(Number(tds.gross_amount)*100),tds_rate_bps:Math.round(Number(tds.tds_rate)*100),
    idempotency_key:tdsKey,
   }),"TDS deduction record saved.");
@@ -77,11 +84,14 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
   <div className="mt-5 grid gap-4 lg:grid-cols-2">
    <form onSubmit={addTds} className="rounded-xl border p-3">
     <h3 className="text-sm font-semibold">Create TDS deduction record</h3>
-    <p className="mt-1 text-xs text-slate-500">Enter the section and rate confirmed by your accountant. Plivex records the deduction; it does not yet determine statutory applicability or rates.</p>
+    <p className="mt-1 text-xs text-slate-500">Enter the section and rate confirmed by your accountant. Use the earlier credit or payment date to select the applicable Act. Record the rate confirmed by your accountant.</p>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
      <label className="text-xs text-slate-600">Deductee name<input required maxLength="200" className={field+" mt-1"} value={tds.deductee_name} onChange={e=>setTds(v=>({...v,deductee_name:e.target.value}))}/></label>
      <label className="text-xs text-slate-600">PAN<input maxLength="10" className={field+" mt-1 uppercase"} value={tds.deductee_pan} onChange={e=>setTds(v=>({...v,deductee_pan:e.target.value.toUpperCase()}))} placeholder="ABCDE1234F"/></label>
-     <label className="text-xs text-slate-600">Section<select className={field+" mt-1"} value={tds.section_code} onChange={e=>setTds(v=>({...v,section_code:e.target.value}))}>{["192","192A","194","194A","194C","194D","194H","194I","194J","194N","194Q","194R","194S","194T","195","196D"].map(x=><option key={x}>{x}</option>)}</select></label>
+     <label className="text-xs text-slate-600">Section<select required className={field+" mt-1"} value={sections.includes(tds.section_code)?tds.section_code:""} onChange={e=>setTds(v=>({...v,section_code:e.target.value,section_reference:""}))}><option value="">Select applicable section</option>{sections.map(x=><option key={x}>{x}</option>)}</select></label>
+     <label className="text-xs text-slate-600">Statement form<select required className={field+" mt-1"} value={forms.includes(tds.statement_form)?tds.statement_form:""} onChange={e=>setTds(v=>({...v,statement_form:e.target.value}))}><option value="">Select accountant-confirmed form</option>{forms.map(x=><option key={x}>{x}</option>)}</select></label>
+     {newAct&&tds.section_code.startsWith("393")&&<label className="text-xs text-slate-600">Table serial<input required maxLength={12} placeholder="e.g. 6(i)" className={field+" mt-1"} value={tds.section_reference} onChange={e=>setTds(v=>({...v,section_reference:e.target.value}))}/></label>}
+     <label className="text-xs text-slate-600">Credit date<input type="date" className={field+" mt-1"} value={tds.credit_date} onChange={e=>setTds(v=>({...v,credit_date:e.target.value}))}/></label>
      <label className="text-xs text-slate-600">Source type<select className={field+" mt-1"} value={tds.source_type} onChange={e=>setTds(v=>({...v,source_type:e.target.value}))}>{["contractor","professional_fee","rent","commission","vendor_payment","other"].map(x=><option key={x} value={x}>{x.replaceAll("_"," ")}</option>)}</select></label>
      <label className="text-xs text-slate-600">Deduction date<input required type="date" className={field+" mt-1"} value={tds.deduction_date} onChange={e=>setTds(v=>({...v,deduction_date:e.target.value}))}/></label>
      <label className="text-xs text-slate-600">Payment date (optional)<input type="date" className={field+" mt-1"} value={tds.payment_date} onChange={e=>setTds(v=>({...v,payment_date:e.target.value}))}/></label>
@@ -115,7 +125,20 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
 
    <div className="rounded-xl border p-3">
     <h3 className="text-sm font-semibold">TDS ledger & challan tracking</h3>
-    <div className="mt-3 space-y-2">{records.tds_entries.map(x=><div key={x.id} className="rounded-lg bg-slate-50 p-2 text-xs"><div className="flex justify-between gap-2"><strong>{x.deductee_name} · {x.section_code}</strong><span className={statusClass(x.status)}>{x.status}</span></div><p className="mt-1">Gross {money(x.gross_amount_minor)} · TDS {money(x.tds_amount_minor)} · Net {money(x.net_amount_minor)}</p><p className="text-slate-500">{x.financial_year} · {x.quarter} · {x.deduction_date}</p>
+    <form className="mt-2 flex flex-wrap items-end gap-2" onSubmit={e=>{
+     e.preventDefault();
+     return run(async()=>{
+      const result=await call("export_tds_review",{financial_year:exportPeriod.year,quarter:exportPeriod.quarter});
+      if(!result.rows)throw new Error("There are no TDS records for this quarter.");
+      download("Plivex-TDS-review-"+exportPeriod.year+"-"+exportPeriod.quarter+".csv",result.csv,"text/csv;charset=utf-8");
+     },"TDS review CSV downloaded.");
+    }}>
+     <label className="text-xs text-slate-600">Financial year<input required pattern="20[0-9]{2}-[0-9]{2}" placeholder="2026-27" className={field+" mt-1"} value={exportPeriod.year} onChange={e=>setExportPeriod(v=>({...v,year:e.target.value}))}/></label>
+     <label className="text-xs text-slate-600">Quarter<select required className={field+" mt-1"} value={exportPeriod.quarter} onChange={e=>setExportPeriod(v=>({...v,quarter:e.target.value}))}><option value="">Choose quarter</option>{["Q1","Q2","Q3","Q4"].map(x=><option key={x}>{x}</option>)}</select></label>
+     <button className={secondary} disabled={busy}>Download review CSV</button>
+    </form>
+    <p className="mt-2 text-xs text-slate-500">Use this register to prepare the applicable statement in Protean RPU/FVU and to compare taxpayer credits with Form 26AS.</p>
+    <div className="mt-3 space-y-2">{records.tds_entries.map(x=><div key={x.id} className="rounded-lg bg-slate-50 p-2 text-xs"><div className="flex justify-between gap-2"><strong>{x.deductee_name} · {x.section_code}{x.section_reference&&" · "+x.section_reference}{x.statement_form&&" · Form "+x.statement_form}</strong><span className={statusClass(x.status)}>{x.status}</span></div><p className="mt-1">Gross {money(x.gross_amount_minor)} · TDS {money(x.tds_amount_minor)} · Net {money(x.net_amount_minor)}</p><p className="text-slate-500">{x.financial_year} · {x.quarter} · {x.deduction_date}</p>
       {x.status==="draft"&&<button className={secondary+" mt-2"} disabled={busy} onClick={()=>updateTds(x,"deducted")}>Mark deducted</button>}
       {x.status==="deducted"&&<div className="mt-2 grid gap-1"><input className={field} placeholder="Challan number" value={challan.number} onChange={e=>setChallan(v=>({...v,number:e.target.value}))}/><input className={field} type="date" value={challan.date} onChange={e=>setChallan(v=>({...v,date:e.target.value}))}/><input className={field} placeholder="BSR code" value={challan.bsr} onChange={e=>setChallan(v=>({...v,bsr:e.target.value}))}/><button className={secondary} disabled={busy} onClick={()=>updateTds(x,"deposited")}>Mark deposited</button></div>}
       {x.status==="deposited"&&<button className={secondary+" mt-2"} disabled={busy} onClick={()=>updateTds(x,"filed")}>Mark filed (manual)</button>}
