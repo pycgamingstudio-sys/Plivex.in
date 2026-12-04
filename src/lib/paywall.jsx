@@ -119,7 +119,9 @@ export function PaywallProvider({ children }) {
     if (!payment) return;
     let active = true;
     const finishPaymentReturn = async () => {
-      if (payment === "success") {
+      if (payment === "pending") {
+        // Checkout entry is not a failed or unverified payment.
+      } else if (payment === "success") {
         const refreshed = await refreshAccessStatus();
         if (!active) return;
         if (refreshed) {
