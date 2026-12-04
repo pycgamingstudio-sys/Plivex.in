@@ -18,9 +18,9 @@ export class ApiError extends Error {
   }
 }
 
-const toKebabCase = (name) => String(name).replace(/([A-Z])/g, "-$1").toLowerCase();
+export const toKebabCase = (name) => String(name).replace(/([A-Z])/g, "-$1").toLowerCase();
 
-function dispatchPlanError(message) {
+export function dispatchPlanError(message) {
   if (
     typeof window !== "undefined"
     && (
