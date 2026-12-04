@@ -42,9 +42,13 @@ export function previewSetuSandboxSession(session) {
   return { status: session.status, accounts };
 }
 
-export function createSetuSandboxClient({ clientId, clientSecret, productId, fetcher = fetch }) {
-  if (!clientId || !clientSecret || !productId) throw new Error("Setu sandbox developer credentials are required.");
-  const headers = { "content-type": "application/json", "x-client-id": clientId, "x-client-secret": clientSecret, "x-product-instance-id": productId };
+export function createSetuSandboxClient({ accessToken, productId, fetcher = fetch }) {
+  if (!accessToken || !productId) throw new Error("A Setu sandbox access token and product ID are required.");
+  const headers = {
+    "content-type": "application/json",
+    Authorization: "Bearer " + accessToken,
+    "x-product-instance-id": productId,
+  };
 
   async function request(path, body) {
     const response = await fetcher(SETU_SANDBOX + "/v2" + path, {

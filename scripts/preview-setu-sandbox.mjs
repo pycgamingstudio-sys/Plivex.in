@@ -4,8 +4,7 @@ import { createSetuSandboxClient } from "../src/global/banking/setu-sandbox.mjs"
 const [action, identifier, from, to] = process.argv.slice(2);
 try {
   const client = createSetuSandboxClient({
-    clientId: process.env.PLIVEX_SETU_SANDBOX_CLIENT_ID,
-    clientSecret: process.env.PLIVEX_SETU_SANDBOX_CLIENT_SECRET,
+    accessToken: process.env.PLIVEX_SETU_SANDBOX_ACCESS_TOKEN,
     productId: process.env.PLIVEX_SETU_SANDBOX_PRODUCT_ID,
   });
   if (action === "consent") {

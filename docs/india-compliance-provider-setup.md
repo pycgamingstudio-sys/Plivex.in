@@ -48,7 +48,7 @@ Only secret *names/references* may be saved in Plivex configuration. Secret valu
 
 ### Setu sandbox bank feed
 
-Register in [Setu Bridge](https://bridge.setu.co/) and create an Account Aggregator Data sandbox product using the [Setu quickstart](https://docs.setu.co/data/account-aggregator/quickstart). In a secure development shell set `PLIVEX_SETU_SANDBOX_CLIENT_ID`, `PLIVEX_SETU_SANDBOX_CLIENT_SECRET`, `PLIVEX_SETU_SANDBOX_PRODUCT_ID` and `PLIVEX_SETU_SANDBOX_VUA` from the approved sandbox setup. Use Setu's mock FIP.
+Register in [Setu Bridge](https://bridge.setu.co/) and create an Account Aggregator Data sandbox product using the [Setu quickstart](https://docs.setu.co/data/account-aggregator/quickstart). Generate a sandbox bearer token using the authentication request in the Setu Postman collection from Bridge. In a secure development shell set `PLIVEX_SETU_SANDBOX_ACCESS_TOKEN`, `PLIVEX_SETU_SANDBOX_PRODUCT_ID` and `PLIVEX_SETU_SANDBOX_VUA` from the approved sandbox setup. Use Setu's mock FIP.
 
 ```sh
 node scripts/preview-setu-sandbox.mjs consent FROM_YYYY-MM-DD TO_YYYY-MM-DD

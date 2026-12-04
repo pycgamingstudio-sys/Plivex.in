@@ -3,11 +3,13 @@ import assert from "node:assert/strict";
 import { createSetuSandboxClient, previewSetuSandboxSession } from "../banking/setu-sandbox.mjs";
 
 const id="b2329f47-0a6f-4131-adb5-9ef7b4c1ca6a";
-const client=(fetcher)=>createSetuSandboxClient({clientId:"sandbox-id",clientSecret:"sandbox-secret",productId:"sandbox-product",fetcher});
+const client=(fetcher)=>createSetuSandboxClient({accessToken:"sandbox-token",productId:"sandbox-product",fetcher});
 
 test("Setu adapter requires active consent before it creates a data session",async()=>{
   const paths=[];
   const api=client(async(url, options)=>{
+    assert.equal(options.headers.Authorization,"Bearer sandbox-token");
+    assert.equal(options.headers["x-product-instance-id"],"sandbox-product");
     paths.push([url,options.method]);
     return Response.json({status:"REJECTED"});
   });
