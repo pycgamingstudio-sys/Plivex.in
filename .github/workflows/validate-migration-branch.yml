@@ -47,7 +47,11 @@ jobs:
         run: npm run lint
       - name: Membership tests
         run: npm run test:membership
-      - name: Production build
+      - name: Build unified browser acceptance fixture
+        env:
+          VITE_APP_EDITION: unified
+          VITE_SUPABASE_URL: https://plivex-fixture.invalid
+          VITE_SUPABASE_ANON_KEY: browser-fixture
         run: npm run build
       - name: Install isolated Playwright runner and Chromium
         shell: bash

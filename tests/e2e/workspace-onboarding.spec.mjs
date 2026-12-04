@@ -1,0 +1,93 @@
+import { test, expect } from "@playwright/test";
+
+const apiOrigin = "https://plivex-fixture.invalid";
+const user = {
+  id: "aaaaaaaa-1234-4aaa-8aaa-aaaaaaaaaaaa",
+  aud: "authenticated",
+  role: "authenticated",
+  email: "workspace-onboarding@example.invalid",
+  app_metadata: {},
+  user_metadata: {},
+  created_at: "2026-01-01T00:00:00Z",
+};
+
+const countries = [
+  ["IN", "India", "INR", "hi-IN"],
+  ["US", "United States", "USD", "es-US"],
+  ["GB", "United Kingdom", "GBP", "en-GB"],
+  ["AE", "United Arab Emirates", "AED", "ar-AE"],
+  ["CA", "Canada", "CAD", "fr-CA"],
+  ["AU", "Australia", "AUD", "en-AU"],
+  ["SG", "Singapore", "SGD", "ta-SG"],
+];
+
+for (const [countryCode, countryName, currency, localeCode] of countries) {
+  test(`Main Workspace onboarding submits ${countryCode} and displays ${currency}`, async ({ page }) => {
+    const expiresAt = Math.floor(Date.now() / 1000) + 3600;
+    const tokenPart = data => Buffer.from(JSON.stringify(data)).toString("base64url");
+    const session = {
+      access_token: `${tokenPart({ alg: "HS256", typ: "JWT" })}.${tokenPart({ sub: user.id, exp: expiresAt })}.fixture`,
+      refresh_token: "fixture-refresh-token",
+      token_type: "bearer",
+      expires_at: expiresAt,
+      expires_in: 3600,
+      user,
+    };
+    await page.addInitScript((value) => {
+      localStorage.setItem("sb-plivex-fixture-auth-token", JSON.stringify(value));
+    }, session);
+
+    let submission;
+    const workspaceId = `WS-${user.id.toUpperCase()}`;
+    await page.route(`${apiOrigin}/**`, async route => {
+      const request = route.request();
+      const path = new URL(request.url()).pathname;
+      if (request.method() === "OPTIONS") {
+        return route.fulfill({ status: 204, headers: {
+          "access-control-allow-origin": "*",
+          "access-control-allow-headers": request.headers()["access-control-request-headers"] || "*",
+          "access-control-allow-methods": "GET, POST, OPTIONS",
+        }});
+      }
+      const respond = json => route.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
+      if (path === "/auth/v1/user") return respond(user);
+      if (path === "/rest/v1/profiles") return respond(submission ? {
+        id: user.id, role: "admin", workspace_id: workspaceId, full_name: submission.businessName,
+        trial_expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
+      } : { id: user.id, role: "admin", workspace_id: null });
+      if (path === "/rest/v1/workspace_settings") return respond({
+        country_code: countryCode, locale_code: localeCode, currency_code: currency, workspace_type: "business",
+        optional_features: submission?.optionalFeatures || [], onboarding_version: 1, migration_status: "ready",
+      });
+      if (path === "/functions/v1/ensure-owner-role") {
+        submission = request.postDataJSON();
+        return respond({ ok: true, workspaceId, role: "admin" });
+      }
+      return respond([]);
+    });
+
+    await page.goto("/");
+    await expect(page.getByRole("heading", { name: "Choose your country." })).toBeVisible();
+    await page.getByRole("button", { name: new RegExp(`^${countryName} ${currency}`) }).click();
+    const next = page.getByRole("button", { name: "Continue", exact: true });
+    await next.click();
+    await page.getByRole("textbox", { name: /Business or professional name/ }).fill(`Fixture ${countryCode}`);
+    await next.click();
+    await expect(page.getByText(currency, { exact: true })).toBeVisible();
+    const regionalFormat = page.getByLabel("Regional number and date format");
+    if (await regionalFormat.count()) await regionalFormat.selectOption(localeCode);
+    await expect(page.getByText(`Regional format: ${localeCode}`, { exact: true })).toBeVisible();
+    await next.click();
+    await page.getByRole("button", { name: /^Business For shops/ }).click();
+    await next.click();
+    await expect(page.getByRole("heading", { name: "Your workspace is ready to be created." })).toBeVisible();
+    const provisioned = page.waitForResponse(response => response.url().endsWith("/functions/v1/ensure-owner-role") && response.request().method() === "POST");
+    await page.getByRole("button", { name: "Create my workspace" }).click();
+    expect((await provisioned).ok()).toBe(true);
+    expect(submission).toMatchObject({
+      countryCode, localeCode, businessName: `Fixture ${countryCode}`, businessType: "business", phone: null,
+    });
+    expect(submission.optionalFeatures).toContain("inventoryWorkspace");
+    await expect(page.getByRole("heading", { name: "Choose your country." })).toHaveCount(0);
+  });
+}

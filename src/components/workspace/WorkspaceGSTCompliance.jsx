@@ -4,6 +4,7 @@ import { supabase } from "@/api/backendClient";
 import WorkspaceIndiaComplianceRecords from "@/components/workspace/WorkspaceIndiaComplianceRecords";
 import { FileSpreadsheet,Download,CalendarDays,RefreshCw,Scale } from "lucide-react";
 import { parseGstr2bCsv, parseGstr2bPortalJson } from "@/global/gstr2b-csv.js";
+import { buildQrmpCalendar, qrmpCalendarCsv } from "@/global/tax/gst-qrmp-calendar.js";
 import { estimateGstr3bCreditUse, gstReviewDifference, gstr1ReviewCsv } from "@/global/tax/gst-return-review.js";
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
@@ -97,7 +98,7 @@ export default function WorkspaceGSTCompliance(){
   <div className="flex items-center gap-2"><FileSpreadsheet className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">India GST returns & reconciliation</h2></div>
   <p className="mt-1 text-xs text-slate-500">India Main Workspace only. Prepare GSTR-1 review files, import GSTR-2B statements, review ITC matches and calculate a GSTR-3B worksheet. This module does not connect to GSTN or file returns.</p>
   <div className="mt-4 grid gap-2 sm:grid-cols-2"><label className="text-xs text-slate-600">Period start<input className={field+" mt-1"} type="date" value={start} onChange={e=>setStart(e.target.value)}/></label><label className="text-xs text-slate-600">Period end<input className={field+" mt-1"} type="date" value={end} onChange={e=>setEnd(e.target.value)}/></label></div>
-  <div className="mt-3 flex flex-wrap gap-2"><button className={button} disabled={busy||!start||!end||end<start} onClick={prepare}>Prepare & export GSTR-1</button><button className={outline} disabled={busy||!start||!end||end<start} onClick={compute}>Compute GSTR-3B worksheet</button><button className={outline} disabled={busy||!start} onClick={calendar}><CalendarDays className="mr-1 inline h-3.5 w-3.5"/>Generate GST calendar</button><button className={outline} disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}><RefreshCw className="mr-1 inline h-3.5 w-3.5"/>Refresh</button></div>
+  <div className="mt-3 flex flex-wrap gap-2"><button className={button} disabled={busy||!start||!end||end<start} onClick={prepare}>Prepare & export GSTR-1</button><button className={outline} disabled={busy||!start||!end||end<start} onClick={compute}>Compute GSTR-3B worksheet</button><button className={outline} disabled={busy||!start} onClick={calendar}><CalendarDays className="mr-1 inline h-3.5 w-3.5"/>Generate monthly GST calendar</button><button className={outline} disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}><RefreshCw className="mr-1 inline h-3.5 w-3.5"/>Refresh</button></div>
   <form onSubmit={import2b} className="mt-4 rounded-lg border p-3">
    <h3 className="text-sm font-semibold">Import GSTR-2B</h3>
    <p className="mt-1 text-xs text-slate-500">Use the GST Portal document JSON or a CSV with supplier_gstin, invoice_number, invoice_date, taxable_value, cgst, sgst and igst. Up to 5 MB / 5,000 invoices.</p>
@@ -152,11 +153,39 @@ export default function WorkspaceGSTCompliance(){
     <Gstr3bCreditPreview worksheet={data.gstr3b_worksheets[0]}/>
     <Gstr3bPortalComparison key={data.gstr3b_worksheets[0].id} worksheet={data.gstr3b_worksheets[0]}/>
   </>}
-  <div className="mt-4 border-t pt-3"><h3 className="text-sm font-semibold">GST filing calendar</h3>{data.calendar.map(c=><div key={c.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-xs"><span>{c.return_type} · {c.period_start} – {c.period_end}</span><span>Due {c.due_date} · {c.status}</span></div>)}{!data.calendar.length&&<p className="text-xs text-slate-500">No GST calendar entries yet.</p>}</div>
+  <div className="mt-4 border-t pt-3"><h3 className="text-sm font-semibold">Monthly GST filing calendar</h3>{data.calendar.map(c=><div key={c.id} className="flex flex-wrap justify-between gap-2 border-b py-2 text-xs"><span>{c.return_type} · {c.period_start} – {c.period_end}</span><span>Due {c.due_date} · {c.status}</span></div>)}{!data.calendar.length&&<p className="text-xs text-slate-500">No GST calendar entries yet.</p>}</div>
+  <QrmpCalendarPreview periodStart={start}/>
   {worksheet&&<div className="mt-4 rounded-lg border border-violet-200 bg-violet-50 p-3"><div className="flex items-center gap-2"><Scale className="h-4 w-4 text-violet-700"/><p className="text-sm font-semibold">Latest calculation snapshot</p></div><pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs">{JSON.stringify(worksheet,null,2)}</pre></div>}
   <p className="mt-4 text-xs text-slate-500">The credit allocation preview uses manually matched GSTR-2B credit against ordinary outward tax. Review opening credit balances, reversals, reverse charge and other cash-only liabilities in the GST Portal before filing.</p>
   {(error||notice)&&<p role={error?"alert":"status"} className={"mt-3 rounded-lg p-2 text-xs "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-700")}>{error||notice}</p>}
  </section><WorkspaceIndiaComplianceRecords workspaceId={workspaceId}/></>;
+}
+
+function QrmpCalendarPreview({periodStart}){
+ const [gstin,setGstin]=useState("");
+ const [confirmed,setConfirmed]=useState(false);
+ const [year,month]=periodStart.split("-").map(Number);
+ const quarterStart=year&&month?`${year}-${String(Math.floor((month-1)/3)*3+1).padStart(2,"0")}-01`:"";
+ const result=confirmed?buildQrmpCalendar(gstin,quarterStart):null;
+ return <details className="mt-3 rounded-lg border p-3 text-xs">
+  <summary className="cursor-pointer font-semibold">QRMP calendar and monthly payments</summary>
+  <p className="my-2 text-slate-600">Select any month in the quarter above. Use the GSTIN whose quarterly filing frequency you confirmed on the GST Portal.</p>
+  <label className="block max-w-xs text-slate-700">Registered GSTIN
+   <input className={field+" mt-1"} value={gstin} maxLength={15} autoComplete="off"
+    onChange={e=>{setGstin(e.target.value);setConfirmed(false);}}/>
+  </label>
+  <label className="mt-2 flex items-center gap-2"><input type="checkbox" checked={confirmed}
+   onChange={e=>setConfirmed(e.target.checked)}/>This registration is on QRMP for this quarter</label>
+  {result&&!result.ok&&<p role="alert" className="mt-2 text-red-700">{result.message}</p>}
+  {result?.ok&&<>
+   <p className="mt-3 font-medium">{result.stateName} · {result.quarterStart} – {result.quarterEnd}</p>
+   <ul className="mt-1 divide-y">{result.items.map(item=><li key={item.form+item.periodStart} className="flex flex-wrap justify-between gap-2 py-2">
+    <span>{item.form} · {item.periodStart} – {item.periodEnd}</span><span>{item.dueDate} · {item.requirement}</span>
+   </li>)}</ul>
+   <p className="my-2 text-slate-600">Standard deadlines. Check the GST Portal for extensions and actual payment requirements.</p>
+   <button type="button" className={outline} onClick={()=>download(`Plivex-QRMP-${result.quarterStart}.csv`,qrmpCalendarCsv(result.items),"text/csv;charset=utf-8")}>Download QRMP calendar</button>
+  </>}
+ </details>;
 }
 
 function Gstr3bCreditPreview({worksheet}){
