@@ -6,15 +6,15 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 
 | # | Workstream | Status | Evidence / remaining acceptance |
 |---:|---|---|---|
-| 1 | Feature inventory and baseline | In progress | Repository routes, Supabase catalog and migration ledger inventoried; exhaustive route/feature-flag/provider-ID map and owner mapping remain. |
-| 2 | Competitive workflow gap matrix | In progress | Blueprint gap-closure register exists; full requirement-to-implementation/owner/migration/test matrix remains. |
+| 1 | Feature inventory and baseline | Implemented | The repository inventory command maps app routes, route components and gates, workspace features, checkout configuration names, Edge Function entry points and migration files. Hosted provider ID values require a provider-side inventory. |
+| 2 | Competitive workflow gap matrix | Implemented | The [requirement crosswalk](PART-4-REQUIREMENT-CROSSWALK.md) maps all 52 items to owning modules or runbooks, applicable migrations and available test sources. The governance check validates row coverage and file references. |
 | 3 | Main Workspace end-to-end | In progress | Single-workspace architecture and country context exist; complete role-based E2E matrix across all seven countries remains. |
 | 4 | Desktop and mobile navigation | Automated tests passed | Navigation and mobile layout regression tests passed in candidate CI; production browser smoke evidence remains. |
 | 5 | Industry workflows | In progress | Retail, wholesale, services and manufacturing foundations exist; complete scenario acceptance remains. |
-| 6 | Document management | Implemented | Private storage, version metadata, retention and legal-hold controls exist in candidate; malware scan and production lifecycle evidence remain. |
+| 6 | Document management | Automated tests passed | Disposable PostgreSQL tests cover private document roles, version lineage, retention, legal holds and archived-object retry. Malware scanning and hosted lifecycle checks remain open. |
 | 7 | Sales documents | In progress | Invoice, quotation, order, challan and note foundations exist; complete lifecycle-to-ledger acceptance remains. |
 | 8 | CRM and lead management | In progress | CRM pipeline, ownership, activities, conversion and reminders exist; all-source dedupe and external lead adapter acceptance remain. |
-| 9 | Customer and supplier records | Implemented | Customer/supplier records, onboarding and portal boundaries exist; complete merge and production lifecycle evidence remain. |
+| 9 | Customer and supplier records | Implemented | Candidate party-portal SQL covers verified customer grants, workspace scoping, revocation and supplier profile submission. Customer merge and production lifecycle evidence remain. |
 | 10 | Onboarding and discovery | In progress | Country/entity/currency/tax onboarding foundations exist; seven-country end-to-end acceptance remains. |
 | 11 | Tax rules registry | In progress | Live Supabase on 4 December 2026 reports 88 baseline rules in verified status across all seven countries, each with a recorded reviewer. Effective-date, jurisdiction and end-to-end issuance tests remain. |
 | 12 | Seven-country localization | In progress | Seven-country identity/currency foundations exist; full localized UI, document and regression matrix remains. |
@@ -34,29 +34,29 @@ No item is marked Production verified: the consolidated PR is unmerged and produ
 | 26 | Batch and serial tracking | In progress | Batch/serial traceability foundations exist; full inward-to-outward production trace remains. |
 | 27 | Stock transfers | Automated tests passed | Transfer/in-transit and atomicity suites passed on candidate; production workflow evidence remains. |
 | 28 | PO and GRN | Automated tests passed | Procurement, receipt and three-way matching suites passed on candidate; production workflow evidence remains. |
-| 29 | Supplier portal | Implemented | Token-scoped supplier onboarding and server-side validation exist; external email/provider and production portal tests remain. |
+| 29 | Supplier portal | Implemented | Management now rejects inactive members and membership lookup failures. Disposable SQL checks token expiry, revocation, one-time use and audit evidence. External email and hosted portal smoke tests remain. |
 | 30 | Sales fulfilment | In progress | Reservation, dispatch and backorder foundations exist; full partial-fulfilment/returns reconciliation remains. |
 | 31 | Roles and permissions | Automated tests passed | RBAC, permission and branch-scope tests passed on candidate; complete action/resource/role matrix and production audit remain. |
 | 32 | Branches and entities | In progress | Entity/branch context and scope guards exist; full cross-entity reporting and production isolation matrix remain. |
 | 33 | Approval workflows | Automated tests passed | Approval, stale-state, expiry and delegation suites passed on candidate; all context-based approval rules remain. |
 | 34 | Delegation | Automated tests passed | Time-bound delegation and revocation foundations have passing candidate tests; full role/scope matrix remains. |
-| 35 | Audit and export | Implemented | Append-only audit and controlled-export foundations exist; complete export authorization and production evidence remain. |
+| 35 | Audit and export | Automated tests passed | Disposable PostgreSQL tests cover manager export scope, authorization after permission revocation, immutable audit and controlled retention. Hosted export download and retention evidence remain. |
 | 36 | Automation engine | In progress | Scheduled follow-ups, retries and execution history exist; complete safe trigger/action catalogue and approval-gated writes remain. |
 | 37 | API and webhooks | Automated tests passed | API scope, idempotency, signature and replay-protection contract tests passed on candidate; provider-specific sandbox evidence remains. |
 | 38 | MCP/integration access boundary | In progress | Scoped read access and revocation foundations exist; full write-scope review and connector acceptance remain. |
 | 39 | Entitlement registry | Automated tests passed | Server-side entitlement and grace-period regression tests passed on candidate; full customer/provider reconciliation remains. |
-| 40 | Free plan mapping | Implemented | Existing plan/feature foundations retained; customer cohort and production entitlement reconciliation remains. |
-| 41 | Basic plan mapping | Implemented | Existing plan/feature foundations retained; provider and customer cohort reconciliation remains. |
-| 42 | Pro plan mapping | Implemented | Existing plan/feature foundations retained; provider and customer cohort reconciliation remains. |
-| 43 | Enterprise plan mapping | Implemented | Enterprise entitlement/governance foundations exist; real-world usage and provider verification remain. |
-| 44 | Grandfathering | In progress | Legacy entitlement/grace-period guards exist; customer-by-customer contract reconciliation remains. |
-| 45 | Commercial engine | Implemented | Existing Paddle/Cashfree provider code and identifiers are preserved; sandbox purchases and seven-country price verification deferred until website readiness. |
+| 40 | Free plan mapping | Automated tests passed | Disposable PostgreSQL compares the versioned Free feature map against the existing server feature catalogue. Production account reconciliation remains. |
+| 41 | Basic plan mapping | Automated tests passed | Disposable PostgreSQL compares the versioned Basic feature map with the existing server catalogue and exercises lead access through the subscription lifecycle. Hosted provider and cohort reconciliation remain. |
+| 42 | Pro plan mapping | Automated tests passed | Disposable PostgreSQL compares the versioned Pro feature map with the existing server catalogue and verifies an active Pro team entitlement. Hosted provider and cohort reconciliation remain. |
+| 43 | Enterprise plan mapping | Implemented | An isolated Enterprise contract fixture exercises the versioned entitlement mechanism. A reviewed Enterprise feature catalogue and actual provider or contract mapping are still needed. |
+| 44 | Grandfathering | In progress | Disposable PostgreSQL exercises historical plan versions, override precedence and expiry. Customer-by-customer reconciliation still requires reviewed contract records. |
+| 45 | Commercial engine | Automated tests passed | All seven country price and checkout-currency configurations pass Node tests. Disposable PostgreSQL exercises Paddle activation, grace, pause, resume and refund. Real Paddle and Cashfree sandbox purchases remain. |
 | 46 | FX and multi-currency | In progress | Dated FX snapshots and currency-scoped posting/report foundations exist; full realized/unrealized close reconciliation remains. |
 | 47 | Consolidated reporting | In progress | Entity/currency reporting foundations exist; inter-entity mapping and elimination acceptance remains. |
 | 48 | Security remediation | In progress | Candidate migration `20261130280000_part4_service_only_rls_deny_policies.sql` adds deny-all policies and revokes API-role grants on 18 verified service-only tables; catalog regression checks caller identity, pinned search_path and workspace guard patterns for authenticated SECURITY DEFINER RPCs. Hosted leaked-password protection and live advisor recheck remain open. |
 | 49 | Reliability and monitoring | In progress | Retry, idempotency, metrics and alert foundations exist; production alert thresholds, queue recovery and on-call evidence remain. |
-| 50 | Backup and restore | Implemented | Backup/restore runbook and isolated restore workflow exist; successful signed restore drill is not yet evidenced. |
-| 51 | Release and rollback | Implemented | Staged-release and forward-repair/rollback runbooks exist; production rollback drill and automatic disable thresholds remain. |
+| 50 | Backup and restore | Automated tests passed | CI runs a disposable PostgreSQL dump and restore and compares restored policy counts and India payment-log integrity. A signed hosted restore drill remains open. |
+| 51 | Release and rollback | Automated tests passed | CI executes migration rollback probes and verifies the failed changes leave no schema residue. The production rollback drill and automatic disable thresholds remain open. |
 | 52 | Production acceptance | Pending | Requires merged release, deployed target evidence, role-based E2E, smoke tests, reviewer approval and timestamped evidence pack. |
 
 ## Evidence boundary

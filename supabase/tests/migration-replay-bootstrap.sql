@@ -37,6 +37,7 @@ CREATE TABLE IF NOT EXISTS auth.users (
   aud varchar(255),
   role varchar(255),
   email varchar(255) UNIQUE,
+  email_confirmed_at timestamptz,
   encrypted_password varchar(255),
   email_confirmed_at timestamptz,
   invited_at timestamptz,

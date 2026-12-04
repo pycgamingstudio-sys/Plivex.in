@@ -26,19 +26,33 @@ const routes = [];
 const isTag = (node) => ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node);
 const attribute = (node, name) => node.attributes.properties.find(prop => prop.name?.getText() === name);
 visit(app, node => {
+  if (!ts.isVariableDeclaration(node) || !ts.isCallExpression(node.initializer) || node.initializer.expression.getText() !== 'lazy') return;
+  visit(node.initializer, expression => {
+    if (ts.isCallExpression(expression) && expression.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      imports.set(node.name.getText(), expression.arguments[0].text);
+    }
+  });
+});
+
+visit(app, node => {
   if (!isTag(node) || node.tagName.getText() !== 'Route') return;
   const path = attribute(node, 'path')?.initializer?.text ?? (attribute(node, 'index') ? '(index)' : '(layout)');
   const modules = new Set();
   const gates = [];
+  let redirectTo;
   const element = attribute(node, 'element')?.initializer;
   if (element) visit(element, child => {
     if (!isTag(child)) return;
     const component = child.tagName.getText();
     if (imports.has(component)) modules.add(imports.get(component));
+    if (component === 'Navigate') redirectTo = attribute(child, 'to')?.initializer?.text;
+    if (component !== 'WorkspaceFeatureGate' && component !== 'GlobalFeatureGate') return;
     const feature = attribute(child, 'feature')?.initializer?.text;
-    if (feature) gates.push({ component, feature });
+    const anyOf = attribute(child, 'anyOf')?.initializer?.expression;
+    const businessOnly = Boolean(attribute(child, 'businessOnly'));
+    gates.push({ component, feature, anyOf: anyOf?.elements.map(item => item.text), businessOnly });
   });
-  routes.push({ path, line: app.getLineAndCharacterOfPosition(node.getStart()).line + 1, modules: [...modules], gates });
+  routes.push({ path, line: app.getLineAndCharacterOfPosition(node.getStart()).line + 1, modules: [...modules], gates, redirectTo });
 });
 
 const workspaceFeatures = [];
