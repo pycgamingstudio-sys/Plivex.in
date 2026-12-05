@@ -2,8 +2,8 @@ name: Owner health scan
 on:
   workflow_dispatch:
   schedule:
-    # GitHub Actions scheduled workflows have a 5-minute minimum interval.
-    - cron: "*/5 * * * *"
+    # Conservative free-tier cadence; GitHub Actions is not a real-time monitor.
+    - cron: "*/30 * * * *"
 permissions:
   contents: read
 concurrency:
