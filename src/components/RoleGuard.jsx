@@ -13,7 +13,9 @@ export default function RoleGuard() {
   // Do not normalize Global owner/admin roles through the India-only route matrix.
   const isGlobalWorkspace = APP_EDITION === "global";
   const role = user?.role || "employee";
-  // Platform Owner Controls has its own immutable-identity + MFA server gate.\n  // Do not rely on customer workspace roles for company-level authorization.\n  const allowed = isGlobalWorkspace || location.pathname === "/controls" || canAccessRoute(role, location.pathname);
+  // Platform Owner Controls has its own immutable-identity + MFA server gate.
+  // Do not rely on customer workspace roles for company-level authorization.
+  const allowed = isGlobalWorkspace || location.pathname === "/controls" || canAccessRoute(role, location.pathname);
   const shown = useRef(false);
 
   useEffect(() => {
