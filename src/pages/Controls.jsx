@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import { runOwnerPublicAvailabilityScan } from "@/lib/owner/publicAvailability";
+import OwnerMfaSetup from "@/components/owner/OwnerMfaSetup";
 import {
   Activity, AlertTriangle, Bell, BrainCircuit, CircleHelp,
   Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
@@ -59,6 +60,11 @@ export default function Controls() {
     try {
       const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", { body: { action: "overview" } });
       if (invokeError) throw new Error(invokeError.message || "Owner authorization could not be verified.");
+      if (data?.mfaRequired) {
+        setAccess("mfa-required");
+        setOverview(null);
+        return;
+      }
       if (!data?.authorized) {
         setAccess("denied");
         setOverview(null);
@@ -91,6 +97,7 @@ export default function Controls() {
   useEffect(() => { void load(); }, [load]);
 
   if (access === "checking") return <div className="mx-auto max-w-3xl p-8 text-center text-sm text-slate-500" role="status">Verifying private Platform Owner access…</div>;
+  if (access === "mfa-required") return <OwnerMfaSetup onVerified={() => { setAccess("checking"); void load(); }} />;
   if (access !== "allowed") return <main className="mx-auto max-w-xl rounded-2xl border bg-white p-8 text-center shadow-sm">
     <LockKeyhole className="mx-auto h-9 w-9 text-slate-500" />
     <h1 className="mt-4 text-xl font-bold text-slate-900">Controls access unavailable</h1>
