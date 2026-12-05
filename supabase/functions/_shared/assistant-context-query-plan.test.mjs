@@ -52,3 +52,24 @@ test("loads invoice records for reminder-only requests", () => {
   const plan = getLiveContextQueryPlan("turn on reminders for invoice INV-001");
   assert.equal(plan.invoices, true);
 });
+
+test("operations reviews load authorized invoice, expense, inventory and purchasing sources", () => {
+  for (const prompt of [
+    "Review my operations and find potential areas for improvement.",
+    "What internal issues can you see in my business?",
+    "Mera business kaisa chal raha hai aur kahan sudhar karun?",
+    "मेरे कारोबार की समीक्षा करो और सुधार बताओ",
+  ]) {
+    const plan = getLiveContextQueryPlan(prompt);
+    for (const key of ["invoices", "expenses", "stock", "inventory", "purchasing"]) assert.equal(plan[key], true, prompt);
+    assert.equal(plan.clients, false, prompt);
+  }
+});
+
+test("general improvement advice does not pull workspace analytics", () => {
+  for (const prompt of ["What are the areas for improvement in this poem?", "Review my workspace settings"]) {
+    const plan = getLiveContextQueryPlan(prompt);
+    assert.equal(plan.invoices, false, prompt);
+    assert.equal(plan.inventory, false, prompt);
+  }
+});

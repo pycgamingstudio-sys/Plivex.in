@@ -22,7 +22,7 @@ import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../../_shar
 import { buildNovaAnalyticsDataCoverage } from "../../_shared/assistant-analytics-data-coverage.mjs";
 import { detectSupplementaryContextNeeds } from "../../_shared/assistant-context-intent.mjs";
 import { buildConversationRoutingText } from "../../_shared/assistant-conversation-context.mjs";
-import { getLiveContextQueryPlan } from "../../_shared/assistant-context-query-plan.mjs";
+import { getLiveContextQueryPlan, isOperationsReviewRequest } from "../../_shared/assistant-context-query-plan.mjs";
 import { getAssistantRequestPolicy } from "../../_shared/assistant-request-policy.mjs";
 import { detectPurchasingWriteIntent } from "../../_shared/assistant-purchasing-write-intent.mjs";
 import { validatePurchaseOrderAgainstContext } from "../../_shared/assistant-purchase-order-context.mjs";
@@ -379,7 +379,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const deterministicIntentHints = { ...buildBusinessIntentHints(latestUserText), extendedWriteActions: classifyNovaExtendedWriteActions(latestUserText) };
     // Follow-up questions inherit only a bounded recent user-turn context for
     // data routing; the model still receives the full bounded chat history.
-    const hasReadQueryIntent = /(due|balance|ledger|pending|kitna|kitne|baki|baaki|outstanding|total|report|dikha|bata|show|list|how many|how much|overdue|last month|previous month|pichle)/i.test(String(conversationRoutingText));
+    const operationsReview = isOperationsReviewRequest(conversationRoutingText);
+    const hasReadQueryIntent = operationsReview || /(due|balance|ledger|pending|kitna|kitne|baki|baaki|outstanding|total|report|dikha|bata|show|list|how many|how much|overdue|last month|previous month|pichle)/i.test(String(conversationRoutingText));
     const needsPurchasingContext = /purchase\s*order|purchase|receipt|receive|stock\s*receive|warehouse|godown|maal\s*(aaya|aa\s*gaya)/i.test(String(conversationRoutingText));
     // Do not query workspace tables for greetings or ordinary conversation.
     const needsWorkspaceContext = hasReadQueryIntent || needsPurchasingContext ||
@@ -394,7 +395,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // JWT through the Supabase client; the Global function re-checks membership.
     const needsGlobalApprovalContext = /\b(approval|approvals|approve|pending approval)\b|अनुमोदन/i.test(String(conversationRoutingText));
     const needsGlobalApprovalSourceContext = /(?:request|create|submit|raise).{0,40}approval|approval.{0,40}(?:request|for invoice|for expense)/i.test(String(conversationRoutingText));
-    const needsGlobalFinanceContext = deterministicIntentHints.intents.includes("payment_incoming") || /invoice|bill|payment|paid|received|refund|reconcil|ledger|balance|outstanding|due|receivable|payable|paise|jama|bhugtan|पेमेंट|भुगतान|पैसे|रकम|overdue|last month|previous month|pichle|sales|revenue|business performance|performance review|profit|loss|cash flow|growth/i.test(String(conversationRoutingText)) || needsGlobalApprovalSourceContext;
+    const needsGlobalFinanceContext = deterministicIntentHints.intents.includes("payment_incoming") || /invoice|bill|payment|paid|received|refund|reconcil|ledger|balance|outstanding|due|receivable|payable|paise|jama|bhugtan|पेमेंट|भुगतान|पैसे|रकम|overdue|last month|previous month|pichle|sales|revenue|business performance|performance review|profit|loss|cash flow|growth|financial statements?|income statement|balance sheet/i.test(String(conversationRoutingText)) || needsGlobalApprovalSourceContext;
     const needsGlobalClientContext = /\b(client|customer|grahak)\b|ग्राहक|कस्टमर/i.test(String(conversationRoutingText));
     const needsGlobalSupplierContext = /\b(supplier|suppliers|vendor|vendors)\b|आपूर्तिकर्ता/i.test(String(conversationRoutingText));
     const needsGlobalTransferContext = /(?:stock|inventory|product|warehouse|item).{0,80}(?:transfer|move)|(?:transfer|move).{0,80}(?:stock|inventory|product|warehouse|item)|स्टॉक ट्रांसफर/i.test(String(conversationRoutingText));
@@ -403,7 +404,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const needsGlobalProductContext = /\b(product|products|item|items|stock|inventory|maal|saman)\b|उत्पाद|सामान|माल|स्टॉक/i.test(String(conversationRoutingText)) || /(?:transfer|move).{0,80}(?:warehouse|item)|(?:warehouse|item).{0,80}(?:transfer|move)/i.test(String(conversationRoutingText));
     const needsGlobalProcurementContext = /\b(purchase\s*order|procurement|goods\s*receipt|receipt|batch|expiry|warehouse)\b|खरीद|गोदाम|रसीद/i.test(String(conversationRoutingText));
     const needsGlobalExpenseContext = /\b(expense|expenses|kharcha|kharch|spend|spent|spending|business cost|cost|costs|outgoing|debit|business performance|performance review|profit|loss|cash flow|growth)\b|खर्च|व्यय|लाभ|नुकसान|मुनाफा/i.test(String(conversationRoutingText)) || needsGlobalApprovalSourceContext;
-    const needsGlobalOperationalAnalytics = needsGlobalFinanceContext || needsGlobalExpenseContext || needsGlobalProductContext || needsGlobalProcurementContext;
+    const needsGlobalOperationalAnalytics = operationsReview || needsGlobalFinanceContext || needsGlobalExpenseContext || needsGlobalProductContext || needsGlobalProcurementContext;
     const requestPolicy = getAssistantRequestPolicy({
       isGlobalWorkspace,
       needsWorkspaceContext,
@@ -420,11 +421,13 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       needsGlobalApprovalContext,
       needsGlobalApprovalSourceContext,
       hasImage: Boolean(image),
+      needsAnalytics: operationsReview,
     });
     metricContext.requestClass = requestPolicy.requestClass;
     const globalContextPromise = requestPolicy.loadGlobalContext
       ? (async () => {
           let timeoutId: ReturnType<typeof setTimeout> | undefined;
+          let completedAnalytics: any = null;
           try {
             const financeInvocation = needsGlobalFinanceContext
               ? supabase.functions.invoke("global-invoices", {
@@ -454,9 +457,10 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
               ? Promise.resolve(supabase.rpc("global_workspace_nova_analytics", {
                   p_workspace_id: profile.workspace_id,
                   p_months: 6,
-                })).then(({ data, error }: any) => !error && data?.ok
-                  ? { ...data, verified: true }
-                  : null).catch(() => null)
+                })).then(({ data, error }: any) => {
+                  completedAnalytics = !error && data?.ok ? { ...data, verified: true } : null;
+                  return completedAnalytics;
+                }).catch(() => null)
               : Promise.resolve(null);
             const clientsInvocation = needsGlobalClientContext
               ? supabase.functions.invoke("global-business-records", {
@@ -536,7 +540,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                   body: { action: "list", resource: "warehouse_stock_levels", workspace_id: profile.workspace_id, limit: 500 },
                 }).then(({ data, error }: any) => !error && Array.isArray(data?.records) ? data.records.slice(0, 500) : null).catch(() => null)
               : Promise.resolve(null);
-            const combined = Promise.all([financeInvocation, financialStatementsInvocation, globalWorkspaceAnalyticsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then(([finance, financialStatements, globalAnalytics, clients, expenses, products, stockLevels, suppliers, transferWarehouses, transferStockLevels, branches, members, approvals]) => {
+            const assembleGlobalContext = (finance: any = null, financialStatements: any = null, globalAnalytics: any = null, clients: any = null, expenses: any = null, products: any = null, stockLevels: any = null, suppliers: any = null, transferWarehouses: any = null, transferStockLevels: any = null, branches: any = null, members: any = null, approvals: any = null) => {
               if (!finance && !financialStatements && !globalAnalytics && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
               return {
                 global_workspace: isGlobalWorkspace || Boolean(finance || financialStatements || globalAnalytics || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
@@ -579,9 +583,13 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 context_unavailable: (needsGlobalFinanceContext && !finance) || (needsGlobalClientContext && !clients) || (needsGlobalExpenseContext && !expenses) || (needsGlobalProductContext && (!products || !stockLevels)) || (needsGlobalSupplierContext && !suppliers) || (needsGlobalTransferContext && (!transferWarehouses || !transferStockLevels || !products || !stockLevels)) || (needsGlobalBranchContext && !branches) || (needsGlobalMemberContext && !members) || (needsGlobalApprovalContext && !approvals) ,
                 source: "authenticated Global workspace records and full workspace-scoped aggregate analytics",
               };
-            });
+            };
+            const combined = Promise.all([financeInvocation, financialStatementsInvocation, globalWorkspaceAnalyticsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then((results) => assembleGlobalContext(...results));
             const timeout = new Promise<any>((resolve) => {
-              timeoutId = setTimeout(() => resolve(isGlobalWorkspace ? { global_workspace: true, country_code: globalUser?.country_code || null, currency_code: globalUser?.currency_code || null, invoices: [], financial_statements: null, financial_statements_unavailable: true, cashflow_forecast: null, cashflow_forecast_unavailable: true, sales_analytics: null, sales_analytics_unavailable: true, actual_cash_movements: null, actual_cash_movements_unavailable: true, receivables_analytics: null, inventory_analytics: null, procurement_analytics: null, analytics_coverage: null, business_analytics: null, business_analytics_unavailable: true, clients: [], suppliers: [], warehouses: [], warehouse_stock_levels: [], branches: [], members: [], approvals: [], context_unavailable: true, source: "Global workspace identity; module context timed out" } : null), 4000);
+              timeoutId = setTimeout(() => {
+                const partial = assembleGlobalContext(null, null, completedAnalytics);
+                resolve(partial && { ...partial, context_unavailable: true });
+              }, 4000);
             });
             return await Promise.race([combined, timeout]);
           } finally {
@@ -603,6 +611,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       "CASH-FLOW FORECAST: When globalBusinessContext.cashflow_forecast is present, describe it only as a rule-based forecast, never as actual cash flow, cash balance or a bank reconciliation. Expected receivables use each invoice outstanding balance (total minus recorded payments) grouped by due month; projected expenses use the trailing three-calendar-month average and are null when no expense history exists. Every row must retain its currency. If cashflow_forecast_unavailable is true, say the forecast could not be loaded rather than inventing values.",
       "MAIN WORKSPACE SALES ANALYTICS: When globalBusinessContext.sales_analytics is present, use its six-month invoice counts and sales totals grouped by month and currency. These are invoice-issue totals, not collected cash or recognized accounting revenue. Preserve the currency on every row; if sales_analytics_unavailable is true, do not infer zero sales." ,
       "GLOBAL WORKSPACE AGGREGATE ANALYTICS: When globalBusinessContext.business_analytics is present and verified, use its full workspace-scoped aggregates for sales, receivables, recorded expenses, inventory, procurement, cash-flow forecast and imported bank movements instead of summing the capped 100-row record snapshots. Use analytics_coverage to state source counts and the requested period. Keep every monetary total grouped by currency; never add INR, USD, GBP, AED, CAD, AUD or SGD together. receivables_analytics contains invoice balances after recorded payments and overdue amounts; purchase_bills_analytics contains open/overdue supplier bill liabilities grouped by currency. inventory_analytics.low_stock_count is null when reorder thresholds are not configured; do not call that zero low stock. If actual_cash_movements is empty and analytics_coverage.bank_statement_transaction_count is zero, say no bank statements were imported, not that the business has zero cash. These operational aggregates are not posted-ledger profit or a live bank balance. If business_analytics_unavailable is true, do not estimate these totals from record samples.",
+      operationsReview ? "OPERATIONS REVIEW: Start with concrete findings from verified business_analytics.insights and analytics_coverage, or the loaded and available businessAnalytics sources for a compatibility workspace. For each material issue give the observed evidence and one practical next step, prioritizing overdue receivables, inventory risks, and late supplier orders when present. Missing posted financial statements or imported bank records limit only accounting or bank conclusions. They do not prevent reviewing other verified records. If no operating signals were found, explain which checks ran and any coverage gaps without declaring the business problem-free. If data could not be read, say which sources were unavailable. Never propose a write for the review itself." : "",
       "PROACTIVE BUSINESS INSIGHTS: Use businessAnalytics.insights to highlight overdue receivables, low stock, expired or soon-to-expire batches, and overdue purchase orders when relevant. Use businessAnalytics.sales.monthlyInvoiceTotals and businessAnalytics.expenses.monthlyRecordedExpenses for historical monthly trends, always state the currency, and disclose that these are loaded-record samples. Invoice totals are not collected cash or recognized profit; expense records do not prove paid cash outflow. These are operational indicators derived only from loaded rows, not guarantees or accounting balances. Never claim an issue is absent when its source module is unavailable.",
       "Do not invent facts or totals. Distinguish an empty result from an unavailable module: if unavailableModules lists a module, its empty records/default zero are NOT evidence that the workspace has no records or a zero balance. Tell the user that module could not be read and do not calculate or assert its totals. The lists are recent samples and summaries are calculated only from successfully loaded rows; disclose the stated limit when relevant.",
       "IMAGE-ONLY REQUESTS: If the user attaches a photo without any instruction, do not assume it is an expense, payment or inventory request. Briefly identify what the image appears to show, extract useful visible business information with uncertainty clearly stated, and ask what the user wants to do next. Never create or propose a record from an image alone unless the user clearly asks for that action.",
@@ -1193,7 +1202,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const idempotencyKey = proposedActions.length ? crypto.randomUUID() : null;
     const pendingActions = proposedActions.map((item: any) => ({ type: item.type, payload: item.payload, summary: item.summary }));
     // WIRE-4: cards/tables/charts and follow-up suggestions are derived only from the verified RLS-filtered workspace context, never from model-generated figures.
-    const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, globalBusinessContext, currencyCode: profile.currency_code || "INR" });
+    const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, globalBusinessContext, currencyCode: profile.currency_code || "INR", operationsReview });
     return json({
       reply,
       blocks: novaUi.blocks,

@@ -5,11 +5,19 @@ function addSuggestion(list, label, prompt) {
   if (list.length < 4 && !list.some((item) => item.label === label)) list.push({ label, prompt });
 }
 
+const OPERATIONS_INSIGHTS = {
+  expired_inventory: "Expired inventory batches",
+  overdue_receivables: "Overdue invoices",
+  low_stock: "Low-stock items",
+  expiring_inventory: "Inventory batches expiring within 30 days",
+  overdue_purchase_orders: "Overdue purchase orders",
+};
+
 /**
  * Build UI blocks only from the signed-in workspace's RLS-filtered live context.
  * Never accepts model-authored numbers or model-authored table rows.
  */
-export function buildNovaResponseBlocks({ userText = "", liveContext = {}, globalBusinessContext = null, currencyCode = "INR" } = {}) {
+export function buildNovaResponseBlocks({ userText = "", operationsReview = false, liveContext = {}, globalBusinessContext = null, currencyCode = "INR" } = {}) {
   const query = String(userText).toLowerCase();
   const analytics = liveContext?.businessAnalytics;
   const records = liveContext?.records || {};
@@ -23,6 +31,13 @@ export function buildNovaResponseBlocks({ userText = "", liveContext = {}, globa
     const expenses = Array.isArray(globalAnalytics.expenses?.monthly) ? globalAnalytics.expenses.monthly : [];
     const receivables = Array.isArray(globalBusinessContext.receivables_analytics) ? globalBusinessContext.receivables_analytics : [];
     const inventory = globalBusinessContext.inventory_analytics || {};
+    if (operationsReview && Array.isArray(globalAnalytics.insights)) {
+      const items = Object.entries(OPERATIONS_INSIGHTS).flatMap(([type, label]) => {
+        const count = Number(globalAnalytics.insights.find((insight) => insight?.type === type)?.count);
+        return Number.isSafeInteger(count) && count > 0 ? [{ label, value: String(count), tone: "down" }] : [];
+      });
+      if (items.length) blocks.push({ type: "kpis", items });
+    }
     if (/low\s*stock|reorder|kam\s*stock|स्टॉक\s*कम|कम\s*स्टॉक/i.test(query)) {
       const products = Array.isArray(globalBusinessContext.products) ? globalBusinessContext.products : [];
       const levels = Array.isArray(globalBusinessContext.stock_levels) ? globalBusinessContext.stock_levels : [];
