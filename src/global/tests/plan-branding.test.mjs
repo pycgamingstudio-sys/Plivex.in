@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { getFeatureBranding, isWorkspaceBrandingPath, resolveBrandingPlan } from "../../lib/planBranding.js";
-import { accessForScope, createAccessRequestSlot, getWorkspaceAccessScope, normalizeAccessStatus } from "../../lib/verifiedAccess.js";
+import { accessForScope, brandingAccessForScope, createAccessRequestSlot, getWorkspaceAccessScope, normalizeAccessStatus } from "../../lib/verifiedAccess.js";
 
 const now = Date.parse("2026-12-05T00:00:00Z");
 const expiresAt = "2026-12-06T00:00:00Z";
@@ -94,4 +94,13 @@ test("the paywall compatibility API ignores client plan data and uses the verifi
   const source = readFileSync(new URL("../../lib/paywall.jsx", import.meta.url), "utf8");
   assert.match(source, /const applySubscription = refreshAccessStatus;/);
   assert.match(source, /upgrade: applySubscription/);
+});
+
+test("transient failure retains only bounded same-workspace branding, never entitlements", () => {
+  const snapshot = { scope: workspace, status: null, brandingStatus: { plan: "pro", expiresAt }, brandingUntil: now + 120000 };
+  assert.equal(accessForScope(snapshot, workspace, now).plan, "free");
+  assert.equal(brandingAccessForScope(snapshot, workspace, now).plan, "pro");
+  assert.equal(brandingAccessForScope(snapshot, anotherWorkspace, now).plan, "free");
+  assert.equal(brandingAccessForScope(snapshot, workspace, now + 120000).plan, "free");
+  assert.equal(brandingAccessForScope({...snapshot, brandingUntil: Date.parse(expiresAt)+1}, workspace, Date.parse(expiresAt)).plan, "free");
 });

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { APP_EDITION, supabase } from "@/api/backendClient";
-import { accessForScope, createAccessRequestSlot, getWorkspaceAccessScope, normalizeAccessStatus } from "./verifiedAccess";
+import { accessForScope, brandingAccessForScope, createAccessRequestSlot, getWorkspaceAccessScope, normalizeAccessStatus } from "./verifiedAccess";
 
 const REVALIDATE_MS = 60_000;
 const REQUEST_TIMEOUT_MS = 10_000;
@@ -86,11 +86,17 @@ export function useVerifiedAccess(userId, workspaceId) {
     request.promise = Promise.race([loadAccessStatus(userId, workspaceId, signal), aborted])
       .then((result) => {
         if (!slot.isCurrent(request)) return false;
-        setSnapshot({ scope, ...result });
+        setSnapshot({ scope, ...result, brandingStatus: result.status, brandingUntil: Date.now() + 120_000 });
         return true;
       })
-      .catch(() => {
-        if (slot.isCurrent(request)) setSnapshot({ scope, status: null, catalog: EMPTY_CATALOG });
+      .catch((error) => {
+        if (slot.isCurrent(request)) setSnapshot((previous) => {
+          const transient = signal.aborted || error instanceof TypeError || /network|fetch|timeout|abort/i.test(String(error?.message || ""));
+          const retain = transient && previous?.scope === scope;
+          return { scope, status: null, catalog: EMPTY_CATALOG,
+            brandingStatus: retain ? previous.brandingStatus : null,
+            brandingUntil: retain ? previous.brandingUntil : 0 };
+        });
         return false;
       })
       .finally(() => {
@@ -129,9 +135,9 @@ export function useVerifiedAccess(userId, workspaceId) {
   }, [scope, refresh]);
 
   const scopedSnapshot = scope && snapshot?.scope === scope ? snapshot : null;
-  const expiry = Date.parse(scopedSnapshot?.status?.expiresAt);
+  const expiry = Math.min(Date.parse(scopedSnapshot?.brandingStatus?.expiresAt), scopedSnapshot?.brandingUntil || 0);
   useEffect(() => {
-    if (scopedSnapshot?.status?.plan === "free" || !Number.isFinite(expiry) || expiry <= Date.now()) return undefined;
+    if (scopedSnapshot?.brandingStatus?.plan === "free" || !Number.isFinite(expiry) || expiry <= Date.now()) return undefined;
     // Date.now is also checked during render. If background timer throttling delays
     // this callback, visibility/focus revalidation still fetches the effective tier.
     let timeout;
@@ -151,6 +157,7 @@ export function useVerifiedAccess(userId, workspaceId) {
   const refreshAccessStatus = useCallback(() => refresh(true), [refresh]);
   return {
     accessStatus: legacy ? LEGACY_ACCESS : accessForScope(scopedSnapshot, scope),
+    brandingAccess: brandingAccessForScope(scopedSnapshot, scope),
     planLoading: Boolean(scope && !scopedSnapshot),
     verified: Boolean(scopedSnapshot?.status),
     featureCatalog: scopedSnapshot?.catalog || EMPTY_CATALOG,
