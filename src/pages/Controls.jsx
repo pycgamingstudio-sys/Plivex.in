@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import {
-  Activity, AlertTriangle, Bell, BrainCircuit, ChartNoAxesCombined, CircleHelp,
+  Activity, AlertTriangle, Bell, BrainCircuit, CircleHelp,
   Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
   LayoutDashboard, LockKeyhole, Network, Search, Settings2, ShieldCheck,
   Users, Wallet, Workflow, RefreshCw
