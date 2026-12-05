@@ -25,6 +25,7 @@ export default function PlanLogo({
   const label = alt ?? (paid ? `Plivex ${plan === "basic" ? "Basic" : "Pro"}` : "Plivex");
   const size = compact && variant === "transparent" ? 64 : 192;
   const primarySrc = paid ? `/plan-branding/${plan}-${variant}-${size}.webp` : defaultSrc;
-  const sources = [...new Set([primarySrc, defaultSrc, FALLBACK_LOGO])];
+  const alternateSrc = paid ? `/plan-branding/${plan}-transparent-${size === 64 ? 192 : 64}.webp` : defaultSrc;
+  const sources = [...new Set([primarySrc, alternateSrc, defaultSrc, FALLBACK_LOGO])];
   return <LogoImage key={sources.join("|")} sources={sources} alt={label} className={`shrink-0 ${className}`} plan={plan} />;
 }
