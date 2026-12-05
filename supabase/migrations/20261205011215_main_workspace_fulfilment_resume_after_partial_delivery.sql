@@ -1,6 +1,9 @@
 -- Keep staged shipments moving after partial proof of delivery.
 begin;
 
+-- The compatibility overload delegates to the role-checked five-argument RPC.
+alter function public.main_workspace_record_fulfilment_delivery(text,uuid,jsonb,jsonb) security invoker;
+
 create or replace function public.main_workspace_dispatch_fulfilment(
  p_workspace_id text,p_fulfilment_id uuid,p_items jsonb,p_idempotency_key uuid
 ) returns jsonb language plpgsql security definer
