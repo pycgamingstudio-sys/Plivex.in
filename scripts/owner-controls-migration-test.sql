@@ -1,0 +1,128 @@
+-- Ephemeral PostgreSQL integration test for the additive Controls evidence migration.
+-- This file is executed only by GitHub Actions against a disposable postgres:16 service.
+
+CREATE ROLE anon NOLOGIN;
+CREATE ROLE authenticated NOLOGIN;
+CREATE ROLE service_role NOLOGIN BYPASSRLS;
+
+CREATE SCHEMA auth;
+CREATE TABLE auth.users (id uuid PRIMARY KEY);
+
+\i supabase/migrations/20261205000100_owner_controls_evidence_store.sql
+
+DO $$
+DECLARE
+  v_rls_count integer;
+BEGIN
+  IF has_schema_privilege('anon', 'owner_controls', 'USAGE') THEN
+    RAISE EXCEPTION 'anon unexpectedly has owner_controls schema usage';
+  END IF;
+  IF has_schema_privilege('authenticated', 'owner_controls', 'USAGE') THEN
+    RAISE EXCEPTION 'authenticated unexpectedly has owner_controls schema usage';
+  END IF;
+  IF has_table_privilege('anon', 'owner_controls.scan_runs', 'SELECT')
+     OR has_table_privilege('authenticated', 'owner_controls.scan_runs', 'SELECT')
+     OR has_table_privilege('service_role', 'owner_controls.scan_runs', 'SELECT') THEN
+    RAISE EXCEPTION 'direct table access unexpectedly granted';
+  END IF;
+  IF has_function_privilege('anon', 'public.owner_controls_overview()', 'EXECUTE')
+     OR has_function_privilege('authenticated', 'public.owner_controls_overview()', 'EXECUTE') THEN
+    RAISE EXCEPTION 'untrusted role can execute private overview RPC';
+  END IF;
+  IF NOT has_function_privilege('service_role', 'public.owner_controls_overview()', 'EXECUTE')
+     OR NOT has_function_privilege('service_role', 'public.owner_controls_ingest_public_scan(jsonb)', 'EXECUTE') THEN
+    RAISE EXCEPTION 'service_role is missing required RPC execution';
+  END IF;
+
+  SELECT count(*) INTO v_rls_count
+  FROM pg_class c
+  JOIN pg_namespace n ON n.oid = c.relnamespace
+  WHERE n.nspname = 'owner_controls'
+    AND c.relname IN ('scan_runs', 'scan_checks', 'incidents', 'audit_events')
+    AND c.relrowsecurity;
+  IF v_rls_count <> 4 THEN
+    RAISE EXCEPTION 'RLS is not enabled on all Controls evidence tables';
+  END IF;
+END;
+$$;
+
+SET ROLE service_role;
+DO $$
+DECLARE
+  v_paths text[] := ARRAY[
+    '/', '/pricing', '/features', '/about', '/login', '/register',
+    '/privacy-policy', '/terms-of-service', '/contact-us'
+  ];
+  v_results jsonb;
+  v_report jsonb;
+  v_run_id uuid;
+  v_overview jsonb;
+  v_index integer;
+BEGIN
+  SELECT jsonb_agg(
+    jsonb_build_object(
+      'path', p.path,
+      'status', CASE WHEN p.path = '/' THEN 'failed' ELSE 'passed' END,
+      'httpStatus', CASE WHEN p.path = '/' THEN 503 ELSE 200 END,
+      'durationMs', 12,
+      'reason', CASE WHEN p.path = '/' THEN 'network_or_timeout' ELSE NULL END
+    ) ORDER BY p.ordinality
+  )
+  INTO v_results
+  FROM unnest(v_paths) WITH ORDINALITY AS p(path, ordinality);
+
+  v_report := jsonb_build_object(
+    'checkedAt', now() - interval '1 second',
+    'scope', 'public HTTP availability only',
+    'results', v_results
+  );
+  v_run_id := public.owner_controls_ingest_public_scan(v_report);
+  IF v_run_id IS NULL THEN RAISE EXCEPTION 'ingest did not return a run ID'; END IF;
+
+  v_overview := public.owner_controls_overview();
+  IF (v_overview->>'openIncidents')::integer <> 1 THEN
+    RAISE EXCEPTION 'failed route did not create exactly one incident';
+  END IF;
+  IF v_overview->'moduleStatuses'->>'Live System Health' <> 'Failed' THEN
+    RAISE EXCEPTION 'failed route did not mark live system health as failed';
+  END IF;
+  IF jsonb_array_length(v_overview->'recentChecks') <> 9 THEN
+    RAISE EXCEPTION 'overview did not return all nine route checks';
+  END IF;
+
+  SELECT jsonb_agg(
+    jsonb_build_object(
+      'path', p.path, 'status', 'passed', 'httpStatus', 200, 'durationMs', 10
+    ) ORDER BY p.ordinality
+  )
+  INTO v_results
+  FROM unnest(v_paths) WITH ORDINALITY AS p(path, ordinality);
+
+  v_report := jsonb_build_object(
+    'checkedAt', now(),
+    'scope', 'public HTTP availability only',
+    'results', v_results
+  );
+  PERFORM public.owner_controls_ingest_public_scan(v_report);
+  v_overview := public.owner_controls_overview();
+
+  IF (v_overview->>'openIncidents')::integer <> 0 THEN
+    RAISE EXCEPTION 'passing route check did not resolve its active incident';
+  END IF;
+  IF v_overview->'moduleStatuses'->>'Live System Health' <> 'Verified healthy' THEN
+    RAISE EXCEPTION 'passing route checks did not restore verified healthy status';
+  END IF;
+
+  BEGIN
+    PERFORM public.owner_controls_ingest_public_scan(
+      jsonb_build_object('checkedAt', now(), 'scope', 'public HTTP availability only', 'results', '[]'::jsonb)
+    );
+    RAISE EXCEPTION 'invalid empty report unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+END;
+$$;
+RESET ROLE;
+
+SELECT 'owner-controls migration integration tests passed' AS result;
