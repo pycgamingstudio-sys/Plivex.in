@@ -1,9 +1,13 @@
 import { backend as db, supabase, APP_EDITION, isUnifiedBuild } from '@/api/backendClient';
 import { useAuth } from '@/lib/AuthContext';
+import { useVerifiedAccess } from "@/lib/useVerifiedAccess";
+import { getPlanFeatureKey, resolveBrandingPlan } from "@/lib/planBranding";
+import { PlanBrandingProvider } from "@/lib/PlanBrandingContext";
+import PlanLogo from "@/components/PlanLogo";
 import { startCashfreeCheckout } from "@/lib/cashfree";
 import { startPaddleCheckout } from "@/lib/paddle";
 
-import { createContext, useContext, useState, useCallback, useEffect } from "react";
+import { createContext, useContext, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import { X, Check, Sparkles, Lock, Crown, Star, XCircle, ArrowRight } from "lucide-react";
 
 import CurrentPlanCard from "@/components/CurrentPlanCard";
@@ -12,41 +16,7 @@ import { PLANS as DISPLAY_PLANS } from "@/lib/plans";
 import { GLOBAL_BILLING, formatPlanPrice, resolveWorkspaceBillingContext } from "@/global/billing/pricing.js";
 import { getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
 
-// Read subscription limits directly from the authoritative Supabase RPC.
-// The old Lovable getAccessStatus endpoint can return stale Free-plan limits
-// even after a payment provider has activated a subscription in Supabase.
-async function loadAccessStatus() {
-  if (APP_EDITION === "global") {
-    // Global billing is intentionally disabled until its own subscription tables and provider are approved.
-    return {
-      plan: "free", tier: "free",
-      limits: { invoices_monthly: -1, clients: -1, stock: -1 },
-      usage: { invoices_monthly: 0, clients: 0, stock: 0 },
-      features: { download_pdf: true, save: true, base_currency: true, multi_currency: false },
-      startedAt: "", expiresAt: null,
-    };
-  }
-  const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-  if (sessionError) throw sessionError;
-  const userId = sessionData?.session?.user?.id;
-  if (!userId) throw new Error("Not signed in");
-  const { data: profile, error: profileError } = await supabase
-    .from("profiles")
-    .select("workspace_id, created_at")
-    .eq("id", userId)
-    .maybeSingle();
-  if (profileError) throw profileError;
-  if (!profile?.workspace_id) throw new Error("Workspace not found");
-  const { data, error } = await supabase.rpc("get_access_status", { p_workspace_id: profile.workspace_id });
-  if (error) throw error;
-  const status = data || {};
-  // The profile creation timestamp is the authoritative fallback for the first plan date.
-  return { ...status, startedAt: status.startedAt || status.started_at || profile.created_at || "" };
-}
-
 const BILLING_COUNTRY_CODES = ["IN", "US", "GB", "AE", "CA", "AU", "SG"];
-
-const FEATURE_ALIASES = { gstr1: "gstr1_export", team_management: "team", lead_pipeline: "lead_pipeline", payment_reminders: "payment_reminders", whatsapp_share: "whatsapp_share", custom_logo: "custom_logo", multi_currency: "multi_currency", premium_designs: "premium_designs" };
 
 const PaywallContext = createContext(null);
 
@@ -57,60 +27,20 @@ export function usePaywall() {
 }
 
 export function PaywallProvider({ children }) {
-  // Premium status is authoritative from the server-side Subscription entity —
-  // never from localStorage, which a user could edit to unlock premium for free.
-  const [subscription, setSubscription] = useState("free");
-  const [planName, setPlanName] = useState("Free");
-  const [planId, setPlanId] = useState("");
-  const [planStartedAt, setPlanStartedAt] = useState("");
-  const [planExpiresAt, setPlanExpiresAt] = useState("");
-  const [planResetsAt, setPlanResetsAt] = useState("");
-  const [planLoading, setPlanLoading] = useState(true);
-  const [accessStatus, setAccessStatus] = useState({ plan: "free", limits: {}, usage: {}, features: {} });
+  const { user, isAuthenticated, authChecked } = useAuth();
+  const { accessStatus, planLoading, verified, featureCatalog, refreshAccessStatus } = useVerifiedAccess(
+    isAuthenticated ? user?.id : null,
+    user?.workspace_id,
+  );
   const [blockReason, setBlockReason] = useState("");
-  const { user } = useAuth();
-  useEffect(() => {
-    let active = true;
-    if (!user?.id) { setSubscription("free"); setPlanName("Free"); setPlanId(""); setPlanStartedAt(""); setPlanExpiresAt(""); setPlanResetsAt(""); setAccessStatus({ plan: "free", limits: {}, usage: {}, features: {} }); setPlanLoading(false); return () => { active = false; }; }
-    // Premium is read from the server asynchronously — screens wait for this before
-    // deciding to lock, so a paid account never flashes the lock screen on load.
-    setPlanLoading(true);
-    (async () => {
-      try {
-        // Plan and usage details come from the server, never from browser storage.
-        const st = await loadAccessStatus();
-        if (!active) return;
-        const tier = String(st.plan || st.tier || (st.isPremium ? "basic" : "free")).toLowerCase();
-        const normalizedPlan = ["basic", "pro", "enterprise"].includes(tier) ? tier : "free";
-        setAccessStatus({ ...st, plan: normalizedPlan, limits: st.limits || {}, usage: st.usage || {}, features: st.features || {} });
-        setSubscription(normalizedPlan);
-        setPlanName(normalizedPlan === "enterprise" ? "Enterprise" : normalizedPlan === "pro" ? "Pro" : normalizedPlan === "basic" ? "Basic" : "Free");
-        setPlanId(st.planId || st.plan_id || "");
-        setPlanStartedAt(st.startedAt || st.started_at || "");
-        setPlanExpiresAt(st.expiresAt || st.expires_at || "");
-      setPlanResetsAt(st.resetsAt || st.resets_at || "");
-      } catch { if (active) { setSubscription("free"); setPlanName("Free"); setAccessStatus({ plan: "free", limits: {}, usage: {}, features: {} }); } } finally { if (active) setPlanLoading(false); }
-    })();
-    return () => { active = false; };
-  }, [user?.id]);
-  const refreshAccessStatus = useCallback(async () => {
-    try {
-      const st = await loadAccessStatus();
-      const tier = String(st.plan || st.tier || (st.isPremium ? "basic" : "free")).toLowerCase();
-      const normalizedPlan = ["basic", "pro", "enterprise"].includes(tier) ? tier : "free";
-      setAccessStatus({ ...st, plan: normalizedPlan, limits: st.limits || {}, usage: st.usage || {}, features: st.features || {} });
-      setSubscription(normalizedPlan);
-      setPlanName(normalizedPlan === "enterprise" ? "Enterprise" : normalizedPlan === "pro" ? "Pro" : normalizedPlan === "basic" ? "Basic" : "Free");
-      setPlanId(st.planId || st.plan_id || "");
-      setPlanStartedAt(st.startedAt || st.started_at || "");
-      setPlanExpiresAt(st.expiresAt || st.expires_at || "");
-      setPlanResetsAt(st.resetsAt || st.resets_at || "");
-      return true;
-    } catch {
-      // Keep the last server-confirmed state and let callers show a retry message.
-      return false;
-    }
-  }, []);
+  const plan = accessStatus.plan;
+  const subscription = plan;
+  const planName = { basic: "Basic", pro: "Pro", enterprise: "Enterprise" }[plan] || "Free";
+  const planId = accessStatus.planId || accessStatus.plan_id || "";
+  const planStartedAt = accessStatus.startedAt || "";
+  const planExpiresAt = accessStatus.expiresAt || "";
+  const planResetsAt = accessStatus.resetsAt || accessStatus.resets_at || "";
+  const brandingPlan = resolveBrandingPlan({ plan, expiresAt: planExpiresAt, verified });
 
   // Cashfree returns the customer here after the backend verifies the payment.
   // The query flag only drives the confirmation message — premium itself is always
@@ -118,7 +48,7 @@ export function PaywallProvider({ children }) {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const payment = params.get("payment");
-    if (!payment) return;
+    if (!payment || !authChecked) return;
     let active = true;
     const finishPaymentReturn = async () => {
       if (payment === "pending") {
@@ -143,12 +73,18 @@ export function PaywallProvider({ children }) {
     };
     void finishPaymentReturn();
     return () => { active = false; };
-  }, [refreshAccessStatus]);
+  }, [authChecked, refreshAccessStatus]);
   const [showPaywall, setShowPaywall] = useState(false);
   const [blocked, setBlocked] = useState(false);
   const [resumeInvoiceDownload, setResumeInvoiceDownload] = useState(false);
 
-  const plan = accessStatus.plan || subscription || "free";
+  useLayoutEffect(() => {
+    setShowPaywall(false);
+    setBlocked(false);
+    setBlockReason("");
+    setResumeInvoiceDownload(false);
+  }, [isAuthenticated, user?.id, user?.workspace_id]);
+
   const isPremium = plan === "basic" || plan === "pro" || plan === "enterprise";
   const rawLimits = accessStatus.limits || {};
   const rawUsage = accessStatus.usage || {};
@@ -183,7 +119,7 @@ export function PaywallProvider({ children }) {
   }, [limits, usage]);
   const canAccess = useCallback((feature) => {
     if (feature === "download_pdf" || feature === "save" || feature === "base_currency" || feature === "workspace_currency") return true;
-    const key = FEATURE_ALIASES[feature] || feature;
+    const key = getPlanFeatureKey(feature);
     if (Object.prototype.hasOwnProperty.call(accessStatus.features || {}, key)) return !!accessStatus.features[key];
     if (key === "team" && Object.prototype.hasOwnProperty.call(accessStatus.features || {}, "team_management")) return !!accessStatus.features.team_management;
     return plan === "pro" || plan === "enterprise";
@@ -197,14 +133,8 @@ export function PaywallProvider({ children }) {
   }, [canAccess]);
   const requestAction = useCallback(() => true, []);
 
-  // Subscription state is read from the authoritative Supabase RPC after payment verification.
-  // the Subscription record. Never trusts a client-supplied plan.
-  const applySubscription = useCallback((data) => {
-    setSubscription(data?.tier || "pro");
-    setPlanName(data?.planName || "Pro");
-    setAccessStatus((prev) => ({ ...prev, plan: data?.tier || "pro" }));
-    setBlocked(false); setShowPaywall(false);
-  }, []);
+  // Compatibility aliases can request a server refresh; their arguments have no effect.
+  const applySubscription = refreshAccessStatus;
 
   const openPaywall = useCallback((reason = "", options = {}) => { setBlockReason(reason); setBlocked(Boolean(reason)); setResumeInvoiceDownload(Boolean(options?.resumeInvoiceDownload)); setShowPaywall(true); }, []);
   const closePaywall = useCallback(() => {
@@ -214,8 +144,10 @@ export function PaywallProvider({ children }) {
 
   return (
     <PaywallContext.Provider value={{ plan, limits, usage, remaining, requireFeature, refreshAccessStatus, isPremium, subscription, planName, planId, planStartedAt, planExpiresAt, planResetsAt, planLoading, requestAction, canAccess, applySubscription, upgrade: applySubscription, showPaywall, blocked, overLimit, openPaywall, closePaywall }}>
-      {children}
-      {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
+      <PlanBrandingProvider plan={brandingPlan} featureCatalog={featureCatalog} canAccess={canAccess}>
+        {children}
+        {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
+      </PlanBrandingProvider>
     </PaywallContext.Provider>
   );
 }
@@ -579,7 +511,10 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
             {visiblePlans.map((plan) => (
               <div key={plan.id} className={`relative flex flex-col rounded-2xl border p-4 ${plan.accent ? "border-[#6D28D9] bg-[#6D28D9]/5" : "border-[#E5E7EB] bg-white"}`}>
                 {plan.badge && <span className="absolute -top-2.5 right-3 rounded-full bg-[#6D28D9] px-2.5 py-0.5 text-[9px] font-bold text-white">{plan.badge}</span>}
-                <div className="flex items-center gap-2"><p className="text-[13px] font-bold text-slate-900">{plan.name}</p></div>
+                <div className="flex items-center gap-2">
+                  {plan.id !== "free" && <PlanLogo plan={plan.id} variant="white" alt="" className="h-9 w-9 rounded-lg" />}
+                  <p className="text-[13px] font-bold text-slate-900">{plan.name}</p>
+                </div>
                 <p className="mt-2 text-[26px] font-bold leading-none text-slate-900">{plan.price}<span className="text-[12px] font-medium text-slate-400">/{plan.period}</span></p>
                 <div className="mt-3 flex-1 space-y-1.5">{plan.included.map((item) => <div key={item} className="flex items-start gap-2 text-[11px] font-medium text-slate-700"><span className="mt-0.5 text-emerald-600">✓</span>{item}</div>)}</div>
                 {plan.checkoutPlan ? <button onClick={() => checkout(plan.checkoutPlan)} disabled={checkoutLoading} className={`mt-4 w-full rounded-xl py-2.5 text-[12px] font-bold disabled:opacity-60 ${plan.accent ? "bg-[#6D28D9] text-white" : "border border-[#6D28D9] text-[#6D28D9]"}`}>{checkoutLoading ? "Connecting to payment provider…" : isGlobalWorkspace ? `Pay with Paddle · ${plan.price}/${plan.period}` : `Pay with Cashfree · ${plan.price}/${plan.period}`}</button> : plan.paymentUnavailable ? <button type="button" disabled className="mt-4 w-full rounded-xl border border-amber-200 bg-amber-50 py-2.5 text-[11px] font-bold text-amber-700">{isGlobalWorkspace ? "International checkout not active" : "Cashfree currency not enabled"}</button> : <button onClick={onClose} className="mt-4 w-full rounded-xl border border-slate-200 py-2.5 text-[12px] font-bold text-slate-600">{currentPlan?.plan === "free" ? "Current plan" : "Use Free plan"}</button>}

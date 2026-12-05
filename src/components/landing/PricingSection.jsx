@@ -1,3 +1,4 @@
+import PlanLogo from "@/components/PlanLogo";
 import { Link } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
@@ -134,7 +135,7 @@ export default function PricingSection() {
               <div key={plan.id} className={`plivex-hover-lift relative flex min-w-0 flex-col rounded-2xl border p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)] transition-all sm:p-5 ${plan.accent ? "border-[#6D28D9] bg-gradient-to-br from-[#F7F3FF] via-white to-[#F0EBFF] shadow-[0_8px_28px_rgba(109,40,217,.10)]" : "border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAFAFC]"}`}>
                 {plan.badge && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#6D28D9] px-3 py-0.5 font-mono-ui text-[9px] font-bold uppercase tracking-wider text-white">{plan.badge}</span>}
                 <div className="flex items-center gap-2">
-                  {plan.accent ? <Crown className="h-4 w-4 text-[#6D28D9]" /> : <Sparkles className="h-4 w-4 text-slate-400" />}
+                  {plan.id === "free" ? <Sparkles className="h-4 w-4 text-slate-400" /> : <PlanLogo plan={plan.id} variant="white" alt="" className="h-10 w-10 rounded-lg" />}
                   <p className="text-[14px] font-bold text-slate-900">{plan.name} Plan</p>
                 </div>
                 <p className="mt-1 text-[11px] text-slate-500">{plan.tagline}</p>

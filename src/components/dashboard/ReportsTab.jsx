@@ -1,3 +1,4 @@
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { Download, TrendingUp, Clock, Wallet, PiggyBank, LockKeyhole } from "lucide-react";
@@ -143,7 +144,7 @@ export default function ReportsTab() {
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="text-[14px] font-bold text-slate-900">GSTR-1 preparation</h3><p className="mt-1 text-[11px] text-slate-500">Draft B2B, B2C and HSN/SAC sales registers from saved invoices in the selected period.</p></div>
-          <button type="button" disabled={!gstr1Draft.invoiceCount} onClick={canAccess("gstr1") ? doGstr1Export : openPaywall} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#6D28D9] px-4 py-2.5 text-[12px] font-bold text-white disabled:opacity-50">{canAccess("gstr1") ? <><Download className="h-4 w-4" />Download GSTR-1 drafts</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
+          <button type="button" disabled={!gstr1Draft.invoiceCount} onClick={canAccess("gstr1") ? doGstr1Export : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#6D28D9] px-4 py-2.5 text-[12px] font-bold text-white disabled:opacity-50"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Download GSTR-1 drafts</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-semibold uppercase text-slate-500">B2B tax-rate rows</p><p className="mt-1 text-lg font-bold">{gstr1Draft.b2b.length}</p></div>
@@ -155,7 +156,7 @@ export default function ReportsTab() {
       </section>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03),0_8px_24px_rgba(24,24,40,.035)] sm:p-5">
         <div><h3 className="text-[15px] font-bold text-slate-900">Export your books</h3><p className="text-[12px] text-slate-500">Download filtered sales and expense records, including currency.</p></div>
-        <button type="button" onClick={canAccess("gstr1") ? doExport : openPaywall} className="inline-flex min-h-10 items-center gap-2 rounded-xl bg-[#6D28D9] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#5B21B6]">{canAccess("gstr1") ? <><Download className="h-4 w-4" />Export CSV</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
+        <button type="button" onClick={canAccess("gstr1") ? doExport : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#6D28D9] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#5B21B6]"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Export CSV</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
       </div>
     </div>
   );

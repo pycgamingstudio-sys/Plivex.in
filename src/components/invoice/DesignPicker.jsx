@@ -1,3 +1,4 @@
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { Check, Lock } from "lucide-react";
 import { INVOICE_DESIGNS } from "@/components/invoice/designs";
 
@@ -26,8 +27,9 @@ export default function DesignPicker({ value, onChange, canPremium, onLocked }) 
             onClick={() => (locked ? onLocked() : onChange(design.id))}
             aria-pressed={active}
             aria-label={`${design.label}${locked ? ", Pro plan required" : active ? ", selected" : ""}`}
-            className={`group rounded-xl border p-3 text-left transition-all duration-150 ${active ? "border-primary bg-primary/[.055] shadow-[0_0_0_2px_rgba(109,40,217,.08)]" : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-md"}`}
+            className={`group relative rounded-xl border p-3 text-left transition-all duration-150 ${active ? "border-primary bg-primary/[.055] shadow-[0_0_0_2px_rgba(109,40,217,.08)]" : "border-slate-200 bg-white hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-md"}`}
           >
+            {design.premium && <PlanFeatureIcon feature="premium_designs" locked={locked} />}
             <div className="rounded-lg bg-slate-50 p-1"><div className="rounded-lg bg-slate-50 p-1"><Swatch id={design.id} /></div></div>
             <div className="mt-2.5 flex items-center gap-1.5">
               <span className="text-[12px] font-bold">{design.label}</span>

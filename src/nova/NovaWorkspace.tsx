@@ -1,3 +1,4 @@
+import PlanLogo from "@/components/PlanLogo";
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Copy,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect} from 'lucide-react';
 import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
@@ -8,7 +9,7 @@ import {Blocks} from './blocks';
 import NovaHome from './NovaHome';
 import './nova.css';
 const uid=()=>crypto.randomUUID();
-const BrandMark=()=>{const [ok,setOk]=useState(true);return ok?<img className="nv-logo" src="/favicon.svg" alt="Plivex" onError={()=>setOk(false)}/>:<span className="nv-logo nv-logo-fb" aria-label="Plivex">P</span>;};
+const BrandMark = () => <PlanLogo className="nv-logo" defaultSrc="/favicon.svg" />;
 type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void;userName?:string;workspaceChip?:string};
 export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,workspaceChip}:Props){
   const [chats,setChats]=useState<Chat[]>([]);const [cur,setCur]=useState<Chat>(()=>({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[]}));

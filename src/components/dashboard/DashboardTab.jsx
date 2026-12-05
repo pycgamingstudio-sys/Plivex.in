@@ -1,3 +1,4 @@
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { formatMoney } from "@/lib/currency";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
@@ -27,7 +28,7 @@ const ROLE_CARD_ACCESS = {
   storekeeper: ["stock", "inventoryWorkspace"],
 };
 
-export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUnlocked }) {
+export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
   const isAdmin = role === "admin";
   const { user } = useAuth();
   const { features, updateFeatures, saving: savingFeatures, error: featureError } = useWorkspaceFeatures(user?.workspace_id);
@@ -112,10 +113,10 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
     { id: "quotations", title: "Quotations", desc: "Send estimates clients can approve, then convert to invoices in one click.", icon: FilePlus2, gradient: "bg-gradient-to-br from-[#DBEAFE] to-[#BFDBFE]", cta: "+ Create New Quotation", onClick: () => onNavigate("sales", "new-quotation"), stat: loadList(KEYS.quotations).length },
     { id: "expenses", title: "Expenses", desc: "Track vendor bills and purchases to see your real net profit.", icon: ShoppingCart, gradient: "bg-gradient-to-br from-[#DCFCE7] to-[#BBF7D0]", cta: "+ Record New Purchase", onClick: () => onNavigate("purchase", "new-expense") },
     { id: "crm", title: "Client CRM", desc: "Save client details once and reuse them forever across invoices.", icon: Users, gradient: "bg-gradient-to-br from-[#FAE8FF] to-[#F5D0FE]", cta: "+ Add New Client", onClick: () => onNavigate("crm", "new-client"), stat: loadList(KEYS.clients).length },
-    { id: "leads", title: "Lead Tracker", desc: "Move leads from new to won and never miss a follow-up.", icon: UserPlus, gradient: "bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A]", cta: "+ Add New Lead", onClick: () => onNavigate("crm", "new-lead"), stat: loadList(KEYS.leads).length },
+    { id: "leads", planFeature: "lead_pipeline", title: "Lead Tracker", desc: "Move leads from new to won and never miss a follow-up.", icon: UserPlus, gradient: "bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A]", cta: "+ Add New Lead", onClick: () => onNavigate("crm", "new-lead"), stat: loadList(KEYS.leads).length },
     { id: "reports", title: "Reports", desc: "Understand sales, purchases and business performance with clear reports.", icon: BarChart3, gradient: "bg-gradient-to-br from-[#E0F2FE] to-[#BAE6FD]", cta: "View business reports", onClick: () => onNavigate("reports") },
     { id: "stock", title: "Stock Inventory", desc: "Manage products and watch quantities auto-deduct on every invoice.", icon: Package, gradient: "bg-gradient-to-br from-[#FEE2E2] to-[#FECACA]", cta: "+ Manage Stock", onClick: () => onNavigate("stock"), stat: stock.length, alert: lowStock },
-    { id: "team", title: "Team Members", desc: "Invite your staff and control what each role can see and do.", icon: UsersRound, gradient: "bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A]", cta: "+ Add Member", onClick: () => onNavigate("team"), pro: !teamUnlocked },
+    { id: "team", planFeature: "team_management", title: "Team Members", desc: "Invite your staff and control what each role can see and do.", icon: UsersRound, gradient: "bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A]", cta: "+ Add Member", onClick: () => onNavigate("team") },
     { id: "inventoryWorkspace", title: "Inventory & Warehouse", desc: "Manage stock locations, transfers, purchase orders, goods receipts and movement history in one connected workspace.", icon: Warehouse, gradient: "bg-gradient-to-br from-[#E0E7FF] to-[#C7D2FE]", cta: "Open inventory workspace", onClick: () => onNavigate("warehouses") },
   ];
 
@@ -200,10 +201,10 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
               {c.stat !== undefined && <span className="absolute right-3 top-3 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm">{c.stat} saved</span>}
               {c.alert > 0 && <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-rose-500 px-2.5 py-1 text-[10px] font-bold uppercase text-white shadow-sm"><AlertTriangle className="h-3 w-3" />Low Stock Alert</span>}
             </div>
-            <div className="flex flex-1 flex-col p-4 sm:p-[18px]">
+            <div className="relative flex flex-1 flex-col p-4 sm:p-[18px]">
               <div className="flex items-center gap-2">
                 <h3 className="break-words text-[14px] font-bold tracking-[-0.02em] text-slate-900 sm:text-[15px]">{c.title}</h3>
-                {c.pro && <span className="ml-auto rounded-full bg-amber-400 px-2 py-0.5 text-[9px] font-bold text-amber-900">PRO</span>}
+                {c.planFeature && <PlanFeatureIcon feature={c.planFeature} className="end-3 top-3" />}
               </div>
               <p className="mt-2 flex-1 text-[11px] leading-[1.7] text-slate-600 sm:text-[12px]">{c.desc}</p>
               <button onClick={c.onClick} className="mt-4 inline-flex min-h-10 max-w-full items-center gap-1.5 self-start rounded-xl bg-[#6D28D9] px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition-all hover:bg-[#5B21B6] hover:shadow">{c.cta}</button>

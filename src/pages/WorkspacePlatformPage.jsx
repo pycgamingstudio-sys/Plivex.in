@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
-import { supabase } from "@/api/backendClient";
+import { isUnifiedBuild, supabase } from "@/api/backendClient";
 import { Copy, FileSignature, KeyRound, MessageCircle, ScanText, RefreshCw, ShieldCheck, Search, Landmark, Boxes, Workflow, Users, ArrowRight, BarChart3, Truck, CalendarClock, FileText, Activity } from "lucide-react";
 import WorkspaceEnterpriseControls from "@/components/workspace/WorkspaceEnterpriseControls";
 import WorkspaceRecurringInvoices from "@/components/workspace/WorkspaceRecurringInvoices";
@@ -11,6 +11,9 @@ import WorkspaceSerialTraceability from "@/components/workspace/WorkspaceSerialT
 import WorkspaceAnalyticsPanel from "@/components/workspace/WorkspaceAnalyticsPanel";
 import WorkspaceBankAccounting from "@/components/workspace/WorkspaceBankAccounting";
 import WorkspaceGSTCompliance from "@/components/workspace/WorkspaceGSTCompliance";
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
+import { canAccessRoute } from "@/lib/roles";
+import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const primary = "rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
@@ -28,6 +31,9 @@ export default function WorkspacePlatformPage() {
   const groupMap = { integrations: "integrations", finance: "finance", inventory: "inventory", operations: "operations", security: "security" };
   const { user } = useAuth();
   const workspaceId = user?.workspace_id;
+  const { features } = useWorkspaceFeatures(workspaceId);
+  const showTeamManagement = canAccessRoute(user?.role, "/team-management")
+    && (!isUnifiedBuild || user?.workspace_type === "business" || features.includes("team"));
   const [invoices,setInvoices] = useState([]);
   const [invoiceId,setInvoiceId] = useState("");
   const [signerName,setSignerName] = useState("");
@@ -150,7 +156,14 @@ export default function WorkspacePlatformPage() {
     finance: [{ slug: "gst-compliance", title: "GST compliance", description: "Work with tax compliance and return preparation tools.", Icon: Landmark }, { slug: "bank-accounting", title: "Bank & accounting", description: "Reconcile bank activity and manage accounting workflows.", Icon: RefreshCw }, { slug: "analytics", title: "Business analytics", description: "Explore business performance and financial insights.", Icon: BarChart3 }],
     inventory: [{ slug: "serial-traceability", title: "Serial traceability", description: "Track serialised items and their movement history.", Icon: Boxes }],
     operations: [{ slug: "supplier-portal", title: "Supplier portal", description: "Coordinate supplier onboarding and collaboration.", Icon: Truck }, { slug: "sales-documents", title: "Sales documents", description: "Prepare sales orders and supporting business documents.", Icon: FileText }, { slug: "recurring-invoices", title: "Recurring invoices", description: "Manage repeat billing schedules and invoice runs.", Icon: CalendarClock }],
-    security: [{ slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity }],
+    security: [
+      { slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity },
+      ...(showTeamManagement ? [{
+        slug: "team-management", to: "/team-management", title: "Team management",
+        description: "Invite team members and manage their workspace roles.", Icon: Users,
+        planFeature: "team_management",
+      }] : []),
+    ],
   };
   const selectedTool = (toolDirectory[activeGroup] || []).find((item) => item.slug === toolParam);
   const selectedGroupTitle = { integrations: "Connected apps", finance: "Finance & tax", inventory: "Inventory traceability", operations: "Sales & suppliers", security: "Team & approvals" }[activeGroup];
@@ -226,7 +239,7 @@ export default function WorkspacePlatformPage() {
        "Sales & suppliers Sales orders, delivery challans, credit/debit notes, recurring invoices and supplier onboarding.",
        "Team & approvals Approval policies, approval requests and time-bound delegated permissions."
      ].some(label=>label.toLowerCase().includes(search.trim().toLowerCase()))&&<p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">No matching category. Try a shorter search.</p>}
-     {groupParam && !toolParam && <section aria-label="Tools in this category" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(toolDirectory[activeGroup] || []).map((tool) => <Link key={tool.slug} to={"/platform/"+groupParam+"/"+tool.slug} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"><span className={"flex h-10 w-10 items-center justify-center rounded-xl "+groupToneClasses[activeGroup].icon}><tool.Icon className="h-5 w-5"/></span><h2 className="mt-4 text-sm font-bold text-slate-900">{tool.title}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700">Open workspace <ArrowRight className="h-3.5 w-3.5"/></span></Link>)}</section>}
+     {groupParam && !toolParam && <section aria-label="Tools in this category" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(toolDirectory[activeGroup] || []).map((tool) => <Link key={tool.slug} to={tool.to || "/platform/"+groupParam+"/"+tool.slug} className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{tool.planFeature && <PlanFeatureIcon feature={tool.planFeature} className="end-3 top-3" />}<span className={"flex h-10 w-10 items-center justify-center rounded-xl "+groupToneClasses[activeGroup].icon}><tool.Icon className="h-5 w-5"/></span><h2 className="mt-4 text-sm font-bold text-slate-900">{tool.title}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700">Open workspace <ArrowRight className="h-3.5 w-3.5"/></span></Link>)}</section>}
      {toolParam && <section className="space-y-4">
        <div className="flex flex-wrap items-end justify-between gap-2">
          <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">Selected workspace</p><h2 className="mt-1 text-lg font-bold text-slate-950">{({integrations:"Connected apps",finance:"Finance & tax",inventory:"Inventory traceability",operations:"Sales & suppliers",security:"Team & approvals"})[activeGroup]}</h2></div>
