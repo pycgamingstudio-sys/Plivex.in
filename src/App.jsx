@@ -139,6 +139,9 @@ const AuthenticatedApp = () => {
       <Route path="/workspace/warehouses" element={<HomeGate initialTab="warehouses" />} />
       <Route path="/workspace/reconciliation" element={<HomeGate initialTab="reconciliation" />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/" replace />} />}>
+        <Route element={<AppLayout />}>
+          <Route path="/controls" element={<Controls />} />
+        </Route>
         <Route element={<TrialGate />}>
           <Route element={<RoleGuard />}>
             <Route path="/invoice-builder" element={<Home />} />
