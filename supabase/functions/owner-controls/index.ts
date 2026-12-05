@@ -47,10 +47,10 @@ Deno.serve(async (req) => {
 
   const access = evaluateOwnerControlsAccess({ claims, ownerId, userId: user.id });
   if (!access.allowed) {
-    const message = access.reason === "mfa_required"
-      ? "Multi-factor authentication is required"
-      : "Platform Owner access denied";
-    return json({ authorized: false, error: message }, 403);
+    if (access.reason === "mfa_required") {
+      return json({ authorized: false, mfaRequired: true, error: "Complete authenticator verification to continue." });
+    }
+    return json({ authorized: false, error: "Platform Owner access denied" }, 403);
   }
 
   let body: { action?: string } = {};
