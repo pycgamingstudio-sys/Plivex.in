@@ -68,3 +68,7 @@ verify_jwt = true
 # Scheduled operational business intelligence sweep authenticates with a private cron secret.
 [functions.sweep-workspace-business-insights]
 verify_jwt = false
+
+# Private company Controls: gateway JWT validation plus handler-level owner ID and AAL2 checks.
+[functions.owner-controls]
+verify_jwt = true
