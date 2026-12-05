@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
+import { runOwnerPublicAvailabilityScan } from "@/lib/owner/publicAvailability";
 import {
   Activity, AlertTriangle, Bell, BrainCircuit, CircleHelp,
   Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
@@ -48,6 +49,9 @@ export default function Controls() {
   const [overview, setOverview] = useState(null);
   const [error, setError] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [publicScan, setPublicScan] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -68,6 +72,19 @@ export default function Controls() {
       setError(e?.message || "Controls service is unavailable.");
     } finally {
       setRefreshing(false);
+    }
+  }, []);
+
+  const runPublicScan = useCallback(async () => {
+    setScanning(true);
+    setScanError("");
+    try {
+      const report = await runOwnerPublicAvailabilityScan({ origin: window.location.origin });
+      setPublicScan(report);
+    } catch (e) {
+      setScanError(e?.message || "Public availability scan failed to start.");
+    } finally {
+      setScanning(false);
     }
   }, []);
 
@@ -92,7 +109,10 @@ export default function Controls() {
             <h1 className="mt-2 text-3xl font-bold tracking-tight">Controls</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-200">One private place to inspect platform quality, security, operations and business health.</p>
           </div>
-          <button onClick={load} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/>Refresh</button>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={runPublicScan} disabled={scanning} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50 disabled:opacity-60"><Search className={`h-4 w-4 ${scanning ? "animate-pulse" : ""}`}/>{scanning ? "Scanning…" : "Run public scan"}</button>
+            <button onClick={load} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/>Refresh access</button>
+          </div>
         </div>
       </div>
       <div className="grid gap-4 px-5 py-5 sm:grid-cols-3 md:px-8">
@@ -104,6 +124,32 @@ export default function Controls() {
 
     <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
       <strong>Monitoring boundary:</strong> the scheduled GitHub check currently tests public HTTP availability only. Its reports are stored as workflow artifacts and are not yet connected to this dashboard. All other modules remain Untested until their own evidence collectors are implemented.
+    </section>
+
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Public website availability</h2>
+          <p className="mt-1 text-xs text-slate-500">A live, read-only scan from this browser. It does not test authenticated or financial workflows.</p>
+        </div>
+        {publicScan && <span className="text-xs text-slate-500">Checked {new Date(publicScan.checkedAt).toLocaleString()}</span>}
+      </div>
+      {scanError && <p role="alert" className="mt-3 text-sm text-rose-700">{scanError}</p>}
+      {!publicScan && <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No browser scan has been run in this session.</p>}
+      {publicScan && <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Routes checked</p><p className="mt-1 text-xl font-bold text-slate-900">{publicScan.results.length}</p></div>
+          <div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Passed</p><p className="mt-1 text-xl font-bold text-emerald-800">{publicScan.results.filter((item) => item.status === "passed").length}</p></div>
+          <div className="rounded-xl bg-rose-50 p-3"><p className="text-xs text-rose-700">Failed</p><p className="mt-1 text-xl font-bold text-rose-800">{publicScan.results.filter((item) => item.status === "failed").length}</p></div>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[420px] text-left text-sm">
+            <thead><tr className="border-b text-xs text-slate-500"><th className="py-2 font-semibold">Route</th><th className="py-2 font-semibold">Result</th><th className="py-2 text-right font-semibold">Latency</th></tr></thead>
+            <tbody>{publicScan.results.map((item) => <tr key={item.path} className="border-b last:border-0"><td className="py-2.5 font-medium text-slate-700">{item.path}</td><td className="py-2.5"><StatusPill status={item.status === "passed" ? "Verified healthy" : "Failed"}/></td><td className="py-2.5 text-right tabular-nums text-slate-600">{item.durationMs} ms</td></tr>)}</tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-amber-700">This is a browser-triggered availability check only. It does not verify visual rendering, buttons, login flows, invoices, payments, database integrity, tenant isolation or Nova AI. Results are not persisted and expire when this page session ends.</p>
+      </>}
     </section>
 
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
