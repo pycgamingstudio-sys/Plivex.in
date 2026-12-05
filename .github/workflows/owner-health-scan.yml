@@ -26,3 +26,35 @@ jobs:
           name: public-health-report
           path: health-reports/public.json
           retention-days: 7
+
+      - name: Persist public scan into private Controls evidence store
+        if: always()
+        env:
+          OWNER_CONTROLS_INGEST_TOKEN: ${{ secrets.OWNER_CONTROLS_INGEST_TOKEN }}
+        run: |
+          if [ ! -s health-reports/public.json ]; then
+            echo "::notice::No scan report was generated; nothing to ingest."
+            exit 0
+          fi
+          if [ -z "$OWNER_CONTROLS_INGEST_TOKEN" ]; then
+            echo "::notice::OWNER_CONTROLS_INGEST_TOKEN is not configured; report remains available as a workflow artifact."
+            exit 0
+          fi
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const report = await readFile("health-reports/public.json", "utf8");
+          const response = await fetch("https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/owner-controls-ingest", {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-owner-controls-token": process.env.OWNER_CONTROLS_INGEST_TOKEN
+            },
+            body: report
+          });
+          if (!response.ok) {
+            const body = await response.text();
+            throw new Error(`Controls evidence ingestion failed with HTTP ${response.status}: ${body.slice(0, 300)}`);
+          }
+          const result = await response.json();
+          console.log(JSON.stringify({ accepted: result.accepted, runId: result.runId, resultCount: result.resultCount, failedCount: result.failedCount }));
+          NODE
