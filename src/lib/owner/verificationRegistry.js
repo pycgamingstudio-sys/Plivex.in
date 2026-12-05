@@ -1,6 +1,6 @@
 // Explicit coverage inventory; registration is not evidence of passing a test.
 export const COUNTRIES = Object.freeze(["IN","US","GB","AE","CA","AU","SG"]);
-export const PLANS = Object.freeze(["basic","pro"]);
+export const PLANS = Object.freeze(["basic","pro","enterprise"]);
 export const DEPARTMENTS = Object.freeze([
 "Executive Overview","Live System Health","Deep Website Scanner","Button and Workflow Verification","Invoice and Financial Verification","AI Root Cause Detective","AI Repair Engineer","Security Operations Center","Database Inspector","API Diagnostics","Customer Management","Revenue and Subscription Intelligence","Global Country Operations","Nova AI Monitoring","GitHub and Deployment Center","Incident Management","Performance Intelligence","Audit Logs","Notification Center","System Configuration"
 ]);
