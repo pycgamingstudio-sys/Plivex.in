@@ -22,7 +22,7 @@ jobs:
           cache: npm
       - run: npm ci --no-audit --no-fund
       - name: Test private Controls authorization and public health scanner
-        run: node --test scripts/owner-health-scan.test.mjs supabase/functions/_shared/owner-controls-security.test.mjs
+        run: node --test scripts/owner-health-scan.test.mjs supabase/functions/_shared/owner-controls-security.test.mjs tests/owner/verification-registry.test.mjs
       - name: Test isolated API transport and auth boundaries
         run: node --test src/api/transport.test.mjs src/api/auth-adapter.test.mjs
       - name: Enforce application architecture boundaries
