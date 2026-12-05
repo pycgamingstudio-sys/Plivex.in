@@ -15,7 +15,7 @@ const departments = [
   ["Button & Workflow Verification", Workflow],
   ["Invoice & Financial Verification", FileCheck2],
   ["AI Root Cause Detective", BrainCircuit],
-  ["AI Repair Guidance", Wrench],
+  ["AI Repair Engineer (guided)", Wrench],
   ["Security Operations Center", ShieldCheck],
   ["Database Inspector", Database],
   ["API Diagnostics", Network],
@@ -176,7 +176,7 @@ export default function Controls() {
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {departments.map(([name, Icon]) => <article key={name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
-        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Guidance" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : "No verified monitoring evidence is connected for this module yet.")}</p>
+        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : "No verified monitoring evidence is connected for this module yet.")}</p>
       </article>)}
     </section>
 
