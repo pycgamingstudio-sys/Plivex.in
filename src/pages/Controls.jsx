@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import {
   Activity, AlertTriangle, Bell, BrainCircuit, ChartNoAxesCombined, CircleHelp,
-  Code2, Database, FileCheck2, FileText, Globe2, Gauge, GitBranch, KeyRound,
-  LayoutDashboard, LockKeyhole, Network, Search, Server, Settings2, ShieldCheck,
+  Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
+  LayoutDashboard, LockKeyhole, Network, Search, Settings2, ShieldCheck,
   Users, Wallet, Workflow, RefreshCw
 } from "lucide-react";
 
