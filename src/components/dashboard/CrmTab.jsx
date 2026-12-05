@@ -101,7 +101,7 @@ export default function CrmTab({ intent, onConsumeIntent }) {
 
       <div className="flex gap-1.5 rounded-xl border border-[#E5E7EB] bg-white p-1.5">
         <button onClick={() => { setSub("clients"); setPage(1); }} className={subPill(sub, "clients")}>Clients Directory</button>
-        <button onClick={() => setSub("leads")} className={`relative pe-10 ${subPill(sub, "leads")}`}>Lead Management<PlanFeatureIcon feature="lead_pipeline" /></button>
+        <button onClick={() => setSub("leads")} className={subPill(sub, "leads")}>Lead Management</button>
       </div>
 
       {sub === "clients" ? (

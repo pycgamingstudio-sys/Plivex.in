@@ -104,7 +104,14 @@ export function useVerifiedAccess(userId, workspaceId) {
   useEffect(() => {
     if (!scope) return undefined;
     const revalidateVisible = () => {
-      if (document.visibilityState !== "hidden") void refresh();
+      if (document.visibilityState === "hidden") return;
+      // Re-render immediately if the browser suspended the expiry timer.
+      setSnapshot((previous) => {
+        const status = previous?.scope === scope ? previous.status : null;
+        const expired = status && status.plan !== "free" && Date.parse(status.expiresAt) <= Date.now();
+        return expired ? { ...previous } : previous;
+      });
+      void refresh();
     };
     void refresh();
     const interval = window.setInterval(revalidateVisible, REVALIDATE_MS);

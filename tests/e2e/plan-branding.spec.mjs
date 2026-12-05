@@ -1,6 +1,8 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
-const origin = new URL(process.env.VITE_SUPABASE_URL || "http://invalid.local").origin;
+const workerConfig = JSON.parse(readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8"));
+const origin = new URL(process.env.VITE_SUPABASE_URL || workerConfig.vars.VITE_SUPABASE_URL).origin;
 const sessionKey = `sb-${new URL(origin).hostname.split(".")[0]}-auth-token`;
 const user = { id: "9ab0db80-8eb7-467a-98b1-46dca82985f3", email: "branding-test@example.test", user_metadata: {}, app_metadata: {} };
 const catalog = ["free", "basic", "pro"].flatMap((plan) => [
@@ -26,6 +28,8 @@ async function mockWorkspace(page) {
       }));
       sessionStorage.setItem("test-auth-initialized", "1");
     }
+    localStorage.setItem("plivex:lang", "en");
+    localStorage.setItem(`plivex:welcomeSeen:${user.id}`, "1");
     localStorage.setItem("plivex:plan", "pro");
   }, { sessionKey, user });
 
@@ -98,4 +102,29 @@ test("main workspace pricing renders both white-background plan marks on mobile"
   for (const plan of ["basic", "pro"]) {
     await expect(page.locator(`img[src="/plan-branding/${plan}-white-192.webp"]`)).toBeVisible();
   }
+});
+
+test("workspace route loading uses verified shine and respects reduced motion", async ({ page }) => {
+  const backend = await mockWorkspace(page);
+  backend.setPlan("pro");
+  await page.goto("/platform/security");
+  await expect(shellMark(page)).toHaveAttribute("data-branding-plan", "pro");
+  let releaseChunk;
+  const chunkGate = new Promise((resolve) => { releaseChunk = resolve; });
+  await page.route("**/assets/TeamManagement-*.js", async (route) => {
+    await chunkGate;
+    await route.continue();
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  try {
+    await page.getByRole("link", { name: /Team management/ }).click();
+    const loader = page.locator('[data-loader-plan="pro"]');
+    await expect(loader).toBeVisible();
+    await expect(loader.locator("img")).toHaveAttribute("src", /pro-transparent-192\.webp$/);
+    const animation = await loader.evaluate((mark) => getComputedStyle(mark, "::after").animationName);
+    expect(animation).toBe("none");
+  } finally {
+    releaseChunk();
+  }
+  await expect(page).toHaveURL(/\/team-management$/);
 });
