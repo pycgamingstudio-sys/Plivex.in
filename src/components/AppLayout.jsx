@@ -7,10 +7,10 @@ import { navItems, MORE_NAV_ITEMS, HIDDEN_FROM_SIDEBAR } from "@/lib/nav";
 import { useRole } from "@/lib/roles";
 import { usePaywall } from "@/lib/paywall";
 import { useAuth } from "@/lib/AuthContext";
-import { APP_EDITION } from "@/api/backendClient";
+import { APP_EDITION, supabase } from "@/api/backendClient";
 import { getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
-import { LayoutDashboard, Users, Package, FileText, Handshake, Warehouse, Calculator, ShoppingCart, MoreHorizontal, ChevronDown, Moon, Sun, ShieldCheck, Sparkles } from "lucide-react";
+import { LayoutDashboard, Users, Package, FileText, Handshake, Warehouse, Calculator, ShoppingCart, MoreHorizontal, ChevronDown, Moon, Sun, ShieldCheck, Sparkles, SlidersHorizontal } from "lucide-react";
 
 const GLOBAL_NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -36,6 +36,7 @@ export default function AppLayout({ children }) {
   const { canAccess, openPaywall } = usePaywall();
   const isGlobal = APP_EDITION === "global";
   const [moreOpen, setMoreOpen] = useState(false);
+  const [controlsAuthorized, setControlsAuthorized] = useState(false);
   const [isDark, setIsDark] = useState(() => {
     if (APP_EDITION === "global") return false;
     try { return localStorage.getItem("plivex-main-workspace-theme") === "dark"; } catch { return false; }
@@ -72,7 +73,7 @@ export default function AppLayout({ children }) {
     { to: "/workspace/crm", label: "CRM", icon: Handshake, visible: workspaceFeatures.includes("crm") || workspaceFeatures.includes("leads") },
     { to: "/workspace/stock", label: "Stock", icon: Package, visible: user?.workspace_type === "business" || workspaceFeatures.includes("stock") },
     { to: "/platform", label: "Tools", icon: ShieldCheck, visible: ["admin", "manager"].includes(role) },
-  ].filter((item) => item.visible);
+  ].filter((item) => item.visible);\n  if (controlsAuthorized) mobilePrimaryItems.push({ to: "/controls", label: "Controls", icon: SlidersHorizontal, visible: true });
 
   const globalItems = GLOBAL_NAV.filter((item) => {
     if (item.to === "/inventory-procurement") return workspaceFeatures.includes("inventoryWorkspace");
