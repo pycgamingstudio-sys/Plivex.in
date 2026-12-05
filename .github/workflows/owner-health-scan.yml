@@ -2,7 +2,8 @@ name: Owner health scan
 on:
   workflow_dispatch:
   schedule:
-    - cron: '17,47 * * * *'
+    # GitHub Actions scheduled workflows have a 5-minute minimum interval.
+    - cron: "*/5 * * * *"
 permissions:
   contents: read
 concurrency:
@@ -16,7 +17,8 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: "22"
+      - run: node --test scripts/owner-health-scan.test.mjs
       - run: node scripts/owner-health-scan.mjs
       - uses: actions/upload-artifact@v4
         if: always()
