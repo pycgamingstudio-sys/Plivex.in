@@ -18,6 +18,13 @@ test("owner access rejects sessions without MFA assurance", () => {
   );
 });
 
+test("non-owner identity never receives the MFA enrollment state", () => {
+  assert.deepEqual(
+    evaluateOwnerControlsAccess({ claims: { aal: "aal1" }, ownerId, userId: "different-auth-user-id" }),
+    { allowed: false, reason: "owner_mismatch" }
+  );
+});
+
 test("owner access compares verified Auth user ID, not email", () => {
   assert.deepEqual(
     evaluateOwnerControlsAccess({ claims: { aal: "aal2", email: "pycgamingstudio@gmail.com" }, ownerId, userId: "different-auth-user-id" }),
