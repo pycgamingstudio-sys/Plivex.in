@@ -47,6 +47,20 @@ export default function AppLayout({ children }) {
     try { localStorage.setItem("plivex-main-workspace-theme", isDark ? "dark" : "light"); } catch { /* preference storage is optional */ }
   }, [isGlobal, isDark]);
 
+  useEffect(() => {
+    let active = true;
+    if (!user?.id || isGlobal) {
+      setControlsAuthorized(false);
+      return undefined;
+    }
+    supabase.functions.invoke("owner-controls", { body: { action: "overview" } })
+      .then(({ data, error }) => {
+        if (active) setControlsAuthorized(!error && data?.authorized === true);
+      })
+      .catch(() => { if (active) setControlsAuthorized(false); });
+    return () => { active = false; };
+  }, [user?.id, isGlobal]);
+
   const isFeatureAvailable = (path) => {
     if (path === "/crm" || path === "/client-database") return workspaceFeatures.includes("crm") || workspaceFeatures.includes("leads");
     if (path === "/inventory-procurement") return workspaceFeatures.includes("inventoryWorkspace");
@@ -63,9 +77,10 @@ export default function AppLayout({ children }) {
     isFeatureAvailable(item.to)
   );
 
-  const moreItems = MORE_NAV_ITEMS.filter((item) =>
-    (!item.roles || item.roles.includes(role)) && isFeatureAvailable(item.to)
-  );
+  const moreItems = [
+    ...MORE_NAV_ITEMS.filter((item) => (!item.roles || item.roles.includes(role)) && isFeatureAvailable(item.to)),
+    ...(controlsAuthorized ? [{ to: "/controls", label: "Controls", icon: SlidersHorizontal }] : []),
+  ];
 
   const mobilePrimaryItems = [
     { to: "/workspace/dashboard", label: "Home", icon: LayoutDashboard, visible: true },
@@ -73,7 +88,8 @@ export default function AppLayout({ children }) {
     { to: "/workspace/crm", label: "CRM", icon: Handshake, visible: workspaceFeatures.includes("crm") || workspaceFeatures.includes("leads") },
     { to: "/workspace/stock", label: "Stock", icon: Package, visible: user?.workspace_type === "business" || workspaceFeatures.includes("stock") },
     { to: "/platform", label: "Tools", icon: ShieldCheck, visible: ["admin", "manager"].includes(role) },
-  ].filter((item) => item.visible);\n  if (controlsAuthorized) mobilePrimaryItems.push({ to: "/controls", label: "Controls", icon: SlidersHorizontal, visible: true });
+  ].filter((item) => item.visible);
+  if (controlsAuthorized) mobilePrimaryItems.push({ to: "/controls", label: "Controls", icon: SlidersHorizontal, visible: true });
 
   const globalItems = GLOBAL_NAV.filter((item) => {
     if (item.to === "/inventory-procurement") return workspaceFeatures.includes("inventoryWorkspace");
