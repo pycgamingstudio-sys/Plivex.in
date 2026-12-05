@@ -46,3 +46,10 @@ export function createAccessRequestSlot() {
     },
   };
 }
+
+// Retain a separate, short-lived presentation snapshot only for transient failures.
+// Entitlements continue to fail closed; a confirmed server response replaces this snapshot.
+export function brandingAccessForScope(snapshot, scope, now = Date.now()) {
+  if (!snapshot || snapshot.scope !== scope || !snapshot.brandingStatus || now >= snapshot.brandingUntil) return FREE_ACCESS;
+  return accessForScope({ scope, status: snapshot.brandingStatus }, scope, now);
+}
