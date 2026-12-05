@@ -2,6 +2,7 @@ import { assertEquals, assertNotEquals } from "https://deno.land/std@0.224.0/ass
 import {
   decodePublicApiCursor,
   encodePublicApiCursor,
+  normalizeLeadSourceRecord,
   normalizePublicApiLead,
   parsePublicApiLimit,
   publicApiError,
@@ -15,6 +16,17 @@ Deno.test("public API cursors round-trip and reject malformed or tampered values
   assertEquals(decodePublicApiCursor("not-a-cursor"), null);
   assertEquals(decodePublicApiCursor("eyJpZCI6Im5vdC11dWlkIiwiY3JlYXRlZF9hdCI6IjIwMjYtMTEtMjhUMTA6MTU6MDAuMDAwWiJ9"), null);
   assertNotEquals(encoded, "not-a-cursor");
+});
+
+Deno.test("CRM source identifiers normalize connector namespaces and preserve record identity", () => {
+  assertEquals(normalizeLeadSourceRecord(undefined), { ok: true, record: null });
+  assertEquals(normalizeLeadSourceRecord({ source: " CRM.Import ", id: " Contact/Ab01 " }), {
+    ok: true, record: ["crm.import", "Contact/Ab01"],
+  });
+  assertEquals(normalizeLeadSourceRecord({ source: "", id: "001" }), { ok: false });
+  assertEquals(normalizeLeadSourceRecord({ source: "crm", id: "line\nwrap" }), { ok: false });
+  assertEquals(publicApiError("SOURCE_RECORD_REUSED", "fixture").status, 409);
+  assertEquals(publicApiError("SOURCE_RECORD_REMOVED", "fixture").status, 410);
 });
 
 Deno.test("MCP routes only declared read methods and keeps REST actions separate", () => {

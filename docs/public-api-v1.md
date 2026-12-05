@@ -105,6 +105,8 @@ content-type: application/json
 
 The idempotency key must be 8–128 characters using letters, digits, period, underscore, colon or hyphen. The same key and same normalized request return the original result. Reusing a key with a different request returns HTTP 409. Idempotency records are retained for seven days and cleaned up by a scheduled database job.
 
+Connectors can also supply `"sourceRecord": {"source": "crm-import", "id": "contact-123"}` alongside the existing header. Use a stable namespace per upstream system and its immutable record ID. Matching submissions resolve to the same lead within the workspace across API key rotation and request-key cleanup. Changed payloads return `SOURCE_RECORD_REUSED` (409), and replaying a deleted lead returns `SOURCE_RECORD_REMOVED` (410). A source replay returns the existing lead's current data.
+
 The server validates the payload, derives the workspace and base currency from the API key, assigns the lead owner from the key creator, and writes the lead and idempotency result in one database transaction. A correlation ID is generated when the caller does not provide a valid UUID in `x-correlation-id`.
 
 ## Structured errors

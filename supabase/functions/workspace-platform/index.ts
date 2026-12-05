@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
-import { decodePublicApiCursor, encodePublicApiCursor, normalizePublicApiLead, parsePublicApiLimit, publicApiError, routeMcpRequest } from "../_shared/public-api-contract.ts";
+import { decodePublicApiCursor, encodePublicApiCursor, normalizeLeadSourceRecord, normalizePublicApiLead, parsePublicApiLimit, publicApiError, routeMcpRequest } from "../_shared/public-api-contract.ts";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -275,12 +275,15 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     if (idempotencyKey.length < 8 || idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_INVALID");
     const normalized = normalizePublicApiLead(body);
     if (!normalized.ok) throw new Error(normalized.code);
+    const source = normalizeLeadSourceRecord(body.sourceRecord);
+    if (!source.ok) throw new Error("INVALID_SOURCE_RECORD");
     const leadInput = normalized.value;
-    const requestHash = await sha256(JSON.stringify(leadInput));
+    const sourceKey = source.record ? await sha256(JSON.stringify(source.record)) : null;
+    const requestHash = await sha256(JSON.stringify(sourceKey ? { leadInput, sourceKey } : leadInput));
     const candidateCorrelation = req.headers.get("x-correlation-id") || "";
     const correlationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateCorrelation)
       ? candidateCorrelation : crypto.randomUUID();
-    const { data, error } = await admin.rpc("main_workspace_api_create_lead", {
+    const { data, error } = await admin.rpc(sourceKey ? "main_workspace_api_create_source_lead" : "main_workspace_api_create_lead", {
       p_api_key_id: key.id,
       p_idempotency_key: idempotencyKey,
       p_request_hash: requestHash,
@@ -291,6 +294,7 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
       p_phone: leadInput.phone,
       p_requirement: leadInput.requirement,
       p_value: leadInput.value,
+      ...(sourceKey ? { p_source_key: sourceKey } : {}),
     });
     if (error || !data?.ok) throw new Error(data?.error || "API_WRITE_FAILED");
     await admin.from("public_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);

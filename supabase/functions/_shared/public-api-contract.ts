@@ -83,6 +83,18 @@ const MCP_METHOD_ACTIONS = new Map([
   ["notifications/initialized", "notification"],
 ]);
 
+export function normalizeLeadSourceRecord(value: unknown) {
+  if (value === undefined) return { ok: true as const, record: null };
+  if (!value || typeof value !== "object" || Array.isArray(value)) return { ok: false as const };
+  const { source, id } = value as Record<string, unknown>;
+  const namespace = typeof source === "string" ? source.trim().toLowerCase() : "";
+  const recordId = typeof id === "string" ? id.trim() : "";
+  if (!/^[a-z0-9][a-z0-9._-]{0,47}$/.test(namespace) || !/^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/.test(recordId)) {
+    return { ok: false as const };
+  }
+  return { ok: true as const, record: [namespace, recordId] };
+}
+
 export function routeMcpRequest(body: Record<string, unknown>) {
   const method = typeof body.method === "string" ? body.method : "";
   const action = MCP_METHOD_ACTIONS.get(method);
@@ -118,6 +130,9 @@ export function publicApiError(code: string, requestId: string) {
     API_IDEMPOTENCY_KEY_REQUIRED: { status: 400, message: "An Idempotency-Key header is required for this write.", retryable: false },
     IDEMPOTENCY_KEY_REUSED: { status: 409, message: "This idempotency key was already used with a different request.", retryable: false },
     IDEMPOTENCY_IN_PROGRESS: { status: 409, message: "A request with this idempotency key is still processing.", retryable: true },
+    INVALID_SOURCE_RECORD: { status: 400, message: "The lead source or external record ID is invalid.", retryable: false },
+    SOURCE_RECORD_REUSED: { status: 409, message: "This source record already has a lead with different submitted data.", retryable: false },
+    SOURCE_RECORD_REMOVED: { status: 410, message: "The lead for this source record was removed.", retryable: false },
     API_READ_FAILED: { status: 503, message: "The requested resource is temporarily unavailable.", retryable: true },
     API_WRITE_FAILED: { status: 503, message: "The write could not be completed.", retryable: true },
   };

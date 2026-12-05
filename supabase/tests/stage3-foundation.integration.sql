@@ -144,6 +144,8 @@ declare
   v_user uuid := '00000000-0000-4000-8000-000000000991';
   v_workspace text := 'stage3-api-idempotency-test';
   v_key uuid;
+  v_rotated_key uuid;
+  v_source constant text := repeat('f',64);
   v_correlation uuid := '00000000-0000-4000-8000-000000000992';
   v_hash text := encode(digest('{"name":"Stage 3 API Lead","company":null,"email":null,"phone":null,"requirement":null,"value":0}', 'sha256'), 'hex');
   v_first jsonb;
@@ -232,6 +234,42 @@ begin
       and (payload ? 'email' or payload ? 'phone' or payload ? 'name')
   ) then
     raise exception 'Business event payload contains customer PII';
+  end if;
+
+  if has_function_privilege('authenticated','public.main_workspace_api_create_source_lead(uuid,text,text,uuid,text,text,text,text,text,numeric,text)','execute')
+    or has_table_privilege('authenticated','public.workspace_lead_source_records','select') then
+    raise exception 'Source deduplication records escaped the service role';
+  end if;
+  v_first := public.main_workspace_api_create_source_lead(
+    v_key,'stage3-source-first',v_hash,v_correlation,'Durable Source Lead',null,null,null,null,0,v_source
+  );
+  v_lead_id := v_first #>> '{lead,id}';
+  if v_first->>'ok' is distinct from 'true' or v_lead_id is null then
+    raise exception 'Durable source creation failed: %',v_first;
+  end if;
+  delete from public.public_api_idempotency where api_key_id=v_key and idempotency_key='stage3-source-first';
+  update public.public_api_keys set revoked_at=now() where id=v_key;
+  insert into public.public_api_keys(workspace_id,created_by,label,key_hash,key_prefix,scopes,expires_at)
+  values(v_workspace,v_user,'Rotated test key',repeat('d',64),'plx_test02',array['leads.write'],now()+interval '1 day')
+  returning id into v_rotated_key;
+  v_replay := public.main_workspace_api_create_source_lead(
+    v_rotated_key,'stage3-source-rotation',v_hash,v_correlation,'Durable Source Lead',null,null,null,null,0,v_source
+  );
+  if v_replay->>'replayed' is distinct from 'true' or v_replay#>>'{lead,id}' is distinct from v_lead_id then
+    raise exception 'Lead replay lost its identity across transport cleanup and API key rotation: %',v_replay;
+  end if;
+  v_conflict := public.main_workspace_api_create_source_lead(
+    v_rotated_key,'stage3-source-changed',repeat('b',64),v_correlation,'Different Lead',null,null,null,null,0,v_source
+  );
+  if v_conflict->>'error' is distinct from 'SOURCE_RECORD_REUSED' then
+    raise exception 'Changed source payload was accepted: %',v_conflict;
+  end if;
+  delete from public.leads where workspace_id=v_workspace and id=v_lead_id::uuid;
+  v_replay := public.main_workspace_api_create_source_lead(
+    v_rotated_key,'stage3-source-deleted',v_hash,v_correlation,'Durable Source Lead',null,null,null,null,0,v_source
+  );
+  if v_replay->>'error' is distinct from 'SOURCE_RECORD_REMOVED' then
+    raise exception 'The connector recreated a deleted lead: %',v_replay;
   end if;
 end $$;
 
