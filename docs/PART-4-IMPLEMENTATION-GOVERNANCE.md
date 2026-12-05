@@ -111,3 +111,13 @@ Green CI on an unmerged branch is not production verification. A deployed screen
 ## 8. Tracker
 
 See [PART-4-MASTER-DELIVERY-TRACKER.md](./PART-4-MASTER-DELIVERY-TRACKER.md). CI validates all 52 unique rows, allowed statuses, evidence notes and unsupported Production verified claims.
+
+## Grandfathered contract review
+
+A service operator can run the following read-only query after the candidate migrations are applied to the review environment. Compare the listed plan versions and flags with approved customer contracts before changing a subscription.
+
+```sql
+select public.main_workspace_review_grandfathering('<workspace-id>');
+```
+
+The report identifies scheduled, active, expired and overlapping contracts. It lists retired plans with no contract link and flags workspace, plan version, currency and recorded price mismatches on linked subscriptions. Contract grants and subscription charges are independent of the report.

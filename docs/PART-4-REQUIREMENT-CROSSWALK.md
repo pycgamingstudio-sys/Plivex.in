@@ -6,15 +6,15 @@ The row numbers match the [52-workstream delivery tracker](PART-4-MASTER-DELIVER
 |---:|---|---|---|---|
 | 1 | Inventory and baseline | `scripts/report-blueprint-baseline.mjs` | `supabase/recovered_remote_migrations/manifest.json` | `scripts/report-blueprint-baseline.test.mjs` |
 | 2 | Competitive workflow gaps | `docs/PLIVEX-BLUEPRINT-GAP-CLOSURE.md` | — | `scripts/verify-delivery-tracker.test.mjs` |
-| 3 | Main Workspace | `src/App.jsx` | `supabase/migrations/20261118121500_plivex_one_workspace_settings.sql` | `supabase/tests/tenant-isolation.sql` |
+| 3 | Main Workspace | `src/App.jsx` | `supabase/migrations/20261118121500_plivex_one_workspace_settings.sql` | `tests/e2e/workspace-onboarding.spec.mjs` |
 | 4 | Desktop and mobile navigation | `src/pages/Dashboard.jsx` | — | `src/global/tests/workspace-navigation-experience.test.mjs` |
-| 5 | Industry workflows | `src/components/dashboard/IndiaPart4Tab.jsx` | — | `src/global/tests/global-part4-crm-warehouse.test.mjs` |
+| 5 | Industry workflows | `src/lib/workspace-industry-templates.js` | — | `tests/e2e/workspace-onboarding.spec.mjs` |
 | 6 | Private documents and retention | `src/components/workspace/WorkspaceStage3Center.jsx` | `supabase/migrations/20261129100002_stage3_document_retention_archive.sql` | `supabase/tests/stage3-retention-archive.integration.sql` |
 | 7 | Sales documents | `src/components/workspace/WorkspaceSalesDocuments.jsx` | `supabase/migrations/20261123032023_main_workspace_sales_documents_management.sql` | `supabase/tests/global-quotations.integration.sql` |
 | 8 | CRM and leads | `src/components/workspace/WorkspaceCRMPanel.jsx` | `supabase/migrations/20261204150000_main_workspace_crm_contact_match.sql` | `supabase/tests/main-workspace-crm-conversion.integration.sql` |
 | 9 | Customer and supplier records | `src/components/workspace/WorkspaceCRMPanel.jsx` | `supabase/migrations/20261130120000_part1_verified_customer_portal.sql` | `supabase/tests/main-workspace-party-portals.integration.sql` |
 | 10 | Onboarding and discovery | `src/components/global/UnifiedWorkspaceOnboarding.jsx` | `supabase/migrations/20261118160000_plivex_one_mandatory_legacy_onboarding.sql` | `tests/e2e/workspace-onboarding.spec.mjs` |
-| 11 | Tax rule publication | `src/components/global/PlatformTaxPublisherCard.jsx` | `supabase/migrations/20261130110000_global_tax_fractional_basis_point_publication.sql` | `supabase/tests/global-tax-audit.integration.sql` |
+| 11 | Tax rule publication | `src/components/global/PlatformTaxPublisherCard.jsx` | `supabase/migrations/20261130110000_global_tax_fractional_basis_point_publication.sql` | `supabase/functions/_shared/tax/supabase-tax-rule-resolver_test.ts` |
 | 12 | Seven-country localization | `src/components/global/WorkspaceCountrySettings.jsx` | `supabase/migrations/20261118121500_plivex_one_workspace_settings.sql` | `src/global/tests/seven-country-tax-currency-matrix.test.mjs` |
 | 13 | GST and TDS | `src/components/workspace/WorkspaceIndiaComplianceRecords.jsx` | `supabase/migrations/20261128130000_main_workspace_india_compliance_records.sql` | `supabase/tests/india-compliance-records.integration.sql` |
 | 14 | GSTR-1 | `src/components/workspace/WorkspaceGSTCompliance.jsx` | — | `src/global/tests/gstr1-draft.test.mjs` |
@@ -41,13 +41,13 @@ The row numbers match the [52-workstream delivery tracker](PART-4-MASTER-DELIVER
 | 35 | Audit and export | `supabase/functions/global-export/index.ts` | `supabase/migrations/20261116120000_global_enterprise_controls.sql` | `supabase/tests/global-enterprise-controls.integration.sql` |
 | 36 | Automation engine | `supabase/functions/workspace-stage3/index.ts` | `supabase/migrations/20261128130002_stage3_integration_automation_vault_foundation.sql` | `supabase/tests/stage3-foundation.integration.sql` |
 | 37 | API and webhooks | `docs/public-api-v1.md` | `supabase/migrations/20261128150002_stage3_public_api_lead_write_scope.sql` | `supabase/functions/_shared/public-api-contract_test.ts` |
-| 38 | MCP access boundary | `supabase/functions/workspace-platform/index.ts` | `supabase/migrations/20261128130002_stage3_integration_automation_vault_foundation.sql` | `src/global/tests/stage3-platform.test.mjs` |
+| 38 | MCP access boundary | `supabase/functions/workspace-platform/index.ts` | `supabase/migrations/20261128130002_stage3_integration_automation_vault_foundation.sql` | `supabase/functions/_shared/public-api-contract_test.ts` |
 | 39 | Entitlement registry | `src/lib/plans.js` | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/tests/part3-approval-entitlement-document-versioning.integration.sql` |
 | 40 | Free plan | `src/lib/plans.js` | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/tests/part3-approval-entitlement-document-versioning.integration.sql` |
 | 41 | Basic plan | `src/lib/plans.js` | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/tests/part3-approval-entitlement-document-versioning.integration.sql` |
 | 42 | Pro plan | `src/lib/plans.js` | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/tests/part3-approval-entitlement-document-versioning.integration.sql` |
 | 43 | Enterprise contract model | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/tests/part3-approval-entitlement-document-versioning.integration.sql` |
-| 44 | Grandfathering | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `supabase/tests/part3-approval-entitlement-document-versioning.integration.sql` |
+| 44 | Grandfathering | `docs/PART-4-IMPLEMENTATION-GOVERNANCE.md` | `supabase/migrations/20261205010956_main_workspace_grandfathered_contract_review.sql` | `supabase/tests/part3-approval-entitlement-document-versioning.integration.sql` |
 | 45 | Commercial engine | `src/lib/paywall.jsx` | `supabase/migrations/20261130270000_part3_approval_entitlement_document_versioning.sql` | `src/global/tests/commercial-pricing.test.mjs` |
 | 46 | FX and multi-currency | `src/components/workspace/WorkspaceBankAccounting.jsx` | `supabase/migrations/20261130242000_part2_fx_posting_snapshots.sql` | `supabase/tests/global-accounting-part3b.integration.sql` |
 | 47 | Consolidated reporting | `src/components/workspace/WorkspaceAccountingReports.jsx` | `supabase/migrations/20261130244000_part2_accounting_reversals_and_reports.sql` | `src/global/tests/part2-functional-currency-financial-statements.test.mjs` |

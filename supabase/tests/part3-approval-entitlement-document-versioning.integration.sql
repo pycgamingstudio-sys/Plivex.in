@@ -21,6 +21,7 @@ declare
  v_blocked boolean:=false;
  v_country record;
  v_contract uuid;
+ v_contract_review jsonb;
  v_override uuid;
 begin
  insert into auth.users(id,aud,role,email,created_at,updated_at)
@@ -242,6 +243,24 @@ begin
   v_paddle_workspace,v_user,'basic_monthly','Basic Monthly','basic','created',10,'USD','paddle','month',
   'paddle','created',1000,'US','en-US','part3-paddle-order'
  ) returning id into v_subscription;
+
+ if has_function_privilege('authenticated','public.main_workspace_review_grandfathering(text,timestamptz)','execute')
+    or not has_function_privilege('service_role','public.main_workspace_review_grandfathering(text,timestamptz)','execute') then
+  raise exception 'Grandfathering reconciliation report is not restricted to service operators';
+ end if;
+ update public.subscriptions set grandfathered_contract_id=v_contract where id=v_subscription;
+ update public.workspace_grandfathered_contracts set preserved_price_minor=1200 where id=v_contract;
+ v_contract_review:=public.main_workspace_review_grandfathering(v_paddle_workspace,now());
+ if not coalesce(v_contract_review->'contracts' @> jsonb_build_array(
+    jsonb_build_object('contract_id',v_contract,'effective_status','expired','enabled_features',1)),false)
+    or not coalesce(v_contract_review->'subscriptions' @> jsonb_build_array(
+    jsonb_build_object('subscription_id',v_subscription,'findings',jsonb_build_array('contract_expired','plan_version_mismatch','price_mismatch'))),false) then
+  raise exception 'Grandfathering review did not flag the expired contract and mismatched plan and price: %',v_contract_review;
+ end if;
+ if public.main_workspace_review_grandfathering(v_workspace,now())->'contracts' is distinct from '[]'::jsonb then
+  raise exception 'Grandfathering review included records from another workspace';
+ end if;
+ update public.subscriptions set grandfathered_contract_id=null where id=v_subscription;
 
  v_event_result:=public.apply_paddle_subscription_webhook_event(
   'evt_part3_completed','transaction.completed',v_event_at,v_subscription,'sub_part3_test','txn_part3_test',
