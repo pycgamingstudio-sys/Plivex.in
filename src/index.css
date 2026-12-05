@@ -543,7 +543,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-loading-screen { position:fixed; inset:0; z-index:9999; display:grid; min-height:100dvh; overflow:hidden; place-items:center; background:radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.105), transparent 48%), #fff; color:#171329; }
 .plivex-loading-brand { display:flex; flex-direction:column; align-items:center; gap:18px; animation:plivex-brand-arrive .38s ease-out both; }
 .plivex-loading-logo { position:relative; display:grid; width:clamp(76px, 20vw, 88px); height:clamp(76px, 20vw, 88px); place-items:center; overflow:hidden; border-radius:22px; }
-.plivex-loading-logo::after { position:absolute; inset:-45% -85%; background:linear-gradient(108deg, transparent 39%, rgba(255,255,255,.12) 45%, rgba(255,255,255,.98) 50%, rgba(255,255,255,.12) 55%, transparent 61%); content:""; transform:translateX(-90%); animation:plivex-logo-shine 1.45s ease-in-out infinite; pointer-events:none; }
+.plivex-loading-logo::after { position:absolute; inset:-45% -85%; background:linear-gradient(108deg, transparent 39%, var(--plivex-shine-edge, rgba(255,255,255,.12)) 45%, var(--plivex-shine-core, rgba(255,255,255,.98)) 50%, var(--plivex-shine-edge, rgba(255,255,255,.12)) 55%, transparent 61%); content:""; transform:translateX(-90%); animation:plivex-logo-shine 1.45s ease-in-out infinite; pointer-events:none; }
 .plivex-loading-caption { margin:0; color:#777187; font-size:13px; font-weight:600; letter-spacing:.01em; }
 @keyframes plivex-logo-shine { 0%,15% { transform:translateX(-90%); } 72%,100% { transform:translateX(90%); } }
 @keyframes plivex-brand-arrive { from { opacity:0; transform:translateY(6px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
@@ -574,7 +574,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   z-index: 1;
   content: "";
   pointer-events: none;
-  background: linear-gradient(108deg, transparent 40%, rgba(255,255,255,.18) 46%, rgba(255,255,255,.92) 50%, rgba(255,255,255,.18) 54%, transparent 60%);
+  background: linear-gradient(108deg, transparent 40%, var(--plivex-shine-edge, rgba(255,255,255,.18)) 46%, var(--plivex-shine-core, rgba(255,255,255,.92)) 50%, var(--plivex-shine-edge, rgba(255,255,255,.18)) 54%, transparent 60%);
   transform: translateX(-90%);
   animation: plivex-logo-shimmer 1.8s ease-in-out infinite;
 }
@@ -588,10 +588,15 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   background: radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.075), transparent 48%), #fff;
 }
 .plivex-logo-loader-screen .plivex-logo-loader-mark {
-  --plivex-loader-size: 56px;
-  width: 56px;
-  height: 56px;
   border-radius: 11px;
+}
+[data-loader-plan="basic"] {
+  --plivex-shine-edge: rgba(34, 211, 238, .22);
+  --plivex-shine-core: #e8faff;
+}
+[data-loader-plan="pro"] {
+  --plivex-shine-edge: rgba(245, 158, 11, .25);
+  --plivex-shine-core: #ffe29c;
 }
 @keyframes plivex-logo-shimmer {
   0%, 18% { transform: translateX(-90%); }

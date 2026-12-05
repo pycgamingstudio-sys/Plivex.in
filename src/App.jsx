@@ -4,6 +4,8 @@ import { lazy, Suspense, useEffect } from "react"
 import LanguagePrompt from "@/components/LanguagePrompt"
 import PlivexLoadingScreen from "@/components/PlivexLoadingScreen"
 import PlivexLogoLoader from "@/components/PlivexLogoLoader"
+import AppErrorBoundary from "@/components/AppErrorBoundary"
+import PlanFeatureIcon from "@/components/PlanFeatureIcon"
 import { startTranslator } from "@/lib/i18n"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
@@ -196,7 +198,7 @@ function GlobalFeatureGate({ children }) {
 function ProTeamRoute() {
   const { canAccess, openPaywall } = usePaywall();
   useEffect(() => { if (!canAccess("team_management")) openPaywall("Team management requires the Pro plan."); }, [canAccess, openPaywall]);
-  return canAccess("team_management") ? <TeamManagement /> : <div className="mx-auto max-w-lg p-8 text-center"><h2 className="text-xl font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to manage team members.</p><button onClick={() => openPaywall("Team management requires the Pro plan.")} className="mt-4 rounded-xl bg-[#6D28D9] px-5 py-2 text-sm font-bold text-white">Upgrade to Pro</button></div>;
+  return canAccess("team_management") ? <TeamManagement /> : <div className="mx-auto max-w-lg p-8 text-center"><h2 className="text-xl font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to manage team members.</p><button onClick={() => openPaywall("Team management requires the Pro plan.")} className="relative mt-4 rounded-xl bg-[#6D28D9] py-2 ps-5 pe-12 text-sm font-bold text-white">Upgrade to Pro<PlanFeatureIcon feature="team_management" /></button></div>;
 }
 
 function SyncErrorListener() {
@@ -236,19 +238,21 @@ function App() {
 
   return (
     <AuthProvider>
-      <PaywallProvider>
-        <QueryClientProvider client={queryClientInstance}>
-          <WorkspaceTeamProvider>
-            <Router>
-              <ScrollToTop />
-              <Suspense fallback={<PlivexLogoLoader centered />}><AuthenticatedApp /></Suspense>
-            </Router>
-          </WorkspaceTeamProvider>
-          <Toaster />
-          <SyncErrorListener />
-          <LanguagePrompt />
-        </QueryClientProvider>
-      </PaywallProvider>
+      <Router>
+        <PaywallProvider>
+          <AppErrorBoundary>
+            <QueryClientProvider client={queryClientInstance}>
+              <WorkspaceTeamProvider>
+                <ScrollToTop />
+                <Suspense fallback={<PlivexLogoLoader centered />}><AuthenticatedApp /></Suspense>
+              </WorkspaceTeamProvider>
+              <Toaster />
+              <SyncErrorListener />
+              <LanguagePrompt />
+            </QueryClientProvider>
+          </AppErrorBoundary>
+        </PaywallProvider>
+      </Router>
     </AuthProvider>
   )
 }

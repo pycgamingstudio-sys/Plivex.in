@@ -1,6 +1,9 @@
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { X } from "lucide-react";
 import { getAvailableWorkspaceFeatureCatalog } from "@/lib/workspaceFeatures";
 import { APP_EDITION } from "@/api/backendClient";
+
+const PLAN_FEATURES = { leads: "lead_pipeline", team: "team_management" };
 
 export default function FeatureLibraryModal({ features, permanentFeatures = [], updateFeatures, saving, error, onClose }) {
   const toggle = async (id) => {
@@ -26,8 +29,9 @@ export default function FeatureLibraryModal({ features, permanentFeatures = [], 
               const permanent = item.core === true || permanentFeatures.includes(item.id);
               const enabled = permanent || features.includes(item.id);
               return (
-                <article key={item.id} className={`flex min-w-0 flex-col rounded-2xl border p-4 transition-colors ${enabled ? "border-violet-200 bg-violet-50/40" : "border-slate-200 bg-white"}`}>
-                  <div className="flex items-start justify-between gap-3">
+                <article key={item.id} className={`relative flex min-w-0 flex-col rounded-2xl border p-4 transition-colors ${enabled ? "border-violet-200 bg-violet-50/40" : "border-slate-200 bg-white"}`}>
+                  {PLAN_FEATURES[item.id] && <PlanFeatureIcon feature={PLAN_FEATURES[item.id]} className="end-2 top-2" />}
+                  <div className={`flex items-start justify-between gap-3 ${PLAN_FEATURES[item.id] ? "pe-9" : ""}`}>
                     <div className="min-w-0">
                       <h3 className="break-words text-sm font-bold text-slate-900">{item.label}</h3>
                       <p className="mt-1 text-xs leading-5 text-slate-500">{item.description}</p>

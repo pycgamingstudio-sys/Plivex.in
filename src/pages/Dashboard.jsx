@@ -1,3 +1,4 @@
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { useState, useEffect } from "react";
 import { useNavigate, NavLink } from "react-router-dom";
 import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, LayoutGrid, X, RefreshCw, FileText, ScrollText, Lock, Moon, Sun } from "lucide-react";
@@ -33,7 +34,7 @@ const TABS = [
   { id: "reports", label: "Reports", icon: BarChart3 },
   { id: "crm", label: "Client CRM", icon: Users },
   { id: "stock", label: "Stock", icon: Package },
-  { id: "team", label: "Team", icon: UsersRound },
+  { id: "team", label: "Team", icon: UsersRound, planFeature: "team_management" },
   { id: "warehouses", label: "Warehouse", icon: Boxes },
   { id: "reconciliation", label: "Reconcile", icon: RefreshCw },
 ];
@@ -120,7 +121,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
         </div>
         <nav className="mt-2 space-y-1 px-3">
           {visibleTabs.map((t) => (
-            <button key={t.id} onClick={() => go(t.id)} className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? "bg-[#6D28D9] text-white" : "text-slate-600 hover:bg-slate-100"}`}><t.icon className="h-4 w-4" />{t.label}</button>
+            <button key={t.id} onClick={() => go(t.id)} className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? "bg-[#6D28D9] text-white" : "text-slate-600 hover:bg-slate-100"}`}><t.icon className="h-4 w-4" />{t.label}{t.planFeature && <PlanFeatureIcon feature={t.planFeature} />}</button>
           ))}
         </nav>
         <div className="mt-4 px-3">
@@ -193,13 +194,13 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
             </div>
           </div>
           <div data-testid="mobile-workspace-identity" className="flex min-w-0 items-center gap-2 border-t border-slate-100 px-3 py-2 sm:px-6 md:hidden">
-            <span aria-hidden="true" className="shrink-0 text-base">{getCountryFlag(user?.country_code) || "🌐"}</span>
+            <Logo className="h-6 w-6" /><span aria-hidden="true" className="shrink-0 text-base">{getCountryFlag(user?.country_code) || "🌐"}</span>
             <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700">{user?.workspace_name || "Workspace"}</span>
             <span className="shrink-0 text-[10px] text-slate-500">{getCountryByCode(user?.country_code)?.name || "Country not set"}{user?.currency_code ? ` · ${user.currency_code}` : ""}</span>
           </div>
         </header>
         <main className="plivex-dashboard-main p-4 pb-24 sm:p-6 md:pb-6">
-          {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={canAccess("team_management")} />}
+          {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}
           {tab === "reports" && <ReportsTab />}
@@ -230,7 +231,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
               <button type="button" onClick={() => setMoreOpen(false)} aria-label="Close workspace tools" className="rounded-lg border border-slate-200 p-2 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900"><X className="h-4 w-4" /></button>
             </div>
             <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
-              {secondaryTabs.length > 0 && <section className="mb-5"><h4 className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">More workspace tabs</h4><div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{secondaryTabs.map((item) => <button key={item.id} type="button" onClick={() => { go(item.id); setMoreOpen(false); }} className="group flex min-h-[88px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-colors hover:border-violet-300 hover:bg-violet-50/40"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-600 group-hover:bg-violet-50 group-hover:text-[#6D28D9]"><item.icon className="h-4 w-4" /></span><span className="text-[12px] font-semibold leading-snug text-slate-800">{item.label}</span></button>)}</div></section>}
+              {secondaryTabs.length > 0 && <section className="mb-5"><h4 className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">More workspace tabs</h4><div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{secondaryTabs.map((item) => <button key={item.id} type="button" onClick={() => { go(item.id); setMoreOpen(false); }} className="group relative flex min-h-[88px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-colors hover:border-violet-300 hover:bg-violet-50/40"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-600 group-hover:bg-violet-50 group-hover:text-[#6D28D9]"><item.icon className="h-4 w-4" /></span><span className="text-[12px] font-semibold leading-snug text-slate-800">{item.label}</span>{item.planFeature && <PlanFeatureIcon feature={item.planFeature} className="end-2 top-2" />}</button>)}</div></section>}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {morePages.map((p) => p.to === "/tax-summary" && !hasGstrAccess ? (
                   <button key={p.to} onClick={() => { setMoreOpen(false); openPaywall("Tax reporting is available on eligible plans."); }} className="group flex min-h-[104px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-all hover:-translate-y-px hover:border-violet-300 hover:bg-violet-50/40 hover:shadow-sm">

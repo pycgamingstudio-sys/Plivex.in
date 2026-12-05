@@ -1,9 +1,36 @@
-// Presentation only. Never grants feature access.
+const PAID_PLANS = new Set(["basic", "pro", "enterprise"]);
+const PUBLIC_PATHS = new Set([
+  "/login", "/register", "/forgot-password", "/reset-password", "/about",
+  "/features", "/pricing", "/contact-us", "/privacy-policy", "/terms-of-service",
+  "/terms-and-conditions", "/cancellation-and-refund", "/refund-and-cancellation",
+  "/supplier-portal", "/payment-result",
+]);
+
+export function isWorkspaceBrandingPath(pathname) {
+  const path = pathname.toLowerCase().replace(/\/+$/, "") || "/";
+  return !PUBLIC_PATHS.has(path) && !/^\/(i|sign|supplier-onboarding)(\/|$)/.test(path);
+}
+
 export function resolveBrandingPlan({ plan, expiresAt, verified = false, now = Date.now() } = {}) {
-  if (!verified) return "free";
+  if (!verified || !PAID_PLANS.has(plan)) return "free";
   const expiry = Date.parse(expiresAt || "");
   if (!Number.isFinite(expiry) || expiry <= now) return "free";
-  if (plan === "basic") return "basic";
-  if (plan === "pro" || plan === "enterprise") return "pro";
-  return "free";
+  // Both billing providers store Enterprise yearly as a Pro entitlement.
+  return plan === "enterprise" ? "pro" : plan;
+}
+
+export const FEATURE_ALIASES = Object.freeze({ gstr1: "gstr1_export", team_management: "team" });
+
+export function getPlanFeatureKey(feature) {
+  return Object.hasOwn(FEATURE_ALIASES, feature) ? FEATURE_ALIASES[feature] : feature;
+}
+
+// The catalog is the existing authenticated, read-only Supabase plan_features table.
+export function getFeatureBranding(rows, feature) {
+  const key = getPlanFeatureKey(feature);
+  const allowedPlans = new Set(rows.filter((row) => row.feature === key && row.allowed === true).map((row) => row.plan));
+  if (allowedPlans.has("free")) return null;
+  if (allowedPlans.has("basic")) return "basic";
+  if (allowedPlans.has("pro")) return "pro";
+  return null;
 }

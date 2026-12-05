@@ -2,6 +2,7 @@ import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import PresenceBeacon from "@/components/PresenceBeacon";
 import Logo from "@/components/Logo";
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { navItems, MORE_NAV_ITEMS, HIDDEN_FROM_SIDEBAR } from "@/lib/nav";
 import { useRole } from "@/lib/roles";
 import { usePaywall } from "@/lib/paywall";
@@ -124,15 +125,15 @@ export default function AppLayout({ children }) {
               const locked = item.pro && !canAccess("team_management");
               if (locked) {
                 return (
-                  <button key={item.to} onClick={openPaywall} className="flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full border border-[#E8E7EF] bg-white px-3 py-1.5 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground">
+                  <button key={item.to} onClick={openPaywall} className="relative flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full pe-11 border border-[#E8E7EF] bg-white px-3 py-1.5 text-[12px] font-semibold text-muted-foreground transition-colors hover:text-foreground">
                     <item.icon className="h-3.5 w-3.5" />{item.label}
-                    <span className="ml-0.5 rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">PRO</span>
+                    <PlanFeatureIcon feature="team_management" />
                   </button>
                 );
               }
               return (
-                <NavLink key={item.to} to={item.to} className={({ isActive }) => navPillClass(isActive)}>
-                  <item.icon className="h-3.5 w-3.5" />{item.label}
+                <NavLink key={item.to} to={item.to} className={({ isActive }) => `${navPillClass(isActive)} ${item.pro ? "relative pe-8" : ""}`}>
+                  <item.icon className="h-3.5 w-3.5" />{item.label}{item.pro && <PlanFeatureIcon feature="team_management" />}
                 </NavLink>
               );
             })}
