@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {TEST_REGISTRY,summarizeEvidence,COUNTRIES,PLANS} from "../../src/lib/owner/verificationRegistry.js";
 test("country and plan coverage is explicit and untested is not healthy",()=>{
- assert.equal(COUNTRIES.length,7);assert.equal(PLANS.length,2);
- assert.equal(TEST_REGISTRY.filter(x=>x.id.startsWith("invoice:")).length,14);
+ assert.equal(COUNTRIES.length,7);assert.equal(PLANS.length,3);
+ assert.equal(TEST_REGISTRY.filter(x=>x.id.startsWith("invoice:")).length,21);
  const empty=summarizeEvidence(TEST_REGISTRY,[]);
  assert.equal(empty.health,null);assert.equal(empty.coverage,0);
 });
