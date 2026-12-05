@@ -1,10 +1,13 @@
+import PdfActionButton from "@/components/PdfActionButton";
+import PdfShareDialog from "@/components/PdfShareDialog";
+import usePdfShare from "@/lib/usePdfShare";
 import { formatMoney } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { createRoot } from "react-dom/client";
 import { InvoicePreview } from "./Home";
-import { History, Trash2, Eye, Download, Share2 } from "lucide-react";
+import { History, Trash2, Eye } from "lucide-react";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { Switch } from "@/components/ui/switch";
 import PageShell from "@/components/PageShell";
@@ -39,6 +42,7 @@ export default function InvoiceHistory() {
   const [reminderMessage, setReminderMessage] = useState("");
   const [emailSavingId, setEmailSavingId] = useState("");
   const [downloadingId, setDownloadingId] = useState("");
+  const pdfSharing = usePdfShare();
   useEffect(() => {
     const refreshFromWorkspace = (event) => {
       if (!event?.detail?.keys || event.detail.keys.includes("history")) {
@@ -126,26 +130,18 @@ export default function InvoiceHistory() {
       return;
     }
     try {
-      const blob = await createInvoicePdfBlob(it, user?.currency_code || "INR");
-      const file = new File([blob], getInvoicePdfFilename(it), { type: "application/pdf" });
-      const message = `Hello ${it.clientName || "there"}, your invoice ${it.number || ""} from ${it.businessName || "our business"} is ready.`;
-      // PDF generation is asynchronous, so the original tap's transient
-      // activation may have expired. Download first and open a safe WhatsApp
-      // hand-off instead of calling navigator.share outside a user gesture.
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url;
-      link.download = getInvoicePdfFilename(it);
-      link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      window.open(`https://wa.me/?text=${encodeURIComponent(message + " — The PDF is downloaded; please attach it to this message.")}`, "_blank", "noopener,noreferrer");
-      setReminderMessage("Invoice PDF downloaded. WhatsApp opened; attach the PDF before sending.");
+      await pdfSharing.start(it.id, async () => {
+        const blob = await createInvoicePdfBlob(it, user?.currency_code || "INR");
+        const title = `Invoice ${it.number || ""}`.trim();
+        const text = `Hello ${it.clientName || "there"}, your invoice ${it.number || ""} from ${it.businessName || "our business"} is ready.`;
+        return { file: new File([blob], getInvoicePdfFilename(it), { type: "application/pdf" }), title, text, whatsAppText: text };
+      });
     } catch (error) {
-      if (error?.name !== "AbortError") setReminderMessage(error?.message || "Could not share this invoice.");
+      setReminderMessage(error?.message || "Could not share this invoice.");
     }
   };
   const downloadOldInvoice = async (it) => {
-    if (downloadingId) return;
+    if (downloadingId || pdfSharing.busyKey) return;
     setDownloadingId(it.id);
     let root;
     let stage;
@@ -294,14 +290,19 @@ export default function InvoiceHistory() {
               </div>
               <div className="flex items-center gap-3">
                 <p className="text-[16px] font-bold tracking-[-0.03em]">{money(it.total, it.currency || user?.currency_code)}</p>
-                <button onClick={() => setView(it)} className="rounded-lg border p-2 hover:bg-secondary" aria-label="View invoice"><Eye className="h-4 w-4" /></button>\n                <button onClick={() => downloadOldInvoice(it)} disabled={!!downloadingId} className="inline-flex min-w-10 items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-primary hover:bg-secondary disabled:opacity-70" aria-label="Download old invoice PDF" title="Download PDF"><Download className={`h-4 w-4 ${downloadingId === it.id ? "animate-pulse" : ""}`} />{downloadingId === it.id && <span className="text-[11px] font-semibold">Downloading…</span>}</button>
-                <button onClick={() => shareInvoicePdf(it)} className="rounded-lg border p-2 text-emerald-700 hover:bg-emerald-50" aria-label="Share invoice PDF" title="Share PDF"><Share2 className="h-4 w-4" /></button>
+                <button onClick={() => setView(it)} className="rounded-lg border p-2 hover:bg-secondary" aria-label="View invoice"><Eye className="h-4 w-4" /></button>\n                <PdfActionButton action="download" onClick={() => downloadOldInvoice(it)} busy={downloadingId === it.id}
+                  disabled={Boolean(downloadingId || pdfSharing.busyKey)} className="min-h-10 min-w-10 justify-center rounded-lg border px-2 text-primary hover:bg-secondary"
+                  aria-label="Download old invoice PDF" title="Download PDF" />
+                <PdfActionButton action="share" onClick={() => shareInvoicePdf(it)} busy={pdfSharing.busyKey === it.id}
+                  disabled={Boolean(downloadingId || pdfSharing.busyKey)} className="min-h-10 min-w-10 justify-center rounded-lg border px-2 text-emerald-700 hover:bg-emerald-50"
+                  aria-label="Share invoice PDF" title="Share PDF" />
                 <button onClick={() => remove(it.id)} className="rounded-lg border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete invoice"><Trash2 className="h-4 w-4" /></button>
               </div>
             </div>
           ))}
         </div>
       )}
+      <PdfShareDialog sharing={pdfSharing} />
       {view && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={() => setView(null)}>
           <div ref={viewDialogRef} role="dialog" aria-modal="true" aria-labelledby="invoice-view-dialog-title" tabIndex={-1} className="max-h-[min(88dvh,700px)] w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-2xl border bg-card p-5 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>

@@ -48,8 +48,11 @@ test("invoice PDF export waits for the preview and downloads a non-empty PDF blo
   assert.match(home, /async function waitForInvoicePreview\(timeoutMs = 5000\)/);
   assert.match(home, /const source = await waitForInvoicePreview\(\)/);
   assert.match(home, /const blob = pdf\.output\("blob"\)/);
-  assert.match(home, /link\.download = filename/);
-  assert.match(home, /URL\.createObjectURL\(blob\)/);
+  assert.match(home, /downloadPdfFile\(pdf\.output\("blob"\), filename\)/);
+  const fileActions = await read("../../lib/pdfFileActions.js");
+  assert.match(fileActions, /if \(!blob\?\.size\) throw/);
+  assert.match(fileActions, /link\.download = filename/);
+  assert.match(fileActions, /URL\.createObjectURL\(blob\)/);
   assert.doesNotMatch(home, /pdf\.save\(/);
   assert.doesNotMatch(home, /Preview is still loading\. Try again in a moment\./);
 });

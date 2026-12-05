@@ -16,7 +16,7 @@ const settings = {
   optional_features: ["crm", "leads", "team", "reports"], onboarding_version: 1,
 };
 
-async function mockWorkspace(page) {
+async function mockWorkspace(page, { invoices = [], quotations = [], workspaceSettings = settings } = {}) {
   let plan = "basic";
   let verificationAvailable = true;
   let expiresAt = new Date(Date.now() + 86_400_000).toISOString();
@@ -46,7 +46,11 @@ async function mockWorkspace(page) {
     }
     if (path === "/rest/v1/plan_features") return json(catalog);
     if (path === "/rest/v1/profiles") return json([{ workspace_id: "branding-test-workspace", role: "admin", full_name: "Branding test" }]);
-    if (path === "/rest/v1/workspace_settings") return json([settings]);
+    if (path === "/rest/v1/workspace_settings") return json([workspaceSettings]);
+    if (path === "/functions/v1/list-invoices") return json({ invoices });
+    if (path === "/functions/v1/workspace-records" && route.request().postDataJSON()?.table === "quotations") {
+      return json({ records: quotations });
+    }
     if (path === "/auth/v1/logout") return route.fulfill({ status: 204 });
     if (path === "/auth/v1/user") return json(user);
     if (path.startsWith("/functions/v1/")) return json({ ok: true, items: [], records: [], data: [] });
@@ -127,4 +131,61 @@ test("workspace route loading uses verified shine and respects reduced motion", 
     releaseChunk();
   }
   await expect(page).toHaveURL(/\/team-management$/);
+});
+
+test("mobile Sales shares prepared invoice and quotation PDFs after the first tap expires", async ({ page }) => {
+  const invoice = { id: "invoice-test", number: "INV-001", client_name: "Test client", business_name: "Test shop", currency: "GBP", total: 20, issue_date: "2026-11-20", items: [{ description: "Service", quantity: 1, rate: 20 }] };
+  const quotation = { id: "quotation-test", number: "QT-001", client_name: "Test client", currency_code: "GBP", total: 20, date: "2026-11-20", items: invoice.items };
+  await page.setViewportSize({ width: 390, height: 844 });
+  const backend = await mockWorkspace(page, { invoices: [invoice], quotations: [quotation] });
+  backend.setPlan("pro");
+  await page.addInitScript(() => {
+    let lastPressed;
+    window.__sharedFiles = [];
+    window.addEventListener("pointerdown", (event) => { lastPressed = event.target; }, true);
+    Object.defineProperty(navigator, "userActivation", { configurable: true, value: {
+      get isActive() { return Boolean(lastPressed?.closest('[role="dialog"]')); },
+    } });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: ({ files }) => files[0]?.type === "application/pdf" });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async ({ files }) => {
+      if (!navigator.userActivation.isActive) throw new DOMException("Expired tap", "NotAllowedError");
+      window.__sharedFiles.push({ name: files[0].name, size: files[0].size });
+    } });
+  });
+
+  await page.goto("/workspace/sales");
+  for (const [kind, filename] of [["invoice", "Plivex_INV-001.pdf"], ["quotation", "Plivex_QT-001.pdf"]]) {
+    if (kind === "quotation") await page.getByRole("button", { name: "Quotations", exact: true }).click();
+    const share = page.getByRole("button", { name: `Share ${kind} PDF`, exact: true });
+    await expect(share).toBeVisible();
+    await share.click();
+    await expect(page.getByRole("button", { name: "Sharing…" })).toBeVisible();
+    const shareDialog = page.getByRole("dialog", { name: /PDF is ready/ });
+    await expect(shareDialog).toBeVisible();
+    await shareDialog.getByRole("button", { name: "Share PDF", exact: true }).click();
+    await expect(shareDialog).toBeHidden();
+    const shared = await page.evaluate(() => window.__sharedFiles.at(-1));
+    expect(shared.name).toBe(filename);
+    expect(shared.size).toBeGreaterThan(0);
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Download ${kind} PDF`, exact: true }).click();
+    await expect(page.getByRole("button", { name: "Downloading…" })).toBeVisible();
+    expect((await download).suggestedFilename()).toBe(filename);
+  }
+});
+
+test("commercial invoice confirmation has a full-size checkbox and a tappable label", async ({ page }) => {
+  test.skip(process.env.VITE_APP_EDITION !== "unified", "International Main Workspace requires the unified build");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockWorkspace(page, { workspaceSettings: { ...settings, country_code: "GB", currency_code: "GBP", locale_code: "en-GB" } });
+  await page.goto("/invoice-builder");
+  await page.getByTestId("global-tax-mode").selectOption("no_tax");
+  const checkbox = page.getByTestId("global-no-tax-confirm");
+  const box = await checkbox.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(24);
+  expect(box?.height).toBeGreaterThanOrEqual(24);
+  await page.getByText("I confirm that I have checked the rules", { exact: false }).click();
+  await expect(checkbox).toBeChecked();
+  await expect(page.getByTestId("button-native-share-topbar").locator("[data-feature-plan]")).toHaveCount(0);
 });
