@@ -142,6 +142,12 @@ test("mobile Sales shares prepared invoice and quotation PDFs after the first ta
   await page.addInitScript(() => {
     let lastPressed;
     window.__sharedFiles = [];
+    window.__pdfBusy = new Set();
+    new MutationObserver(() => {
+      for (const button of document.querySelectorAll('button[aria-busy="true"]')) {
+        if (button.getBoundingClientRect().width > 0) window.__pdfBusy.add(button.getAttribute("aria-label"));
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy"] });
     window.addEventListener("pointerdown", (event) => { lastPressed = event.target; }, true);
     Object.defineProperty(navigator, "userActivation", { configurable: true, value: {
       get isActive() { return Boolean(lastPressed?.closest('[role="dialog"]')); },
@@ -156,12 +162,13 @@ test("mobile Sales shares prepared invoice and quotation PDFs after the first ta
   await page.goto("/workspace/sales");
   for (const [kind, filename] of [["invoice", "Plivex_INV-001.pdf"], ["quotation", "Plivex_QT-001.pdf"]]) {
     if (kind === "quotation") await page.getByRole("button", { name: "Quotations", exact: true }).click();
+    await page.evaluate(() => window.__pdfBusy.clear());
     const share = page.getByRole("button", { name: `Share ${kind} PDF`, exact: true });
     await expect(share).toBeVisible();
     await share.click();
-    await expect(page.getByRole("button", { name: "Sharing…" })).toBeVisible();
     const shareDialog = page.getByRole("dialog", { name: /PDF is ready/ });
     await expect(shareDialog).toBeVisible();
+    expect(await page.evaluate(() => window.__pdfBusy.has("Sharing…"))).toBe(true);
     await shareDialog.getByRole("button", { name: "Share PDF", exact: true }).click();
     await expect(shareDialog).toBeHidden();
     const shared = await page.evaluate(() => window.__sharedFiles.at(-1));
@@ -170,8 +177,8 @@ test("mobile Sales shares prepared invoice and quotation PDFs after the first ta
 
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: `Download ${kind} PDF`, exact: true }).click();
-    await expect(page.getByRole("button", { name: "Downloading…" })).toBeVisible();
     expect((await download).suggestedFilename()).toBe(filename);
+    expect(await page.evaluate(() => window.__pdfBusy.has("Downloading…"))).toBe(true);
   }
 });
 
