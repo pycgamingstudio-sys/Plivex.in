@@ -152,6 +152,26 @@ export default function Controls() {
       </>}
     </section>
 
+    {overview?.evidenceConnected && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="text-base font-semibold text-slate-900">Scheduled scan evidence</h2><p className="mt-1 text-xs text-slate-500">Persisted GitHub Actions results. Only public HTTP availability is covered.</p></div>
+        <StatusPill status={overview?.monitoringEnabled ? "Verified healthy" : overview?.lastRunAt ? "Stale" : "Not configured"}/>
+      </div>
+      {overview?.recentChecks?.length > 0 ? <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[480px] text-left text-sm">
+          <thead><tr className="border-b text-xs text-slate-500"><th className="py-2">Route</th><th className="py-2">Result</th><th className="py-2">HTTP</th><th className="py-2 text-right">Latency</th></tr></thead>
+          <tbody>{overview.recentChecks.map((item) => <tr key={item.path} className="border-b last:border-0"><td className="py-2.5 font-medium text-slate-700">{item.path}</td><td className="py-2.5"><StatusPill status={item.status === "passed" ? "Verified healthy" : "Failed"}/></td><td className="py-2.5 text-slate-600">{item.httpStatus ?? "—"}</td><td className="py-2.5 text-right tabular-nums text-slate-600">{item.durationMs} ms</td></tr>)}</tbody>
+        </table>
+      </div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Evidence storage is connected. Waiting for the first scheduled scan.</p>}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-900">Open incidents</h3><span className="text-xs tabular-nums text-slate-500">{overview?.openIncidents ?? 0} active</span></div>
+        {overview?.incidents?.length > 0 ? <div className="mt-3 space-y-2">{overview.incidents.map((incident) => <article key={incident.id} className="rounded-xl border border-rose-100 bg-rose-50/50 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{incident.title}</p><span className="text-[11px] font-semibold uppercase text-rose-700">{incident.severity} · {incident.status}</span></div>
+          <p className="mt-1 text-xs text-slate-600">Seen {new Date(incident.firstSeenAt).toLocaleString()} · {incident.occurrences} observations</p>
+        </article>)}</div> : <p className="mt-3 text-sm text-slate-500">No open incidents recorded by the connected public HTTP scanner.</p>}
+      </div>
+    </section>}
+
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {departments.map(([name, Icon]) => <article key={name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
