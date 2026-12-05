@@ -17,7 +17,7 @@ begin
     'public.main_workspace_approve_stock_count(text,uuid,text)'::regprocedure
   ] loop
     foreach v_field in array array['movement_type','reason','source_type','source_id','idempotency_key','request_fingerprint','effective_at'] loop
-      execute format('alter function %s set plivex.%I to %L',v_routine,v_field,'');
+      execute format('alter function %s set plivex.%I to %L',v_routine,'inventory_'||v_field,'');
     end loop;
   end loop;
 end;
