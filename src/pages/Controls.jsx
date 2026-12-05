@@ -4,19 +4,30 @@ import {
   Activity, AlertTriangle, Bell, BrainCircuit, CircleHelp,
   Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
   LayoutDashboard, LockKeyhole, Network, Search, Settings2, ShieldCheck,
-  Users, Wallet, Workflow, RefreshCw
+  Users, Wallet, Workflow, RefreshCw, Wrench
 } from "lucide-react";
 
 const departments = [
-  ["Executive Overview", LayoutDashboard], ["Live System Health", Activity],
-  ["Deep Website Scanner", Search], ["Button & Workflow Verification", Workflow],
-  ["Invoice & Financial Verification", FileCheck2], ["AI Root Cause Detective", BrainCircuit],
-  ["Security Operations Center", ShieldCheck], ["Database Inspector", Database],
-  ["API Diagnostics", Network], ["Customer Management", Users],
-  ["Revenue & Subscription Intelligence", Wallet], ["Global Country Operations", Globe2],
-  ["Nova AI Monitoring", BrainCircuit], ["GitHub & Deployment Center", GitBranch],
-  ["Incident Management", AlertTriangle], ["Performance Intelligence", Gauge],
-  ["Audit Logs", FileText], ["Notification Center", Bell], ["System Configuration", Settings2]
+  ["Executive Overview", LayoutDashboard],
+  ["Live System Health", Activity],
+  ["Deep Website Scanner", Search],
+  ["Button & Workflow Verification", Workflow],
+  ["Invoice & Financial Verification", FileCheck2],
+  ["AI Root Cause Detective", BrainCircuit],
+  ["AI Repair Guidance", Wrench],
+  ["Security Operations Center", ShieldCheck],
+  ["Database Inspector", Database],
+  ["API Diagnostics", Network],
+  ["Customer Management", Users],
+  ["Revenue & Subscription Intelligence", Wallet],
+  ["Global Country Operations", Globe2],
+  ["Nova AI Monitoring", BrainCircuit],
+  ["GitHub & Deployment Center", GitBranch],
+  ["Incident Management", AlertTriangle],
+  ["Performance Intelligence", Gauge],
+  ["Audit Logs", FileText],
+  ["Notification Center", Bell],
+  ["System Configuration", Settings2]
 ];
 
 function StatusPill({ status = "Untested" }) {
@@ -68,7 +79,7 @@ export default function Controls() {
     <h1 className="mt-4 text-xl font-bold text-slate-900">Controls access unavailable</h1>
     <p className="mt-2 text-sm text-slate-600">{error || "This account is not authorized for Platform Owner controls."}</p>
     <p className="mt-3 text-xs text-slate-500">Access requires the server-verified Platform Owner identity and an MFA-authenticated session (AAL2).</p>
-    <button onClick={load} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white"><RefreshCw className="h-4 w-4"/>Retry verification</button>
+    <button onClick={load} disabled={refreshing} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><RefreshCw className="h-4 w-4"/>Retry verification</button>
   </main>;
 
   const lastRun = overview?.lastRunAt ? new Date(overview.lastRunAt).toLocaleString() : "No scan evidence received";
@@ -91,17 +102,21 @@ export default function Controls() {
       </div>
     </header>
 
+    <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
+      <strong>Monitoring boundary:</strong> the scheduled GitHub check currently tests public HTTP availability only. Its reports are stored as workflow artifacts and are not yet connected to this dashboard. All other modules remain Untested until their own evidence collectors are implemented.
+    </section>
+
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {departments.map(([name, Icon]) => <article key={name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
-        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || "No verified monitoring evidence is connected for this module yet."}</p>
+        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Guidance" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : "No verified monitoring evidence is connected for this module yet.")}</p>
       </article>)}
     </section>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center gap-2"><CircleHelp className="h-5 w-5 text-violet-700"/><h2 className="font-semibold text-slate-900">AI diagnostic policy</h2></div>
-      <p className="mt-2 text-sm leading-6 text-slate-600">AI is read-only: it may analyze redacted logs, failed checks, traces and deployment evidence, then report the affected feature, probable cause, confidence and suggested repair. It cannot edit source code, create commits or pull requests, change infrastructure, or deploy fixes.</p>
+      <p className="mt-2 text-sm leading-6 text-slate-600">AI is read-only: it may analyze redacted logs, failed checks, traces and deployment evidence, then report the exact affected feature, evidence, probable root cause, confidence and suggested repair. All changes are made by a human after review. AI cannot edit source code, create commits or pull requests, change infrastructure, or deploy fixes.</p>
     </section>
     <p className="text-xs text-slate-500">Health states remain Untested until an automated check has actually run and its evidence has been stored. No estimated scores or synthetic results are displayed.</p>
   </main>;
