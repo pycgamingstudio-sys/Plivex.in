@@ -140,7 +140,7 @@ BEGIN
         SET status = 'resolved', resolved_at = now(), last_seen_at = v_checked_at
         WHERE check_key = v_path AND status IN ('open', 'acknowledged');
     ELSE
-      INSERT INTO owner_controls.incidents (
+      INSERT INTO owner_controls.incidents AS existing (
         check_key, title, severity, status, first_seen_at, last_seen_at, details
       ) VALUES (
         v_path, 'Public route availability check failed: ' || v_path,
@@ -150,7 +150,7 @@ BEGIN
       ON CONFLICT (check_key) WHERE status IN ('open', 'acknowledged')
       DO UPDATE SET
         last_seen_at = EXCLUDED.last_seen_at,
-        occurrences = owner_controls.incidents.occurrences + 1,
+        occurrences = existing.occurrences + 1,
         details = EXCLUDED.details;
     END IF;
   END LOOP;
