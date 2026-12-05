@@ -4,7 +4,7 @@ This PR does not change production secrets, apply migrations, or deploy Edge Fun
 
 ## Required one-time setup
 
-1. Apply `supabase/migrations/20261205000100_owner_controls_evidence_store.sql` after reviewing it. It creates an isolated `owner_controls` schema and does not alter customer/workspace tables.
+1. Apply `supabase/migrations/20261205072444_owner_controls_evidence_store.sql` after reviewing it. It creates an isolated `owner_controls` schema and does not alter customer/workspace tables.
 2. In Supabase Edge Function secrets, set:
    - `OWNER_AUTH_USER_ID`: the immutable Supabase Auth user UUID for the Platform Owner account.
    - `OWNER_CONTROLS_INGEST_TOKEN`: a newly generated high-entropy random token.
