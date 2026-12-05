@@ -116,14 +116,14 @@ export default function Controls() {
         </div>
       </div>
       <div className="grid gap-4 px-5 py-5 sm:grid-cols-3 md:px-8">
-        <div><p className="text-xs text-slate-500">Monitoring state</p><p className="mt-1 text-lg font-bold text-slate-900">{overview?.monitoringEnabled ? "Enabled" : "Not yet connected"}</p></div>
+        <div><p className="text-xs text-slate-500">Monitoring state</p><p className="mt-1 text-lg font-bold text-slate-900">{overview?.monitoringEnabled ? "Enabled" : overview?.evidenceConnected ? "Waiting for first scan" : "Not configured"}</p></div>
         <div><p className="text-xs text-slate-500">Latest evidence</p><p className="mt-1 text-sm font-semibold text-slate-900">{lastRun}</p></div>
         <div><p className="text-xs text-slate-500">Open incidents</p><p className="mt-1 text-lg font-bold text-slate-900">{Number.isInteger(overview?.openIncidents) ? overview.openIncidents : "Not available"}</p></div>
       </div>
     </header>
 
     <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
-      <strong>Monitoring boundary:</strong> the scheduled GitHub check currently tests public HTTP availability only. Its reports are stored as workflow artifacts and are not yet connected to this dashboard. All other modules remain Untested until their own evidence collectors are implemented.
+      <strong>Monitoring boundary:</strong> {overview?.evidenceConnected ? "Scheduled GitHub Actions public HTTP reports are connected to the private evidence store." : "Persistent evidence storage is not configured yet. After the documented migration, Edge Function deployment and shared ingest secret are set, scheduled reports will appear here."} The browser scan runs on demand and is session-only. All other modules remain Untested until their own evidence collectors are implemented.
     </section>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
