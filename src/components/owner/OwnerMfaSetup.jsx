@@ -24,6 +24,12 @@ export default function OwnerMfaSetup({ onVerified }) {
         setQrCode("");
         setPhase("challenge");
       } else {
+        // Remove an abandoned, unverified enrollment before issuing a fresh QR.
+        const abandoned = (factors?.totp || []).find((factor) => factor.status === "unverified");
+        if (abandoned) {
+          const { error: cleanupError } = await supabase.auth.mfa.unenroll({ factorId: abandoned.id });
+          if (cleanupError) throw cleanupError;
+        }
         const { data, error: enrollError } = await supabase.auth.mfa.enroll({
           factorType: "totp",
           friendlyName: "Plivex Controls"
@@ -55,8 +61,7 @@ export default function OwnerMfaSetup({ onVerified }) {
         code
       });
       if (verifyError) throw verifyError;
-      const { error: refreshError } = await supabase.auth.refreshSession();
-      if (refreshError) throw refreshError;
+      // challengeAndVerify updates the Supabase session to AAL2.
       onVerified?.();
     } catch (e) {
       setError(e?.message || "That code could not be verified. Check your authenticator and try again.");
