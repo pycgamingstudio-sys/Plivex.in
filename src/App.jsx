@@ -58,6 +58,7 @@ const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
 import WorkspacePlatformPage from "./pages/WorkspacePlatformPage";
 const NovaPage = lazy(() => import("./pages/NovaPage"));
+const Controls = lazy(() => import("./pages/Controls"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
 const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOnboardingPage"));
 
@@ -138,6 +139,9 @@ const AuthenticatedApp = () => {
       <Route path="/workspace/warehouses" element={<HomeGate initialTab="warehouses" />} />
       <Route path="/workspace/reconciliation" element={<HomeGate initialTab="reconciliation" />} />
       <Route element={<ProtectedRoute unauthenticatedElement={<Navigate to="/" replace />} />}>
+        <Route element={<AppLayout />}>
+          <Route path="/controls" element={<Controls />} />
+        </Route>
         <Route element={<TrialGate />}>
           <Route element={<RoleGuard />}>
             <Route path="/invoice-builder" element={<Home />} />

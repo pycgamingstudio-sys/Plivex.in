@@ -1,0 +1,196 @@
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/api/backendClient";
+import { runOwnerPublicAvailabilityScan } from "@/lib/owner/publicAvailability";
+import OwnerMfaSetup from "@/components/owner/OwnerMfaSetup";
+import {
+  Activity, AlertTriangle, Bell, BrainCircuit, CircleHelp,
+  Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
+  LayoutDashboard, LockKeyhole, Network, Search, Settings2, ShieldCheck,
+  Users, Wallet, Workflow, RefreshCw, Wrench
+} from "lucide-react";
+
+const departments = [
+  ["Executive Overview", LayoutDashboard],
+  ["Live System Health", Activity],
+  ["Deep Website Scanner", Search],
+  ["Button & Workflow Verification", Workflow],
+  ["Invoice & Financial Verification", FileCheck2],
+  ["AI Root Cause Detective", BrainCircuit],
+  ["AI Repair Engineer (guided)", Wrench],
+  ["Security Operations Center", ShieldCheck],
+  ["Database Inspector", Database],
+  ["API Diagnostics", Network],
+  ["Customer Management", Users],
+  ["Revenue & Subscription Intelligence", Wallet],
+  ["Global Country Operations", Globe2],
+  ["Nova AI Monitoring", BrainCircuit],
+  ["GitHub & Deployment Center", GitBranch],
+  ["Incident Management", AlertTriangle],
+  ["Performance Intelligence", Gauge],
+  ["Audit Logs", FileText],
+  ["Notification Center", Bell],
+  ["System Configuration", Settings2]
+];
+
+function StatusPill({ status = "Untested" }) {
+  const styles = {
+    "Verified healthy": "bg-emerald-50 text-emerald-700",
+    Degraded: "bg-amber-50 text-amber-800",
+    Failed: "bg-rose-50 text-rose-700",
+    Untested: "bg-slate-100 text-slate-600",
+    Stale: "bg-orange-50 text-orange-700",
+    Unavailable: "bg-slate-100 text-slate-500",
+    "Not configured": "bg-violet-50 text-violet-700"
+  };
+  return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${styles[status] || styles.Untested}`}>{status}</span>;
+}
+
+export default function Controls() {
+  const [access, setAccess] = useState("checking");
+  const [overview, setOverview] = useState(null);
+  const [error, setError] = useState("");
+  const [refreshing, setRefreshing] = useState(false);
+  const [publicScan, setPublicScan] = useState(null);
+  const [scanning, setScanning] = useState(false);
+  const [scanError, setScanError] = useState("");
+
+  const load = useCallback(async () => {
+    setRefreshing(true);
+    setError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", { body: { action: "overview" } });
+      if (invokeError) throw new Error(invokeError.message || "Owner authorization could not be verified.");
+      if (data?.mfaRequired) {
+        setAccess("mfa-required");
+        setOverview(null);
+        return;
+      }
+      if (!data?.authorized) {
+        setAccess("denied");
+        setOverview(null);
+        return;
+      }
+      setAccess("allowed");
+      setOverview(data.overview || null);
+    } catch (e) {
+      setAccess("unavailable");
+      setOverview(null);
+      setError(e?.message || "Controls service is unavailable.");
+    } finally {
+      setRefreshing(false);
+    }
+  }, []);
+
+  const runPublicScan = useCallback(async () => {
+    setScanning(true);
+    setScanError("");
+    try {
+      const report = await runOwnerPublicAvailabilityScan({ origin: window.location.origin });
+      setPublicScan(report);
+    } catch (e) {
+      setScanError(e?.message || "Public availability scan failed to start.");
+    } finally {
+      setScanning(false);
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  if (access === "checking") return <div className="mx-auto max-w-3xl p-8 text-center text-sm text-slate-500" role="status">Verifying private Platform Owner access…</div>;
+  if (access === "mfa-required") return <OwnerMfaSetup onVerified={() => { setAccess("checking"); void load(); }} />;
+  if (access !== "allowed") return <main className="mx-auto max-w-xl rounded-2xl border bg-white p-8 text-center shadow-sm">
+    <LockKeyhole className="mx-auto h-9 w-9 text-slate-500" />
+    <h1 className="mt-4 text-xl font-bold text-slate-900">Controls access unavailable</h1>
+    <p className="mt-2 text-sm text-slate-600">{error || "This account is not authorized for Platform Owner controls."}</p>
+    <p className="mt-3 text-xs text-slate-500">Access requires the server-verified Platform Owner identity and an MFA-authenticated session (AAL2).</p>
+    <button onClick={load} disabled={refreshing} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><RefreshCw className="h-4 w-4"/>Retry verification</button>
+  </main>;
+
+  const lastRun = overview?.lastRunAt ? new Date(overview.lastRunAt).toLocaleString() : "No scan evidence received";
+  return <main className="space-y-6">
+    <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
+      <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-900 px-5 py-7 text-white md:px-8">
+        <div className="flex flex-wrap items-start justify-between gap-4">
+          <div>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-violet-200">PLIVEX / PRIVATE COMPANY OPERATIONS</p>
+            <h1 className="mt-2 text-3xl font-bold tracking-tight">Controls</h1>
+            <p className="mt-2 max-w-2xl text-sm text-slate-200">One private place to inspect platform quality, security, operations and business health.</p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button onClick={runPublicScan} disabled={scanning} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50 disabled:opacity-60"><Search className={`h-4 w-4 ${scanning ? "animate-pulse" : ""}`}/>{scanning ? "Scanning…" : "Run public scan"}</button>
+            <button onClick={load} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/>Refresh access</button>
+          </div>
+        </div>
+      </div>
+      <div className="grid gap-4 px-5 py-5 sm:grid-cols-3 md:px-8">
+        <div><p className="text-xs text-slate-500">Monitoring state</p><p className="mt-1 text-lg font-bold text-slate-900">{overview?.monitoringEnabled ? "Enabled" : overview?.evidenceConnected ? "Waiting for first scan" : "Not configured"}</p></div>
+        <div><p className="text-xs text-slate-500">Latest evidence</p><p className="mt-1 text-sm font-semibold text-slate-900">{lastRun}</p></div>
+        <div><p className="text-xs text-slate-500">Open incidents</p><p className="mt-1 text-lg font-bold text-slate-900">{Number.isInteger(overview?.openIncidents) ? overview.openIncidents : "Not available"}</p></div>
+      </div>
+    </header>
+
+    <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
+      <strong>Monitoring boundary:</strong> {overview?.evidenceConnected ? "Scheduled GitHub Actions public HTTP reports are connected to the private evidence store." : "Persistent evidence storage is not configured yet. After the documented migration, Edge Function deployment and shared ingest secret are set, scheduled reports will appear here."} The browser scan runs on demand and is session-only. All other modules remain Untested until their own evidence collectors are implemented.
+    </section>
+
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Public website availability</h2>
+          <p className="mt-1 text-xs text-slate-500">A live, read-only scan from this browser. It does not test authenticated or financial workflows.</p>
+        </div>
+        {publicScan && <span className="text-xs text-slate-500">Checked {new Date(publicScan.checkedAt).toLocaleString()}</span>}
+      </div>
+      {scanError && <p role="alert" className="mt-3 text-sm text-rose-700">{scanError}</p>}
+      {!publicScan && <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No browser scan has been run in this session.</p>}
+      {publicScan && <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-3">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Routes checked</p><p className="mt-1 text-xl font-bold text-slate-900">{publicScan.results.length}</p></div>
+          <div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Passed</p><p className="mt-1 text-xl font-bold text-emerald-800">{publicScan.results.filter((item) => item.status === "passed").length}</p></div>
+          <div className="rounded-xl bg-rose-50 p-3"><p className="text-xs text-rose-700">Failed</p><p className="mt-1 text-xl font-bold text-rose-800">{publicScan.results.filter((item) => item.status === "failed").length}</p></div>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[420px] text-left text-sm">
+            <thead><tr className="border-b text-xs text-slate-500"><th className="py-2 font-semibold">Route</th><th className="py-2 font-semibold">Result</th><th className="py-2 text-right font-semibold">Latency</th></tr></thead>
+            <tbody>{publicScan.results.map((item) => <tr key={item.path} className="border-b last:border-0"><td className="py-2.5 font-medium text-slate-700">{item.path}</td><td className="py-2.5"><StatusPill status={item.status === "passed" ? "Verified healthy" : "Failed"}/></td><td className="py-2.5 text-right tabular-nums text-slate-600">{item.durationMs} ms</td></tr>)}</tbody>
+          </table>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-amber-700">This is a browser-triggered availability check only. It does not verify visual rendering, buttons, login flows, invoices, payments, database integrity, tenant isolation or Nova AI. Results are not persisted and expire when this page session ends.</p>
+      </>}
+    </section>
+
+    {overview?.evidenceConnected && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="text-base font-semibold text-slate-900">Scheduled scan evidence</h2><p className="mt-1 text-xs text-slate-500">Persisted GitHub Actions results. Only public HTTP availability is covered.</p></div>
+        <StatusPill status={overview?.monitoringEnabled ? "Verified healthy" : overview?.lastRunAt ? "Stale" : "Not configured"}/>
+      </div>
+      {overview?.recentChecks?.length > 0 ? <div className="mt-4 overflow-x-auto">
+        <table className="w-full min-w-[480px] text-left text-sm">
+          <thead><tr className="border-b text-xs text-slate-500"><th className="py-2">Route</th><th className="py-2">Result</th><th className="py-2">HTTP</th><th className="py-2 text-right">Latency</th></tr></thead>
+          <tbody>{overview.recentChecks.map((item) => <tr key={item.path} className="border-b last:border-0"><td className="py-2.5 font-medium text-slate-700">{item.path}</td><td className="py-2.5"><StatusPill status={item.status === "passed" ? "Verified healthy" : "Failed"}/></td><td className="py-2.5 text-slate-600">{item.httpStatus ?? "—"}</td><td className="py-2.5 text-right tabular-nums text-slate-600">{item.durationMs} ms</td></tr>)}</tbody>
+        </table>
+      </div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Evidence storage is connected. Waiting for the first scheduled scan.</p>}
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-900">Open incidents</h3><span className="text-xs tabular-nums text-slate-500">{overview?.openIncidents ?? 0} active</span></div>
+        {overview?.incidents?.length > 0 ? <div className="mt-3 space-y-2">{overview.incidents.map((incident) => <article key={incident.id} className="rounded-xl border border-rose-100 bg-rose-50/50 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{incident.title}</p><span className="text-[11px] font-semibold uppercase text-rose-700">{incident.severity} · {incident.status}</span></div>
+          <p className="mt-1 text-xs text-slate-600">Seen {new Date(incident.firstSeenAt).toLocaleString()} · {incident.occurrences} observations</p>
+        </article>)}</div> : <p className="mt-3 text-sm text-slate-500">No open incidents recorded by the connected public HTTP scanner.</p>}
+      </div>
+    </section>}
+
+    {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {departments.map(([name, Icon]) => <article key={name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+        <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
+        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : "No verified monitoring evidence is connected for this module yet.")}</p>
+      </article>)}
+    </section>
+
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex items-center gap-2"><CircleHelp className="h-5 w-5 text-violet-700"/><h2 className="font-semibold text-slate-900">AI diagnostic policy</h2></div>
+      <p className="mt-2 text-sm leading-6 text-slate-600">AI is read-only: it may analyze redacted logs, failed checks, traces and deployment evidence, then report the exact affected feature, evidence, probable root cause, confidence and suggested repair. All changes are made by a human after review. AI cannot edit source code, create commits or pull requests, change infrastructure, or deploy fixes.</p>
+    </section>
+    <p className="text-xs text-slate-500">Health states remain Untested until an automated check has actually run and its evidence has been stored. No estimated scores or synthetic results are displayed.</p>
+  </main>;
+}
