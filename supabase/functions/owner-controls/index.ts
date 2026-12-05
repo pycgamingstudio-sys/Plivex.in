@@ -3,7 +3,7 @@ import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://plivex.in",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
   "Vary": "Origin"
 };
