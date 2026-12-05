@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://plivex.in",
@@ -36,18 +37,28 @@ Deno.serve(async (req) => {
   if (!ownerId || !supabaseUrl || !anonKey) return json({ authorized: false, error: "Owner controls are not configured" }, 503);
 
   const claims = jwtClaims(token);
-  if (claims?.aal !== "aal2") return json({ authorized: false, error: "Multi-factor authentication is required" }, 403);
+  if (!claims || typeof claims !== "object" || Array.isArray(claims)) {
+    return json({ authorized: false, error: "Invalid authentication token" }, 401);
+  }
 
   const client = createClient(supabaseUrl, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } }, auth: { persistSession: false, autoRefreshToken: false } });
   const { data: { user }, error } = await client.auth.getUser(token);
-  if (error || !user || user.id !== ownerId) return json({ authorized: false, error: "Platform Owner access denied" }, 403);
+  if (error || !user) return json({ authorized: false, error: "Authentication token could not be verified" }, 401);
+
+  const access = evaluateOwnerControlsAccess({ claims, ownerId, userId: user.id });
+  if (!access.allowed) {
+    const status = access.reason === "mfa_required" ? 403 : 403;
+    const message = access.reason === "mfa_required"
+      ? "Multi-factor authentication is required"
+      : "Platform Owner access denied";
+    return json({ authorized: false, error: message }, status);
+  }
 
   let body: { action?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400); }
   if (body.action !== "overview") return json({ error: "Unsupported action" }, 400);
 
-  // This endpoint intentionally reports no fabricated monitoring values. Evidence
-  // storage and scheduled collectors are added in later implementation stages.
+  // No fabricated metrics: only collectors with persisted evidence may populate this response.
   return json({
     authorized: true,
     overview: {
