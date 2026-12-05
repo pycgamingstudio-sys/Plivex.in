@@ -306,6 +306,10 @@ BEGIN
   if v_result->>'status' is distinct from 'partially_delivered' then raise exception 'First proof should leave remainder open: %',v_result; end if;
 
   update public.stock set quantity=2 where id=v_stock;
+  if not exists(select 1 from public.inventory_stock_movements where workspace_id=v_workspace and stock_id=v_stock
+    and movement_type='adjustment' and quantity_delta=2 and idempotency_key is null and source_document_id is null) then
+    raise exception 'Independent stock receipt inherited the prior dispatch context';
+  end if;
   v_result:=public.main_workspace_replenish_fulfilment_backorder(v_workspace,v_id,v_line,v_backorder_key);
   if (v_result->>'remaining_backorder')::numeric is distinct from 0 then raise exception 'Delivery blocked backorder replenishment: %',v_result; end if;
   v_result:=public.main_workspace_dispatch_fulfilment(v_workspace,v_id,v_items,v_dispatch_key);

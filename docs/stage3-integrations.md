@@ -82,3 +82,13 @@ Never paste provider secrets into chat. Use the Supabase project secret-manageme
 ## Non-deployment guarantee
 
 Stage 3 changes are intended for a review branch and disposable CI databases only. No production migration, production deployment, live provider activation, customer message or payment capture is authorized by this work.
+
+## Queue health check
+
+Use the service-operator database session to inspect webhook and automation backlog for one workspace.
+
+```sql
+select public.main_workspace_queue_health('<workspace-id>', now() - interval '20 minutes');
+```
+
+The output includes pending, retrying and dead-letter counts. The overdue count includes only work already eligible for another attempt by the supplied cutoff. Dead letters are tracked separately and require the existing operator replay flow. The query returns aggregate counts and timestamps. Set alert timing and escalation ownership during operational acceptance.

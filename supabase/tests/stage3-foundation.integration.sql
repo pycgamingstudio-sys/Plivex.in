@@ -438,6 +438,17 @@ begin
     raise exception 'Webhook retry budget did not dead-letter the event: %, %',v_state,v_attempts;
   end if;
 
+  insert into public.workspace_event_outbox(workspace_id,event_type,entity_type,entity_id,dedupe_key,payload,next_attempt_at)
+  values(v_workspace,'invoice.created','invoice','queue-health-fixture','queue-health-overdue','{}',now()-interval '40 minutes');
+  if not coalesce(public.main_workspace_queue_health(v_workspace,now()-interval '20 minutes')->'queues' @>
+    '{"webhooks":{"dead_letters":1,"overdue":0},"automation":{"overdue":1}}',false) then
+    raise exception 'Queue health did not distinguish expired retries from overdue eligible work';
+  end if;
+  if public.main_workspace_queue_health('queue-health-missing-workspace',now()) is not null
+    or has_function_privilege('authenticated','public.main_workspace_queue_health(text,timestamptz)','execute') then
+    raise exception 'Queue health must be workspace-scoped and service-role-only';
+  end if;
+
 end $$;
 drop trigger if exists test_stage3_fail_webhook_outbox on public.workspace_event_outbox;
 drop function if exists public.test_stage3_fail_webhook_outbox();
