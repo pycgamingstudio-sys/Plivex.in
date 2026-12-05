@@ -24,15 +24,16 @@ Deno.serve(async (req) => {
   try { payload = JSON.parse(raw); } catch { return json({ error: "Invalid JSON report" }, 400); }
 
   const validation = validateOwnerPublicScanReport(payload);
-  if (!validation.valid) return json({ error: "Invalid public scan report", reason: validation.reason }, 400);
+  const validatedReport = validation.report;
+  if (!validation.valid || !validatedReport) return json({ error: "Invalid public scan report", reason: validation.reason }, 400);
 
   const client = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: runId, error } = await client.rpc("owner_controls_ingest_public_scan", { p_report: validation.report });
+  const { data: runId, error } = await client.rpc("owner_controls_ingest_public_scan", { p_report: validatedReport });
   if (error || !runId) return json({ error: "Evidence could not be stored" }, 503);
 
   return json({
-    accepted: true, runId, checkedAt: validation.report.checkedAt,
-    resultCount: validation.report.results.length,
-    failedCount: validation.report.results.filter((item) => item.status === "failed").length
+    accepted: true, runId, checkedAt: validatedReport.checkedAt,
+    resultCount: validatedReport.results.length,
+    failedCount: validatedReport.results.filter((item) => item.status === "failed").length
   }, 201);
 });
