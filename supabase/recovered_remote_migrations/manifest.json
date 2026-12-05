@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 191,
+  "local_migration_files": 192,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -524,7 +524,8 @@
     "20261204150000_main_workspace_crm_contact_match.sql",
     "20261204154005_main_workspace_serial_registration_atomicity.sql",
     "20261205010802_main_workspace_persistent_lead_source_records.sql",
-    "20261205010956_main_workspace_grandfathered_contract_review.sql"
+    "20261205010956_main_workspace_grandfathered_contract_review.sql",
+    "20261205011215_main_workspace_fulfilment_resume_after_partial_delivery.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",

@@ -273,4 +273,64 @@ BEGIN
 END;
 $serial_trace$;
 
+DO $partial_fulfilment$
+DECLARE
+  v_workspace constant text := 'workspace-sales-documents-regression';
+  v_warehouse uuid;
+  v_stock uuid;
+  v_id uuid;
+  v_line uuid;
+  v_result jsonb;
+  v_backorder_key uuid := gen_random_uuid();
+  v_dispatch_key uuid := gen_random_uuid();
+  v_proof constant jsonb := '{"reference":"POD-test","received_by":"Test recipient"}';
+  v_items jsonb;
+BEGIN
+  insert into public.warehouses(workspace_id,code,name) values(v_workspace,'PART-SHIP','Split shipment') returning id into v_warehouse;
+  insert into public.stock(workspace_id,name,quantity,warehouse_id) values(v_workspace,'Split shipment stock',2,v_warehouse) returning id into v_stock;
+
+  v_result:=public.main_workspace_create_fulfilment(v_workspace,v_warehouse,'manual_order','PARTIAL-QA',
+    jsonb_build_array(jsonb_build_object('stock_id',v_stock,'quantity',4)),gen_random_uuid());
+  if v_result->>'status' is distinct from 'backordered' then raise exception 'Expected a split reservation: %',v_result; end if;
+  v_id:=(v_result->>'fulfilment_id')::uuid;
+  select id into strict v_line from public.sales_fulfilment_lines where workspace_id=v_workspace and fulfilment_id=v_id;
+  v_items:=jsonb_build_array(jsonb_build_object('line_id',v_line,'quantity',2));
+
+  v_result:=public.main_workspace_set_fulfilment_stage(v_workspace,v_id,'picking');
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Could not pick first shipment: %',v_result; end if;
+  v_result:=public.main_workspace_set_fulfilment_stage(v_workspace,v_id,'packed');
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Could not pack first shipment: %',v_result; end if;
+  v_result:=public.main_workspace_dispatch_fulfilment(v_workspace,v_id,v_items,gen_random_uuid());
+  if v_result->>'status' is distinct from 'partially_dispatched' then raise exception 'Could not dispatch first shipment: %',v_result; end if;
+  v_result:=public.main_workspace_record_fulfilment_delivery(v_workspace,v_id,v_items,v_proof,gen_random_uuid());
+  if v_result->>'status' is distinct from 'partially_delivered' then raise exception 'First proof should leave remainder open: %',v_result; end if;
+
+  update public.stock set quantity=2 where id=v_stock;
+  v_result:=public.main_workspace_replenish_fulfilment_backorder(v_workspace,v_id,v_line,v_backorder_key);
+  if (v_result->>'remaining_backorder')::numeric is distinct from 0 then raise exception 'Delivery blocked backorder replenishment: %',v_result; end if;
+  v_result:=public.main_workspace_dispatch_fulfilment(v_workspace,v_id,v_items,v_dispatch_key);
+  if v_result->>'status' is distinct from 'dispatched' then raise exception 'Could not dispatch remainder: %',v_result; end if;
+  v_result:=public.main_workspace_replenish_fulfilment_backorder(v_workspace,v_id,v_line,v_backorder_key);
+  if v_result->>'duplicate' is distinct from 'true' then raise exception 'Backorder retry failed after status changed: %',v_result; end if;
+  v_result:=public.main_workspace_dispatch_fulfilment(v_workspace,v_id,v_items,v_dispatch_key);
+  if v_result->>'duplicate' is distinct from 'true' then raise exception 'Dispatch retry was not idempotent: %',v_result; end if;
+  v_result:=public.main_workspace_record_fulfilment_delivery(v_workspace,v_id,v_items,v_proof,gen_random_uuid());
+  if v_result->>'status' is distinct from 'delivered' then raise exception 'Remaining delivery failed: %',v_result; end if;
+  v_result:=public.main_workspace_close_fulfilment(v_workspace,v_id,'All customer units received');
+  if v_result->>'status' is distinct from 'closed'
+    or (select quantity from public.stock where id=v_stock) is distinct from 0
+    or not exists(select 1 from public.sales_fulfilment_lines where id=v_line
+      and dispatched_quantity=4 and delivered_quantity=4 and backorder_quantity=0) then
+    raise exception 'Closing split deliveries did not reconcile quantities: %',v_result;
+  end if;
+  v_result:=public.main_workspace_list_fulfilments(v_workspace);
+  if not coalesce(v_result->'fulfilments' @> jsonb_build_array(jsonb_build_object(
+    'id',v_id,'reference','PARTIAL-QA','status','closed','lines',jsonb_build_array(jsonb_build_object('id',v_line,'delivered',4))
+  )),false) then raise exception 'Stored fulfilment was not returned through the workspace list: %',v_result; end if;
+  if public.main_workspace_list_fulfilments('workspace-india-regression')->>'reason' is distinct from 'forbidden' then
+    raise exception 'Fulfilment list crossed workspace scope';
+  end if;
+END;
+$partial_fulfilment$;
+
 rollback;

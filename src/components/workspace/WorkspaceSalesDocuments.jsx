@@ -1,6 +1,7 @@
 import { useCallback,useEffect,useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
+import WorkspaceFulfilment from "./WorkspaceFulfilment.jsx";
 import { ClipboardList,PackageCheck,ReceiptText,Plus,Trash2 } from "lucide-react";
 
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
@@ -54,6 +55,7 @@ export default function WorkspaceSalesDocuments(){
    <div className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Delivery challans</h2></div>
    <div className="mt-3 space-y-2">{challans.map(c=><div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2"><div><p className="text-sm font-semibold">{c.challan_number} · {c.client_name}</p><p className="text-xs text-slate-500">{c.status} · {c.dispatch_date} · {(c.items||[]).map(i=>i.description+" × "+i.quantity).join(", ")}</p></div><div className="flex gap-2">{c.status==="draft"&&canHandleChallans&&<><button className={outline} disabled={busy} onClick={()=>status("delivery_challan",c.id,"dispatched","Challan marked dispatched.")}>Dispatch</button><button className={outline} disabled={busy} onClick={()=>status("delivery_challan",c.id,"cancelled","Draft challan cancelled; reserved quantities released.")}>Cancel</button></>}{c.status==="dispatched"&&canHandleChallans&&<button className={outline} disabled={busy} onClick={()=>status("delivery_challan",c.id,"received","Delivery receipt recorded.")}>Mark received</button>}</div></div>)}{!challans.length&&<p className="text-xs text-slate-500">No delivery challans yet.</p>}</div>
   </section>
+  {canHandleChallans&&workspaceId&&<WorkspaceFulfilment key={workspaceId} workspaceId={workspaceId} role={user.role}/>}
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Credit & debit notes</h2></div>
    <p className="mt-1 text-xs text-slate-500">Credit notes are capped at the remaining issued invoice total. Issuing a note records its lifecycle; it does not silently post a journal entry or submit a government return.</p>
