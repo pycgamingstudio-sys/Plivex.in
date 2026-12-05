@@ -8,7 +8,7 @@ CREATE ROLE service_role NOLOGIN BYPASSRLS;
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 
-\i supabase/migrations/20261205000100_owner_controls_evidence_store.sql
+\i supabase/migrations/20261205072444_owner_controls_evidence_store.sql
 
 DO $$
 DECLARE
