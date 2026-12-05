@@ -28,7 +28,7 @@ export function usePaywall() {
 
 export function PaywallProvider({ children }) {
   const { user, isAuthenticated, authChecked } = useAuth();
-  const { accessStatus, planLoading, verified, featureCatalog, refreshAccessStatus } = useVerifiedAccess(
+  const { accessStatus, brandingAccess, planLoading, featureCatalog, refreshAccessStatus } = useVerifiedAccess(
     isAuthenticated ? user?.id : null,
     user?.workspace_id,
   );
@@ -40,7 +40,7 @@ export function PaywallProvider({ children }) {
   const planStartedAt = accessStatus.startedAt || "";
   const planExpiresAt = accessStatus.expiresAt || "";
   const planResetsAt = accessStatus.resetsAt || accessStatus.resets_at || "";
-  const brandingPlan = resolveBrandingPlan({ plan, expiresAt: planExpiresAt, verified });
+  const brandingPlan = resolveBrandingPlan({ plan: brandingAccess.plan, expiresAt: brandingAccess.expiresAt, verified: true });
 
   // Cashfree returns the customer here after the backend verifies the payment.
   // The query flag only drives the confirmation message — premium itself is always
