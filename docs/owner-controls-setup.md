@@ -10,7 +10,7 @@ This PR does not change production secrets, apply migrations, or deploy Edge Fun
    - `OWNER_CONTROLS_INGEST_TOKEN`: a newly generated high-entropy random token.
 3. In GitHub repository Settings → Secrets and variables → Actions, add repository secret `OWNER_CONTROLS_INGEST_TOKEN` with the same token. Never put it in source code, frontend variables, issues, or chat.
 4. Deploy Edge Functions `owner-controls` and `owner-controls-ingest`. The ingest function has gateway JWT verification disabled because it authenticates only with the dedicated shared secret; it must never be exposed to browser clients.
-5. Enroll the Platform Owner account in Supabase MFA and confirm its access token reaches AAL2 before using Controls.
+5. Sign in to the Platform Owner account and open `/controls`. The owner-only screen will guide first-time TOTP enrollment with a QR code, or challenge an already-enrolled authenticator. Scan the QR in an authenticator app, enter the six-digit code, and continue only after Supabase confirms AAL2.
 
 Supabase supplies `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Do not copy it into GitHub, the browser, or application build variables.
 
