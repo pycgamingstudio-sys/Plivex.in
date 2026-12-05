@@ -112,3 +112,10 @@ test("loads Global context for procurement-only analytics requests", () => {
   assert.equal(policy.loadGlobalContext, true);
   assert.equal(policy.requestClass, "business");
 });
+
+test("an operations review loads Main Workspace analytics without requiring an accounting keyword", () => {
+  const current = getAssistantRequestPolicy({ isGlobalWorkspace: true, needsAnalytics: true });
+  assert.equal(current.loadGlobalContext, true);
+  assert.equal(current.requestClass, "business");
+  assert.equal(getAssistantRequestPolicy({ needsAnalytics: true }).loadGlobalContext, false);
+});

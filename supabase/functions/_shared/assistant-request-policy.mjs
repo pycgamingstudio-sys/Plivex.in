@@ -41,6 +41,7 @@ export function getAssistantRequestPolicy({
   needsAnalytics = false,
 } = {}) {
   const needsGlobalContext = Boolean(
+    (isGlobalWorkspace && needsAnalytics) ||
     needsGlobalFinanceContext ||
     needsGlobalClientContext ||
     needsGlobalExpenseContext ||

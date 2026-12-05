@@ -56,3 +56,20 @@ test("verified Global workspace analytics produce currency-safe cards and charts
   assert.ok(result.blocks.some((block) => block.type === "chart" && block.title.includes("AUD")));
   assert.ok(result.suggestions.length <= 4);
 });
+
+test("an operations review shows only verified issues with positive counts", () => {
+  const globalBusinessContext = { business_analytics: { ok: true, verified: true, insights: [
+    { type: "overdue_receivables", count: 3 },
+    { type: "expired_inventory", count: "2" },
+    { type: "low_stock", count: 0 },
+    { type: "overdue_purchase_orders", count: null },
+    { type: "unsupported", count: 99 },
+  ] } };
+  const result = buildNovaResponseBlocks({ operationsReview: true, globalBusinessContext });
+  assert.deepEqual(result.blocks[0].items, [
+    { label: "Expired inventory batches", value: "2", tone: "down" },
+    { label: "Overdue invoices", value: "3", tone: "down" },
+  ]);
+  globalBusinessContext.business_analytics.verified = false;
+  assert.deepEqual(buildNovaResponseBlocks({ operationsReview: true, globalBusinessContext }).blocks, []);
+});

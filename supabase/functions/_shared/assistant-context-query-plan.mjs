@@ -1,5 +1,14 @@
 const matches = (value, pattern) => pattern.test(String(value || "").toLowerCase());
 
+export function isOperationsReviewRequest(userText = "") {
+  const text = String(userText).slice(0, 5000);
+  return /\b(?:operations? (?:review|overview|audit|health)|business health(?: check)?|how (?:is|are) (?:my|our|the) (?:business|operations) (?:doing|running))\b/i.test(text)
+    || /\b(?:review|audit|assess|analy[sz]e|evaluate|check|improve)\b[^.!?\n]{0,65}\b(?:(?:my|our|the|this) (?:business|workspace)(?! (?:profile|name|settings|address|plan))|(?:business )?operations)\b/i.test(text)
+    || (/\b(?:my|our|this) (?:business|workspace|operations)\b/i.test(text) && /\b(?:internal (?:issues|problems|bottlenecks)|areas? (?:for|to) improv(?:e|ement)|what(?: is|'s) wrong|what should (?:I|we) improve)\b/i.test(text))
+    || /\b(?:mera|mere|hamara|hamare) (?:business|vyapar|karobar|kaam)\b[^.!?\n]{0,65}\b(?:kaisa chal|kaise chal|dikkat|kami|sudhar|behtar|improve|review)/i.test(text)
+    || /(?:व्यापार|बिज़?नेस|कारोबार|कामकाज)[^।!?\n]{0,65}(?:समीक्षा|सुधार|दिक्कत|समस्या|कैसा चल)/u.test(text);
+}
+
 export function getLiveContextQueryPlan(userText = "") {
   const text = String(userText || "").slice(0, 5000);
   const finance = matches(text, /\b(sales|revenue|profit|loss|cash flow|financial|finance|income|turnover|performance|business report|business performance|growth|p&l)\b|बिक्री|मुनाफा|लाभ|नुकसान|कमाई|आमदनी|व्यापार की स्थिति/);
@@ -14,17 +23,18 @@ export function getLiveContextQueryPlan(userText = "") {
   const profileIntent = matches(text, /\b(business profile|company profile|business details|gstin|tax registration|my business|workspace settings|country|currency)\b|व्यवसाय प्रोफाइल|जीएसटीआईएन/);
   const invoiceCreateIntent = matches(text, /\b(create|make|new|draft|prepare|bana|banao|banana)\b.*\b(invoice|bill|quotation|quote)\b|\b(invoice|bill|quotation|quote)\b.*\b(create|make|new|draft|prepare)\b/);
 
-  const inventory = inventoryIntent || purchasingIntent;
+  const operationsReview = isOperationsReviewRequest(text);
+  const inventory = inventoryIntent || purchasingIntent || operationsReview;
   return {
-    invoices: invoiceIntent || finance || invoiceCreateIntent,
+    invoices: invoiceIntent || finance || invoiceCreateIntent || operationsReview,
     clients: clientIntent || (invoiceCreateIntent && matches(text, /\b(client|customer|grahak)\b|ग्राहक/)),
-    stock: inventoryIntent || purchasingIntent || invoiceCreateIntent,
-    expenses: expenseIntent || finance,
+    stock: inventory || invoiceCreateIntent,
+    expenses: expenseIntent || finance || operationsReview,
     quotations: quotationIntent || invoiceCreateIntent,
     leads: leadIntent,
     services: serviceIntent || invoiceCreateIntent,
     businessProfile: profileIntent || finance || invoiceIntent || expenseIntent || invoiceCreateIntent,
-    purchasing: purchasingIntent,
+    purchasing: purchasingIntent || operationsReview,
     inventory,
   };
 }
