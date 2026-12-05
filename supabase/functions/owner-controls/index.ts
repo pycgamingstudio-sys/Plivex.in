@@ -47,26 +47,48 @@ Deno.serve(async (req) => {
 
   const access = evaluateOwnerControlsAccess({ claims, ownerId, userId: user.id });
   if (!access.allowed) {
-    const status = access.reason === "mfa_required" ? 403 : 403;
     const message = access.reason === "mfa_required"
       ? "Multi-factor authentication is required"
       : "Platform Owner access denied";
-    return json({ authorized: false, error: message }, status);
+    return json({ authorized: false, error: message }, 403);
   }
 
   let body: { action?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400); }
   if (body.action !== "overview") return json({ error: "Unsupported action" }, 400);
 
-  // No fabricated metrics: only collectors with persisted evidence may populate this response.
-  return json({
-    authorized: true,
-    overview: {
-      monitoringEnabled: false,
-      lastRunAt: null,
-      openIncidents: null,
-      moduleStatuses: {},
-      moduleSummaries: {}
-    }
+  const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  if (!serviceRoleKey) {
+    return json({
+      authorized: true,
+      overview: {
+        monitoringEnabled: false,
+        evidenceConnected: false,
+        lastRunAt: null,
+        openIncidents: null,
+        moduleStatuses: {},
+        moduleSummaries: {}
+      }
+    });
+  }
+
+  const admin = createClient(supabaseUrl, serviceRoleKey, {
+    auth: { persistSession: false, autoRefreshToken: false }
   });
+  const { data: overview, error: overviewError } = await admin.rpc("owner_controls_overview");
+  if (overviewError || !overview || typeof overview !== "object") {
+    return json({
+      authorized: true,
+      overview: {
+        monitoringEnabled: false,
+        evidenceConnected: false,
+        lastRunAt: null,
+        openIncidents: null,
+        moduleStatuses: {},
+        moduleSummaries: {}
+      }
+    });
+  }
+
+  return json({ authorized: true, overview });
 });
