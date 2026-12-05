@@ -72,3 +72,7 @@ verify_jwt = false
 # Private company Controls: gateway JWT validation plus handler-level owner ID and AAL2 checks.
 [functions.owner-controls]
 verify_jwt = true
+
+# GitHub Actions public scan ingestion uses a dedicated shared token in the handler.
+[functions.owner-controls-ingest]
+verify_jwt = false
