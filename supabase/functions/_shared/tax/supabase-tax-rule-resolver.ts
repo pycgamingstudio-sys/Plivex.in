@@ -61,6 +61,7 @@ export async function resolveSupabaseTaxRule(
     .select("country_code,jurisdiction_id,currency_code,tax_code,version,treatment,effective_from,effective_to,reviewed_on,reviewed_by,source_url,components,status")
     .eq("country_code", countryCode)
     .eq("jurisdiction_id", jurisdictionId)
+    .eq("treatment", treatment)
     .in("status", statuses)
     .lte("effective_from", invoiceDate)
     .or("effective_to.is.null,effective_to.gte." + invoiceDate)
@@ -71,7 +72,6 @@ export async function resolveSupabaseTaxRule(
   // records already contain the applicable GST/HST/PST/QST components.
   if (countryCode === "CA") rows = rows.filter((row: any) => row.tax_code !== "GST_FED_BASE");
   if (requestedTaxCode) rows = rows.filter((row: any) => row.tax_code === requestedTaxCode);
-  if (input.treatment) rows = rows.filter((row: any) => row.treatment === input.treatment);
   if (!rows.length) return { ok:false, code:"NO_EFFECTIVE_TAX_RULE", message:allowDraft
     ? "No effective rule exists for this workspace country and jurisdiction."
     : "No production-published tax rule exists for this workspace country and jurisdiction." };

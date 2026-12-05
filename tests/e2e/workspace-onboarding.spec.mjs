@@ -27,10 +27,11 @@ const templates = {
   GB: ["services", ["expenses", "crm", "leads", "reports"]],
   AE: ["manufacturing", ["expenses", "reports", "inventoryWorkspace"]],
 };
-const restrictedRoles = { IN: "employee", US: "manager", GB: "accountant", AE: "storekeeper" };
+const restrictedRoles = ["employee", "manager", "accountant", "storekeeper"];
 
 for (const [countryCode, countryName, currency, localeCode] of countries) {
   test(`Main Workspace onboarding submits ${countryCode} and displays ${currency}`, async ({ page }) => {
+    test.setTimeout(60_000);
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
     const tokenPart = data => Buffer.from(JSON.stringify(data)).toString("base64url");
     const session = {
@@ -106,8 +107,10 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
-    role = restrictedRoles[countryCode] || "employee";
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page).not.toHaveURL(/\/settings$/);
+    for (const restrictedRole of restrictedRoles) {
+      role = restrictedRole;
+      await page.goto("/settings", { waitUntil: "domcontentloaded" });
+      await expect(page, `${countryCode} ${restrictedRole} should be redirected from Settings`).toHaveURL("/");
+    }
   });
 }

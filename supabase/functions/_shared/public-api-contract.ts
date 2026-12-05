@@ -75,6 +75,27 @@ export function normalizePublicApiLead(input: unknown): { ok: true; value: Publi
   };
 }
 
+const MCP_METHOD_ACTIONS = new Map([
+  ["initialize", "mcp.initialize"],
+  ["ping", "mcp.ping"],
+  ["tools/list", "mcp.tools/list"],
+  ["tools/call", "mcp.tools/call"],
+  ["notifications/initialized", "notification"],
+]);
+
+export function routeMcpRequest(body: Record<string, unknown>) {
+  const method = typeof body.method === "string" ? body.method : "";
+  const action = MCP_METHOD_ACTIONS.get(method);
+  if (!Object.hasOwn(body, "jsonrpc") && !action && (body.action || !Object.hasOwn(body, "method"))) {
+    return { kind: "regular" as const };
+  }
+  if (body.jsonrpc !== undefined && body.jsonrpc !== "2.0") return { kind: "invalid" as const };
+  if (!action) return { kind: "unknown" as const };
+  if (body.action !== undefined && body.action !== action) return { kind: "invalid" as const };
+  if (action === "notification") return { kind: "notification" as const };
+  return { kind: "mcp" as const, action };
+}
+
 export function publicApiError(code: string, requestId: string) {
   const definitions: Record<string, { status: number; message: string; retryable: boolean }> = {
     API_KEY_REQUIRED: { status: 401, message: "An API key is required.", retryable: false },

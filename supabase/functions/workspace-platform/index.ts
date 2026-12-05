@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
-import { decodePublicApiCursor, encodePublicApiCursor, normalizePublicApiLead, parsePublicApiLimit, publicApiError } from "../_shared/public-api-contract.ts";
+import { decodePublicApiCursor, encodePublicApiCursor, normalizePublicApiLead, parsePublicApiLimit, publicApiError, routeMcpRequest } from "../_shared/public-api-contract.ts";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -297,6 +297,7 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     return { api_version: "v1", ...data };
   }
   if(action.startsWith("mcp.") && (!scope("mcp.read") || !scope("workspace.read"))) throw new Error("API_SCOPE_DENIED");
+  if (action === "mcp.ping") return { jsonrpc:"2.0", id:body.id ?? null, result:{} };
   if (action === "mcp.initialize") return { jsonrpc:"2.0", id:body.id ?? null, result:{ protocolVersion:"2025-03-26", capabilities:{tools:{}}, serverInfo:{name:"Plivex Main Workspace",version:"1.0.0"} } };
   if (action === "mcp.tools/list") return { jsonrpc:"2.0", id:body.id ?? null, result:{ tools:[
     {name:"workspace_summary",description:"Read aggregate workspace settings and counts",inputSchema:{type:"object",properties:{},additionalProperties:false}},
@@ -396,8 +397,14 @@ Deno.serve(async (req: Request) => {
     let body: any;
     try { body = JSON.parse(rawBody); } catch { return json({error:"INVALID_JSON"},400,origin); }
     if (!isObject(body)) return json({error:"Invalid request"},400,origin);
-    if (body.method === "notifications/initialized") return new Response(null,{status:202,headers:cors(origin)});
-    if (!body.action && typeof body.method === "string") body.action = body.method === "initialize" ? "mcp.initialize" : body.method === "tools/list" ? "mcp.tools/list" : body.method === "tools/call" ? "mcp.tools/call" : body.method;
+    const mcpRoute = routeMcpRequest(body);
+    if (mcpRoute.kind === "notification") return new Response(null,{status:202,headers:cors(origin)});
+    if (mcpRoute.kind === "invalid" || mcpRoute.kind === "unknown") {
+      const id = typeof body.id === "string" || typeof body.id === "number" ? body.id : null;
+      const invalid = mcpRoute.kind === "invalid";
+      return json({jsonrpc:"2.0",id,error:{code:invalid?-32600:-32601,message:invalid?"Invalid Request":"Method not found"}},200,origin);
+    }
+    if (mcpRoute.kind === "mcp") body = { id:body.id, params:body.params, action:mcpRoute.action };
     if (body.action === "signature.preview") return json(await signaturePreview(createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),clean(body.token,256)),200,origin);
     if (body.action === "signature.complete") {
       const admin = createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);

@@ -5,6 +5,7 @@ import {
   normalizePublicApiLead,
   parsePublicApiLimit,
   publicApiError,
+  routeMcpRequest,
 } from "./public-api-contract.ts";
 
 Deno.test("public API cursors round-trip and reject malformed or tampered values", () => {
@@ -14,6 +15,16 @@ Deno.test("public API cursors round-trip and reject malformed or tampered values
   assertEquals(decodePublicApiCursor("not-a-cursor"), null);
   assertEquals(decodePublicApiCursor("eyJpZCI6Im5vdC11dWlkIiwiY3JlYXRlZF9hdCI6IjIwMjYtMTEtMjhUMTA6MTU6MDAuMDAwWiJ9"), null);
   assertNotEquals(encoded, "not-a-cursor");
+});
+
+Deno.test("MCP routes only declared read methods and keeps REST actions separate", () => {
+  assertEquals(routeMcpRequest({ jsonrpc: "2.0", method: "tools/call", id: 1 }), { kind: "mcp", action: "mcp.tools/call" });
+  assertEquals(routeMcpRequest({ jsonrpc: "2.0", method: "ping" }), { kind: "mcp", action: "mcp.ping" });
+  assertEquals(routeMcpRequest({ jsonrpc: "2.0", method: "notifications/initialized" }), { kind: "notification" });
+  assertEquals(routeMcpRequest({ jsonrpc: "2.0", method: "unknown" }), { kind: "unknown" });
+  assertEquals(routeMcpRequest({ jsonrpc: "1.0", method: "initialize" }), { kind: "invalid" });
+  assertEquals(routeMcpRequest({ jsonrpc: "2.0", method: "tools/list", action: "workspace.summary" }), { kind: "invalid" });
+  assertEquals(routeMcpRequest({ action: "leads.create" }), { kind: "regular" });
 });
 
 Deno.test("public API page limits are bounded to 1..100", () => {
