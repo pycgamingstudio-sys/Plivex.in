@@ -170,6 +170,8 @@ DECLARE
   v_open_incidents integer;
   v_status text;
   v_summary text;
+  v_recent_checks jsonb := '[]'::jsonb;
+  v_incidents jsonb := '[]'::jsonb;
 BEGIN
   SELECT * INTO v_latest FROM owner_controls.scan_runs ORDER BY checked_at DESC LIMIT 1;
   SELECT count(*)::integer INTO v_open_incidents
@@ -178,7 +180,13 @@ BEGIN
   IF v_latest.id IS NULL THEN
     RETURN jsonb_build_object(
       'monitoringEnabled', false, 'evidenceConnected', true, 'lastRunAt', NULL,
-      'openIncidents', v_open_incidents, 'moduleStatuses', '{}'::jsonb, 'moduleSummaries', '{}'::jsonb
+      'openIncidents', v_open_incidents, 'recentChecks', '[]'::jsonb,
+      'incidents', COALESCE((SELECT jsonb_agg(jsonb_build_object(
+        'id', i.id, 'checkKey', i.check_key, 'title', i.title, 'severity', i.severity,
+        'status', i.status, 'occurrences', i.occurrences, 'firstSeenAt', i.first_seen_at,
+        'lastSeenAt', i.last_seen_at
+      ) ORDER BY i.last_seen_at DESC) FROM owner_controls.incidents i WHERE i.status IN ('open', 'acknowledged')), '[]'::jsonb),
+      'moduleStatuses', '{}'::jsonb, 'moduleSummaries', '{}'::jsonb
     );
   END IF;
 
@@ -191,11 +199,28 @@ BEGIN
     'GitHub Actions public HTTP scan: %s passed, %s failed of %s routes. Last checked %s.',
     v_latest.passed_count, v_latest.failed_count, v_latest.result_count, v_latest.checked_at
   );
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'path', c.check_key, 'status', c.status, 'httpStatus', c.http_status,
+    'durationMs', c.duration_ms, 'reason', c.reason
+  ) ORDER BY c.check_key), '[]'::jsonb)
+  INTO v_recent_checks
+  FROM owner_controls.scan_checks c WHERE c.run_id = v_latest.id;
+
+  SELECT COALESCE(jsonb_agg(jsonb_build_object(
+    'id', i.id, 'checkKey', i.check_key, 'title', i.title, 'severity', i.severity,
+    'status', i.status, 'occurrences', i.occurrences, 'firstSeenAt', i.first_seen_at,
+    'lastSeenAt', i.last_seen_at
+  ) ORDER BY i.last_seen_at DESC), '[]'::jsonb)
+  INTO v_incidents
+  FROM (SELECT * FROM owner_controls.incidents WHERE status IN ('open', 'acknowledged') ORDER BY last_seen_at DESC LIMIT 50) i;
+
   RETURN jsonb_build_object(
     'monitoringEnabled', v_latest.checked_at >= now() - interval '1 hour',
     'evidenceConnected', true,
     'lastRunAt', v_latest.checked_at,
     'openIncidents', v_open_incidents,
+    'recentChecks', v_recent_checks,
+    'incidents', v_incidents,
     'moduleStatuses', jsonb_build_object('Live System Health', v_status),
     'moduleSummaries', jsonb_build_object('Live System Health', v_summary)
   );
