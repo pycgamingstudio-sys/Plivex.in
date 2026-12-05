@@ -123,7 +123,8 @@ BEGIN
       '/privacy-policy', '/terms-of-service', '/contact-us'
     ) OR v_status IS NULL OR v_status NOT IN ('passed', 'failed')
       OR v_duration_ms IS NULL OR v_duration_ms < 0 OR v_duration_ms > 60000
-      OR (v_http_status IS NOT NULL AND (v_http_status < 100 OR v_http_status > 599)) THEN
+      OR (v_http_status IS NOT NULL AND (v_http_status < 100 OR v_http_status > 599))
+      OR (v_reason IS NOT NULL AND v_reason <> 'network_or_timeout') THEN
       RAISE EXCEPTION 'Invalid public availability check' USING ERRCODE = '22023';
     END IF;
 
