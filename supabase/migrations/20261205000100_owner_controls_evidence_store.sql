@@ -96,11 +96,19 @@ BEGIN
     RAISE EXCEPTION 'Invalid public availability result count' USING ERRCODE = '22023';
   END IF;
 
+  SELECT
+    count(*) FILTER (WHERE value->>'status' = 'passed')::integer,
+    count(*) FILTER (WHERE value->>'status' = 'failed')::integer
+  INTO v_passed_count, v_failed_count
+  FROM jsonb_array_elements(p_report->'results');
+
   INSERT INTO owner_controls.scan_runs (
     scan_type, source, checked_at, status, result_count, passed_count, failed_count, summary
   ) VALUES (
-    'public_http', 'github_actions', v_checked_at, 'passed', v_result_count,
-    0, 0, jsonb_build_object('scope', 'public HTTP availability only')
+    'public_http', 'github_actions', v_checked_at,
+    CASE WHEN v_failed_count = 0 THEN 'passed' ELSE 'failed' END,
+    v_result_count, v_passed_count, v_failed_count,
+    jsonb_build_object('scope', 'public HTTP availability only', 'passed', v_passed_count, 'failed', v_failed_count)
   ) RETURNING id INTO v_run_id;
 
   FOR v_item IN SELECT value FROM jsonb_array_elements(p_report->'results')
@@ -127,12 +135,10 @@ BEGIN
     );
 
     IF v_status = 'passed' THEN
-      v_passed_count := v_passed_count + 1;
       UPDATE owner_controls.incidents
         SET status = 'resolved', resolved_at = now(), last_seen_at = v_checked_at
         WHERE check_key = v_path AND status IN ('open', 'acknowledged');
     ELSE
-      v_failed_count := v_failed_count + 1;
       INSERT INTO owner_controls.incidents (
         check_key, title, severity, status, first_seen_at, last_seen_at, details
       ) VALUES (
@@ -147,13 +153,6 @@ BEGIN
         details = EXCLUDED.details;
     END IF;
   END LOOP;
-
-  UPDATE owner_controls.scan_runs
-    SET status = CASE WHEN v_failed_count = 0 THEN 'passed' ELSE 'failed' END,
-        passed_count = v_passed_count,
-        failed_count = v_failed_count,
-        summary = jsonb_build_object('scope', 'public HTTP availability only', 'passed', v_passed_count, 'failed', v_failed_count)
-    WHERE id = v_run_id;
 
   INSERT INTO owner_controls.audit_events (action, source, outcome, details)
   VALUES ('public_scan_ingested', 'github_actions', 'accepted',
