@@ -84,14 +84,15 @@ DECLARE
   v_passed_count integer := 0;
   v_failed_count integer := 0;
 BEGIN
-  IF jsonb_typeof(p_report) <> 'object'
-     OR p_report->>'scope' <> 'public HTTP availability only'
-     OR jsonb_typeof(p_report->'results') <> 'array' THEN
+  IF jsonb_typeof(p_report) IS DISTINCT FROM 'object'
+     OR p_report->>'scope' IS DISTINCT FROM 'public HTTP availability only'
+     OR jsonb_typeof(p_report->'results') IS DISTINCT FROM 'array' THEN
     RAISE EXCEPTION 'Invalid public availability report' USING ERRCODE = '22023';
   END IF;
   v_checked_at := (p_report->>'checkedAt')::timestamptz;
   v_result_count := jsonb_array_length(p_report->'results');
-  IF v_result_count <> 9 THEN
+  IF v_checked_at IS NULL OR v_checked_at > now() + interval '5 minutes'
+     OR v_checked_at < now() - interval '7 days' OR v_result_count <> 9 THEN
     RAISE EXCEPTION 'Invalid public availability result count' USING ERRCODE = '22023';
   END IF;
 
@@ -112,8 +113,8 @@ BEGIN
     IF v_path IS NULL OR v_path NOT IN (
       '/', '/pricing', '/features', '/about', '/login', '/register',
       '/privacy-policy', '/terms-of-service', '/contact-us'
-    ) OR v_status NOT IN ('passed', 'failed')
-      OR v_duration_ms < 0 OR v_duration_ms > 60000
+    ) OR v_status IS NULL OR v_status NOT IN ('passed', 'failed')
+      OR v_duration_ms IS NULL OR v_duration_ms < 0 OR v_duration_ms > 60000
       OR (v_http_status IS NOT NULL AND (v_http_status < 100 OR v_http_status > 599)) THEN
       RAISE EXCEPTION 'Invalid public availability check' USING ERRCODE = '22023';
     END IF;
