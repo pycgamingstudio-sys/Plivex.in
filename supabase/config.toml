@@ -73,6 +73,10 @@ verify_jwt = false
 [functions.owner-controls]
 verify_jwt = true
 
-# GitHub Actions public scan ingestion uses a dedicated shared token in the handler.
+# GitHub Actions public scan ingestion verifies the signed OIDC workflow identity in the handler.
 [functions.owner-controls-ingest]
+verify_jwt = false
+
+# Daily AGTI source watch verifies the signed GitHub Actions OIDC workflow identity.
+[functions.agti-source-watch]
 verify_jwt = false
