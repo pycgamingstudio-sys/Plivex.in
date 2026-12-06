@@ -12,6 +12,7 @@ CREATE SCHEMA global;
 \i supabase/migrations/20261205072444_owner_controls_evidence_store.sql
 \i supabase/migrations/20261206160000_agti_official_source_watch.sql
 \i supabase/migrations/20261206180000_agti_owner_overview.sql
+\i supabase/migrations/20261206170000_owner_controls_module_registry_agti_review.sql
 
 DO $$
 DECLARE
@@ -177,6 +178,74 @@ BEGIN
   END IF;
 END;
 $$;
+RESET ROLE;
+
+INSERT INTO auth.users(id) VALUES ('00000000-0000-4000-8000-000000000001');
+
+DO $
+DECLARE
+  v_module_count integer;
+BEGIN
+  SELECT count(*) INTO v_module_count FROM owner_controls.module_registry;
+  IF v_module_count <> 21 THEN
+    RAISE EXCEPTION 'expected 21 owner modules, found %', v_module_count;
+  END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.module_registry'::regclass) THEN
+    RAISE EXCEPTION 'module registry RLS is not enabled';
+  END IF;
+  IF has_table_privilege('anon','owner_controls.module_registry','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.module_registry','SELECT')
+     OR NOT has_table_privilege('service_role','owner_controls.module_registry','SELECT') THEN
+    RAISE EXCEPTION 'module registry table grants are not least-privilege';
+  END IF;
+  IF has_function_privilege('anon','public.owner_controls_modules_overview()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_modules_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_modules_overview()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_agti_review_queue()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_agti_review_queue()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_review_agti_candidate(uuid,text,text,uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_review_agti_candidate(uuid,text,text,uuid)','EXECUTE') THEN
+    RAISE EXCEPTION 'owner module or AGTI review RPC grants are not least-privilege';
+  END IF;
+END;
+$;
+
+SET ROLE service_role;
+DO $
+DECLARE
+  v_queue jsonb;
+  v_candidate_id uuid;
+  v_review jsonb;
+  v_review_count integer;
+BEGIN
+  v_queue := public.owner_controls_agti_review_queue();
+  IF jsonb_array_length(v_queue->'sources') <> 14
+     OR jsonb_array_length(v_queue->'candidates') <> 1 THEN
+    RAISE EXCEPTION 'AGTI owner review queue did not return expected sources and pending candidate';
+  END IF;
+  SELECT (value->>'id')::uuid INTO v_candidate_id
+  FROM jsonb_array_elements(v_queue->'candidates') LIMIT 1;
+  v_review := public.owner_controls_review_agti_candidate(
+    v_candidate_id,
+    'approved_for_analysis',
+    'Acknowledged for legal/tax analysis only. This does not approve or publish a tax rule.',
+    '00000000-0000-4000-8000-000000000001'
+  );
+  IF v_review->>'status' <> 'approved_for_analysis' THEN
+    RAISE EXCEPTION 'AGTI candidate was not marked for analysis';
+  END IF;
+  SELECT count(*) INTO v_review_count
+  FROM owner_controls.audit_events
+  WHERE action='agti_candidate_reviewed'
+    AND actor_user_id='00000000-0000-4000-8000-000000000001';
+  IF v_review_count <> 1 THEN
+    RAISE EXCEPTION 'AGTI review action was not audited';
+  END IF;
+  IF EXISTS (SELECT 1 FROM global.tax_change_candidates WHERE id=v_candidate_id AND status='pending_review') THEN
+    RAISE EXCEPTION 'reviewed AGTI candidate remains pending';
+  END IF;
+END;
+$;
 RESET ROLE;
 
 SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
