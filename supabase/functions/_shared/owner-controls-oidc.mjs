@@ -8,5 +8,5 @@ export function isTrustedOwnerControlsWorkflowClaims(claims) {
   return claims.repository === OWNER_CONTROLS_OIDC_REPOSITORY
     && claims.ref === OWNER_CONTROLS_OIDC_REF
     && claims.workflow_ref === OWNER_CONTROLS_OIDC_WORKFLOW
-    && ["schedule", "workflow_dispatch"].includes(String(claims.event_name));
+    && ["schedule", "workflow_dispatch", "push"].includes(String(claims.event_name));
 }

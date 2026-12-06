@@ -1,5 +1,13 @@
 name: Owner health scan
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/owner-health-scan.yml"
+      - "scripts/owner-health-scan.mjs"
+      - "supabase/functions/owner-controls-ingest/**"
+      - "supabase/functions/_shared/owner-controls-evidence.mjs"
+      - "supabase/functions/_shared/owner-controls-oidc.mjs"
   workflow_dispatch:
   schedule:
     # Conservative free-tier cadence; GitHub Actions is not a real-time monitor.
