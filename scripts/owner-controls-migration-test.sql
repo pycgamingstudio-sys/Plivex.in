@@ -13,6 +13,7 @@ CREATE SCHEMA global;
 \i supabase/migrations/20261206160000_agti_official_source_watch.sql
 \i supabase/migrations/20261206180000_agti_owner_overview.sql
 \i supabase/migrations/20261206190000_owner_controls_module_registry_agti_review.sql
+\i supabase/migrations/20261206200000_agti_cbic_gst_watch_url.sql
 
 DO $$
 DECLARE
@@ -253,5 +254,18 @@ BEGIN
   END IF;
 END;
 $agti_audit_check$;
+
+DO $agti_cbic_source_check$
+DECLARE
+  v_source_url text;
+BEGIN
+  SELECT source_url INTO v_source_url
+  FROM global.tax_source_watchlist
+  WHERE source_key='IN-CBIC-TAX-INFO';
+  IF v_source_url <> 'https://cbic-gst.gov.in/' THEN
+    RAISE EXCEPTION 'CBIC watch URL did not move to the official GST portal';
+  END IF;
+END;
+$agti_cbic_source_check$;
 
 SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
