@@ -4,8 +4,8 @@ This is the working status of `feature/business-os`, based on PR #260. Only disp
 
 | Phase | Implementation on this branch | Verification |
 | --- | --- | --- |
-| 1. Projects and tasks | Projects, tasks, comments, watching, board/list, inline record panels, Home overdue count, workspace search, an opt-in invoice follow-up, and Nova task tools | Unit, database and browser checks passed. See TEST_REPORT.md for details. The ticket link awaits the Helpdesk record and permission boundary. |
-| 2. Helpdesk | Pending | UNVERIFIED |
+| 1. Projects and tasks | Projects, tasks, comments, watching, board/list, inline record panels, Home overdue count, workspace search, an opt-in invoice follow-up, and Nova task tools | Unit, database and browser checks passed. See TEST_REPORT.md for details. The Helpdesk database test also passed for the ticket link. |
+| 2. Helpdesk | Staff tickets, customer history, portal conversations, private notes, tags, reply templates, deadlines, Home card, search and Nova drafts | Database isolation and retry checks passed. All 49 browser tests passed. Email/WhatsApp intake is PENDING CREDENTIALS. Hosted delivery is UNVERIFIED. |
 | 3. Contracts and e-sign | Pending | UNVERIFIED |
 | 4. Deep CRM | Pending | UNVERIFIED |
 | 5. Marketing | Pending | UNVERIFIED |

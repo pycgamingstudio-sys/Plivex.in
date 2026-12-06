@@ -29,7 +29,7 @@ The first Phase 1 code commit is `f7fdbe5f`. Its [database CI](https://github.co
 
 ### Open details
 
-- Ticket task panels depend on the Phase 2 helpdesk record and its permissions.
+- Phase 2 added the ticket task panel and verified the ticket link in the database test.
 - Branch-restricted staff need a workspace-wide grant for Phase 1 tasks. Branch-specific task access remains UNVERIFIED.
 - Country-only workspaces use a default time zone for each supported country. Multi-zone workspaces need to check their desired cut-off for overdue tasks.
 - Task deletion is unavailable. There is no deletion shortcut around approvals.
@@ -42,3 +42,28 @@ The first Phase 1 code commit is `f7fdbe5f`. Its [database CI](https://github.co
 - [ ] Search for a task that account can see and confirm it cannot find someone else's private task.
 - [ ] Ask Nova to draft one task, confirm it, and look for one saved task.
 - [ ] Try the opt-in invoice follow-up in a test workspace with synthetic overdue invoices.
+
+## Phase 2 — Helpdesk
+
+Staff can open a ticket, assign it, add tags, save a reply template, write an internal note, or reply to a verified portal customer. The customer view shows the conversation. Home shows open and overdue tickets. Staff can search tickets and open linked tasks. Nova can draft a reply, summarize the conversation or suggest priority. Staff choose what to send.
+
+The migration adds four tables for tickets, messages, tags and canned replies. The changes use Team permissions and the workspace audit log. Main files include WorkspaceSupport.jsx, CustomerSupportPortal.jsx, WorkspaceSearch.jsx, CustomerPortalPage.jsx, the assistant tool registry and the helpdesk migration. The ticket integration test also exercises the Phase 1 task link.
+
+| Check | Result |
+| --- | --- |
+| Disposable SQL migration replay | Passed. An admin in a separate Singapore workspace could manage their own support module and could neither read nor resolve the UK business's ticket. |
+| Portal isolation and retry | Passed. The second customer could not open the first customer's ticket. The first customer saw the public reply and could not see the internal note. Retrying creation returned the same ticket. |
+| Staff operations | Database checks passed for urgent SLA recalculation, tags, replies, customer history and linked task creation. |
+| Branch CI for the first helpdesk revision | [Database checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/47635555586) and [application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/47635555569) passed. |
+| First full browser run | 47 passed, 2 failed. The customer portal route returned 404, and the staff test could not operate its status selector. Both issues were fixed in commit 34e20dff. |
+| Full browser rerun | All 49 passed, including all seven countries. The phone staff workflow resolved a late ticket, and the customer submitted and replied to a portal ticket. |
+| Full local regression | Global 970, assistant 290, membership 13, workspace 3, invoice 7, architecture 7 and Nova validation 3 passed. Lint, typecheck, build, repository hygiene and navigation checks passed. |
+
+Email and WhatsApp intake are **PENDING CREDENTIALS**. Live provider delivery and hosted authentication are **UNVERIFIED**. SLA deadlines use calendar hours by priority. The portal requires a verified customer mapping.
+
+### Owner checklist
+
+- [ ] From a phone, submit a ticket as a test customer and add a second message.
+- [ ] Sign in as staff, add an internal note and send a public reply. Check what the customer sees.
+- [ ] Change the priority, inspect the deadline and resolve the ticket. Check the overdue count.
+- [ ] Open the same ticket from another customer account and another business account. Both should be denied.
