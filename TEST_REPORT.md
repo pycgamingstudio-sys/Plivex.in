@@ -67,3 +67,26 @@ Email and WhatsApp intake are **PENDING CREDENTIALS**. Live provider delivery an
 - [ ] Sign in as staff, add an internal note and send a public reply. Check what the customer sees.
 - [ ] Change the priority, inspect the deadline and resolve the ticket. Check the overdue count.
 - [ ] Open the same ticket from another customer account and another business account. Both should be denied.
+
+## Phase 3 — Contracts and signatures
+
+Staff can save a template, create a contract, keep earlier versions, and request a signature from a contract, invoice or quotation. The approval queue shows the signer and revision. After a different approver accepts, the requester can copy the expiring link. The signer reviews that version on a phone and types or draws their signature. Plivex saves the PDF and its certificate in Document Vault under a legal hold. Home links to renewals and expiring requests. Workspace search and Nova use the caller's access.
+
+The migration adds contracts, contract versions, contract templates and signature requests. The main changes are in WorkspaceContracts, PublicContractSignature, workspace-platform, the approval queue, Document Vault and the Nova registry.
+
+| Check | Result |
+| --- | --- |
+| Disposable database replay | Passed. Tested immutable earlier versions, duplicate requests, cross-workspace denial, self-approval denial, approval by another admin, repeated link retrieval, expiry and exactly one archived document. |
+| Local regression | 972 global, 290 assistant, 13 membership, 3 workspace, 7 invoice, 7 architecture and 3 Nova validation tests passed. Typecheck, lint, repository hygiene and navigation checks passed. |
+| PDF recovery test | Passed. The real PDF generator ran against a simulated private bucket. The first download failed. Two retries produced one verified PDF and one archive entry. |
+| Browser suite | 51 passed on the initial contract revision. Covered type and draw on a phone, staff drafting and requesting approval, and all seven onboarding countries. |
+| Branch checks | Database replay and Edge checks passed on the [first contract revision](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/47643913912). |
+
+**Known gaps.** The approved link is shared manually. The default signing policy requires a different admin. Signer identity is based on access to the secret link and the requested name. IP evidence is hashed. Legal validity in all seven countries, real hosted storage and delivery are **UNVERIFIED**. Drafts can use other scripts. Signature requests currently require text supported by the built-in PDF font. The PDF retry test used English sample documents.
+
+### Owner checklist
+
+- [ ] Save a contract, edit its terms, and compare both versions.
+- [ ] Ask another admin to approve the old version. Check the signer and version before sharing.
+- [ ] Sign once on a phone. Open the PDF in Document Vault and compare it with the approved terms and signature.
+- [ ] Check the renewal alert and try an expired link. Ask local counsel which documents can use this workflow.

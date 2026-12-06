@@ -6,7 +6,7 @@ This is the working status of `feature/business-os`, based on PR #260. Only disp
 | --- | --- | --- |
 | 1. Projects and tasks | Projects, tasks, comments, watching, board/list, inline record panels, Home overdue count, workspace search, an opt-in invoice follow-up, and Nova task tools | Unit, database and browser checks passed. See TEST_REPORT.md for details. The Helpdesk database test also passed for the ticket link. |
 | 2. Helpdesk | Staff tickets, customer history, portal conversations, private notes, tags, reply templates, deadlines, Home card, search and Nova drafts | Database isolation and retry checks passed. All 49 browser tests passed. Email/WhatsApp intake is PENDING CREDENTIALS. Hosted delivery is UNVERIFIED. |
-| 3. Contracts and e-sign | Pending | UNVERIFIED |
+| 3. Contracts and e-sign | Templates, versions, source links, signer approval, typed/drawn signing, signed PDF with audit certificate, Vault, Home, search and Nova | Disposable database, phone signing and PDF retry tests passed. Country legal validity and hosted storage are UNVERIFIED. Signing text is limited by the PDF font. |
 | 4. Deep CRM | Pending | UNVERIFIED |
 | 5. Marketing | Pending | UNVERIFIED |
 | 6. HR and payroll | Pending | UNVERIFIED |
