@@ -1,5 +1,11 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
+
+function evaluateOwnerControlsAccess({ claims, ownerId, userId }: { claims: Record<string, unknown>; ownerId: string; userId: string }) {
+  if (!ownerId || !userId) return { allowed: false, reason: "not_configured" };
+  if (userId !== ownerId) return { allowed: false, reason: "owner_mismatch" };
+  if (claims?.aal !== "aal2") return { allowed: false, reason: "mfa_required" };
+  return { allowed: true, reason: "verified" };
+}
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://plivex.in",
