@@ -146,7 +146,9 @@ BEGIN
   IF has_function_privilege('anon','public.agti_list_active_tax_sources()','EXECUTE')
      OR has_function_privilege('authenticated','public.agti_list_active_tax_sources()','EXECUTE')
      OR NOT has_function_privilege('service_role','public.agti_list_active_tax_sources()','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.agti_record_tax_source_observation(text,timestamp with time zone,integer,text,text,text,text,jsonb)','EXECUTE') THEN
+     OR NOT has_function_privilege('service_role','public.agti_record_tax_source_observation(text,timestamp with time zone,integer,text,text,text,text,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.agti_get_source_watch_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.agti_get_source_watch_overview()','EXECUTE') THEN
     RAISE EXCEPTION 'AGTI RPC grants are not least-privilege';
   END IF;
 END;
@@ -168,6 +170,10 @@ BEGIN
   END IF;
   SELECT count(*) INTO v_candidates FROM global.tax_change_candidates WHERE source_key='IN-CBIC-TAX-INFO' AND status='pending_review';
   IF v_candidates <> 1 THEN RAISE EXCEPTION 'expected exactly one pending AGTI review candidate'; END IF;
+  IF public.agti_get_source_watch_overview()->>'sourceCount' <> '14'
+     OR public.agti_get_source_watch_overview()->>'pendingReviewCount' <> '1' THEN
+    RAISE EXCEPTION 'AGTI owner overview did not report the seeded sources and pending candidate';
+  END IF;
 END;
 $$;
 RESET ROLE;
