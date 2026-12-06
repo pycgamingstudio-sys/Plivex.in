@@ -23,7 +23,15 @@ function jwtClaims(token: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    console.info("owner-controls-preflight", JSON.stringify({
+      origin: req.headers.get("origin") || null,
+      requestedMethod: req.headers.get("access-control-request-method") || null,
+      requestedHeaders: req.headers.get("access-control-request-headers") || null,
+      userAgent: req.headers.get("user-agent") || null
+    }));
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const origin = req.headers.get("origin");
   if (origin && origin !== "https://plivex.in") return json({ error: "Origin not allowed" }, 403);
