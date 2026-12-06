@@ -17,6 +17,7 @@ const trusted = {
 test("accepts only the exact repository, main ref and scanner workflow", () => {
   assert.equal(isTrustedOwnerControlsWorkflowClaims(trusted), true);
   assert.equal(isTrustedOwnerControlsWorkflowClaims({ ...trusted, event_name: "workflow_dispatch" }), true);
+  assert.equal(isTrustedOwnerControlsWorkflowClaims({ ...trusted, event_name: "push" }), true);
 });
 
 test("rejects another repository, branch, workflow or event", () => {
