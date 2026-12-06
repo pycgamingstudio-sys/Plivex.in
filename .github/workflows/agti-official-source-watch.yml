@@ -1,5 +1,13 @@
 name: AGTI official tax source watch
 on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/agti-official-source-watch.yml"
+      - "supabase/functions/agti-source-watch/**"
+      - "supabase/functions/_shared/agti-source-watch-auth.mjs"
+      - "supabase/migrations/20261206160000_agti_official_source_watch.sql"
+      - "src/global/tax/agti-source-registry.js"
   workflow_dispatch:
   schedule:
     # Once daily; this is source-change detection, not tax-rule auto-publication.
