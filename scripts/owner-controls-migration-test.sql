@@ -12,7 +12,7 @@ CREATE SCHEMA global;
 \i supabase/migrations/20261205072444_owner_controls_evidence_store.sql
 \i supabase/migrations/20261206160000_agti_official_source_watch.sql
 \i supabase/migrations/20261206180000_agti_owner_overview.sql
-\i supabase/migrations/20261206170000_owner_controls_module_registry_agti_review.sql
+\i supabase/migrations/20261206190000_owner_controls_module_registry_agti_review.sql
 
 DO $$
 DECLARE
