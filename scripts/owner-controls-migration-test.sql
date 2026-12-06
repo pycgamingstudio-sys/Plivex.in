@@ -182,7 +182,7 @@ RESET ROLE;
 
 INSERT INTO auth.users(id) VALUES ('00000000-0000-4000-8000-000000000001');
 
-DO $
+DO $module_registry_check$
 DECLARE
   v_module_count integer;
 BEGIN
@@ -208,10 +208,10 @@ BEGIN
     RAISE EXCEPTION 'owner module or AGTI review RPC grants are not least-privilege';
   END IF;
 END;
-$;
+$module_registry_check$;
 
 SET ROLE service_role;
-DO $
+DO $agti_review_check$
 DECLARE
   v_queue jsonb;
   v_candidate_id uuid;
@@ -245,7 +245,7 @@ BEGIN
     RAISE EXCEPTION 'reviewed AGTI candidate remains pending';
   END IF;
 END;
-$;
+$agti_review_check$;
 RESET ROLE;
 
 SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
