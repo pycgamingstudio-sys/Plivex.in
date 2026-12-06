@@ -7,8 +7,10 @@ CREATE ROLE service_role NOLOGIN BYPASSRLS;
 
 CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
+CREATE SCHEMA global;
 
 \i supabase/migrations/20261205072444_owner_controls_evidence_store.sql
+\i supabase/migrations/20261206160000_agti_official_source_watch.sql
 
 DO $$
 DECLARE
@@ -125,7 +127,7 @@ END;
 $$;
 RESET ROLE;
 
-DO $
+DO $$
 DECLARE v_count integer;
 BEGIN
   SELECT count(*) INTO v_count FROM global.tax_source_watchlist;
@@ -148,10 +150,10 @@ BEGIN
     RAISE EXCEPTION 'AGTI RPC grants are not least-privilege';
   END IF;
 END;
-$;
+$$;
 
 SET ROLE service_role;
-DO $
+DO $$
 DECLARE v_first jsonb; v_second jsonb; v_candidates integer;
 BEGIN
   v_first := public.agti_record_tax_source_observation(
@@ -167,7 +169,7 @@ BEGIN
   SELECT count(*) INTO v_candidates FROM global.tax_change_candidates WHERE source_key='IN-CBIC-TAX-INFO' AND status='pending_review';
   IF v_candidates <> 1 THEN RAISE EXCEPTION 'expected exactly one pending AGTI review candidate'; END IF;
 END;
-$;
+$$;
 RESET ROLE;
 
 SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
