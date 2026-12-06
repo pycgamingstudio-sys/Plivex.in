@@ -113,5 +113,23 @@ Deno.serve(async (req) => {
     }, 200, origin);
   }
 
-  return json({ authorized: true, overview }, 200, origin);
+  const { data: agtiOverview, error: agtiError } = await admin.rpc("agti_get_source_watch_overview");
+  const moduleStatuses = { ...(overview.moduleStatuses || {}) };
+  const moduleSummaries = { ...(overview.moduleSummaries || {}) };
+  if (agtiError || !agtiOverview) {
+    moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = "Unavailable";
+    moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = "AGTI evidence could not be loaded from the private source-watch store.";
+  } else {
+    moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = agtiOverview.status || "Untested";
+    moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = agtiOverview.summary || "Official-source monitoring evidence is available.";
+  }
+  return json({
+    authorized: true,
+    overview: {
+      ...overview,
+      moduleStatuses,
+      moduleSummaries,
+      agti: agtiOverview || null
+    }
+  }, 200, origin);
 });
