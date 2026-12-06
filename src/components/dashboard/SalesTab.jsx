@@ -388,7 +388,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         </div>
       )}
 
-      {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
+      {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
     </div>
   );
 }

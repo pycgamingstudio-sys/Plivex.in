@@ -1,0 +1,95 @@
+import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+
+const countries = [
+  ["IN", "INR", "IN", "GST_18", [1800], 1800],
+  ["US", "USD", "US-CA", "SALES_TAX", [625, 100], 725],
+  ["GB", "GBP", "GB", "VAT_STD", [2000], 2000],
+  ["AE", "AED", "AE", "VAT_STD", [500], 500],
+  ["CA", "CAD", "CA-QC", "GST_QST", [500, 997.5], 1498],
+  ["AU", "AUD", "AU", "GST_STD", [1000], 1000],
+  ["SG", "SGD", "SG", "GST_STD", [900], 900],
+] as const;
+
+Deno.test("the Main Workspace quotation entrypoint prices seven verified market fixtures and fails closed", async () => {
+  let requestHandler: (request: Request) => Promise<Response> | undefined;
+  const originalServe = Deno.serve;
+  const originalFetch = globalThis.fetch;
+  const originalEnv = Deno.env.get;
+  let market: typeof countries[number] = countries[0];
+  let published = true;
+  Deno.serve = ((handler: typeof requestHandler) => {
+    requestHandler = handler;
+  }) as typeof Deno.serve;
+  Deno.env.get = (name) => ({
+    SUPABASE_URL: "https://quotation-test.invalid",
+    SUPABASE_ANON_KEY: "fixture-anon",
+    SUPABASE_SERVICE_ROLE_KEY: "fixture-service",
+    ALLOW_DRAFT_TAX_RULES: "false",
+  } as Record<string, string>)[name];
+  globalThis.fetch = (input: RequestInfo | URL) => {
+    const url = new URL(input instanceof Request ? input.url : input);
+    const [country_code, currency_code, jurisdiction_id, tax_code, rates] = market;
+    const responses: Record<string, unknown> = {
+      "/auth/v1/user": { id: "fixture-user", email: "test@example.invalid", aud: "authenticated" },
+      "/rest/v1/profiles": { workspace_id: "qa-workspace", role: "admin" },
+      "/rest/v1/workspace_settings": { workspace_id: "qa-workspace", country_code, currency_code },
+      "/rest/v1/workspace_members": { role: "admin", status: "active" },
+      "/rest/v1/business_profile": { country_code },
+      "/rest/v1/tax_rule_versions": published &&
+        url.searchParams.get("jurisdiction_id") === "eq." + jurisdiction_id ? [{
+          country_code, currency_code, jurisdiction_id, tax_code, version: "test-1",
+          treatment: "standard", effective_from: "2026-01-01", effective_to: null,
+          reviewed_on: "2026-01-01", reviewed_by: "Fixture reviewer", source_url: "https://example.invalid/tax",
+          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps })),
+        }] : [],
+    };
+    if (!(url.pathname in responses)) throw new Error("Unexpected test request " + url.pathname);
+    return Promise.resolve(Response.json(responses[url.pathname]));
+  };
+  try {
+    await import("./index.ts");
+    const invoke = async (overrides: Record<string, unknown> = {}, auth = true) => {
+      const response = await requestHandler(new Request("https://quotation-test.invalid", {
+        method: "POST",
+        headers: auth ? { Authorization: "Bearer fixture-token" } : {},
+        body: JSON.stringify({
+          action: "calculate", workspace_id: "qa-workspace", currency_code: market[1],
+          tax_jurisdiction_id: market[2], india_supply_type: "INTRA", tax_code: market[3],
+          issue_date: "2026-12-01",
+          items: [{ description: "Fixture", quantity: 0.07, unit_price_minor: 150000 }],
+          discount_minor: 500, shipping_minor: 400, ...overrides,
+        }),
+      }));
+      if (!response) throw new Error("Quotation handler was not registered.");
+      return { status: response.status, body: await response.json() };
+    };
+
+    for (const entry of countries) {
+      market = entry;
+      const { status, body } = await invoke();
+      assertEquals(status, 200, JSON.stringify(body));
+      assertEquals(body.status, "verified");
+      assertEquals(body.tax_minor, entry[5], entry[0]);
+      assertEquals(body.total_minor, 10400 + entry[5]);
+      assertEquals(body.tax_snapshot.version, "test-1");
+      assertEquals(body.tax_snapshot.jurisdictionId, entry[2]);
+      if (entry[0] === "IN") {
+        assertEquals(body.components.map((entry: { id: string }) => entry.id), ["CGST", "SGST"]);
+        const interstate = await invoke({ india_supply_type: "INTER" });
+        assertEquals(interstate.body.components[0].id, "IGST");
+      }
+    }
+    assertEquals((await invoke({ currency_code: "GBP" })).status, 422);
+    assertEquals((await invoke({ issue_date: "2026-02-30" })).status, 400);
+    assertEquals((await invoke({}, false)).status, 401);
+    assertEquals((await invoke({ workspace_id: "other-workspace" })).status, 403);
+    published = false;
+    const missing = await invoke();
+    assertEquals(missing.status, 422);
+    assertEquals(missing.body.code, "NO_EFFECTIVE_TAX_RULE");
+  } finally {
+    Deno.serve = originalServe;
+    Deno.env.get = originalEnv;
+    globalThis.fetch = originalFetch;
+  }
+});

@@ -8,6 +8,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
   const [records, setRecords] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [stock, setStock] = useState([]);
+  const [draftInvoices, setDraftInvoices] = useState([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -16,10 +17,12 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
   const canClose = role === "admin" || role === "manager";
 
   const refresh = useCallback(async () => {
-    const [fulfilments, locations, items] = await Promise.all([
+    const [fulfilments, locations, items, invoices] = await Promise.all([
       supabase.rpc("main_workspace_list_fulfilments", { p_workspace_id: workspaceId }),
       supabase.from("warehouses").select("id,name").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
       supabase.from("stock").select("id,name,warehouse_id").eq("workspace_id", workspaceId).order("name").limit(500),
+      canClose ? supabase.from("invoices").select("id,number,client_name").eq("workspace_id", workspaceId)
+        .eq("is_draft", true).is("fulfilment_id", null).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
     ]);
     if (fulfilments.error || locations.error || items.error || !fulfilments.data?.ok) {
       throw new Error("Could not load stock fulfilment.");
@@ -27,7 +30,8 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     setRecords(fulfilments.data.fulfilments);
     setWarehouses(locations.data || []);
     setStock(items.data || []);
-  }, [workspaceId]);
+    setDraftInvoices(invoices.data || []);
+  }, [workspaceId, canClose]);
 
   useEffect(() => {
     refresh().catch(failure => setError(failure.message));
@@ -88,7 +92,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
       {records.map(record => <article key={record.id} className="space-y-2 rounded-lg border p-3 text-xs">
         <p className="font-semibold">{record.reference} · {record.warehouse} · {record.status.replaceAll("_", " ")}</p>
         {record.lines.map(line => <p key={line.id}>
-          {line.stock_name} · {line.ordered} ordered · {line.reserved} reserved · {line.backorder} backordered · {line.dispatched} shipped · {line.delivered} delivered
+          {line.stock_name} · {line.ordered} ordered · {line.reserved} reserved · {line.backorder} backordered · {line.dispatched} shipped · {line.delivered} delivered · {line.returned || 0} returned
         </p>)}
         {["reserved", "backordered", "partially_dispatched"].includes(record.status) && record.lines.some(line => Number(line.reserved) > Number(line.dispatched)) &&
           <button type="button" className={button} disabled={busy} onClick={() => act("main_workspace_set_fulfilment_stage", { p_fulfilment_id: record.id, p_next_stage: "picking" })}>Start picking</button>}
@@ -100,6 +104,20 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
           <ShipmentForm record={record} mode="dispatch" busy={busy} act={act} />}
         {["dispatched", "partially_dispatched", "partially_delivered"].includes(record.status) &&
           <ShipmentForm record={record} mode="delivery" busy={busy} act={act} />}
+        {canClose && ["delivered", "closed"].includes(record.status) && <>
+          {draftInvoices.length > 0 && <form className="flex flex-wrap gap-2 border-t pt-2" onSubmit={event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            act("main_workspace_link_invoice_to_fulfilment", { p_fulfilment_id: record.id, p_invoice_id: values.get("invoice") });
+          }}>
+            <select name="invoice" className={field} aria-label="Draft invoice to link" required>
+              <option value="">Select draft invoice</option>
+              {draftInvoices.map(invoice => <option key={invoice.id} value={invoice.id}>{invoice.number} · {invoice.client_name}</option>)}
+            </select>
+            <button className={button} disabled={busy}>Link invoice before issue</button>
+          </form>}
+          <ReturnForm record={record} busy={busy} act={act} />
+        </>}
         {canClose && (record.status === "delivered" || ["reserved", "backordered", "picking", "packed"].includes(record.status)) && <form className="flex gap-2" onSubmit={event => {
           event.preventDefault();
           const values = new FormData(event.currentTarget);
@@ -144,4 +162,35 @@ function ShipmentForm({ record, mode, busy, act }) {
     </div>}
     <button disabled={busy} className={button}>{delivery ? "Record delivery" : "Dispatch selected quantities"}</button>
   </form>;
+}
+
+
+function ReturnForm({ record, busy, act }) {
+  const lines = record.lines.map(line => ({
+    ...line,
+    remaining: Math.round((Number(line.delivered) - Number(line.returned || 0)) * 1e6) / 1e6,
+  })).filter(line => line.remaining > 0);
+  if (!lines.length) return null;
+  return <details className="border-t pt-2">
+    <summary className="cursor-pointer font-semibold">Record customer return</summary>
+    <form className="mt-2 space-y-2" onSubmit={event => {
+      event.preventDefault();
+      const values = new FormData(event.currentTarget);
+      const items = lines.map(line => ({ line_id: line.id, quantity: values.get(line.id) })).filter(line => Number(line.quantity) > 0);
+      if (!items.length) return;
+      act("main_workspace_record_fulfilment_return", {
+        p_fulfilment_id: record.id, p_credit_note_number: values.get("creditNote"),
+        p_tax_amount: values.get("tax"), p_reason: values.get("reason"), p_items: items,
+      }, true);
+    }}>
+      <p>Use an issued credit note for the linked invoice. Only saleable units return to stock. Confirm the tax portion before posting the credit to the ledger.</p>
+      {lines.map(line => <label className="block" key={line.id}>Return quantity for {line.stock_name}
+        <input className={field} name={line.id} type="number" min="0" max={line.remaining} step="0.000001" defaultValue="0" />
+      </label>)}
+      <label className="block">Issued credit note number<input className={field} name="creditNote" maxLength={100} required /></label>
+      <label className="block">Tax included in credit note<input className={field} name="tax" type="number" min="0" step="0.01" required /></label>
+      <label className="block">Reason<input className={field} name="reason" minLength={5} maxLength={500} required /></label>
+      <button className={button} disabled={busy}>Return stock and post credit</button>
+    </form>
+  </details>;
 }

@@ -3,14 +3,32 @@ import { ChevronDown, Paperclip, PenLine, X } from "lucide-react";
 import { KEYS, genId, loadState } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent } from "@/lib/dashboardData";
+import { supabase } from "@/api/backendClient";
 import DesignPicker from "@/components/invoice/DesignPicker";
+
+function toMinor(value) {
+  const text = String(value ?? "").trim();
+  if (!text) return 0;
+  if (!/^\d+(?:\.\d{1,2})?$/.test(text)) throw new Error("Use non-negative amounts with up to two decimal places.");
+  const [whole, fraction = ""] = text.split(".");
+  const minor = BigInt(whole) * 100n + BigInt(fraction.padEnd(2, "0"));
+  if (minor > 9000000000000000n) throw new Error("Amount exceeds the supported limit.");
+  return Number(minor);
+}
 
 const BANKS = ["HDFC Bank · 501000123456789", "ICICI Bank · 623400987654321", "State Bank of India · 30012345678901", "Axis Bank · 910000456789012"];
 
-export default function QuotationModal({ onClose, onSave, currencyCode, countryCode, canPremiumDesigns, onLockedDesign }) {
+export default function QuotationModal({ onClose, onSave, workspaceId, currencyCode, countryCode, canPremiumDesigns, onLockedDesign }) {
   const isIndia = countryCode === "IN";
   const [form, setForm] = useState({ clientName: "", clientEmail: "", taxRate: isIndia ? 18 : 0, items: [{ id: "qi1", description: "", quantity: 1, rate: "" }], shipping: "", flatDiscount: "", pctDiscount: "", terms: "Payment due within 15 days of issue. Goods remain property of seller until paid in full.", bank: "", notes: "", attachmentName: "", signature: "" });
   const [adv, setAdv] = useState(false);
+  const [taxMode, setTaxMode] = useState("default");
+  const [destination, setDestination] = useState("");
+  const [supply, setSupply] = useState("");
+  const [pricing, setPricing] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const regional = ["US", "CA"].includes(countryCode);
   const [selectedDesign, setSelectedDesign] = useState(() => loadState(KEYS.draft, {})?.design || "classic");
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setItem = (id, k, v) => setForm((f) => ({ ...f, items: f.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
@@ -22,13 +40,73 @@ export default function QuotationModal({ onClose, onSave, currencyCode, countryC
   const pctDisc = subtotal * (Number(form.pctDiscount) || 0) / 100;
   const flatDisc = Number(form.flatDiscount) || 0;
   const afterDisc = Math.max(0, subtotal - pctDisc - flatDisc);
-  const tax = afterDisc * (Number(form.taxRate) || 0) / 100;
+  const tax = taxMode === "published" ? 0 : afterDisc * (Number(form.taxRate) || 0) / 100;
   const shipping = Number(form.shipping) || 0;
   const total = afterDisc + tax + shipping;
 
+  const pricingKey = JSON.stringify([workspaceId, countryCode, currencyCode, form.items,
+    form.taxRate, form.pctDiscount, form.flatDiscount, form.shipping, destination, supply]);
+  const currentPricing = pricing?.key === pricingKey ? pricing.result : null;
+  const calculate = async () => {
+    setBusy(true);
+    setPricing(null);
+    setError("");
+    try {
+      const stamp = new Date();
+      const issueDate = new Date(stamp.valueOf() - stamp.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      const items = form.items.map(item => ({
+        description: item.description.trim(),
+        quantity: Number(item.quantity),
+        unit_price_minor: toMinor(item.rate),
+      }));
+      const subtotalMinor = items.reduce((sum, item) => {
+        if (!Number.isFinite(item.quantity) || item.quantity <= 0 || item.quantity > 1000000) {
+          throw new Error("Enter a valid quantity for each quotation line.");
+        }
+        const scaledQuantity = Math.round(item.quantity * 10000);
+        return sum + (BigInt(scaledQuantity) * BigInt(item.unit_price_minor) + 5000n) / 10000n;
+      }, 0n);
+      const discountBps = toMinor(form.pctDiscount);
+      if (discountBps > 10000) throw new Error("Percentage discount cannot exceed 100%.");
+      const discount = (subtotalMinor * BigInt(discountBps) + 5000n) / 10000n + BigInt(toMinor(form.flatDiscount));
+      if (discount > subtotalMinor || discount > 9000000000000000n) {
+        throw new Error("Discount cannot exceed the quotation subtotal.");
+      }
+      const { data, error: failure } = await supabase.functions.invoke("workspace-quotation-tax", { body: {
+        action: "calculate", workspace_id: workspaceId, currency_code: currencyCode, issue_date: issueDate,
+        items, discount_minor: Number(discount), shipping_minor: toMinor(form.shipping),
+        tax_jurisdiction_id: regional ? destination.trim().toUpperCase() : undefined,
+        tax_code: isIndia ? "GST_" + form.taxRate : undefined,
+        india_supply_type: isIndia ? supply : undefined,
+      } });
+      if (failure) {
+        const details = await failure.context?.clone?.()?.json().catch(() => null);
+        throw new Error(details?.error || failure.message);
+      }
+      if (data?.status !== "verified") throw new Error("A published tax rule is required to save this estimate.");
+      setPricing({ key: pricingKey, result: { ...data, issueDate } });
+    } catch (failure) {
+      setError(failure.message || "Could not calculate quotation tax.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const save = () => {
-    if (!form.clientName.trim()) return;
-    onSave({ id: genId("quo"), number: `QTN-${String(Date.now()).slice(-4)}`, clientName: form.clientName, clientEmail: form.clientEmail, date: new Date().toISOString().slice(0, 10), total, currency: currencyCode, status: "sent", taxRate: isIndia ? Number(form.taxRate) : 0, items: form.items, shipping, flatDiscount: flatDisc, pctDiscount: Number(form.pctDiscount) || 0, terms: form.terms, bank: form.bank, notes: form.notes, attachmentName: form.attachmentName, signature: form.signature, design: selectedDesign, business: loadState(KEYS.businessProfile, {}) || {} });
+    if (!form.clientName.trim() || (taxMode === "published" && !currentPricing)) return;
+    onSave({
+      id: genId("quo"), number: `QTN-${String(Date.now()).slice(-4)}`, clientName: form.clientName,
+      clientEmail: form.clientEmail, date: currentPricing?.issueDate || new Date().toISOString().slice(0, 10),
+      total: currentPricing ? currentPricing.total_minor / 100 : total, currency: currencyCode,
+      countryCode, status: "sent", taxRate: currentPricing ? currentPricing.tax_rate_bps / 100 : isIndia ? Number(form.taxRate) : 0,
+      taxEstimate: currentPricing ? {
+        rule: currentPricing.tax_snapshot, subtotalMinor: currentPricing.subtotal_minor,
+        discountMinor: currentPricing.discount_minor, shippingMinor: currentPricing.shipping_minor,
+        taxMinor: currentPricing.tax_minor, totalMinor: currentPricing.total_minor,
+      } : null,
+      items: form.items, shipping, flatDiscount: flatDisc, pctDiscount: Number(form.pctDiscount) || 0,
+      terms: form.terms, bank: form.bank, notes: form.notes, attachmentName: form.attachmentName, signature: form.signature,
+      design: selectedDesign, business: loadState(KEYS.businessProfile, {}) || {},
+    });
   };
 
   return (
@@ -60,7 +138,20 @@ export default function QuotationModal({ onClose, onSave, currencyCode, countryC
           <button onClick={addItem} className="text-[11px] font-bold text-[#6D28D9] hover:underline">+ Add line</button>
         </div>
 
-        {isIndia ? <label className="mt-3 block text-[12px] font-semibold text-slate-500">GST rate<select className={inputCls} value={form.taxRate} onChange={(e) => set("taxRate", e.target.value)}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></label> : <p className="mt-3 rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Tax is left at zero until verified tax rules are available for your selected country. This quotation is not a tax invoice.</p>}
+        <div className="mt-3 grid gap-2 rounded-xl border border-slate-200 p-3">
+          {isIndia && <label className="text-xs font-semibold text-slate-600">GST rate<select className={inputCls} value={form.taxRate} onChange={(e) => set("taxRate", e.target.value)}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></label>}
+          <label className="text-xs font-semibold text-slate-600">Quotation tax<select className={inputCls} value={taxMode} onChange={e => { setTaxMode(e.target.value); setPricing(null); setError(""); }}>
+            <option value="default">{isIndia ? "Manual GST estimate" : "Exclude tax from estimate"}</option>
+            <option value="published">Use published tax rule</option>
+          </select></label>
+          {taxMode === "published" && <>
+            {regional && <label className="text-xs font-semibold text-slate-600">Customer destination<input className={inputCls} value={destination} onChange={e => setDestination(e.target.value)} placeholder={countryCode === "US" ? "e.g. US-CA" : "e.g. CA-QC"} maxLength={32} /></label>}
+            {isIndia && <label className="text-xs font-semibold text-slate-600">Place of supply<select className={inputCls} value={supply} onChange={e => setSupply(e.target.value)}><option value="">Choose supply type</option><option value="INTRA">Same state (CGST + SGST)</option><option value="INTER">Interstate (IGST)</option></select></label>}
+            <p className="text-xs text-slate-600">Confirm the applicable tax and destination before invoicing.{countryCode === "US" && " Local sales tax may apply."}</p>
+            <button type="button" className={btnGhost} disabled={busy || !workspaceId || (regional && !destination.trim()) || (isIndia && !supply)} onClick={calculate}>{busy ? "Calculating…" : "Calculate tax estimate"}</button>
+          </>}
+          {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
+        </div>
 
         <button onClick={() => setAdv((v) => !v)} className="mt-4 flex w-full items-center justify-between rounded-xl border border-[#E5E7EB] bg-slate-50 px-3 py-2.5 text-[12px] font-bold text-slate-700 hover:bg-slate-100">
           <span>Advanced details {adv ? "" : "(shipping, discounts, terms, bank, signature)"}</span>
@@ -80,13 +171,13 @@ export default function QuotationModal({ onClose, onSave, currencyCode, countryC
         )}
 
         <div className="mt-4 space-y-1.5 rounded-xl bg-slate-50 px-3 py-2.5 text-[12px]">
-          <div className="flex justify-between text-slate-500"><span>Subtotal</span><span>{money2(subtotal, currencyCode)}</span></div>
-          {(pctDisc > 0 || flatDisc > 0) && <div className="flex justify-between text-slate-500"><span>Discount</span><span>-{money2(pctDisc + flatDisc, currencyCode)}</span></div>}
-          <div className="flex justify-between text-slate-500"><span>{isIndia ? `GST (${form.taxRate}%)` : "Tax (not calculated)"}</span><span>{money2(tax, currencyCode)}</span></div>
+          <div className="flex justify-between text-slate-500"><span>Subtotal</span><span>{money2(currentPricing ? currentPricing.subtotal_minor / 100 : subtotal, currencyCode)}</span></div>
+          {(pctDisc > 0 || flatDisc > 0) && <div className="flex justify-between text-slate-500"><span>Discount</span><span>-{money2(currentPricing ? currentPricing.discount_minor / 100 : pctDisc + flatDisc, currencyCode)}</span></div>}
+          <div className="flex justify-between text-slate-500"><span>{taxMode === "published" ? "Published tax estimate" : isIndia ? `GST (${form.taxRate}%)` : "Tax excluded"}</span><span>{taxMode === "published" && !currentPricing ? "—" : money2(currentPricing ? currentPricing.tax_minor / 100 : tax, currencyCode)}</span></div>
           {shipping > 0 && <div className="flex justify-between text-slate-500"><span>Shipping</span><span>{money2(shipping, currencyCode)}</span></div>}
-          <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold"><span className="text-slate-700">Total</span><span className="text-[#6D28D9]">{money2(total, currencyCode)}</span></div>
+          <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold"><span className="text-slate-700">Total</span><span className="text-[#6D28D9]">{taxMode === "published" && !currentPricing ? "—" : money2(currentPricing ? currentPricing.total_minor / 100 : total, currencyCode)}</span></div>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} className={btnAccent}>Save quotation</button></div>
+        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} disabled={busy || (taxMode === "published" && !currentPricing)} className={btnAccent}>Save quotation</button></div>
       </div>
     </div>
   );

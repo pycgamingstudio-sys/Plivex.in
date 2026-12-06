@@ -544,6 +544,8 @@ Deno.serve(async (req: Request) => {
       const triggerType = body.triggerType === "schedule" ? "schedule" : "event";
       const eventType = triggerType === "schedule" ? "automation.schedule_due" : clean(body.eventType, 80);
       const conditions = isObject(body.conditions) ? body.conditions : {};
+      const proposesQualification = config.propose_lead_qualification === true;
+      if (proposesQualification && (triggerType !== "event" || eventType !== "lead.created")) throw new Error("INVALID_AUTOMATION_ACTION");
       if ((triggerType === "event" && !EVENT_TYPES.has(eventType))
         || Object.keys(conditions).some((key) => !["status_equals","stage_equals","provider_key_equals","webhook_event_type_equals"].includes(key))
         || (conditions.status_equals !== undefined && (typeof conditions.status_equals !== "string" || conditions.status_equals.length > 40))
@@ -564,7 +566,7 @@ Deno.serve(async (req: Request) => {
         if (error || !data) throw new Error("INVALID_AUTOMATION_SCHEDULE");
         nextRunAt = data;
       }
-      return json({ ok: true, dryRun: true, triggerType, nextRunAt, taskPreview: { title, description, due_at: dueHours === null ? null : new Date(Date.now() + dueHours * 3600000).toISOString(), timezone }, sideEffects: ["create_task"], externalMessages: false, financialWrites: false }, 200, origin);
+      return json({ ok: true, dryRun: true, triggerType, nextRunAt, taskPreview: { title, description, due_at: dueHours === null ? null : new Date(Date.now() + dueHours * 3600000).toISOString(), timezone }, sideEffects: ["create_task"], requiresApproval: proposesQualification, externalMessages: false, financialWrites: false }, 200, origin);
     }
     if (body.action === "automation.create") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
@@ -574,6 +576,8 @@ Deno.serve(async (req: Request) => {
       const conditions = isObject(body.conditions) ? body.conditions : {};
       const triggerType = body.triggerType === "schedule" ? "schedule" : "event";
       const eventType = triggerType === "schedule" ? "automation.schedule_due" : clean(body.eventType, 80);
+      const proposesQualification = config.propose_lead_qualification === true;
+      if (proposesQualification && (triggerType !== "event" || eventType !== "lead.created")) throw new Error("INVALID_AUTOMATION_ACTION");
       if (name.length < 2 || (triggerType === "event" && !EVENT_TYPES.has(eventType)) || body.actionType !== "create_task") throw new Error("INVALID_AUTOMATION");
       if (Object.keys(conditions).some((key) => !["status_equals","stage_equals","provider_key_equals","webhook_event_type_equals"].includes(key))
         || (conditions.status_equals !== undefined && (typeof conditions.status_equals !== "string" || conditions.status_equals.length > 40))
@@ -606,7 +610,7 @@ Deno.serve(async (req: Request) => {
 
       const { data, error } = await ctx.admin.from("workspace_automation_rules").insert({
         workspace_id: ctx.workspaceId, name, event_type: eventType, trigger_type: triggerType, conditions,
-        action_type: "create_task", action_config: { title, description, due_in_hours: dueHours },
+        action_type: "create_task", action_config: { title, description, due_in_hours: dueHours, ...(proposesQualification ? { propose_lead_qualification: true } : {}) },
         timezone, schedule_frequency: scheduleFrequency, schedule_time_local: scheduleTimeLocal,
         schedule_days_of_week: scheduleDays, next_run_at: nextRunAt, created_by: ctx.user.id,
       }).select("id,name,event_type,trigger_type,conditions,action_type,action_config,timezone,schedule_frequency,schedule_time_local,schedule_days_of_week,next_run_at,is_active,created_at").single();

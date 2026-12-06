@@ -1,4 +1,5 @@
 import { useCallback,useEffect,useState } from "react";
+import WorkspaceEntityReports from "./WorkspaceEntityReports";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 import { Landmark,Upload,BookOpen,ArrowLeftRight } from "lucide-react";
@@ -129,6 +130,7 @@ export default function WorkspaceBankAccounting(){
    <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[500px] text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2">Account</th><th>Balance</th><th>FX rate</th><th>Base equivalent</th></tr></thead><tbody>{fx.map(a=><tr key={a.bank_account_id} className="border-b"><td className="py-2">{a.bank_name} · {a.account_name}</td><td>{a.currency_code} {Number(a.balance).toLocaleString()}</td><td>{a.fx_rate??"Missing"}</td><td>{a.base_equivalent==null?"—":Number(a.base_equivalent).toLocaleString()+" "+a.base_currency}</td></tr>)}</tbody></table></div>
    <div className="mt-3 space-y-1">{rates.slice(0,10).map(r=><p key={r.id} className="text-xs text-slate-500">{r.from_currency}/{r.to_currency} · {r.rate} · {r.effective_date} · {r.source}</p>)}</div>
   </section>
+  <WorkspaceEntityReports key={workspaceId} workspaceId={workspaceId} role={user?.role} locale={user?.locale_code} />
   {(error||notice)&&<p role={error?"alert":"status"} className={"rounded-lg p-3 text-sm "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-700")}>{error||notice}</p>}
  </div>;
 }

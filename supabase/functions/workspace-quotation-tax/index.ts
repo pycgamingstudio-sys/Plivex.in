@@ -75,7 +75,7 @@ Deno.serve(async(req:Request)=>{
       const quantity=Number(item?.quantity),unitPrice=item?.unit_price_minor;
       if(!isObject(item)||typeof item.description!=="string"||!item.description.trim()||item.description.length>500
         ||!Number.isFinite(quantity)||quantity<=0||quantity>1000000
-        ||Math.round(quantity*10000)!==quantity*10000||!safeMinor(unitPrice))
+        ||Math.abs(Math.round(quantity*10000)-quantity*10000)>1e-7||!safeMinor(unitPrice))
         return json({error:`Quotation line ${index+1} has invalid values`},400,origin);
     }
     const countryJurisdiction=String(business?.tax_jurisdiction_code||"").trim().toUpperCase();
@@ -134,7 +134,8 @@ Deno.serve(async(req:Request)=>{
       tax_snapshot:taxSnapshot,components,status:resolved.mode},200,origin);
   }catch(error){
     const message=error instanceof Error?error.message:"Unexpected quotation tax error";
-    const status=message==="AUTH_REQUIRED"?401:message==="QUOTATION_PERMISSION_REQUIRED"||message==="WORKSPACE_MEMBERSHIP_REQUIRED"?403:503;
+    const status=message==="AUTH_REQUIRED"?401:
+      ["QUOTATION_PERMISSION_REQUIRED","WORKSPACE_MEMBERSHIP_REQUIRED","WORKSPACE_ACCESS_UNAVAILABLE"].includes(message)?403:503;
     return json({error:message},status,origin);
   }
 });

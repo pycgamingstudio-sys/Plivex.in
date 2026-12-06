@@ -39,6 +39,7 @@ export default function WorkspaceStage3Center({ section }) {
   const { user } = useAuth();
   const [integrations, setIntegrations] = useState([]);
   const [rules, setRules] = useState([]);
+  const [leadQualification, setLeadQualification] = useState(false);
   const [tasks, setTasks] = useState([]);
   const [runs, setRuns] = useState([]);
   const [failedEvents, setFailedEvents] = useState([]);
@@ -133,7 +134,7 @@ export default function WorkspaceStage3Center({ section }) {
     },
     actionType: "create_task", timezone: preferenceDraft?.timezone || preferences.timezone || "UTC",
     scheduleFrequency, scheduleTimeLocal, scheduleDays: scheduleFrequency === "weekly" ? scheduleDays : null,
-    actionConfig: { title: taskTitle, description: taskDescription, due_in_hours: dueHours === "" ? null : Number(dueHours) },
+    actionConfig: { title: taskTitle, description: taskDescription, due_in_hours: dueHours === "" ? null : Number(dueHours), ...(triggerType === "event" && eventType === "lead.created" && leadQualification ? { propose_lead_qualification: true } : {}) },
   });
   const createRule = (event) => {
     event.preventDefault();
@@ -285,6 +286,7 @@ export default function WorkspaceStage3Center({ section }) {
             <label className="text-xs text-slate-600">Local time<input className={field+" mt-1"} type="time" value={scheduleTimeLocal} onChange={(e) => setScheduleTimeLocal(e.target.value)}/></label>
             {scheduleFrequency === "weekly" && <div className="sm:col-span-2 flex flex-wrap gap-3 rounded-lg border p-3">{[[1,"Mon"],[2,"Tue"],[3,"Wed"],[4,"Thu"],[5,"Fri"],[6,"Sat"],[7,"Sun"]].map(([day,label]) => <label key={day} className="flex items-center gap-1 text-xs"><input type="checkbox" checked={scheduleDays.includes(day)} onChange={() => toggleScheduleDay(day)}/>{label}</label>)}</div>}
           </>}
+          {triggerType === "event" && eventType === "lead.created" && <label className="flex items-center gap-2 text-xs sm:col-span-2"><input type="checkbox" checked={leadQualification} onChange={event => setLeadQualification(event.target.checked)} />Propose lead qualification for an admin to review</label>}
           {triggerType === "event" && eventType === "invoice.status_changed" && <label className="text-xs text-slate-600 sm:col-span-2">Only when invoice status equals (optional)<input className={field+" mt-1"} maxLength={40} placeholder="e.g. overdue" value={statusCondition} onChange={(e) => setStatusCondition(e.target.value)}/></label>}
           {triggerType === "event" && eventType === "lead.stage_changed" && <label className="text-xs text-slate-600 sm:col-span-2">Only when lead enters stage<select className={field+" mt-1"} value={stageCondition} onChange={(e) => setStageCondition(e.target.value)}><option value="">Any stage</option>{["new","qualified","proposal","negotiation","won","lost"].map((stage) => <option key={stage} value={stage}>{stage}</option>)}</select></label>}
           {triggerType === "event" && eventType === "integration.webhook_received" && <>
@@ -296,12 +298,13 @@ export default function WorkspaceStage3Center({ section }) {
           <label className="text-xs text-slate-600">Due in hours (optional)<input className={field+" mt-1"} type="number" min="0" max="720" step="1" value={dueHours} onChange={(e) => setDueHours(e.target.value)}/></label>
           <div className="flex gap-2 self-end"><button type="button" className={secondary} disabled={busy || (triggerType === "schedule" && scheduleFrequency === "weekly" && scheduleDays.length === 0)} onClick={previewRule}>Dry-run preview</button><button className={primary} disabled={busy || (triggerType === "schedule" && scheduleFrequency === "weekly" && scheduleDays.length === 0)}>Create rule</button></div>
         </form>
-        {preview && <div className="mt-3 rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs text-slate-700"><p className="font-semibold">Dry-run only — no data was changed.</p><p className="mt-1">Trigger: {preview.triggerType}{preview.nextRunAt ? " · Next run "+new Date(preview.nextRunAt).toLocaleString() : ""}</p><p>Task: {preview.taskPreview?.title}{preview.taskPreview?.due_at ? " · Due "+new Date(preview.taskPreview.due_at).toLocaleString() : ""}</p><p>External messages: No · Financial writes: No</p></div>}
+        {preview && <div className="mt-3 rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs text-slate-700"><p className="font-semibold">Dry-run only — no data was changed.</p><p className="mt-1">Trigger: {preview.triggerType}{preview.nextRunAt ? " · Next run "+new Date(preview.nextRunAt).toLocaleString() : ""}</p><p>Task: {preview.taskPreview?.title}{preview.taskPreview?.due_at ? " · Due "+new Date(preview.taskPreview.due_at).toLocaleString() : ""}</p>{preview.requiresApproval && <p>An admin must approve before the lead moves to Qualified.</p>}<p>External messages: No · Financial writes: No</p></div>}
         <div className="mt-4 space-y-2">{rules.map((rule) => <article key={rule.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
           <div><p className="text-sm font-semibold">{rule.name}</p><p className="text-xs text-slate-500">{rule.trigger_type === "schedule" ? rule.schedule_frequency+" at "+String(rule.schedule_time_local).slice(0,5)+" ("+rule.timezone+")" : rule.event_type} · {rule.action_type} · {rule.is_active ? "Active" : "Paused"}</p>{rule.next_run_at && <p className="text-xs text-slate-500">Next run {new Date(rule.next_run_at).toLocaleString()}</p>}</div>
           <button className={secondary} disabled={busy} onClick={() => run(() => invoke({ action: "automation.pause", ruleId: rule.id, isActive: !rule.is_active }), rule.is_active ? "Rule paused." : "Rule enabled.")}>{rule.is_active ? <><Pause className="mr-1 inline h-3.5 w-3.5"/>Pause</> : <><Play className="mr-1 inline h-3.5 w-3.5"/>Enable</>}</button>
         </article>)}</div>
       </section>
+      <LeadApprovalQueue key={user?.workspace_id} workspaceId={user?.workspace_id} role={user?.role} userId={user?.id} />
       <section className="rounded-2xl border bg-white p-4 sm:p-5">
         <h2 className="font-semibold">Timezone, reminders and escalation</h2>
         <form onSubmit={savePreferences} className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -362,4 +365,42 @@ export default function WorkspaceStage3Center({ section }) {
       </article>)}{!documents.length && <p className="py-3 text-xs text-slate-500">No documents stored yet.</p>}</div>
     </section>}
   </div>;
+}
+
+
+function LeadApprovalQueue({ workspaceId, role, userId }) {
+  const [rows, setRows] = useState([]);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const load = async (taskId, decision) => {
+    setBusy(true);
+    setMessage("");
+    try {
+      if (taskId) {
+        const { data, error } = await supabase.rpc("main_workspace_decide_automation_lead_proposal", {
+          p_workspace_id: workspaceId, p_task_id: taskId, p_decision: decision,
+        });
+        if (error || !data?.ok) throw new Error(error?.message || data?.reason);
+        setMessage(data.status === "stale" ? "Proposal expired or the source changed." : "Decision saved.");
+      }
+      const { data, error } = await supabase.rpc("main_workspace_list_automation_lead_proposals", { p_workspace_id: workspaceId });
+      if (error || !data?.ok) throw new Error(error?.message || data?.reason);
+      setRows(data.proposals);
+    } catch (error) {
+      setMessage(error.message.replaceAll("_", " "));
+    } finally {
+      setBusy(false);
+    }
+  };
+  return <section className="space-y-2 rounded-2xl border bg-white p-4 sm:p-5">
+    <h2 className="font-semibold">Lead qualification approvals</h2>
+    <button className={secondary} disabled={busy || !workspaceId} onClick={() => load()}>Load review queue</button>
+    {message && <p role="status" className="text-xs">{message}</p>}
+    {rows.map(proposal => <div key={proposal.task_id} className="flex flex-wrap items-center gap-2 border-t py-2 text-xs">
+      <strong>{proposal.lead_name || "Removed lead"}</strong><span>{proposal.status}</span>
+      {proposal.status === "pending" && role === "admin" && proposal.requested_by !== userId &&
+        <><button className={secondary} disabled={busy} onClick={() => load(proposal.task_id, "approve")}>Approve qualification</button>
+          <button className={secondary} disabled={busy} onClick={() => load(proposal.task_id, "reject")}>Reject</button></>}
+    </div>)}
+  </section>;
 }

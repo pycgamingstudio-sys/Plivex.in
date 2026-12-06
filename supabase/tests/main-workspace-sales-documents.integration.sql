@@ -285,6 +285,12 @@ DECLARE
   v_dispatch_key uuid := gen_random_uuid();
   v_proof constant jsonb := '{"reference":"POD-test","received_by":"Test recipient"}';
   v_items jsonb;
+  v_invoice uuid;
+  v_note uuid;
+  v_note_number text;
+  v_return_key uuid:=gen_random_uuid();
+  v_entry uuid;
+  v_owner constant uuid:='66666666-6666-4666-8666-666666666666';
 BEGIN
   insert into public.warehouses(workspace_id,code,name) values(v_workspace,'PART-SHIP','Split shipment') returning id into v_warehouse;
   insert into public.stock(workspace_id,name,quantity,warehouse_id) values(v_workspace,'Split shipment stock',2,v_warehouse) returning id into v_stock;
@@ -333,6 +339,40 @@ BEGIN
   )),false) then raise exception 'Stored fulfilment was not returned through the workspace list: %',v_result; end if;
   if public.main_workspace_list_fulfilments('workspace-india-regression')->>'reason' is distinct from 'forbidden' then
     raise exception 'Fulfilment list crossed workspace scope';
+  end if;
+  insert into public.invoices(workspace_id,number,created_by,is_draft,subtotal,tax_value,total,currency,issue_date)
+    values(v_workspace,'PARTIAL-RETURN-QA',v_owner,true,400,72,472,'INR',current_date) returning id into v_invoice;
+  insert into public.invoice_items(invoice_id,description,quantity,rate)
+    values(v_invoice,'Split shipment stock',4,100);
+  v_result:=public.main_workspace_link_invoice_to_fulfilment(v_workspace,v_invoice,v_id);
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Could not link invoice: %',v_result; end if;
+  update public.invoices set is_draft=false,status='Pending' where id=v_invoice;
+  v_result:=public.main_workspace_create_credit_debit_note(v_workspace,v_invoice,'credit','One saleable item returned',118,gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Could not create return credit note: %',v_result; end if;
+  v_note:=(v_result->>'note_id')::uuid;
+  v_note_number:=v_result->>'note_number';
+  v_result:=public.main_workspace_set_sales_document_status(v_workspace,'credit_debit_note',v_note,'issued');
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Could not issue return credit note: %',v_result; end if;
+  v_result:=public.main_workspace_record_fulfilment_return(v_workspace,v_id,v_note_number,
+    jsonb_build_array(jsonb_build_object('line_id',v_line,'quantity',5)),18,'Test return',v_return_key);
+  if v_result->>'reason' is distinct from 'return_exceeds_delivered_quantity' then
+    raise exception 'Return allowed beyond delivered units: %',v_result;
+  end if;
+  v_items:=jsonb_build_array(jsonb_build_object('line_id',v_line,'quantity',1));
+  v_result:=public.main_workspace_record_fulfilment_return(v_workspace,v_id,v_note_number,v_items,18,'Test return',v_return_key);
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Could not post customer return: %',v_result; end if;
+  v_entry:=(v_result->>'journal_id')::uuid;
+  v_result:=public.main_workspace_record_fulfilment_return(v_workspace,v_id,v_note_number,v_items,18,'Test return',v_return_key);
+  if v_result->>'duplicate' is distinct from 'true' then raise exception 'Return retry was not idempotent: %',v_result; end if;
+  v_result:=public.main_workspace_record_fulfilment_return(v_workspace,v_id,v_note_number,v_items,18,'Test return',gen_random_uuid());
+  if v_result->>'reason' is distinct from 'credit_note_already_returned' then raise exception 'Credit note reused: %',v_result; end if;
+  if (select quantity from public.stock where id=v_stock) is distinct from 1
+    or (select returned_quantity from public.sales_fulfilment_lines where id=v_line) is distinct from 1
+    or not exists(select 1 from public.journal_entries where id=v_entry and status='posted' and source_type='customer_return')
+    or (select sum(debit) from public.journal_entry_lines where entry_id=v_entry) is distinct from 118
+    or (select sum(credit) from public.journal_entry_lines where entry_id=v_entry) is distinct from 118
+    or (select count(*) from public.inventory_stock_movements where stock_id=v_stock and movement_type='customer_return')<>1 then
+    raise exception 'Return did not reconcile restocked quantity and posted credit';
   end if;
 END;
 $partial_fulfilment$;
