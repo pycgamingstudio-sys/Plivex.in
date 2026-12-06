@@ -138,14 +138,16 @@ begin
   perform set_config('request.jwt.claim.sub',v_owner::text,true);
   insert into public.workspace_automation_rules(workspace_id,name,event_type,action_config,created_by)
     values(v_workspace,'Qualify after review','lead.created','{"propose_lead_qualification":true}',v_owner);
-  insert into public.leads(workspace_id,name,stage) values(v_workspace,'Qualify fixture','new') returning id into v_lead;
+  insert into public.workspace_crm_stages(workspace_id,name,position,created_by)
+    values(v_workspace,'New Lead',0,v_owner),(v_workspace,'Qualified',1,v_owner);
+  insert into public.leads(workspace_id,name,stage) values(v_workspace,'Qualify fixture','New Lead') returning id into v_lead;
   insert into public.leads(workspace_id,name,stage) values(v_workspace,'Stale fixture','new') returning id into v_second_lead;
   update public.workspace_event_outbox set next_attempt_at=now()+interval '1 day'
     where workspace_id<>v_workspace and processing_status in ('pending','retrying');
   perform public.process_main_workspace_automation_events(200);
   select task_id into strict v_task from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_lead;
   select task_id into strict v_second_task from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_second_lead;
-  if (select stage from public.leads where id=v_lead) is distinct from 'new'
+  if (select stage from public.leads where id=v_lead) is distinct from 'New Lead'
     or public.main_workspace_decide_automation_lead_proposal(v_workspace,v_task,'approve')->>'reason' is distinct from 'self_approval_blocked' then
     raise exception 'An automation changed the lead without independent review';
   end if;
@@ -161,7 +163,7 @@ begin
     and permission_key='approval.decide';
   v_result:=public.main_workspace_decide_automation_lead_proposal(v_workspace,v_task,'approve');
   if v_result->>'status' is distinct from 'applied'
-    or (select stage from public.leads where id=v_lead) is distinct from 'qualified' then
+    or (select stage from public.leads where id=v_lead) is distinct from 'Qualified' then
     raise exception 'Independent lead approval did not apply: %',v_result;
   end if;
   v_result:=public.main_workspace_decide_automation_lead_proposal(v_workspace,v_task,'approve');
