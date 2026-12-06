@@ -1,0 +1,57 @@
+# Plivex Business OS delivery report
+
+This is the working status of `feature/business-os`, based on PR #260. Only disposable databases, synthetic browser accounts and branch CI are used. Hosted application behavior is UNVERIFIED.
+
+| Phase | Implementation on this branch | Verification |
+| --- | --- | --- |
+| 1. Projects and tasks | Projects, tasks, comments, watching, board/list, inline record panels, Home overdue count, workspace search, an opt-in invoice follow-up, and Nova task tools | Unit, database and browser checks passed. See TEST_REPORT.md for details. The ticket link awaits the Helpdesk record and permission boundary. |
+| 2. Helpdesk | Pending | UNVERIFIED |
+| 3. Contracts and e-sign | Pending | UNVERIFIED |
+| 4. Deep CRM | Pending | UNVERIFIED |
+| 5. Marketing | Pending | UNVERIFIED |
+| 6. HR and payroll | Pending | UNVERIFIED |
+| 7. Data import | Pending | UNVERIFIED |
+| 8. Automation builder | Pending | UNVERIFIED |
+| 9. Nova upgrade | Pending | UNVERIFIED |
+| 10. Owner brief and alerts | Pending | UNVERIFIED |
+| 11. Financial intelligence | Pending | UNVERIFIED |
+| 12. Portals | Pending | UNVERIFIED |
+| 13. Integrations | Pending | UNVERIFIED |
+| 14. Multi-entity consolidation | Pending | UNVERIFIED |
+| 15. Enterprise security | Pending | UNVERIFIED |
+| 16. Mobile and industry templates | Pending | UNVERIFIED |
+
+The table tracks new work on this branch. Existing Plivex modules remain part of the PR #260 baseline.
+
+## Where to test first
+
+1. **Workspace and role isolation.** Verify private tasks, portal records and payslips using separate accounts.
+2. **Financial changes.** Reconcile posted payroll, FX and fixed-asset entries with Books before accepting a release.
+3. **Approval, retry and reversal.** Repeat a request after a network failure. Check that a second attempt cannot repeat its effects.
+4. **Provider and country requirements.** Hosted sign-in, actual email and WhatsApp delivery, legal applicability of signatures, payroll rates and statutory settings remain UNVERIFIED until reviewed and tested.
+5. **Phone and offline recovery.** Test a lost connection, a reload and conflicting edits from two devices.
+
+## Owner checklist before merging
+
+Use a test workspace and sample data. Check items only once their phases are delivered and tested.
+
+- [ ] 1. Create a task on a phone and find it in Board and List.
+- [ ] 2. Assign a task to staff and check that someone else cannot read it.
+- [ ] 3. Open a task from an invoice, customer, lead and ticket.
+- [ ] 4. Search for a task. Check that private tasks stay hidden.
+- [ ] 5. Confirm a Nova task draft and retry it. Check that one task exists.
+- [ ] 6. Enable invoice follow-ups and check that only a qualifying invoice gets one task.
+- [ ] 7. Submit a portal ticket and confirm the customer sees only their own tickets.
+- [ ] 8. Review a late ticket, its history and the SLA alert.
+- [ ] 9. Sign a sample contract on a phone. Open the signed copy and certificate.
+- [ ] 10. Try an expired signature link and request country-specific legal sign-off.
+- [ ] 11. Move a deal through the pipeline and reconcile its forecast amount.
+- [ ] 12. Unsubscribe a sample marketing contact and verify another send is blocked.
+- [ ] 13. Run draft payroll for a test employee and compare the payslip to Books.
+- [ ] 14. Confirm a staff member cannot open another employee's salary record.
+- [ ] 15. Dry-run an import, review duplicates and undo a test batch.
+- [ ] 16. Run an automation twice and verify approval and retry history.
+- [ ] 17. Open an owner alert and check the reason against the linked record.
+- [ ] 18. Reconcile a group report to its entities and inspect FX and elimination entries.
+- [ ] 19. Verify sign-in, session revocation and a restore in an isolated environment.
+- [ ] 20. Onboard on a phone and test offline changes before making the first invoice.
