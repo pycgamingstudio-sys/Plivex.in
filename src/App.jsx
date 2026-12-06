@@ -91,7 +91,12 @@ const AuthenticatedApp = () => {
     }
   }
 
-  // Customer accounts use a verified customer mapping and do not need workspace membership.\n  if (window.location.pathname === "/customer-portal") {\n    return <Routes><Route path="/customer-portal" element={<CustomerPortalPage />} /></Routes>;\n  }\n\n  // One shared post-auth onboarding provisions either regional workspace.
+  // Customer accounts use a verified customer mapping and do not need workspace membership.
+  if (window.location.pathname === "/customer-portal") {
+    return <Routes><Route path="/customer-portal" element={<CustomerPortalPage />} /></Routes>;
+  }
+
+  // One shared post-auth onboarding provisions either regional workspace.
   if (isUnifiedBuild && isAuthenticated && user && (!user.workspace_id || !user.country_code || !user.workspace_type || Number(user.onboarding_version || 0) < 1) && (!getPendingInviteCode() || Boolean(user.workspace_id))) {
     const canProvisionWorkspace = !user.workspace_id || !user.role || user.role === "admin" || user.role === "user";
     if (canProvisionWorkspace) return <UnifiedWorkspaceOnboarding />;

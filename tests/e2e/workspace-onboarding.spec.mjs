@@ -199,7 +199,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByLabel("Subject", { exact: true }).fill("Staff fixture ticket");
       await page.getByRole("button", { name: "Create ticket", exact: true }).click();
       await expect(page.getByText("Past SLA", { exact: true })).toBeVisible();
-      await page.getByLabel("Status", { exact: true }).selectOption("resolved");
+      await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("resolved");
       await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
       await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
