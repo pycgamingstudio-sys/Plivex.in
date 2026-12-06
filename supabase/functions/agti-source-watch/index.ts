@@ -65,11 +65,36 @@ async function inspectSource(source: Record<string, string>, client: ReturnType<
     } else if (declaredLength > MAX_SOURCE_BYTES) {
       errorCode = "source_too_large";
     } else {
-      const body = await response.text();
-      contentLength = new TextEncoder().encode(body).length;
-      if (contentLength > MAX_SOURCE_BYTES) errorCode = "source_too_large";
-      else if (!body.trim()) errorCode = "empty_response";
-      else contentHash = await sha256(body);
+      if (!response.body) {
+        errorCode = "empty_response";
+      } else {
+        const reader = response.body.getReader();
+        const chunks: Uint8Array[] = [];
+        let total = 0;
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          total += value.byteLength;
+          if (total > MAX_SOURCE_BYTES) {
+            await reader.cancel();
+            errorCode = "source_too_large";
+            break;
+          }
+          chunks.push(value);
+        }
+        contentLength = total;
+        if (!errorCode) {
+          const merged = new Uint8Array(total);
+          let offset = 0;
+          for (const chunk of chunks) {
+            merged.set(chunk, offset);
+            offset += chunk.byteLength;
+          }
+          const body = new TextDecoder().decode(merged);
+          if (!body.trim()) errorCode = "empty_response";
+          else contentHash = await sha256(body);
+        }
+      }
     }
   } catch (error) {
     errorCode = error instanceof DOMException && error.name === "TimeoutError" ? "timeout" : "fetch_failed";
