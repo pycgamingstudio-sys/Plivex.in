@@ -4,7 +4,8 @@ set local session_replication_role=replica;
 insert into auth.users(id,email) values
  ('eeeeeeee-0000-4000-8000-000000000011','support-owner@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000012','support-customer-a@example.test'),
- ('eeeeeeee-0000-4000-8000-000000000013','support-customer-b@example.test');
+ ('eeeeeeee-0000-4000-8000-000000000013','support-customer-b@example.test'),
+ ('eeeeeeee-0000-4000-8000-000000000014','support-other-owner@example.test');
 set local session_replication_role=origin;
 select set_config('request.jwt.claim.role','service_role',true);
 insert into public.profiles(id,role,workspace_id,email,full_name) values
@@ -20,6 +21,15 @@ insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,st
 insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
 values('qa-business-support-owner','qa-business-support','eeeeeeee-0000-4000-8000-000000000011','eeeeeeee-0000-4000-8000-000000000011',
   'support-owner@example.test','Support Owner','admin','active');
+insert into public.profiles(id,role,workspace_id,email,full_name) values
+ ('eeeeeeee-0000-4000-8000-000000000014','admin','qa-independent-support','support-other-owner@example.test','Other owner');
+insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by) values
+ ('qa-independent-support','SG','en-SG','SGD','eeeeeeee-0000-4000-8000-000000000014');
+insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,status,started_at,expires_at) values
+ ('eeeeeeee-0000-4000-8000-000000000014','support-other-owner@example.test','qa-independent-support','pro','pro','active',now(),now()+interval '1 year');
+insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+ select workspace_id||id::text,workspace_id,id,id,email,full_name,role,'active'
+ from public.profiles where workspace_id='qa-independent-support' on conflict do nothing;
 insert into global.clients(id,workspace_id,name,created_by) values
  ('eeeeeeee-0000-4000-8000-000000000031','eeeeeeee-0000-4000-8000-000000000021','Customer A','eeeeeeee-0000-4000-8000-000000000011'),
  ('eeeeeeee-0000-4000-8000-000000000032','eeeeeeee-0000-4000-8000-000000000021','Customer B','eeeeeeee-0000-4000-8000-000000000011');
@@ -69,6 +79,13 @@ begin
     raise exception 'Could not create a task linked to an accessible ticket';
   end if;
 
+  perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000014',true);
+  if not business_access.support_permission('qa-independent-support','support.manage')
+    or exists(select id from public.workspace_support_tickets where id=v_ticket)
+    or exists(select id from public.workspace_support_messages where ticket_id=v_ticket)
+    or public.main_workspace_support_command(v_workspace,'set_status',v_payload||'{"status":"resolved"}',gen_random_uuid())->>'ok' is distinct from 'false' then
+    raise exception 'An independent workspace owner crossed the staff boundary or the owner fixture is invalid';
+  end if;
   perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000013',true);
   if public.main_workspace_support_portal(v_global,v_b,'thread',v_payload,null)->>'ok' is distinct from 'false'
     or public.main_workspace_support_portal(v_global,v_a,'list','{}',null)->>'ok' is distinct from 'false' then
