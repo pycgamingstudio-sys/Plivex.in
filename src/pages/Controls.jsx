@@ -23,6 +23,7 @@ const departments = [
   ["Customer Management", Users],
   ["Revenue & Subscription Intelligence", Wallet],
   ["Global Country Operations", Globe2],
+  ["Autonomous Global Tax Intelligence (AGTI)", FileText],
   ["Nova AI Monitoring", BrainCircuit],
   ["GitHub & Deployment Center", GitBranch],
   ["Incident Management", AlertTriangle],
@@ -130,7 +131,7 @@ export default function Controls() {
     </header>
 
     <section className="rounded-2xl border border-sky-200 bg-sky-50 p-4 text-sm leading-6 text-sky-950">
-      <strong>Monitoring boundary:</strong> {overview?.evidenceConnected ? "Scheduled GitHub Actions public HTTP reports are connected to the private evidence store." : "Persistent evidence storage is not configured yet. After the documented migration, Edge Function deployment and shared ingest secret are set, scheduled reports will appear here."} The browser scan runs on demand and is session-only. All other modules remain Untested until their own evidence collectors are implemented.
+      <strong>Monitoring boundary:</strong> {overview?.evidenceConnected ? "Scheduled GitHub Actions public HTTP reports are connected to the private evidence store." : "Persistent evidence storage is not configured yet. After the documented migration and GitHub OIDC-authenticated Edge Function deployment, scheduled reports will appear here."} The browser scan runs on demand and is session-only. All other modules remain Untested until their own evidence collectors are implemented.
     </section>
 
     <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
@@ -183,7 +184,7 @@ export default function Controls() {
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
       {departments.map(([name, Icon]) => <article key={name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
         <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
-        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : "No verified monitoring evidence is connected for this module yet.")}</p>
+        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : name === "Autonomous Global Tax Intelligence (AGTI)" ? "Daily official-source page change detection across seven supported countries. Changes create review candidates only; no tax rate or invoice snapshot is auto-published." : "No verified monitoring evidence is connected for this module yet.")}</p>
       </article>)}
     </section>
 
