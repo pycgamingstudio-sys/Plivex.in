@@ -10,6 +10,13 @@ const githubKeys = createRemoteJWKSet(new URL("https://token.actions.githubuserc
 const MAX_SOURCE_BYTES = 750_000;
 const FETCH_TIMEOUT_MS = 18_000;
 
+type AgtiEvidenceClient = {
+  rpc: (name: string, args: Record<string, unknown>) => Promise<{
+    data: { status?: string } | null;
+    error: { message: string } | null;
+  }>;
+};
+
 function json(body: Record<string, unknown>, status = 200) {
   return new Response(JSON.stringify(body), {
     status,
@@ -38,7 +45,7 @@ async function sha256(value: string) {
   return [...new Uint8Array(digest)].map((part) => part.toString(16).padStart(2, "0")).join("");
 }
 
-async function inspectSource(source: Record<string, string>, client: ReturnType<typeof createClient>) {
+async function inspectSource(source: Record<string, string>, client: AgtiEvidenceClient) {
   const checkedAt = new Date().toISOString();
   let httpStatus: number | null = null;
   let contentHash: string | null = null;
@@ -127,10 +134,11 @@ Deno.serve(async (req) => {
   const { data: sources, error } = await client.rpc("agti_list_active_tax_sources");
   if (error || !Array.isArray(sources)) return json({ error: "Source watchlist could not be loaded" }, 503);
 
+  const evidenceClient = client as unknown as AgtiEvidenceClient;
   const outcomes = [];
   for (let index = 0; index < sources.length; index += 4) {
     const batch = sources.slice(index, index + 4);
-    outcomes.push(...await Promise.all(batch.map((source: Record<string, string>) => inspectSource(source, client))));
+    outcomes.push(...await Promise.all(batch.map((source: Record<string, string>) => inspectSource(source, evidenceClient))));
   }
   const failed = outcomes.filter((item) => item.status === "storage_failed").length;
   return json({
