@@ -9,10 +9,16 @@ const field = "block w-full rounded-lg border border-slate-300 bg-white p-2 text
 const taskColumns = "id,title,description,status,priority,due_date,assignee,project_id";
 const recordTypes = new Set(["invoice", "customer", "lead", "ticket"]);
 
-export function TasksLink({ type, id }) {
+export function RecordTasks({ type, id }) {
+  const [open, setOpen] = useState(false);
   if (!id) return null;
-  const query = new URLSearchParams({ type, record: id });
-  return <Link className="text-sm font-semibold text-violet-700 underline" to={"/workspace/tasks?" + query}>Tasks</Link>;
+  return <div className="basis-full rounded-lg border p-2">
+    <button type="button" aria-expanded={open} className="text-sm font-semibold text-violet-700"
+      onClick={() => setOpen(value => !value)}>Tasks</button>
+    {open && <div className="mt-3" aria-label="Tasks for this record">
+      <WorkspaceTasks key={type + id} linkedType={type} linkedRecordId={id} />
+    </div>}
+  </div>;
 }
 
 export function MyTasksCard() {
@@ -37,12 +43,12 @@ export function MyTasksCard() {
   </section>;
 }
 
-export default function WorkspaceTasks() {
+export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
   const { user } = useAuth();
   const [query] = useSearchParams();
   const workspaceId = user?.workspace_id;
-  const type = query.get("type");
-  const recordId = query.get("record");
+  const type = linkedType || query.get("type");
+  const recordId = linkedRecordId || query.get("record");
   const linked = recordTypes.has(type) && /^[0-9a-f-]{36}$/i.test(recordId || "");
   const [view, setView] = useState("board");
   const [search, setSearch] = useState("");
@@ -50,7 +56,7 @@ export default function WorkspaceTasks() {
   const [tasks, setTasks] = useState([]);
   const [projects, setProjects] = useState([]);
   const [members, setMembers] = useState([]);
-  const targetTask = query.get("task");
+  const targetTask = linkedRecordId ? null : query.get("task");
   const [selected, setSelected] = useState("");
   const [comments, setComments] = useState([]);
   const [watching, setWatching] = useState(false);
@@ -164,9 +170,9 @@ export default function WorkspaceTasks() {
   </article>;
 
   return <div className="space-y-4">
-    <header><h1 className="text-xl font-bold">{linked ? `Tasks for this ${type}` : "Projects and tasks"}</h1>
+    {!linkedRecordId && <header><h1 className="text-xl font-bold">{linked ? `Tasks for this ${type}` : "Projects and tasks"}</h1>
       {(linked || targetTask) && <Link to="/workspace/tasks" className="text-sm text-violet-700 underline">All tasks</Link>}
-    </header>
+    </header>}
     <form onSubmit={create} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
       <label>Task title<input name="title" className={field} maxLength={160} required /></label>
       <label>Due date<input name="due_date" className={field} type="date" /></label>

@@ -73,6 +73,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         country_code: countryCode, locale_code: localeCode, currency_code: currency, workspace_type: "business",
         optional_features: submission?.optionalFeatures || [], onboarding_version: 1, migration_status: "ready",
       });
+      if (path === "/rest/v1/clients") return respond([{
+        id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
+      }]);
       if (path === "/rest/v1/workspace_tasks") return respond(tasks);
       if (path === "/rest/v1/workspace_projects") return respond([]);
       if (path === "/rest/v1/workspace_task_comments") return respond(comments);
@@ -186,6 +189,15 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => quotation?.tax_estimate).toMatchObject({
         rule: { countryCode: "GB", status: "verified", version: "fixture-1" },
         taxMinor: 2500, totalMinor: 15000,
+      });
+      await page.goto("/client-database");
+      await expect(page.getByText("CRM Fixture Customer", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "Tasks", exact: true }).click();
+      const recordTasks = page.getByLabel("Tasks for this record");
+      await recordTasks.getByLabel("Task title").fill("Follow up with CRM Fixture Customer");
+      await recordTasks.getByRole("button", { name: "Create task" }).click();
+      await expect.poll(() => tasks[0]).toMatchObject({
+        linked_entity_type: "customer", linked_entity_id: "cccccccc-1234-4ccc-8ccc-111111111111",
       });
     }
     for (const restrictedRole of restrictedRoles) {
