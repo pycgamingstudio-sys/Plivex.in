@@ -7,6 +7,7 @@ on:
       - "supabase/functions/agti-source-watch/**"
       - "supabase/functions/_shared/agti-source-watch-auth.mjs"
       - "supabase/migrations/20261206160000_agti_official_source_watch.sql"
+      - "supabase/migrations/20261206180000_agti_owner_overview.sql"
       - "src/global/tax/agti-source-registry.js"
   workflow_dispatch:
   schedule:
