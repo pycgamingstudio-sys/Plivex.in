@@ -1,0 +1,46 @@
+name: AGTI official tax source watch
+on:
+  workflow_dispatch:
+  schedule:
+    # Once daily; this is source-change detection, not tax-rule auto-publication.
+    - cron: "17 2 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: agti-official-source-watch
+  cancel-in-progress: false
+jobs:
+  official-source-watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Verify source registry and OIDC claim guards
+        run: node --test src/global/tests/agti-source-registry.test.mjs supabase/functions/_shared/agti-source-watch-auth.test.mjs
+      - name: Collect official-source observations
+        run: |
+          node --input-type=module <<'NODE'
+          const audience = "https://plivex.in/agti-source-watch";
+          const tokenUrl = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          tokenUrl.searchParams.set("audience", audience);
+          const tokenResponse = await fetch(tokenUrl, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }
+          });
+          if (!tokenResponse.ok) throw new Error(`GitHub OIDC token request failed: HTTP ${tokenResponse.status}`);
+          const { value: token } = await tokenResponse.json();
+          if (!token) throw new Error("GitHub OIDC token response was empty.");
+          const response = await fetch("https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/agti-source-watch", {
+            method: "POST",
+            headers: { authorization: `Bearer ${token}`, "content-type": "application/json" },
+            body: "{}"
+          });
+          const result = await response.json();
+          console.log(JSON.stringify(result));
+          if (!response.ok || result.accepted !== true) throw new Error("AGTI source observation collection failed.");
+          NODE
