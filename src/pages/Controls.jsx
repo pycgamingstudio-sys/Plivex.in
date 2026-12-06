@@ -29,7 +29,9 @@ const departments = [
   ["Performance Intelligence", Gauge],
   ["Audit Logs", FileText],
   ["Notification Center", Bell],
-  ["System Configuration", Settings2]
+  ["System Configuration", Settings2],
+  ["Deep Website Scanning Engine", Search],
+  ["Autonomous Global Tax Intelligence (AGTI)", Globe2]
 ];
 
 function StatusPill({ status = "Untested" }) {
