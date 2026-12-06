@@ -16,7 +16,7 @@ begin
   end if;
   if p_from is null or p_through is null or not isfinite(p_from) or not isfinite(p_through)
     or p_through<p_from or p_through-p_from>3660 then return jsonb_build_object('ok',false,'reason','invalid_close_period'); end if;
-  select legacy_global_workspace_id into v_ledger from public.workspace_settings where workspace_id=p_workspace_id;
+  v_ledger:=public.main_workspace_linked_ledger_id(p_workspace_id,v_actor);
   if v_ledger is null then return jsonb_build_object('ok',true,'available',false,'currencies','[]'::jsonb); end if;
 
   -- Liabilities gain value when they are settled for less than their carrying amount.

@@ -116,6 +116,11 @@ begin
     raise exception 'Consolidation failed to translate the external balance at the closing rate: %',v_result;
   end if;
 
+  update global.workspace_members set status='suspended' where workspace_id=v_ledger and user_id=v_manager;
+  perform set_config('request.jwt.claim.sub',v_manager::text,true);
+  v_result:=public.main_workspace_entity_trial_balance(v_workspace,'2026-12-02','2026-12-02');
+  if v_result->>'available' is distinct from 'false' then raise exception 'Inactive linked ledger member retained access: %',v_result; end if;
+  update global.workspace_members set status='active' where workspace_id=v_ledger and user_id=v_manager;
   perform set_config('request.jwt.claim.sub',v_manager::text,true);
   v_result:=public.main_workspace_entity_trial_balance(v_workspace,'2026-12-02','2026-12-02');
   if v_result->>'can_consolidate' is distinct from 'false'

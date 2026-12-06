@@ -1,5 +1,16 @@
 begin;
 
+create function public.main_workspace_linked_ledger_id(p_workspace_id text,p_actor uuid)
+returns uuid language sql stable security invoker set search_path=pg_catalog,public
+as $$
+  select w.id from public.workspace_settings s
+  join global.workspaces w on w.id=coalesce(s.legacy_global_workspace_id,
+    case when s.workspace_id ~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$' then s.workspace_id::uuid end)
+  join global.workspace_members m on m.workspace_id=w.id and m.user_id=p_actor and m.status='active'
+  where s.workspace_id=p_workspace_id;
+$$;
+revoke all on function public.main_workspace_linked_ledger_id(text,uuid) from public,anon,authenticated;
+
 create table public.workspace_interentity_eliminations (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null references public.workspace_settings(workspace_id) on delete restrict,
@@ -39,8 +50,11 @@ begin
     or coalesce(length(btrim(p_reference)),0) not between 5 and 250 then
     return jsonb_build_object('ok',false,'reason','invalid_elimination_pair');
   end if;
-  select legacy_global_workspace_id into v_ledger_id from public.workspace_settings where workspace_id=p_workspace_id;
-  if v_ledger_id is null then return jsonb_build_object('ok',false,'reason','entity_ledger_unavailable'); end if;
+  v_ledger_id:=public.main_workspace_linked_ledger_id(p_workspace_id,v_actor);
+  if not exists(select 1 from global.workspace_members
+    where workspace_id=v_ledger_id and user_id=v_actor and status='active' and role in ('owner','admin')) then
+    return jsonb_build_object('ok',false,'reason','linked_ledger_admin_required');
+  end if;
   perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':elimination:'||v_left,0));
   perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':elimination:'||v_right,0));
   select * into v_existing from public.workspace_interentity_eliminations
@@ -95,7 +109,8 @@ begin
     or p_through<p_from or p_through-p_from>3660 then
     return jsonb_build_object('ok',false,'reason','invalid_reporting_period');
   end if;
-  select legacy_global_workspace_id,currency_code into v_ledger_id,v_currency from public.workspace_settings where workspace_id=p_workspace_id;
+  v_ledger_id:=public.main_workspace_linked_ledger_id(p_workspace_id,v_actor);
+  select currency_code into v_currency from public.workspace_settings where workspace_id=p_workspace_id;
   if v_ledger_id is null then return jsonb_build_object('ok',true,'available',false); end if;
   v_full_access:=public.main_workspace_user_can_access_scope(p_workspace_id,v_actor,'workspace','*');
   with visible_journals as materialized (
