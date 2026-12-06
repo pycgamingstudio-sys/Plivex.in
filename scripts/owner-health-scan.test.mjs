@@ -5,21 +5,26 @@ import {
   UNVERIFIED_AREAS
 } from "./owner-health-scan.mjs";
 
-test("public scan marks successful HTML pages as passed", async () => {
+test("public scan marks successful HTML pages as passed and follows redirects", async () => {
+  let redirectMode;
   const report = await scanPublicAvailability({
     origin: "https://example.test",
     paths: ["/"],
     checkedAt: "2026-12-05T00:00:00.000Z",
-    fetchImpl: async () => new Response("<html></html>", {
-      status: 200,
-      headers: { "content-type": "text/html; charset=utf-8" }
-    })
+    fetchImpl: async (_url, options) => {
+      redirectMode = options.redirect;
+      return new Response("<html></html>", {
+        status: 200,
+        headers: { "content-type": "text/html; charset=utf-8" }
+      });
+    }
   });
 
   assert.equal(report.results.length, 1);
   assert.equal(report.results[0].status, "passed");
   assert.equal(report.results[0].httpStatus, 200);
   assert.equal(report.scope, "public HTTP availability only");
+  assert.equal(redirectMode, "follow");
 });
 
 test("public scan marks HTTP errors and non-HTML responses as failed", async () => {
