@@ -125,4 +125,49 @@ END;
 $$;
 RESET ROLE;
 
-SELECT 'owner-controls migration integration tests passed' AS result;
+DO $
+DECLARE v_count integer;
+BEGIN
+  SELECT count(*) INTO v_count FROM global.tax_source_watchlist;
+  IF v_count <> 14 THEN RAISE EXCEPTION 'AGTI source registry seed expected 14 rows, found %', v_count; END IF;
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='global.tax_source_watchlist'::regclass)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='global.tax_source_observations'::regclass)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='global.tax_change_candidates'::regclass) THEN
+    RAISE EXCEPTION 'RLS must be enabled on all AGTI evidence tables';
+  END IF;
+  IF has_table_privilege('anon','global.tax_source_watchlist','SELECT')
+     OR has_table_privilege('authenticated','global.tax_source_watchlist','SELECT')
+     OR has_table_privilege('anon','global.tax_change_candidates','SELECT')
+     OR has_table_privilege('authenticated','global.tax_change_candidates','SELECT') THEN
+    RAISE EXCEPTION 'untrusted role has direct access to AGTI evidence tables';
+  END IF;
+  IF has_function_privilege('anon','public.agti_list_active_tax_sources()','EXECUTE')
+     OR has_function_privilege('authenticated','public.agti_list_active_tax_sources()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.agti_list_active_tax_sources()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.agti_record_tax_source_observation(text,timestamp with time zone,integer,text,text,text,text,jsonb)','EXECUTE') THEN
+    RAISE EXCEPTION 'AGTI RPC grants are not least-privilege';
+  END IF;
+END;
+$;
+
+SET ROLE service_role;
+DO $
+DECLARE v_first jsonb; v_second jsonb; v_candidates integer;
+BEGIN
+  v_first := public.agti_record_tax_source_observation(
+    'IN-CBIC-TAX-INFO',now(),200,repeat('a',64),NULL,NULL,NULL,'{"collector":"migration-test"}'::jsonb
+  );
+  IF v_first->>'status' <> 'unchanged' THEN RAISE EXCEPTION 'first source observation should establish baseline'; END IF;
+  v_second := public.agti_record_tax_source_observation(
+    'IN-CBIC-TAX-INFO',now(),200,repeat('b',64),NULL,NULL,NULL,'{"collector":"migration-test"}'::jsonb
+  );
+  IF v_second->>'status' <> 'changed' OR v_second->>'candidateId' IS NULL THEN
+    RAISE EXCEPTION 'changed source hash did not create a review candidate';
+  END IF;
+  SELECT count(*) INTO v_candidates FROM global.tax_change_candidates WHERE source_key='IN-CBIC-TAX-INFO' AND status='pending_review';
+  IF v_candidates <> 1 THEN RAISE EXCEPTION 'expected exactly one pending AGTI review candidate'; END IF;
+END;
+$;
+RESET ROLE;
+
+SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
