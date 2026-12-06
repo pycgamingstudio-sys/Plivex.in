@@ -38,6 +38,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 });
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
+  support: { readContext: true, writeTools: [], readTools: ["draft_reply", "summarize_ticket", "suggest_priority"] },
   tasks: { readContext: true, writeTools: ["create_task"], readTools: ["list_my_tasks", "summarize_overdue"] },
   clients: { readContext: true, writeTools: ["create_client"] },
   global_clients: { readContext: true, writeTools: ["create_global_client", "update_global_client"] },

@@ -49,6 +49,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let submission;
     let quotation;
     const tasks = [];
+    const staffTickets = [];
+    const portalTickets = [];
+    const portalMessages = [];
     const comments = [];
     let watcher = false;
     let role = "admin";
@@ -76,6 +79,30 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if (path === "/rest/v1/workspace_support_tickets") return respond(staffTickets);
+      if (path === "/rest/v1/rpc/main_workspace_support_command") {
+        const { p_action, p_values, p_workspace_id } = request.postDataJSON();
+        if (p_workspace_id !== workspaceId) return respond({ ok: false, reason: "Workspace mismatch" });
+        const id = "dddddddd-1234-4ddd-8ddd-000000000001";
+        if (p_action === "create_ticket") staffTickets.push({ ...p_values, id, status: "open", channel: "manual", sla_due_at: "2026-01-01T10:00:00Z" });
+        else if (p_action === "set_status") staffTickets.find(ticket => ticket.id === p_values.ticket_id).status = p_values.status;
+        return respond({ ok: true, id });
+      }
+      if (path === "/rest/v1/rpc/global_customer_portal_list_all") return respond({ ok: true, workspaces: [{
+        workspace_id: "dddddddd-1234-4ddd-8ddd-000000000002", client_id: "dddddddd-1234-4ddd-8ddd-000000000003",
+        workspace_name: "Fixture Support", documents: {},
+      }] });
+      if (path === "/rest/v1/rpc/main_workspace_support_portal") {
+        const { p_action, p_values, p_client } = request.postDataJSON();
+        if (p_client !== "dddddddd-1234-4ddd-8ddd-000000000003") return respond({ ok: false, reason: "Client mismatch" });
+        const id = "dddddddd-1234-4ddd-8ddd-000000000004";
+        if (p_action === "create") {
+          portalTickets.push({ id, subject: p_values.subject, status: "open" });
+          portalMessages.push({ id: "opening-message", body: p_values.body, sender_type: "customer" });
+        }
+        if (p_action === "reply") portalMessages.push({ id: "reply-message", body: p_values.body, sender_type: "customer" });
+        return respond({ ok: true, id, tickets: portalTickets, messages: portalMessages });
+      }
       if (path === "/rest/v1/workspace_tasks") return respond(tasks);
       if (path === "/rest/v1/workspace_projects") return respond([]);
       if (path === "/rest/v1/workspace_task_comments") return respond(comments);
@@ -168,6 +195,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("button", { name: "Call Mira about the invoice · Task" }).click();
       await expect(page).toHaveURL(/task=dddddddd/);
       await expect(page.getByText("Left a message")).toBeVisible();
+      await page.goto("/workspace/support");
+      await page.getByLabel("Subject", { exact: true }).fill("Staff fixture ticket");
+      await page.getByRole("button", { name: "Create ticket", exact: true }).click();
+      await expect(page.getByText("Past SLA", { exact: true })).toBeVisible();
+      await page.getByLabel("Status", { exact: true }).selectOption("resolved");
+      await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
+      await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
     }
     if (countryCode === "GB") {
@@ -199,6 +233,14 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => tasks[0]).toMatchObject({
         linked_entity_type: "customer", linked_entity_id: "cccccccc-1234-4ccc-8ccc-111111111111",
       });
+      await page.goto("/customer-portal");
+      await page.getByLabel("Ticket subject").fill("Portal fixture ticket");
+      await page.getByLabel("How can we help?").fill("Please check order 10");
+      await page.getByRole("button", { name: "Submit ticket" }).click();
+      await expect(page.getByText("Please check order 10")).toBeVisible();
+      await page.getByLabel("Your reply").fill("I can share the delivery reference.");
+      await page.getByRole("button", { name: "Send reply" }).click();
+      await expect(page.getByText("I can share the delivery reference.")).toBeVisible();
     }
     for (const restrictedRole of restrictedRoles) {
       role = restrictedRole;

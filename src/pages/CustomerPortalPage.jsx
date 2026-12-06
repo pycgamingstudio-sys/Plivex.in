@@ -1,3 +1,4 @@
+import CustomerSupportPortal from "@/components/workspace/CustomerSupportPortal";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
@@ -72,8 +73,9 @@ export default function CustomerPortalPage() {
               const docs = workspace.documents || {};
               const invoices = docs.invoices || [];
               const quotations = docs.quotations || [];
-              return <section key={workspace.workspace_id} className="space-y-4">
+              return <section key={workspace.workspace_id + ":" + workspace.client_id} className="space-y-4">
                 <h2 className="text-lg font-bold">{workspace.workspace_name}</h2>
+                <CustomerSupportPortal key={workspace.client_id} portalWorkspace={workspace.workspace_id} clientId={workspace.client_id} />
                 <div className={panel}>
                   <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Invoices</h3><span className="text-xs text-slate-500">{invoices.length} records</span></div>
                   {invoices.length === 0 ? <p className="text-sm text-slate-500">No issued invoices yet.</p> :

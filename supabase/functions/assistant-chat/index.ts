@@ -1,3 +1,4 @@
+import { supportIntent, supportReply } from "../_shared/assistant-support-tools.mjs";
 import { taskIntent, taskWorkspaceDate } from "../_shared/assistant-task-tools.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../_shared/assistant-conversation-parsers.mjs";
@@ -376,6 +377,19 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    const requestedSupport = supportIntent(latestUserText);
+    if (requestedSupport) {
+      const taskWorkspaceId = profileResult.data?.workspace_id;
+      if (!taskWorkspaceId) return json({ reply: "I could not find your Main Workspace." }, 403);
+      const { data: ticket, error } = await supabase.from("workspace_support_tickets").select("id,subject,status,priority,sla_due_at")
+        .eq("workspace_id", taskWorkspaceId).eq("id", requestedSupport.ticketId).maybeSingle();
+      if (error || !ticket) return json({ reply: "This ticket is unavailable to your account." });
+      const { data: messages, error: threadError } = await supabase.from("workspace_support_messages").select("body,sender_type")
+        .eq("workspace_id", taskWorkspaceId).eq("ticket_id", ticket.id).eq("is_internal", false)
+        .order("created_at", { ascending: false }).limit(20);
+      if (threadError) return json({ reply: "The ticket thread could not be checked." }, 503);
+      return json({ reply: supportReply(requestedSupport.tool, ticket, messages || []) });
+    }
     const requestedTask = taskIntent(latestUserText);
     if (requestedTask) {
       const taskWorkspaceId = profileResult.data?.workspace_id;

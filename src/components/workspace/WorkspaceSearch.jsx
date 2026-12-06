@@ -5,7 +5,8 @@ import { supabase } from "@/api/backendClient";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 const sources = [
-  { table: "workspace_tasks", route: "/workspace/tasks", label: "Task" },
+  { table: "workspace_support_tickets", column: "subject", param: "ticket", route: "/workspace/support", label: "Ticket" },
+  { table: "workspace_tasks", column: "title", param: "task", route: "/workspace/tasks", label: "Task" },
 ];
 
 export default function WorkspaceSearch({ workspaceId }) {
@@ -21,9 +22,9 @@ export default function WorkspaceSearch({ workspaceId }) {
     const timer = window.setTimeout(async () => {
       const pattern = "%" + term.trim().replace(/[\\%_]/g, "\\$&") + "%";
       const responses = await Promise.all(sources.map(async source => {
-        const { data, error } = await supabase.from(source.table).select("id,title")
-          .eq("workspace_id", workspaceId).ilike("title", pattern).order("title").limit(8);
-        return { rows: (data || []).map(record => ({ ...record, source })), error };
+        const { data, error } = await supabase.from(source.table).select("id," + source.column)
+          .eq("workspace_id", workspaceId).ilike(source.column, pattern).order(source.column).limit(8);
+        return { rows: (data || []).map(record => ({ id: record.id, title: record[source.column], source })), error };
       }));
       if (active) setResult({ rows: responses.flatMap(item => item.rows), busy: false, error: responses.some(item => item.error) });
     }, 220);
@@ -42,7 +43,7 @@ export default function WorkspaceSearch({ workspaceId }) {
         {result.busy ? <p>Searching…</p> : result.error ? <p>Could not search. Try again.</p> :
           result.rows.length === 0 ? <p>No matches you can access.</p> :
           result.rows.map(item => <button type="button" key={item.source.table + item.id} className="block w-full rounded-lg border p-2 text-left"
-            onClick={() => { setOpen(false); setTerm(""); navigate(item.source.route + "?task=" + encodeURIComponent(item.id)); }}>
+            onClick={() => { setOpen(false); setTerm(""); navigate(item.source.route + "?" + item.source.param + "=" + encodeURIComponent(item.id)); }}>
             {item.title} <span className="text-xs text-slate-500">· {item.source.label}</span>
           </button>)}
       </div>}
