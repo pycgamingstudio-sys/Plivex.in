@@ -216,7 +216,6 @@ DECLARE
   v_queue jsonb;
   v_candidate_id uuid;
   v_review jsonb;
-  v_review_count integer;
 BEGIN
   v_queue := public.owner_controls_agti_review_queue();
   IF jsonb_array_length(v_queue->'sources') <> 14
@@ -234,6 +233,17 @@ BEGIN
   IF v_review->>'status' <> 'approved_for_analysis' THEN
     RAISE EXCEPTION 'AGTI candidate was not marked for analysis';
   END IF;
+  IF EXISTS (SELECT 1 FROM global.tax_change_candidates WHERE id=v_candidate_id AND status='pending_review') THEN
+    RAISE EXCEPTION 'reviewed AGTI candidate remains pending';
+  END IF;
+END;
+$agti_review_check$;
+RESET ROLE;
+
+DO $agti_audit_check$
+DECLARE
+  v_review_count integer;
+BEGIN
   SELECT count(*) INTO v_review_count
   FROM owner_controls.audit_events
   WHERE action='agti_candidate_reviewed'
@@ -241,11 +251,7 @@ BEGIN
   IF v_review_count <> 1 THEN
     RAISE EXCEPTION 'AGTI review action was not audited';
   END IF;
-  IF EXISTS (SELECT 1 FROM global.tax_change_candidates WHERE id=v_candidate_id AND status='pending_review') THEN
-    RAISE EXCEPTION 'reviewed AGTI candidate remains pending';
-  END IF;
 END;
-$agti_review_check$;
-RESET ROLE;
+$agti_audit_check$;
 
 SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
