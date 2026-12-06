@@ -152,6 +152,10 @@ begin
  end if;
  select v.* into strict v_version from public.workspace_contract_versions v join public.workspace_contracts c
  on (c.workspace_id,c.id)=(v.workspace_id,v.contract_id) where v.workspace_id=p_workspace and v.id=p_version and v.deleted_at is null and c.deleted_at is null;
+ -- The default PDF font can faithfully render this range. Keep other scripts available for drafting.
+ if concat(v_version.title,v_version.body,v_name,v_email) ~ '[^ -~[:space:]]' then
+  raise exception 'Signing this script needs an embedded PDF font. Save the draft for review.';
+ end if;
  select currency_code into strict v_currency from public.workspace_settings where workspace_id=p_workspace;
  -- First use creates the mandatory independent admin approval using the workspace's currency.
  insert into public.workspace_approval_policies(workspace_id,action_type,enabled,minimum_amount,currency_code,approval_levels,
@@ -202,7 +206,8 @@ declare r public.workspace_contract_signature_requests%rowtype; v public.workspa
 begin
  select s.* into strict r from public.workspace_contract_signature_requests s join public.workspace_settings w on w.workspace_id=s.workspace_id
  where s.token_hash=p_token_hash and s.status in ('pending','signed') and s.deleted_at is null and w.business_os_contracts_enabled
- and s.expires_at>now() for update of s;
+ and (s.expires_at>now() or (p_name is not null and s.status='pending' and s.signed_at is not null
+      and s.signed_at>now()-interval '1 day')) for update of s;
  select * into strict v from public.workspace_contract_versions where workspace_id=r.workspace_id and contract_id=r.contract_id and id=r.version_id
  and deleted_at is null and document_hash=r.document_hash;
  if p_name is not null then

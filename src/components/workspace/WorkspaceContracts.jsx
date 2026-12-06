@@ -16,15 +16,22 @@ export function ContractsCard() {
     let live = true;
     const start = new Date(), end = new Date(start);
     end.setUTCDate(end.getUTCDate() + 30);
-    supabase.from("workspace_contracts").select("id,title,renewal_on")
-      .eq("workspace_id", user.workspace_id).gte("renewal_on", isoDay(start)).lte("renewal_on", isoDay(end))
-      .order("renewal_on").limit(5).then(({ data, error }) => { if (live) setState({ data, error }); });
+    Promise.all([
+      supabase.from("workspace_contracts").select("id,title,renewal_on").eq("workspace_id", user.workspace_id)
+        .gte("renewal_on", isoDay(start)).lte("renewal_on", isoDay(end)).order("renewal_on").limit(5),
+      supabase.from("workspace_contract_signature_requests").select("contract_id,id,expires_at,signer_name")
+        .eq("workspace_id",user.workspace_id).eq("status","pending").gte("expires_at",start.toISOString())
+        .lte("expires_at",end.toISOString()).order("expires_at").limit(5),
+    ]).then(([renewals,signatures]) => {
+      if (live) setState({data:renewals.data,signatures:signatures.data,error:renewals.error || signatures.error});
+    });
     return () => { live = false; };
   }, [user?.workspace_id]);
   return <section className={panel}><h2 className="font-semibold">Contract renewals</h2>
     {state.loading ? <p>Checking renewals…</p> : state.error ? <p role="alert">Could not check renewals.</p> :
       state.data?.length ? <ul>{state.data.map(row => <li key={row.id}><Link to={"/workspace/contracts?contract=" + row.id}>{row.title} · renews {row.renewal_on}</Link></li>)}</ul> :
         <p>No renewals in the next 30 days.</p>}
+    {state.signatures?.map(row=><p key={row.id}><Link to={"/workspace/contracts?contract="+row.contract_id}>Signature for {row.signer_name} expires {new Date(row.expires_at).toLocaleDateString()}</Link></p>)}
     <Link className="text-violet-700 underline" to="/workspace/contracts">Open contracts</Link></section>;
 }
 
