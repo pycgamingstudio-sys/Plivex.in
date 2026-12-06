@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(
-  new URL("../supabase/migrations/20261206170000_owner_controls_module_registry_agti_review.sql", import.meta.url),
+  new URL("../supabase/migrations/20261206190000_owner_controls_module_registry_agti_review.sql", import.meta.url),
   "utf8"
 );
 const handler = await readFile(
