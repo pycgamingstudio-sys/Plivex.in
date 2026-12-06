@@ -62,7 +62,7 @@ test("AGTI review RPCs are not callable by browser roles", () => {
 });
 
 test("owner identity and AAL2 verification happen before any Controls action", () => {
-  const ownerCheck = handler.indexOf("evaluateOwnerControlsAccess");
+  const ownerCheck = handler.indexOf("const access = evaluateOwnerControlsAccess");
   const actionDispatch = handler.indexOf('body.action === "agti_review_queue"');
   assert.ok(ownerCheck >= 0 && actionDispatch > ownerCheck);
   assert.match(handler, /owner_controls_review_agti_candidate/);
