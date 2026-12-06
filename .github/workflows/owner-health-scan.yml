@@ -32,9 +32,6 @@ jobs:
 
       - name: Persist public scan into private Controls evidence store
         if: always()
-        env:
-          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
-          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
         run: |
           if [ ! -s health-reports/public.json ]; then
             echo "::notice::No scan report was generated; nothing to ingest."
