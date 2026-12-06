@@ -1,15 +1,44 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { matchesIngestToken, validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
+import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
+import { validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
+import {
+  isTrustedOwnerControlsWorkflowClaims,
+  OWNER_CONTROLS_OIDC_AUDIENCE,
+  OWNER_CONTROLS_OIDC_REPOSITORY
+} from "../_shared/owner-controls-oidc.mjs";
+
+const githubKeys = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
 
 function json(body: Record<string, unknown>, status = 200) {
-  return new Response(JSON.stringify(body), { status, headers: { "Content-Type": "application/json", "Cache-Control": "no-store" } });
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json", "Cache-Control": "no-store" }
+  });
+}
+
+async function verifyWorkflowIdentity(token: string) {
+  if (!token || token.length > 20_000) return false;
+  try {
+    const { payload } = await jwtVerify(token, githubKeys, {
+      issuer: "https://token.actions.githubusercontent.com",
+      audience: OWNER_CONTROLS_OIDC_AUDIENCE,
+      algorithms: ["RS256"]
+    });
+    return payload.repository === OWNER_CONTROLS_OIDC_REPOSITORY
+      && isTrustedOwnerControlsWorkflowClaims(payload);
+  } catch {
+    return false;
+  }
 }
 
 Deno.serve(async (req) => {
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
-  const expectedToken = Deno.env.get("OWNER_CONTROLS_INGEST_TOKEN");
-  const providedToken = req.headers.get("x-owner-controls-token") || "";
-  if (!matchesIngestToken(providedToken, expectedToken || "")) return json({ error: "Ingest authentication failed" }, 401);
+
+  const authorization = req.headers.get("authorization") || "";
+  const token = authorization.startsWith("Bearer ") ? authorization.slice(7) : "";
+  if (!await verifyWorkflowIdentity(token)) {
+    return json({ error: "GitHub Actions workflow identity could not be verified" }, 401);
+  }
 
   const contentLength = Number(req.headers.get("content-length") || 0);
   if (contentLength > 100_000) return json({ error: "Report too large" }, 413);

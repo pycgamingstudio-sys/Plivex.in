@@ -1,0 +1,12 @@
+export const OWNER_CONTROLS_OIDC_AUDIENCE = "https://plivex.in/owner-controls-ingest";
+export const OWNER_CONTROLS_OIDC_REPOSITORY = "pycgamingstudio-sys/Plivex.in";
+export const OWNER_CONTROLS_OIDC_REF = "refs/heads/main";
+export const OWNER_CONTROLS_OIDC_WORKFLOW = "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-health-scan.yml@refs/heads/main";
+
+export function isTrustedOwnerControlsWorkflowClaims(claims) {
+  if (!claims || typeof claims !== "object" || Array.isArray(claims)) return false;
+  return claims.repository === OWNER_CONTROLS_OIDC_REPOSITORY
+    && claims.ref === OWNER_CONTROLS_OIDC_REF
+    && claims.workflow_ref === OWNER_CONTROLS_OIDC_WORKFLOW
+    && ["schedule", "workflow_dispatch"].includes(String(claims.event_name));
+}

@@ -13,12 +13,15 @@ jobs:
   public-availability:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+    permissions:
+      contents: read
+      id-token: write
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test scripts/owner-health-scan.test.mjs
+      - run: node --test scripts/owner-health-scan.test.mjs scripts/owner-controls-oidc.test.mjs
       - run: node scripts/owner-health-scan.mjs
       - uses: actions/upload-artifact@v4
         if: always()
@@ -29,25 +32,28 @@ jobs:
 
       - name: Persist public scan into private Controls evidence store
         if: always()
-        env:
-          OWNER_CONTROLS_INGEST_TOKEN: ${{ secrets.OWNER_CONTROLS_INGEST_TOKEN }}
         run: |
           if [ ! -s health-reports/public.json ]; then
             echo "::notice::No scan report was generated; nothing to ingest."
             exit 0
           fi
-          if [ -z "$OWNER_CONTROLS_INGEST_TOKEN" ]; then
-            echo "::notice::OWNER_CONTROLS_INGEST_TOKEN is not configured; report remains available as a workflow artifact."
-            exit 0
-          fi
           node --input-type=module <<'NODE'
           import { readFile } from "node:fs/promises";
+          const audience = "https://plivex.in/owner-controls-ingest";
+          const tokenUrl = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          tokenUrl.searchParams.set("audience", audience);
+          const tokenResponse = await fetch(tokenUrl, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }
+          });
+          if (!tokenResponse.ok) throw new Error(`GitHub OIDC token request failed: HTTP ${tokenResponse.status}`);
+          const { value: token } = await tokenResponse.json();
+          if (!token) throw new Error("GitHub OIDC token response was empty.");
           const report = await readFile("health-reports/public.json", "utf8");
           const response = await fetch("https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/owner-controls-ingest", {
             method: "POST",
             headers: {
               "content-type": "application/json",
-              "x-owner-controls-token": process.env.OWNER_CONTROLS_INGEST_TOKEN
+              "authorization": `Bearer ${token}`
             },
             body: report
           });
