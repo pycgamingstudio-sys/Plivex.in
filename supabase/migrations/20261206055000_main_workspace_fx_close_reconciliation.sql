@@ -8,6 +8,7 @@ declare
   v_actor uuid:=auth.uid();
   v_ledger uuid;
   v_rows jsonb;
+  v_open jsonb;
 begin
   if v_actor is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'accountant'::app_role,'manager'::app_role])
     or not public.main_workspace_user_can_access_scope(p_workspace_id,v_actor,'workspace','*') then
@@ -62,7 +63,46 @@ begin
     from reviewed group by currency
   )
   select coalesce(jsonb_agg(to_jsonb(c) order by c.currency),'[]') into v_rows from currencies c;
-  return jsonb_build_object('ok',true,'available',true,'currencies',v_rows);
+  with positions as (
+    select b.id,b.supplier_invoice_number,b.currency_code,b.base_currency_code,
+      b.total_minor-coalesce(p.settled,0) as open_minor,
+      b.base_total_minor-coalesce(p.carrying_settled,0)+coalesce(r.revalued,0) as carrying_minor
+    from global.purchase_bills b
+    left join lateral (
+      select sum(amount_minor) as settled,sum(base_liability_settled_minor) as carrying_settled
+      from global.purchase_bill_payments p where p.workspace_id=v_ledger and p.purchase_bill_id=b.id and p.payment_date<=p_through
+    ) p on true
+    left join lateral (
+      select sum(new_base_outstanding_minor-previous_base_outstanding_minor) as revalued
+      from global.purchase_fx_revaluations r where r.workspace_id=v_ledger and r.purchase_bill_id=b.id and r.revaluation_date<=p_through
+    ) r on true
+    where b.workspace_id=v_ledger and b.currency_code<>b.base_currency_code
+      and exists(select 1 from global.journal_entries j
+        where j.workspace_id=v_ledger and j.source_type='purchase' and j.source_id=b.id
+          and j.status='posted' and j.entry_date<=p_through)
+  ), valuations as (
+    select p.*,r.effective_date, r.rate,
+      case when p.currency_code in ('INR','USD','GBP','AED','CAD','AUD','SGD')
+        and p.base_currency_code in ('INR','USD','GBP','AED','CAD','AUD','SGD')
+        then round(p.open_minor*r.rate) end as closing_minor
+    from positions p
+    left join lateral (
+      select case when f.from_currency=p.currency_code then f.rate else 1::numeric/f.rate end as rate,f.effective_date
+      from public.workspace_fx_rates f
+      where f.workspace_id=p_workspace_id and f.effective_date<=p_through and f.rate>0
+        and ((f.from_currency=p.currency_code and f.to_currency=p.base_currency_code)
+          or (f.to_currency=p.currency_code and f.from_currency=p.base_currency_code))
+      order by f.effective_date desc,(f.from_currency=p.currency_code) desc limit 1
+    ) r on true
+    where p.open_minor>0
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('id',id,'invoice_number',supplier_invoice_number,
+    'currency',currency_code,'base_currency',base_currency_code,'open_minor',open_minor::text,
+    'carrying_minor',carrying_minor::text,'closing_minor',closing_minor::text,
+    'unposted_gain_minor',(carrying_minor-closing_minor)::text,
+    'rate_date',effective_date,'rate',rate) order by currency_code,supplier_invoice_number,id),'[]')
+  into v_open from valuations;
+  return jsonb_build_object('ok',true,'available',true,'currencies',v_rows,'open_supplier_positions',v_open);
 end;
 $$;
 revoke all on function public.main_workspace_fx_close_review(text,date,date) from public,anon;

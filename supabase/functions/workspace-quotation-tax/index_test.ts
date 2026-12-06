@@ -2,10 +2,10 @@ import { assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 
 const countries = [
   ["IN", "INR", "IN", "GST_18", [1800], 1800],
-  ["US", "USD", "US-CA", "SALES_TAX", [625, 100], 725],
+  ["US", "USD", "CA", "SALES_TAX", [625, 100], 725],
   ["GB", "GBP", "GB", "VAT_STD", [2000], 2000],
   ["AE", "AED", "AE", "VAT_STD", [500], 500],
-  ["CA", "CAD", "CA-QC", "GST_QST", [500, 997.5], 1498],
+  ["CA", "CAD", "QC", "GST_QST", [500, 997.5], 1498],
   ["AU", "AUD", "AU", "GST_STD", [1000], 1000],
   ["SG", "SGD", "SG", "GST_STD", [900], 900],
 ] as const;
@@ -73,6 +73,11 @@ Deno.test("the Main Workspace quotation entrypoint prices seven verified market 
       assertEquals(body.total_minor, 10400 + entry[5]);
       assertEquals(body.tax_snapshot.version, "test-1");
       assertEquals(body.tax_snapshot.jurisdictionId, entry[2]);
+      if (["CA", "US"].includes(entry[0])) {
+        const prefixed = await invoke({ tax_jurisdiction_id: entry[0] + "-" + entry[2] });
+        assertEquals(prefixed.body.tax_minor, entry[5]);
+        assertEquals((await invoke({ tax_jurisdiction_id: "GB-ON" })).status, 422);
+      }
       if (entry[0] === "IN") {
         assertEquals(body.components.map((entry: { id: string }) => entry.id), ["CGST", "SGST"]);
         const interstate = await invoke({ india_supply_type: "INTER" });

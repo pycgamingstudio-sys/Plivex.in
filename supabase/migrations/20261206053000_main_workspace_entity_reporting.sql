@@ -31,6 +31,7 @@ declare
   v_id uuid;
 begin
   if v_actor is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role])
+    or not public.main_workspace_user_has_permission(p_workspace_id,v_actor,'ledger.post')
     or not public.main_workspace_user_can_access_scope(p_workspace_id,v_actor,'workspace','*') then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
@@ -83,6 +84,7 @@ as $$
 declare
   v_actor uuid:=auth.uid();
   v_ledger_id uuid;
+  v_currency text;
   v_full_access boolean;
   v_result jsonb;
 begin
@@ -93,7 +95,7 @@ begin
     or p_through<p_from or p_through-p_from>3660 then
     return jsonb_build_object('ok',false,'reason','invalid_reporting_period');
   end if;
-  select legacy_global_workspace_id into v_ledger_id from public.workspace_settings where workspace_id=p_workspace_id;
+  select legacy_global_workspace_id,currency_code into v_ledger_id,v_currency from public.workspace_settings where workspace_id=p_workspace_id;
   if v_ledger_id is null then return jsonb_build_object('ok',true,'available',false); end if;
   v_full_access:=public.main_workspace_user_can_access_scope(p_workspace_id,v_actor,'workspace','*');
   with visible_journals as materialized (
@@ -130,6 +132,34 @@ begin
       coalesce(sum(debit_minor) filter (where not eliminated),0)::text as debit_minor,
       coalesce(sum(credit_minor) filter (where not eliminated),0)::text as credit_minor
     from entries group by currency_code,code,account_name
+  ), translation_rates as (
+    select c.currency_code,
+      case when c.currency_code=v_currency then 1 else r.rate end as rate,
+      case when c.currency_code=v_currency then p_through else r.effective_date end as effective_date
+    from (select distinct currency_code from entries) c
+    left join lateral (
+      select case when f.from_currency=c.currency_code then f.rate else 1::numeric/f.rate end as rate,f.effective_date
+      from public.workspace_fx_rates f
+      where f.workspace_id=p_workspace_id and f.effective_date<=p_through and f.rate>0
+        and ((f.from_currency=c.currency_code and f.to_currency=v_currency)
+          or (f.to_currency=c.currency_code and f.from_currency=v_currency))
+      order by f.effective_date desc,(f.from_currency=c.currency_code) desc
+      limit 1
+    ) r on c.currency_code<>v_currency
+    where v_full_access
+  ), translation_status as (
+    select not exists(select 1 from translation_rates where rate is null
+      or currency_code not in ('INR','USD','GBP','AED','CAD','AUD','SGD'))
+      and v_currency in ('INR','USD','GBP','AED','CAD','AUD','SGD')
+      and not exists(select 1 from visible_journals where currency_code<>functional_currency_code) as complete
+  ), translated as (
+    -- Management view using closing spot rates throughout. Leave full precision
+    -- until presentation, so currency rounding does not create ledger entries.
+    select v_currency as currency_code,c.code,c.account_name,
+      sum(c.debit_minor::numeric*r.rate)::text as debit_minor,
+      sum(c.credit_minor::numeric*r.rate)::text as credit_minor
+    from consolidated c join translation_rates r using(currency_code), translation_status t
+    where t.complete group by c.code,c.account_name
   ), candidates as (
     select j.id,j.legal_name,j.entry_date,j.memo,j.currency_code
     from visible_journals j
@@ -139,6 +169,10 @@ begin
   select jsonb_build_object('ok',true,'available',true,'can_consolidate',v_full_access,
     'scope_balances',coalesce((select jsonb_agg(to_jsonb(s) order by legal_name,branch_name,currency_code,code) from scoped s),'[]'),
     'consolidated_balances',coalesce((select jsonb_agg(to_jsonb(c) order by currency_code,code) from consolidated c where v_full_access),'[]'),
+    'presentation_currency',case when v_full_access then v_currency end,
+    'translation_ready',v_full_access and (select complete from translation_status),
+    'translation_rates',coalesce((select jsonb_agg(to_jsonb(r) order by currency_code) from translation_rates r),'[]'),
+    'translated_balances',coalesce((select jsonb_agg(to_jsonb(t) order by code) from translated t),'[]'),
     'eliminations',coalesce((select jsonb_agg(to_jsonb(e) order by e.id) from eliminations e),'[]'),
     'journal_candidates',coalesce((select jsonb_agg(to_jsonb(j) order by entry_date desc,id) from candidates j),'[]'),
     'unconverted_count',(select count(*) from visible_journals where currency_code<>functional_currency_code))

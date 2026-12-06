@@ -1,8 +1,8 @@
 begin;
 
 create table public.workspace_automation_lead_proposals (
-  task_id uuid primary key references public.workspace_automation_tasks(id) on delete restrict,
-  workspace_id text not null references public.workspace_settings(workspace_id) on delete restrict,
+  task_id uuid primary key references public.workspace_automation_tasks(id) on delete cascade,
+  workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
   lead_id uuid not null,
   requested_by uuid not null references auth.users(id),
   snapshot_hash text not null,
@@ -75,6 +75,7 @@ declare
   v_status text;
 begin
   if v_actor is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role])
+    or not public.main_workspace_user_has_permission(p_workspace_id,v_actor,'approval.decide')
     or not public.main_workspace_user_can_access_scope(p_workspace_id,v_actor,'workspace','*') then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;

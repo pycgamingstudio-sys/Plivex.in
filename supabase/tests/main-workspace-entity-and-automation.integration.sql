@@ -9,11 +9,14 @@ declare
   v_manager constant uuid := '88888888-8888-4888-8888-888888888888';
   v_approver constant uuid := 'b2b2b2b2-b2b2-42b2-82b2-b2b2b2b2b2b2';
   v_member uuid;
+  v_approver_member uuid;
   v_entity_a uuid;
   v_entity_b uuid;
+  v_entity_foreign uuid;
   v_branch uuid;
   v_first uuid;
   v_second uuid;
+  v_foreign uuid;
   v_result jsonb;
   v_lead uuid;
   v_second_lead uuid;
@@ -79,6 +82,40 @@ begin
     raise exception 'Supplier FX failed to reconcile settlements/revaluations: %',v_result;
   end if;
 
+  if not coalesce(v_result->'open_supplier_positions' @> '[{"invoice_number":"ACME-INV-77","open_minor":"1100","carrying_minor":"935","closing_minor":null}]',false) then
+    raise exception 'Supplier FX close lost an open position or invented a rate: %',v_result;
+  end if;
+  insert into public.workspace_fx_rates(workspace_id,from_currency,to_currency,rate,effective_date,source,created_by)
+    values(v_workspace,'GBP','USD',1.25,'2026-11-30','Test reciprocal close rate',v_owner);
+  v_result:=public.main_workspace_fx_close_review(v_workspace,'2026-11-16','2026-11-30');
+  if not coalesce(v_result->'open_supplier_positions' @> '[{"invoice_number":"ACME-INV-77","open_minor":"1100","carrying_minor":"935","closing_minor":"880","unposted_gain_minor":"55"}]',false) then
+    raise exception 'Supplier FX as-of review failed to reconcile an unposted valuation: %',v_result;
+  end if;
+  delete from public.workspace_fx_rates where workspace_id=v_workspace and from_currency='GBP'
+    and to_currency='USD' and effective_date='2026-11-30';
+
+  insert into global.legal_entities(workspace_id,legal_name,country_code,base_currency_code,default_tax_jurisdiction_id,created_by)
+    values(v_ledger,'Foreign operating entity','US','USD','US',v_owner) returning id into v_entity_foreign;
+  insert into global.journal_entries(workspace_id,entry_date,currency_code,memo,legal_entity_id,idempotency_key,request_fingerprint,posted_by)
+    values(v_ledger,'2026-12-03','USD','External sale',v_entity_foreign,gen_random_uuid(),md5('external-sale'),v_owner)
+    returning id into v_foreign;
+  insert into global.journal_entry_lines(workspace_id,journal_entry_id,account_id,debit_minor,credit_minor)
+    select v_ledger,v_foreign,id,case when code='1100' then 1000 else 0 end,case when code='4000' then 1000 else 0 end
+    from global.accounting_accounts where workspace_id=v_ledger and code in ('1100','4000');
+  v_result:=public.main_workspace_entity_trial_balance(v_workspace,'2026-12-02','2026-12-03');
+  if v_result->>'translation_ready' is distinct from 'false'
+    or jsonb_array_length(v_result->'translated_balances') is distinct from 0 then
+    raise exception 'Consolidation silently translated a missing FX rate: %',v_result;
+  end if;
+  insert into public.workspace_fx_rates(workspace_id,from_currency,to_currency,rate,effective_date,source,created_by)
+    values(v_workspace,'USD','GBP',0.8,'2026-12-02','Test close rate',v_owner);
+  v_result:=public.main_workspace_entity_trial_balance(v_workspace,'2026-12-02','2026-12-03');
+  if v_result->>'translation_ready' is distinct from 'true'
+    or not exists(select 1 from jsonb_array_elements(v_result->'translated_balances') t
+      where t->>'code'='4000' and (t->>'credit_minor')::numeric=800) then
+    raise exception 'Consolidation failed to translate the external balance at the closing rate: %',v_result;
+  end if;
+
   perform set_config('request.jwt.claim.sub',v_manager::text,true);
   v_result:=public.main_workspace_entity_trial_balance(v_workspace,'2026-12-02','2026-12-02');
   if v_result->>'can_consolidate' is distinct from 'false'
@@ -98,6 +135,8 @@ begin
     values(v_workspace,'Qualify after review','lead.created','{"propose_lead_qualification":true}',v_owner);
   insert into public.leads(workspace_id,name,stage) values(v_workspace,'Qualify fixture','new') returning id into v_lead;
   insert into public.leads(workspace_id,name,stage) values(v_workspace,'Stale fixture','new') returning id into v_second_lead;
+  update public.workspace_event_outbox set next_attempt_at=now()+interval '1 day'
+    where workspace_id<>v_workspace and processing_status in ('pending','retrying');
   perform public.process_main_workspace_automation_events(200);
   select task_id into strict v_task from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_lead;
   select task_id into strict v_second_task from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_second_lead;
@@ -107,6 +146,14 @@ begin
   end if;
   update public.leads set name='Edited after proposal' where id=v_second_lead;
   perform set_config('request.jwt.claim.sub',v_approver::text,true);
+  select id into strict v_approver_member from public.workspace_members where workspace_id=v_workspace and user_id=v_approver;
+  insert into public.workspace_permission_overrides(workspace_id,member_id,permission_key,effect,set_by)
+    values(v_workspace,v_approver_member,'approval.decide','deny',v_owner);
+  if public.main_workspace_decide_automation_lead_proposal(v_workspace,v_task,'approve')->>'reason' is distinct from 'forbidden' then
+    raise exception 'Approval ignored an explicit permission denial';
+  end if;
+  delete from public.workspace_permission_overrides where workspace_id=v_workspace and member_id=v_approver_member
+    and permission_key='approval.decide';
   v_result:=public.main_workspace_decide_automation_lead_proposal(v_workspace,v_task,'approve');
   if v_result->>'status' is distinct from 'applied'
     or (select stage from public.leads where id=v_lead) is distinct from 'qualified' then

@@ -340,6 +340,11 @@ BEGIN
   if public.main_workspace_list_fulfilments('workspace-india-regression')->>'reason' is distinct from 'forbidden' then
     raise exception 'Fulfilment list crossed workspace scope';
   end if;
+  insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,status,started_at,expires_at)
+    values(v_owner,'sales-documents-regression@example.test',v_workspace,'pro','pro','active',now()-interval '1 day',now()+interval '1 year');
+  insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+    values(v_workspace||':returns-owner',v_workspace,v_owner,v_owner,'sales-documents-regression@example.test','Returns Owner','admin','active')
+    on conflict do nothing;
   insert into public.invoices(workspace_id,number,created_by,is_draft,subtotal,tax_value,total,currency,issue_date)
     values(v_workspace,'PARTIAL-RETURN-QA',v_owner,true,400,72,472,'INR',current_date) returning id into v_invoice;
   insert into public.invoice_items(invoice_id,description,quantity,rate)

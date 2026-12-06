@@ -61,7 +61,9 @@ declare
   v_tax_account uuid;
   v_result jsonb;
 begin
-  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role])
+    or not public.main_workspace_user_has_permission(p_workspace_id,v_user,'ledger.post')
+    or not public.main_workspace_user_can_access_scope(p_workspace_id,v_user,'workspace','*') then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   if p_idempotency_key is null or p_tax_amount is null or not (p_tax_amount between 0 and 9999999999999999)

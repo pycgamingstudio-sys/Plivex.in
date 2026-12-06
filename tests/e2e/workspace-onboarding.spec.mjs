@@ -47,6 +47,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }, session);
 
     let submission;
+    let quotation;
     let role = "admin";
     const workspaceId = `WS-${user.id.toUpperCase()}`;
     await page.route(`${apiOrigin}/**`, async route => {
@@ -69,6 +70,24 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         country_code: countryCode, locale_code: localeCode, currency_code: currency, workspace_type: "business",
         optional_features: submission?.optionalFeatures || [], onboarding_version: 1, migration_status: "ready",
       });
+      if (path === "/functions/v1/workspace-quotation-tax") {
+        const payload = request.postDataJSON();
+        const subtotal = payload.items.reduce((sum, item) => sum + item.unit_price_minor * item.quantity, 0);
+        const tax = subtotal / 5;
+        return respond({
+          ok: true, status: "verified", subtotal_minor: subtotal, discount_minor: 0, shipping_minor: 0,
+          tax_minor: tax, tax_rate_bps: 2000, total_minor: subtotal + tax,
+          tax_snapshot: { countryCode, version: "fixture-1", status: "verified" },
+        });
+      }
+      if (path === "/functions/v1/workspace-records") {
+        const payload = request.postDataJSON();
+        if (payload.action === "create" && payload.table === "quotations") {
+          quotation = { ...payload.values, currency_code: currency, id: "bbbbbbbb-1234-4bbb-8bbb-bbbbbbbbbbbb" };
+          return respond({ record: quotation });
+        }
+        if (payload.action === "list" && payload.table === "quotations") return respond({ records: quotation ? [quotation] : [] });
+      }
       if (path === "/functions/v1/ensure-owner-role") {
         submission = request.postDataJSON();
         return respond({ ok: true, workspaceId, role: "admin" });
@@ -107,6 +126,27 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
+    if (countryCode === "GB") {
+      await page.goto("/quotations", { waitUntil: "domcontentloaded" });
+      await page.getByRole("button", { name: "New quotation", exact: true }).click();
+      await page.getByRole("textbox", { name: "Client name" }).fill("Quotation Test Customer");
+      await page.getByPlaceholder("Description", { exact: true }).fill("Fixture service");
+      await page.getByPlaceholder("Rate", { exact: true }).fill("100");
+      await page.getByLabel("Quotation tax").selectOption("published");
+      const save = page.getByRole("button", { name: "Save quotation", exact: true });
+      await expect(save).toBeDisabled();
+      await page.getByRole("button", { name: "Calculate tax estimate" }).click();
+      await expect(save).toBeEnabled();
+      await page.getByPlaceholder("Rate", { exact: true }).fill("125");
+      await expect(save).toBeDisabled();
+      await page.getByRole("button", { name: "Calculate tax estimate" }).click();
+      await expect(save).toBeEnabled();
+      await save.click();
+      await expect.poll(() => quotation?.tax_estimate).toMatchObject({
+        rule: { countryCode: "GB", status: "verified", version: "fixture-1" },
+        taxMinor: 2500, totalMinor: 15000,
+      });
+    }
     for (const restrictedRole of restrictedRoles) {
       role = restrictedRole;
       await page.goto("/settings", { waitUntil: "domcontentloaded" });

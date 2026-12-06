@@ -64,6 +64,15 @@ export default function WorkspaceEntityReports({ workspaceId, role, locale }) {
       {result.can_consolidate && <>
         <h3 className="font-semibold">Consolidated balances by currency</h3>
         <BalanceTable rows={result.consolidated_balances} locale={locale} />
+        {result.translation_rates.length > 1 && <details className="space-y-2 rounded-lg border p-3 text-xs">
+          <summary className="cursor-pointer font-semibold">Management view in {result.presentation_currency}</summary>
+          <p>Uses closing spot rates across all accounts. Review the individual currency balances for statutory close.</p>
+          <ul className="list-disc pl-5">{result.translation_rates.map(rate => <li key={rate.currency_code}>
+            {rate.currency_code} · {rate.rate ? rate.rate + " as of " + rate.effective_date : "Rate missing"}
+          </li>)}</ul>
+          {result.translation_ready ? <BalanceTable rows={result.translated_balances} locale={locale} /> :
+            <p role="status" className="text-amber-800">Resolve missing rates and unconverted journals to see translated balances.</p>}
+        </details>}
         {result.eliminations.length > 0 && <ul className="list-disc pl-5 text-xs">{result.eliminations.map(item => <li key={item.id}>{item.reference}</li>)}</ul>}
       </>}
       {role === "admin" && result.can_consolidate && choices.length > 1 && <form onSubmit={event => run(event, true)} className="grid gap-2 border-t pt-3 sm:grid-cols-2">
@@ -85,13 +94,26 @@ export default function WorkspaceEntityReports({ workspaceId, role, locale }) {
             {row.exceptions.map(item => <p key={item.source_id}>{item.date} · {item.source_type.replaceAll("_", " ")} · {item.source_id} · expected {amount(item.expected_minor)} · posted {amount(item.posted_minor)}</p>)}
           </details>;
         })}
+        {fx.open_supplier_positions.length > 0 && <div className="space-y-1 text-xs">
+          <h4 className="font-semibold">Open supplier positions at close</h4>
+          {fx.open_supplier_positions.map(position => <p key={position.id} className="border-t py-1">
+            {position.invoice_number} · open {formatAmount(position.open_minor,position.currency,locale)} · carrying {formatAmount(position.carrying_minor,position.base_currency,locale)}
+            {position.closing_minor === null ? " · Closing amount unavailable" :
+              " · Closing value " + formatAmount(position.closing_minor,position.base_currency,locale) +
+              " · Unposted gain/loss " + formatAmount(position.unposted_gain_minor,position.base_currency,locale) + " · Rate date " + position.rate_date}
+          </p>)}
+        </div>}
       </section>}
     </>}
   </section>;
 }
 
 function formatAmount(value, currencyCode, locale) {
-  try { return formatMinorCurrency(BigInt(value), { currencyCode, locale: locale || "en" }); }
+  try {
+    const [whole, fractional = ""] = String(value).split(".");
+    const halfMinor = Number(fractional[0] || 0) >= 5 ? (whole.startsWith("-") ? -1n : 1n) : 0n;
+    return formatMinorCurrency(BigInt(whole) + halfMinor, { currencyCode, locale: locale || "en" });
+  }
   catch { return value + " minor units"; }
 }
 

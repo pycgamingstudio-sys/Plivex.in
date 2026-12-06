@@ -78,11 +78,12 @@ Deno.serve(async(req:Request)=>{
         ||Math.abs(Math.round(quantity*10000)-quantity*10000)>1e-7||!safeMinor(unitPrice))
         return json({error:`Quotation line ${index+1} has invalid values`},400,origin);
     }
-    const countryJurisdiction=String(business?.tax_jurisdiction_code||"").trim().toUpperCase();
-    const jurisdictionId=countryCode==="US"||countryCode==="CA"
-      ? String(body.tax_jurisdiction_id||countryJurisdiction||"").trim().toUpperCase()
-      : countryCode==="IN"?"IN":countryCode;
-    if((countryCode==="US"||countryCode==="CA")&&!jurisdictionId)
+    const regional=countryCode==="US"||countryCode==="CA";
+    const jurisdictionId=regional
+      ? String(body.tax_jurisdiction_id||business?.tax_jurisdiction_code||"").trim().toUpperCase()
+        .replace(new RegExp("^"+countryCode+"-"),"")
+      : countryCode;
+    if(regional&&!/^[A-Z]{2}$/.test(jurisdictionId))
       return json({error:"Enter the customer state or province for this quotation"},422,origin);
     const taxCode=String(body.tax_code||"").trim();
     const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard"));
