@@ -25,7 +25,9 @@ export async function scanPublicAvailability({
     try {
       const response = await fetchImpl(new URL(path, origin), {
         signal: AbortSignal.timeout(timeoutMs),
-        redirect: "manual"
+        // Follow canonical-host and trailing-slash redirects, then verify
+        // the final response instead of incorrectly flagging every 301/308.
+        redirect: "follow"
       });
       const contentType = response.headers.get("content-type") || "";
       const ok = response.ok && contentType.includes("text/html");
@@ -68,7 +70,6 @@ if (isDirectExecution) {
   const report = await scanPublicAvailability();
   await writeHealthReport(report);
   console.log(JSON.stringify(report));
-  if (report.results.some((result) => result.status === "failed")) {
-    process.exitCode = 1;
-  }
+  // A route failure is health evidence, not a scanner execution failure.
+  // Persist the report so Controls can record the failed checks and incidents.
 }
