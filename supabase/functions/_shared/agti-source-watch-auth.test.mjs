@@ -24,6 +24,6 @@ test("rejects other repositories, refs, workflows and event types", () => {
   assert.equal(isTrustedAgtiSourceWatchClaims({ ...trusted, repository: "attacker/repo" }), false);
   assert.equal(isTrustedAgtiSourceWatchClaims({ ...trusted, ref: "refs/heads/feature" }), false);
   assert.equal(isTrustedAgtiSourceWatchClaims({ ...trusted, workflow_ref: "attacker.yml" }), false);
-  assert.equal(isTrustedAgtiSourceWatchClaims({ ...trusted, event_name: "push" }), false);
+  assert.equal(isTrustedAgtiSourceWatchClaims({ ...trusted, event_name: "workflow_run" }), false);
   assert.equal(isTrustedAgtiSourceWatchClaims(null), false);
 });
