@@ -26,7 +26,7 @@ async function verifyWorkflowIdentity(token: string) {
     return payload.repository === EXPECTED_REPOSITORY
       && payload.ref === EXPECTED_REF
       && payload.workflow_ref === EXPECTED_WORKFLOW
-      && payload.event_name === "schedule";
+      && ["schedule", "workflow_dispatch"].includes(String(payload.event_name));
   } catch {
     return false;
   }
