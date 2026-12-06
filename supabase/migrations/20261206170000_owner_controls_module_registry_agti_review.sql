@@ -150,7 +150,7 @@ DECLARE
   v_candidate global.tax_change_candidates%ROWTYPE;
   v_note text;
 BEGIN
-  IF p_candidate_id IS NULL OR p_actor_user_id IS NULL
+  IF p_candidate_id IS NULL OR p_actor_user_id IS NULL OR p_decision IS NULL
      OR p_decision NOT IN ('approved_for_analysis','rejected') THEN
     RAISE EXCEPTION 'Invalid AGTI review request' USING ERRCODE='22023';
   END IF;
