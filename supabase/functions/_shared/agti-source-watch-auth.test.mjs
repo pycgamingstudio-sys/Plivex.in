@@ -17,6 +17,7 @@ const trusted = {
 test("accepts only the scheduled or manually dispatched main-branch AGTI workflow", () => {
   assert.equal(isTrustedAgtiSourceWatchClaims(trusted), true);
   assert.equal(isTrustedAgtiSourceWatchClaims({ ...trusted, event_name: "workflow_dispatch" }), true);
+  assert.equal(isTrustedAgtiSourceWatchClaims({ ...trusted, event_name: "push" }), true);
 });
 
 test("rejects other repositories, refs, workflows and event types", () => {
