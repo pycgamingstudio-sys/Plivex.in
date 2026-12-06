@@ -12,7 +12,6 @@ There are **58 top-level function entrypoints**. A folder name is an externally 
 
 | Function | Area | Gateway JWT |
 | --- | --- | --- |
-| --- | --- | --- |
 | `add-client` | Sales & documents | platform default — no override |
 | `agti-source-watch` | Autonomous Global Tax Intelligence | false — GitHub OIDC workflow identity verified in handler |
 | `assistant-chat` | Nova | true — explicit |
