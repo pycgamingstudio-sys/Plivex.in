@@ -1,11 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
 import { validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
+import {
+  isTrustedOwnerControlsWorkflowClaims,
+  OWNER_CONTROLS_OIDC_AUDIENCE,
+  OWNER_CONTROLS_OIDC_REPOSITORY
+} from "../_shared/owner-controls-oidc.mjs";
 
-const EXPECTED_AUDIENCE = "https://plivex.in/owner-controls-ingest";
-const EXPECTED_REPOSITORY = "pycgamingstudio-sys/Plivex.in";
-const EXPECTED_REF = "refs/heads/main";
-const EXPECTED_WORKFLOW = "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-health-scan.yml@refs/heads/main";
 const githubKeys = createRemoteJWKSet(new URL("https://token.actions.githubusercontent.com/.well-known/jwks"));
 
 function json(body: Record<string, unknown>, status = 200) {
@@ -20,13 +21,11 @@ async function verifyWorkflowIdentity(token: string) {
   try {
     const { payload } = await jwtVerify(token, githubKeys, {
       issuer: "https://token.actions.githubusercontent.com",
-      audience: EXPECTED_AUDIENCE,
+      audience: OWNER_CONTROLS_OIDC_AUDIENCE,
       algorithms: ["RS256"]
     });
-    return payload.repository === EXPECTED_REPOSITORY
-      && payload.ref === EXPECTED_REF
-      && payload.workflow_ref === EXPECTED_WORKFLOW
-      && ["schedule", "workflow_dispatch"].includes(String(payload.event_name));
+    return payload.repository === OWNER_CONTROLS_OIDC_REPOSITORY
+      && isTrustedOwnerControlsWorkflowClaims(payload);
   } catch {
     return false;
   }
