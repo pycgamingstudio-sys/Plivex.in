@@ -1,3 +1,4 @@
+import { ContractsCard } from "@/components/workspace/WorkspaceContracts";
 import { SupportCard } from "@/components/workspace/WorkspaceSupport";
 import { MyTasksCard } from "@/components/workspace/tasks/WorkspaceTasks";
 import { formatMoney } from "@/lib/currency";
@@ -139,7 +140,8 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
     <div className="plivex-dashboard-tab space-y-5 sm:space-y-6">
       <PlanStatusCard />
       <MyTasksCard key={user?.workspace_id} />
-      <SupportCard key={user?.workspace_id} />
+      <SupportCard key={"support-" + user?.workspace_id} />
+      <ContractsCard key={"contracts-" + user?.workspace_id} />
       <WorkspaceOperationalInsights />
       {canConfirmReminders && (reminderItems.length > 0 || reminderLoading || reminderNotice) && (
         <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Payment reminder centre">

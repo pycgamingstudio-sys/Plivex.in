@@ -1,3 +1,4 @@
+import { releaseContract, contractSigning } from "./contracts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
 import { decodePublicApiCursor, encodePublicApiCursor, normalizeLeadSourceRecord, normalizePublicApiLead, parsePublicApiLimit, publicApiError, routeMcpRequest } from "../_shared/public-api-contract.ts";
@@ -409,6 +410,10 @@ Deno.serve(async (req: Request) => {
       return json({jsonrpc:"2.0",id,error:{code:invalid?-32600:-32601,message:invalid?"Invalid Request":"Method not found"}},200,origin);
     }
     if (mcpRoute.kind === "mcp") body = { id:body.id, params:body.params, action:mcpRoute.action };
+    if (body.action === "contract.preview" || body.action === "contract.complete") {
+      const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      return json(await contractSigning(admin,req,body),200,origin);
+    }
     if (body.action === "signature.preview") return json(await signaturePreview(createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),clean(body.token,256)),200,origin);
     if (body.action === "signature.complete") {
       const admin = createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -420,7 +425,8 @@ Deno.serve(async (req: Request) => {
     }
     const ctx = await setup(req);
     let result: any;
-    if (body.action === "signature.create") result = await signatureCreate(ctx,body);
+    if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
+    else if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
       if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
       await requirePermission(ctx, "document.sign");

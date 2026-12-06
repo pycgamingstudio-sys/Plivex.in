@@ -192,6 +192,11 @@ const enqueue = (fn) => {
   _queue = _queue.then(fn).catch((e) => { emitError(errText(e)); }).finally(() => { _pending -= 1; });
   return _queue;
 };
+export async function persistedRecordId(id) {
+  await _queue;
+  const saved = norm(id);
+  return /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(saved || "") ? saved : null;
+}
 export function hasPendingWrites() { return _pending > 0; }
 
 async function fetchRecords(table) {

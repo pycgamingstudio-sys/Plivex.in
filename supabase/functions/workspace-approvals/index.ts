@@ -206,7 +206,7 @@ async function handle(ctx: any, body: any) {
   if (action === "request.list") {
     await requirePermission(ctx, "approval.read");
     const { data: requests, error } = await ctx.admin.from("workspace_approval_requests")
-      .select("id,action_type,entity_type,entity_id,amount,currency_code,requested_by,status,current_level,approval_levels,approval_groups,approval_snapshot_hash,expires_at,stale_at,created_at")
+      .select("id,action_type,entity_type,entity_id,amount,currency_code,requested_by,status,current_level,approval_levels,approval_groups,approval_snapshot_hash,approval_snapshot,expires_at,stale_at,created_at")
       .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(200);
     if (error) throw new Error("APPROVAL_QUEUE_UNAVAILABLE");
     const ids = (requests || []).map((item: any) => item.id);
@@ -215,7 +215,12 @@ async function handle(ctx: any, body: any) {
       ctx.admin.from("workspace_approval_steps").select("id,request_id,level,approver_role,status,due_at,escalated_at,decision_note").eq("workspace_id", ctx.workspaceId).in("request_id", ids),
     ]) : [{ data: [], error: null }, { data: [], error: null }];
     if (parallel.error || sequential.error) throw new Error("APPROVAL_QUEUE_UNAVAILABLE");
-    const byId = new Map<string, any>((requests || []).map((item: any) => [item.id, { ...item, parallel_steps: [], steps: [] }]));
+    const byId = new Map<string, any>((requests || []).map(({approval_snapshot, ...item}: any) => {
+      const contract = item.action_type === "contract.send" ? {
+        title: approval_snapshot?.title, revision: approval_snapshot?.revision, signer: approval_snapshot?.signer_email,
+      } : undefined;
+      return [item.id, { ...item, contract, parallel_steps: [], steps: [] }];
+    }));
     for (const step of parallel.data || []) byId.get(step.request_id)?.parallel_steps.push(step);
     for (const step of sequential.data || []) byId.get(step.request_id)?.steps.push(step);
     return { ok: true, requests: [...byId.values()] };

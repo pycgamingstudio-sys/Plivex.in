@@ -50,6 +50,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let quotation;
     const tasks = [];
     const staffTickets = [];
+    const contracts = [], revisions = [], signatures = [];
     const portalTickets = [];
     const portalMessages = [];
     const comments = [];
@@ -79,6 +80,22 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if (path === "/rest/v1/workspace_contracts") return respond(contracts);
+      if (path === "/rest/v1/workspace_contract_versions") return respond(revisions);
+      if (path === "/rest/v1/workspace_contract_signature_requests") return respond(signatures);
+      if (path === "/rest/v1/rpc/main_workspace_contract_draft") {
+        const {p_workspace,p_action,p_id,p_values}=request.postDataJSON();
+        if (p_workspace!==workspaceId || p_action!=="create") return respond({ok:false});
+        contracts.push({id:p_id,title:p_values.title});
+        revisions.push({id:p_id,revision:1,body:p_values.body,document_hash:"a".repeat(64)});
+        return respond({ok:true,id:p_id});
+      }
+      if (path === "/rest/v1/rpc/main_workspace_request_contract_signature") {
+        const {p_id,p_version,p_email,p_name}=request.postDataJSON();
+        if (!revisions.some(v=>v.id===p_version)) return respond({ok:false});
+        signatures.push({id:p_id,status:"awaiting_approval",signer_name:p_name,signer_email:p_email,expires_at:"2027-02-01"});
+        return respond({ok:true,id:p_id});
+      }
       if (path === "/rest/v1/workspace_support_tickets") return respond(staffTickets);
       if (path === "/rest/v1/rpc/main_workspace_support_command") {
         const { p_action, p_values, p_workspace_id } = request.postDataJSON();
@@ -203,6 +220,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
       await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
+    }
+    if (countryCode === "CA") {
+      await page.goto("/workspace/contracts");
+      await page.getByLabel("Contract title").fill("Delivery agreement");
+      await page.getByLabel("Contract text").fill("Deliver six units by Friday.");
+      await page.getByRole("button",{name:"Save contract",exact:true}).click();
+      await page.getByLabel("Signer name").fill("Mira Shah");
+      await page.getByLabel("Signer email").fill("mira@example.test");
+      await page.getByRole("button",{name:"Request approval",exact:true}).click();
+      await expect(page.getByText(/Mira Shah · awaiting approval/)).toBeVisible();
     }
     if (countryCode === "GB") {
       await page.goto("/quotations", { waitUntil: "domcontentloaded" });

@@ -1,3 +1,4 @@
+import { ensureVaultBucket } from "../_shared/workspace-vault-bucket.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { isAllowedWebhookEvent, verifyCustomWebhookSignature, verifyShopifyWebhookSignature } from "../_shared/webhook-security.ts";
 import { isValidRetentionDate, validateDocumentBytes } from "../_shared/document-security.ts";
@@ -76,30 +77,6 @@ async function writeAudit(ctx: any, action: string, entityType: string, entityId
     metadata,
   });
   if (error) throw new Error("AUDIT_WRITE_FAILED");
-}
-
-async function ensureVaultBucket(admin: any) {
-  const bucket = "plivex-workspace-vault";
-  const { data, error } = await admin.storage.listBuckets();
-  if (error) throw new Error("STORAGE_UNAVAILABLE");
-  const existing = (data || []).find((item: any) => item.name === bucket);
-  if (existing) {
-    if (existing.public !== false) throw new Error("PRIVATE_VAULT_BUCKET_REQUIRED");
-    return bucket;
-  }
-  const { error: createError } = await admin.storage.createBucket(bucket, {
-    public: false,
-    fileSizeLimit: MAX_DOCUMENT_BYTES,
-    allowedMimeTypes: [...MIME_TYPES],
-  });
-  if (createError) {
-    if (!String(createError.message || "").toLowerCase().includes("already exists")) throw new Error("VAULT_BUCKET_CREATE_FAILED");
-    const { data: verifiedBuckets, error: verifyError } = await admin.storage.listBuckets();
-    if (verifyError) throw new Error("STORAGE_UNAVAILABLE");
-    const racedBucket = (verifiedBuckets || []).find((item: any) => item.name === bucket);
-    if (!racedBucket || racedBucket.public !== false) throw new Error("PRIVATE_VAULT_BUCKET_REQUIRED");
-  }
-  return bucket;
 }
 
 async function handleWebhookRequest(req: Request) {

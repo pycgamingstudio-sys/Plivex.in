@@ -14,6 +14,16 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS storage;
 CREATE SCHEMA IF NOT EXISTS vault;
 CREATE SCHEMA IF NOT EXISTS extensions;
+-- Hosted approval snapshots use extensions.digest. The disposable bootstrap installs pgcrypto in public.
+DO $$
+BEGIN
+ IF to_regprocedure('extensions.digest(text,text)') IS NULL THEN
+  CREATE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE STRICT
+  AS 'SELECT public.digest($1,$2)';
+ END IF;
+END;
+$$;
+
 
 DO $roles$
 BEGIN
