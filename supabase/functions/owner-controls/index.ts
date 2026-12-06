@@ -1,10 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+
 import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "https://plivex.in",
-  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-supabase-api-version, x-client-platform, x-client-platform-version, x-client-runtime, x-client-runtime-version, x-client-device-id",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Max-Age": "86400",
   "Vary": "Origin"
 };
 
@@ -22,7 +24,15 @@ function jwtClaims(token: string) {
 }
 
 Deno.serve(async (req) => {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
+  if (req.method === "OPTIONS") {
+    console.info("owner-controls-preflight", JSON.stringify({
+      origin: req.headers.get("origin") || null,
+      requestedMethod: req.headers.get("access-control-request-method") || null,
+      requestedHeaders: req.headers.get("access-control-request-headers") || null,
+      userAgent: req.headers.get("user-agent") || null
+    }));
+    return new Response(null, { status: 204, headers: corsHeaders });
+  }
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
   const origin = req.headers.get("origin");
   if (origin && origin !== "https://plivex.in") return json({ error: "Origin not allowed" }, 403);
