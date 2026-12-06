@@ -8,5 +8,5 @@ export function isTrustedAgtiSourceWatchClaims(claims) {
   return claims.repository === AGTI_SOURCE_WATCH_OIDC_REPOSITORY
     && claims.ref === AGTI_SOURCE_WATCH_OIDC_REF
     && claims.workflow_ref === AGTI_SOURCE_WATCH_OIDC_WORKFLOW
-    && ["schedule", "workflow_dispatch"].includes(String(claims.event_name));
+    && ["schedule", "workflow_dispatch", "push"].includes(String(claims.event_name));
 }
