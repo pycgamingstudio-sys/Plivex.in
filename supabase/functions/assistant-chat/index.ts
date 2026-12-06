@@ -1,3 +1,4 @@
+import { taskIntent, taskWorkspaceDate } from "../_shared/assistant-task-tools.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../_shared/assistant-conversation-parsers.mjs";
 import { validateAssistantAction } from "../_shared/assistant-action-validation.mjs";
@@ -375,6 +376,28 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    const requestedTask = taskIntent(latestUserText);
+    if (requestedTask) {
+      const taskWorkspaceId = profileResult.data?.workspace_id;
+      if (!taskWorkspaceId) return json({ reply: "I could not find your Main Workspace." }, 403);
+      if (requestedTask.tool === "create_task") {
+        if (!requestedTask.title) return json({ reply: "Use a task title of 160 characters or fewer." });
+        return json({ reply: "I drafted this task for you. Confirm to save it.", pendingAction: {
+          type: "create_task", payload: { title: requestedTask.title }, summary: requestedTask.title,
+          idempotencyKey: crypto.randomUUID(),
+        } });
+      }
+      const overdue = requestedTask.tool === "summarize_overdue";
+      const query = supabase.from("workspace_tasks").select("title,due_date", { count: "exact" })
+        .eq("workspace_id", taskWorkspaceId).eq("assignee", user.id).neq("status", "done");
+      if (overdue) query.lt("due_date", taskWorkspaceDate(profile.country_code));
+      const { data, error, count } = await query.order("due_date", { nullsFirst: false }).limit(10);
+      if (error) return json({ reply: "I could not check your tasks right now." }, 503);
+      if (!data?.length) return json({ reply: overdue ? "No overdue tasks are visible to your account." : "No open tasks are visible to your account." });
+      const lines = data.map(item => "- " + String(item.title).replace(/[<>\[\]()`*_]/g, "").replace(/[\r\n]+/g, " ")
+        + (item.due_date ? " · due " + item.due_date : ""));
+      return json({ reply: (overdue ? "Overdue tasks" : "Open tasks") + " (" + count + ")\n\n" + lines.join("\n") });
+    }
     const conversationRoutingText = buildConversationRoutingText(incoming);
     const deterministicIntentHints = { ...buildBusinessIntentHints(latestUserText), extendedWriteActions: classifyNovaExtendedWriteActions(latestUserText) };
     // Follow-up questions inherit only a bounded recent user-turn context for

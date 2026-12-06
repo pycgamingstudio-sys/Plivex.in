@@ -1,3 +1,4 @@
+import { validateTaskAction } from "../_shared/assistant-task-tools.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateInvoiceAction } from "../_shared/assistant-invoice-validation.mjs";
 import { validateInvoiceReminderAction } from "../_shared/assistant-invoice-reminder-validation.mjs";
@@ -59,6 +60,7 @@ function validateAction(action: unknown) {
   const type = text(candidate.type, 40);
   const raw = candidate.payload && typeof candidate.payload === "object" ? candidate.payload as Record<string, unknown> : {};
   if (type === "update_global_client" || type === "update_global_product") return validateGlobalRecordUpdateAction(action);
+  if (type === "create_task") return validateTaskAction(action);
   if (type === "set_invoice_reminders") return validateInvoiceReminderAction(action);
   if (type === "create_global_invoice") return validateGlobalInvoiceDraftAction(action);
   if (type === "adjust_global_stock") {
@@ -194,6 +196,22 @@ Deno.serve(async (req: Request) => {
     if (actions.some((action: unknown) => !action)) return json({ error: "Some action details are missing or invalid. Nothing was saved." }, 400, origin);
     const idempotencyKey = text(body?.idempotencyKey,160);
     if (idempotencyKey.length < 16) return json({ error: "Confirmation key is missing. Please refresh the pending action and try again." }, 400, origin);
+    if (actions.some((action: any) => action.type === "create_task")) {
+      if (actions.length !== 1 || !profileRow?.workspace_id
+        || !/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+        return json({ error: "Confirm one task at a time in your Main Workspace." }, 400, origin);
+      }
+      const payload = actions[0].payload;
+      const { data, error } = await supabase.rpc("main_workspace_task_command", {
+        p_workspace_id: profileRow.workspace_id, p_action: "create_task", p_values: payload, p_key: idempotencyKey,
+      });
+      if (error || !data?.ok) return json({ error: data?.reason || "The task could not be saved." }, 400, origin);
+      const { data: record } = await supabase.from("workspace_tasks").select("id,title")
+        .eq("workspace_id", profileRow.workspace_id).eq("id", data.id).maybeSingle();
+      const verified = record?.title === payload.title;
+      return json({ ok: true, verified, reply: verified ? "Task saved." : "Task accepted. Open Tasks to check it.",
+        created: [{ type: "create_task", id: data.id }], verification: [{ type: "create_task", id: data.id, verified }] }, 200, origin);
+    }
     if (actions.some((action: any) => action.type === "update_global_client" || action.type === "update_global_product")) {
       if (actions.length !== 1) return json({ error: "A Main Workspace client or product update must be confirmed separately." }, 400, origin);
       const action = actions[0];

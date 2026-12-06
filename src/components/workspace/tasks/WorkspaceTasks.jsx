@@ -1,0 +1,232 @@
+import { useEffect, useRef, useState } from "react";
+import { Link, useSearchParams } from "react-router-dom";
+import { supabase } from "@/api/backendClient";
+import { useAuth } from "@/lib/AuthContext";
+import { Button } from "@/components/ui/button";
+import { overdueTasks, taskStatuses, todayForWorkspace } from "./taskModel.mjs";
+
+const field = "block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm";
+const taskColumns = "id,title,description,status,priority,due_date,assignee,project_id";
+const recordTypes = new Set(["invoice", "customer", "lead", "ticket"]);
+
+export function TasksLink({ type, id }) {
+  if (!id) return null;
+  const query = new URLSearchParams({ type, record: id });
+  return <Link className="text-sm font-semibold text-violet-700 underline" to={"/workspace/tasks?" + query}>Tasks</Link>;
+}
+
+export function MyTasksCard() {
+  const { user } = useAuth();
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let active = true;
+    if (!user?.workspace_id) return;
+    const today = todayForWorkspace(user.country_code);
+    supabase.from("workspace_tasks").select("id", { head: true, count: "exact" })
+      .eq("workspace_id", user.workspace_id).eq("assignee", user.id).neq("status", "done").lt("due_date", today)
+      .then(({ error, count }) => { if (active) setResult({ error, count }); });
+    return () => { active = false; };
+  }, [user?.workspace_id, user?.id, user?.country_code]);
+
+  return <section className="rounded-2xl border bg-white p-4">
+    <h2 className="font-semibold">My tasks</h2>
+    <p aria-live="polite" className="my-2 text-sm text-slate-600">
+      {!result ? "Checking tasks…" : result.error ? "Could not check overdue tasks." : `${result.count || 0} overdue`}
+    </p>
+    <Link className="text-sm font-semibold text-violet-700 underline" to="/workspace/tasks?mine=1">View my tasks</Link>
+  </section>;
+}
+
+export default function WorkspaceTasks() {
+  const { user } = useAuth();
+  const [query] = useSearchParams();
+  const workspaceId = user?.workspace_id;
+  const type = query.get("type");
+  const recordId = query.get("record");
+  const linked = recordTypes.has(type) && /^[0-9a-f-]{36}$/i.test(recordId || "");
+  const [view, setView] = useState("board");
+  const [search, setSearch] = useState("");
+  const [filter, setFilter] = useState(query.get("mine") ? "mine" : "all");
+  const [tasks, setTasks] = useState([]);
+  const [projects, setProjects] = useState([]);
+  const [members, setMembers] = useState([]);
+  const targetTask = query.get("task");
+  const [selected, setSelected] = useState("");
+  const [comments, setComments] = useState([]);
+  const [watching, setWatching] = useState(false);
+  const [followUps, setFollowUps] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [detailsError, setDetailsError] = useState("");
+  const [version, setVersion] = useState(0);
+  const retries = useRef(new Map());
+  const canAssign = ["admin", "manager"].includes(user?.role);
+
+  useEffect(() => {
+    if (!workspaceId) return;
+    let active = true;
+    let tasksQuery = supabase.from("workspace_tasks").select(taskColumns).eq("workspace_id", workspaceId);
+    if (targetTask && /^[0-9a-f-]{36}$/i.test(targetTask)) tasksQuery = tasksQuery.eq("id", targetTask);
+    if (linked) tasksQuery = tasksQuery.eq("linked_entity_type", type).eq("linked_entity_id", recordId);
+    if (filter === "mine" || filter === "overdue") tasksQuery = tasksQuery.eq("assignee", user.id);
+    if (filter === "overdue") tasksQuery = tasksQuery.neq("status", "done").lt("due_date", todayForWorkspace(user.country_code));
+    if (search.trim()) tasksQuery = tasksQuery.ilike("title", "%" + search.trim().replace(/[\\%_]/g, "\\$&") + "%");
+    const timer = window.setTimeout(() => {
+      setLoading(true);
+      setError("");
+      Promise.all([
+        tasksQuery.order("due_date", { nullsFirst: false }).order("id").limit(200),
+        supabase.from("workspace_projects").select("id,name").eq("workspace_id", workspaceId).order("name"),
+        canAssign ? supabase.from("workspace_members").select("user_id,name").eq("workspace_id", workspaceId).eq("status", "active").order("name") : Promise.resolve({ data: [] }),
+      ]).then(([taskResult, projectResult, memberResult]) => {
+        if (!active) return;
+        if (taskResult.error || projectResult.error) {
+          setTasks([]);
+          setProjects([]);
+          setError("Could not load tasks. Try refreshing.");
+        } else {
+          setTasks(taskResult.data || []);
+          setProjects(projectResult.data || []);
+        }
+        setMembers(memberResult.data || []);
+        setLoading(false);
+      });
+    }, search ? 200 : 0);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [workspaceId, linked, type, recordId, filter, search, version, user?.id, user?.country_code, canAssign, targetTask]);
+
+  useEffect(() => {
+    if (targetTask && /^[0-9a-f-]{36}$/i.test(targetTask)) setSelected(targetTask);
+  }, [targetTask]);
+
+  useEffect(() => {
+    if (!workspaceId || !selected) return;
+    let active = true;
+    setDetailsError("");
+    Promise.all([
+      supabase.from("workspace_task_comments").select("id,body,created_at").eq("workspace_id", workspaceId).eq("task_id", selected).order("created_at"),
+      supabase.from("workspace_task_watchers").select("task_id").eq("workspace_id", workspaceId).eq("task_id", selected).maybeSingle(),
+    ]).then(([commentResult, watcherResult]) => {
+      if (!active) return;
+      if (commentResult.error || watcherResult.error) setDetailsError("Could not load task details.");
+      setComments(commentResult.data || []);
+      setWatching(Boolean(watcherResult.data));
+    });
+    return () => { active = false; };
+  }, [workspaceId, selected, version]);
+
+  useEffect(() => {
+    if (!workspaceId || !canAssign || linked) return;
+    let active = true;
+    supabase.from("workspace_settings").select("task_invoice_followups").eq("workspace_id", workspaceId).maybeSingle()
+      .then(({ data }) => { if (active && data) setFollowUps(Boolean(data.task_invoice_followups)); });
+    return () => { active = false; };
+  }, [workspaceId, canAssign, linked, version]);
+
+  const command = async (action, values) => {
+    setBusy(true);
+    setError("");
+    const key = JSON.stringify([workspaceId, action, values]);
+    if (!retries.current.has(key)) retries.current.set(key, crypto.randomUUID());
+    try {
+      const { data, error: problem } = await supabase.rpc("main_workspace_task_command", {
+        p_workspace_id: workspaceId, p_action: action, p_values: values, p_key: retries.current.get(key),
+      });
+      if (problem || !data?.ok) throw new Error(data?.reason || "Could not save. Try again.");
+      retries.current.delete(key);
+      setVersion(current => current + 1);
+      return true;
+    } catch (problem) {
+      setError(problem.message);
+      return false;
+    } finally { setBusy(false); }
+  };
+
+  const create = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    if (linked) Object.assign(values, { linked_entity_type: type, linked_entity_id: recordId });
+    if (await command("create_task", values)) form.reset();
+  };
+  const taskCard = task => <article key={task.id} className="space-y-2 rounded-xl border bg-white p-3">
+    <button type="button" className="text-left font-semibold text-violet-700" onClick={() => {
+      setComments([]); setWatching(false); setSelected(task.id);
+    }}>{task.title}</button>
+    {task.description && <p className="whitespace-pre-wrap text-sm">{task.description}</p>}
+    {overdueTasks([task], todayForWorkspace(user?.country_code)).length > 0 && <p className="text-xs font-semibold text-red-700">Overdue</p>}
+    <p className="text-xs text-slate-600">{task.priority} priority{task.due_date && " · Due " + task.due_date}</p>
+    <select aria-label={"Status for " + task.title} className={field} value={task.status} disabled={busy}
+      onChange={e => command("set_status", { task_id: task.id, status: e.target.value, previous_status: task.status })}>
+      {Object.entries(taskStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+    </select>
+  </article>;
+
+  return <div className="space-y-4">
+    <header><h1 className="text-xl font-bold">{linked ? `Tasks for this ${type}` : "Projects and tasks"}</h1>
+      {(linked || targetTask) && <Link to="/workspace/tasks" className="text-sm text-violet-700 underline">All tasks</Link>}
+    </header>
+    <form onSubmit={create} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
+      <label>Task title<input name="title" className={field} maxLength={160} required /></label>
+      <label>Due date<input name="due_date" className={field} type="date" /></label>
+      <label>Details<textarea name="description" className={field} maxLength={4000} /></label>
+      <label>Priority<select name="priority" className={field} defaultValue="normal">
+        {["low","normal","high","urgent"].map(value => <option key={value}>{value}</option>)}
+      </select></label>
+      <label>Project<select name="project_id" className={field}><option value="">No project</option>
+        {projects.map(project => <option key={project.id} value={project.id}>{project.name}</option>)}
+      </select></label>
+      {canAssign && <label>Assign to<select name="assignee" className={field}><option value="">Me</option>
+        {members.filter(member => member.user_id && member.user_id !== user.id).map(member => <option key={member.user_id} value={member.user_id}>{member.name}</option>)}
+      </select></label>}
+      <Button type="submit" disabled={busy || !workspaceId}>Create task</Button>
+    </form>
+    {canAssign && !linked && <details className="rounded-xl border p-3">
+      <summary className="cursor-pointer font-semibold">New project</summary>
+      <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (await command("create_project", Object.fromEntries(new FormData(form)))) form.reset();
+      }}><label>Project name<input name="name" required maxLength={120} className={field} /></label>
+        <Button disabled={busy}>Create project</Button></form>
+    </details>}
+    {!linked && canAssign && followUps !== null && <label className="flex items-center gap-2 text-sm">
+      <input type="checkbox" checked={followUps} disabled={busy}
+        onChange={awaitable => {
+          const enabled = awaitable.currentTarget.checked;
+          command("set_invoice_followups", { enabled }).then(ok => { if (ok) setFollowUps(enabled); });
+        }} />
+      Create a task when an invoice is unpaid for three days past its due date
+    </label>}
+    <div className="flex flex-wrap items-end gap-2">
+      <label>Search tasks<input type="search" maxLength={160} value={search} className={field} onChange={e => setSearch(e.target.value)} /></label>
+      <label>Show<select className={field} value={filter} onChange={e => setFilter(e.target.value)}>
+        <option value="all">Visible tasks</option><option value="mine">My tasks</option><option value="overdue">My overdue tasks</option>
+      </select></label>
+      <Button variant="outline" aria-pressed={view === "board"} onClick={() => setView("board")}>Board</Button>
+      <Button variant="outline" aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
+      <Button variant="outline" onClick={() => setVersion(current => current + 1)}>Refresh</Button>
+    </div>
+    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+    {loading ? <p role="status">Loading tasks…</p> : tasks.length === 0 ? <p>No tasks to show.</p> :
+      view === "list" ? <div className="space-y-2">{tasks.map(taskCard)}</div> :
+      <div className="grid gap-3 sm:grid-cols-3">{Object.entries(taskStatuses).map(([key,label]) =>
+        <section key={key} className="space-y-2 rounded-xl bg-slate-50 p-2">
+          <h2 className="font-semibold">{label}</h2>{tasks.filter(task => task.status === key).map(taskCard)}
+        </section>)}</div>}
+    {tasks.some(task => task.id === selected) && <section className="space-y-2 rounded-xl border p-3" aria-label="Task discussion">
+      <h2 className="font-semibold">Comments and watching</h2>
+      {detailsError && <p role="alert">{detailsError}</p>}
+      {comments.length === 0 && <p className="text-sm">No comments yet.</p>}
+      {comments.map(comment => <p key={comment.id} className="whitespace-pre-wrap border-t py-2 text-sm">{comment.body}</p>)}
+      <form className="space-y-2" onSubmit={async event => {
+        event.preventDefault();
+        const form = event.currentTarget;
+        if (await command("comment", { task_id: selected, body: new FormData(form).get("body") })) form.reset();
+      }}><label>Comment<textarea name="body" required maxLength={2000} className={field} /></label>
+        <Button disabled={busy}>Post comment</Button></form>
+      <Button variant="outline" disabled={busy} onClick={() => command(watching ? "unwatch" : "watch", { task_id: selected })}>{watching ? "Stop watching" : "Watch task"}</Button>
+    </section>}
+  </div>;
+}

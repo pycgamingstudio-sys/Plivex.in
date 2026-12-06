@@ -7,6 +7,7 @@
  * The broader module catalog may describe read-only or not-yet-enabled areas.
  */
 export const ASSISTANT_WRITE_TOOLS = Object.freeze({
+  create_task: { module: "tasks", approval: "user_confirmation", required: ["title"] },
   create_client: { module: "clients", approval: "user_confirmation", required: ["name"] },
   create_global_branch: { module: "branches", approval: "user_confirmation", required: ["name", "branch_code"] },
   set_global_member_permission: { module: "member_permissions", approval: "user_confirmation", required: ["member_id", "permission_key", "effect"] },
@@ -37,6 +38,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 });
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
+  tasks: { readContext: true, writeTools: ["create_task"], readTools: ["list_my_tasks", "summarize_overdue"] },
   clients: { readContext: true, writeTools: ["create_client"] },
   global_clients: { readContext: true, writeTools: ["create_global_client", "update_global_client"] },
   global_expenses: { readContext: true, writeTools: ["create_global_expense"] },

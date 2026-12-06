@@ -48,6 +48,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
 
     let submission;
     let quotation;
+    const tasks = [];
+    const comments = [];
+    let watcher = false;
     let role = "admin";
     const workspaceId = `WS-${user.id.toUpperCase()}`;
     await page.route(`${apiOrigin}/**`, async route => {
@@ -70,6 +73,19 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         country_code: countryCode, locale_code: localeCode, currency_code: currency, workspace_type: "business",
         optional_features: submission?.optionalFeatures || [], onboarding_version: 1, migration_status: "ready",
       });
+      if (path === "/rest/v1/workspace_tasks") return respond(tasks);
+      if (path === "/rest/v1/workspace_projects") return respond([]);
+      if (path === "/rest/v1/workspace_task_comments") return respond(comments);
+      if (path === "/rest/v1/workspace_task_watchers") return respond(watcher ? { task_id: tasks[0]?.id } : null);
+      if (path === "/rest/v1/rpc/main_workspace_task_command") {
+        const { p_action, p_values, p_workspace_id } = request.postDataJSON();
+        if (p_workspace_id !== workspaceId) return respond({ ok: false, reason: "Workspace mismatch" });
+        if (p_action === "create_task") tasks.push({ ...p_values, id: "dddddddd-1234-4ddd-8ddd-dddddddddddd", status: "todo" });
+        if (p_action === "set_status") tasks.find(task => task.id === p_values.task_id).status = p_values.status;
+        if (p_action === "comment") comments.push({ id: "cccccccc-1234-4ccc-8ccc-cccccccccccc", body: p_values.body });
+        if (p_action === "watch") watcher = true;
+        return respond({ ok: true, id: tasks[0]?.id });
+      }
       if (path === "/functions/v1/workspace-quotation-tax") {
         const payload = request.postDataJSON();
         const subtotal = payload.items.reduce((sum, item) => sum + item.unit_price_minor * item.quantity, 0);
@@ -126,6 +142,31 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
+    if (countryCode === "IN") {
+      await page.setViewportSize({ width: 393, height: 852 });
+      await page.goto("/workspace/tasks");
+      await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
+      await page.getByLabel("Task title").fill("Call Mira about the invoice");
+      await page.getByLabel("Due date", { exact: true }).fill("2026-01-15");
+      await page.getByRole("button", { name: "Create task", exact: true }).click();
+      await expect(page.getByText("Overdue", { exact: true })).toBeVisible();
+      await page.getByRole("button", { name: "List", exact: true }).click();
+      await page.getByLabel("Status for Call Mira about the invoice").selectOption("doing");
+      await expect.poll(() => tasks[0]?.status).toBe("doing");
+      await page.getByRole("button", { name: "Call Mira about the invoice" }).click();
+      await page.getByLabel("Comment", { exact: true }).fill("Left a message");
+      await page.getByRole("button", { name: "Post comment" }).click();
+      await expect(page.getByText("Left a message")).toBeVisible();
+      await page.getByRole("button", { name: "Watch task" }).click();
+      await expect(page.getByRole("button", { name: "Stop watching" })).toBeVisible();
+      await expect(page.getByLabel("Status for Call Mira about the invoice")).toHaveValue("doing");
+      await page.getByRole("button", { name: "Search workspace" }).click();
+      await page.getByRole("searchbox", { name: "Search by name or title" }).fill("Call Mira");
+      await page.getByRole("button", { name: "Call Mira about the invoice · Task" }).click();
+      await expect(page).toHaveURL(/task=dddddddd/);
+      await expect(page.getByText("Left a message")).toBeVisible();
+      await page.setViewportSize({ width: 1365, height: 900 });
+    }
     if (countryCode === "GB") {
       await page.goto("/quotations", { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "New quotation", exact: true }).click();

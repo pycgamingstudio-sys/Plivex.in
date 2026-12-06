@@ -4,7 +4,7 @@ name: Global Foundation CI
 on:
   workflow_dispatch:
   push:
-    branches: [global-dev, feat/part9-approval-gates-unified, feat/unified-international-invoice-issuance-final, integration/stages-1-3-consolidated]
+    branches: [global-dev, feat/part9-approval-gates-unified, feat/unified-international-invoice-issuance-final, integration/stages-1-3-consolidated, feature/business-os]
   pull_request:
     branches: [global-dev, main, integration/stages-1-3-consolidated]
 
@@ -254,6 +254,14 @@ jobs:
           PGPASSWORD: postgres
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-entity-and-automation.integration.sql
+
+      - name: Verify Business OS task isolation, queue and audit events
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-tasks.integration.sql
 
       - name: Verify private bank PDF evidence and balance validation
         env:

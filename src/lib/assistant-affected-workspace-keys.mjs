@@ -1,4 +1,5 @@
 const ACTION_WORKSPACE_KEYS = Object.freeze({
+  create_task: "tasks",
   create_invoice: "history",
   create_global_invoice: "history",
   set_invoice_reminders: "history",

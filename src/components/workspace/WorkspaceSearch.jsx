@@ -1,0 +1,51 @@
+import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
+import { Search } from "lucide-react";
+import { supabase } from "@/api/backendClient";
+import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
+
+const sources = [
+  { table: "workspace_tasks", route: "/workspace/tasks", label: "Task" },
+];
+
+export default function WorkspaceSearch({ workspaceId }) {
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState("");
+  const [result, setResult] = useState({ rows: [], busy: false, error: false });
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    let active = true;
+    if (!open || !workspaceId || term.trim().length < 2) return;
+    setResult({ rows: [], busy: true, error: false });
+    const timer = window.setTimeout(async () => {
+      const pattern = "%" + term.trim().replace(/[\\%_]/g, "\\$&") + "%";
+      const responses = await Promise.all(sources.map(async source => {
+        const { data, error } = await supabase.from(source.table).select("id,title")
+          .eq("workspace_id", workspaceId).ilike("title", pattern).order("title").limit(8);
+        return { rows: (data || []).map(record => ({ ...record, source })), error };
+      }));
+      if (active) setResult({ rows: responses.flatMap(item => item.rows), busy: false, error: responses.some(item => item.error) });
+    }, 220);
+    return () => { active = false; window.clearTimeout(timer); };
+  }, [open, workspaceId, term]);
+
+  return <Dialog open={open} onOpenChange={next => { setOpen(next); if (!next) setTerm(""); }}>
+    <DialogTrigger asChild><button type="button" aria-label="Search workspace"
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-slate-600 hover:bg-slate-50"><Search className="h-4 w-4" /></button></DialogTrigger>
+    <DialogContent aria-describedby={undefined} className="w-[calc(100%-2rem)] rounded-xl">
+      <DialogTitle>Search workspace</DialogTitle>
+      <label className="text-sm">Search by name or title
+        <input className="mt-1 block w-full rounded-lg border p-2" type="search" autoFocus maxLength={160}
+          value={term} onChange={event => setTerm(event.target.value)} /></label>
+      {term.trim().length >= 2 && <div aria-live="polite" className="space-y-1 text-sm">
+        {result.busy ? <p>Searching…</p> : result.error ? <p>Could not search. Try again.</p> :
+          result.rows.length === 0 ? <p>No matches you can access.</p> :
+          result.rows.map(item => <button type="button" key={item.source.table + item.id} className="block w-full rounded-lg border p-2 text-left"
+            onClick={() => { setOpen(false); setTerm(""); navigate(item.source.route + "?task=" + encodeURIComponent(item.id)); }}>
+            {item.title} <span className="text-xs text-slate-500">· {item.source.label}</span>
+          </button>)}
+      </div>}
+    </DialogContent>
+  </Dialog>;
+}

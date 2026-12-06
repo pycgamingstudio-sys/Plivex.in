@@ -7,6 +7,7 @@
  * write tools until a server-side executor, permission rule and tests exist.
  */
 export const ASSISTANT_WRITE_TOOLS = Object.freeze({
+  create_task: { module: "tasks", approval: "user_confirmation", required: ["title"] },
   create_client: { module: "clients", approval: "user_confirmation", required: ["name"] },
   create_global_client: { module: "global_clients", approval: "user_confirmation", required: ["name"] },
   create_global_expense: { module: "global_expenses", approval: "user_confirmation", required: ["category", "amount", "currency_code"] },
@@ -28,6 +29,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 });
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
+  tasks: { readContext: true, writeTools: ["create_task"], readTools: ["list_my_tasks", "summarize_overdue"] },
   clients: { readContext: true, writeTools: ["create_client"] },
   global_clients: { readContext: true, writeTools: ["create_global_client"] },
   global_expenses: { readContext: true, writeTools: ["create_global_expense"] },

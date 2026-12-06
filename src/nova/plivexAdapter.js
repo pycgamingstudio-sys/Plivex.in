@@ -156,7 +156,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
       const result = await backend.confirm(proposal.actions, proposal.idempotencyKey);
       return {
         ok: Boolean(result?.ok),
-        text: result?.message || result?.text || result?.error || "Plivex did not return a verified result.",
+        text: result?.message || result?.text || result?.reply || result?.error || "Plivex did not return a verified result.",
       };
     },
   };

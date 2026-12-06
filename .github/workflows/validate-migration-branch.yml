@@ -3,7 +3,7 @@ name: Validate Plivex migration branch
 
 on:
   push:
-    branches: [remove-lovable, h1/migration-inventory, integration/stages-1-3-consolidated]
+    branches: [remove-lovable, h1/migration-inventory, integration/stages-1-3-consolidated, feature/business-os]
   pull_request:
     branches: [main, integration/stages-1-3-consolidated]
   workflow_dispatch:

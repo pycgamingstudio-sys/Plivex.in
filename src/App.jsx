@@ -55,6 +55,7 @@ const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
 const CustomerPortalPage = lazy(() => import("./pages/CustomerPortalPage"));
+const WorkspaceTasks = lazy(() => import("./components/workspace/tasks/WorkspaceTasks"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
 const NovaPage = lazy(() => import("./pages/NovaPage"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
@@ -167,6 +168,7 @@ const AuthenticatedApp = () => {
           <Route path="/account-activity" element={<GlobalFeatureGate feature="Account activity"><WorkspaceFeatureGate feature="reports"><AccountActivity /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/service-catalog" element={<GlobalFeatureGate feature="Service catalog"><ServiceCatalog /></GlobalFeatureGate>} />
           <Route path="/team-management" element={<GlobalFeatureGate feature="Team management"><WorkspaceFeatureGate feature="team"><ProTeamRoute /></WorkspaceFeatureGate></GlobalFeatureGate>} />
+          <Route path="/workspace/tasks" element={<WorkspaceTasks />} />
           <Route path="/platform" element={<WorkspacePlatformPage />} />
           <Route path="/platform/:group" element={<WorkspacePlatformPage />} />
           <Route path="/platform/:group/:tool" element={<WorkspacePlatformPage />} />
