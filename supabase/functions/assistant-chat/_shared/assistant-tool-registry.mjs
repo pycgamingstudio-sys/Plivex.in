@@ -29,6 +29,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 });
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
+  pipelines: { readContext: true, writeTools: [], readTools: ["which_deals_likely_to_close","suggest_next_action","summarize_pipeline"] },
   contracts: { readContext: true, writeTools: [], readTools: ["draft_contract_from_template", "summarize_contract", "flag_expiring"] },
   support: { readContext: true, writeTools: [], readTools: ["draft_reply", "summarize_ticket", "suggest_priority"] },
   tasks: { readContext: true, writeTools: ["create_task"], readTools: ["list_my_tasks", "summarize_overdue"] },

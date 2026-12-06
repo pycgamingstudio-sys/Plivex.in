@@ -50,7 +50,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let quotation;
     const tasks = [];
     const staffTickets = [];
-    const contracts = [], revisions = [], signatures = [];
+    const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
     const portalTickets = [];
     const portalMessages = [];
     const comments = [];
@@ -80,6 +80,15 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if (path === "/rest/v1/workspace_sales_pipelines") return respond(pipelines);
+      if (path === "/rest/v1/leads" && countryCode==="SG") return respond([{id:"eeeeeeee-1111-4111-8111-111111111111",name:"Sample lead"}]);
+      if (path === "/rest/v1/rpc/main_workspace_configure_pipeline") {
+        const v=request.postDataJSON();pipelines.push({id:v.p_id,name:v.p_name,stages:v.p_stages,scoring:v.p_scoring,assignment_pool:[]});return respond(v.p_id);
+      }
+      if (path === "/rest/v1/rpc/main_workspace_save_deal") {
+        const v=request.postDataJSON();deals.push({name:"Sample lead",lead_id:v.p_lead,kind:"open",stage:v.p_stage,score:50,probability:50,value:200,currency_code:currency});return respond(v.p_lead);
+      }
+      if (path === "/rest/v1/rpc/main_workspace_pipeline_report") return respond({deals,currencies:deals.length?[{currency_code:currency,weighted:100,deals:1}]:[],owners:[],losses:[]});
       if (path === "/rest/v1/workspace_contracts") return respond(contracts);
       if (path === "/rest/v1/workspace_contract_versions") return respond(revisions);
       if (path === "/rest/v1/workspace_contract_signature_requests") return respond(signatures);
@@ -220,6 +229,15 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
       await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
+    }
+    if (countryCode === "SG") {
+      await page.goto("/workspace/pipelines");await page.getByText("New pipeline",{exact:true}).click();
+      await page.getByLabel("Pipeline name").fill("Wholesale");
+      await page.getByRole("button",{name:"Save pipeline"}).click();
+      await page.getByRole("combobox",{name:"Existing lead"}).selectOption({label:"Sample lead"});
+      await page.getByRole("combobox",{name:"Deal stage"}).selectOption("Proposal");
+      await page.getByRole("button",{name:"Save deal"}).click();
+      await expect(page.getByText(/Sample lead · Proposal/)).toBeVisible();
     }
     if (countryCode === "CA") {
       await page.goto("/workspace/contracts");

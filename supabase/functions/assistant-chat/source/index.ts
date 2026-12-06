@@ -1,3 +1,4 @@
+import { pipelineIntent, pipelineReply } from "../../_shared/assistant-pipeline-tools.mjs";
 import { contractIntent, contractReply } from "../../_shared/assistant-contract-tools.mjs";
 import { supportIntent, supportReply } from "../../_shared/assistant-support-tools.mjs";
 import { taskIntent, taskWorkspaceDate } from "../../_shared/assistant-task-tools.mjs";
@@ -378,6 +379,11 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    const pipeline = pipelineIntent(latestUserText);
+    if (pipeline) {
+      const { data,error }=await supabase.rpc("main_workspace_pipeline_report",{p_workspace:profileResult.data?.workspace_id,p_pipeline:null});
+      return json({reply:pipelineReply(pipeline,error?null:data)});
+    }
     const contract = contractIntent(latestUserText);
     if (contract) return json({ reply: await contractReply(supabase,profileResult.data?.workspace_id,contract) });
     const requestedSupport = supportIntent(latestUserText);
