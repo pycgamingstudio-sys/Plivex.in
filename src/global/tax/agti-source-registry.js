@@ -5,7 +5,7 @@
 export const AGTI_SOURCE_WATCHLIST_VERSION = "2026-12-06";
 
 export const AGTI_OFFICIAL_SOURCES = Object.freeze([
-  { key: "IN-CBIC-TAX-INFO", countryCode: "IN", jurisdiction: "IN", authority: "Central Board of Indirect Taxes and Customs", category: "notifications", url: "https://taxinformation.cbic.gov.in/", coverage: "Central indirect-tax notifications; state-specific interpretation still requires review." },
+  { key: "IN-CBIC-TAX-INFO", countryCode: "IN", jurisdiction: "IN", authority: "Central Board of Indirect Taxes and Customs", category: "notifications", url: "https://www.cbic.gov.in/", coverage: "Official CBIC announcements and central indirect-tax updates; consult the CBIC Tax Information Portal for specific Acts, Rules and Notifications." },
   { key: "IN-GST-COUNCIL", countryCode: "IN", jurisdiction: "IN", authority: "GST Council", category: "council-decisions", url: "https://gstcouncil.gov.in/cgst-rate-notification", coverage: "Council recommendations and central rate-notification index." },
   { key: "US-IRS-NEWSROOM", countryCode: "US", jurisdiction: "US-FEDERAL", authority: "Internal Revenue Service", category: "federal-guidance", url: "https://www.irs.gov/newsroom", coverage: "Federal tax announcements only; excludes state and local sales-tax rules." },
   { key: "US-IRS-BUSINESS", countryCode: "US", jurisdiction: "US-FEDERAL", authority: "Internal Revenue Service", category: "business-guidance", url: "https://www.irs.gov/businesses", coverage: "Federal business-tax guidance only; state/local sales-tax rules remain jurisdiction-specific." },
