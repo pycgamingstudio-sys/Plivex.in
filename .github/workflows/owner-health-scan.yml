@@ -10,8 +10,9 @@ on:
       - "supabase/functions/_shared/owner-controls-oidc.mjs"
   workflow_dispatch:
   schedule:
-    # Conservative free-tier cadence; GitHub Actions is not a real-time monitor.
-    - cron: "*/30 * * * *"
+    # GitHub Actions scheduled workflows have a 5-minute minimum cadence.
+    # This is periodic monitoring, not a real-time or 1-minute SLA.
+    - cron: "*/5 * * * *"
 permissions:
   contents: read
 concurrency:
@@ -29,7 +30,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test scripts/owner-health-scan.test.mjs scripts/owner-controls-oidc.test.mjs
+      - run: node --test scripts/owner-health-scan.test.mjs scripts/owner-controls-oidc.test.mjs scripts/owner-controls-module-registry.test.mjs
       - run: node scripts/owner-health-scan.mjs
       - uses: actions/upload-artifact@v4
         if: always()

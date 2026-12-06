@@ -54,6 +54,10 @@ export default function Controls() {
   const [publicScan, setPublicScan] = useState(null);
   const [scanning, setScanning] = useState(false);
   const [scanError, setScanError] = useState("");
+  const [agtiQueue, setAgtiQueue] = useState(null);
+  const [agtiError, setAgtiError] = useState("");
+  const [reviewingCandidate, setReviewingCandidate] = useState("");
+  const [reviewMessage, setReviewMessage] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -73,6 +77,14 @@ export default function Controls() {
       }
       setAccess("allowed");
       setOverview(data.overview || null);
+      setAgtiError("");
+      const { data: queueData, error: queueError } = await supabase.functions.invoke("owner-controls", { body: { action: "agti_review_queue" } });
+      if (queueError || !queueData?.authorized) {
+        setAgtiError(queueError?.message || "AGTI review evidence is unavailable.");
+        setAgtiQueue(null);
+      } else {
+        setAgtiQueue(queueData.queue || null);
+      }
     } catch (e) {
       setAccess("unavailable");
       setOverview(null);
@@ -94,6 +106,30 @@ export default function Controls() {
       setScanning(false);
     }
   }, []);
+
+  const reviewAgtiCandidate = useCallback(async (candidateId, decision) => {
+    setReviewingCandidate(candidateId);
+    setReviewMessage("");
+    setAgtiError("");
+    try {
+      const note = decision === "approved_for_analysis"
+        ? "Acknowledged for legal/tax analysis only. This does not approve or publish a tax rule."
+        : "Dismissed by the Platform Owner after review.";
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", {
+        body: { action: "agti_review_candidate", candidateId, decision, note }
+      });
+      if (invokeError) throw new Error(invokeError.message || "AGTI review could not be saved.");
+      if (!data?.authorized || !data?.review) throw new Error(data?.error || "AGTI review could not be verified.");
+      setReviewMessage(decision === "approved_for_analysis"
+        ? "Candidate acknowledged for legal analysis. No tax rule was changed."
+        : "Candidate dismissed. No tax rule was changed.");
+      await load();
+    } catch (e) {
+      setAgtiError(e?.message || "AGTI review could not be saved.");
+    } finally {
+      setReviewingCandidate("");
+    }
+  }, [load]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -179,6 +215,71 @@ export default function Controls() {
         </article>)}</div> : <p className="mt-3 text-sm text-slate-500">No open incidents recorded by the connected public HTTP scanner.</p>}
       </div>
     </section>}
+
+
+    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <div className="flex items-center gap-2"><Globe2 className="h-5 w-5 text-violet-700"/><h2 className="text-base font-semibold text-slate-900">Autonomous Global Tax Intelligence</h2></div>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Seven-country official-source watch. Content changes are review signals, not confirmed legal or tax-rate changes.</p>
+        </div>
+        <StatusPill status={overview?.agti?.status || "Untested"}/>
+      </div>
+      {agtiError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{agtiError}</p>}
+      {reviewMessage && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{reviewMessage}</p>}
+      <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Official sources</p><p className="mt-1 text-xl font-bold text-slate-900">{overview?.agti?.sourceCount ?? agtiQueue?.sources?.length ?? "—"}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Observed in 36h</p><p className="mt-1 text-xl font-bold text-slate-900">{overview?.agti?.observedCount ?? "—"}</p></div>
+        <div className="rounded-xl bg-amber-50 p-3"><p className="text-xs text-amber-700">Unavailable</p><p className="mt-1 text-xl font-bold text-amber-900">{overview?.agti?.unavailableCount ?? "—"}</p></div>
+        <div className="rounded-xl bg-violet-50 p-3"><p className="text-xs text-violet-700">Pending review</p><p className="mt-1 text-xl font-bold text-violet-900">{overview?.agti?.pendingReviewCount ?? agtiQueue?.candidates?.length ?? "—"}</p></div>
+      </div>
+      <p className="mt-3 text-xs leading-5 text-slate-600">{overview?.agti?.summary || "Official-source evidence is not yet available."} The monitor does not publish rates, interpret legislation as legal advice, or alter historical invoice tax snapshots.</p>
+      <div className="mt-5">
+        <h3 className="text-sm font-semibold text-slate-900">Official source coverage</h3>
+        <div className="mt-2 overflow-x-auto">
+          <table className="w-full min-w-[620px] text-left text-xs">
+            <thead><tr className="border-b text-slate-500"><th className="py-2 pr-3">Country</th><th className="py-2 pr-3">Authority</th><th className="py-2 pr-3">Last check</th><th className="py-2 pr-3">HTTP</th><th className="py-2">Status</th></tr></thead>
+            <tbody>{(agtiQueue?.sources || []).map((source) => {
+              const unavailable = Boolean(source.lastErrorCode) || !source.lastHttpStatus || source.lastHttpStatus < 200 || source.lastHttpStatus >= 400;
+              return <tr key={source.sourceKey} className="border-b last:border-0">
+                <td className="py-2.5 pr-3 font-semibold text-slate-700">{source.countryCode}</td>
+                <td className="py-2.5 pr-3"><a className="font-medium text-violet-700 underline-offset-2 hover:underline" href={source.sourceUrl} target="_blank" rel="noreferrer">{source.authority}</a><p className="mt-0.5 text-[11px] text-slate-500">{source.category}</p></td>
+                <td className="py-2.5 pr-3 text-slate-600">{source.lastCheckedAt ? new Date(source.lastCheckedAt).toLocaleString() : "Never checked"}</td>
+                <td className="py-2.5 pr-3 text-slate-600">{source.lastHttpStatus ?? "—"}</td>
+                <td className="py-2.5"><StatusPill status={unavailable ? "Unavailable" : "Verified healthy"}/>{source.lastErrorCode && <p className="mt-1 text-[10px] text-rose-600">{source.lastErrorCode}</p>}</td>
+              </tr>;
+            })}</tbody>
+          </table>
+        </div>
+      </div>
+      <div className="mt-5 border-t border-slate-100 pt-4">
+        <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-900">Page-change candidates requiring owner review</h3><span className="text-xs text-slate-500">{agtiQueue?.candidates?.length ?? 0} pending</span></div>
+        {(agtiQueue?.candidates || []).length === 0
+          ? <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No pending source-change candidates are currently queued.</p>
+          : <div className="mt-3 space-y-3">{agtiQueue.candidates.map((candidate) => <article key={candidate.id} className="rounded-xl border border-amber-200 bg-amber-50/40 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{candidate.authority} · {candidate.countryCode}</p><p className="mt-1 text-xs text-slate-600">{candidate.sourceKey} · Detected {new Date(candidate.detectedAt).toLocaleString()}</p></div><StatusPill status="Degraded"/></div>
+            <p className="mt-2 text-xs leading-5 text-slate-600">The source page content hash changed. This is not proof that a tax law, rate, jurisdiction or effective date changed.</p>
+            <a className="mt-1 inline-block text-xs font-medium text-violet-700 underline-offset-2 hover:underline" href={candidate.sourceUrl} target="_blank" rel="noreferrer">Open official source</a>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <button type="button" disabled={reviewingCandidate === candidate.id} onClick={() => reviewAgtiCandidate(candidate.id, "approved_for_analysis")} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reviewingCandidate === candidate.id ? "Saving…" : "Acknowledge for legal analysis"}</button>
+              <button type="button" disabled={reviewingCandidate === candidate.id} onClick={() => reviewAgtiCandidate(candidate.id, "rejected")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Dismiss candidate</button>
+            </div>
+          </article>)}</div>}
+      </div>
+    </section>
+
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-slate-900">Command Center implementation coverage</h2><p className="mt-1 text-xs text-slate-500">These counts use effective module statuses. A module remains Untested until its own evidence collector is connected.</p></div><span className="text-xs font-semibold text-slate-500">{departments.length} departments tracked</span></div>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        {[
+          ["Verified healthy", departments.filter(([name]) => (overview?.moduleStatuses?.[name] || "Untested") === "Verified healthy").length],
+          ["Degraded", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Degraded").length],
+          ["Failed", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Failed").length],
+          ["Untested", departments.filter(([name]) => !overview?.moduleStatuses?.[name] || overview.moduleStatuses[name] === "Untested").length],
+          ["Not configured", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Not configured").length]
+        ].map(([label, count]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{count}</p></div>)}
+      </div>
+    </section>
 
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

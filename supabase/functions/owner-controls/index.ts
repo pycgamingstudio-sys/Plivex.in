@@ -76,28 +76,45 @@ Deno.serve(async (req) => {
     return json({ authorized: false, error: "Platform Owner access denied" }, 403, origin);
   }
 
-  let body: { action?: string } = {};
+  let body: { action?: string; candidateId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (body.action !== "overview") return json({ error: "Unsupported action" }, 400, origin);
+  if (!["overview", "agti_review_queue", "agti_review_candidate"].includes(body.action || "")) {
+    return json({ error: "Unsupported action" }, 400, origin);
+  }
 
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
-  if (!serviceRoleKey) {
-    return json({
-      authorized: true,
-      overview: {
-        monitoringEnabled: false,
-        evidenceConnected: false,
-        lastRunAt: null,
-        openIncidents: null,
-        moduleStatuses: {},
-        moduleSummaries: {}
-      }
-    }, 200, origin);
-  }
+  if (!serviceRoleKey) return json({ authorized: false, error: "Owner Controls service is not fully configured" }, 503, origin);
 
   const admin = createClient(supabaseUrl, serviceRoleKey, {
     auth: { persistSession: false, autoRefreshToken: false }
   });
+
+  if (body.action === "agti_review_queue") {
+    const [{ data: queue, error: queueError }, { data: modules, error: modulesError }] = await Promise.all([
+      admin.rpc("owner_controls_agti_review_queue"),
+      admin.rpc("owner_controls_modules_overview")
+    ]);
+    if (queueError || modulesError) return json({ error: "Owner review evidence is temporarily unavailable" }, 503, origin);
+    return json({ authorized: true, queue, moduleRegistry: modules }, 200, origin);
+  }
+
+  if (body.action === "agti_review_candidate") {
+    const candidateId = typeof body.candidateId === "string" ? body.candidateId : "";
+    const decision = body.decision;
+    const note = typeof body.note === "string" ? body.note.slice(0, 500) : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)
+      || !["approved_for_analysis", "rejected"].includes(decision || "")) {
+      return json({ error: "Invalid AGTI review decision" }, 400, origin);
+    }
+    const { data: review, error: reviewError } = await admin.rpc("owner_controls_review_agti_candidate", {
+      p_candidate_id: candidateId,
+      p_decision: decision,
+      p_note: note,
+      p_actor_user_id: user.id
+    });
+    if (reviewError) return json({ error: reviewError.message.includes("not found") ? "This candidate was already reviewed or is no longer pending." : "AGTI review could not be saved." }, 409, origin);
+    return json({ authorized: true, review }, 200, origin);
+  }
   const { data: overview, error: overviewError } = await admin.rpc("owner_controls_overview");
   if (overviewError || !overview || typeof overview !== "object") {
     return json({
@@ -113,9 +130,21 @@ Deno.serve(async (req) => {
     }, 200, origin);
   }
 
-  const { data: agtiOverview, error: agtiError } = await admin.rpc("agti_get_source_watch_overview");
-  const moduleStatuses = { ...(overview.moduleStatuses || {}) };
-  const moduleSummaries = { ...(overview.moduleSummaries || {}) };
+  const [agtiResult, registryResult] = await Promise.all([
+    admin.rpc("agti_get_source_watch_overview"),
+    admin.rpc("owner_controls_modules_overview")
+  ]);
+  const agtiOverview = agtiResult.data;
+  const agtiError = agtiResult.error;
+  const moduleRegistry = registryResult.data;
+  const moduleStatuses: Record<string, string> = {};
+  const moduleSummaries: Record<string, string> = {};
+  for (const module of moduleRegistry?.modules || []) {
+    moduleStatuses[module.name] = module.status || "Untested";
+    moduleSummaries[module.name] = module.summary || "No verified evidence is available.";
+  }
+  Object.assign(moduleStatuses, overview.moduleStatuses || {});
+  Object.assign(moduleSummaries, overview.moduleSummaries || {});
   if (agtiError || !agtiOverview) {
     moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = "Unavailable";
     moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = "AGTI evidence could not be loaded from the private source-watch store.";
@@ -129,7 +158,8 @@ Deno.serve(async (req) => {
       ...overview,
       moduleStatuses,
       moduleSummaries,
-      agti: agtiOverview || null
+      agti: agtiOverview || null,
+      moduleRegistry: moduleRegistry || null
     }
   }, 200, origin);
 });
