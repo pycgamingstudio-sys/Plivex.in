@@ -83,6 +83,8 @@ export default function Controls() {
   const [revenueError, setRevenueError] = useState("");
   const [countryOperations, setCountryOperations] = useState({ run: null, checks: [] });
   const [countryOperationsError, setCountryOperationsError] = useState("");
+  const [deploymentData, setDeploymentData] = useState(null);
+  const [deploymentError, setDeploymentError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -104,6 +106,13 @@ export default function Controls() {
       setOverview(data.overview || null);
       setBrowserDiagnostics(data.overview?.browserDiagnostics || { run: null, checks: [] });
       setBrowserDiagnosticsError("");
+      const { data: deploymentResponse, error: deploymentLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "deployment_overview" } });
+      if (deploymentLoadError || !deploymentResponse?.authorized) {
+        setDeploymentError(deploymentLoadError?.message || "Deployment evidence is unavailable.");
+      } else {
+        setDeploymentData(deploymentResponse.deployment || null);
+        setDeploymentError("");
+      }
       const { data: countryResponse, error: countryLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "country_operations_overview" } });
       if (countryLoadError || !countryResponse?.authorized) {
         setCountryOperationsError(countryLoadError?.message || "Country operations evidence is unavailable.");
@@ -379,7 +388,28 @@ export default function Controls() {
     </section>
 
 
-    <section className="rounded-2xl border border-sky-200 bg-white p-5 shadow-sm">
+
+    <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-base font-semibold text-slate-900">GitHub &amp; Deployment Center</h2><p className="mt-1 text-xs text-slate-500">Live read-only GitHub workflow evidence, Cloudflare active Worker version and Plivex homepage availability.</p></div>
+        <StatusPill status={deploymentData?.status || "Untested"}/>
+      </div>
+      {deploymentError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{deploymentError}</p>}
+      {deploymentData?.cloudflare ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Main branch SHA</p><p className="mt-1 break-all font-mono text-xs font-semibold text-slate-900">{deploymentData.mainSha}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Cloudflare active version</p><p className="mt-1 text-xl font-bold text-slate-900">{deploymentData.cloudflare.activeVersionNumber ?? "—"}</p><p className="mt-1 text-xs text-slate-500">{deploymentData.cloudflare.source || "Unknown source"}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Worker traffic</p><p className="mt-1 text-xl font-bold text-slate-900">{deploymentData.cloudflare.trafficPercentage ?? 0}%</p><p className="mt-1 text-xs text-slate-500">{deploymentData.cloudflare.activeVersionCount ?? 0} active version(s)</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Live homepage</p><p className="mt-1 text-xl font-bold text-slate-900">HTTP {deploymentData.live?.httpStatus ?? "—"}</p><p className="mt-1 text-xs text-slate-500">{deploymentData.live?.durationMs ?? "—"} ms response</p></div>
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 p-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-800">Latest GitHub workflow runs</h3><p className="text-xs text-slate-500">Checked {deploymentData.checkedAt ? new Date(deploymentData.checkedAt).toLocaleString() : "—"}</p></div>
+          <div className="mt-2 space-y-2">{(deploymentData.workflowResults || []).map((workflow)=> <div key={workflow.name} className="flex flex-wrap items-center justify-between gap-3 rounded-lg bg-slate-50 px-3 py-2"><div className="min-w-0"><p className="text-xs font-semibold text-slate-800">{workflow.name}</p><p className="mt-1 break-all font-mono text-[10px] text-slate-500">{workflow.headSha || "No run recorded"}{workflow.updatedAt ? " · "+new Date(workflow.updatedAt).toLocaleString() : ""}</p></div><div className="flex items-center gap-2"><StatusPill status={workflow.status}/>{workflow.runUrl && <a href={workflow.runUrl} target="_blank" rel="noreferrer" className="text-xs font-semibold text-indigo-700 underline">Run</a>}</div></div>)}</div>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-slate-500">Cloudflare API version metadata does not expose a source Git SHA. The GitHub deploy workflow SHA and Cloudflare active version are shown separately; timestamp comparison is not a cryptographic commit-to-version binding.</p>
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No deployment monitor evidence has been persisted yet. The 15-minute GitHub workflow will populate this panel.</p>}
+    </section>
+\n    <section className="rounded-2xl border border-sky-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Protected API authentication diagnostics</h2>
