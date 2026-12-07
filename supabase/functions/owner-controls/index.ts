@@ -122,7 +122,8 @@ Deno.serve(async (req) => {
     const report = await runProtectedApiDiagnostics(supabaseUrl, anonKey);
     const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_record_api_diagnostics", {
       p_checked_at: report.checkedAt,
-      p_results: report.results
+      p_results: report.results,
+      p_actor_user_id: user.id
     });
     if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "API diagnostic evidence could not be persisted." }, 503, origin);
     return json({ authorized: true, diagnostics, results: report.results }, 200, origin);
@@ -135,7 +136,7 @@ Deno.serve(async (req) => {
   }
 
   if (body.action === "database_diagnostics") {
-    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_run_database_diagnostics");
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_run_database_diagnostics", { p_actor_user_id: user.id });
     if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "Read-only database diagnostics could not complete." }, 503, origin);
     return json({ authorized: true, diagnostics }, 200, origin);
   }
