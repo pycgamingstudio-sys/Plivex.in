@@ -274,14 +274,14 @@ BEGIN
     'migrations',jsonb_build_object('count',v_migration_count,'latestVersion',v_latest_migration),
     'tenantTableRls',jsonb_build_object(
       'expectedTables',12,
-      'verifiedTables',(SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) t WHERE (t->>'exists')::boolean AND (t->>'rlsEnabled')::boolean),
+      'verifiedTables',(SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) AS entries(item) WHERE (item->>'exists')::boolean AND (item->>'rlsEnabled')::boolean),
       'allEnabled',COALESCE(v_rls_ok,false),
       'inventory',v_rls_inventory
     ),
     'checks',jsonb_build_array(
       jsonb_build_object('key','database-connectivity','status','Verified healthy','summary','Database diagnostics query executed successfully.'),
       jsonb_build_object('key','migration-tracking','status',CASE WHEN v_migration_count > 0 THEN 'Verified healthy' ELSE 'Failed' END,'summary',format('%s applied migration records; latest %s.',v_migration_count,COALESCE(v_latest_migration,'unavailable'))),
-      jsonb_build_object('key','tenant-table-rls','status',CASE WHEN COALESCE(v_rls_ok,false) THEN 'Verified healthy' ELSE 'Failed' END,'summary',format('RLS enabled on %s of 12 required tenant tables.',(SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) t WHERE (t->>'exists')::boolean AND (t->>'rlsEnabled')::boolean))),
+      jsonb_build_object('key','tenant-table-rls','status',CASE WHEN COALESCE(v_rls_ok,false) THEN 'Verified healthy' ELSE 'Failed' END,'summary',format('RLS enabled on %s of 12 required tenant tables.',(SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) AS entries(item) WHERE (item->>'exists')::boolean AND (item->>'rlsEnabled')::boolean))),
       jsonb_build_object('key','connection-capacity','status',CASE WHEN v_max_connections > 0 AND v_active_connections::numeric / v_max_connections >= 0.8 THEN 'Degraded' ELSE 'Verified healthy' END,'summary',format('%s of %s database connections in use.',v_active_connections,v_max_connections))
     )
   );
@@ -293,7 +293,7 @@ BEGIN
   SET status=v_status,
       summary=format('Read-only database diagnostics: %s migration records; RLS enabled on %s of 12 required tenant tables. This checks RLS configuration, not full tenant-isolation policy behavior.',
         v_migration_count,
-        (SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) t WHERE (t->>'exists')::boolean AND (t->>'rlsEnabled')::boolean)
+        (SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) AS entries(item) WHERE (item->>'exists')::boolean AND (item->>'rlsEnabled')::boolean)
       ),
       last_checked_at=v_checked_at,
       updated_at=now()
