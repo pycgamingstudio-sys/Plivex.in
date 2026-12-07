@@ -32,6 +32,13 @@ test("successful checks from an older commit cannot mark current main healthy", 
   assert.match(result.summary, /not verified against current main commit/);
 });
 
+test("a failure from an older SHA is stale evidence, not a current deployment failure", () => {
+  const result = summarizeGitHubDeploymentEvidence({
+    commit, workflowRuns: workflowRuns({ deploy: { head_sha: "b".repeat(40), conclusion: "failure" } })
+  });
+  assert.equal(result.status, "Degraded");
+});
+
 test("missing or running workflows remain degraded, never healthy", () => {
   const missing = summarizeGitHubDeploymentEvidence({ commit, workflowRuns: workflowRuns().slice(0, 2) });
   assert.equal(missing.status, "Degraded");
