@@ -187,3 +187,145 @@ AS $$
 $$;
 REVOKE ALL ON FUNCTION public.owner_controls_api_diagnostics_overview() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_controls_api_diagnostics_overview() TO service_role;
+
+
+-- Read-only database health and tenant-table RLS configuration inventory.
+CREATE TABLE IF NOT EXISTS owner_controls.database_diagnostic_runs (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  checked_at timestamptz NOT NULL,
+  status text NOT NULL CHECK (status IN ('Verified healthy','Degraded','Failed')),
+  details jsonb NOT NULL CHECK (jsonb_typeof(details)='object'),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS owner_controls_db_diag_checked_idx
+  ON owner_controls.database_diagnostic_runs (checked_at DESC);
+ALTER TABLE owner_controls.database_diagnostic_runs ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON owner_controls.database_diagnostic_runs FROM PUBLIC, anon, authenticated;
+GRANT SELECT, INSERT ON owner_controls.database_diagnostic_runs TO service_role;
+
+CREATE OR REPLACE FUNCTION public.owner_controls_run_database_diagnostics()
+RETURNS jsonb
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = pg_catalog, owner_controls
+AS $$
+DECLARE
+  v_checked_at timestamptz := now();
+  v_db_size bigint;
+  v_active_connections integer;
+  v_max_connections integer;
+  v_migration_count integer := 0;
+  v_latest_migration text;
+  v_rls_inventory jsonb := '[]'::jsonb;
+  v_expected_count integer := 12;
+  v_rls_ok boolean := false;
+  v_status text;
+  v_details jsonb;
+BEGIN
+  v_db_size := pg_database_size(current_database());
+  SELECT count(*)::integer INTO v_active_connections FROM pg_stat_activity;
+  SELECT setting::integer INTO v_max_connections FROM pg_settings WHERE name='max_connections';
+
+  IF to_regclass('supabase_migrations.schema_migrations') IS NOT NULL THEN
+    EXECUTE 'SELECT count(*)::integer, max(version) FROM supabase_migrations.schema_migrations'
+      INTO v_migration_count, v_latest_migration;
+  END IF;
+
+  WITH expected(schema_name,table_name) AS (
+    VALUES
+      ('public','invoices'),('public','invoice_items'),('public','clients'),
+      ('public','quotations'),('public','subscriptions'),('public','workspace_members'),
+      ('public','workspace_settings'),('public','payment_logs'),
+      ('global','invoices'),('global','invoice_items'),('global','clients'),
+      ('global','workspaces')
+  )
+  SELECT
+    count(*) FILTER (WHERE c.oid IS NOT NULL)::integer,
+    bool_and(c.oid IS NOT NULL AND c.relrowsecurity),
+    COALESCE(jsonb_agg(jsonb_build_object(
+      'schema',e.schema_name,
+      'table',e.table_name,
+      'exists',c.oid IS NOT NULL,
+      'rlsEnabled',COALESCE(c.relrowsecurity,false),
+      'forceRls',COALESCE(c.relforcerowsecurity,false),
+      'totalBytes',CASE WHEN c.oid IS NULL THEN NULL ELSE pg_total_relation_size(c.oid) END
+    ) ORDER BY e.schema_name,e.table_name),'[]'::jsonb)
+  INTO v_expected_count, v_rls_ok, v_rls_inventory
+  FROM expected e
+  LEFT JOIN pg_namespace n ON n.nspname=e.schema_name
+  LEFT JOIN pg_class c ON c.relnamespace=n.oid AND c.relname=e.table_name AND c.relkind='r';
+
+  v_status := CASE
+    WHEN v_migration_count = 0 OR NOT COALESCE(v_rls_ok,false) THEN 'Failed'
+    WHEN v_max_connections > 0 AND v_active_connections::numeric / v_max_connections >= 0.8 THEN 'Degraded'
+    ELSE 'Verified healthy'
+  END;
+
+  v_details := jsonb_build_object(
+    'checkedAt',v_checked_at,
+    'status',v_status,
+    'database',jsonb_build_object(
+      'name',current_database(),
+      'sizeBytes',v_db_size,
+      'activeConnections',v_active_connections,
+      'maxConnections',v_max_connections,
+      'connectionUtilization',CASE WHEN v_max_connections > 0 THEN round(v_active_connections::numeric / v_max_connections,4) ELSE NULL END
+    ),
+    'migrations',jsonb_build_object('count',v_migration_count,'latestVersion',v_latest_migration),
+    'tenantTableRls',jsonb_build_object(
+      'expectedTables',12,
+      'verifiedTables',(SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) t WHERE (t->>'exists')::boolean AND (t->>'rlsEnabled')::boolean),
+      'allEnabled',COALESCE(v_rls_ok,false),
+      'inventory',v_rls_inventory
+    ),
+    'checks',jsonb_build_array(
+      jsonb_build_object('key','database-connectivity','status','Verified healthy','summary','Database diagnostics query executed successfully.'),
+      jsonb_build_object('key','migration-tracking','status',CASE WHEN v_migration_count > 0 THEN 'Verified healthy' ELSE 'Failed' END,'summary',format('%s applied migration records; latest %s.',v_migration_count,COALESCE(v_latest_migration,'unavailable'))),
+      jsonb_build_object('key','tenant-table-rls','status',CASE WHEN COALESCE(v_rls_ok,false) THEN 'Verified healthy' ELSE 'Failed' END,'summary',format('RLS enabled on %s of 12 required tenant tables.',(SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) t WHERE (t->>'exists')::boolean AND (t->>'rlsEnabled')::boolean))),
+      jsonb_build_object('key','connection-capacity','status',CASE WHEN v_max_connections > 0 AND v_active_connections::numeric / v_max_connections >= 0.8 THEN 'Degraded' ELSE 'Verified healthy' END,'summary',format('%s of %s database connections in use.',v_active_connections,v_max_connections))
+    )
+  );
+
+  INSERT INTO owner_controls.database_diagnostic_runs(checked_at,status,details)
+  VALUES(v_checked_at,v_status,v_details);
+
+  UPDATE owner_controls.module_registry
+  SET status=v_status,
+      summary=format('Read-only database diagnostics: %s migration records; RLS enabled on %s of 12 required tenant tables. This checks RLS configuration, not full tenant-isolation policy behavior.',
+        v_migration_count,
+        (SELECT count(*) FROM jsonb_array_elements(v_rls_inventory) t WHERE (t->>'exists')::boolean AND (t->>'rlsEnabled')::boolean)
+      ),
+      last_checked_at=v_checked_at,
+      updated_at=now()
+  WHERE module_key='database-inspector';
+
+  INSERT INTO owner_controls.audit_events(action,source,outcome,details)
+  VALUES('database_diagnostics_recorded','owner_dashboard','accepted',
+    jsonb_build_object('status',v_status,'checkedAt',v_checked_at));
+
+  RETURN v_details;
+END;
+$$;
+
+CREATE OR REPLACE FUNCTION public.owner_controls_database_diagnostics_overview()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, owner_controls
+AS $$
+  SELECT COALESCE(
+    (SELECT details || jsonb_build_object(
+      'status',CASE WHEN checked_at < now() - interval '1 hour' THEN 'Stale' ELSE status END,
+      'checkedAt',checked_at
+    )
+     FROM owner_controls.database_diagnostic_runs
+     ORDER BY checked_at DESC LIMIT 1),
+    jsonb_build_object('status','Untested','checkedAt',NULL,'checks','[]'::jsonb)
+  );
+$$;
+
+REVOKE ALL ON FUNCTION public.owner_controls_run_database_diagnostics() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_controls_run_database_diagnostics() TO service_role;
+REVOKE ALL ON FUNCTION public.owner_controls_database_diagnostics_overview() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_controls_database_diagnostics_overview() TO service_role;
