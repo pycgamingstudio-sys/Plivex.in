@@ -79,6 +79,8 @@ export default function Controls() {
   const [auditError, setAuditError] = useState("");
   const [novaMonitoring, setNovaMonitoring] = useState(null);
   const [novaMonitoringError, setNovaMonitoringError] = useState("");
+  const [revenueData, setRevenueData] = useState(null);
+  const [revenueError, setRevenueError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -100,6 +102,13 @@ export default function Controls() {
       setOverview(data.overview || null);
       setBrowserDiagnostics(data.overview?.browserDiagnostics || { run: null, checks: [] });
       setBrowserDiagnosticsError("");
+      const { data: revenueResponse, error: revenueLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "revenue_overview" } });
+      if (revenueLoadError || !revenueResponse?.authorized) {
+        setRevenueError(revenueLoadError?.message || "Revenue ledger overview is unavailable.");
+      } else {
+        setRevenueData(revenueResponse.revenue || null);
+        setRevenueError("");
+      }
       const { data: novaResponse, error: novaLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "nova_monitoring_overview" } });
       if (novaLoadError || !novaResponse?.authorized) {
         setNovaMonitoringError(novaLoadError?.message || "Nova telemetry is unavailable.");
@@ -479,7 +488,32 @@ export default function Controls() {
     </section>
 \n
 
-    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+
+    <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-base font-semibold text-slate-900">Revenue &amp; Subscription Intelligence</h2><p className="mt-1 text-xs text-slate-500">Read-only aggregates from subscription and verified payment ledgers. No account or transaction identifiers are exposed.</p></div>
+        <StatusPill status={revenueData?.status || "Untested"}/>
+      </div>
+      {revenueError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{revenueError}</p>}
+      {revenueData ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Subscriptions</p><p className="mt-1 text-xl font-bold text-slate-900">{revenueData.summary?.subscriptions ?? 0}</p><p className="mt-1 text-xs text-slate-500">{revenueData.summary?.activeSubscriptions ?? 0} active · {revenueData.summary?.createdSubscriptions ?? 0} pending</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Payment events</p><p className="mt-1 text-xl font-bold text-slate-900">{revenueData.summary?.paymentEvents ?? 0}</p><p className="mt-1 text-xs text-slate-500">{revenueData.summary?.appliedPayments ?? 0} applied</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Failed payment events</p><p className="mt-1 text-xl font-bold text-amber-700">{revenueData.summary?.failedPayments ?? 0}</p><p className="mt-1 text-xs text-slate-500">Payment attempts, not necessarily lost revenue</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Integrity findings</p><p className="mt-1 text-xl font-bold text-rose-700">{(revenueData.summary?.tamperedPayments ?? 0)+(revenueData.summary?.tamperedSubscriptions ?? 0)}</p><p className="mt-1 text-xs text-slate-500">{revenueData.summary?.unverifiedAppliedPayments ?? 0} applied without verified signature</p></div>
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 p-3">
+          <h3 className="text-sm font-semibold text-slate-800">Subscriptions by plan, status and currency</h3>
+          {revenueData.subscriptionGroups?.length ? <div className="mt-2 overflow-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-2">Status</th><th className="px-3 py-2">Tier</th><th className="px-3 py-2">Country</th><th className="px-3 py-2">Currency</th><th className="px-3 py-2">Billing period</th><th className="px-3 py-2">Count</th><th className="px-3 py-2">Recorded amount</th></tr></thead><tbody>{revenueData.subscriptionGroups.map((item,index)=><tr key={[item.status,item.tier,item.countryCode,item.currency,item.billingPeriod,index].join(":")} className="border-t border-slate-100"><td className="px-3 py-2 text-slate-700">{item.status}</td><td className="px-3 py-2 text-slate-700">{item.tier}</td><td className="px-3 py-2 text-slate-600">{item.countryCode || "Legacy / unknown"}</td><td className="px-3 py-2 font-semibold text-slate-800">{item.currency || "Unknown"}</td><td className="px-3 py-2 text-slate-600">{item.billingPeriod || "Unspecified"}</td><td className="px-3 py-2 tabular-nums text-slate-700">{item.count}</td><td className="px-3 py-2 tabular-nums text-slate-700">{item.amountMajor ?? "—"} {item.currency || ""}</td></tr>)}</tbody></table></div> : <p className="mt-2 text-xs text-slate-500">No subscription records are available.</p>}
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 p-3">
+          <h3 className="text-sm font-semibold text-slate-800">Payment ledger by provider and outcome</h3>
+          {revenueData.paymentGroups?.length ? <div className="mt-2 overflow-auto"><table className="w-full min-w-[600px] text-left text-xs"><thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-2">Provider</th><th className="px-3 py-2">Outcome</th><th className="px-3 py-2">Country</th><th className="px-3 py-2">Currency</th><th className="px-3 py-2">Events</th><th className="px-3 py-2">Applied amount</th><th className="px-3 py-2">Signature verified</th></tr></thead><tbody>{revenueData.paymentGroups.map((item,index)=><tr key={[item.provider,item.outcome,item.countryCode,item.currency,index].join(":")} className="border-t border-slate-100"><td className="px-3 py-2 text-slate-700">{item.provider}</td><td className="px-3 py-2 text-slate-700">{item.outcome}</td><td className="px-3 py-2 text-slate-600">{item.countryCode || "Legacy / unknown"}</td><td className="px-3 py-2 font-semibold text-slate-800">{item.currency || "Unknown"}</td><td className="px-3 py-2 tabular-nums text-slate-700">{item.count}</td><td className="px-3 py-2 tabular-nums text-slate-700">{item.appliedAmountMajor ?? "—"} {item.currency || ""}</td><td className="px-3 py-2 text-slate-600">{item.hashVerifiedCount ?? 0} / {item.hashUnverifiedCount ?? 0} unverified</td></tr>)}</tbody></table></div> : <p className="mt-2 text-xs text-slate-500">No payment ledger records are available.</p>}
+        </div>
+        <p className="mt-3 text-xs leading-5 text-slate-500">Accounting note: Amounts are grouped by currency and are never added across currencies. Active subscription amounts remain separated by billing period. No MRR/ARR conversion is inferred and no exchange rate is applied.</p>
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Revenue overview evidence has not been loaded.</p>}
+    </section>
+\n    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-base font-semibold text-slate-900">Nova AI Monitoring</h2><p className="mt-1 text-xs text-slate-500">Aggregated request reliability, SLO alerts and scheduled-task health. No customer message content is read.</p></div>
         <StatusPill status={novaMonitoring?.status || "Untested"}/>
