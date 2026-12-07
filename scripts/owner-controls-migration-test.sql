@@ -864,3 +864,71 @@ $browser_incident_resolved$;
 DELETE FROM owner_controls.browser_scan_runs WHERE id='00000000-0000-4000-8000-000000000301';
 DELETE FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop';
 SELECT 'browser incident and notification synchronization tests passed' AS result;
+
+\i supabase/migrations/20261207140000_owner_controls_revenue_intelligence.sql
+
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS status text;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS tier text;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS amount_major numeric;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS currency text;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS country_code text;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS billing_period text;
+ALTER TABLE public.subscriptions ADD COLUMN IF NOT EXISTS created_at timestamptz;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS outcome text;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS provider text;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS gateway text;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS currency text;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS country_code text;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS amount_major numeric;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS hash_verified boolean;
+ALTER TABLE public.payment_logs ADD COLUMN IF NOT EXISTS created_at timestamptz;
+
+INSERT INTO public.subscriptions(id,status,tier,amount_major,currency,country_code,billing_period,created_at)
+VALUES
+('00000000-0000-4000-8000-000000000401','active','pro',24.99,'GBP','GB','month',now()),
+('00000000-0000-4000-8000-000000000402','created','basic',199,'INR','IN','month',now());
+INSERT INTO public.payment_logs(id,outcome,provider,gateway,currency,country_code,amount_major,hash_verified,created_at)
+VALUES
+('00000000-0000-4000-8000-000000000403','applied','cashfree','cashfree','INR','IN',499,true,now()),
+('00000000-0000-4000-8000-000000000404','tampered','cashfree','cashfree','INR','IN',999,false,now());
+
+DO $revenue_permissions$
+BEGIN
+  IF has_function_privilege('anon','public.owner_controls_revenue_overview()','EXECUTE')
+    OR has_function_privilege('authenticated','public.owner_controls_revenue_overview()','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.owner_controls_revenue_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Revenue overview RPC grants are not least-privilege';
+  END IF;
+END;
+$revenue_permissions$;
+
+SET ROLE service_role;
+DO $revenue_behavior$
+DECLARE
+  v_report jsonb;
+BEGIN
+  v_report:=public.owner_controls_revenue_overview();
+  IF v_report->>'status'<>'Failed'
+    OR v_report->'summary'->>'subscriptions'<>'2'
+    OR v_report->'summary'->>'activeSubscriptions'<>'1'
+    OR v_report->'summary'->>'paymentEvents'<>'2'
+    OR v_report->'summary'->>'appliedPayments'<>'1'
+    OR v_report->'summary'->>'tamperedPayments'<>'1'
+    OR jsonb_array_length(v_report->'subscriptionGroups')<>2
+    OR jsonb_array_length(v_report->'paymentGroups')<>2
+    OR jsonb_array_length(v_report->'dailyAppliedPayments30d')<>1 THEN
+    RAISE EXCEPTION 'Revenue overview did not aggregate isolated subscription/payment fixtures: %',v_report;
+  END IF;
+  IF v_report ? 'userId' OR v_report ? 'email' OR v_report ? 'transactionId' OR v_report ? 'raw' THEN
+    RAISE EXCEPTION 'Revenue overview exposed private account or provider payload fields';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='revenue-subscription-intelligence')<>'Failed' THEN
+    RAISE EXCEPTION 'Revenue module did not reflect tampered payment evidence';
+  END IF;
+END;
+$revenue_behavior$;
+RESET ROLE;
+
+DELETE FROM public.subscriptions WHERE id IN ('00000000-0000-4000-8000-000000000401','00000000-0000-4000-8000-000000000402');
+DELETE FROM public.payment_logs WHERE id IN ('00000000-0000-4000-8000-000000000403','00000000-0000-4000-8000-000000000404');
+SELECT 'owner revenue and subscription integration tests passed' AS result;
