@@ -22,10 +22,11 @@ test("accepts the exact 18-check desktop/mobile route matrix", () => {
 });
 
 test("rejects incomplete, duplicated and inconsistent browser evidence", () => {
-  assert.equal(validateOwnerBrowserScanReport({ ...report, results: results.slice(0, 17) }).valid, false);
-  assert.equal(validateOwnerBrowserScanReport({ ...report, results: [...results.slice(0, 17), results[0]] }).valid, false);
+  const now = Date.parse("2026-12-07T10:01:00.000Z");
+  assert.equal(validateOwnerBrowserScanReport({ ...report, results: results.slice(0, 17) }, now).valid, false);
+  assert.equal(validateOwnerBrowserScanReport({ ...report, results: [...results.slice(0, 17), results[0]] }, now).valid, false);
   const inconsistent = results.map((item, index) => index === 0 ? { ...item, status: "failed" } : item);
-  assert.equal(validateOwnerBrowserScanReport({ ...report, results: inconsistent }).reason, "inconsistent_browser_status");
+  assert.equal(validateOwnerBrowserScanReport({ ...report, results: inconsistent }, now).reason, "inconsistent_browser_status");
   const future = { ...report, checkedAt: "2027-01-01T00:00:00.000Z" };
   assert.equal(validateOwnerBrowserScanReport(future, Date.parse("2026-12-07T10:01:00.000Z")).reason, "invalid_timestamp");
 });
