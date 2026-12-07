@@ -822,7 +822,6 @@ BEGIN
 END;
 $browser_incident_created$;
 
-SET ROLE service_role;
 DO $browser_incident_repeat$
 DECLARE
   v_notification_id uuid;
@@ -834,7 +833,6 @@ BEGIN
   IF v_result->>'status'<>'read' THEN RAISE EXCEPTION 'Browser incident notification could not be marked read'; END IF;
 END;
 $browser_incident_repeat$;
-RESET ROLE;
 
 UPDATE owner_controls.browser_scan_checks
 SET page_errors=2
