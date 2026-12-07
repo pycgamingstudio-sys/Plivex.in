@@ -45,7 +45,13 @@ DECLARE
 BEGIN
   IF jsonb_typeof(p_report) IS DISTINCT FROM 'object'
     OR p_report->>'scope' IS DISTINCT FROM 'GitHub and Cloudflare deployment center'
-    OR p_report->>'mainSha' IS NULL OR p_report->>'mainSha' !~ '^[0-9a-f]{40}
+    OR p_report->>'mainSha' IS NULL
+    OR p_report->>'mainSha' !~ '^[0-9a-f]{40}$'
+    OR jsonb_typeof(p_report->'workflowResults') IS DISTINCT FROM 'array'
+    OR CASE WHEN jsonb_typeof(p_report->'workflowResults')='array'
+      THEN jsonb_array_length(p_report->'workflowResults')<>7 ELSE true END
+    OR jsonb_typeof(p_report->'summary') IS DISTINCT FROM 'object'
+    OR p_report->>'status' IS NULL THEN
     RAISE EXCEPTION 'Invalid deployment monitor report' USING ERRCODE='22023';
   END IF;
   v_checked_at:=(p_report->>'checkedAt')::timestamptz;
