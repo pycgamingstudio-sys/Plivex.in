@@ -55,6 +55,8 @@ These groups include canonical root `supabase/functions/_shared/` files and func
 | `supabase/migrations/20261115072000_global_workspace_country_change.sql`, `supabase/migrations/20261115131630_global_workspace_country_change_part7.sql` | Historical migration duplicate | Applied migration history is immutable. Never delete/rename/rewrite either as cleanup. |
 | `supabase/migrations/202611170002_part9_manager_expense_accounting.sql`, `supabase/recovered_remote_migrations/20261117140651_ready_plivex_manager_expense_accounting.sql` | Migration / recovered remote copy | Preserve both as source history and remote recovery evidence. |
 
+| `supabase/migrations/20261207142850_owner_controls_scheduled_diagnostics.sql`, `supabase/migrations/20261207200000_owner_controls_scheduled_diagnostics_forward.sql` | Historical / forward migration copy | The first filename matches the already-applied production migration version. The forward migration deliberately reapplies the same OIDC-only scheduled diagnostic RPC definitions after the later actor-enforcing migrations on a clean replay. Preserve both; do not consolidate or remove either. |
+
 ## Loading artwork
 
 | Exact-content group | Classification | Safe handling |
