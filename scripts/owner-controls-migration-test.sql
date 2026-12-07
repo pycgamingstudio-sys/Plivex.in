@@ -569,18 +569,21 @@ BEGIN
 END;
 $incident_ops_permissions$;
 
+DO $incident_ops_fixture$
+BEGIN
+  INSERT INTO owner_controls.incidents(id,check_key,title,severity,status,occurrences,first_seen_at,last_seen_at,details)
+  VALUES('00000000-0000-4000-8000-000000000099','test:owner-controls-incident','Disposable incident fixture','high','open',1,now(),now(),'{"fixture":true}'::jsonb);
+END;
+$incident_ops_fixture$;
+
 SET ROLE service_role;
 DO $incident_ops_behavior$
 DECLARE
-  v_incident_id uuid;
+  v_incident_id uuid := '00000000-0000-4000-8000-000000000099';
   v_notification_id uuid;
   v_result jsonb;
   v_overview jsonb;
 BEGIN
-  INSERT INTO owner_controls.incidents(check_key,title,severity,status,occurrences,first_seen_at,last_seen_at,details)
-  VALUES('test:owner-controls-incident','Disposable incident fixture','high','open',1,now(),now(),'{"fixture":true}'::jsonb)
-  RETURNING id INTO v_incident_id;
-
   SELECT id INTO v_notification_id FROM owner_controls.notifications
   WHERE incident_id=v_incident_id;
   IF v_notification_id IS NULL OR (SELECT status FROM owner_controls.notifications WHERE id=v_notification_id)<>'unread' THEN
@@ -628,10 +631,11 @@ BEGIN
     RAISE EXCEPTION 'Incident, notification and audit modules did not reflect successful diagnostics';
   END IF;
 
-  DELETE FROM owner_controls.incidents WHERE id=v_incident_id;
 END;
 $incident_ops_behavior$;
 RESET ROLE;
+
+DELETE FROM owner_controls.incidents WHERE id='00000000-0000-4000-8000-000000000099';
 
 DO $incident_ops_audit$
 BEGIN
