@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
   let body: { action?: string; candidateId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview"].includes(body.action || "")) {
+  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
   }
 
@@ -127,6 +127,12 @@ Deno.serve(async (req) => {
     });
     if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "API diagnostic evidence could not be persisted." }, 503, origin);
     return json({ authorized: true, diagnostics, results: report.results }, 200, origin);
+  }
+
+  if (body.action === "browser_diagnostics_overview") {
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_browser_scan_overview");
+    if (diagnosticsError) return json({ error: "Browser scan evidence is temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, diagnostics: diagnostics || { run: null, checks: [] } }, 200, origin);
   }
 
   if (body.action === "security_diagnostics_overview") {
@@ -191,18 +197,20 @@ Deno.serve(async (req) => {
     } }, 200, origin);
   }
 
-  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult, securityDiagnosticsResult] = await Promise.all([
+  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult, securityDiagnosticsResult, browserDiagnosticsResult] = await Promise.all([
     admin.rpc("agti_get_source_watch_overview"),
     admin.rpc("owner_controls_modules_overview"),
     admin.rpc("owner_controls_api_diagnostics_overview"),
     admin.rpc("owner_controls_database_diagnostics_overview"),
-    admin.rpc("owner_controls_security_diagnostics_overview")
+    admin.rpc("owner_controls_security_diagnostics_overview"),
+    admin.rpc("owner_controls_browser_scan_overview")
   ]);
   const agtiOverview = agtiResult.data;
   const moduleRegistry = registryResult.data;
   const apiDiagnosticsOverview = apiDiagnosticsResult.data;
   const databaseDiagnosticsOverview = databaseDiagnosticsResult.data;
   const securityDiagnosticsOverview = securityDiagnosticsResult.data;
+  const browserDiagnosticsOverview = browserDiagnosticsResult.data;
   const moduleStatuses: Record<string, string> = {};
   const moduleSummaries: Record<string, string> = {};
   for (const module of moduleRegistry?.modules || []) {
@@ -234,6 +242,16 @@ Deno.serve(async (req) => {
     moduleStatuses["Database Inspector"] = "Unavailable";
     moduleSummaries["Database Inspector"] = "Persisted database diagnostic evidence could not be loaded.";
   }
+  if (!browserDiagnosticsResult.error && browserDiagnosticsOverview) {
+    const browserRun = browserDiagnosticsOverview.run;
+    moduleStatuses["Deep Website Scanner"] = browserRun?.status || "Untested";
+    moduleSummaries["Deep Website Scanner"] = browserRun
+      ? `Scheduled Chromium browser checks: ${browserRun.passedCount ?? 0} of ${browserRun.resultCount ?? 18} desktop/mobile route combinations passed. This does not verify authenticated workflows or business actions.`
+      : "No scheduled desktop/mobile browser scan has been recorded yet.";
+  } else if (browserDiagnosticsResult.error) {
+    moduleStatuses["Deep Website Scanner"] = "Unavailable";
+    moduleSummaries["Deep Website Scanner"] = "Persisted browser scan evidence could not be loaded.";
+  }
   if (!securityDiagnosticsResult.error && securityDiagnosticsOverview) {
     moduleStatuses["Security Operations Center"] = securityDiagnosticsOverview.status || "Untested";
     const securitySummary = securityDiagnosticsOverview.summary || {};
@@ -246,6 +264,6 @@ Deno.serve(async (req) => {
   }
   return json({ authorized: true, overview: {
     ...overview, moduleStatuses, moduleSummaries,
-    agti: agtiOverview || null, moduleRegistry: moduleRegistry || null
+    agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null
   } }, 200, origin);
 });
