@@ -795,3 +795,74 @@ DELETE FROM public.nova_scheduled_tasks WHERE id='00000000-0000-4000-8000-000000
 DELETE FROM public.nova_task_runs WHERE id='00000000-0000-4000-8000-000000000202';
 
 SELECT 'owner Nova monitoring integration tests passed' AS result;
+
+\i supabase/migrations/20261207130000_owner_controls_browser_incident_sync.sql
+
+INSERT INTO owner_controls.browser_scan_runs(id,checked_at,browser,status,result_count,passed_count,failed_count)
+VALUES('00000000-0000-4000-8000-000000000301',now(),'chromium','failed',18,17,1);
+INSERT INTO owner_controls.browser_scan_checks(
+  run_id,route,viewport,status,http_status,duration_ms,title_present,body_visible,
+  page_errors,failed_assets,horizontal_overflow,reason
+) VALUES (
+  '00000000-0000-4000-8000-000000000301','/pricing','desktop','failed',500,100,false,false,
+  1,0,false,'navigation_or_render_timeout'
+);
+
+DO $browser_incident_created$
+DECLARE
+  v_incident_id uuid;
+  v_notification_id uuid;
+BEGIN
+  SELECT id INTO v_incident_id FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop' AND status='open';
+  SELECT id INTO v_notification_id FROM owner_controls.notifications WHERE incident_id=v_incident_id;
+  IF v_incident_id IS NULL OR v_notification_id IS NULL
+    OR (SELECT status FROM owner_controls.notifications WHERE id=v_notification_id)<>'unread' THEN
+    RAISE EXCEPTION 'Browser failure did not create a deduplicated incident and unread notification';
+  END IF;
+END;
+$browser_incident_created$;
+
+SET ROLE service_role;
+DO $browser_incident_repeat$
+DECLARE
+  v_notification_id uuid;
+  v_result jsonb;
+BEGIN
+  SELECT id INTO v_notification_id FROM owner_controls.notifications
+  WHERE incident_id=(SELECT id FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop' AND status='open');
+  v_result:=public.owner_controls_mark_notification(v_notification_id,'read','00000000-0000-4000-8000-000000000001');
+  IF v_result->>'status'<>'read' THEN RAISE EXCEPTION 'Browser incident notification could not be marked read'; END IF;
+END;
+$browser_incident_repeat$;
+RESET ROLE;
+
+UPDATE owner_controls.browser_scan_checks
+SET page_errors=2
+WHERE run_id='00000000-0000-4000-8000-000000000301' AND route='/pricing' AND viewport='desktop';
+
+DO $browser_incident_reopened$
+BEGIN
+  IF (SELECT occurrences FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop' AND status='open')<>2
+    OR (SELECT status FROM owner_controls.notifications WHERE notification_key='incident:'||(SELECT id::text FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop' AND status='open'))<>'unread' THEN
+    RAISE EXCEPTION 'Repeated browser failure did not reopen notification urgency';
+  END IF;
+END;
+$browser_incident_reopened$;
+
+UPDATE owner_controls.browser_scan_checks
+SET status='passed',http_status=200,title_present=true,body_visible=true,page_errors=0,
+  failed_assets=0,horizontal_overflow=false,reason=NULL
+WHERE run_id='00000000-0000-4000-8000-000000000301' AND route='/pricing' AND viewport='desktop';
+
+DO $browser_incident_resolved$
+BEGIN
+  IF EXISTS (SELECT 1 FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop' AND status IN ('open','acknowledged'))
+    OR (SELECT status FROM owner_controls.notifications WHERE notification_key='incident:'||(SELECT id::text FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop'))<>'resolved' THEN
+    RAISE EXCEPTION 'Recovered browser route did not resolve its incident and notification';
+  END IF;
+END;
+$browser_incident_resolved$;
+
+DELETE FROM owner_controls.browser_scan_runs WHERE id='00000000-0000-4000-8000-000000000301';
+DELETE FROM owner_controls.incidents WHERE check_key='browser:/pricing:desktop';
+SELECT 'browser incident and notification synchronization tests passed' AS result;
