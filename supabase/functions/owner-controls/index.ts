@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
 import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-github.mjs";
-import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence } from "../_shared/owner-controls-operations.mjs";
+import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence, summarizeWorkflowVerificationEvidence } from "../_shared/owner-controls-operations.mjs";
 import { summarizeOwnerRootCauses } from "../_shared/owner-controls-root-cause.mjs";
 
 const allowedOrigins = new Set([
@@ -328,6 +328,9 @@ Deno.serve(async (req) => {
   moduleStatuses["System Configuration"] = systemConfigurationOverview.status;
   moduleSummaries["System Configuration"] = systemConfigurationOverview.summary;
   const invoiceRegressionOverview = summarizeInvoiceRegressionEvidence({ githubDeployment: githubDeploymentOverview });
+  const workflowVerificationOverview = summarizeWorkflowVerificationEvidence({ githubDeployment: githubDeploymentOverview });
+  moduleStatuses["Button & Workflow Verification"] = workflowVerificationOverview.status;
+  moduleSummaries["Button & Workflow Verification"] = workflowVerificationOverview.summary;
   moduleStatuses["Invoice & Financial Verification"] = invoiceRegressionOverview.status;
   moduleSummaries["Invoice & Financial Verification"] = invoiceRegressionOverview.summary;
   const customerManagement = customerOverviewResult.data;
@@ -420,6 +423,6 @@ Deno.serve(async (req) => {
     customerManagement: customerManagement || null,
     systemConfiguration: systemConfigurationOverview,
     invoiceRegression: invoiceRegressionOverview,
-    performanceOverview, rootCauseOverview, executiveOverview
+    performanceOverview, workflowVerificationOverview, rootCauseOverview, executiveOverview
   } }, 200, origin);
 });
