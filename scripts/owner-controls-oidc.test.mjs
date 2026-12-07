@@ -26,6 +26,10 @@ test("accepts only the exact repository, main ref and scanner workflow", () => {
     ...trusted,
     workflow_ref: "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-country-operations.yml@refs/heads/main"
   }), true);
+  assert.equal(isTrustedOwnerControlsWorkflowClaims({
+    ...trusted,
+    workflow_ref: "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-deployment-center.yml@refs/heads/main"
+  }), true);
 });
 
 test("rejects another repository, branch, workflow or event", () => {
