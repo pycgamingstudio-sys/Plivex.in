@@ -18,6 +18,7 @@ test("owner context is bounded and exposes only source evidence fields", () => {
   const result = buildAgtiOwnerContext({sources:[{countryCode:"IN",authority:"CBIC",sourceUrl:"https://cbic-gst.gov.in/"}],candidates:[{countryCode:"IN",authority:"CBIC",sourceUrl:"https://cbic-gst.gov.in/",sourceExcerpt:"A".repeat(3000),preliminaryAnalysis:{candidateType:"possible_rate_reference",possibleRates:["18%"],possibleDates:["2026-04-01"]}}]});
   assert.equal(result.sources.length,1);
   assert.equal(result.pendingCandidates.length,1);
+  assert.equal(result.candidatesIncluded,1);
   assert.equal(result.pendingCandidates[0].sourceExcerpt.length,1000);
   assert.equal(result.pendingCandidates[0].preliminaryAnalysis.possibleRates[0],"18%");
   assert.match(result.limitation,/No tax rules are published/);
