@@ -13,7 +13,8 @@ on:
       - "src/global/tax/agti-source-registry.js"
   workflow_dispatch:
   schedule:
-    # Once daily; this is source-change detection, not tax-rule auto-publication.
+    # Once daily; v2 also captures bounded changed-page excerpts for owner-only Nova analysis.
+    # This is source-change detection, not tax-rule auto-publication.
     - cron: "17 2 * * *"
 permissions:
   contents: read
