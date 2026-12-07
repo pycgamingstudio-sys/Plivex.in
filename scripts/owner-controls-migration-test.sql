@@ -472,3 +472,78 @@ BEGIN
   END IF;
 END;
 $security_diagnostics_audit$;
+
+\i supabase/migrations/20261207100000_owner_controls_browser_evidence.sql
+
+DO $browser_diagnostics_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.browser_scan_runs'::regclass)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.browser_scan_checks'::regclass) THEN
+    RAISE EXCEPTION 'Browser evidence tables must have RLS enabled';
+  END IF;
+  IF has_table_privilege('anon','owner_controls.browser_scan_runs','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.browser_scan_runs','SELECT')
+     OR has_table_privilege('anon','owner_controls.browser_scan_checks','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.browser_scan_checks','SELECT')
+     OR has_function_privilege('anon','public.owner_controls_ingest_browser_scan(jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_ingest_browser_scan(jsonb)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_ingest_browser_scan(jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_browser_scan_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_browser_scan_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Browser evidence grants are not least-privilege';
+  END IF;
+END;
+$browser_diagnostics_permissions$;
+
+SET ROLE service_role;
+DO $browser_diagnostics_behavior$
+DECLARE
+  v_report jsonb;
+  v_item jsonb;
+  v_result jsonb;
+  v_overview jsonb;
+  v_routes text[] := ARRAY['/','/pricing','/features','/about','/login','/register','/privacy-policy','/terms-of-service','/contact-us'];
+  v_path text;
+  v_viewport text;
+BEGIN
+  v_report := jsonb_build_object(
+    'checkedAt',now(),
+    'scope','public browser rendering and asset checks',
+    'browser','chromium',
+    'results','[]'::jsonb
+  );
+  FOREACH v_viewport IN ARRAY ARRAY['desktop','mobile'] LOOP
+    FOREACH v_path IN ARRAY v_routes LOOP
+      v_item := jsonb_build_object(
+        'path',v_path,'viewport',v_viewport,'status','passed',
+        'httpStatus',200,'durationMs',25,'titlePresent',true,'bodyVisible',true,
+        'pageErrors',0,'failedAssets',0,'horizontalOverflow',false,'reason',NULL
+      );
+      v_report := jsonb_set(v_report,'{results}',(v_report->'results') || jsonb_build_array(v_item));
+    END LOOP;
+  END LOOP;
+  v_result := public.owner_controls_ingest_browser_scan(v_report);
+  IF v_result->>'status'<>'Verified healthy'
+    OR v_result->>'passedCount'<>'18'
+    OR v_result->>'failedCount'<>'0' THEN
+    RAISE EXCEPTION 'Browser evidence ingestion did not persist the complete passing fixture: %',v_result;
+  END IF;
+  v_overview := public.owner_controls_browser_scan_overview();
+  IF v_overview->'run'->>'status'<>'Verified healthy'
+    OR jsonb_array_length(v_overview->'checks')<>18 THEN
+    RAISE EXCEPTION 'Browser evidence overview did not return all 18 checks';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='deep-website-scanner')<>'Verified healthy' THEN
+    RAISE EXCEPTION 'Deep Website Scanner module did not reflect persisted evidence';
+  END IF;
+  v_report := jsonb_set(v_report,'{results,0,status}','"failed"'::jsonb);
+  BEGIN
+    PERFORM public.owner_controls_ingest_browser_scan(v_report);
+    RAISE EXCEPTION 'Inconsistent browser status unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+  END;
+END;
+$browser_diagnostics_behavior$;
+RESET ROLE;
+
+SELECT 'owner browser evidence migration tests passed' AS result;
