@@ -9,6 +9,27 @@ CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE SCHEMA global;
 
+CREATE SCHEMA supabase_migrations;
+CREATE TABLE supabase_migrations.schema_migrations (version text NOT NULL);
+INSERT INTO supabase_migrations.schema_migrations(version) VALUES ('20261207150000');
+
+DO $diagnostic_fixture_tables$
+DECLARE
+  v_table text;
+  v_tables text[] := ARRAY[
+    'public.invoices','public.invoice_items','public.clients','public.quotations',
+    'public.subscriptions','public.workspace_members','public.workspace_settings','public.payment_logs',
+    'global.invoices','global.invoice_items','global.clients','global.workspaces'
+  ];
+BEGIN
+  FOREACH v_table IN ARRAY v_tables LOOP
+    EXECUTE format('CREATE TABLE %s (id uuid PRIMARY KEY)',v_table);
+    EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY',v_table);
+  END LOOP;
+END;
+$diagnostic_fixture_tables$;
+
+
 \i supabase/migrations/20261205072444_owner_controls_evidence_store.sql
 \i supabase/migrations/20261206160000_agti_official_source_watch.sql
 \i supabase/migrations/20261206180000_agti_owner_overview.sql
@@ -330,4 +351,48 @@ BEGIN
   END;
 END;
 $api_diagnostics_behavior$;
+RESET ROLE;
+
+
+DO $database_diagnostics_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.database_diagnostic_runs'::regclass) THEN
+    RAISE EXCEPTION 'Database diagnostic evidence table must have RLS enabled';
+  END IF;
+  IF has_table_privilege('anon','owner_controls.database_diagnostic_runs','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.database_diagnostic_runs','SELECT')
+     OR has_function_privilege('anon','public.owner_controls_run_database_diagnostics()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_run_database_diagnostics()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_run_database_diagnostics()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_database_diagnostics_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_database_diagnostics_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Database diagnostic grants are not least-privilege';
+  END IF;
+END;
+$database_diagnostics_permissions$;
+
+SET ROLE service_role;
+DO $database_diagnostics_behavior$
+DECLARE
+  v_report jsonb;
+  v_overview jsonb;
+BEGIN
+  v_report := public.owner_controls_run_database_diagnostics();
+  IF v_report->>'status' <> 'Verified healthy' THEN
+    RAISE EXCEPTION 'Expected disposable database diagnostic fixture to be healthy: %',v_report;
+  END IF;
+  IF v_report->'tenantTableRls'->>'verifiedTables' <> '12'
+     OR v_report->'tenantTableRls'->>'allEnabled' <> 'true' THEN
+    RAISE EXCEPTION 'Database diagnostics did not verify all twelve RLS fixtures';
+  END IF;
+  v_overview := public.owner_controls_database_diagnostics_overview();
+  IF v_overview->>'status' <> 'Verified healthy'
+     OR jsonb_array_length(v_overview->'checks') <> 4 THEN
+    RAISE EXCEPTION 'Database diagnostics overview did not return the persisted evidence';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='database-inspector') <> 'Verified healthy' THEN
+    RAISE EXCEPTION 'Database Inspector module did not reflect actual diagnostic evidence';
+  END IF;
+END;
+$database_diagnostics_behavior$;
 RESET ROLE;
