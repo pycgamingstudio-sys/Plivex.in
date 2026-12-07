@@ -77,6 +77,8 @@ export default function Controls() {
   const [notificationActionId, setNotificationActionId] = useState("");
   const [auditData, setAuditData] = useState({ events: [], totalCount: 0 });
   const [auditError, setAuditError] = useState("");
+  const [novaMonitoring, setNovaMonitoring] = useState(null);
+  const [novaMonitoringError, setNovaMonitoringError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -98,6 +100,13 @@ export default function Controls() {
       setOverview(data.overview || null);
       setBrowserDiagnostics(data.overview?.browserDiagnostics || { run: null, checks: [] });
       setBrowserDiagnosticsError("");
+      const { data: novaResponse, error: novaLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "nova_monitoring_overview" } });
+      if (novaLoadError || !novaResponse?.authorized) {
+        setNovaMonitoringError(novaLoadError?.message || "Nova telemetry is unavailable.");
+      } else {
+        setNovaMonitoring(novaResponse.monitoring || null);
+        setNovaMonitoringError("");
+      }
       const { data: incidentResponse, error: incidentLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "incidents_overview" } });
       if (incidentLoadError || !incidentResponse?.authorized) {
         setIncidentError(incidentLoadError?.message || "Incident history is unavailable.");
@@ -469,7 +478,28 @@ export default function Controls() {
       </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No scheduled browser run has been persisted yet. The hourly workflow will populate this panel after its first successful run.</p>}
     </section>
 \n
-    <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+
+    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-base font-semibold text-slate-900">Nova AI Monitoring</h2><p className="mt-1 text-xs text-slate-500">Aggregated request reliability, SLO alerts and scheduled-task health. No customer message content is read.</p></div>
+        <StatusPill status={novaMonitoring?.status || "Untested"}/>
+      </div>
+      {novaMonitoringError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{novaMonitoringError}</p>}
+      {novaMonitoring ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Requests · 24 hours</p><p className="mt-1 text-xl font-bold text-slate-900">{novaMonitoring.requests24h?.count ?? 0}</p><p className="mt-1 text-xs text-slate-500">{novaMonitoring.requests24h?.errors ?? 0} HTTP errors</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Average / p95 latency</p><p className="mt-1 text-xl font-bold text-slate-900">{novaMonitoring.requests24h?.averageDurationMs ?? "—"} ms</p><p className="mt-1 text-xs text-slate-500">p95 {novaMonitoring.requests24h?.p95DurationMs ?? "—"} ms</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">SLO alerts · 24 hours</p><p className="mt-1 text-xl font-bold text-amber-700">{novaMonitoring.sloAlerts24h?.count ?? 0}</p><p className="mt-1 text-xs text-slate-500">Latest {novaMonitoring.sloAlerts24h?.latestAt ? new Date(novaMonitoring.sloAlerts24h.latestAt).toLocaleString() : "—"}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Scheduled tasks</p><p className="mt-1 text-xl font-bold text-slate-900">{novaMonitoring.scheduledTasks?.enabled ?? 0} enabled</p><p className="mt-1 text-xs text-slate-500">{novaMonitoring.scheduledTasks?.overdue ?? 0} overdue · {novaMonitoring.scheduledTasks?.failed ?? 0} failed</p></div>
+        </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 p-3"><h3 className="text-sm font-semibold text-slate-800">Provider / model breakdown · 7 days</h3>{novaMonitoring.providerBreakdown7d?.length ? <div className="mt-2 space-y-2">{novaMonitoring.providerBreakdown7d.map((item,index) => <div key={item.provider+item.model+item.requestClass+index} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 text-xs"><div className="min-w-0"><p className="font-semibold text-slate-800">{item.provider || "Unknown"} · {item.model || "Unspecified"}</p><p className="text-slate-500">{item.requestClass || "Other"}</p></div><div className="shrink-0 text-right"><p className="font-semibold text-slate-800">{item.requests} requests</p><p className="text-slate-500">{item.errors} errors · {item.avgDurationMs ?? "—"} ms avg</p></div></div>)}</div> : <p className="mt-2 text-xs text-slate-500">No provider metrics in the last seven days.</p>}</div>
+          <div className="rounded-xl border border-slate-200 p-3"><h3 className="text-sm font-semibold text-slate-800">SLO alert breakdown · 7 days</h3>{novaMonitoring.sloBreakdown7d?.length ? <div className="mt-2 space-y-2">{novaMonitoring.sloBreakdown7d.map((item,index) => <div key={item.provider+item.requestClass+index} className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 text-xs"><div><p className="font-semibold text-slate-800">{item.provider || "Unknown"}</p><p className="text-slate-500">{item.requestClass || "Other"}</p></div><div className="text-right"><p className="font-semibold text-amber-700">{item.alerts} alerts</p><p className="text-slate-500">{new Date(item.latestAt).toLocaleString()}</p></div></div>)}</div> : <p className="mt-2 text-xs text-slate-500">No SLO alert events in the last seven days.</p>}</div>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-slate-500">Privacy scope: Prompts and message content are excluded. The monitor reads aggregated request metadata, provider/model labels, latency, SLO events and scheduled-task status only. No model calls are made by this diagnostic.</p>
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Nova monitoring evidence has not been loaded.</p>}
+    </section>
+\n    <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-base font-semibold text-slate-900">Incident Management</h2><p className="mt-1 text-xs text-slate-500">Deduplicated production incidents from connected availability monitors. Owner actions are audited.</p></div>
         <div className="flex gap-2 text-xs"><span className="rounded-lg bg-rose-50 px-2 py-1 text-rose-700">{incidentData.criticalCount || 0} critical</span><span className="rounded-lg bg-amber-50 px-2 py-1 text-amber-800">{incidentData.openCount || 0} open</span><span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700">{incidentData.acknowledgedCount || 0} acknowledged</span></div>
