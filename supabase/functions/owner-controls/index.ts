@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
 import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-github.mjs";
-import { summarizeExecutiveOverview, summarizePerformanceEvidence } from "../_shared/owner-controls-operations.mjs";
+import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence } from "../_shared/owner-controls-operations.mjs";
 
 const allowedOrigins = new Set([
   "https://plivex.in",
@@ -326,6 +326,9 @@ Deno.serve(async (req) => {
   moduleSummaries["GitHub & Deployment Center"] = githubDeploymentOverview.summary;
   moduleStatuses["System Configuration"] = systemConfigurationOverview.status;
   moduleSummaries["System Configuration"] = systemConfigurationOverview.summary;
+  const invoiceRegressionOverview = summarizeInvoiceRegressionEvidence({ githubDeployment: githubDeploymentOverview });
+  moduleStatuses["Invoice & Financial Verification"] = invoiceRegressionOverview.status;
+  moduleSummaries["Invoice & Financial Verification"] = invoiceRegressionOverview.summary;
   const customerManagement = customerOverviewResult.data;
   if (customerOverviewResult.error || !customerManagement) {
     moduleStatuses["Customer Management"] = "Unavailable";
@@ -401,6 +404,7 @@ Deno.serve(async (req) => {
     githubDeployment: githubDeploymentOverview,
     customerManagement: customerManagement || null,
     systemConfiguration: systemConfigurationOverview,
+    invoiceRegression: invoiceRegressionOverview,
     performanceOverview, executiveOverview
   } }, 200, origin);
 });
