@@ -7,6 +7,14 @@ export const OWNER_DIAGNOSTIC_PROTECTED_FUNCTIONS = Object.freeze([
   "owner-controls"
 ]);
 
+/**
+ * @param {{
+ *   supabaseUrl?: string,
+ *   anonKey?: string,
+ *   fetchImpl?: typeof fetch,
+ *   checkedAt?: string
+ * }} [options]
+ */
 export async function runProtectedApiDiagnostics({
   supabaseUrl,
   anonKey,
