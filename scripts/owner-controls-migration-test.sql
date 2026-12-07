@@ -305,9 +305,9 @@ BEGIN
      OR has_table_privilege('authenticated','owner_controls.api_diagnostic_checks','SELECT') THEN
     RAISE EXCEPTION 'browser roles must not read API diagnostic evidence tables directly';
   END IF;
-  IF has_function_privilege('anon','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb)','EXECUTE')
-     OR has_function_privilege('authenticated','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb)','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb)','EXECUTE')
+  IF has_function_privilege('anon','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb,uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb,uuid)','EXECUTE')
      OR has_function_privilege('authenticated','public.owner_controls_api_diagnostics_overview()','EXECUTE')
      OR NOT has_function_privilege('service_role','public.owner_controls_api_diagnostics_overview()','EXECUTE') THEN
     RAISE EXCEPTION 'API diagnostic RPC grants are not least-privilege';
@@ -329,7 +329,7 @@ DECLARE
   v_saved jsonb;
   v_overview jsonb;
 BEGIN
-  v_saved := public.owner_controls_record_api_diagnostics(now(),v_results);
+  v_saved := public.owner_controls_record_api_diagnostics(now(),v_results,'00000000-0000-4000-8000-000000000001');
   IF v_saved->>'status' <> 'Failed'
      OR v_saved->>'passedCount' <> '5'
      OR v_saved->>'failedCount' <> '1' THEN
@@ -361,9 +361,9 @@ BEGIN
   END IF;
   IF has_table_privilege('anon','owner_controls.database_diagnostic_runs','SELECT')
      OR has_table_privilege('authenticated','owner_controls.database_diagnostic_runs','SELECT')
-     OR has_function_privilege('anon','public.owner_controls_run_database_diagnostics()','EXECUTE')
-     OR has_function_privilege('authenticated','public.owner_controls_run_database_diagnostics()','EXECUTE')
-     OR NOT has_function_privilege('service_role','public.owner_controls_run_database_diagnostics()','EXECUTE')
+     OR has_function_privilege('anon','public.owner_controls_run_database_diagnostics(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_run_database_diagnostics(uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_run_database_diagnostics(uuid)','EXECUTE')
      OR has_function_privilege('authenticated','public.owner_controls_database_diagnostics_overview()','EXECUTE')
      OR NOT has_function_privilege('service_role','public.owner_controls_database_diagnostics_overview()','EXECUTE') THEN
     RAISE EXCEPTION 'Database diagnostic grants are not least-privilege';
@@ -377,7 +377,7 @@ DECLARE
   v_report jsonb;
   v_overview jsonb;
 BEGIN
-  v_report := public.owner_controls_run_database_diagnostics();
+  v_report := public.owner_controls_run_database_diagnostics(uuid);
   IF v_report->>'status' <> 'Verified healthy' THEN
     RAISE EXCEPTION 'Expected disposable database diagnostic fixture to be healthy: %',v_report;
   END IF;
@@ -392,6 +392,17 @@ BEGIN
   END IF;
   IF (SELECT status FROM owner_controls.module_registry WHERE module_key='database-inspector') <> 'Verified healthy' THEN
     RAISE EXCEPTION 'Database Inspector module did not reflect actual diagnostic evidence';
+  END IF;
+  IF NOT EXISTS (
+    SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='api_diagnostics_recorded'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='database_diagnostics_recorded'
+  ) THEN
+    RAISE EXCEPTION 'diagnostic audit events are missing the verified owner actor';
   END IF;
 END;
 $database_diagnostics_behavior$;
