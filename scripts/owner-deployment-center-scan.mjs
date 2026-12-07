@@ -49,8 +49,8 @@ export async function collectDeploymentReport({
   };
   const githubBase = `https://api.github.com/repos/${repository}`;
   const [commit, workflowList] = await Promise.all([
-    getJson(`${githubBase}/commits/main`, githubHeaders),
-    getJson(`${githubBase}/actions/workflows?per_page=100`, githubHeaders)
+    getJson(`${githubBase}/commits/main`, githubHeaders, fetcher),
+    getJson(`${githubBase}/actions/workflows?per_page=100`, githubHeaders, fetcher)
   ]);
   const mainSha = commit.sha;
   const workflowResults = [];
@@ -64,7 +64,7 @@ export async function collectDeploymentReport({
       });
       continue;
     }
-    const runs = await getJson(`${githubBase}/actions/workflows/${workflow.id}/runs?branch=main&per_page=1`, githubHeaders);
+    const runs = await getJson(`${githubBase}/actions/workflows/${workflow.id}/runs?branch=main&per_page=1`, githubHeaders, fetcher);
     const run = runs.workflow_runs?.[0] || null;
     let status = workflowStatus(run, expected.freshnessMinutes, now);
     if (run && expected.requiredMainSha && run.head_sha !== mainSha && status === "Verified healthy") status = "Degraded";
