@@ -5,6 +5,8 @@ on:
     paths:
       - ".github/workflows/agti-official-source-watch.yml"
       - "supabase/functions/agti-source-watch/**"
+      - "supabase/functions/_shared/agti-source-analysis.mjs"
+      - "supabase/migrations/20261207210000_agti_source_change_analysis.sql"
       - "supabase/functions/_shared/agti-source-watch-auth.mjs"
       - "supabase/migrations/20261206160000_agti_official_source_watch.sql"
       - "supabase/migrations/20261206180000_agti_owner_overview.sql"

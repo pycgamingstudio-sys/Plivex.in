@@ -41,6 +41,7 @@ $diagnostic_fixture_tables$;
 \i supabase/migrations/20261207144749_owner_controls_scheduled_diagnostics.sql
 \i supabase/migrations/20261207190000_owner_controls_customer_overview.sql
 \i supabase/migrations/20261207200000_owner_controls_scheduled_diagnostics_forward.sql
+\i supabase/migrations/20261207210000_agti_source_change_analysis.sql
 
 DO $$
 DECLARE
@@ -193,7 +194,12 @@ BEGIN
   );
   IF v_first->>'status' <> 'unchanged' THEN RAISE EXCEPTION 'first source observation should establish baseline'; END IF;
   v_second := public.agti_record_tax_source_observation(
-    'IN-CBIC-TAX-INFO',now(),200,repeat('b',64),NULL,NULL,NULL,'{"collector":"migration-test"}'::jsonb
+    'IN-CBIC-TAX-INFO',now(),200,repeat('b',64),NULL,NULL,NULL,
+    '{"collector":"migration-test","sourceExcerpt":"GST rate notice effective 2026-04-01 at 18%","documentTitle":"GST notification","preliminaryAnalysis":{"candidateType":"possible_rate_reference","possibleRates":["18%"],"possibleDates":["2026-04-01"]}}'::jsonb
+  );
+  PERFORM public.agti_record_tax_source_observation(
+    'IN-CBIC-TAX-INFO',now(),200,repeat('b',64),NULL,NULL,NULL,
+    '{"collector":"migration-test","sourceExcerpt":"GST rate notice refreshed excerpt at 18%","documentTitle":"GST notification refreshed","preliminaryAnalysis":{"candidateType":"possible_rate_reference","possibleRates":["18%"],"possibleDates":["2026-04-01"]}}'::jsonb
   );
   IF v_second->>'status' <> 'changed' OR v_second->>'candidateId' IS NULL THEN
     RAISE EXCEPTION 'changed source hash did not create a review candidate';
@@ -231,6 +237,8 @@ BEGIN
      OR NOT has_function_privilege('service_role','public.owner_controls_modules_overview()','EXECUTE')
      OR has_function_privilege('authenticated','public.owner_controls_agti_review_queue()','EXECUTE')
      OR NOT has_function_privilege('service_role','public.owner_controls_agti_review_queue()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_agti_nova_context()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_agti_nova_context()','EXECUTE')
      OR has_function_privilege('authenticated','public.owner_controls_review_agti_candidate(uuid,text,text,uuid)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.owner_controls_review_agti_candidate(uuid,text,text,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'owner module or AGTI review RPC grants are not least-privilege';
@@ -247,7 +255,9 @@ DECLARE
 BEGIN
   v_queue := public.owner_controls_agti_review_queue();
   IF jsonb_array_length(v_queue->'sources') <> 14
-     OR jsonb_array_length(v_queue->'candidates') <> 1 THEN
+     OR jsonb_array_length(v_queue->'candidates') <> 1
+     OR COALESCE(v_queue->'candidates'->0->>'sourceExcerpt','') NOT LIKE 'GST rate notice refreshed%'
+     OR COALESCE(v_queue->'candidates'->0->'preliminaryAnalysis'->>'candidateType','') <> 'possible_rate_reference' THEN
     RAISE EXCEPTION 'AGTI owner review queue did not return expected sources and pending candidate';
   END IF;
   SELECT (value->>'id')::uuid INTO v_candidate_id
@@ -260,6 +270,10 @@ BEGIN
   );
   IF v_review->>'status' <> 'approved_for_analysis' THEN
     RAISE EXCEPTION 'AGTI candidate was not marked for analysis';
+  END IF;
+  IF jsonb_array_length(public.owner_controls_agti_nova_context()->'candidates') <> 1
+     OR public.owner_controls_agti_nova_context()->'candidates'->0->>'status' <> 'approved_for_analysis' THEN
+    RAISE EXCEPTION 'Nova owner context did not include the approved AGTI analysis candidate';
   END IF;
   IF EXISTS (SELECT 1 FROM global.tax_change_candidates WHERE id=v_candidate_id AND status='pending_review') THEN
     RAISE EXCEPTION 'reviewed AGTI candidate remains pending';
