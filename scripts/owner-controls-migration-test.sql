@@ -250,8 +250,8 @@ BEGIN
   v_queue := public.owner_controls_agti_review_queue();
   IF jsonb_array_length(v_queue->'sources') <> 14
      OR jsonb_array_length(v_queue->'candidates') <> 1
-     OR v_queue->'candidates'->0->>'sourceExcerpt' NOT LIKE 'GST rate notice%'
-     OR v_queue->'candidates'->0->'preliminaryAnalysis'->>'candidateType' <> 'possible_rate_reference' THEN
+     OR COALESCE(v_queue->'candidates'->0->>'sourceExcerpt','') NOT LIKE 'GST rate notice%'
+     OR COALESCE(v_queue->'candidates'->0->'preliminaryAnalysis'->>'candidateType','') <> 'possible_rate_reference' THEN
     RAISE EXCEPTION 'AGTI owner review queue did not return expected sources and pending candidate';
   END IF;
   SELECT (value->>'id')::uuid INTO v_candidate_id
