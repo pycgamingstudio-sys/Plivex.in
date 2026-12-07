@@ -1077,7 +1077,6 @@ DECLARE
   v_api jsonb;
   v_database jsonb;
   v_security jsonb;
-  v_audit_count integer;
 BEGIN
   FOREACH v_function IN ARRAY ARRAY[
     'save-invoice','global-invoices','global-quotations',
@@ -1105,6 +1104,13 @@ BEGIN
     RAISE EXCEPTION 'Scheduled security diagnostics returned an invalid status: %',v_security;
   END IF;
 
+END;
+$scheduled_owner_diagnostics$;
+RESET ROLE;
+
+DO $scheduled_owner_audit_check$
+DECLARE v_audit_count integer;
+BEGIN
   SELECT count(*)::integer INTO v_audit_count
   FROM owner_controls.audit_events
   WHERE source='github_actions' AND actor_user_id IS NULL
@@ -1113,7 +1119,6 @@ BEGIN
     RAISE EXCEPTION 'Automated diagnostics must write three system-attributed audit events; found %',v_audit_count;
   END IF;
 END;
-$scheduled_owner_diagnostics$;
-RESET ROLE;
+$scheduled_owner_audit_check$;
 
 SELECT 'scheduled owner diagnostics integration tests passed' AS result;
