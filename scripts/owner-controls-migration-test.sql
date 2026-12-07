@@ -233,6 +233,8 @@ BEGIN
      OR NOT has_function_privilege('service_role','public.owner_controls_modules_overview()','EXECUTE')
      OR has_function_privilege('authenticated','public.owner_controls_agti_review_queue()','EXECUTE')
      OR NOT has_function_privilege('service_role','public.owner_controls_agti_review_queue()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_agti_nova_context()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_agti_nova_context()','EXECUTE')
      OR has_function_privilege('authenticated','public.owner_controls_review_agti_candidate(uuid,text,text,uuid)','EXECUTE')
      OR NOT has_function_privilege('service_role','public.owner_controls_review_agti_candidate(uuid,text,text,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'owner module or AGTI review RPC grants are not least-privilege';
@@ -264,6 +266,10 @@ BEGIN
   );
   IF v_review->>'status' <> 'approved_for_analysis' THEN
     RAISE EXCEPTION 'AGTI candidate was not marked for analysis';
+  END IF;
+  IF jsonb_array_length(public.owner_controls_agti_nova_context()->'candidates') <> 1
+     OR public.owner_controls_agti_nova_context()->'candidates'->0->>'status' <> 'approved_for_analysis' THEN
+    RAISE EXCEPTION 'Nova owner context did not include the approved AGTI analysis candidate';
   END IF;
   IF EXISTS (SELECT 1 FROM global.tax_change_candidates WHERE id=v_candidate_id AND status='pending_review') THEN
     RAISE EXCEPTION 'reviewed AGTI candidate remains pending';
