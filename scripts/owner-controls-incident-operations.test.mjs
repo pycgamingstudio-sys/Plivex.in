@@ -1,0 +1,1 @@
+    assert.ok(migration.includes(`REVOKE ALL ON FUNCTION public.${signature} FROM PUBLIC,anon,authenticated`));
