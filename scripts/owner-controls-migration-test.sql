@@ -454,7 +454,7 @@ BEGIN
      OR v_overview->'summary' IS NULL THEN
     RAISE EXCEPTION 'Security diagnostics overview did not return persisted evidence';
   END IF;
-  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='security-operations') <> v_status THEN
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='security-operations-center') <> v_status THEN
     RAISE EXCEPTION 'Security Operations module did not reflect actual diagnostic findings';
   END IF;
 END;
