@@ -74,11 +74,14 @@ Deno.serve(async (req) => {
   const { data: stored, error } = await client.rpc(rpc, { p_report: validatedReport });
   if (error || !stored) return json({ error: "Evidence could not be stored" }, 503);
   const runId = typeof stored === "string" ? stored : stored.runId;
+  const restrictedCount = isCountryReport
+    ? (validatedReport as { summary?: { restrictedChecks?: number } }).summary?.restrictedChecks ?? null
+    : null;
 
   return json({
     accepted: true, runId, checkedAt: validatedReport.checkedAt,
     resultCount: validatedReport.results.length,
     failedCount: validatedReport.results.filter((item) => item.status === "failed").length,
-    restrictedCount: validatedReport.summary?.restrictedChecks ?? null
+    restrictedCount
   }, 201);
 });
