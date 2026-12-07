@@ -67,6 +67,8 @@ export default function Controls() {
   const [securityDiagnostics, setSecurityDiagnostics] = useState(null);
   const [securityDiagnosticsRunning, setSecurityDiagnosticsRunning] = useState(false);
   const [securityDiagnosticsError, setSecurityDiagnosticsError] = useState("");
+  const [browserDiagnostics, setBrowserDiagnostics] = useState({ run: null, checks: [] });
+  const [browserDiagnosticsError, setBrowserDiagnosticsError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -86,6 +88,8 @@ export default function Controls() {
       }
       setAccess("allowed");
       setOverview(data.overview || null);
+      setBrowserDiagnostics(data.overview?.browserDiagnostics || { run: null, checks: [] });
+      setBrowserDiagnosticsError("");
       setAgtiError("");
       const { data: queueData, error: queueError } = await supabase.functions.invoke("owner-controls", { body: { action: "agti_review_queue" } });
       if (queueError || !queueData?.authorized) {
@@ -107,6 +111,13 @@ export default function Controls() {
       } else {
         setDatabaseDiagnostics(databaseData.diagnostics || { status: "Untested", checks: [] });
         setDatabaseDiagnosticsError("");
+      }
+      const { data: browserData, error: browserError } = await supabase.functions.invoke("owner-controls", { body: { action: "browser_diagnostics_overview" } });
+      if (browserError || !browserData?.authorized) {
+        setBrowserDiagnosticsError(browserError?.message || "Browser scan history is unavailable.");
+      } else {
+        setBrowserDiagnostics(browserData.diagnostics || { run: null, checks: [] });
+        setBrowserDiagnosticsError("");
       }
       const { data: securityData, error: securityError } = await supabase.functions.invoke("owner-controls", { body: { action: "security_diagnostics_overview" } });
       if (securityError || !securityData?.authorized) {
@@ -369,7 +380,32 @@ export default function Controls() {
       <p className="mt-3 text-xs leading-5 text-amber-700">This is a targeted configuration audit, not a full penetration test. Findings are evidence for owner review; no automatic security changes are made.</p>
     </section>
 
-    {overview?.evidenceConnected && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+
+    <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Scheduled browser rendering · desktop + mobile</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Hourly Chromium checks of nine public routes at desktop and mobile viewport sizes. Records route rendering, title/body visibility, page errors, failed assets and horizontal overflow. No customer login or write actions are performed.</p>
+        </div>
+        <StatusPill status={browserDiagnostics?.run?.status || "Untested"}/>
+      </div>
+      {browserDiagnosticsError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{browserDiagnosticsError}</p>}
+      {browserDiagnostics?.run ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Last checked</p><p className="mt-1 text-sm font-semibold text-slate-900">{new Date(browserDiagnostics.run.checkedAt).toLocaleString()}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Passed</p><p className="mt-1 text-xl font-bold text-emerald-700">{browserDiagnostics.run.passedCount}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Failed</p><p className="mt-1 text-xl font-bold text-rose-700">{browserDiagnostics.run.failedCount}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Coverage</p><p className="mt-1 text-xl font-bold text-slate-900">{browserDiagnostics.run.resultCount}/18</p></div>
+        </div>
+        <div className="mt-4 max-h-80 overflow-auto rounded-xl border border-slate-200">
+          <table className="w-full text-left text-xs">
+            <thead className="sticky top-0 bg-slate-50 text-slate-500"><tr><th className="px-3 py-2">Route</th><th className="px-3 py-2">Viewport</th><th className="px-3 py-2">Result</th><th className="px-3 py-2">HTTP</th><th className="px-3 py-2">Page errors</th><th className="px-3 py-2">Failed assets</th><th className="px-3 py-2">Overflow</th></tr></thead>
+            <tbody>{(browserDiagnostics.checks || []).map((check) => <tr key={check.path + check.viewport} className="border-t border-slate-100"><td className="px-3 py-2 font-mono text-slate-700">{check.path}</td><td className="px-3 py-2 text-slate-600">{check.viewport}</td><td className="px-3 py-2"><StatusPill status={check.status === "passed" ? "Verified healthy" : "Failed"}/></td><td className="px-3 py-2 tabular-nums text-slate-600">{check.httpStatus}</td><td className="px-3 py-2 tabular-nums text-slate-600">{check.pageErrors}</td><td className="px-3 py-2 tabular-nums text-slate-600">{check.failedAssets}</td><td className="px-3 py-2 text-slate-600">{check.horizontalOverflow ? "Yes" : "No"}</td></tr>)}</tbody>
+          </table>
+        </div>
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No scheduled browser run has been persisted yet. The hourly workflow will populate this panel after its first successful run.</p>}
+    </section>
+\n    {overview?.evidenceConnected && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div><h2 className="text-base font-semibold text-slate-900">Scheduled scan evidence</h2><p className="mt-1 text-xs text-slate-500">Persisted GitHub Actions results. Only public HTTP availability is covered.</p></div>
         <StatusPill status={overview?.monitoringEnabled ? "Verified healthy" : overview?.lastRunAt ? "Stale" : "Not configured"}/>
