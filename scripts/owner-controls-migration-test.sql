@@ -1067,3 +1067,91 @@ $country_ops_behavior$;
 RESET ROLE;
 
 SELECT 'owner seven-country operations integration tests passed' AS result;
+
+\i supabase/migrations/20261207180000_owner_controls_deployment_center.sql
+
+DO $deployment_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.deployment_monitor_runs'::regclass)
+    OR has_table_privilege('anon','owner_controls.deployment_monitor_runs','SELECT')
+    OR has_table_privilege('authenticated','owner_controls.deployment_monitor_runs','SELECT')
+    OR has_function_privilege('anon','public.owner_controls_ingest_deployment_report(jsonb)','EXECUTE')
+    OR has_function_privilege('authenticated','public.owner_controls_ingest_deployment_report(jsonb)','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.owner_controls_ingest_deployment_report(jsonb)','EXECUTE')
+    OR has_function_privilege('authenticated','public.owner_controls_deployment_overview()','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.owner_controls_deployment_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Deployment monitor permissions are not least-privilege';
+  END IF;
+END;
+$deployment_permissions$;
+
+SET ROLE service_role;
+DO $deployment_behavior$
+DECLARE
+  v_sha text:=repeat('a',40);
+  v_workflows jsonb:='[]'::jsonb;
+  v_report jsonb;
+  v_overview jsonb;
+  v_names text[]:=ARRAY[
+    'CI','CodeQL Security Analysis','Deploy Plivex to Cloudflare Worker',
+    'Owner health scan','Owner browser rendering scan',
+    'Owner seven-country tax and currency regression','AGTI official tax source watch'
+  ];
+  v_name text;
+  v_id integer:=1000;
+  v_result jsonb;
+BEGIN
+  FOREACH v_name IN ARRAY v_names
+  LOOP
+    v_id:=v_id+1;
+    v_workflows:=v_workflows||jsonb_build_array(jsonb_build_object(
+      'name',v_name,'status','Verified healthy','conclusion','success',
+      'headSha',v_sha,'runId',v_id,
+      'runUrl','https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/'||v_id,
+      'createdAt',now(),'updatedAt',now(),
+      'requiredMainSha',v_name IN ('CI','CodeQL Security Analysis','Deploy Plivex to Cloudflare Worker')
+    ));
+  END LOOP;
+  v_report:=jsonb_build_object(
+    'checkedAt',now(),'scope','GitHub and Cloudflare deployment center',
+    'status','Verified healthy','mainSha',v_sha,'workflowResults',v_workflows,
+    'cloudflare',jsonb_build_object(
+      'status','Verified healthy','workerName','plivex-in','deploymentId','test-deployment',
+      'deploymentCreatedAt',now(),'source','wrangler','strategy','percentage',
+      'activeVersionId','test-version','activeVersionNumber',956,'activeVersionCreatedAt',now(),
+      'trafficPercentage',100,'activeVersionCount',1,'deploymentAfterRunStarted',true
+    ),
+    'live',jsonb_build_object('status','Verified healthy','httpStatus',200,'durationMs',100),
+    'summary',jsonb_build_object(
+      'workflowsTotal',7,'healthyWorkflows',7,'failedWorkflows',0,'staleOrPendingWorkflows',0,
+      'mainSha',v_sha,'deployWorkflowSha',v_sha,
+      'cloudflareVersionNumber',956,'cloudflareTrafficPercentage',100,'liveHttpStatus',200
+    ),
+    'limitation','Disposable test fixture; Cloudflare version metadata does not expose a source Git SHA.'
+  );
+
+  v_result:=public.owner_controls_ingest_deployment_report(v_report);
+  IF v_result->>'status'<>'Verified healthy' THEN
+    RAISE EXCEPTION 'Deployment evidence was not persisted as healthy: %',v_result;
+  END IF;
+  v_overview:=public.owner_controls_deployment_overview();
+  IF v_overview->>'status'<>'Verified healthy'
+    OR jsonb_array_length(v_overview->'workflowResults')<>7
+    OR v_overview->'cloudflare'->>'activeVersionNumber'<>'956' THEN
+    RAISE EXCEPTION 'Deployment overview did not return persisted workflow and Worker evidence';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='github-deployment-center')<>'Verified healthy' THEN
+    RAISE EXCEPTION 'Deployment center module did not reflect the verified report';
+  END IF;
+
+  v_report:=jsonb_set(v_report,'{cloudflare,trafficPercentage}','50'::jsonb);
+  BEGIN
+    PERFORM public.owner_controls_ingest_deployment_report(v_report);
+    RAISE EXCEPTION 'Inconsistent Cloudflare traffic report unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+  END;
+END;
+$deployment_behavior$;
+RESET ROLE;
+
+SELECT 'owner GitHub and Cloudflare deployment center integration tests passed' AS result;
