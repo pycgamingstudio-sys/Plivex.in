@@ -88,6 +88,26 @@ export function summarizeInvoiceRegressionEvidence({ githubDeployment } = {}) {
   };
 }
 
+export function summarizeWorkflowVerificationEvidence({ githubDeployment } = {}) {
+  const ci = githubDeployment?.workflows?.find((item) => item.name === "CI");
+  if (!ci) {
+    return { status: "Untested", summary: "No current-main CI run is available for browser workflow verification." };
+  }
+  if (!githubDeployment?.mainSha || ci.headSha !== githubDeployment.mainSha) {
+    return { status: "Stale", summary: "Browser workflow evidence does not match the current main commit." };
+  }
+  if (ci.status !== "completed") {
+    return { status: "Degraded", summary: "Public and mocked-session Playwright workflow tests are still running for current main." };
+  }
+  if (ci.conclusion !== "success") {
+    return { status: "Failed", summary: "Current-main CI failed; inspect the Playwright and application workflow test results." };
+  }
+  return {
+    status: "Verified healthy",
+    summary: "Current-main CI passed, including public route smoke tests and mocked-session Playwright workflows for plan access, mobile PDF sharing and invoice confirmation. Real customer sessions, live payment settlement and every authenticated business workflow are not certified by these tests."
+  };
+}
+
 export function summarizeExecutiveOverview({ moduleStatuses = {}, openIncidents = 0 } = {}) {
   const values = Object.entries(moduleStatuses)
     .filter(([name]) => name !== "Executive Overview")
