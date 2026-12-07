@@ -1,4 +1,4 @@
-const ACTIONABLE = new Set(["Failed", "Degraded", "Stale", "Unavailable", "Not configured"]);
+const ACTIONABLE = new Set(["Failed", "Degraded", "Stale", "Unavailable"]);
 
 const RULES = Object.freeze({
   "Live System Health": {
