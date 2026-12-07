@@ -41,6 +41,8 @@ BEGIN
     FROM public.nova_request_metrics
     WHERE created_at>=v_checked_at-interval '24 hours';
 
+    SELECT max(created_at) INTO v_latest_request FROM public.nova_request_metrics;
+
     SELECT count(*)::integer,max(created_at)
     INTO v_slo_count,v_latest_slo
     FROM public.nova_slo_alert_events
@@ -99,7 +101,7 @@ BEGIN
   IF NOT v_configured THEN
     v_status:='Not configured';
   ELSIF v_request_count=0 AND v_slo_count=0 AND v_task_run_count=0 THEN
-    v_status:='Untested';
+    v_status:=CASE WHEN v_latest_request IS NULL THEN 'Untested' ELSE 'Stale' END;
   ELSIF v_overdue_tasks>0 OR v_failed_tasks>0 OR v_failed_task_runs>0 THEN
     v_status:='Failed';
   ELSIF v_error_count>0 OR v_slo_count>0 THEN
