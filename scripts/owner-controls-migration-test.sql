@@ -9,11 +9,33 @@ CREATE SCHEMA auth;
 CREATE TABLE auth.users (id uuid PRIMARY KEY);
 CREATE SCHEMA global;
 
+CREATE SCHEMA supabase_migrations;
+CREATE TABLE supabase_migrations.schema_migrations (version text NOT NULL);
+INSERT INTO supabase_migrations.schema_migrations(version) VALUES ('20261207150000');
+
+DO $diagnostic_fixture_tables$
+DECLARE
+  v_table text;
+  v_tables text[] := ARRAY[
+    'public.invoices','public.invoice_items','public.clients','public.quotations',
+    'public.subscriptions','public.workspace_members','public.workspace_settings','public.payment_logs',
+    'global.invoices','global.invoice_items','global.clients','global.workspaces'
+  ];
+BEGIN
+  FOREACH v_table IN ARRAY v_tables LOOP
+    EXECUTE format('CREATE TABLE %s (id uuid PRIMARY KEY)',v_table);
+    EXECUTE format('ALTER TABLE %s ENABLE ROW LEVEL SECURITY',v_table);
+  END LOOP;
+END;
+$diagnostic_fixture_tables$;
+
+
 \i supabase/migrations/20261205072444_owner_controls_evidence_store.sql
 \i supabase/migrations/20261206160000_agti_official_source_watch.sql
 \i supabase/migrations/20261206180000_agti_owner_overview.sql
 \i supabase/migrations/20261206190000_owner_controls_module_registry_agti_review.sql
 \i supabase/migrations/20261206200000_agti_cbic_gst_watch_url.sql
+\i supabase/migrations/20261207150000_owner_controls_api_diagnostics.sql
 
 DO $$
 DECLARE
@@ -269,3 +291,125 @@ END;
 $agti_cbic_source_check$;
 
 SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
+
+
+DO $api_diagnostics_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.api_diagnostic_runs'::regclass)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.api_diagnostic_checks'::regclass) THEN
+    RAISE EXCEPTION 'API diagnostic evidence tables must have RLS enabled';
+  END IF;
+  IF has_table_privilege('anon','owner_controls.api_diagnostic_runs','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.api_diagnostic_runs','SELECT')
+     OR has_table_privilege('anon','owner_controls.api_diagnostic_checks','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.api_diagnostic_checks','SELECT') THEN
+    RAISE EXCEPTION 'browser roles must not read API diagnostic evidence tables directly';
+  END IF;
+  IF has_function_privilege('anon','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb,uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_api_diagnostics_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_api_diagnostics_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'API diagnostic RPC grants are not least-privilege';
+  END IF;
+END;
+$api_diagnostics_permissions$;
+
+SET ROLE service_role;
+DO $api_diagnostics_behavior$
+DECLARE
+  v_results jsonb := jsonb_build_array(
+    jsonb_build_object('functionName','save-invoice','status','passed','httpStatus',401,'durationMs',10,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','global-invoices','status','passed','httpStatus',401,'durationMs',11,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','global-quotations','status','passed','httpStatus',401,'durationMs',12,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','workspace-records','status','passed','httpStatus',403,'durationMs',13,'responseClass','handler_auth_rejection'),
+    jsonb_build_object('functionName','assistant-chat','status','passed','httpStatus',401,'durationMs',14,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','owner-controls','status','failed','httpStatus',200,'durationMs',15,'responseClass','unexpected_response')
+  );
+  v_saved jsonb;
+  v_overview jsonb;
+BEGIN
+  v_saved := public.owner_controls_record_api_diagnostics(now(),v_results,'00000000-0000-4000-8000-000000000001');
+  IF v_saved->>'status' <> 'Failed'
+     OR v_saved->>'passedCount' <> '5'
+     OR v_saved->>'failedCount' <> '1' THEN
+    RAISE EXCEPTION 'API diagnostics did not preserve mixed pass/fail results';
+  END IF;
+  v_overview := public.owner_controls_api_diagnostics_overview();
+  IF v_overview->'run'->>'status' <> 'Failed'
+     OR jsonb_array_length(v_overview->'checks') <> 6 THEN
+    RAISE EXCEPTION 'API diagnostics overview did not return the persisted six checks';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='api-diagnostics') <> 'Failed' THEN
+    RAISE EXCEPTION 'API Diagnostics module did not reflect failed evidence';
+  END IF;
+  BEGIN
+    PERFORM public.owner_controls_record_api_diagnostics(now(),'[]'::jsonb,'00000000-0000-4000-8000-000000000001');
+    RAISE EXCEPTION 'incomplete API diagnostic set unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+END;
+$api_diagnostics_behavior$;
+RESET ROLE;
+
+
+DO $database_diagnostics_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.database_diagnostic_runs'::regclass) THEN
+    RAISE EXCEPTION 'Database diagnostic evidence table must have RLS enabled';
+  END IF;
+  IF has_table_privilege('anon','owner_controls.database_diagnostic_runs','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.database_diagnostic_runs','SELECT')
+     OR has_function_privilege('anon','public.owner_controls_run_database_diagnostics(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_run_database_diagnostics(uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_run_database_diagnostics(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_database_diagnostics_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_database_diagnostics_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Database diagnostic grants are not least-privilege';
+  END IF;
+END;
+$database_diagnostics_permissions$;
+
+SET ROLE service_role;
+DO $database_diagnostics_behavior$
+DECLARE
+  v_report jsonb;
+  v_overview jsonb;
+BEGIN
+  v_report := public.owner_controls_run_database_diagnostics('00000000-0000-4000-8000-000000000001');
+  IF v_report->>'status' <> 'Verified healthy' THEN
+    RAISE EXCEPTION 'Expected disposable database diagnostic fixture to be healthy: %',v_report;
+  END IF;
+  IF v_report->'tenantTableRls'->>'verifiedTables' <> '12'
+     OR v_report->'tenantTableRls'->>'allEnabled' <> 'true' THEN
+    RAISE EXCEPTION 'Database diagnostics did not verify all twelve RLS fixtures';
+  END IF;
+  v_overview := public.owner_controls_database_diagnostics_overview();
+  IF v_overview->>'status' <> 'Verified healthy'
+     OR jsonb_array_length(v_overview->'checks') <> 4 THEN
+    RAISE EXCEPTION 'Database diagnostics overview did not return the persisted evidence';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='database-inspector') <> 'Verified healthy' THEN
+    RAISE EXCEPTION 'Database Inspector module did not reflect actual diagnostic evidence';
+  END IF;
+END;
+
+$database_diagnostics_behavior$;
+RESET ROLE;
+
+DO $database_diagnostics_audit_check$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='api_diagnostics_recorded'
+  ) OR NOT EXISTS (
+    SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='database_diagnostics_recorded'
+  ) THEN
+    RAISE EXCEPTION 'diagnostic audit events are missing the verified owner actor';
+  END IF;
+END;
+$database_diagnostics_audit_check$;

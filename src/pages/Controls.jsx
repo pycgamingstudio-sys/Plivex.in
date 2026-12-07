@@ -58,6 +58,12 @@ export default function Controls() {
   const [agtiError, setAgtiError] = useState("");
   const [reviewingCandidate, setReviewingCandidate] = useState("");
   const [reviewMessage, setReviewMessage] = useState("");
+  const [apiDiagnostics, setApiDiagnostics] = useState(null);
+  const [apiDiagnosticsRunning, setApiDiagnosticsRunning] = useState(false);
+  const [apiDiagnosticsError, setApiDiagnosticsError] = useState("");
+  const [databaseDiagnostics, setDatabaseDiagnostics] = useState(null);
+  const [databaseDiagnosticsRunning, setDatabaseDiagnosticsRunning] = useState(false);
+  const [databaseDiagnosticsError, setDatabaseDiagnosticsError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -85,6 +91,20 @@ export default function Controls() {
       } else {
         setAgtiQueue(queueData.queue || null);
       }
+      const { data: apiData, error: apiError } = await supabase.functions.invoke("owner-controls", { body: { action: "api_diagnostics_overview" } });
+      if (apiError || !apiData?.authorized) {
+        setApiDiagnosticsError(apiError?.message || "API diagnostic history is unavailable.");
+      } else {
+        setApiDiagnostics(apiData.diagnostics || { run: null, checks: [] });
+        setApiDiagnosticsError("");
+      }
+      const { data: databaseData, error: databaseError } = await supabase.functions.invoke("owner-controls", { body: { action: "database_diagnostics_overview" } });
+      if (databaseError || !databaseData?.authorized) {
+        setDatabaseDiagnosticsError(databaseError?.message || "Database diagnostic history is unavailable.");
+      } else {
+        setDatabaseDiagnostics(databaseData.diagnostics || { status: "Untested", checks: [] });
+        setDatabaseDiagnosticsError("");
+      }
     } catch (e) {
       setAccess("unavailable");
       setOverview(null);
@@ -106,6 +126,38 @@ export default function Controls() {
       setScanning(false);
     }
   }, []);
+
+  const runApiDiagnostics = useCallback(async () => {
+    setApiDiagnosticsRunning(true);
+    setApiDiagnosticsError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", { body: { action: "api_diagnostics" } });
+      if (invokeError) throw new Error(invokeError.message || "API diagnostics could not run.");
+      if (!data?.authorized || !data?.diagnostics) throw new Error(data?.error || "API diagnostic evidence could not be verified.");
+      setApiDiagnostics((current) => ({ ...(current || {}), run: data.diagnostics, checks: data.results || [] }));
+      await load();
+    } catch (e) {
+      setApiDiagnosticsError(e?.message || "API diagnostics failed.");
+    } finally {
+      setApiDiagnosticsRunning(false);
+    }
+  }, [load]);
+
+  const runDatabaseDiagnostics = useCallback(async () => {
+    setDatabaseDiagnosticsRunning(true);
+    setDatabaseDiagnosticsError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", { body: { action: "database_diagnostics" } });
+      if (invokeError) throw new Error(invokeError.message || "Database diagnostics could not run.");
+      if (!data?.authorized || !data?.diagnostics) throw new Error(data?.error || "Database diagnostic evidence could not be verified.");
+      setDatabaseDiagnostics(data.diagnostics);
+      await load();
+    } catch (e) {
+      setDatabaseDiagnosticsError(e?.message || "Database diagnostics failed.");
+    } finally {
+      setDatabaseDiagnosticsRunning(false);
+    }
+  }, [load]);
 
   const reviewAgtiCandidate = useCallback(async (candidateId, decision) => {
     setReviewingCandidate(candidateId);
@@ -155,6 +207,8 @@ export default function Controls() {
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={runPublicScan} disabled={scanning} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50 disabled:opacity-60"><Search className={`h-4 w-4 ${scanning ? "animate-pulse" : ""}`}/>{scanning ? "Scanning…" : "Run public scan"}</button>
+            <button onClick={runApiDiagnostics} disabled={apiDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-60"><Network className={`h-4 w-4 ${apiDiagnosticsRunning ? "animate-pulse" : ""}`}/>{apiDiagnosticsRunning ? "Testing APIs…" : "Run API diagnostics"}</button>
+            <button onClick={runDatabaseDiagnostics} disabled={databaseDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-60"><Database className={`h-4 w-4 ${databaseDiagnosticsRunning ? "animate-pulse" : ""}`}/>{databaseDiagnosticsRunning ? "Checking database…" : "Run DB diagnostics"}</button>
             <button onClick={load} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/>Refresh access</button>
           </div>
         </div>
@@ -194,6 +248,74 @@ export default function Controls() {
         </div>
         <p className="mt-3 text-xs leading-5 text-amber-700">This is a browser-triggered availability check only. It does not verify visual rendering, buttons, login flows, invoices, payments, database integrity, tenant isolation or Nova AI. Results are not persisted and expire when this page session ends.</p>
       </>}
+    </section>
+
+
+    <section className="rounded-2xl border border-sky-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Protected API authentication diagnostics</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Six production Edge Function endpoints are probed with the public API key but without a user bearer token. They must reject the request before business logic can run.</p>
+        </div>
+        <StatusPill status={apiDiagnostics?.run?.status || "Untested"}/>
+      </div>
+      {apiDiagnosticsError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{apiDiagnosticsError}</p>}
+      {apiDiagnostics?.run ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Last checked</p><p className="mt-1 text-sm font-semibold text-slate-900">{new Date(apiDiagnostics.run.checkedAt).toLocaleString()}</p></div>
+          <div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs text-emerald-700">Rejected correctly</p><p className="mt-1 text-xl font-bold text-emerald-900">{apiDiagnostics.run.passedCount ?? apiDiagnostics.checks.filter((item) => item.status === "passed").length}</p></div>
+          <div className="rounded-xl bg-rose-50 p-3"><p className="text-xs text-rose-700">Unexpected</p><p className="mt-1 text-xl font-bold text-rose-900">{apiDiagnostics.run.failedCount ?? apiDiagnostics.checks.filter((item) => item.status === "failed").length}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Endpoints</p><p className="mt-1 text-xl font-bold text-slate-900">{apiDiagnostics.run.resultCount ?? apiDiagnostics.checks.length}</p></div>
+        </div>
+        <div className="mt-4 overflow-x-auto">
+          <table className="w-full min-w-[520px] text-left text-sm">
+            <thead><tr className="border-b text-xs text-slate-500"><th className="py-2">Edge Function</th><th className="py-2">Auth boundary</th><th className="py-2">HTTP</th><th className="py-2 text-right">Latency</th></tr></thead>
+            <tbody>{apiDiagnostics.checks.map((item) => <tr key={item.functionName} className="border-b last:border-0">
+              <td className="py-2.5 font-medium text-slate-700">{item.functionName}</td>
+              <td className="py-2.5"><StatusPill status={item.status === "passed" ? "Verified healthy" : "Failed"}/></td>
+              <td className="py-2.5 text-slate-600">{item.httpStatus ?? "—"}</td>
+              <td className="py-2.5 text-right tabular-nums text-slate-600">{item.durationMs} ms</td>
+            </tr>)}</tbody>
+          </table>
+        </div>
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No persisted API diagnostic run is available yet. Run the diagnostic to create evidence.</p>}
+      <p className="mt-3 text-xs leading-5 text-amber-700">Scope limitation: this verifies unauthenticated access rejection only. It does not prove that valid customer sessions can complete invoice, payment or other business operations.</p>
+    </section>
+
+
+    <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Database Inspector · read-only diagnostics</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Checks database connectivity, applied migration tracking, connection capacity and RLS configuration on twelve core invoice/workspace tables. No customer rows are read or changed.</p>
+        </div>
+        <StatusPill status={databaseDiagnostics?.status || "Untested"}/>
+      </div>
+      {databaseDiagnosticsError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{databaseDiagnosticsError}</p>}
+      {databaseDiagnostics?.checkedAt ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Last checked</p><p className="mt-1 text-sm font-semibold text-slate-900">{new Date(databaseDiagnostics.checkedAt).toLocaleString()}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Database size</p><p className="mt-1 text-xl font-bold text-slate-900">{(Number(databaseDiagnostics.database?.sizeBytes || 0) / 1048576).toFixed(2)} MB</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Connections</p><p className="mt-1 text-xl font-bold text-slate-900">{databaseDiagnostics.database?.activeConnections ?? "—"} / {databaseDiagnostics.database?.maxConnections ?? "—"}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Applied migrations</p><p className="mt-1 text-xl font-bold text-slate-900">{databaseDiagnostics.migrations?.count ?? "—"}</p><p className="mt-1 text-[11px] text-slate-500">Latest: {databaseDiagnostics.migrations?.latestVersion || "Unavailable"}</p></div>
+        </div>
+        <div className="mt-4 space-y-2">
+          {(databaseDiagnostics.checks || []).map((check) => <div key={check.key} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-100 p-3">
+            <div><p className="text-sm font-semibold text-slate-800">{check.key}</p><p className="mt-1 text-xs text-slate-500">{check.summary}</p></div>
+            <StatusPill status={check.status}/>
+          </div>)}
+        </div>
+        <div className="mt-4">
+          <div className="flex items-center justify-between gap-2"><h3 className="text-sm font-semibold text-slate-900">Core table RLS inventory</h3><span className="text-xs text-slate-500">{databaseDiagnostics.tenantTableRls?.verifiedTables ?? 0} / {databaseDiagnostics.tenantTableRls?.expectedTables ?? 12} enabled</span></div>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+            {(databaseDiagnostics.tenantTableRls?.inventory || []).map((item) => <div key={item.schema + "." + item.table} className="flex items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+              <span className="font-mono text-slate-700">{item.schema}.{item.table}</span>
+              <StatusPill status={item.exists && item.rlsEnabled ? "Verified healthy" : "Failed"}/>
+            </div>)}
+          </div>
+        </div>
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No persisted database diagnostic run is available yet. Run the read-only diagnostic to create evidence.</p>}
+      <p className="mt-3 text-xs leading-5 text-amber-700">RLS being enabled is only a configuration check. It does not prove that every policy prevents cross-workspace access; tenant-isolation testing remains a separate acceptance requirement.</p>
     </section>
 
     {overview?.evidenceConnected && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

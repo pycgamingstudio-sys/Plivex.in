@@ -5,6 +5,14 @@ const allowedOrigins = new Set([
   "https://plivex.in",
   "https://www.plivex.in"
 ]);
+const protectedApiFunctions = [
+  "save-invoice",
+  "global-invoices",
+  "global-quotations",
+  "workspace-records",
+  "assistant-chat",
+  "owner-controls"
+];
 
 function corsHeadersFor(origin: string | null) {
   const headers: Record<string, string> = {
@@ -13,20 +21,14 @@ function corsHeadersFor(origin: string | null) {
     "Access-Control-Max-Age": "86400",
     "Vary": "Origin"
   };
-  if (origin && allowedOrigins.has(origin)) {
-    headers["Access-Control-Allow-Origin"] = origin;
-  }
+  if (origin && allowedOrigins.has(origin)) headers["Access-Control-Allow-Origin"] = origin;
   return headers;
 }
 
 function json(body: Record<string, unknown>, status = 200, origin: string | null = null) {
   return new Response(JSON.stringify(body), {
     status,
-    headers: {
-      ...corsHeadersFor(origin),
-      "Content-Type": "application/json",
-      "Cache-Control": "no-store"
-    }
+    headers: { ...corsHeadersFor(origin), "Content-Type": "application/json", "Cache-Control": "no-store" }
   });
 }
 
@@ -39,11 +41,45 @@ function jwtClaims(token: string) {
   } catch { return null; }
 }
 
+async function runProtectedApiDiagnostics(supabaseUrl: string, anonKey: string) {
+  const checkedAt = new Date().toISOString();
+  const results = await Promise.all(protectedApiFunctions.map(async (functionName) => {
+    const started = performance.now();
+    try {
+      const response = await fetch(`${supabaseUrl}/functions/v1/${functionName}`, {
+        method: "POST",
+        headers: { apikey: anonKey, "content-type": "application/json" },
+        body: "{}",
+        signal: AbortSignal.timeout(8000)
+      });
+      const httpStatus = response.status;
+      await response.body?.cancel();
+      const rejected = httpStatus === 401 || httpStatus === 403;
+      return {
+        functionName,
+        status: rejected ? "passed" : "failed",
+        httpStatus,
+        durationMs: Math.min(15000, Math.max(0, Math.round(performance.now() - started))),
+        responseClass: rejected
+          ? (httpStatus === 401 ? "gateway_auth_rejection" : "handler_auth_rejection")
+          : "unexpected_response"
+      };
+    } catch {
+      return {
+        functionName,
+        status: "failed",
+        httpStatus: 599,
+        durationMs: Math.min(15000, Math.max(0, Math.round(performance.now() - started))),
+        responseClass: "network_error"
+      };
+    }
+  }));
+  return { checkedAt, results };
+}
+
 Deno.serve(async (req) => {
   const origin = req.headers.get("origin");
-  if (req.method === "OPTIONS") {
-    return new Response(null, { status: 204, headers: corsHeadersFor(origin) });
-  }
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: corsHeadersFor(origin) });
   if (req.method !== "POST") return json({ error: "Method not allowed" }, 405, origin);
   if (origin && !allowedOrigins.has(origin)) return json({ error: "Origin not allowed" }, 403, null);
 
@@ -57,9 +93,7 @@ Deno.serve(async (req) => {
   if (!ownerId || !supabaseUrl || !anonKey) return json({ authorized: false, error: "Owner controls are not configured" }, 503, origin);
 
   const claims = jwtClaims(token);
-  if (!claims || typeof claims !== "object" || Array.isArray(claims)) {
-    return json({ authorized: false, error: "Invalid authentication token" }, 401, origin);
-  }
+  if (!claims || typeof claims !== "object" || Array.isArray(claims)) return json({ authorized: false, error: "Invalid authentication token" }, 401, origin);
 
   const client = createClient(supabaseUrl, anonKey, {
     global: { headers: { Authorization: `Bearer ${token}` } },
@@ -70,24 +104,48 @@ Deno.serve(async (req) => {
 
   const access = evaluateOwnerControlsAccess({ claims, ownerId, userId: user.id });
   if (!access.allowed) {
-    if (access.reason === "mfa_required") {
-      return json({ authorized: false, mfaRequired: true, error: "Complete authenticator verification to continue." }, 200, origin);
-    }
+    if (access.reason === "mfa_required") return json({ authorized: false, mfaRequired: true, error: "Complete authenticator verification to continue." }, 200, origin);
     return json({ authorized: false, error: "Platform Owner access denied" }, 403, origin);
   }
 
   let body: { action?: string; candidateId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (!["overview", "agti_review_queue", "agti_review_candidate"].includes(body.action || "")) {
+  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
   }
 
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!serviceRoleKey) return json({ authorized: false, error: "Owner Controls service is not fully configured" }, 503, origin);
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
-  const admin = createClient(supabaseUrl, serviceRoleKey, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
+  if (body.action === "api_diagnostics") {
+    const report = await runProtectedApiDiagnostics(supabaseUrl, anonKey);
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_record_api_diagnostics", {
+      p_checked_at: report.checkedAt,
+      p_results: report.results,
+      p_actor_user_id: user.id
+    });
+    if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "API diagnostic evidence could not be persisted." }, 503, origin);
+    return json({ authorized: true, diagnostics, results: report.results }, 200, origin);
+  }
+
+  if (body.action === "database_diagnostics_overview") {
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_database_diagnostics_overview");
+    if (diagnosticsError) return json({ error: "Database diagnostic evidence is temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, diagnostics: diagnostics || { status: "Untested", checks: [] } }, 200, origin);
+  }
+
+  if (body.action === "database_diagnostics") {
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_run_database_diagnostics", { p_actor_user_id: user.id });
+    if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "Read-only database diagnostics could not complete." }, 503, origin);
+    return json({ authorized: true, diagnostics }, 200, origin);
+  }
+
+  if (body.action === "api_diagnostics_overview") {
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_api_diagnostics_overview");
+    if (diagnosticsError) return json({ error: "API diagnostic evidence is temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, diagnostics: diagnostics || { run: null, checks: [] } }, 200, origin);
+  }
 
   if (body.action === "agti_review_queue") {
     const [{ data: queue, error: queueError }, { data: modules, error: modulesError }] = await Promise.all([
@@ -107,36 +165,30 @@ Deno.serve(async (req) => {
       return json({ error: "Invalid AGTI review decision" }, 400, origin);
     }
     const { data: review, error: reviewError } = await admin.rpc("owner_controls_review_agti_candidate", {
-      p_candidate_id: candidateId,
-      p_decision: decision,
-      p_note: note,
-      p_actor_user_id: user.id
+      p_candidate_id: candidateId, p_decision: decision, p_note: note, p_actor_user_id: user.id
     });
     if (reviewError) return json({ error: reviewError.message.includes("not found") ? "This candidate was already reviewed or is no longer pending." : "AGTI review could not be saved." }, 409, origin);
     return json({ authorized: true, review }, 200, origin);
   }
+
   const { data: overview, error: overviewError } = await admin.rpc("owner_controls_overview");
   if (overviewError || !overview || typeof overview !== "object") {
-    return json({
-      authorized: true,
-      overview: {
-        monitoringEnabled: false,
-        evidenceConnected: false,
-        lastRunAt: null,
-        openIncidents: null,
-        moduleStatuses: {},
-        moduleSummaries: {}
-      }
-    }, 200, origin);
+    return json({ authorized: true, overview: {
+      monitoringEnabled: false, evidenceConnected: false, lastRunAt: null,
+      openIncidents: null, moduleStatuses: {}, moduleSummaries: {}
+    } }, 200, origin);
   }
 
-  const [agtiResult, registryResult] = await Promise.all([
+  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult] = await Promise.all([
     admin.rpc("agti_get_source_watch_overview"),
-    admin.rpc("owner_controls_modules_overview")
+    admin.rpc("owner_controls_modules_overview"),
+    admin.rpc("owner_controls_api_diagnostics_overview"),
+    admin.rpc("owner_controls_database_diagnostics_overview")
   ]);
   const agtiOverview = agtiResult.data;
-  const agtiError = agtiResult.error;
   const moduleRegistry = registryResult.data;
+  const apiDiagnosticsOverview = apiDiagnosticsResult.data;
+  const databaseDiagnosticsOverview = databaseDiagnosticsResult.data;
   const moduleStatuses: Record<string, string> = {};
   const moduleSummaries: Record<string, string> = {};
   for (const module of moduleRegistry?.modules || []) {
@@ -145,21 +197,31 @@ Deno.serve(async (req) => {
   }
   Object.assign(moduleStatuses, overview.moduleStatuses || {});
   Object.assign(moduleSummaries, overview.moduleSummaries || {});
-  if (agtiError || !agtiOverview) {
+  if (agtiResult.error || !agtiOverview) {
     moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = "Unavailable";
     moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = "AGTI evidence could not be loaded from the private source-watch store.";
   } else {
     moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = agtiOverview.status || "Untested";
     moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = agtiOverview.summary || "Official-source monitoring evidence is available.";
   }
-  return json({
-    authorized: true,
-    overview: {
-      ...overview,
-      moduleStatuses,
-      moduleSummaries,
-      agti: agtiOverview || null,
-      moduleRegistry: moduleRegistry || null
-    }
-  }, 200, origin);
+  if (!apiDiagnosticsResult.error && apiDiagnosticsOverview?.run) {
+    moduleStatuses["API Diagnostics"] = apiDiagnosticsOverview.run.status || "Untested";
+    moduleSummaries["API Diagnostics"] = `Unauthenticated access-boundary probes: ${apiDiagnosticsOverview.run.passedCount} of ${apiDiagnosticsOverview.run.resultCount} protected Edge Functions rejected requests as expected. This does not verify authenticated business operations.`;
+  } else if (apiDiagnosticsResult.error) {
+    moduleStatuses["API Diagnostics"] = "Unavailable";
+    moduleSummaries["API Diagnostics"] = "Persisted API diagnostic evidence could not be loaded.";
+  }
+  if (!databaseDiagnosticsResult.error && databaseDiagnosticsOverview) {
+    moduleStatuses["Database Inspector"] = databaseDiagnosticsOverview.status || "Untested";
+    moduleSummaries["Database Inspector"] = databaseDiagnosticsOverview.status === "Untested"
+      ? "No database diagnostic run has been recorded yet."
+      : `Read-only database diagnostics: ${databaseDiagnosticsOverview.migrations?.count ?? "—"} migration records; RLS enabled on ${databaseDiagnosticsOverview.tenantTableRls?.verifiedTables ?? 0} of 12 required tenant tables. RLS configuration does not prove tenant isolation.`;
+  } else if (databaseDiagnosticsResult.error) {
+    moduleStatuses["Database Inspector"] = "Unavailable";
+    moduleSummaries["Database Inspector"] = "Persisted database diagnostic evidence could not be loaded.";
+  }
+  return json({ authorized: true, overview: {
+    ...overview, moduleStatuses, moduleSummaries,
+    agti: agtiOverview || null, moduleRegistry: moduleRegistry || null
+  } }, 200, origin);
 });
