@@ -30,7 +30,7 @@ export function summarizeGitHubDeploymentEvidence({ commit, workflowRuns, checke
   });
 
   const missing = workflows.filter((item) => item.status === "missing");
-  const failed = workflows.filter((item) => item.status === "completed" && item.conclusion !== "success");
+  const failed = workflows.filter((item) => item.headSha === commit.sha && item.status === "completed" && item.conclusion !== "success");
   const outdated = workflows.filter((item) => item.headSha !== commit.sha);
   const pending = workflows.filter((item) => item.status !== "completed");
 
