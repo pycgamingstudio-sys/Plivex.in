@@ -48,6 +48,6 @@ export function buildAgtiOwnerContext(queue) {
     sources,
     pendingCandidates: candidates,
     candidatesIncluded: candidates.length,
-    limitation: "This is a bounded source-change review queue, not a complete tax-law database or legal opinion. No tax rules are published by this context."
+    limitation: "This includes only the five most recent candidates from a bounded source-change review queue, not a complete tax-law database or legal opinion. No tax rules are published by this context."
   };
 }
