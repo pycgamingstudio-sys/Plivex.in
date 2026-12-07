@@ -64,6 +64,9 @@ export default function Controls() {
   const [databaseDiagnostics, setDatabaseDiagnostics] = useState(null);
   const [databaseDiagnosticsRunning, setDatabaseDiagnosticsRunning] = useState(false);
   const [databaseDiagnosticsError, setDatabaseDiagnosticsError] = useState("");
+  const [securityDiagnostics, setSecurityDiagnostics] = useState(null);
+  const [securityDiagnosticsRunning, setSecurityDiagnosticsRunning] = useState(false);
+  const [securityDiagnosticsError, setSecurityDiagnosticsError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -104,6 +107,13 @@ export default function Controls() {
       } else {
         setDatabaseDiagnostics(databaseData.diagnostics || { status: "Untested", checks: [] });
         setDatabaseDiagnosticsError("");
+      }
+      const { data: securityData, error: securityError } = await supabase.functions.invoke("owner-controls", { body: { action: "security_diagnostics_overview" } });
+      if (securityError || !securityData?.authorized) {
+        setSecurityDiagnosticsError(securityError?.message || "Security diagnostic history is unavailable.");
+      } else {
+        setSecurityDiagnostics(securityData.diagnostics || { status: "Untested" });
+        setSecurityDiagnosticsError("");
       }
     } catch (e) {
       setAccess("unavailable");
@@ -159,6 +169,22 @@ export default function Controls() {
     }
   }, [load]);
 
+  const runSecurityDiagnostics = useCallback(async () => {
+    setSecurityDiagnosticsRunning(true);
+    setSecurityDiagnosticsError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", { body: { action: "security_diagnostics" } });
+      if (invokeError) throw new Error(invokeError.message || "Security diagnostics could not run.");
+      if (!data?.authorized || !data?.diagnostics) throw new Error(data?.error || "Security diagnostic evidence could not be verified.");
+      setSecurityDiagnostics(data.diagnostics);
+      await load();
+    } catch (e) {
+      setSecurityDiagnosticsError(e?.message || "Security diagnostics failed.");
+    } finally {
+      setSecurityDiagnosticsRunning(false);
+    }
+  }, [load]);
+
   const reviewAgtiCandidate = useCallback(async (candidateId, decision) => {
     setReviewingCandidate(candidateId);
     setReviewMessage("");
@@ -209,6 +235,7 @@ export default function Controls() {
             <button onClick={runPublicScan} disabled={scanning} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50 disabled:opacity-60"><Search className={`h-4 w-4 ${scanning ? "animate-pulse" : ""}`}/>{scanning ? "Scanning…" : "Run public scan"}</button>
             <button onClick={runApiDiagnostics} disabled={apiDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-60"><Network className={`h-4 w-4 ${apiDiagnosticsRunning ? "animate-pulse" : ""}`}/>{apiDiagnosticsRunning ? "Testing APIs…" : "Run API diagnostics"}</button>
             <button onClick={runDatabaseDiagnostics} disabled={databaseDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-60"><Database className={`h-4 w-4 ${databaseDiagnosticsRunning ? "animate-pulse" : ""}`}/>{databaseDiagnosticsRunning ? "Checking database…" : "Run DB diagnostics"}</button>
+            <button onClick={runSecurityDiagnostics} disabled={securityDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-600 disabled:opacity-60"><ShieldCheck className={`h-4 w-4 ${securityDiagnosticsRunning ? "animate-pulse" : ""}`}/>{securityDiagnosticsRunning ? "Auditing security…" : "Run security audit"}</button>
             <button onClick={load} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/>Refresh access</button>
           </div>
         </div>
@@ -316,6 +343,30 @@ export default function Controls() {
         </div>
       </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No persisted database diagnostic run is available yet. Run the read-only diagnostic to create evidence.</p>}
       <p className="mt-3 text-xs leading-5 text-amber-700">RLS being enabled is only a configuration check. It does not prove that every policy prevents cross-workspace access; tenant-isolation testing remains a separate acceptance requirement.</p>
+    </section>
+
+
+    <section className="rounded-2xl border border-rose-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h2 className="text-base font-semibold text-slate-900">Security Operations Center · read-only audit</h2>
+          <p className="mt-1 text-xs leading-5 text-slate-500">Inspects direct anon/authenticated table privileges where RLS is disabled, and exposed SECURITY DEFINER functions without an explicit search_path. It never edits policies or database objects.</p>
+        </div>
+        <StatusPill status={securityDiagnostics?.status || "Untested"}/>
+      </div>
+      {securityDiagnosticsError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{securityDiagnosticsError}</p>}
+      {securityDiagnostics?.checkedAt ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Last checked</p><p className="mt-1 text-sm font-semibold text-slate-900">{new Date(securityDiagnostics.checkedAt).toLocaleString()}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tables without RLS</p><p className="mt-1 text-xl font-bold text-slate-900">{securityDiagnostics.summary?.exposedTablesWithoutRls ?? 0}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Exposed definer functions</p><p className="mt-1 text-xl font-bold text-slate-900">{securityDiagnostics.summary?.exposedSecurityDefinerFunctions ?? 0}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Missing search_path</p><p className="mt-1 text-xl font-bold text-slate-900">{securityDiagnostics.summary?.securityDefinerFunctionsWithoutSearchPath ?? 0}</p></div>
+        </div>
+        {(securityDiagnostics.exposedTablesWithoutRls || []).length > 0 && <div className="mt-4"><h3 className="text-sm font-semibold text-rose-800">Tables requiring review</h3><div className="mt-2 space-y-2">{securityDiagnostics.exposedTablesWithoutRls.map((item) => <div key={item.schema + "." + item.table} className="rounded-lg border border-rose-100 bg-rose-50 p-3"><p className="font-mono text-xs font-semibold text-rose-900">{item.schema}.{item.table}</p><p className="mt-1 text-xs text-rose-800">RLS disabled · review direct browser-role privileges before changing access</p></div>)}</div></div>}
+        {(securityDiagnostics.exposedSecurityDefinerFunctions || []).length > 0 && <div className="mt-4"><h3 className="text-sm font-semibold text-amber-800">Exposed SECURITY DEFINER functions</h3><div className="mt-2 space-y-2">{securityDiagnostics.exposedSecurityDefinerFunctions.map((item, index) => <div key={item.schema + "." + item.function + index} className="rounded-lg border border-amber-100 bg-amber-50 p-3"><p className="font-mono text-xs font-semibold text-amber-900">{item.schema}.{item.function}</p><p className="mt-1 text-xs text-amber-800">{item.hasSearchPath ? "Explicit search_path configured" : "Missing explicit search_path"} · review execute grants and function hardening</p></div>)}</div></div>}
+        {!(securityDiagnostics.exposedTablesWithoutRls || []).length && !(securityDiagnostics.exposedSecurityDefinerFunctions || []).length && <p className="mt-4 rounded-xl bg-emerald-50 p-3 text-sm text-emerald-800">No findings in the checks covered by this audit.</p>}
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No persisted security audit is available yet. Run the audit to create evidence.</p>}
+      <p className="mt-3 text-xs leading-5 text-amber-700">This is a targeted configuration audit, not a full penetration test. Findings are evidence for owner review; no automatic security changes are made.</p>
     </section>
 
     {overview?.evidenceConnected && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">

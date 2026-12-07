@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
   let body: { action?: string; candidateId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview"].includes(body.action || "")) {
+  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
   }
 
@@ -127,6 +127,18 @@ Deno.serve(async (req) => {
     });
     if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "API diagnostic evidence could not be persisted." }, 503, origin);
     return json({ authorized: true, diagnostics, results: report.results }, 200, origin);
+  }
+
+  if (body.action === "security_diagnostics_overview") {
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_security_diagnostics_overview");
+    if (diagnosticsError) return json({ error: "Security diagnostic evidence is temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, diagnostics: diagnostics || { status: "Untested" } }, 200, origin);
+  }
+
+  if (body.action === "security_diagnostics") {
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_run_security_diagnostics", { p_actor_user_id: user.id });
+    if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "Read-only security diagnostics could not complete." }, 503, origin);
+    return json({ authorized: true, diagnostics }, 200, origin);
   }
 
   if (body.action === "database_diagnostics_overview") {
@@ -179,16 +191,18 @@ Deno.serve(async (req) => {
     } }, 200, origin);
   }
 
-  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult] = await Promise.all([
+  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult, securityDiagnosticsResult] = await Promise.all([
     admin.rpc("agti_get_source_watch_overview"),
     admin.rpc("owner_controls_modules_overview"),
     admin.rpc("owner_controls_api_diagnostics_overview"),
-    admin.rpc("owner_controls_database_diagnostics_overview")
+    admin.rpc("owner_controls_database_diagnostics_overview"),
+    admin.rpc("owner_controls_security_diagnostics_overview")
   ]);
   const agtiOverview = agtiResult.data;
   const moduleRegistry = registryResult.data;
   const apiDiagnosticsOverview = apiDiagnosticsResult.data;
   const databaseDiagnosticsOverview = databaseDiagnosticsResult.data;
+  const securityDiagnosticsOverview = securityDiagnosticsResult.data;
   const moduleStatuses: Record<string, string> = {};
   const moduleSummaries: Record<string, string> = {};
   for (const module of moduleRegistry?.modules || []) {
@@ -219,6 +233,16 @@ Deno.serve(async (req) => {
   } else if (databaseDiagnosticsResult.error) {
     moduleStatuses["Database Inspector"] = "Unavailable";
     moduleSummaries["Database Inspector"] = "Persisted database diagnostic evidence could not be loaded.";
+  }
+  if (!securityDiagnosticsResult.error && securityDiagnosticsOverview) {
+    moduleStatuses["Security Operations Center"] = securityDiagnosticsOverview.status || "Untested";
+    const securitySummary = securityDiagnosticsOverview.summary || {};
+    moduleSummaries["Security Operations Center"] = securityDiagnosticsOverview.status === "Untested"
+      ? "No security diagnostic run has been recorded yet."
+      : `Read-only security audit: ${securitySummary.exposedTablesWithoutRls ?? 0} exposed tables without RLS; ${securitySummary.exposedSecurityDefinerFunctions ?? 0} exposed SECURITY DEFINER functions; ${securitySummary.securityDefinerFunctionsWithoutSearchPath ?? 0} exposed definer functions missing search_path. No automatic changes were made.`;
+  } else if (securityDiagnosticsResult.error) {
+    moduleStatuses["Security Operations Center"] = "Unavailable";
+    moduleSummaries["Security Operations Center"] = "Persisted security diagnostic evidence could not be loaded.";
   }
   return json({ authorized: true, overview: {
     ...overview, moduleStatuses, moduleSummaries,
