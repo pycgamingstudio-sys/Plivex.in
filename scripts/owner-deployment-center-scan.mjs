@@ -12,8 +12,8 @@ const WORKFLOWS = Object.freeze([
   { name: "AGTI official tax source watch", freshnessMinutes: 1560, requiredMainSha: false }
 ]);
 
-async function getJson(url, headers) {
-  const response = await fetch(url, { headers });
+async function getJson(url, headers, fetcher = fetch) {
+  const response = await fetcher(url, { headers });
   if (!response.ok) throw new Error(`Read-only monitor request failed: HTTP ${response.status}`);
   return response.json();
 }
