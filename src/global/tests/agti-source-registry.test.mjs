@@ -19,6 +19,13 @@ test("every source has a unique key, HTTPS URL and explicit authority/coverage",
   }
 });
 
+test("India CBIC source uses the currently reachable official GST portal", () => {
+  const source = AGTI_OFFICIAL_SOURCES.find((item) => item.key === "IN-CBIC-TAX-INFO");
+  assert.ok(source);
+  assert.equal(source.url, "https://cbic-gst.gov.in/");
+  assert.match(source.authority, /Central Board of Indirect Taxes and Customs/);
+});
+
 test("federal-only US and Canada coverage limitations are explicit", () => {
   assert.match(AGTI_OFFICIAL_SOURCES.find((source) => source.key === "US-IRS-NEWSROOM").coverage, /state and local/);
   assert.match(AGTI_OFFICIAL_SOURCES.find((source) => source.key === "CA-CRA-GST-HST").coverage, /province\/territory/);
