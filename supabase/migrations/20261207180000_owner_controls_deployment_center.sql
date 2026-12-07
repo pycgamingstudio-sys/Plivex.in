@@ -79,12 +79,14 @@ BEGIN
   v_live:=p_report->'live';
   IF jsonb_typeof(v_cloudflare) IS DISTINCT FROM 'object'
     OR v_cloudflare->>'workerName' IS DISTINCT FROM 'plivex-in'
+    OR v_cloudflare->>'status' IS NULL
     OR v_cloudflare->>'status' NOT IN ('Verified healthy','Degraded','Failed','Stale','Not configured')
     OR v_cloudflare->>'trafficPercentage' IS NULL
     OR (v_cloudflare->>'trafficPercentage')::numeric NOT BETWEEN 0 AND 100
     OR v_cloudflare->>'activeVersionCount' IS NULL
     OR (v_cloudflare->>'activeVersionCount')::integer<0
     OR jsonb_typeof(v_live) IS DISTINCT FROM 'object'
+    OR v_live->>'status' IS NULL
     OR v_live->>'status' NOT IN ('Verified healthy','Failed')
     OR v_live->>'httpStatus' IS NULL
     OR (v_live->>'httpStatus')::integer NOT BETWEEN 100 AND 599 THEN
