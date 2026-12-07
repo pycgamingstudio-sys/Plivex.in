@@ -4,7 +4,8 @@ import { readFile } from "node:fs/promises";
 
 const ingest = await readFile(new URL("../supabase/functions/owner-controls-ingest/index.ts", import.meta.url), "utf8");
 const oidc = await readFile(new URL("../supabase/functions/_shared/owner-controls-oidc.mjs", import.meta.url), "utf8");
-const migration = await readFile(new URL("../supabase/migrations/20261207180000_owner_controls_scheduled_diagnostics.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../supabase/migrations/20261207142850_owner_controls_scheduled_diagnostics.sql", import.meta.url), "utf8");
+const forwardMigration = await readFile(new URL("../supabase/migrations/20261207200000_owner_controls_scheduled_diagnostics_forward.sql", import.meta.url), "utf8");
 const workflow = await readFile(new URL("../.github/workflows/owner-diagnostics-scan.yml", import.meta.url), "utf8");
 
 test("scheduled diagnostics are accepted only after exact GitHub OIDC workflow verification", () => {
@@ -22,6 +23,7 @@ test("scheduled runner records API, database and security evidence as a system a
     "owner_controls_run_security_diagnostics"
   ]) assert.ok(ingest.includes(rpc));
   assert.equal((migration.match(/CASE WHEN p_actor_user_id IS NULL THEN 'github_actions'/g) || []).length, 3);
+  assert.equal((forwardMigration.match(/CASE WHEN p_actor_user_id IS NULL THEN 'github_actions'/g) || []).length, 3);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.owner_controls_run_database_diagnostics\(uuid\) FROM PUBLIC, anon, authenticated/);
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.owner_controls_run_security_diagnostics\(uuid\) FROM PUBLIC, anon, authenticated/);
 });
