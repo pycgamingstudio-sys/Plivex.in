@@ -44,7 +44,8 @@ GRANT SELECT, INSERT ON owner_controls.api_diagnostic_checks TO service_role;
 
 CREATE OR REPLACE FUNCTION public.owner_controls_record_api_diagnostics(
   p_checked_at timestamptz,
-  p_results jsonb
+  p_results jsonb,
+  p_actor_user_id uuid
 )
 RETURNS jsonb
 LANGUAGE plpgsql
@@ -67,7 +68,7 @@ DECLARE
   ];
   v_seen text[] := ARRAY[]::text[];
 BEGIN
-  IF p_checked_at IS NULL OR p_checked_at > now() + interval '5 minutes'
+  IF p_actor_user_id IS NULL OR p_checked_at IS NULL OR p_checked_at > now() + interval '5 minutes'
      OR p_checked_at < now() - interval '30 minutes'
      OR jsonb_typeof(p_results) IS DISTINCT FROM 'array'
      OR jsonb_array_length(p_results) <> 6 THEN
@@ -130,9 +131,9 @@ BEGIN
       updated_at = now()
   WHERE module_key = 'api-diagnostics';
 
-  INSERT INTO owner_controls.audit_events(action,source,outcome,details)
+  INSERT INTO owner_controls.audit_events(actor_user_id,action,source,outcome,details)
   VALUES (
-    'api_diagnostics_recorded','owner_dashboard','accepted',
+    p_actor_user_id,'api_diagnostics_recorded','owner_dashboard','accepted',
     jsonb_build_object('runId',v_run_id,'passed',v_passed,'failed',v_failed)
   );
 
@@ -144,8 +145,8 @@ BEGIN
 END;
 $$;
 
-REVOKE ALL ON FUNCTION public.owner_controls_record_api_diagnostics(timestamptz,jsonb) FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.owner_controls_record_api_diagnostics(timestamptz,jsonb) TO service_role;
+REVOKE ALL ON FUNCTION public.owner_controls_record_api_diagnostics(timestamptz,jsonb,uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_controls_record_api_diagnostics(timestamptz,jsonb,uuid) TO service_role;
 
 CREATE OR REPLACE FUNCTION public.owner_controls_api_diagnostics_overview()
 RETURNS jsonb
@@ -203,7 +204,7 @@ ALTER TABLE owner_controls.database_diagnostic_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON owner_controls.database_diagnostic_runs FROM PUBLIC, anon, authenticated;
 GRANT SELECT, INSERT ON owner_controls.database_diagnostic_runs TO service_role;
 
-CREATE OR REPLACE FUNCTION public.owner_controls_run_database_diagnostics()
+CREATE OR REPLACE FUNCTION public.owner_controls_run_database_diagnostics(p_actor_user_id uuid)
 RETURNS jsonb
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -222,6 +223,9 @@ DECLARE
   v_status text;
   v_details jsonb;
 BEGIN
+  IF p_actor_user_id IS NULL THEN
+    RAISE EXCEPTION 'Database diagnostic actor is required' USING ERRCODE='22023';
+  END IF;
   v_db_size := pg_database_size(current_database());
   SELECT count(*)::integer INTO v_active_connections FROM pg_stat_activity;
   SELECT setting::integer INTO v_max_connections FROM pg_settings WHERE name='max_connections';
@@ -299,8 +303,8 @@ BEGIN
       updated_at=now()
   WHERE module_key='database-inspector';
 
-  INSERT INTO owner_controls.audit_events(action,source,outcome,details)
-  VALUES('database_diagnostics_recorded','owner_dashboard','accepted',
+  INSERT INTO owner_controls.audit_events(actor_user_id,action,source,outcome,details)
+  VALUES(p_actor_user_id,'database_diagnostics_recorded','owner_dashboard','accepted',
     jsonb_build_object('status',v_status,'checkedAt',v_checked_at));
 
   RETURN v_details;
@@ -325,7 +329,7 @@ AS $$
   );
 $$;
 
-REVOKE ALL ON FUNCTION public.owner_controls_run_database_diagnostics() FROM PUBLIC, anon, authenticated;
-GRANT EXECUTE ON FUNCTION public.owner_controls_run_database_diagnostics() TO service_role;
+REVOKE ALL ON FUNCTION public.owner_controls_run_database_diagnostics(uuid) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_controls_run_database_diagnostics(uuid) TO service_role;
 REVOKE ALL ON FUNCTION public.owner_controls_database_diagnostics_overview() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_controls_database_diagnostics_overview() TO service_role;
