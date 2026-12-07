@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
+import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-github.mjs";
 
 const allowedOrigins = new Set([
   "https://plivex.in",
@@ -75,6 +76,30 @@ async function runProtectedApiDiagnostics(supabaseUrl: string, anonKey: string) 
     }
   }));
   return { checkedAt, results };
+}
+
+async function loadGitHubDeploymentEvidence() {
+  const checkedAt = new Date().toISOString();
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "Plivex-Owner-Controls",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+  const options = { headers, signal: AbortSignal.timeout(7000) };
+  try {
+    const [commitResponse, runsResponse] = await Promise.all([
+      fetch("https://api.github.com/repos/pycgamingstudio-sys/Plivex.in/commits/main", options),
+      fetch("https://api.github.com/repos/pycgamingstudio-sys/Plivex.in/actions/runs?branch=main&per_page=100", options)
+    ]);
+    if (!commitResponse.ok || !runsResponse.ok) {
+      const status = !commitResponse.ok ? commitResponse.status : runsResponse.status;
+      return { status: "Unavailable", checkedAt, summary: `GitHub deployment evidence could not be loaded (HTTP ${status}).` };
+    }
+    const [commit, runPayload] = await Promise.all([commitResponse.json(), runsResponse.json()]);
+    return summarizeGitHubDeploymentEvidence({ commit, workflowRuns: runPayload?.workflow_runs, checkedAt });
+  } catch {
+    return { status: "Unavailable", checkedAt, summary: "GitHub deployment evidence could not be reached; no health state was inferred." };
+  }
 }
 
 Deno.serve(async (req) => {
@@ -273,6 +298,7 @@ Deno.serve(async (req) => {
   const databaseDiagnosticsOverview = databaseDiagnosticsResult.data;
   const securityDiagnosticsOverview = securityDiagnosticsResult.data;
   const browserDiagnosticsOverview = browserDiagnosticsResult.data;
+  const githubDeploymentOverview = await loadGitHubDeploymentEvidence();
   const moduleStatuses: Record<string, string> = {};
   const moduleSummaries: Record<string, string> = {};
   for (const module of moduleRegistry?.modules || []) {
@@ -281,6 +307,8 @@ Deno.serve(async (req) => {
   }
   Object.assign(moduleStatuses, overview.moduleStatuses || {});
   Object.assign(moduleSummaries, overview.moduleSummaries || {});
+  moduleStatuses["GitHub & Deployment Center"] = githubDeploymentOverview.status;
+  moduleSummaries["GitHub & Deployment Center"] = githubDeploymentOverview.summary;
   if (agtiResult.error || !agtiOverview) {
     moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = "Unavailable";
     moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = "AGTI evidence could not be loaded from the private source-watch store.";
@@ -326,6 +354,7 @@ Deno.serve(async (req) => {
   }
   return json({ authorized: true, overview: {
     ...overview, moduleStatuses, moduleSummaries,
-    agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null
+    agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null,
+    githubDeployment: githubDeploymentOverview
   } }, 200, origin);
 });
