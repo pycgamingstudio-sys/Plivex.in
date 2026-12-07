@@ -46,6 +46,11 @@ test("API diagnostic reports persist only the exact protected-function set", () 
   assert.match(migration, /REVOKE ALL ON FUNCTION public\.owner_controls_record_api_diagnostics/);
   assert.match(migration, /GRANT EXECUTE ON FUNCTION public\.owner_controls_record_api_diagnostics.*TO service_role/);
   assert.match(migration, /owner_controls_api_diagnostics_overview/);
+  assert.match(migration, /owner_controls_run_database_diagnostics/);
+  assert.match(migration, /owner_controls_database_diagnostics_overview/);
+  assert.match(migration, /tenant-table-rls/);
+  assert.match(migration, /pg_stat_activity/);
+  assert.match(migration, /pg_database_size/);
 });
 
 test("dashboard exposes a real run action and reports the scope limitation", () => {
@@ -53,4 +58,8 @@ test("dashboard exposes a real run action and reports the scope limitation", () 
   assert.match(controls, /action: "api_diagnostics_overview"/);
   assert.match(controls, /Run API diagnostics/);
   assert.match(controls, /does not prove that valid customer sessions can complete invoice, payment or other business operations/);
+  assert.match(controls, /action: "database_diagnostics"/);
+  assert.match(controls, /action: "database_diagnostics_overview"/);
+  assert.match(controls, /Run DB diagnostics/);
+  assert.match(controls, /RLS being enabled is only a configuration check/);
 });
