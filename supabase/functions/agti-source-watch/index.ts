@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
+import { analyzeAgtiSourceChange } from "../_shared/agti-source-analysis.mjs";
 import {
   AGTI_SOURCE_WATCH_OIDC_AUDIENCE,
   AGTI_SOURCE_WATCH_OIDC_REPOSITORY,
@@ -53,6 +54,7 @@ async function inspectSource(source: Record<string, string>, client: AgtiEvidenc
   let lastModified: string | null = null;
   let errorCode: string | null = null;
   let contentLength = 0;
+  let sourceAnalysis: { excerpt: string; title: string; signals: Record<string, unknown> } | null = null;
   try {
     const response = await fetch(source.source_url, {
       method: "GET",
@@ -99,7 +101,10 @@ async function inspectSource(source: Record<string, string>, client: AgtiEvidenc
           }
           const body = new TextDecoder().decode(merged);
           if (!body.trim()) errorCode = "empty_response";
-          else contentHash = await sha256(body);
+          else {
+            contentHash = await sha256(body);
+            sourceAnalysis = analyzeAgtiSourceChange(body);
+          }
         }
       }
     }
@@ -115,7 +120,13 @@ async function inspectSource(source: Record<string, string>, client: AgtiEvidenc
     p_etag: etag,
     p_last_modified: lastModified,
     p_error_code: errorCode,
-    p_metadata: { contentLength, collector: "agti-source-watch-v1" }
+    p_metadata: {
+      contentLength,
+      collector: "agti-source-watch-v2",
+      sourceExcerpt: sourceAnalysis?.excerpt ?? null,
+      documentTitle: sourceAnalysis?.title ?? null,
+      preliminaryAnalysis: sourceAnalysis?.signals ?? null
+    }
   });
   if (error) return { sourceKey: source.source_key, status: "storage_failed" };
   return { sourceKey: source.source_key, status: data?.status || "unknown" };
