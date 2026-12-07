@@ -37,8 +37,9 @@ $diagnostic_fixture_tables$;
 \i supabase/migrations/20261206200000_agti_cbic_gst_watch_url.sql
 \i supabase/migrations/20261207150000_owner_controls_api_diagnostics.sql
 \i supabase/migrations/20261207160000_owner_controls_security_diagnostics.sql
-\i supabase/migrations/20261207180000_owner_controls_scheduled_diagnostics.sql
+\i supabase/migrations/20261207142850_owner_controls_scheduled_diagnostics.sql
 \i supabase/migrations/20261207190000_owner_controls_customer_overview.sql
+\i supabase/migrations/20261207200000_owner_controls_scheduled_diagnostics_forward.sql
 
 DO $$
 DECLARE
