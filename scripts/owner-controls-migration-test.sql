@@ -36,6 +36,7 @@ $diagnostic_fixture_tables$;
 \i supabase/migrations/20261206190000_owner_controls_module_registry_agti_review.sql
 \i supabase/migrations/20261206200000_agti_cbic_gst_watch_url.sql
 \i supabase/migrations/20261207150000_owner_controls_api_diagnostics.sql
+\i supabase/migrations/20261207160000_owner_controls_security_diagnostics.sql
 
 DO $$
 DECLARE
@@ -413,3 +414,61 @@ BEGIN
   END IF;
 END;
 $database_diagnostics_audit_check$;
+
+
+DO $security_diagnostics_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.security_diagnostic_runs'::regclass) THEN
+    RAISE EXCEPTION 'Security diagnostic evidence table must have RLS enabled';
+  END IF;
+  IF has_table_privilege('anon','owner_controls.security_diagnostic_runs','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.security_diagnostic_runs','SELECT')
+     OR has_function_privilege('anon','public.owner_controls_run_security_diagnostics(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_run_security_diagnostics(uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_run_security_diagnostics(uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_security_diagnostics_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_security_diagnostics_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Security diagnostic grants are not least-privilege';
+  END IF;
+END;
+$security_diagnostics_permissions$;
+
+SET ROLE service_role;
+DO $security_diagnostics_behavior$
+DECLARE
+  v_report jsonb;
+  v_overview jsonb;
+  v_status text;
+BEGIN
+  v_report := public.owner_controls_run_security_diagnostics('00000000-0000-4000-8000-000000000001');
+  v_status := v_report->>'status';
+  IF v_status NOT IN ('Verified healthy','Degraded','Failed') THEN
+    RAISE EXCEPTION 'Security diagnostic status is invalid: %',v_report;
+  END IF;
+  IF jsonb_typeof(v_report->'exposedTablesWithoutRls') <> 'array'
+     OR jsonb_typeof(v_report->'exposedSecurityDefinerFunctions') <> 'array' THEN
+    RAISE EXCEPTION 'Security diagnostics did not return structured findings';
+  END IF;
+  v_overview := public.owner_controls_security_diagnostics_overview();
+  IF v_overview->>'status' <> v_status
+     OR v_overview->'summary' IS NULL THEN
+    RAISE EXCEPTION 'Security diagnostics overview did not return persisted evidence';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='security-operations') <> v_status THEN
+    RAISE EXCEPTION 'Security Operations module did not reflect actual diagnostic findings';
+  END IF;
+END;
+$security_diagnostics_behavior$;
+RESET ROLE;
+
+DO $security_diagnostics_audit$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='security_diagnostics_recorded'
+  ) THEN
+    RAISE EXCEPTION 'Security diagnostic action was not attributed to the verified owner';
+  END IF;
+END;
+$security_diagnostics_audit$;
