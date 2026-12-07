@@ -1,0 +1,79 @@
+name: Owner deployment center monitor
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/owner-deployment-center.yml"
+      - "scripts/owner-deployment-center-scan.mjs"
+      - "scripts/owner-deployment-center-scan.test.mjs"
+      - "supabase/functions/_shared/owner-controls-evidence.mjs"
+      - "supabase/functions/_shared/owner-controls-oidc.mjs"
+      - "supabase/functions/owner-controls-ingest/**"
+      - "supabase/functions/owner-controls/**"
+      - "src/pages/Controls.jsx"
+      - "supabase/migrations/*owner_controls_deployment_center.sql"
+  workflow_dispatch:
+  schedule:
+    - cron: "*/15 * * * *"
+permissions:
+  contents: read
+concurrency:
+  group: owner-deployment-center
+  cancel-in-progress: false
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      id-token: write
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      GITHUB_REPOSITORY: ${{ github.repository }}
+      CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+      CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Test deployment monitor
+        run: node --test scripts/owner-deployment-center-scan.test.mjs
+      - name: Collect GitHub, Cloudflare and live-site evidence
+        id: monitor
+        continue-on-error: true
+        run: node scripts/owner-deployment-center-scan.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-deployment-center-report
+          path: health-reports/deployment-center.json
+          retention-days: 14
+      - name: Persist deployment evidence using GitHub OIDC
+        if: always() && hashFiles('health-reports/deployment-center.json') != ''
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const audience = "https://plivex.in/owner-controls-ingest";
+          const tokenUrl = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          tokenUrl.searchParams.set("audience", audience);
+          const tokenResponse = await fetch(tokenUrl, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }
+          });
+          if (!tokenResponse.ok) throw new Error(`GitHub OIDC token request failed: HTTP ${tokenResponse.status}`);
+          const { value: token } = await tokenResponse.json();
+          if (!token) throw new Error("GitHub OIDC token response was empty.");
+          const report = await readFile("health-reports/deployment-center.json", "utf8");
+          const response = await fetch("https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/owner-controls-ingest", {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+            body: report
+          });
+          if (!response.ok) throw new Error(`Deployment evidence ingestion failed: HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+          const result = await response.json();
+          console.log(JSON.stringify({ accepted: result.accepted, runId: result.runId, status: result.status }));
+          NODE
+      - name: Fail when deployment checks are unhealthy
+        if: steps.monitor.outcome == 'failure'
+        run: exit 1
