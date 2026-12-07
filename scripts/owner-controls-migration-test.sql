@@ -932,3 +932,138 @@ RESET ROLE;
 DELETE FROM public.subscriptions WHERE id IN ('00000000-0000-4000-8000-000000000401','00000000-0000-4000-8000-000000000402');
 DELETE FROM public.payment_logs WHERE id IN ('00000000-0000-4000-8000-000000000403','00000000-0000-4000-8000-000000000404');
 SELECT 'owner revenue and subscription integration tests passed' AS result;
+
+\i supabase/migrations/20261207170000_owner_controls_country_operations.sql
+
+DO $country_ops_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.country_operation_runs'::regclass)
+    OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.country_operation_checks'::regclass)
+    OR has_table_privilege('anon','owner_controls.country_operation_runs','SELECT')
+    OR has_table_privilege('authenticated','owner_controls.country_operation_checks','SELECT')
+    OR has_function_privilege('anon','public.owner_controls_ingest_country_operations(jsonb)','EXECUTE')
+    OR has_function_privilege('authenticated','public.owner_controls_ingest_country_operations(jsonb)','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.owner_controls_ingest_country_operations(jsonb)','EXECUTE')
+    OR has_function_privilege('authenticated','public.owner_controls_country_operations_overview()','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.owner_controls_country_operations_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Country operations evidence grants are not least-privilege';
+  END IF;
+END;
+$country_ops_permissions$;
+
+SET ROLE service_role;
+DO $country_ops_behavior$
+DECLARE
+  v_report jsonb;
+  v_results jsonb:='[]'::jsonb;
+  v_country record;
+  v_province text;
+  v_key text;
+  v_result jsonb;
+  v_overview jsonb;
+  v_rates jsonb:='{"GB":"2000","AE":"500","AU":"1000","SG":"900"}'::jsonb;
+  v_currencies jsonb:='{"IN":"INR","US":"USD","GB":"GBP","AE":"AED","CA":"CAD","AU":"AUD","SG":"SGD"}'::jsonb;
+  v_restricted jsonb:='[
+    {"key":"india_legacy_adapter_guard","country":"IN","value":"INDIA_LEGACY_ADAPTER_REQUIRED"},
+    {"key":"us_jurisdiction_guard","country":"US","value":"JURISDICTION_RULE_REQUIRED"},
+    {"key":"canada_province_guard","country":"CA","value":"CANADIAN_PROVINCE_REQUIRED"},
+    {"key":"us_issuance_guard","country":"US","value":"disabled"},
+    {"key":"canada_issuance_guard","country":"CA","value":"disabled"},
+    {"key":"us_tax_calculation_guard","country":"US","value":"JURISDICTION_RULE_REQUIRED"},
+    {"key":"canada_tax_calculation_guard","country":"CA","value":"CANADIAN_PROVINCE_REQUIRED"}
+  ]'::jsonb;
+BEGIN
+  v_results:=v_results||jsonb_build_array(jsonb_build_object(
+    'checkKey','country_registry_exact_set','country','GLOBAL','status','passed',
+    'classification','verified','expected','AE,AU,CA,GB,IN,SG,US','actual','AE,AU,CA,GB,IN,SG,US'
+  ));
+
+  FOR v_country IN SELECT key AS code,value AS currency FROM jsonb_each_text(v_currencies)
+  LOOP
+    FOREACH v_key IN ARRAY ARRAY['workspace_currency','invoice_currency','tax_profile_currency','capability_currency']
+    LOOP
+      v_results:=v_results||jsonb_build_array(jsonb_build_object(
+        'checkKey',v_key,'country',v_country.code,'status','passed',
+        'classification','verified','expected',v_country.currency,'actual',v_country.currency
+      ));
+    END LOOP;
+  END LOOP;
+
+  FOR v_country IN SELECT key AS code,value AS rate FROM jsonb_each_text(v_rates)
+  LOOP
+    FOREACH v_key IN ARRAY ARRAY['standard_rate_rule_available','standard_rate_currency','standard_rate_bps']
+    LOOP
+      v_results:=v_results||jsonb_build_array(jsonb_build_object(
+        'checkKey',v_key,'country',v_country.code,'status','passed',
+        'classification','verified',
+        'expected',CASE v_key WHEN 'standard_rate_rule_available' THEN 'true' WHEN 'standard_rate_currency' THEN v_currencies->>v_country.code ELSE v_country.rate END,
+        'actual',CASE v_key WHEN 'standard_rate_rule_available' THEN 'true' WHEN 'standard_rate_currency' THEN v_currencies->>v_country.code ELSE v_country.rate END
+      ));
+    END LOOP;
+  END LOOP;
+
+  FOREACH v_province IN ARRAY ARRAY['AB','BC','MB','NB','NL','NS','NT','NU','ON','PE','QC','SK','YT']
+  LOOP
+    v_results:=v_results||jsonb_build_array(
+      jsonb_build_object('checkKey','canadian_province_rule_available_'||v_province,'country','CA','status','passed','classification','verified','expected','true','actual','true'),
+      jsonb_build_object('checkKey','canadian_province_currency_'||v_province,'country','CA','status','passed','classification','verified','expected','CAD','actual','CAD'),
+      jsonb_build_object('checkKey','canadian_province_identity_'||v_province,'country','CA','status','passed','classification','verified','expected',v_province,'actual',v_province),
+      jsonb_build_object('checkKey','canadian_province_components_'||v_province,'country','CA','status','passed','classification','verified','expected','true','actual','true')
+    );
+  END LOOP;
+
+  FOR v_result IN SELECT value FROM jsonb_array_elements(v_restricted)
+  LOOP
+    v_results:=v_results||jsonb_build_array(jsonb_build_object(
+      'checkKey',v_result->>'key','country',v_result->>'country','status','passed',
+      'classification','restricted','expected',v_result->>'value','actual',v_result->>'value'
+    ));
+  END LOOP;
+
+  v_results:=v_results||jsonb_build_array(jsonb_build_object(
+    'checkKey','unknown_currency_rejected','country','GLOBAL','status','passed',
+    'classification','verified','expected','','actual',''
+  ));
+
+  IF jsonb_array_length(v_results)<>101 THEN
+    RAISE EXCEPTION 'Country matrix fixture has wrong check count: %',jsonb_array_length(v_results);
+  END IF;
+
+  v_report:=jsonb_build_object(
+    'checkedAt',now(),'scope','seven-country tax and currency regression',
+    'registryVersion','test-fixture','status','Degraded',
+    'summary',jsonb_build_object(
+      'totalChecks',101,'passedChecks',101,'failedChecks',0,'restrictedChecks',7,
+      'countries',jsonb_build_array('IN','US','GB','AE','CA','AU','SG'),
+      'currenciesVerified',7,'standardRateCountries',jsonb_build_array('GB','AE','AU','SG'),
+      'canadianProvincesVerified',13,'taxIssuanceGatedCountries',jsonb_build_array('IN','US','CA')
+    ),
+    'limitation','Disposable test fixture; deterministic tax regression is not legal approval.',
+    'results',v_results
+  );
+
+  v_result:=public.owner_controls_ingest_country_operations(v_report);
+  IF v_result->>'status'<>'Degraded' OR v_result->>'resultCount'<>'101'
+    OR v_result->>'restrictedCount'<>'7' THEN
+    RAISE EXCEPTION 'Country operations evidence did not persist expected summary: %',v_result;
+  END IF;
+  v_overview:=public.owner_controls_country_operations_overview();
+  IF v_overview->'run'->>'status'<>'Degraded'
+    OR jsonb_array_length(v_overview->'checks')<>101 THEN
+    RAISE EXCEPTION 'Country operations overview did not return complete evidence';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='global-country-operations')<>'Degraded' THEN
+    RAISE EXCEPTION 'Country operations module did not preserve its restricted status';
+  END IF;
+
+  v_report:=jsonb_set(v_report,'{results,0,actual}','"wrong"'::jsonb);
+  BEGIN
+    PERFORM public.owner_controls_ingest_country_operations(v_report);
+    RAISE EXCEPTION 'Inconsistent country matrix unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN NULL;
+  END;
+END;
+$country_ops_behavior$;
+RESET ROLE;
+
+SELECT 'owner seven-country operations integration tests passed' AS result;

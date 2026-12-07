@@ -98,3 +98,75 @@ export function validateOwnerBrowserScanReport(report, now = Date.now()) {
     }
   };
 }
+
+export const OWNER_COUNTRY_OPERATIONS_COUNTRIES = Object.freeze(["GLOBAL","IN","US","GB","AE","CA","AU","SG"]);
+export const OWNER_COUNTRY_OPERATIONS_CHECK_KEYS = Object.freeze([
+  "country_registry_exact_set","workspace_currency","invoice_currency","tax_profile_currency","capability_currency",
+  "standard_rate_rule_available","standard_rate_currency","standard_rate_bps",
+  "india_legacy_adapter_guard","us_jurisdiction_guard","canada_province_guard",
+  "us_issuance_guard","canada_issuance_guard","us_tax_calculation_guard","canada_tax_calculation_guard",
+  "unknown_currency_rejected"
+]);
+
+export function validateOwnerCountryOperationsReport(report, now = Date.now()) {
+  if (!report || typeof report !== "object" || Array.isArray(report)
+    || report.scope !== "seven-country tax and currency regression"
+    || typeof report.registryVersion !== "string" || !Array.isArray(report.results)
+    || !report.summary || typeof report.summary !== "object") {
+    return { valid: false, reason: "invalid_country_report" };
+  }
+  const checkedAt = Date.parse(report.checkedAt);
+  if (!Number.isFinite(checkedAt) || checkedAt > now + 5 * 60 * 1000
+    || checkedAt < now - 7 * 24 * 60 * 60 * 1000) {
+    return { valid: false, reason: "invalid_timestamp" };
+  }
+  if (report.results.length !== 101) return { valid: false, reason: "incomplete_country_matrix" };
+  const seen = new Set();
+  const results = [];
+  for (const item of report.results) {
+    if (!item || typeof item !== "object" || Array.isArray(item)
+      || !OWNER_COUNTRY_OPERATIONS_COUNTRIES.includes(item.country)
+      || typeof item.checkKey !== "string" || item.checkKey.length>100
+      || !["passed","failed"].includes(item.status)
+      || !["verified","restricted"].includes(item.classification)
+      || typeof item.expected !== "string" || item.expected.length>256
+      || typeof item.actual !== "string" || item.actual.length>256) {
+      return { valid: false, reason: "invalid_country_check" };
+    }
+    const key = item.country + ":" + item.checkKey;
+    const isProvinceCheck = /^canadian_province_(rule_available|currency|identity|components)_(AB|BC|MB|NB|NL|NS|NT|NU|ON|PE|QC|SK|YT)$/.test(item.checkKey);
+    const isStaticCheck = OWNER_COUNTRY_OPERATIONS_CHECK_KEYS.includes(item.checkKey);
+    if ((!isStaticCheck && !isProvinceCheck) || seen.has(key)
+      || (item.status === "passed" && item.expected !== item.actual)
+      || (item.status === "failed" && item.expected === item.actual)
+      || (item.classification === "restricted" && !item.checkKey.includes("guard") && !item.checkKey.includes("issuance"))) {
+      return { valid: false, reason: "invalid_country_check" };
+    }
+    seen.add(key);
+    results.push({
+      checkKey:item.checkKey,country:item.country,status:item.status,
+      classification:item.classification,expected:item.expected,actual:item.actual
+    });
+  }
+  const failed = results.filter((item)=>item.status==="failed").length;
+  const restricted = results.filter((item)=>item.classification==="restricted").length;
+  const summary = report.summary;
+  if (summary.totalChecks!==101 || summary.passedChecks!==101-failed
+    || summary.failedChecks!==failed || summary.restrictedChecks!==restricted
+    || summary.currenciesVerified!==7 || summary.canadianProvincesVerified!==13
+    || JSON.stringify([...summary.countries].sort())!==JSON.stringify(["AE","AU","CA","GB","IN","SG","US"])
+    || JSON.stringify([...summary.standardRateCountries].sort())!==JSON.stringify(["AE","AU","GB","SG"])
+    || JSON.stringify([...summary.taxIssuanceGatedCountries].sort())!==JSON.stringify(["CA","IN","US"])) {
+    return { valid: false, reason: "inconsistent_country_summary" };
+  }
+  const status = failed>0 ? "Failed" : restricted>0 ? "Degraded" : "Verified healthy";
+  if (report.status!==status) return { valid: false, reason: "inconsistent_country_status" };
+  return { valid: true, report: {
+    checkedAt:new Date(checkedAt).toISOString(),
+    scope:"seven-country tax and currency regression",
+    registryVersion:report.registryVersion,
+    status,summary,
+    limitation:String(report.limitation || "Tax regression evidence is not legal approval."),
+    results
+  }};
+}

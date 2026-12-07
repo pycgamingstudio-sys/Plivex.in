@@ -4,7 +4,8 @@ export const OWNER_CONTROLS_OIDC_REF = "refs/heads/main";
 export const OWNER_CONTROLS_OIDC_WORKFLOW = "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-health-scan.yml@refs/heads/main";
 export const OWNER_CONTROLS_OIDC_WORKFLOWS = Object.freeze([
   OWNER_CONTROLS_OIDC_WORKFLOW,
-  "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-browser-scan.yml@refs/heads/main"
+  "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-browser-scan.yml@refs/heads/main",
+  "pycgamingstudio-sys/Plivex.in/.github/workflows/owner-country-operations.yml@refs/heads/main"
 ]);
 
 export function isTrustedOwnerControlsWorkflowClaims(claims) {
