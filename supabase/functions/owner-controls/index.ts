@@ -285,13 +285,14 @@ Deno.serve(async (req) => {
     } }, 200, origin);
   }
 
-  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult, securityDiagnosticsResult, browserDiagnosticsResult] = await Promise.all([
+  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult, securityDiagnosticsResult, browserDiagnosticsResult, customerOverviewResult] = await Promise.all([
     admin.rpc("agti_get_source_watch_overview"),
     admin.rpc("owner_controls_modules_overview"),
     admin.rpc("owner_controls_api_diagnostics_overview"),
     admin.rpc("owner_controls_database_diagnostics_overview"),
     admin.rpc("owner_controls_security_diagnostics_overview"),
-    admin.rpc("owner_controls_browser_scan_overview")
+    admin.rpc("owner_controls_browser_scan_overview"),
+    admin.rpc("owner_controls_customer_overview")
   ]);
   const agtiOverview = agtiResult.data;
   const moduleRegistry = registryResult.data;
@@ -310,6 +311,14 @@ Deno.serve(async (req) => {
   Object.assign(moduleSummaries, overview.moduleSummaries || {});
   moduleStatuses["GitHub & Deployment Center"] = githubDeploymentOverview.status;
   moduleSummaries["GitHub & Deployment Center"] = githubDeploymentOverview.summary;
+  const customerManagement = customerOverviewResult.data;
+  if (customerOverviewResult.error || !customerManagement) {
+    moduleStatuses["Customer Management"] = "Unavailable";
+    moduleSummaries["Customer Management"] = "Aggregate customer storage evidence could not be loaded.";
+  } else {
+    moduleStatuses["Customer Management"] = customerManagement.status || "Untested";
+    moduleSummaries["Customer Management"] = `Aggregate client records only: India ${customerManagement.indiaClientCount ?? "—"}, Global ${customerManagement.globalClientCount ?? "—"}, total ${customerManagement.totalClientCount ?? "—"}. ${customerManagement.scope || "Customer CRUD workflows and tenant isolation are not certified by this check."}`;
+  }
   if (agtiResult.error || !agtiOverview) {
     moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = "Unavailable";
     moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = "AGTI evidence could not be loaded from the private source-watch store.";
@@ -375,6 +384,7 @@ Deno.serve(async (req) => {
     ...overview, moduleStatuses, moduleSummaries,
     agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null,
     githubDeployment: githubDeploymentOverview,
+    customerManagement: customerManagement || null,
     performanceOverview, executiveOverview
   } }, 200, origin);
 });
