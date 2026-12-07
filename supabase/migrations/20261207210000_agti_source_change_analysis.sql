@@ -124,3 +124,54 @@ $$;
 REVOKE ALL ON FUNCTION global.record_tax_source_observation(text,timestamptz,integer,text,text,text,text,jsonb) FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.owner_controls_agti_review_queue() FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_controls_agti_review_queue() TO service_role;
+
+
+CREATE OR REPLACE FUNCTION public.owner_controls_agti_nova_context()
+RETURNS jsonb
+LANGUAGE sql
+SECURITY DEFINER
+SET search_path = pg_catalog, owner_controls, global
+AS $$
+  SELECT jsonb_build_object(
+    'sources', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'sourceKey', s.source_key,
+        'countryCode', s.country_code,
+        'jurisdiction', s.jurisdiction,
+        'authority', s.authority,
+        'category', s.category,
+        'sourceUrl', s.source_url,
+        'lastCheckedAt', s.last_checked_at,
+        'lastHttpStatus', s.last_http_status
+      ) ORDER BY s.country_code, s.authority, s.source_key)
+      FROM global.tax_source_watchlist s WHERE s.active
+    ), '[]'::jsonb),
+    'candidates', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'id', c.id,
+        'sourceKey', c.source_key,
+        'countryCode', s.country_code,
+        'jurisdiction', s.jurisdiction,
+        'authority', s.authority,
+        'category', s.category,
+        'sourceUrl', c.source_url,
+        'detectedAt', c.detected_at,
+        'status', c.status,
+        'reviewNote', c.review_note,
+        'documentTitle', o.metadata->>'documentTitle',
+        'sourceExcerpt', o.metadata->>'sourceExcerpt',
+        'preliminaryAnalysis', o.metadata->'preliminaryAnalysis'
+      ) ORDER BY c.detected_at DESC)
+      FROM (
+        SELECT * FROM global.tax_change_candidates
+        WHERE status IN ('pending_review','approved_for_analysis')
+        ORDER BY detected_at DESC
+        LIMIT 8
+      ) c
+      JOIN global.tax_source_watchlist s ON s.source_key=c.source_key
+      JOIN global.tax_source_observations o ON o.id=c.observation_id
+    ), '[]'::jsonb)
+  );
+$$;
+REVOKE ALL ON FUNCTION public.owner_controls_agti_nova_context() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_controls_agti_nova_context() TO service_role;
