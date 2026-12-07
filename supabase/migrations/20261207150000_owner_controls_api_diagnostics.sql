@@ -82,10 +82,10 @@ BEGIN
     v_duration := (v_item->>'durationMs')::integer;
     v_response_class := v_item->>'responseClass';
     IF v_name IS NULL OR NOT (v_name = ANY(v_expected)) OR v_name = ANY(v_seen)
-       OR v_status NOT IN ('passed','failed')
+       OR v_status IS NULL OR v_status NOT IN ('passed','failed')
        OR v_http_status IS NULL OR v_http_status < 100 OR v_http_status > 599
        OR v_duration IS NULL OR v_duration < 0 OR v_duration > 15000
-       OR v_response_class NOT IN (
+       OR v_response_class IS NULL OR v_response_class NOT IN (
          'gateway_auth_rejection','handler_auth_rejection','unexpected_response','network_error'
        )
        OR (v_status = 'passed' AND (v_http_status NOT IN (401,403)
@@ -118,7 +118,7 @@ BEGIN
     (item->>'httpStatus')::integer,
     (item->>'durationMs')::integer,
     item->>'responseClass'
-  FROM jsonb_array_elements(p_results) AS item;
+  FROM jsonb_array_elements(p_results) AS elements(item);
 
   UPDATE owner_controls.module_registry
   SET status = CASE WHEN v_failed=0 THEN 'Verified healthy' ELSE 'Failed' END,
