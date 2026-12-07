@@ -179,12 +179,16 @@ Deno.serve(async (req) => {
     } }, 200, origin);
   }
 
-  const [agtiResult, registryResult] = await Promise.all([
+  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult] = await Promise.all([
     admin.rpc("agti_get_source_watch_overview"),
-    admin.rpc("owner_controls_modules_overview")
+    admin.rpc("owner_controls_modules_overview"),
+    admin.rpc("owner_controls_api_diagnostics_overview"),
+    admin.rpc("owner_controls_database_diagnostics_overview")
   ]);
   const agtiOverview = agtiResult.data;
   const moduleRegistry = registryResult.data;
+  const apiDiagnosticsOverview = apiDiagnosticsResult.data;
+  const databaseDiagnosticsOverview = databaseDiagnosticsResult.data;
   const moduleStatuses: Record<string, string> = {};
   const moduleSummaries: Record<string, string> = {};
   for (const module of moduleRegistry?.modules || []) {
@@ -199,6 +203,22 @@ Deno.serve(async (req) => {
   } else {
     moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = agtiOverview.status || "Untested";
     moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = agtiOverview.summary || "Official-source monitoring evidence is available.";
+  }
+  if (!apiDiagnosticsResult.error && apiDiagnosticsOverview?.run) {
+    moduleStatuses["API Diagnostics"] = apiDiagnosticsOverview.run.status || "Untested";
+    moduleSummaries["API Diagnostics"] = `Unauthenticated access-boundary probes: ${apiDiagnosticsOverview.run.passedCount} of ${apiDiagnosticsOverview.run.resultCount} protected Edge Functions rejected requests as expected. This does not verify authenticated business operations.`;
+  } else if (apiDiagnosticsResult.error) {
+    moduleStatuses["API Diagnostics"] = "Unavailable";
+    moduleSummaries["API Diagnostics"] = "Persisted API diagnostic evidence could not be loaded.";
+  }
+  if (!databaseDiagnosticsResult.error && databaseDiagnosticsOverview) {
+    moduleStatuses["Database Inspector"] = databaseDiagnosticsOverview.status || "Untested";
+    moduleSummaries["Database Inspector"] = databaseDiagnosticsOverview.status === "Untested"
+      ? "No database diagnostic run has been recorded yet."
+      : `Read-only database diagnostics: ${databaseDiagnosticsOverview.migrations?.count ?? "—"} migration records; RLS enabled on ${databaseDiagnosticsOverview.tenantTableRls?.verifiedTables ?? 0} of 12 required tenant tables. RLS configuration does not prove tenant isolation.`;
+  } else if (databaseDiagnosticsResult.error) {
+    moduleStatuses["Database Inspector"] = "Unavailable";
+    moduleSummaries["Database Inspector"] = "Persisted database diagnostic evidence could not be loaded.";
   }
   return json({ authorized: true, overview: {
     ...overview, moduleStatuses, moduleSummaries,
