@@ -397,6 +397,8 @@ Deno.serve(async (req) => {
   const rootCauseSummaries = { ...moduleSummaries };
   delete rootCauseStatuses["AI Root Cause Detective"];
   delete rootCauseSummaries["AI Root Cause Detective"];
+  delete rootCauseStatuses["Executive Overview"];
+  delete rootCauseSummaries["Executive Overview"];
   const rootCauseOverview = summarizeOwnerRootCauses({
     moduleStatuses: rootCauseStatuses,
     moduleSummaries: rootCauseSummaries,
