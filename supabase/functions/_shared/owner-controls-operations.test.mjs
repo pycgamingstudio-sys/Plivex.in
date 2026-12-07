@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeExecutiveOverview, summarizePerformanceEvidence } from "./owner-controls-operations.mjs";
+import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence } from "./owner-controls-operations.mjs";
 
 test("performance evidence calculates percentiles from actual timing samples and remains degraded", () => {
   const result = summarizePerformanceEvidence({
@@ -25,6 +25,34 @@ test("performance evidence stays untested without samples and stale when all sam
     checkedAt: "2026-12-07T00:00:00.000Z"
   });
   assert.equal(stale.status, "Stale");
+});
+
+test("invoice regression status stays degraded even when current-main CI passes", () => {
+  const result = summarizeInvoiceRegressionEvidence({
+    githubDeployment: {
+      mainSha: "a".repeat(40),
+      workflows: [{ name: "CI", headSha: "a".repeat(40), status: "completed", conclusion: "success" }]
+    }
+  });
+  assert.equal(result.status, "Degraded");
+  assert.match(result.summary, /Live invoice totals, payment settlement and financial reconciliation are not verified/);
+});
+
+test("invoice regression status rejects stale and failed CI evidence", () => {
+  const stale = summarizeInvoiceRegressionEvidence({
+    githubDeployment: {
+      mainSha: "a".repeat(40),
+      workflows: [{ name: "CI", headSha: "b".repeat(40), status: "completed", conclusion: "success" }]
+    }
+  });
+  assert.equal(stale.status, "Stale");
+  const failed = summarizeInvoiceRegressionEvidence({
+    githubDeployment: {
+      mainSha: "a".repeat(40),
+      workflows: [{ name: "CI", headSha: "a".repeat(40), status: "completed", conclusion: "failure" }]
+    }
+  });
+  assert.equal(failed.status, "Failed");
 });
 
 test("executive overview reports evidence coverage and does not claim health with untested departments", () => {
