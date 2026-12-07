@@ -31,4 +31,8 @@ test("GitHub workflow uses short-lived OIDC identity and does not store service 
   assert.match(workflow, /cron: "41 \* \* \* \*"/);
   assert.match(workflow, /scheduled owner diagnostics/);
   assert.doesNotMatch(workflow, /SUPABASE_SERVICE_ROLE_KEY|SUPABASE_ANON_KEY|OWNER_AUTH_USER_ID/);
+  assert.doesNotMatch(workflow, /process\.exit\(0\)/);
+  assert.match(workflow, /result\.accepted !== true/);
+  assert.match(workflow, /result\.source !== "github_actions"/);
+  assert.match(workflow, /no successful run can be claimed/);
 });

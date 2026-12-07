@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
 import { validateOwnerBrowserScanReport, validateOwnerCountryOperationsReport, validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
+import { runProtectedApiDiagnostics } from "../_shared/owner-controls-diagnostics.mjs";
 import {
   isTrustedOwnerControlsWorkflowClaims,
   OWNER_CONTROLS_OIDC_AUDIENCE,
@@ -56,18 +57,53 @@ Deno.serve(async (req) => {
     ? (payload as Record<string, unknown>).scope : null;
   const isBrowserReport = reportScope === "public browser rendering and asset checks";
   const isCountryReport = reportScope === "seven-country tax and currency regression";
-  const validation = isBrowserReport
-    ? validateOwnerBrowserScanReport(payload)
-    : isCountryReport
-      ? validateOwnerCountryOperationsReport(payload)
-      : validateOwnerPublicScanReport(payload);
+  const isScheduledDiagnostics = reportScope === "scheduled owner diagnostics";
+  const validation = isScheduledDiagnostics
+    ? { valid: true, report: null, reason: null }
+    : isBrowserReport
+      ? validateOwnerBrowserScanReport(payload)
+      : isCountryReport
+        ? validateOwnerCountryOperationsReport(payload)
+        : validateOwnerPublicScanReport(payload);
   const validatedReport = validation.report;
-  if (!validation.valid || !validatedReport) {
+  if (!isScheduledDiagnostics && (!validation.valid || !validatedReport)) {
     const label = isBrowserReport ? "browser" : isCountryReport ? "country operations" : "public scan";
     return json({ error: `Invalid ${label} report`, reason: validation.reason }, 400);
   }
 
   const client = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
+  if (isScheduledDiagnostics) {
+    const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+    if (!anonKey) return json({ error: "API diagnostic configuration is unavailable" }, 503);
+    const apiReport = await runProtectedApiDiagnostics({ supabaseUrl, anonKey });
+    const [apiResult, databaseResult, securityResult] = await Promise.all([
+      client.rpc("owner_controls_record_api_diagnostics", {
+        p_checked_at: apiReport.checkedAt,
+        p_results: apiReport.results,
+        p_actor_user_id: null
+      }),
+      client.rpc("owner_controls_run_database_diagnostics", { p_actor_user_id: null }),
+      client.rpc("owner_controls_run_security_diagnostics", { p_actor_user_id: null })
+    ]);
+    const failures = [
+      apiResult.error && "API diagnostics",
+      databaseResult.error && "database diagnostics",
+      securityResult.error && "security diagnostics"
+    ].filter(Boolean);
+    if (failures.length) {
+      return json({ error: "Some scheduled diagnostics could not be stored", failedDepartments: failures }, 503);
+    }
+    return json({
+      accepted: true,
+      source: "github_actions",
+      checkedAt: apiReport.checkedAt,
+      api: apiResult.data,
+      database: databaseResult.data,
+      security: securityResult.data
+    }, 201);
+  }
+  if (!validatedReport) return json({ error: "Invalid report" }, 400);
+
   const rpc = isBrowserReport ? "owner_controls_ingest_browser_scan"
     : isCountryReport ? "owner_controls_ingest_country_operations"
       : "owner_controls_ingest_public_scan";

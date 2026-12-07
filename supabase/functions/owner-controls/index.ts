@@ -1,5 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
+import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-github.mjs";
+import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence, summarizeWorkflowVerificationEvidence } from "../_shared/owner-controls-operations.mjs";
+import { summarizeOwnerRootCauses } from "../_shared/owner-controls-root-cause.mjs";
 
 const allowedOrigins = new Set([
   "https://plivex.in",
@@ -75,6 +78,30 @@ async function runProtectedApiDiagnostics(supabaseUrl: string, anonKey: string) 
     }
   }));
   return { checkedAt, results };
+}
+
+async function loadGitHubDeploymentEvidence() {
+  const checkedAt = new Date().toISOString();
+  const headers = {
+    Accept: "application/vnd.github+json",
+    "User-Agent": "Plivex-Owner-Controls",
+    "X-GitHub-Api-Version": "2022-11-28"
+  };
+  const options = { headers, signal: AbortSignal.timeout(7000) };
+  try {
+    const [commitResponse, runsResponse] = await Promise.all([
+      fetch("https://api.github.com/repos/pycgamingstudio-sys/Plivex.in/commits/main", options),
+      fetch("https://api.github.com/repos/pycgamingstudio-sys/Plivex.in/actions/runs?branch=main&per_page=100", options)
+    ]);
+    if (!commitResponse.ok || !runsResponse.ok) {
+      const status = !commitResponse.ok ? commitResponse.status : runsResponse.status;
+      return { status: "Unavailable", checkedAt, summary: `GitHub deployment evidence could not be loaded (HTTP ${status}).` };
+    }
+    const [commit, runPayload] = await Promise.all([commitResponse.json(), runsResponse.json()]);
+    return summarizeGitHubDeploymentEvidence({ commit, workflowRuns: runPayload?.workflow_runs, checkedAt });
+  } catch {
+    return { status: "Unavailable", checkedAt, summary: "GitHub deployment evidence could not be reached; no health state was inferred." };
+  }
 }
 
 Deno.serve(async (req) => {
@@ -259,13 +286,14 @@ Deno.serve(async (req) => {
     } }, 200, origin);
   }
 
-  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult, securityDiagnosticsResult, browserDiagnosticsResult] = await Promise.all([
+  const [agtiResult, registryResult, apiDiagnosticsResult, databaseDiagnosticsResult, securityDiagnosticsResult, browserDiagnosticsResult, customerOverviewResult] = await Promise.all([
     admin.rpc("agti_get_source_watch_overview"),
     admin.rpc("owner_controls_modules_overview"),
     admin.rpc("owner_controls_api_diagnostics_overview"),
     admin.rpc("owner_controls_database_diagnostics_overview"),
     admin.rpc("owner_controls_security_diagnostics_overview"),
-    admin.rpc("owner_controls_browser_scan_overview")
+    admin.rpc("owner_controls_browser_scan_overview"),
+    admin.rpc("owner_controls_customer_overview")
   ]);
   const agtiOverview = agtiResult.data;
   const moduleRegistry = registryResult.data;
@@ -273,6 +301,20 @@ Deno.serve(async (req) => {
   const databaseDiagnosticsOverview = databaseDiagnosticsResult.data;
   const securityDiagnosticsOverview = securityDiagnosticsResult.data;
   const browserDiagnosticsOverview = browserDiagnosticsResult.data;
+  const githubDeploymentOverview = await loadGitHubDeploymentEvidence();
+  const systemConfigurationChecks = [
+    { key: "SUPABASE_URL", configured: Boolean(supabaseUrl) },
+    { key: "SUPABASE_ANON_KEY", configured: Boolean(anonKey) },
+    { key: "SUPABASE_SERVICE_ROLE_KEY", configured: Boolean(serviceRoleKey) },
+    { key: "OWNER_AUTH_USER_ID", configured: Boolean(ownerId) }
+  ];
+  const systemConfigurationOverview = {
+    status: "Degraded",
+    configuredCount: systemConfigurationChecks.filter((item) => item.configured).length,
+    totalCount: systemConfigurationChecks.length,
+    checks: systemConfigurationChecks,
+    summary: "Core Owner Controls runtime variables are present. Secret values are never returned. Third-party payment, email, WhatsApp, external API and Cloudflare deployment credentials are outside this limited check."
+  };
   const moduleStatuses: Record<string, string> = {};
   const moduleSummaries: Record<string, string> = {};
   for (const module of moduleRegistry?.modules || []) {
@@ -281,6 +323,24 @@ Deno.serve(async (req) => {
   }
   Object.assign(moduleStatuses, overview.moduleStatuses || {});
   Object.assign(moduleSummaries, overview.moduleSummaries || {});
+  moduleStatuses["GitHub & Deployment Center"] = githubDeploymentOverview.status;
+  moduleSummaries["GitHub & Deployment Center"] = githubDeploymentOverview.summary;
+  moduleStatuses["System Configuration"] = systemConfigurationOverview.status;
+  moduleSummaries["System Configuration"] = systemConfigurationOverview.summary;
+  const invoiceRegressionOverview = summarizeInvoiceRegressionEvidence({ githubDeployment: githubDeploymentOverview });
+  const workflowVerificationOverview = summarizeWorkflowVerificationEvidence({ githubDeployment: githubDeploymentOverview });
+  moduleStatuses["Button & Workflow Verification"] = workflowVerificationOverview.status;
+  moduleSummaries["Button & Workflow Verification"] = workflowVerificationOverview.summary;
+  moduleStatuses["Invoice & Financial Verification"] = invoiceRegressionOverview.status;
+  moduleSummaries["Invoice & Financial Verification"] = invoiceRegressionOverview.summary;
+  const customerManagement = customerOverviewResult.data;
+  if (customerOverviewResult.error || !customerManagement) {
+    moduleStatuses["Customer Management"] = "Unavailable";
+    moduleSummaries["Customer Management"] = "Aggregate customer storage evidence could not be loaded.";
+  } else {
+    moduleStatuses["Customer Management"] = customerManagement.status || "Untested";
+    moduleSummaries["Customer Management"] = `Aggregate client records only: India ${customerManagement.indiaClientCount ?? "—"}, Global ${customerManagement.globalClientCount ?? "—"}, total ${customerManagement.totalClientCount ?? "—"}. ${customerManagement.scope || "Customer CRUD workflows and tenant isolation are not certified by this check."}`;
+  }
   if (agtiResult.error || !agtiOverview) {
     moduleStatuses["Autonomous Global Tax Intelligence (AGTI)"] = "Unavailable";
     moduleSummaries["Autonomous Global Tax Intelligence (AGTI)"] = "AGTI evidence could not be loaded from the private source-watch store.";
@@ -324,8 +384,45 @@ Deno.serve(async (req) => {
     moduleStatuses["Security Operations Center"] = "Unavailable";
     moduleSummaries["Security Operations Center"] = "Persisted security diagnostic evidence could not be loaded.";
   }
+  const performanceOverview = summarizePerformanceEvidence({
+    apiChecks: apiDiagnosticsOverview?.checks || [],
+    browserChecks: browserDiagnosticsOverview?.checks || [],
+    publicChecks: overview.recentChecks || [],
+    apiCheckedAt: apiDiagnosticsOverview?.run?.checkedAt || null,
+    browserCheckedAt: browserDiagnosticsOverview?.run?.checkedAt || null,
+    publicCheckedAt: overview.lastRunAt || null,
+    checkedAt: new Date().toISOString()
+  });
+  moduleStatuses["Performance Intelligence"] = performanceOverview.status;
+  moduleSummaries["Performance Intelligence"] = performanceOverview.summary;
+
+  const rootCauseStatuses = { ...moduleStatuses };
+  const rootCauseSummaries = { ...moduleSummaries };
+  delete rootCauseStatuses["AI Root Cause Detective"];
+  delete rootCauseSummaries["AI Root Cause Detective"];
+  delete rootCauseStatuses["Executive Overview"];
+  delete rootCauseSummaries["Executive Overview"];
+  const rootCauseOverview = summarizeOwnerRootCauses({
+    moduleStatuses: rootCauseStatuses,
+    moduleSummaries: rootCauseSummaries,
+    openIncidents: overview.openIncidents || 0
+  });
+  moduleStatuses["AI Root Cause Detective"] = rootCauseOverview.status;
+  moduleSummaries["AI Root Cause Detective"] = rootCauseOverview.summary;
+
+  const executiveOverview = summarizeExecutiveOverview({
+    moduleStatuses,
+    openIncidents: overview.openIncidents || 0
+  });
+  moduleStatuses["Executive Overview"] = executiveOverview.status;
+  moduleSummaries["Executive Overview"] = executiveOverview.summary;
   return json({ authorized: true, overview: {
     ...overview, moduleStatuses, moduleSummaries,
-    agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null
+    agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null,
+    githubDeployment: githubDeploymentOverview,
+    customerManagement: customerManagement || null,
+    systemConfiguration: systemConfigurationOverview,
+    invoiceRegression: invoiceRegressionOverview,
+    performanceOverview, workflowVerificationOverview, rootCauseOverview, executiveOverview
   } }, 200, origin);
 });
