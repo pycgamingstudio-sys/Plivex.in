@@ -393,6 +393,13 @@ BEGIN
   IF (SELECT status FROM owner_controls.module_registry WHERE module_key='database-inspector') <> 'Verified healthy' THEN
     RAISE EXCEPTION 'Database Inspector module did not reflect actual diagnostic evidence';
   END IF;
+END;
+
+$database_diagnostics_behavior$;
+RESET ROLE;
+
+DO $database_diagnostics_audit_check$
+BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM owner_controls.audit_events
     WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
@@ -405,5 +412,4 @@ BEGIN
     RAISE EXCEPTION 'diagnostic audit events are missing the verified owner actor';
   END IF;
 END;
-$database_diagnostics_behavior$;
-RESET ROLE;
+$database_diagnostics_audit_check$;
