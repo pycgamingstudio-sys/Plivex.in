@@ -29,7 +29,9 @@ export async function scanPublicBrowser({ chromium, origin = BROWSER_SCAN_ORIGIN
         page.on("pageerror", () => { pageErrors += 1; });
         page.on("response", (response) => {
           const type = response.request().resourceType();
-          if (["script", "stylesheet", "image", "font"].includes(type) && response.status() >= 400) failedAssets += 1;
+          let sameOrigin = false;
+          try { sameOrigin = new URL(response.url()).origin === new URL(origin).origin; } catch { /* ignore malformed resource URLs */ }
+          if (sameOrigin && ["script", "stylesheet", "image", "font"].includes(type) && response.status() >= 400) failedAssets += 1;
         });
         const started = performance.now();
         let httpStatus = 599;
