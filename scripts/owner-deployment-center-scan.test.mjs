@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { collectDeploymentReport } from "./owner-deployment-center-scan.mjs";
 import { validateOwnerDeploymentReport } from "../supabase/functions/_shared/owner-controls-evidence.mjs";
+import { readFile } from "node:fs/promises";
 
 const WORKFLOW_NAMES = [
   "CI","CodeQL Security Analysis","Deploy Plivex to Cloudflare Worker",
@@ -91,4 +92,19 @@ test("deployment report validator rejects inconsistent or untrusted deployment e
   assert.equal(validateOwnerDeploymentReport(altered,now+1000).valid,false);
   const duplicate={...report,workflowResults:[...report.workflowResults,report.workflowResults[0]]};
   assert.equal(validateOwnerDeploymentReport(duplicate,now+1000).valid,false);
+});
+
+test("owner deployment dashboard action is protected and the UI reports actual Cloudflare evidence",async()=>{
+  const [handler,controls]=await Promise.all([
+    readFile(new URL("../supabase/functions/owner-controls/index.ts",import.meta.url),"utf8"),
+    readFile(new URL("../src/pages/Controls.jsx",import.meta.url),"utf8")
+  ]);
+  const ownerCheck=handler.indexOf("const access = evaluateOwnerControlsAccess");
+  const action=handler.indexOf('body.action === "deployment_overview"');
+  assert.ok(ownerCheck>=0 && action>ownerCheck);
+  for(const phrase of [
+    "GitHub &amp; Deployment Center","Cloudflare active version",
+    "Main branch SHA","Worker traffic","Live homepage",
+    "Cloudflare API version metadata does not expose a source Git SHA"
+  ]) assert.ok(controls.includes(phrase),`missing deployment UI phrase: ${phrase}`);
 });
