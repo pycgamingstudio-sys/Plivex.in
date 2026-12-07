@@ -197,6 +197,10 @@ BEGIN
     'IN-CBIC-TAX-INFO',now(),200,repeat('b',64),NULL,NULL,NULL,
     '{"collector":"migration-test","sourceExcerpt":"GST rate notice effective 2026-04-01 at 18%","documentTitle":"GST notification","preliminaryAnalysis":{"candidateType":"possible_rate_reference","possibleRates":["18%"],"possibleDates":["2026-04-01"]}}'::jsonb
   );
+  PERFORM public.agti_record_tax_source_observation(
+    'IN-CBIC-TAX-INFO',now(),200,repeat('b',64),NULL,NULL,NULL,
+    '{"collector":"migration-test","sourceExcerpt":"GST rate notice refreshed excerpt at 18%","documentTitle":"GST notification refreshed","preliminaryAnalysis":{"candidateType":"possible_rate_reference","possibleRates":["18%"],"possibleDates":["2026-04-01"]}}'::jsonb
+  );
   IF v_second->>'status' <> 'changed' OR v_second->>'candidateId' IS NULL THEN
     RAISE EXCEPTION 'changed source hash did not create a review candidate';
   END IF;
@@ -252,7 +256,7 @@ BEGIN
   v_queue := public.owner_controls_agti_review_queue();
   IF jsonb_array_length(v_queue->'sources') <> 14
      OR jsonb_array_length(v_queue->'candidates') <> 1
-     OR COALESCE(v_queue->'candidates'->0->>'sourceExcerpt','') NOT LIKE 'GST rate notice%'
+     OR COALESCE(v_queue->'candidates'->0->>'sourceExcerpt','') NOT LIKE 'GST rate notice refreshed%'
      OR COALESCE(v_queue->'candidates'->0->'preliminaryAnalysis'->>'candidateType','') <> 'possible_rate_reference' THEN
     RAISE EXCEPTION 'AGTI owner review queue did not return expected sources and pending candidate';
   END IF;
