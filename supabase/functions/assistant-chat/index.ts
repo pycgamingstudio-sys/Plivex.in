@@ -385,7 +385,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     });
     let agtiOwnerContext: Record<string, unknown> | null = null;
     if (agtiOwnerEligible) {
-      const { data: agtiQueue, error: agtiQueueError } = await quotaAdmin.rpc("owner_controls_agti_review_queue");
+      const { data: agtiQueue, error: agtiQueueError } = await quotaAdmin.rpc("owner_controls_agti_nova_context");
       if (!agtiQueueError && agtiQueue) agtiOwnerContext = buildAgtiOwnerContext(agtiQueue);
       else console.warn("Owner AGTI context could not be loaded", { userId: user.id });
     }
