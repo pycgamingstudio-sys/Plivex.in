@@ -37,6 +37,7 @@ $diagnostic_fixture_tables$;
 \i supabase/migrations/20261206200000_agti_cbic_gst_watch_url.sql
 \i supabase/migrations/20261207150000_owner_controls_api_diagnostics.sql
 \i supabase/migrations/20261207160000_owner_controls_security_diagnostics.sql
+\i supabase/migrations/20261207180000_owner_controls_scheduled_diagnostics.sql
 
 DO $$
 DECLARE
@@ -1067,3 +1068,52 @@ $country_ops_behavior$;
 RESET ROLE;
 
 SELECT 'owner seven-country operations integration tests passed' AS result;
+
+SET ROLE service_role;
+DO $scheduled_owner_diagnostics$
+DECLARE
+  v_api_results jsonb := '[]'::jsonb;
+  v_function text;
+  v_api jsonb;
+  v_database jsonb;
+  v_security jsonb;
+  v_audit_count integer;
+BEGIN
+  FOREACH v_function IN ARRAY ARRAY[
+    'save-invoice','global-invoices','global-quotations',
+    'workspace-records','assistant-chat','owner-controls'
+  ]
+  LOOP
+    v_api_results := v_api_results || jsonb_build_array(jsonb_build_object(
+      'functionName',v_function,'status','passed','httpStatus',401,
+      'durationMs',5,'responseClass','gateway_auth_rejection'
+    ));
+  END LOOP;
+
+  v_api := public.owner_controls_record_api_diagnostics(now(),v_api_results,NULL);
+  IF v_api->>'status'<>'Verified healthy' OR (v_api->>'passedCount')::integer<>6 THEN
+    RAISE EXCEPTION 'Scheduled API diagnostics did not record the complete protected-function matrix: %',v_api;
+  END IF;
+
+  v_database := public.owner_controls_run_database_diagnostics(NULL);
+  IF v_database->>'status' NOT IN ('Verified healthy','Degraded','Failed') THEN
+    RAISE EXCEPTION 'Scheduled database diagnostics returned an invalid status: %',v_database;
+  END IF;
+
+  v_security := public.owner_controls_run_security_diagnostics(NULL);
+  IF v_security->>'status' NOT IN ('Verified healthy','Degraded','Failed') THEN
+    RAISE EXCEPTION 'Scheduled security diagnostics returned an invalid status: %',v_security;
+  END IF;
+
+  SELECT count(*)::integer INTO v_audit_count
+  FROM owner_controls.audit_events
+  WHERE source='github_actions' AND actor_user_id IS NULL
+    AND action IN ('api_diagnostics_recorded','database_diagnostics_recorded','security_diagnostics_recorded');
+  IF v_audit_count<>3 THEN
+    RAISE EXCEPTION 'Automated diagnostics must write three system-attributed audit events; found %',v_audit_count;
+  END IF;
+END;
+$scheduled_owner_diagnostics$;
+RESET ROLE;
+
+SELECT 'scheduled owner diagnostics integration tests passed' AS result;
