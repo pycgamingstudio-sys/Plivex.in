@@ -66,7 +66,9 @@ export function summarizePerformanceEvidence({
  * @param {{moduleStatuses?: Record<string, string>, openIncidents?: number}} [input]
  */
 export function summarizeExecutiveOverview({ moduleStatuses = {}, openIncidents = 0 } = {}) {
-  const values = Object.values(moduleStatuses);
+  const values = Object.entries(moduleStatuses)
+    .filter(([name]) => name !== "Executive Overview")
+    .map(([, value]) => value);
   const total = values.length;
   const count = (status) => values.filter((value) => value === status).length;
   const verified = count("Verified healthy");
@@ -79,6 +81,6 @@ export function summarizeExecutiveOverview({ moduleStatuses = {}, openIncidents 
   const status = failed > 0 ? "Failed"
     : total > 0 && verified === total && openIncidents === 0 ? "Verified healthy"
       : total === 0 ? "Untested" : "Degraded";
-  const summary = `Verified ${verified} of ${total} departments; ${failed} failed, ${degraded} degraded, ${untested} untested, ${stale} stale, ${unavailable} unavailable and ${notConfigured} not configured; ${Math.max(0, Number(openIncidents) || 0)} open incidents. This is an evidence coverage summary, not a revenue or financial forecast.`;
+  const summary = `Verified ${verified} of ${total} other departments; ${failed} failed, ${degraded} degraded, ${untested} untested, ${stale} stale, ${unavailable} unavailable and ${notConfigured} not configured; ${Math.max(0, Number(openIncidents) || 0)} open incidents. This is an evidence coverage summary, not a revenue or financial forecast.`;
   return { status, summary, counts: { total, verified, failed, degraded, untested, stale, unavailable, notConfigured }, openIncidents: Math.max(0, Number(openIncidents) || 0) };
 }
