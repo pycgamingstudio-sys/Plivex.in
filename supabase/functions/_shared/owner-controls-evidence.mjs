@@ -170,3 +170,91 @@ export function validateOwnerCountryOperationsReport(report, now = Date.now()) {
     results
   }};
 }
+
+export const OWNER_DEPLOYMENT_WORKFLOWS = Object.freeze([
+  "CI","CodeQL Security Analysis","Deploy Plivex to Cloudflare Worker",
+  "Owner health scan","Owner browser rendering scan",
+  "Owner seven-country tax and currency regression","AGTI official tax source watch"
+]);
+
+export function validateOwnerDeploymentReport(report, now = Date.now()) {
+  if (!report || typeof report !== "object" || Array.isArray(report)
+    || report.scope !== "GitHub and Cloudflare deployment center"
+    || !/^([0-9a-f]{40})$/i.test(report.mainSha || "")
+    || !Array.isArray(report.workflowResults) || report.workflowResults.length!==7
+    || !report.cloudflare || !report.live || !report.summary) {
+    return { valid:false,reason:"invalid_deployment_report" };
+  }
+  const checkedAt=Date.parse(report.checkedAt);
+  if (!Number.isFinite(checkedAt) || checkedAt>now+5*60_000 || checkedAt<now-2*60*60_000) {
+    return { valid:false,reason:"invalid_timestamp" };
+  }
+  const seen=new Set();
+  const workflowResults=[];
+  for(const item of report.workflowResults) {
+    if(!item || typeof item!=="object" || !OWNER_DEPLOYMENT_WORKFLOWS.includes(item.name)
+      || seen.has(item.name)
+      || !["Verified healthy","Degraded","Failed","Stale","Unavailable","Not configured","Untested"].includes(item.status)
+      || ![null,"success","failure","cancelled","skipped"].includes(item.conclusion)
+      || (item.headSha!==null && !/^([0-9a-f]{40})$/i.test(item.headSha))
+      || (item.runId!==null && !Number.isSafeInteger(item.runId))
+      || (item.runUrl!==null && (typeof item.runUrl!=="string" || !item.runUrl.startsWith("https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/")))
+      || (item.updatedAt!==null && !Number.isFinite(Date.parse(item.updatedAt)))) {
+      return { valid:false,reason:"invalid_deployment_workflow" };
+    }
+    seen.add(item.name);
+    workflowResults.push({
+      name:item.name,status:item.status,conclusion:item.conclusion,
+      headSha:item.headSha,runId:item.runId,runUrl:item.runUrl,
+      createdAt:item.createdAt,updatedAt:item.updatedAt,
+      requiredMainSha:item.requiredMainSha===true
+    });
+  }
+  if(OWNER_DEPLOYMENT_WORKFLOWS.some((name)=>!seen.has(name))) {
+    return { valid:false,reason:"incomplete_deployment_workflow_matrix" };
+  }
+  const cf=report.cloudflare;
+  const live=report.live;
+  if(!["Verified healthy","Degraded","Failed","Stale","Not configured"].includes(cf.status)
+    || cf.workerName!=="plivex-in"
+    || (cf.deploymentId!==null && typeof cf.deploymentId!=="string")
+    || (cf.activeVersionId!==null && typeof cf.activeVersionId!=="string")
+    || (cf.activeVersionNumber!==null && !Number.isSafeInteger(cf.activeVersionNumber))
+    || !Number.isFinite(cf.trafficPercentage) || cf.trafficPercentage<0 || cf.trafficPercentage>100
+    || !Number.isSafeInteger(cf.activeVersionCount) || typeof cf.deploymentAfterRunStarted!=="boolean"
+    || !["Verified healthy","Failed"].includes(live.status)
+    || !Number.isSafeInteger(live.httpStatus) || live.httpStatus<100 || live.httpStatus>599
+    || !Number.isFinite(live.durationMs) || live.durationMs<0) {
+    return { valid:false,reason:"invalid_deployment_health" };
+  }
+  const healthy=workflowResults.filter((item)=>item.status==="Verified healthy").length;
+  const failed=workflowResults.filter((item)=>item.status==="Failed").length;
+  const staleOrPending=workflowResults.filter((item)=>["Stale","Not configured","Degraded","Unavailable","Untested"].includes(item.status)).length;
+  const deploy=workflowResults.find((item)=>item.name==="Deploy Plivex to Cloudflare Worker");
+  if(report.summary.workflowsTotal!==7 || report.summary.healthyWorkflows!==healthy
+    || report.summary.failedWorkflows!==failed || report.summary.staleOrPendingWorkflows!==staleOrPending
+    || report.summary.mainSha!==report.mainSha || report.summary.deployWorkflowSha!==(deploy?.headSha||null)
+    || report.summary.cloudflareTrafficPercentage!==cf.trafficPercentage
+    || report.summary.liveHttpStatus!==live.httpStatus) {
+    return { valid:false,reason:"inconsistent_deployment_summary" };
+  }
+  const shouldFail=failed>0 || cf.status==="Failed" || live.status==="Failed";
+  const shouldDegrade=!shouldFail && (staleOrPending>0 || cf.status!=="Verified healthy"
+    || live.status!=="Verified healthy" || !cf.deploymentAfterRunStarted);
+  const status=shouldFail?"Failed":shouldDegrade?"Degraded":"Verified healthy";
+  if(report.status!==status) return { valid:false,reason:"inconsistent_deployment_status" };
+  return { valid:true,report:{
+    checkedAt:new Date(checkedAt).toISOString(),scope:report.scope,status,
+    mainSha:report.mainSha,workflowResults,
+    cloudflare:{
+      status:cf.status,workerName:cf.workerName,deploymentId:cf.deploymentId,
+      deploymentCreatedAt:cf.deploymentCreatedAt,source:cf.source,strategy:cf.strategy,
+      activeVersionId:cf.activeVersionId,activeVersionNumber:cf.activeVersionNumber,
+      activeVersionCreatedAt:cf.activeVersionCreatedAt,trafficPercentage:cf.trafficPercentage,
+      activeVersionCount:cf.activeVersionCount,deploymentAfterRunStarted:cf.deploymentAfterRunStarted
+    },
+    live:{status:live.status,httpStatus:live.httpStatus,durationMs:live.durationMs},
+    summary:report.summary,
+    limitation:String(report.limitation||"Cloudflare deployment metadata does not provide a cryptographic source SHA binding.")
+  }};
+}
