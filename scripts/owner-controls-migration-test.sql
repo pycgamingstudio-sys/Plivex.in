@@ -653,3 +653,74 @@ END;
 $incident_ops_audit$;
 
 SELECT 'owner incident, notification and audit integration tests passed' AS result;
+
+\i supabase/migrations/20261207120000_owner_controls_nova_monitoring.sql
+
+CREATE TABLE IF NOT EXISTS public.nova_request_metrics(
+  request_id text,request_class text,provider text,model text,status integer,
+  duration_ms integer,ttft_ms integer,created_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS public.nova_slo_alert_events(
+  request_id text,request_class text,provider text,model text,status integer,
+  duration_ms integer,ttft_ms integer,duration_threshold_ms integer,
+  ttft_threshold_ms integer,breaches text[],created_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS public.nova_scheduled_tasks(
+  id uuid PRIMARY KEY,enabled boolean,next_run_at timestamptz,last_status text,last_run_at timestamptz
+);
+CREATE TABLE IF NOT EXISTS public.nova_task_runs(
+  id uuid PRIMARY KEY,status text,created_at timestamptz
+);
+
+INSERT INTO public.nova_request_metrics(request_id,request_class,provider,model,status,duration_ms,ttft_ms,created_at)
+VALUES
+('owner-controls-nova-test-1','chat','gemini','test-model',200,100,40,now()),
+('owner-controls-nova-test-2','chat','gemini','test-model',500,300,80,now());
+INSERT INTO public.nova_slo_alert_events(request_id,request_class,provider,model,status,duration_ms,ttft_ms,duration_threshold_ms,ttft_threshold_ms,breaches,created_at)
+VALUES('owner-controls-nova-test-2','chat','gemini','test-model',500,300,80,250,100,ARRAY['duration'],now());
+INSERT INTO public.nova_scheduled_tasks(id,enabled,next_run_at,last_status,last_run_at)
+VALUES('00000000-0000-4000-8000-000000000201',true,now()-interval '10 minutes','failed',now()-interval '1 hour');
+INSERT INTO public.nova_task_runs(id,status,created_at)
+VALUES('00000000-0000-4000-8000-000000000202','failed',now());
+
+DO $nova_monitoring_permissions$
+BEGIN
+  IF has_function_privilege('anon','public.owner_controls_nova_monitoring_overview()','EXECUTE')
+    OR has_function_privilege('authenticated','public.owner_controls_nova_monitoring_overview()','EXECUTE')
+    OR NOT has_function_privilege('service_role','public.owner_controls_nova_monitoring_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Nova monitoring RPC grants are not least-privilege';
+  END IF;
+END;
+$nova_monitoring_permissions$;
+
+SET ROLE service_role;
+DO $nova_monitoring_behavior$
+DECLARE
+  v_report jsonb;
+BEGIN
+  v_report:=public.owner_controls_nova_monitoring_overview();
+  IF v_report->>'status'<>'Failed'
+    OR v_report->'requests24h'->>'count'<>'2'
+    OR v_report->'requests24h'->>'errors'<>'1'
+    OR v_report->'sloAlerts24h'->>'count'<>'1'
+    OR v_report->'scheduledTasks'->>'overdue'<>'1'
+    OR v_report->'scheduledTasks'->>'failedTaskRuns24h'<>'1' THEN
+    RAISE EXCEPTION 'Nova monitoring did not aggregate the isolated failure fixtures: %',v_report;
+  END IF;
+  IF v_report ? 'prompt' OR v_report ? 'secret' OR v_report ? 'messages'
+    OR v_report ? 'memories' OR v_report ? 'attachments' THEN
+    RAISE EXCEPTION 'Nova monitoring exposed private content or scheduler secrets';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='nova-ai-monitoring')<>'Failed' THEN
+    RAISE EXCEPTION 'Nova monitoring module did not reflect failed telemetry';
+  END IF;
+END;
+$nova_monitoring_behavior$;
+RESET ROLE;
+
+DELETE FROM public.nova_request_metrics WHERE request_id LIKE 'owner-controls-nova-test-%';
+DELETE FROM public.nova_slo_alert_events WHERE request_id='owner-controls-nova-test-2';
+DELETE FROM public.nova_scheduled_tasks WHERE id='00000000-0000-4000-8000-000000000201';
+DELETE FROM public.nova_task_runs WHERE id='00000000-0000-4000-8000-000000000202';
+
+SELECT 'owner Nova monitoring integration tests passed' AS result;
