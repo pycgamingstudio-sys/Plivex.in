@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
-import { validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
+import { validateOwnerBrowserScanReport, validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
 import {
   isTrustedOwnerControlsWorkflowClaims,
   OWNER_CONTROLS_OIDC_AUDIENCE,
@@ -52,13 +52,21 @@ Deno.serve(async (req) => {
   let payload: unknown;
   try { payload = JSON.parse(raw); } catch { return json({ error: "Invalid JSON report" }, 400); }
 
-  const validation = validateOwnerPublicScanReport(payload);
+  const isBrowserReport = !!payload && typeof payload === "object"
+    && (payload as Record<string, unknown>).scope === "public browser rendering and asset checks";
+  const validation = isBrowserReport
+    ? validateOwnerBrowserScanReport(payload)
+    : validateOwnerPublicScanReport(payload);
   const validatedReport = validation.report;
-  if (!validation.valid || !validatedReport) return json({ error: "Invalid public scan report", reason: validation.reason }, 400);
+  if (!validation.valid || !validatedReport) {
+    return json({ error: isBrowserReport ? "Invalid browser scan report" : "Invalid public scan report", reason: validation.reason }, 400);
+  }
 
   const client = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  const { data: runId, error } = await client.rpc("owner_controls_ingest_public_scan", { p_report: validatedReport });
-  if (error || !runId) return json({ error: "Evidence could not be stored" }, 503);
+  const rpc = isBrowserReport ? "owner_controls_ingest_browser_scan" : "owner_controls_ingest_public_scan";
+  const { data: stored, error } = await client.rpc(rpc, { p_report: validatedReport });
+  if (error || !stored) return json({ error: "Evidence could not be stored" }, 503);
+  const runId = typeof stored === "string" ? stored : stored.runId;
 
   return json({
     accepted: true, runId, checkedAt: validatedReport.checkedAt,
