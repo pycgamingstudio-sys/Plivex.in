@@ -14,6 +14,7 @@ CREATE SCHEMA global;
 \i supabase/migrations/20261206180000_agti_owner_overview.sql
 \i supabase/migrations/20261206190000_owner_controls_module_registry_agti_review.sql
 \i supabase/migrations/20261206200000_agti_cbic_gst_watch_url.sql
+\i supabase/migrations/20261207150000_owner_controls_api_diagnostics.sql
 
 DO $$
 DECLARE
@@ -269,3 +270,64 @@ END;
 $agti_cbic_source_check$;
 
 SELECT 'owner-controls and AGTI migration integration tests passed' AS result;
+
+
+DO $api_diagnostics_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.api_diagnostic_runs'::regclass)
+     OR NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.api_diagnostic_checks'::regclass) THEN
+    RAISE EXCEPTION 'API diagnostic evidence tables must have RLS enabled';
+  END IF;
+  IF has_table_privilege('anon','owner_controls.api_diagnostic_runs','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.api_diagnostic_runs','SELECT')
+     OR has_table_privilege('anon','owner_controls.api_diagnostic_checks','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.api_diagnostic_checks','SELECT') THEN
+    RAISE EXCEPTION 'browser roles must not read API diagnostic evidence tables directly';
+  END IF;
+  IF has_function_privilege('anon','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_record_api_diagnostics(timestamp with time zone,jsonb)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_api_diagnostics_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_api_diagnostics_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'API diagnostic RPC grants are not least-privilege';
+  END IF;
+END;
+$api_diagnostics_permissions$;
+
+SET ROLE service_role;
+DO $api_diagnostics_behavior$
+DECLARE
+  v_results jsonb := jsonb_build_array(
+    jsonb_build_object('functionName','save-invoice','status','passed','httpStatus',401,'durationMs',10,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','global-invoices','status','passed','httpStatus',401,'durationMs',11,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','global-quotations','status','passed','httpStatus',401,'durationMs',12,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','workspace-records','status','passed','httpStatus',403,'durationMs',13,'responseClass','handler_auth_rejection'),
+    jsonb_build_object('functionName','assistant-chat','status','passed','httpStatus',401,'durationMs',14,'responseClass','gateway_auth_rejection'),
+    jsonb_build_object('functionName','owner-controls','status','failed','httpStatus',200,'durationMs',15,'responseClass','unexpected_response')
+  );
+  v_saved jsonb;
+  v_overview jsonb;
+BEGIN
+  v_saved := public.owner_controls_record_api_diagnostics(now(),v_results);
+  IF v_saved->>'status' <> 'Failed'
+     OR v_saved->>'passedCount' <> '5'
+     OR v_saved->>'failedCount' <> '1' THEN
+    RAISE EXCEPTION 'API diagnostics did not preserve mixed pass/fail results';
+  END IF;
+  v_overview := public.owner_controls_api_diagnostics_overview();
+  IF v_overview->'run'->>'status' <> 'Failed'
+     OR jsonb_array_length(v_overview->'checks') <> 6 THEN
+    RAISE EXCEPTION 'API diagnostics overview did not return the persisted six checks';
+  END IF;
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='api-diagnostics') <> 'Failed' THEN
+    RAISE EXCEPTION 'API Diagnostics module did not reflect failed evidence';
+  END IF;
+  BEGIN
+    PERFORM public.owner_controls_record_api_diagnostics(now(),'[]'::jsonb);
+    RAISE EXCEPTION 'incomplete API diagnostic set unexpectedly succeeded';
+  EXCEPTION WHEN SQLSTATE '22023' THEN
+    NULL;
+  END;
+END;
+$api_diagnostics_behavior$;
+RESET ROLE;
