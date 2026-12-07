@@ -44,17 +44,17 @@ jobs:
           const responseBody = await response.text();
           let result = {};
           try { result = JSON.parse(responseBody); } catch { /* handled by status check below */ }
-          if (response.status === 400 && result.error === "Invalid public scan report") {
-            console.log("Owner diagnostics Edge Function update is not deployed yet; no diagnostics were run.");
-            process.exit(0);
-          }
           if (!response.ok) throw new Error(`Scheduled diagnostics failed with HTTP ${response.status}: ${responseBody.slice(0, 500)}`);
+          if (result.accepted !== true || result.source !== "github_actions"
+            || !result.checkedAt || !result.api || !result.database || !result.security) {
+            throw new Error("Scheduled diagnostics response was incomplete; no successful run can be claimed.");
+          }
           console.log(JSON.stringify({
             accepted: result.accepted,
             source: result.source,
             checkedAt: result.checkedAt,
-            apiStatus: result.api?.status,
-            databaseStatus: result.database?.status,
-            securityStatus: result.security?.status
+            apiStatus: result.api.status,
+            databaseStatus: result.database.status,
+            securityStatus: result.security.status
           }));
           NODE
