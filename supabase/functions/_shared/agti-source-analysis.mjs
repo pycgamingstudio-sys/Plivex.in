@@ -53,7 +53,7 @@ export function analyzeAgtiSourceChange(document) {
   const matchedKeywords = TAX_TERMS.filter((term) => lower.includes(term)).slice(0, MAX_SIGNALS);
   const possibleRates = uniqueMatches(excerpt, /\b\d{1,2}(?:\.\d{1,2})?\s?%/g);
   const possibleDates = uniqueMatches(excerpt, /\b(?:\d{4}-\d{2}-\d{2}|\d{1,2}[/-]\d{1,2}[/-]\d{2,4}|\d{1,2}\s+(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\s+\d{4})\b/gi);
-  const noticeReferences = uniqueMatches(excerpt, /\b(?:notification|circular|order|act|rule)\s*(?:no\.?|number)?\s*[A-Z0-9./()_-]{2,32}/gi);
+  const noticeReferences = uniqueMatches(excerpt, /\b(?:notification|circular|order|act|rule)\s+(?:no\.?|number)\s*[A-Z0-9./()_-]{2,32}/gi);
   const candidateType = possibleRates.length ? "possible_rate_reference"
     : possibleDates.length ? "possible_effective_date_reference"
       : noticeReferences.length ? "official_notice_reference"
