@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence } from "./owner-controls-operations.mjs";
+import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence, summarizeWorkflowVerificationEvidence } from "./owner-controls-operations.mjs";
 
 test("performance evidence calculates percentiles from actual timing samples and remains degraded", () => {
   const result = summarizePerformanceEvidence({
@@ -73,4 +73,30 @@ test("executive overview reports evidence coverage and does not claim health wit
 test("executive overview fails when a department has failed evidence", () => {
   const result = summarizeExecutiveOverview({ moduleStatuses: { "API Diagnostics": "Failed" } });
   assert.equal(result.status, "Failed");
+});
+
+test("workflow verification is healthy only when current-main CI with browser tests succeeds", () => {
+  const sha = "a".repeat(40);
+  const result = summarizeWorkflowVerificationEvidence({
+    githubDeployment: {
+      mainSha: sha,
+      workflows: [{ name: "CI", headSha: sha, status: "completed", conclusion: "success" }]
+    }
+  });
+  assert.equal(result.status, "Verified healthy");
+  assert.match(result.summary, /mocked-session Playwright workflows/);
+  assert.match(result.summary, /Real customer sessions/);
+});
+
+test("workflow verification rejects stale, running and failed CI evidence", () => {
+  const sha = "a".repeat(40);
+  assert.equal(summarizeWorkflowVerificationEvidence({ githubDeployment: {
+    mainSha: sha, workflows: [{ name: "CI", headSha: "b".repeat(40), status: "completed", conclusion: "success" }]
+  }}).status, "Stale");
+  assert.equal(summarizeWorkflowVerificationEvidence({ githubDeployment: {
+    mainSha: sha, workflows: [{ name: "CI", headSha: sha, status: "in_progress", conclusion: null }]
+  }}).status, "Degraded");
+  assert.equal(summarizeWorkflowVerificationEvidence({ githubDeployment: {
+    mainSha: sha, workflows: [{ name: "CI", headSha: sha, status: "completed", conclusion: "failure" }]
+  }}).status, "Failed");
 });
