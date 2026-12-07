@@ -40,10 +40,10 @@ export function runCountryOperationsMatrix(checkedAt = new Date().toISOString())
   }
   for (const province of COUNTRY_OPERATIONS_PROVINCES) {
     const rule=getTaxRuleSet("CA",{jurisdictionId:province,asOfDate:"2026-11-29"});
-    add("canadian_province_rule_available","CA",true,rule.ok);
-    add("canadian_province_currency","CA","CAD",rule.rule?.currencyCode);
-    add("canadian_province_identity","CA",province,rule.rule?.jurisdictionId);
-    add("canadian_province_components","CA",true,Boolean(rule.rule?.components?.length)
+    add("canadian_province_rule_available_AB","CA",true,rule.ok);
+    add("canadian_province_currency_AB","CA","CAD",rule.rule?.currencyCode);
+    add("canadian_province_identity_AB","CA",province,rule.rule?.jurisdictionId);
+    add("canadian_province_components_AB","CA",true,Boolean(rule.rule?.components?.length)
       && rule.rule.components.every((component)=>Number.isFinite(component.rateBps)));
   }
   add("india_legacy_adapter_guard","IN","INDIA_LEGACY_ADAPTER_REQUIRED",getTaxRuleSet("IN").code,"restricted");
