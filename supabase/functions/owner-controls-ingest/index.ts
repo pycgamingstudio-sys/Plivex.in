@@ -102,6 +102,8 @@ Deno.serve(async (req) => {
       security: securityResult.data
     }, 201);
   }
+  if (!validatedReport) return json({ error: "Invalid report" }, 400);
+
   const rpc = isBrowserReport ? "owner_controls_ingest_browser_scan"
     : isCountryReport ? "owner_controls_ingest_country_operations"
       : "owner_controls_ingest_public_scan";
