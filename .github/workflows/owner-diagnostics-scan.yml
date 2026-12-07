@@ -8,6 +8,7 @@ on:
       - "supabase/functions/_shared/owner-controls-diagnostics.mjs"
       - "supabase/functions/_shared/owner-controls-oidc.mjs"
       - "supabase/migrations/20261207142850_owner_controls_scheduled_diagnostics.sql"
+      - "supabase/migrations/20261207144749_owner_controls_scheduled_diagnostics.sql"
       - "supabase/migrations/20261207200000_owner_controls_scheduled_diagnostics_forward.sql"
   workflow_dispatch:
   schedule:
