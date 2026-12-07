@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
 import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-github.mjs";
+import { summarizeExecutiveOverview, summarizePerformanceEvidence } from "../_shared/owner-controls-operations.mjs";
 
 const allowedOrigins = new Set([
   "https://plivex.in",
@@ -278,7 +279,25 @@ Deno.serve(async (req) => {
 
   const { data: overview, error: overviewError } = await admin.rpc("owner_controls_overview");
   if (overviewError || !overview || typeof overview !== "object") {
-    return json({ authorized: true, overview: {
+    const performanceOverview = summarizePerformanceEvidence({
+    apiChecks: apiDiagnosticsOverview?.checks || [],
+    browserChecks: browserDiagnosticsOverview?.checks || [],
+    publicChecks: overview.recentChecks || [],
+    apiCheckedAt: apiDiagnosticsOverview?.run?.checkedAt || null,
+    browserCheckedAt: browserDiagnosticsOverview?.run?.checkedAt || null,
+    publicCheckedAt: overview.lastRunAt || null,
+    checkedAt: new Date().toISOString()
+  });
+  moduleStatuses["Performance Intelligence"] = performanceOverview.status;
+  moduleSummaries["Performance Intelligence"] = performanceOverview.summary;
+
+  const executiveOverview = summarizeExecutiveOverview({
+    moduleStatuses,
+    openIncidents: overview.openIncidents || 0
+  });
+  moduleStatuses["Executive Overview"] = executiveOverview.status;
+  moduleSummaries["Executive Overview"] = executiveOverview.summary;
+  return json({ authorized: true, overview: {
       monitoringEnabled: false, evidenceConnected: false, lastRunAt: null,
       openIncidents: null, moduleStatuses: {}, moduleSummaries: {}
     } }, 200, origin);
@@ -355,6 +374,7 @@ Deno.serve(async (req) => {
   return json({ authorized: true, overview: {
     ...overview, moduleStatuses, moduleSummaries,
     agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null,
-    githubDeployment: githubDeploymentOverview
+    githubDeployment: githubDeploymentOverview,
+    performanceOverview, executiveOverview
   } }, 200, origin);
 });
