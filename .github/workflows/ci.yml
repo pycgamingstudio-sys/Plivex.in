@@ -63,6 +63,15 @@ jobs:
         run: VITE_APP_EDITION=unified npm run build
       - name: Verify unified build configuration
         run: VITE_APP_EDITION=unified npm run verify:build-env
+      - name: Install disposable Playwright browser test runtime
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+          npx playwright install --with-deps chromium
+      - name: Verify public and mocked authenticated workflows
+        env:
+          CI: "true"
+          VITE_APP_EDITION: unified
+        run: npx playwright test tests/e2e/website-smoke.spec.mjs tests/e2e/plan-branding.spec.mjs
 
   owner-controls-migration:
     runs-on: ubuntu-latest
