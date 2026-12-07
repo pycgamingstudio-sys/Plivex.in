@@ -65,6 +65,29 @@ export function summarizePerformanceEvidence({
 /**
  * @param {{moduleStatuses?: Record<string, string>, openIncidents?: number}} [input]
  */
+/**
+ * @param {{githubDeployment?: {mainSha?: string, workflows?: Array<{name?: string, headSha?: string | null, status?: string, conclusion?: string | null}>}} [input]
+ */
+export function summarizeInvoiceRegressionEvidence({ githubDeployment } = {}) {
+  const ci = githubDeployment?.workflows?.find((item) => item.name === "CI");
+  if (!ci) {
+    return { status: "Untested", summary: "No current-main CI evidence is available for invoice regression tests." };
+  }
+  if (!githubDeployment?.mainSha || ci.headSha !== githubDeployment.mainSha) {
+    return { status: "Stale", summary: "Invoice regression CI evidence does not match the current main commit." };
+  }
+  if (ci.status !== "completed") {
+    return { status: "Degraded", summary: "Invoice-related regression tests are still running for the current main commit." };
+  }
+  if (ci.conclusion !== "success") {
+    return { status: "Failed", summary: "The current main CI run failed; invoice-related regression evidence needs review." };
+  }
+  return {
+    status: "Degraded",
+    summary: "Current-main CI passed, including invoice document utility and Global regression tests. Live invoice totals, payment settlement and financial reconciliation are not verified by this code-regression signal."
+  };
+}
+
 export function summarizeExecutiveOverview({ moduleStatuses = {}, openIncidents = 0 } = {}) {
   const values = Object.entries(moduleStatuses)
     .filter(([name]) => name !== "Executive Overview")
