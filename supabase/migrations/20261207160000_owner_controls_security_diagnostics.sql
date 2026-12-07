@@ -118,7 +118,7 @@ BEGIN
         v_exposed_table_count,v_exposed_definer_count,v_unsafe_definer_count),
       last_checked_at=v_checked_at,
       updated_at=now()
-  WHERE module_key='security-operations';
+  WHERE module_key='security-operations-center';
 
   INSERT INTO owner_controls.audit_events(actor_user_id,action,source,outcome,details)
   VALUES(p_actor_user_id,'security_diagnostics_recorded','owner_dashboard','accepted',
