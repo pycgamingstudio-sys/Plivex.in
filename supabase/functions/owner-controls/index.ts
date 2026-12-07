@@ -110,7 +110,7 @@ Deno.serve(async (req) => {
 
   let body: { action?: string; candidateId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics"].includes(body.action || "")) {
+  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
   }
 
@@ -126,6 +126,12 @@ Deno.serve(async (req) => {
     });
     if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "API diagnostic evidence could not be persisted." }, 503, origin);
     return json({ authorized: true, diagnostics, results: report.results }, 200, origin);
+  }
+
+  if (body.action === "api_diagnostics_overview") {
+    const { data: diagnostics, error: diagnosticsError } = await admin.rpc("owner_controls_api_diagnostics_overview");
+    if (diagnosticsError) return json({ error: "API diagnostic evidence is temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, diagnostics: diagnostics || { run: null, checks: [] } }, 200, origin);
   }
 
   if (body.action === "agti_review_queue") {
