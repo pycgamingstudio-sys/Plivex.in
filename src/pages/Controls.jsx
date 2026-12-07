@@ -81,6 +81,8 @@ export default function Controls() {
   const [novaMonitoringError, setNovaMonitoringError] = useState("");
   const [revenueData, setRevenueData] = useState(null);
   const [revenueError, setRevenueError] = useState("");
+  const [countryOperations, setCountryOperations] = useState({ run: null, checks: [] });
+  const [countryOperationsError, setCountryOperationsError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -102,6 +104,13 @@ export default function Controls() {
       setOverview(data.overview || null);
       setBrowserDiagnostics(data.overview?.browserDiagnostics || { run: null, checks: [] });
       setBrowserDiagnosticsError("");
+      const { data: countryResponse, error: countryLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "country_operations_overview" } });
+      if (countryLoadError || !countryResponse?.authorized) {
+        setCountryOperationsError(countryLoadError?.message || "Country operations evidence is unavailable.");
+      } else {
+        setCountryOperations(countryResponse.countryOperations || { run: null, checks: [] });
+        setCountryOperationsError("");
+      }
       const { data: revenueResponse, error: revenueLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "revenue_overview" } });
       if (revenueLoadError || !revenueResponse?.authorized) {
         setRevenueError(revenueLoadError?.message || "Revenue ledger overview is unavailable.");
@@ -402,7 +411,32 @@ export default function Controls() {
     </section>
 
 
-    <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
+
+    <section className="rounded-2xl border border-sky-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-base font-semibold text-slate-900">Global Country Operations · seven-country regression</h2><p className="mt-1 text-xs text-slate-500">Daily deterministic checks for workspace currencies, supported standard-rate rules, Canadian provincial components and deliberate jurisdiction guards.</p></div>
+        <StatusPill status={countryOperations?.run?.status || "Untested"}/>
+      </div>
+      {countryOperationsError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{countryOperationsError}</p>}
+      {countryOperations?.run ? <>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Last checked</p><p className="mt-1 text-sm font-semibold text-slate-900">{new Date(countryOperations.run.checkedAt).toLocaleString()}</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Regression checks</p><p className="mt-1 text-xl font-bold text-slate-900">{countryOperations.run.passedCount}/{countryOperations.run.resultCount}</p><p className="mt-1 text-xs text-slate-500">{countryOperations.run.failedCount} failed</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Restricted capabilities</p><p className="mt-1 text-xl font-bold text-amber-700">{countryOperations.run.restrictedCount}</p><p className="mt-1 text-xs text-slate-500">Deliberate tax jurisdiction guards</p></div>
+          <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Tax registry</p><p className="mt-1 text-sm font-semibold text-slate-900">{countryOperations.run.registryVersion}</p><p className="mt-1 text-xs text-slate-500">Deterministic regression version</p></div>
+        </div>
+        <div className="mt-4 rounded-xl border border-slate-200 p-3">
+          <h3 className="text-sm font-semibold text-slate-800">Workspace currency matrix</h3>
+          <div className="mt-2 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">{["IN","US","GB","AE","CA","AU","SG"].map((country)=>{const check=(countryOperations.checks||[]).find((item)=>item.country===country && item.checkKey==="workspace_currency");return <div key={country} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs"><span className="font-semibold text-slate-800">{country}</span><span className="font-mono text-slate-700">{check?.actual || "Untested"}</span><StatusPill status={check?.status==="passed"?"Verified healthy":check?.status==="failed"?"Failed":"Untested"}/></div>})}</div>
+        </div>
+        <div className="mt-4 grid gap-4 lg:grid-cols-2">
+          <div className="rounded-xl border border-slate-200 p-3"><h3 className="text-sm font-semibold text-slate-800">Supported standard-rate rule checks</h3><div className="mt-2 space-y-2">{(countryOperations.checks||[]).filter((item)=>item.checkKey==="standard_rate_bps").map((item)=><div key={item.country} className="flex items-center justify-between rounded-lg bg-slate-50 px-3 py-2 text-xs"><span className="font-semibold text-slate-800">{item.country}</span><span className="text-slate-600">{item.actual} bps</span><StatusPill status={item.status==="passed"?"Verified healthy":"Failed"}/></div>)}</div><p className="mt-2 text-xs text-slate-500">Rates shown here are regression fixtures, not a replacement for current official tax-law review.</p></div>
+          <div className="rounded-xl border border-amber-200 bg-amber-50/40 p-3"><h3 className="text-sm font-semibold text-amber-900">Issuance and jurisdiction restrictions</h3><div className="mt-2 space-y-2">{(countryOperations.checks||[]).filter((item)=>item.classification==="restricted").map((item,index)=><div key={item.country+item.checkKey+index} className="rounded-lg border border-amber-100 bg-white p-2 text-xs"><p className="font-semibold text-slate-800">{item.country} · {item.checkKey.replaceAll("_"," ")}</p><p className="mt-1 text-slate-600">Expected: {item.expected} · Actual: {item.actual}</p></div>)}</div></div>
+        </div>
+        <p className="mt-3 text-xs leading-5 text-slate-500">{countryOperations.run.limitation || "Tax regression is not legal approval."} AGTI official-source monitoring and tax-rule publication remain separate owner-review workflows.</p>
+      </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No seven-country regression report has been persisted yet. The daily GitHub workflow will populate this panel.</p>}
+    </section>
+\n    <section className="rounded-2xl border border-emerald-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Database Inspector · read-only diagnostics</h2>
