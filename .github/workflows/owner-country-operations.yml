@@ -1,0 +1,73 @@
+name: Owner seven-country tax and currency regression
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/owner-country-operations.yml"
+      - "scripts/owner-country-operations-scan.mjs"
+      - "src/global/countries/**"
+      - "src/global/tax/**"
+      - "supabase/functions/_shared/owner-controls-evidence.mjs"
+      - "supabase/functions/_shared/owner-controls-oidc.mjs"
+      - "supabase/functions/owner-controls-ingest/**"
+  workflow_dispatch:
+  schedule:
+    - cron: "43 2 * * *"
+permissions:
+  contents: read
+concurrency:
+  group: owner-country-operations
+  cancel-in-progress: false
+jobs:
+  country-regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run seven-country tax and currency regression tests
+        run: node --test src/global/tests/seven-country-tax-currency-matrix.test.mjs scripts/owner-country-operations-scan.test.mjs supabase/functions/_shared/owner-country-operations.test.mjs
+      - name: Generate country operations evidence
+        id: matrix
+        continue-on-error: true
+        run: node scripts/owner-country-operations-scan.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-country-operations-report
+          path: health-reports/country-operations.json
+          retention-days: 14
+      - name: Persist country operations evidence using GitHub OIDC
+        if: always() && hashFiles('health-reports/country-operations.json') != ''
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const audience = "https://plivex.in/owner-controls-ingest";
+          const tokenUrl = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          tokenUrl.searchParams.set("audience", audience);
+          const tokenResponse = await fetch(tokenUrl, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }
+          });
+          if (!tokenResponse.ok) throw new Error(`GitHub OIDC token request failed: HTTP ${tokenResponse.status}`);
+          const { value: token } = await tokenResponse.json();
+          if (!token) throw new Error("GitHub OIDC token response was empty.");
+          const report = await readFile("health-reports/country-operations.json", "utf8");
+          const response = await fetch("https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/owner-controls-ingest", {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+            body: report
+          });
+          if (!response.ok) throw new Error(`Country evidence ingestion failed: HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+          const result = await response.json();
+          console.log(JSON.stringify({ accepted: result.accepted, runId: result.runId, resultCount: result.resultCount, failedCount: result.failedCount, restrictedCount: result.restrictedCount }));
+          NODE
+      - name: Fail workflow when deterministic tax regression fails
+        if: steps.matrix.outcome == 'failure'
+        run: exit 1
