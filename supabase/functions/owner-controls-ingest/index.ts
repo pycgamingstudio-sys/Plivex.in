@@ -57,19 +57,22 @@ Deno.serve(async (req) => {
     ? (payload as Record<string, unknown>).scope : null;
   const isBrowserReport = reportScope === "public browser rendering and asset checks";
   const isCountryReport = reportScope === "seven-country tax and currency regression";
-  const validation = isBrowserReport
-    ? validateOwnerBrowserScanReport(payload)
-    : isCountryReport
-      ? validateOwnerCountryOperationsReport(payload)
-      : validateOwnerPublicScanReport(payload);
+  const isScheduledDiagnostics = reportScope === "scheduled owner diagnostics";
+  const validation = isScheduledDiagnostics
+    ? { valid: true, report: null, reason: null }
+    : isBrowserReport
+      ? validateOwnerBrowserScanReport(payload)
+      : isCountryReport
+        ? validateOwnerCountryOperationsReport(payload)
+        : validateOwnerPublicScanReport(payload);
   const validatedReport = validation.report;
-  if (!validation.valid || !validatedReport) {
+  if (!isScheduledDiagnostics && (!validation.valid || !validatedReport)) {
     const label = isBrowserReport ? "browser" : isCountryReport ? "country operations" : "public scan";
     return json({ error: `Invalid ${label} report`, reason: validation.reason }, 400);
   }
 
   const client = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
-  if (reportScope === "scheduled owner diagnostics") {
+  if (isScheduledDiagnostics) {
     const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
     if (!anonKey) return json({ error: "API diagnostic configuration is unavailable" }, 503);
     const apiReport = await runProtectedApiDiagnostics({ supabaseUrl, anonKey });
