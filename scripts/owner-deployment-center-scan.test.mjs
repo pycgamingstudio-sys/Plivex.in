@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { collectDeploymentReport } from "./owner-deployment-center-scan.mjs";
+import { validateOwnerDeploymentReport } from "../supabase/functions/_shared/owner-controls-evidence.mjs";
 
 const WORKFLOW_NAMES = [
   "CI","CodeQL Security Analysis","Deploy Plivex to Cloudflare Worker",
@@ -76,4 +77,18 @@ test("fails when a required CI workflow fails",async()=>{
     now,fetcher:fakeFetcher({now,ciConclusion:"failure"})
   });
   assert.equal(report.status,"Failed");
+});
+
+test("deployment report validator rejects inconsistent or untrusted deployment evidence",async()=>{
+  const now=Date.parse("2026-12-07T12:00:00.000Z");
+  const report=await collectDeploymentReport({
+    repository:"pycgamingstudio-sys/Plivex.in",githubToken:"github-test",
+    cloudflareToken:"cloudflare-test",cloudflareAccountId:"account-test",
+    now,fetcher:fakeFetcher({now})
+  });
+  assert.equal(validateOwnerDeploymentReport(report,now+1000).valid,true);
+  const altered={...report,cloudflare:{...report.cloudflare,trafficPercentage:50}};
+  assert.equal(validateOwnerDeploymentReport(altered,now+1000).valid,false);
+  const duplicate={...report,workflowResults:[...report.workflowResults,report.workflowResults[0]]};
+  assert.equal(validateOwnerDeploymentReport(duplicate,now+1000).valid,false);
 });
