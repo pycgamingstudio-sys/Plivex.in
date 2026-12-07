@@ -48,7 +48,7 @@ BEGIN
     (p_source_key,p_checked_at,v_status,p_http_status,p_content_sha256,v_previous,p_etag,p_last_modified,p_error_code,
     CASE WHEN v_status='changed' OR EXISTS (
       SELECT 1 FROM global.tax_change_candidates c
-      WHERE c.source_key=p_source_key AND c.status IN ('pending_review','approved_for_analysis')
+      WHERE c.source_key=p_source_key AND c.detected_sha256=p_content_sha256 AND c.status IN ('pending_review','approved_for_analysis')
     ) THEN COALESCE(p_metadata,'{}'::jsonb)
       ELSE COALESCE(p_metadata,'{}'::jsonb) - 'sourceExcerpt' - 'documentTitle' - 'preliminaryAnalysis' END)
   RETURNING id INTO v_observation_id;
@@ -69,7 +69,7 @@ BEGIN
   ELSIF v_status='unchanged' THEN
     UPDATE global.tax_change_candidates
     SET observation_id=v_observation_id
-    WHERE source_key=p_source_key AND status IN ('pending_review','approved_for_analysis');
+    WHERE source_key=p_source_key AND detected_sha256=p_content_sha256 AND status IN ('pending_review','approved_for_analysis');
   END IF;
   RETURN jsonb_build_object('observationId',v_observation_id,'status',v_status,'candidateId',v_candidate_id);
 END;
