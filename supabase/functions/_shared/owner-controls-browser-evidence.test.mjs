@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { validateOwnerBrowserScanReport } from "../supabase/functions/_shared/owner-controls-evidence.mjs";
+import { validateOwnerBrowserScanReport } from "./owner-controls-evidence.mjs";
 
 const routes = ["/","/pricing","/features","/about","/login","/register","/privacy-policy","/terms-of-service","/contact-us"];
 const results = ["desktop","mobile"].flatMap((viewport) => routes.map((path) => ({
