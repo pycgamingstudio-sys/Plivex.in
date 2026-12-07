@@ -89,7 +89,7 @@ export async function collectDeploymentReport({
   if (activeVersion?.version_id) {
     const versionResponse = await getJson(
       `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccountId}/workers/scripts/${workerName}/versions/${activeVersion.version_id}`,
-      cloudflareHeaders
+      cloudflareHeaders, fetcher
     );
     versionDetails = versionResponse.result || null;
   }
