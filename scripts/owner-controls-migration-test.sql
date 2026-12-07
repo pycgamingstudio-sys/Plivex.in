@@ -344,7 +344,7 @@ BEGIN
     RAISE EXCEPTION 'API Diagnostics module did not reflect failed evidence';
   END IF;
   BEGIN
-    PERFORM public.owner_controls_record_api_diagnostics(now(),'[]'::jsonb);
+    PERFORM public.owner_controls_record_api_diagnostics(now(),'[]'::jsonb,'00000000-0000-4000-8000-000000000001');
     RAISE EXCEPTION 'incomplete API diagnostic set unexpectedly succeeded';
   EXCEPTION WHEN SQLSTATE '22023' THEN
     NULL;
@@ -377,7 +377,7 @@ DECLARE
   v_report jsonb;
   v_overview jsonb;
 BEGIN
-  v_report := public.owner_controls_run_database_diagnostics(uuid);
+  v_report := public.owner_controls_run_database_diagnostics('00000000-0000-4000-8000-000000000001');
   IF v_report->>'status' <> 'Verified healthy' THEN
     RAISE EXCEPTION 'Expected disposable database diagnostic fixture to be healthy: %',v_report;
   END IF;
