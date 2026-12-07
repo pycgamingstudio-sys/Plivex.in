@@ -38,6 +38,7 @@ $diagnostic_fixture_tables$;
 \i supabase/migrations/20261207150000_owner_controls_api_diagnostics.sql
 \i supabase/migrations/20261207160000_owner_controls_security_diagnostics.sql
 \i supabase/migrations/20261207180000_owner_controls_scheduled_diagnostics.sql
+\i supabase/migrations/20261207190000_owner_controls_customer_overview.sql
 
 DO $$
 DECLARE
@@ -1122,3 +1123,23 @@ END;
 $scheduled_owner_audit_check$;
 
 SELECT 'scheduled owner diagnostics integration tests passed' AS result;
+
+SET ROLE service_role;
+DO $customer_overview_test$
+DECLARE v_customer jsonb;
+BEGIN
+  v_customer := public.owner_controls_customer_overview();
+  IF v_customer->>'status'<>'Degraded'
+    OR v_customer->>'indiaStorageAvailable'<>'true'
+    OR v_customer->>'globalStorageAvailable'<>'true'
+    OR (v_customer->>'totalClientCount')::bigint<>0 THEN
+    RAISE EXCEPTION 'Customer overview must return aggregate-only evidence for both storage scopes: %',v_customer;
+  END IF;
+  IF v_customer ? 'customers' OR v_customer ? 'emails' OR v_customer ? 'names' THEN
+    RAISE EXCEPTION 'Customer overview must not return customer records or personal fields';
+  END IF;
+END;
+$customer_overview_test$;
+RESET ROLE;
+
+SELECT 'privacy-safe customer overview integration tests passed' AS result;
