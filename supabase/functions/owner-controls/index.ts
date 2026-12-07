@@ -279,25 +279,7 @@ Deno.serve(async (req) => {
 
   const { data: overview, error: overviewError } = await admin.rpc("owner_controls_overview");
   if (overviewError || !overview || typeof overview !== "object") {
-    const performanceOverview = summarizePerformanceEvidence({
-    apiChecks: apiDiagnosticsOverview?.checks || [],
-    browserChecks: browserDiagnosticsOverview?.checks || [],
-    publicChecks: overview.recentChecks || [],
-    apiCheckedAt: apiDiagnosticsOverview?.run?.checkedAt || null,
-    browserCheckedAt: browserDiagnosticsOverview?.run?.checkedAt || null,
-    publicCheckedAt: overview.lastRunAt || null,
-    checkedAt: new Date().toISOString()
-  });
-  moduleStatuses["Performance Intelligence"] = performanceOverview.status;
-  moduleSummaries["Performance Intelligence"] = performanceOverview.summary;
-
-  const executiveOverview = summarizeExecutiveOverview({
-    moduleStatuses,
-    openIncidents: overview.openIncidents || 0
-  });
-  moduleStatuses["Executive Overview"] = executiveOverview.status;
-  moduleSummaries["Executive Overview"] = executiveOverview.summary;
-  return json({ authorized: true, overview: {
+    return json({ authorized: true, overview: {
       monitoringEnabled: false, evidenceConnected: false, lastRunAt: null,
       openIncidents: null, moduleStatuses: {}, moduleSummaries: {}
     } }, 200, origin);
@@ -371,6 +353,24 @@ Deno.serve(async (req) => {
     moduleStatuses["Security Operations Center"] = "Unavailable";
     moduleSummaries["Security Operations Center"] = "Persisted security diagnostic evidence could not be loaded.";
   }
+  const performanceOverview = summarizePerformanceEvidence({
+    apiChecks: apiDiagnosticsOverview?.checks || [],
+    browserChecks: browserDiagnosticsOverview?.checks || [],
+    publicChecks: overview.recentChecks || [],
+    apiCheckedAt: apiDiagnosticsOverview?.run?.checkedAt || null,
+    browserCheckedAt: browserDiagnosticsOverview?.run?.checkedAt || null,
+    publicCheckedAt: overview.lastRunAt || null,
+    checkedAt: new Date().toISOString()
+  });
+  moduleStatuses["Performance Intelligence"] = performanceOverview.status;
+  moduleSummaries["Performance Intelligence"] = performanceOverview.summary;
+
+  const executiveOverview = summarizeExecutiveOverview({
+    moduleStatuses,
+    openIncidents: overview.openIncidents || 0
+  });
+  moduleStatuses["Executive Overview"] = executiveOverview.status;
+  moduleSummaries["Executive Overview"] = executiveOverview.summary;
   return json({ authorized: true, overview: {
     ...overview, moduleStatuses, moduleSummaries,
     agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null,
