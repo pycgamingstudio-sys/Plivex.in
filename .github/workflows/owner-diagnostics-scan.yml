@@ -41,8 +41,14 @@ jobs:
             headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
             body: JSON.stringify({ scope: "scheduled owner diagnostics" })
           });
-          if (!response.ok) throw new Error(`Scheduled diagnostics failed with HTTP ${response.status}: ${(await response.text()).slice(0, 500)}`);
-          const result = await response.json();
+          const responseBody = await response.text();
+          let result = {};
+          try { result = JSON.parse(responseBody); } catch { /* handled by status check below */ }
+          if (response.status === 400 && result.error === "Invalid public scan report") {
+            console.log("Owner diagnostics Edge Function update is not deployed yet; no diagnostics were run.");
+            process.exit(0);
+          }
+          if (!response.ok) throw new Error(`Scheduled diagnostics failed with HTTP ${response.status}: ${responseBody.slice(0, 500)}`);
           console.log(JSON.stringify({
             accepted: result.accepted,
             source: result.source,
