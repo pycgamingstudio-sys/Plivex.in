@@ -8,6 +8,16 @@ function validSha(value) {
   return typeof value === "string" && /^[0-9a-f]{40}$/i.test(value);
 }
 
+/**
+ * @param {{
+ *   commit?: { sha?: string },
+ *   workflowRuns?: Array<{
+ *     name?: string, head_branch?: string, head_sha?: string, status?: string,
+ *     conclusion?: string | null, created_at?: string, html_url?: string
+ *   }>,
+ *   checkedAt?: string
+ * }} [input]
+ */
 export function summarizeGitHubDeploymentEvidence({ commit, workflowRuns, checkedAt = new Date().toISOString() } = {}) {
   if (!validSha(commit?.sha) || !Array.isArray(workflowRuns)) {
     return { status: "Unavailable", checkedAt, summary: "GitHub deployment evidence is unavailable or incomplete." };
