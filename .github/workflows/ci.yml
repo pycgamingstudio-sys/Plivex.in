@@ -65,7 +65,7 @@ jobs:
         run: VITE_APP_EDITION=unified npm run verify:build-env
       - name: Install disposable Playwright browser test runtime
         run: |
-          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.56.1
+          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.61.0
           npx playwright install --with-deps chromium
       - name: Verify public and mocked authenticated workflows
         env:
