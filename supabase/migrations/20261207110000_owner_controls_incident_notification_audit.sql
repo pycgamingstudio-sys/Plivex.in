@@ -40,8 +40,9 @@ BEGIN
       title=EXCLUDED.title,
       message=EXCLUDED.message,
       status=CASE
-        WHEN owner_controls.notifications.status='resolved' THEN EXCLUDED.status
-        WHEN EXCLUDED.status='unread' THEN 'unread'
+        WHEN EXCLUDED.status='read' THEN 'read'
+        WHEN EXCLUDED.occurrences > owner_controls.notifications.occurrences THEN 'unread'
+        WHEN owner_controls.notifications.status='resolved' THEN 'unread'
         ELSE owner_controls.notifications.status
       END,
       occurrences=GREATEST(owner_controls.notifications.occurrences,EXCLUDED.occurrences),
@@ -89,7 +90,7 @@ DECLARE
   v_previous text;
 BEGIN
   IF p_incident_id IS NULL OR p_actor_user_id IS NULL
-    OR p_decision NOT IN ('acknowledged','resolved') THEN
+    OR p_decision IS NULL OR p_decision NOT IN ('acknowledged','resolved') THEN
     RAISE EXCEPTION 'Invalid incident action' USING ERRCODE='22023';
   END IF;
   SELECT * INTO v_incident FROM owner_controls.incidents
@@ -116,7 +117,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.owner_controls_incidents_overview()
 RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog,owner_controls
 AS $$
 DECLARE
@@ -151,7 +152,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.owner_controls_notifications_overview()
 RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog,owner_controls
 AS $$
 DECLARE
@@ -191,7 +192,7 @@ DECLARE
   v_previous text;
 BEGIN
   IF p_notification_id IS NULL OR p_actor_user_id IS NULL
-    OR p_decision NOT IN ('read','unread') THEN
+    OR p_decision IS NULL OR p_decision NOT IN ('read','unread') THEN
     RAISE EXCEPTION 'Invalid notification action' USING ERRCODE='22023';
   END IF;
   SELECT status INTO v_previous FROM owner_controls.notifications
@@ -211,7 +212,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION public.owner_controls_audit_overview()
 RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path = pg_catalog,owner_controls
 AS $$
 DECLARE
