@@ -7,6 +7,7 @@ test("AGTI context requires the exact owner identity, AAL2 and a tax-related mes
   assert.equal(shouldLoadAgtiOwnerContext({ userId:"member", ownerUserId:"owner", assuranceLevel:"aal2", message:"Analyze global tax changes" }), false);
   assert.equal(shouldLoadAgtiOwnerContext({ userId:"owner", ownerUserId:"owner", assuranceLevel:"aal1", message:"Analyze global tax changes" }), false);
   assert.equal(shouldLoadAgtiOwnerContext({ userId:"owner", ownerUserId:"owner", assuranceLevel:"aal2", message:"How many invoices are overdue?" }), false);
+  assert.equal(shouldLoadAgtiOwnerContext({ userId:"owner", ownerUserId:"owner", assuranceLevel:"aal2", message:"यह काम कर दो" }), false);
 });
 test("reads only the assurance claim from a bearer JWT payload", () => {
   assert.equal(readAgtiAssuranceLevel("Bearer " + token({aal:"aal2"})), "aal2");
