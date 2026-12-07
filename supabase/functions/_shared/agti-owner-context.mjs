@@ -1,4 +1,4 @@
-const TAX_INTENT = /\b(?:tax|gst|vat|hst|sales tax|corporate tax|income tax|tax rule|tax rules|tax rate|tax rates|tax analysis|global tax)\b|कर|टैक्स|जीएसटी/i;
+const TAX_INTENT = /\b(?:tax|gst|vat|hst|sales tax|corporate tax|income tax|tax rule|tax rules|tax rate|tax rates|tax analysis|global tax)\b|टैक्स|जीएसटी/i;
 export function readAgtiAssuranceLevel(authorization) {
   if (typeof authorization !== "string" || !authorization.startsWith("Bearer ")) return null;
   try {
