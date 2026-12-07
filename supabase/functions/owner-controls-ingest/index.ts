@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { createRemoteJWKSet, jwtVerify } from "https://esm.sh/jose@5.9.6";
-import { validateOwnerBrowserScanReport, validateOwnerCountryOperationsReport, validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
+import { validateOwnerBrowserScanReport, validateOwnerCountryOperationsReport, validateOwnerDeploymentReport, validateOwnerPublicScanReport } from "../_shared/owner-controls-evidence.mjs";
 import {
   isTrustedOwnerControlsWorkflowClaims,
   OWNER_CONTROLS_OIDC_AUDIENCE,
@@ -56,21 +56,25 @@ Deno.serve(async (req) => {
     ? (payload as Record<string, unknown>).scope : null;
   const isBrowserReport = reportScope === "public browser rendering and asset checks";
   const isCountryReport = reportScope === "seven-country tax and currency regression";
+  const isDeploymentReport = reportScope === "GitHub and Cloudflare deployment center";
   const validation = isBrowserReport
     ? validateOwnerBrowserScanReport(payload)
     : isCountryReport
       ? validateOwnerCountryOperationsReport(payload)
-      : validateOwnerPublicScanReport(payload);
+      : isDeploymentReport
+        ? validateOwnerDeploymentReport(payload)
+        : validateOwnerPublicScanReport(payload);
   const validatedReport = validation.report;
   if (!validation.valid || !validatedReport) {
-    const label = isBrowserReport ? "browser" : isCountryReport ? "country operations" : "public scan";
+    const label = isBrowserReport ? "browser" : isCountryReport ? "country operations" : isDeploymentReport ? "deployment center" : "public scan";
     return json({ error: `Invalid ${label} report`, reason: validation.reason }, 400);
   }
 
   const client = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const rpc = isBrowserReport ? "owner_controls_ingest_browser_scan"
     : isCountryReport ? "owner_controls_ingest_country_operations"
-      : "owner_controls_ingest_public_scan";
+      : isDeploymentReport ? "owner_controls_ingest_deployment_report"
+        : "owner_controls_ingest_public_scan";
   const { data: stored, error } = await client.rpc(rpc, { p_report: validatedReport });
   if (error || !stored) return json({ error: "Evidence could not be stored" }, 503);
   const runId = typeof stored === "string" ? stored : stored.runId;
