@@ -47,7 +47,7 @@ export function buildAgtiOwnerContext(queue) {
     scope: "owner-only official-source monitoring evidence",
     sources,
     pendingCandidates: candidates,
-    pendingCandidateCount: candidates.length,
-    limitation: "This is a bounded source-change review queue, not a complete tax-law database or legal opinion. No tax rules are published by this context."
+    candidatesIncluded: candidates.length,
+    limitation: "This includes only the five most recent candidates from a bounded source-change review queue, not a complete tax-law database or legal opinion. No tax rules are published by this context."
   };
 }
