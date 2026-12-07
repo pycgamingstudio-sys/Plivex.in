@@ -301,6 +301,19 @@ Deno.serve(async (req) => {
   const securityDiagnosticsOverview = securityDiagnosticsResult.data;
   const browserDiagnosticsOverview = browserDiagnosticsResult.data;
   const githubDeploymentOverview = await loadGitHubDeploymentEvidence();
+  const systemConfigurationChecks = [
+    { key: "SUPABASE_URL", configured: Boolean(supabaseUrl) },
+    { key: "SUPABASE_ANON_KEY", configured: Boolean(anonKey) },
+    { key: "SUPABASE_SERVICE_ROLE_KEY", configured: Boolean(serviceRoleKey) },
+    { key: "OWNER_AUTH_USER_ID", configured: Boolean(ownerId) }
+  ];
+  const systemConfigurationOverview = {
+    status: "Degraded",
+    configuredCount: systemConfigurationChecks.filter((item) => item.configured).length,
+    totalCount: systemConfigurationChecks.length,
+    checks: systemConfigurationChecks,
+    summary: "Core Owner Controls runtime variables are present. Secret values are never returned. Third-party payment, email, WhatsApp, external API and Cloudflare deployment credentials are outside this limited check."
+  };
   const moduleStatuses: Record<string, string> = {};
   const moduleSummaries: Record<string, string> = {};
   for (const module of moduleRegistry?.modules || []) {
@@ -311,6 +324,8 @@ Deno.serve(async (req) => {
   Object.assign(moduleSummaries, overview.moduleSummaries || {});
   moduleStatuses["GitHub & Deployment Center"] = githubDeploymentOverview.status;
   moduleSummaries["GitHub & Deployment Center"] = githubDeploymentOverview.summary;
+  moduleStatuses["System Configuration"] = systemConfigurationOverview.status;
+  moduleSummaries["System Configuration"] = systemConfigurationOverview.summary;
   const customerManagement = customerOverviewResult.data;
   if (customerOverviewResult.error || !customerManagement) {
     moduleStatuses["Customer Management"] = "Unavailable";
@@ -385,6 +400,7 @@ Deno.serve(async (req) => {
     agti: agtiOverview || null, moduleRegistry: moduleRegistry || null, browserDiagnostics: browserDiagnosticsOverview || null,
     githubDeployment: githubDeploymentOverview,
     customerManagement: customerManagement || null,
+    systemConfiguration: systemConfigurationOverview,
     performanceOverview, executiveOverview
   } }, 200, origin);
 });
