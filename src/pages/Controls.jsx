@@ -669,6 +669,8 @@ export default function Controls() {
           ["Verified healthy", departments.filter(([name]) => (overview?.moduleStatuses?.[name] || "Untested") === "Verified healthy").length],
           ["Degraded", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Degraded").length],
           ["Failed", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Failed").length],
+          ["Stale", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Stale").length],
+          ["Unavailable", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Unavailable").length],
           ["Untested", departments.filter(([name]) => !overview?.moduleStatuses?.[name] || overview.moduleStatuses[name] === "Untested").length],
           ["Not configured", departments.filter(([name]) => overview?.moduleStatuses?.[name] === "Not configured").length]
         ].map(([label, count]) => <div key={label} className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">{label}</p><p className="mt-1 text-2xl font-bold tabular-nums text-slate-900">{count}</p></div>)}
