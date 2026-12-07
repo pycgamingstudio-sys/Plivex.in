@@ -108,9 +108,9 @@ Deno.serve(async (req) => {
     return json({ authorized: false, error: "Platform Owner access denied" }, 403, origin);
   }
 
-  let body: { action?: string; candidateId?: string; decision?: string; note?: string } = {};
+  let body: { action?: string; candidateId?: string; incidentId?: string; notificationId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview"].includes(body.action || "")) {
+  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview", "incidents_overview", "notifications_overview", "audit_overview", "update_incident", "mark_notification"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
   }
 
@@ -127,6 +127,50 @@ Deno.serve(async (req) => {
     });
     if (diagnosticsError || !diagnostics) return json({ authorized: true, error: "API diagnostic evidence could not be persisted." }, 503, origin);
     return json({ authorized: true, diagnostics, results: report.results }, 200, origin);
+  }
+
+  if (body.action === "incidents_overview") {
+    const { data: incidents, error: incidentsError } = await admin.rpc("owner_controls_incidents_overview");
+    if (incidentsError) return json({ error: "Incident history is temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, incidents }, 200, origin);
+  }
+
+  if (body.action === "notifications_overview") {
+    const { data: notifications, error: notificationsError } = await admin.rpc("owner_controls_notifications_overview");
+    if (notificationsError) return json({ error: "Owner notifications are temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, notifications }, 200, origin);
+  }
+
+  if (body.action === "audit_overview") {
+    const { data: audit, error: auditError } = await admin.rpc("owner_controls_audit_overview");
+    if (auditError) return json({ error: "Owner audit history is temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, audit }, 200, origin);
+  }
+
+  if (body.action === "update_incident") {
+    const incidentId = typeof body.incidentId === "string" ? body.incidentId : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(incidentId)
+      || !["acknowledged", "resolved"].includes(body.decision || "")) {
+      return json({ error: "Invalid incident action" }, 400, origin);
+    }
+    const { data: result, error: updateError } = await admin.rpc("owner_controls_update_incident", {
+      p_incident_id: incidentId, p_decision: body.decision, p_actor_user_id: user.id
+    });
+    if (updateError) return json({ error: "Incident action could not be saved." }, 409, origin);
+    return json({ authorized: true, result }, 200, origin);
+  }
+
+  if (body.action === "mark_notification") {
+    const notificationId = typeof body.notificationId === "string" ? body.notificationId : "";
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(notificationId)
+      || !["read", "unread"].includes(body.decision || "")) {
+      return json({ error: "Invalid notification action" }, 400, origin);
+    }
+    const { data: result, error: updateError } = await admin.rpc("owner_controls_mark_notification", {
+      p_notification_id: notificationId, p_decision: body.decision, p_actor_user_id: user.id
+    });
+    if (updateError) return json({ error: "Notification action could not be saved." }, 409, origin);
+    return json({ authorized: true, result }, 200, origin);
   }
 
   if (body.action === "browser_diagnostics_overview") {

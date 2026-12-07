@@ -69,6 +69,14 @@ export default function Controls() {
   const [securityDiagnosticsError, setSecurityDiagnosticsError] = useState("");
   const [browserDiagnostics, setBrowserDiagnostics] = useState({ run: null, checks: [] });
   const [browserDiagnosticsError, setBrowserDiagnosticsError] = useState("");
+  const [incidentData, setIncidentData] = useState({ incidents: [], openCount: 0, acknowledgedCount: 0, criticalCount: 0 });
+  const [incidentError, setIncidentError] = useState("");
+  const [incidentActionId, setIncidentActionId] = useState("");
+  const [notificationData, setNotificationData] = useState({ notifications: [], unreadCount: 0 });
+  const [notificationError, setNotificationError] = useState("");
+  const [notificationActionId, setNotificationActionId] = useState("");
+  const [auditData, setAuditData] = useState({ events: [], totalCount: 0 });
+  const [auditError, setAuditError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -90,6 +98,27 @@ export default function Controls() {
       setOverview(data.overview || null);
       setBrowserDiagnostics(data.overview?.browserDiagnostics || { run: null, checks: [] });
       setBrowserDiagnosticsError("");
+      const { data: incidentResponse, error: incidentLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "incidents_overview" } });
+      if (incidentLoadError || !incidentResponse?.authorized) {
+        setIncidentError(incidentLoadError?.message || "Incident history is unavailable.");
+      } else {
+        setIncidentData(incidentResponse.incidents || { incidents: [], openCount: 0, acknowledgedCount: 0, criticalCount: 0 });
+        setIncidentError("");
+      }
+      const { data: notificationResponse, error: notificationLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "notifications_overview" } });
+      if (notificationLoadError || !notificationResponse?.authorized) {
+        setNotificationError(notificationLoadError?.message || "Owner notifications are unavailable.");
+      } else {
+        setNotificationData(notificationResponse.notifications || { notifications: [], unreadCount: 0 });
+        setNotificationError("");
+      }
+      const { data: auditResponse, error: auditLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "audit_overview" } });
+      if (auditLoadError || !auditResponse?.authorized) {
+        setAuditError(auditLoadError?.message || "Owner audit history is unavailable.");
+      } else {
+        setAuditData(auditResponse.audit || { events: [], totalCount: 0 });
+        setAuditError("");
+      }
       setAgtiError("");
       const { data: queueData, error: queueError } = await supabase.functions.invoke("owner-controls", { body: { action: "agti_review_queue" } });
       if (queueError || !queueData?.authorized) {
@@ -193,6 +222,40 @@ export default function Controls() {
       setSecurityDiagnosticsError(e?.message || "Security diagnostics failed.");
     } finally {
       setSecurityDiagnosticsRunning(false);
+    }
+  }, [load]);
+
+  const updateIncident = useCallback(async (incidentId, decision) => {
+    setIncidentActionId(incidentId);
+    setIncidentError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", {
+        body: { action: "update_incident", incidentId, decision }
+      });
+      if (invokeError) throw new Error(invokeError.message || "Incident action failed.");
+      if (!data?.authorized || !data?.result) throw new Error(data?.error || "Incident action could not be verified.");
+      await load();
+    } catch (e) {
+      setIncidentError(e?.message || "Incident action failed.");
+    } finally {
+      setIncidentActionId("");
+    }
+  }, [load]);
+
+  const markNotification = useCallback(async (notificationId, decision) => {
+    setNotificationActionId(notificationId);
+    setNotificationError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls", {
+        body: { action: "mark_notification", notificationId, decision }
+      });
+      if (invokeError) throw new Error(invokeError.message || "Notification action failed.");
+      if (!data?.authorized || !data?.result) throw new Error(data?.error || "Notification action could not be verified.");
+      await load();
+    } catch (e) {
+      setNotificationError(e?.message || "Notification action failed.");
+    } finally {
+      setNotificationActionId("");
     }
   }, [load]);
 
@@ -404,6 +467,30 @@ export default function Controls() {
           </table>
         </div>
       </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No scheduled browser run has been persisted yet. The hourly workflow will populate this panel after its first successful run.</p>}
+    </section>
+\n
+    <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-base font-semibold text-slate-900">Incident Management</h2><p className="mt-1 text-xs text-slate-500">Deduplicated production incidents from connected availability monitors. Owner actions are audited.</p></div>
+        <div className="flex gap-2 text-xs"><span className="rounded-lg bg-rose-50 px-2 py-1 text-rose-700">{incidentData.criticalCount || 0} critical</span><span className="rounded-lg bg-amber-50 px-2 py-1 text-amber-800">{incidentData.openCount || 0} open</span><span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700">{incidentData.acknowledgedCount || 0} acknowledged</span></div>
+      </div>
+      {incidentError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{incidentError}</p>}
+      {incidentData.incidents?.length ? <div className="mt-4 space-y-3">{incidentData.incidents.map((incident) => <div key={incident.id} className="rounded-xl border border-slate-200 p-3">
+        <div className="flex flex-wrap items-start justify-between gap-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{incident.title}</p><p className="mt-1 text-xs text-slate-500">{incident.checkKey} · {incident.severity} · {incident.occurrences} occurrences</p><p className="mt-1 text-xs text-slate-500">Last seen {new Date(incident.lastSeenAt).toLocaleString()}</p></div><StatusPill status={incident.status === "resolved" ? "Verified healthy" : incident.status === "acknowledged" ? "Degraded" : incident.severity === "critical" ? "Failed" : "Degraded"}/></div>
+        {incident.status !== "resolved" && <div className="mt-3 flex flex-wrap gap-2">{incident.status === "open" && <button onClick={() => updateIncident(incident.id,"acknowledged")} disabled={incidentActionId===incident.id} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">Acknowledge</button>}<button onClick={() => updateIncident(incident.id,"resolved")} disabled={incidentActionId===incident.id} className="rounded-lg bg-emerald-700 px-3 py-1.5 text-xs font-semibold text-white disabled:opacity-50">Resolve incident</button></div>}
+      </div>)}</div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No incident records are available. This is a verified empty queue only after the incident query succeeds.</p>}
+    </section>
+
+    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-slate-900">Owner Notification Center</h2><p className="mt-1 text-xs text-slate-500">In-app notifications generated from deduplicated incidents. External email/SMS delivery is not configured here.</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800">{notificationData.unreadCount || 0} unread</span></div>
+      {notificationError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{notificationError}</p>}
+      {notificationData.notifications?.length ? <div className="mt-4 space-y-2">{notificationData.notifications.map((notification) => <div key={notification.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{notification.title}</p><p className="mt-1 text-xs text-slate-500">{notification.message} · {notification.occurrences} occurrences</p><p className="mt-1 text-xs text-slate-400">{new Date(notification.lastSeenAt).toLocaleString()}</p></div><div className="flex items-center gap-2"><StatusPill status={notification.status==="resolved"?"Verified healthy":notification.status==="read"?"Degraded":"Failed"}/>{notification.status!=="resolved" && <button onClick={() => markNotification(notification.id,notification.status==="unread"?"read":"unread")} disabled={notificationActionId===notification.id} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">{notification.status==="unread"?"Mark read":"Mark unread"}</button>}</div></div>)}</div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No owner notifications are currently stored.</p>}
+    </section>
+
+    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-slate-900">Audit Logs</h2><p className="mt-1 text-xs text-slate-500">Latest owner and system actions, actor IDs, sources and outcomes. Sensitive event payloads are not shown.</p></div><span className="text-xs text-slate-500">{auditData.totalCount || 0} total events</span></div>
+      {auditError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{auditError}</p>}
+      {auditData.events?.length ? <div className="mt-4 max-h-80 overflow-auto rounded-xl border border-slate-200"><table className="w-full min-w-[600px] text-left text-xs"><thead className="sticky top-0 bg-slate-50 text-slate-500"><tr><th className="px-3 py-2">Time</th><th className="px-3 py-2">Action</th><th className="px-3 py-2">Source</th><th className="px-3 py-2">Outcome</th><th className="px-3 py-2">Actor ID</th></tr></thead><tbody>{auditData.events.map((event) => <tr key={event.id} className="border-t border-slate-100"><td className="px-3 py-2 text-slate-600">{new Date(event.createdAt).toLocaleString()}</td><td className="px-3 py-2 font-mono text-slate-800">{event.action}</td><td className="px-3 py-2 text-slate-600">{event.source}</td><td className="px-3 py-2 text-slate-600">{event.outcome}</td><td className="px-3 py-2 font-mono text-slate-500">{event.actorUserId || "system"}</td></tr>)}</tbody></table></div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No audit events have been recorded.</p>}
     </section>
 \n    {overview?.evidenceConnected && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2">

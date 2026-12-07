@@ -547,3 +547,109 @@ $browser_diagnostics_behavior$;
 RESET ROLE;
 
 SELECT 'owner browser evidence migration tests passed' AS result;
+\i supabase/migrations/20261207110000_owner_controls_incident_notification_audit.sql
+
+DO $incident_ops_permissions$
+BEGIN
+  IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='owner_controls.notifications'::regclass)
+     OR has_table_privilege('anon','owner_controls.notifications','SELECT')
+     OR has_table_privilege('authenticated','owner_controls.notifications','SELECT')
+     OR has_function_privilege('anon','public.owner_controls_update_incident(uuid,text,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_update_incident(uuid,text,uuid)','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_update_incident(uuid,text,uuid)','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_incidents_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_incidents_overview()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_notifications_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_notifications_overview()','EXECUTE')
+     OR has_function_privilege('authenticated','public.owner_controls_audit_overview()','EXECUTE')
+     OR NOT has_function_privilege('service_role','public.owner_controls_audit_overview()','EXECUTE') THEN
+    RAISE EXCEPTION 'Incident, notification or audit permissions are not least-privilege';
+  END IF;
+END;
+$incident_ops_permissions$;
+
+DO $incident_ops_fixture$
+BEGIN
+  INSERT INTO owner_controls.incidents(id,check_key,title,severity,status,occurrences,first_seen_at,last_seen_at,details)
+  VALUES('00000000-0000-4000-8000-000000000099','test:owner-controls-incident','Disposable incident fixture','high','open',1,now(),now(),'{"fixture":true}'::jsonb);
+END;
+$incident_ops_fixture$;
+
+SET ROLE service_role;
+DO $incident_ops_behavior$
+DECLARE
+  v_incident_id uuid := '00000000-0000-4000-8000-000000000099';
+  v_notification_id uuid;
+  v_result jsonb;
+  v_overview jsonb;
+BEGIN
+  SELECT id INTO v_notification_id FROM owner_controls.notifications
+  WHERE incident_id=v_incident_id;
+  IF v_notification_id IS NULL OR (SELECT status FROM owner_controls.notifications WHERE id=v_notification_id)<>'unread' THEN
+    RAISE EXCEPTION 'New incident did not create an unread owner notification';
+  END IF;
+
+  v_result:=public.owner_controls_mark_notification(v_notification_id,'read','00000000-0000-4000-8000-000000000001');
+  IF v_result->>'status'<>'read' THEN RAISE EXCEPTION 'Notification could not be marked read'; END IF;
+
+  v_result:=public.owner_controls_update_incident(v_incident_id,'acknowledged','00000000-0000-4000-8000-000000000001');
+  IF v_result->>'status'<>'acknowledged'
+    OR (SELECT status FROM owner_controls.notifications WHERE id=v_notification_id)<>'read' THEN
+    RAISE EXCEPTION 'Incident acknowledgement or notification sync failed';
+  END IF;
+
+  v_result:=public.owner_controls_update_incident(v_incident_id,'resolved','00000000-0000-4000-8000-000000000001');
+  IF v_result->>'status'<>'resolved'
+    OR (SELECT status FROM owner_controls.notifications WHERE id=v_notification_id)<>'resolved' THEN
+    RAISE EXCEPTION 'Incident resolution or notification sync failed';
+  END IF;
+
+  v_overview:=public.owner_controls_incidents_overview();
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_overview->'incidents') AS items(item)
+    WHERE item->>'id'=v_incident_id::text AND item->>'status'='resolved') THEN
+    RAISE EXCEPTION 'Incident overview did not expose the resolved fixture';
+  END IF;
+
+  v_overview:=public.owner_controls_notifications_overview();
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_overview->'notifications') AS items(item)
+    WHERE item->>'id'=v_notification_id::text AND item->>'status'='resolved') THEN
+    RAISE EXCEPTION 'Notification overview did not expose the resolved fixture';
+  END IF;
+
+  v_overview:=public.owner_controls_audit_overview();
+  IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_overview->'events') AS items(item)
+    WHERE item->>'action'='incident_acknowledged')
+    OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(v_overview->'events') AS items(item)
+    WHERE item->>'action'='incident_resolved') THEN
+    RAISE EXCEPTION 'Incident owner actions were not written to audit history';
+  END IF;
+
+  IF (SELECT status FROM owner_controls.module_registry WHERE module_key='incident-management')<>'Verified healthy'
+    OR (SELECT status FROM owner_controls.module_registry WHERE module_key='notification-center')<>'Verified healthy'
+    OR (SELECT status FROM owner_controls.module_registry WHERE module_key='audit-logs')<>'Verified healthy' THEN
+    RAISE EXCEPTION 'Incident, notification and audit modules did not reflect successful diagnostics';
+  END IF;
+
+END;
+$incident_ops_behavior$;
+RESET ROLE;
+
+DELETE FROM owner_controls.incidents WHERE id='00000000-0000-4000-8000-000000000099';
+
+DO $incident_ops_audit$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='notification_marked_read')
+    OR NOT EXISTS (SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='incident_acknowledged')
+    OR NOT EXISTS (SELECT 1 FROM owner_controls.audit_events
+    WHERE actor_user_id='00000000-0000-4000-8000-000000000001'
+      AND action='incident_resolved') THEN
+    RAISE EXCEPTION 'Owner incident and notification actions lack audit attribution';
+  END IF;
+END;
+$incident_ops_audit$;
+
+SELECT 'owner incident, notification and audit integration tests passed' AS result;
