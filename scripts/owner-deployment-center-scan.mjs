@@ -78,7 +78,7 @@ export async function collectDeploymentReport({
 
   const deployments = await getJson(
     `https://api.cloudflare.com/client/v4/accounts/${cloudflareAccountId}/workers/scripts/${workerName}/deployments?per_page=1`,
-    cloudflareHeaders
+    cloudflareHeaders, fetcher
   );
   const deployment = deployments.result?.deployments?.[0] || null;
   const activeVersions = deployment?.versions || [];
