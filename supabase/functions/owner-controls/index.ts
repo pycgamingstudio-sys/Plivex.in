@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.mjs";
 import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-github.mjs";
 import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence } from "../_shared/owner-controls-operations.mjs";
+import { summarizeOwnerRootCauses } from "../_shared/owner-controls-root-cause.mjs";
 
 const allowedOrigins = new Set([
   "https://plivex.in",
@@ -392,6 +393,18 @@ Deno.serve(async (req) => {
   moduleStatuses["Performance Intelligence"] = performanceOverview.status;
   moduleSummaries["Performance Intelligence"] = performanceOverview.summary;
 
+  const rootCauseStatuses = { ...moduleStatuses };
+  const rootCauseSummaries = { ...moduleSummaries };
+  delete rootCauseStatuses["AI Root Cause Detective"];
+  delete rootCauseSummaries["AI Root Cause Detective"];
+  const rootCauseOverview = summarizeOwnerRootCauses({
+    moduleStatuses: rootCauseStatuses,
+    moduleSummaries: rootCauseSummaries,
+    openIncidents: overview.openIncidents || 0
+  });
+  moduleStatuses["AI Root Cause Detective"] = rootCauseOverview.status;
+  moduleSummaries["AI Root Cause Detective"] = rootCauseOverview.summary;
+
   const executiveOverview = summarizeExecutiveOverview({
     moduleStatuses,
     openIncidents: overview.openIncidents || 0
@@ -405,6 +418,6 @@ Deno.serve(async (req) => {
     customerManagement: customerManagement || null,
     systemConfiguration: systemConfigurationOverview,
     invoiceRegression: invoiceRegressionOverview,
-    performanceOverview, executiveOverview
+    performanceOverview, rootCauseOverview, executiveOverview
   } }, 200, origin);
 });
