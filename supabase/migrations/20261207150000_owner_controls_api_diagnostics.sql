@@ -146,3 +146,44 @@ $$;
 
 REVOKE ALL ON FUNCTION public.owner_controls_record_api_diagnostics(timestamptz,jsonb) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.owner_controls_record_api_diagnostics(timestamptz,jsonb) TO service_role;
+
+CREATE OR REPLACE FUNCTION public.owner_controls_api_diagnostics_overview()
+RETURNS jsonb
+LANGUAGE sql
+STABLE
+SECURITY DEFINER
+SET search_path = pg_catalog, owner_controls
+AS $$
+  SELECT jsonb_build_object(
+    'run', (
+      SELECT jsonb_build_object(
+        'id', r.id,
+        'checkedAt', r.checked_at,
+        'status', CASE WHEN r.checked_at < now() - interval '1 hour' THEN 'Stale'
+                       WHEN r.status='passed' THEN 'Verified healthy' ELSE 'Failed' END,
+        'passedCount', r.passed_count,
+        'failedCount', r.failed_count,
+        'resultCount', r.result_count
+      )
+      FROM owner_controls.api_diagnostic_runs r
+      ORDER BY r.checked_at DESC
+      LIMIT 1
+    ),
+    'checks', COALESCE((
+      SELECT jsonb_agg(jsonb_build_object(
+        'functionName', c.function_name,
+        'status', c.status,
+        'httpStatus', c.http_status,
+        'durationMs', c.duration_ms,
+        'responseClass', c.response_class
+      ) ORDER BY c.function_name)
+      FROM owner_controls.api_diagnostic_checks c
+      WHERE c.run_id = (
+        SELECT r.id FROM owner_controls.api_diagnostic_runs r
+        ORDER BY r.checked_at DESC LIMIT 1
+      )
+    ), '[]'::jsonb)
+  );
+$$;
+REVOKE ALL ON FUNCTION public.owner_controls_api_diagnostics_overview() FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.owner_controls_api_diagnostics_overview() TO service_role;
