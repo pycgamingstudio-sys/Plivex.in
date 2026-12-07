@@ -25,9 +25,6 @@ jobs:
       id-token: write
     steps:
       - name: Request GitHub OIDC token and run private diagnostics
-        env:
-          ACTIONS_ID_TOKEN_REQUEST_URL: ${{ env.ACTIONS_ID_TOKEN_REQUEST_URL }}
-          ACTIONS_ID_TOKEN_REQUEST_TOKEN: ${{ env.ACTIONS_ID_TOKEN_REQUEST_TOKEN }}
         run: |
           node --input-type=module <<'NODE'
           const audience = "https://plivex.in/owner-controls-ingest";
