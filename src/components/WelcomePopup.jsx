@@ -33,7 +33,7 @@ export default function WelcomePopup({ userId, planName = "Free", plan = "free",
   return (
     <div className="fixed inset-0 z-[90] flex items-end justify-center bg-black/30 p-4 backdrop-blur-sm sm:items-center" onClick={dismiss}>
       <div className="w-full max-w-[420px] overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-2xl fade-up" onClick={(e) => e.stopPropagation()}>
-        <div className="relative bg-gradient-to-br from-[#6D28D9] to-[#4c1d95] p-5 text-white">
+        <div className="relative bg-gradient-to-br from-[#1749D8] to-[#123BB0] p-5 text-white">
           <button onClick={dismiss} className="absolute right-3 top-3 rounded-lg p-2 text-white/80 hover:bg-white/10" aria-label="Dismiss"><X className="h-4 w-4" /></button>
           <div className="flex items-center gap-2"><Sparkles className="h-4 w-4" /><span className="text-[10px] font-bold uppercase tracking-[0.18em]">Welcome to Plivex</span></div>
           <h3 className="mt-2 pr-8 text-[19px] font-bold leading-tight">{title}</h3>
@@ -45,7 +45,7 @@ export default function WelcomePopup({ userId, planName = "Free", plan = "free",
               ? "Explore your workspace and start managing your business. You can review your plan anytime from your account."
               : "Your invoices and clients are saved to your account. You can upgrade whenever you need more features."}
           </p>
-          <button onClick={dismiss} className="mt-4 w-full rounded-xl bg-[#6D28D9] py-2.5 text-[13px] font-bold text-white hover:bg-[#7C3AED]">Let's go 🚀</button>
+          <button onClick={dismiss} className="mt-4 w-full rounded-xl bg-[#1749D8] py-2.5 text-[13px] font-bold text-white hover:bg-[#123BB0]">Let's go 🚀</button>
         </div>
       </div>
     </div>
