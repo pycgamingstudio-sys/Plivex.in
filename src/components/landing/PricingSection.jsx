@@ -103,37 +103,37 @@ export default function PricingSection() {
 
   return (
     <section id="pricing" className="plivex-public-section fade-up">
-      <div className="rounded-3xl border border-[#E8E7EF] bg-white p-4 shadow-[0_12px_40px_rgba(36,24,72,.06)] sm:p-8">
+      <div className="rounded-3xl border border-[#E8E7EF] bg-white p-4 shadow-[0_12px_40px_rgba(23,73,216,.06)] sm:p-8">
         <div className="text-center">
-          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#6D28D9]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#6D28D9]"><Sparkles className="h-3 w-3" />Pricing</div>
+          <div className="inline-flex items-center gap-1.5 rounded-full bg-[#1749D8]/10 px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#1749D8]"><Sparkles className="h-3 w-3" />Pricing</div>
           <h2 className="mt-3 text-balance text-[22px] font-bold tracking-[-0.035em] text-slate-900 sm:text-[27px]">Simple, honest pricing for every business.</h2>
           <p className="mx-auto mt-1.5 max-w-xl text-[12px] leading-relaxed text-slate-600">Free plan, no card needed. Choose your country to see its configured plan price and checkout currency.</p>
-          {isAuthenticated && <p className="mt-2 text-[11px] font-semibold text-violet-700">Current plan: {planName || "Free"} · Workspace billing currency is shown below.</p>}
+          {isAuthenticated && <p className="mt-2 text-[11px] font-semibold text-[#1749D8]">Current plan: {planName || "Free"} · Workspace billing currency is shown below.</p>}
         </div>
 
         <div className="mx-auto mt-5 flex w-full max-w-sm flex-col gap-1.5 text-left">
           <label htmlFor="pricing-country" className="text-xs font-semibold text-slate-700">{isAuthenticated ? "Workspace country and billing currency" : "Select country to see pricing"}</label>
-          <select id="pricing-country" disabled={isAuthenticated} value={activeCountryCode} onChange={(event) => changeCountry(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.025)] focus:border-[#6D28D9] focus:outline-none focus:ring-2 focus:ring-[#6D28D9]/10">
+          <select id="pricing-country" disabled={isAuthenticated} value={activeCountryCode} onChange={(event) => changeCountry(event.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 shadow-[0_1px_2px_rgba(15,23,42,.025)] focus:border-[#1749D8] focus:outline-none focus:ring-2 focus:ring-[#1749D8]/10">
             <option value="">🌍 Select your country</option>{COUNTRY_REGISTRY.filter(({ code }) => GLOBAL_BILLING[code]).map((entry) => <option key={entry.code} value={entry.code}>{getCountryFlag(entry.code)}  {entry.name} · {GLOBAL_BILLING[entry.code].currency}</option>)}
           </select>
         </div>
 
         {country && hasYearly && <div className="mx-auto mt-4 flex w-fit items-center gap-1 rounded-xl bg-slate-100 p-1">
-          <button type="button" onClick={() => setBilling("monthly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "monthly" ? "bg-white text-[#6D28D9] shadow-sm" : "text-slate-500"}`}>Monthly</button>
-          <button type="button" onClick={() => setBilling("yearly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "yearly" ? "bg-white text-[#6D28D9] shadow-sm" : "text-slate-500"}`}>Yearly</button>
+          <button type="button" onClick={() => setBilling("monthly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "monthly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Monthly</button>
+          <button type="button" onClick={() => setBilling("yearly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "yearly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Yearly</button>
         </div>}
 
         {isAuthenticated && workspaceBilling.status === "loading" && <p role="status" className="mx-auto mt-5 max-w-xl rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs leading-5 text-slate-600">Loading your workspace country and billing currency…</p>}
         {isAuthenticated && !billingContext.ok && workspaceBilling.status !== "loading" && <p role="alert" className="mx-auto mt-5 max-w-xl rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Workspace country and base currency could not be verified. Plivex has not substituted Indian pricing.</p>}
-        {!country ? <div className="mt-7 rounded-2xl border border-dashed border-[#D8CCF5] bg-[#FAF8FF] px-5 py-9 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">🌍</div><h3 className="mt-3 text-sm font-bold text-slate-900">Your pricing, in your currency</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-500">Select your business country above to view the plans and prices available in your region.</p></div> : <><div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {!country ? <div className="mt-7 rounded-2xl border border-dashed border-[#C9D8FF] bg-[#F5F8FF] px-5 py-9 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-2xl shadow-sm">🌍</div><h3 className="mt-3 text-sm font-bold text-slate-900">Your pricing, in your currency</h3><p className="mx-auto mt-1 max-w-sm text-xs leading-5 text-slate-500">Select your business country above to view the plans and prices available in your region.</p></div> : <><div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {PLANS.map((plan) => {
             const amountMinor = plan.id === "free" ? 0 : country[billing === "yearly" ? "yearly" : "monthly"]?.[plan.id];
             const price = amountMinor === 0 ? formatPlanPrice(0, currency, locale) : Number.isSafeInteger(amountMinor) ? formatPlanPrice(amountMinor, currency, locale) : "Not available";
             const checkoutPlanId = plan.id === "basic" ? (billing === "yearly" ? "basic_yearly" : "basic_monthly") : (billing === "yearly" ? "enterprise_yearly" : "pro_monthly");
-            const actionClass = "mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-bold transition-all hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9] " + (plan.accent ? "bg-[#6D28D9] text-white shadow-sm hover:bg-[#5B21B6]" : "border border-[#D8CCF5] bg-white text-[#6D28D9] hover:border-[#6D28D9] hover:bg-[#F8F5FF]");
+            const actionClass = "mt-5 flex min-h-11 w-full items-center justify-center gap-2 rounded-xl py-2.5 text-[12px] font-bold transition-all hover:-translate-y-0.5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1749D8] " + (plan.accent ? "bg-[#1749D8] text-white shadow-sm hover:bg-[#123BB0]" : "border border-[#C9D8FF] bg-white text-[#1749D8] hover:border-[#1749D8] hover:bg-[#F2F6FF]");
             return (
-              <div key={plan.id} className={`plivex-hover-lift relative flex min-w-0 flex-col rounded-2xl border p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)] transition-all sm:p-5 ${plan.accent ? "border-[#6D28D9] bg-gradient-to-br from-[#F7F3FF] via-white to-[#F0EBFF] shadow-[0_8px_28px_rgba(109,40,217,.10)]" : "border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAFAFC]"}`}>
-                {plan.badge && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#6D28D9] px-3 py-0.5 font-mono-ui text-[9px] font-bold uppercase tracking-wider text-white">{plan.badge}</span>}
+              <div key={plan.id} className={`plivex-hover-lift relative flex min-w-0 flex-col rounded-2xl border p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)] transition-all sm:p-5 ${plan.accent ? "border-[#1749D8] bg-gradient-to-br from-[#F2F6FF] via-white to-[#EAF0FF] shadow-[0_8px_28px_rgba(23,73,216,.10)]" : "border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAFAFC]"}`}>
+                {plan.badge && <span className="absolute -top-2.5 left-1/2 -translate-x-1/2 rounded-full bg-[#1749D8] px-3 py-0.5 font-mono-ui text-[9px] font-bold uppercase tracking-wider text-white">{plan.badge}</span>}
                 <div className="flex items-center gap-2">
                   {plan.id === "free" ? <Sparkles className="h-4 w-4 text-slate-400" /> : <PlanLogo plan={plan.id} variant="white" alt="" className="h-10 w-10 rounded-lg" />}
                   <p className="text-[14px] font-bold text-slate-900">{plan.name} Plan</p>
