@@ -330,7 +330,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 }
 .plivex-auth-shell {
   background:
-    radial-gradient(ellipse at 12% 8%, rgb(109 40 217 / .09), transparent 34rem),
+    radial-gradient(ellipse at 12% 8%, rgb(23 73 216 / .09), transparent 34rem),
     radial-gradient(ellipse at 92% 88%, rgb(59 130 246 / .07), transparent 30rem),
     hsl(var(--background));
 }
