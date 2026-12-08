@@ -120,12 +120,12 @@
         if (!fallback || !fallback.isConnected) return;
         var notice = document.createElement('p');
         notice.setAttribute('role', 'status');
-        notice.style.cssText = 'max-width:700px;margin:0 auto 24px;padding:14px 20px;border:1px solid #DDD6FE;border-radius:12px;background:#fff;color:#5B21B6;text-align:center;font:14px/1.5 system-ui,sans-serif';
+        notice.style.cssText = 'max-width:700px;margin:0 auto 24px;padding:14px 20px;border:1px solid #BFDBFE;border-radius:12px;background:#fff;color:#123BB0;text-align:center;font:14px/1.5 system-ui,sans-serif';
         notice.textContent = 'The interactive app is taking longer than expected. You can still explore Plivex features or reload this page.';
         var link = document.createElement('a');
         link.href = window.location.href;
         link.textContent = ' Reload';
-        link.style.cssText = 'color:#5B21B6;font-weight:700';
+        link.style.cssText = 'color:#123BB0;font-weight:700';
         notice.appendChild(link);
         fallback.appendChild(notice);
       }, 12000);
