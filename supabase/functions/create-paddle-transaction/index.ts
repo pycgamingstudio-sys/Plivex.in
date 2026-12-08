@@ -1,6 +1,8 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { PADDLE_BILLING, PADDLE_DEFAULT_LOCALE, paddleApi, paddleConfig } from "../_shared/paddle.ts";
 
+import { paddleTransactionAmounts } from "../_shared/paddle-transaction-amounts.mjs";
+
 const PLANS = {
   basic_monthly: { name: "Basic Monthly", tier: "basic", period: "month" },
   pro_monthly: { name: "Pro Monthly", tier: "pro", period: "month" },
@@ -100,7 +102,8 @@ Deno.serve(async (req: Request) => {
     if (paddlePrice?.status !== "active" || amountMinor === null || amountMinor <= 0
       || priceCurrency !== currency || priceInterval !== plan.period || priceFrequency !== 1
       || (plan.period === "month" && amountMinor !== configuredMonthlyAmount)) {
-      return json({ error: "The configured Paddle price does not match this workspace country, currency, or billing period." }, 409, origin);
+      console.warn("Paddle catalog price mismatch", { planId, countryCode, configuredMonthlyAmount, amountMinor, priceCurrency, priceInterval, priceFrequency });
+      return json({ error: "This plan’s Paddle price does not match its saved billing configuration. Please contact Plivex support.", code: "PADDLE_CATALOG_PRICE_MISMATCH" }, 409, origin);
     }
 
     const orderId = newOrderId();
@@ -202,9 +205,8 @@ Deno.serve(async (req: Request) => {
       });
       const transaction = response?.data;
       const checkoutUrl = transaction?.checkout?.url;
-      const subtotalMinor = minorUnits(transaction?.details?.totals?.subtotal);
-      if (typeof checkoutUrl !== "string" || !checkoutUrl.startsWith("https://")
-        || transaction?.currency_code !== currency || subtotalMinor !== amountMinor) {
+      const amounts = paddleTransactionAmounts(transaction, { priceId, currency, catalogMinor: amountMinor });
+      if (typeof checkoutUrl !== "string" || !checkoutUrl.startsWith("https://") || !amounts) {
         throw new Error("Paddle price configuration does not match the billing currency and saved plan price.");
       }
       if (!/^txn_[a-z0-9]{26}$/i.test(String(transaction?.id || "")) || transaction?.status !== "ready"
@@ -213,13 +215,14 @@ Deno.serve(async (req: Request) => {
       }
       const { error: updateError } = await admin.from("subscriptions").update({
         txnid: transaction.id,
+        amount_minor_units: amounts.subtotal,
         provider_order_status: String(transaction.status || "ready"),
         provider_payment_status: "pending",
       }).eq("id", order.id).eq("status", "created");
       if (updateError) throw new Error("Could not save the Paddle transaction reference.");
       return json({
         ok: true, checkoutUrl, transactionId: transaction.id, environment: paddle.environment,
-        currency, amountMinor, countryCode, planId, email, customerId: paddleCustomerId, addressId: paddleAddressId,
+        currency, amountMinor: amounts.total, countryCode, planId, email, customerId: paddleCustomerId, addressId: paddleAddressId,
       }, 200, origin);
     } catch (error) {
       await admin.from("subscriptions").update({ status: "failed", payment_status: "failed", provider_payment_status: "failed", updated_at: new Date().toISOString() }).eq("id", order.id).eq("status", "created");
