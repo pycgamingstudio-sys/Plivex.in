@@ -189,7 +189,7 @@ function ClassicDesign({ invoice, subtotal, discount, discountValue, taxValue, t
 function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, total, upiValid, qrUrl, money, dateLabel, amountInWords }) {
   return (
     <div className="">
-      <div className="bg-[#6D28D9] px-7 py-9 text-white sm:px-12">
+      <div className="bg-[#1749D8] px-7 py-9 text-white sm:px-12">
         <div className="flex items-start justify-between gap-6">
           <div className="flex items-center gap-3">
             {invoice.logo ? <img src={invoice.logo} alt="Business logo" className="h-12 w-12 rounded-xl bg-white object-contain p-1" /> : <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-sm font-bold">{initials(invoice.business.name)}</div>}
@@ -221,7 +221,7 @@ function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, to
           </div>
         </div>
         <div className="mt-8">
-          <div className="grid grid-cols-[1fr_45px_94px_100px] gap-3 rounded-t-lg bg-[#f4f1fd] px-3 py-2 font-mono-ui text-[13px] uppercase tracking-wider text-[#6D28D9]">
+          <div className="grid grid-cols-[1fr_45px_94px_100px] gap-3 rounded-t-lg bg-[#EFF6FF] px-3 py-2 font-mono-ui text-[13px] uppercase tracking-wider text-[#1749D8]">
             <span>Description</span><span className="text-center">Qty</span><span className="text-right">Rate</span><span className="text-right">Amount</span>
           </div>
           <div className="px-3">
@@ -241,8 +241,8 @@ function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, to
         </div>
         <div className="mt-8 flex justify-end">
           <div className="rounded-2xl bg-[#faf8ff] p-5">
-            <Totals invoice={invoice} subtotal={subtotal} discount={discount} discountValue={discountValue} taxValue={taxValue} total={total} money={money} amountInWords={amountInWords} accent="#6D28D9" />
-            <p className="mt-4 max-w-[260px] border-t border-[#e4dcfb] pt-3 font-display text-[16px] italic leading-snug text-[#6D28D9]">Thank you for your business.</p>
+            <Totals invoice={invoice} subtotal={subtotal} discount={discount} discountValue={discountValue} taxValue={taxValue} total={total} money={money} amountInWords={amountInWords} accent="#1749D8" />
+            <p className="mt-4 max-w-[260px] border-t border-[#BFDBFE] pt-3 font-display text-[16px] italic leading-snug text-[#1749D8]">Thank you for your business.</p>
           </div>
         </div>
         <div className="mt-14 grid gap-10 border-t border-[#e4e1eb] pt-6 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
