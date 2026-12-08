@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { paddleTransactionAmounts } from "../../../supabase/functions/_shared/paddle-transaction-amounts.mjs";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
@@ -10,7 +11,7 @@ test("Paddle international checkout is isolated from India Cashfree and uses per
   assert.match(create, /PADDLE_API_KEY/);
   assert.match(create, /PADDLE_ENV/);
   assert.match(create, /countryCode === "IN"/);
-  assert.match(create, /transaction\?\.currency_code !== currency/);
+  assert.match(create, /paddleTransactionAmounts\(transaction, \{ priceId, currency, catalogMinor: amountMinor \}\)/);
   assert.match(create, /billing_country_code/);
   assert.match(create, /customer_id: paddleCustomerId/);
   assert.match(create, /POST/);
@@ -22,7 +23,7 @@ test("Paddle international checkout is isolated from India Cashfree and uses per
   assert.match(create, /normalizePostalCode\(createdAddress\?\.data\?\.postal_code\)/);
   assert.match(create, /address_id: paddleAddressId/);
   assert.match(create, /customers\/.*addresses/);
-  assert.match(create, /subtotalMinor !== amountMinor/);
+  assert.match(create, /amount_minor_units: amounts\.subtotal/);
   assert.match(create, /countryCode === "AE" \? "AED" : currency/);
   assert.match(create, /payment-result\?provider=paddle&payment=pending/);
 });
@@ -96,4 +97,31 @@ test("Australian Basic monthly pricing preserves the configured minor-unit value
   const helper = await read("../../../supabase/functions/_shared/paddle.ts");
   assert.match(pricing, /AU: Object\.freeze\(\{ currency: "AUD".*monthly: Object\.freeze\(\{ basic: 799, pro: 1499/);
   assert.ok(helper.includes('AU:{currency:"AUD",paymentEnabled:true,monthly:{basic:799,pro:1499}}'));
+});
+
+test("UK Basic and Pro retain their tax-inclusive price and save the webhook subtotal", () => {
+  for (const [priceId, amount, subtotal, tax] of [["basic", 499, 416, 83], ["pro", 899, 749, 150]]) {
+    const transaction = {
+      currency_code: "GBP",
+      items: [{ quantity: 1, price: { id: priceId, tax_mode: "location",
+        unit_price: { amount: String(amount), currency_code: "GBP" } } }],
+      details: { totals: { subtotal: String(subtotal), tax: String(tax), total: String(amount), discount: "0" } },
+    };
+    assert.deepEqual(paddleTransactionAmounts(transaction, { priceId, currency: "GBP", catalogMinor: amount }), { subtotal, total: amount });
+    assert.equal(paddleTransactionAmounts(transaction, { priceId: "wrong", currency: "GBP", catalogMinor: amount }), null);
+    transaction.details.totals.discount = "1";
+    assert.equal(paddleTransactionAmounts(transaction, { priceId, currency: "GBP", catalogMinor: amount }), null);
+  }
+});
+
+test("tax-exclusive Paddle plans still verify the subtotal against the catalog", () => {
+  const transaction = {
+    currency_code: "USD",
+    items: [{ quantity: 1, price: { id: "pro", tax_mode: "external", unit_price: { amount: "999", currency_code: "USD" } } }],
+    details: { totals: { subtotal: "999", tax: "60", total: "1059", discount: "0" } },
+  };
+  const plan = { priceId: "pro", currency: "USD", catalogMinor: 999 };
+  assert.deepEqual(paddleTransactionAmounts(transaction, plan), { subtotal: 999, total: 1059 });
+  transaction.details.totals.total = "1058";
+  assert.equal(paddleTransactionAmounts(transaction, plan), null);
 });

@@ -5,9 +5,10 @@ export async function startPaddleCheckout({ planId }) {
     body: { planId },
   });
   if (error) {
-    let message = error.message || "Could not start Paddle checkout.";
+    let message = "Could not start Paddle checkout. Please try again.";
     try {
-      const body = await error.context?.clone?.json();
+      const response = error.context;
+      const body = await (response?.clone ? response.clone() : response)?.json?.();
       if (typeof body?.error === "string") message = body.error;
     } catch {}
     throw new Error(message);
