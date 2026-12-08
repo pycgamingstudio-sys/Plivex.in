@@ -88,7 +88,7 @@ export default class AppErrorBoundary extends React.Component {
                 padding: '10px 20px',
                 border: 0,
                 borderRadius: '10px',
-                background: '#6D28D9',
+                background: '#1749D8',
                 color: '#fff',
                 fontWeight: 700,
                 cursor: 'pointer',
