@@ -44,7 +44,7 @@ if (buildEdition === "unified") {
   assert.ok(indexHtml.includes(`token: "${paddleToken}"`), "Built HTML runtime bootstrap is missing the configured Paddle token");
   assert.ok(indexHtml.includes('environment: "production"'), "Built HTML runtime bootstrap is missing Paddle production mode");
   assert.ok(bundle.includes(paddleToken), "Built assets do not contain the configured Paddle client-side token");
-  const paymentResultChunk = assets.find((asset) => asset.includes("missing_client_token"));
+  const paymentResultChunk = assets.find((asset) => asset.includes("https://cdn.paddle.com/paddle/v2/paddle.js") && asset.includes("checkout.closed"));
   assert.ok(paymentResultChunk, "Built assets do not contain the Paddle payment-result module");
   assert.ok(paymentResultChunk.includes(paddleToken), "Paddle payment-result module is missing the configured client-side token");
   assert.ok(paymentResultChunk.includes("production"), "Paddle payment-result module is missing its production environment setting");

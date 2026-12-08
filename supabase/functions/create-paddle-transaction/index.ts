@@ -18,6 +18,7 @@ const json = (body: unknown, status: number, origin: string | null) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const isPlanId = (value: unknown): value is keyof typeof PLANS => typeof value === "string" && Object.prototype.hasOwnProperty.call(PLANS, value);
 const newOrderId = () => "PLXPAD-" + crypto.randomUUID().replaceAll("-", "").slice(0, 26).toUpperCase();
+const normalizePostalCode = (value: unknown) => String(value || "").replace(/\s/g, "").toUpperCase();
 const minorUnits = (value: unknown) => {
   if (typeof value !== "string" && typeof value !== "number") return null;
   const text = String(value);
@@ -142,7 +143,7 @@ Deno.serve(async (req: Request) => {
         && String(item?.second_line || "").trim().toLowerCase() === String(addressPayload.second_line || "").toLowerCase()
         && String(item?.city || "").trim().toLowerCase() === addressPayload.city.toLowerCase()
         && String(item?.region || "").trim().toLowerCase() === String(addressPayload.region || "").toLowerCase()
-        && String(item?.postal_code || "").trim().toLowerCase() === String(addressPayload.postal_code || "").toLowerCase());
+        && normalizePostalCode(item?.postal_code) === normalizePostalCode(addressPayload.postal_code));
     let paddleAddressId = matchingAddress?.id && /^add_[a-z0-9]{26}$/i.test(String(matchingAddress.id))
       ? String(matchingAddress.id) : "";
     if (!paddleAddressId) {
@@ -152,7 +153,8 @@ Deno.serve(async (req: Request) => {
       });
       const createdId = String(createdAddress?.data?.id || "");
       if (!/^add_[a-z0-9]{26}$/i.test(createdId)
-        || String(createdAddress?.data?.country_code || "").toUpperCase() !== countryCode) {
+        || String(createdAddress?.data?.country_code || "").toUpperCase() !== countryCode
+        || (addressPayload.postal_code && normalizePostalCode(createdAddress?.data?.postal_code) !== normalizePostalCode(addressPayload.postal_code))) {
         throw new Error("Paddle could not save the billing address.");
       }
       paddleAddressId = createdId;
@@ -186,7 +188,6 @@ Deno.serve(async (req: Request) => {
           customer_id: paddleCustomerId,
           address_id: paddleAddressId,
           collection_mode: "automatic",
-          enable_checkout: true,
           checkout: { url: appBase + "/payment-result?provider=paddle&payment=pending" },
           custom_data: {
             plivex_order_id: orderId,
@@ -203,9 +204,12 @@ Deno.serve(async (req: Request) => {
       const checkoutUrl = transaction?.checkout?.url;
       const subtotalMinor = minorUnits(transaction?.details?.totals?.subtotal);
       if (typeof checkoutUrl !== "string" || !checkoutUrl.startsWith("https://")
-        || transaction?.currency_code !== currency || subtotalMinor !== amountMinor || transaction?.customer_id !== paddleCustomerId
-        || transaction?.address_id !== paddleAddressId) {
-        throw new Error("Paddle price configuration does not match the workspace currency and saved plan price.");
+        || transaction?.currency_code !== currency || subtotalMinor !== amountMinor) {
+        throw new Error("Paddle price configuration does not match the billing currency and saved plan price.");
+      }
+      if (!/^txn_[a-z0-9]{26}$/i.test(String(transaction?.id || "")) || transaction?.status !== "ready"
+        || transaction?.customer_id !== paddleCustomerId || transaction?.address_id !== paddleAddressId) {
+        throw new Error("Paddle could not prepare checkout with the saved billing address.");
       }
       const { error: updateError } = await admin.from("subscriptions").update({
         txnid: transaction.id,
