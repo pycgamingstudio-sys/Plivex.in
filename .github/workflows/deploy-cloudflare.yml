@@ -16,6 +16,7 @@ concurrency:
 jobs:
   deploy:
     # Production deploys are permitted only from the protected main branch using the unified app build.
+    # Every main-branch change, including brand-token updates, is deployed through this workflow.
     if: github.ref == 'refs/heads/main'
     name: Build and deploy production assets
     runs-on: ubuntu-latest
