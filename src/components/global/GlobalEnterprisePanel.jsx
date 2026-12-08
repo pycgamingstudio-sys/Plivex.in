@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
 
 const inputClass = "min-w-0 rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const buttonClass = "rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
+const buttonClass = "rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
 const secondaryClass = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50";
 
 async function responseError(error, fallback) {
@@ -329,7 +329,7 @@ export default function GlobalEnterprisePanel({ workspaceId }) {
                 </select>
               </label>
             </div>
-            <p className="rounded-lg bg-violet-50 px-3 py-2 text-xs font-medium text-violet-800">
+            <p className="rounded-lg bg-blue-50 px-3 py-2 text-xs font-medium text-blue-800">
               Each level must approve in sequence. Overdue pending levels are automatically escalated. Self-approval is always blocked for safety.
             </p>
             <button className={buttonClass} disabled={busy || approvalLevels.length === 0 || !Number.isSafeInteger(Number(approvalMinimumAmount)) || Number(approvalMinimumAmount) < 0 || !Number.isSafeInteger(Number(approvalEscalationHours)) || Number(approvalEscalationHours) < 1 || Number(approvalEscalationHours) > 720}>Save approval policy</button>
@@ -413,7 +413,7 @@ export default function GlobalEnterprisePanel({ workspaceId }) {
               <option value="csv">CSV</option><option value="json">JSON</option>
             </select>
             <button type="button" className={buttonClass} disabled={busy} onClick={createExport}>Generate secure export</button>
-            {downloadUrl && <a className="self-center text-sm font-semibold text-violet-700 underline" href={downloadUrl} target="_blank" rel="noreferrer">Download export (5-minute link)</a>}
+            {downloadUrl && <a className="self-center text-sm font-semibold text-blue-700 underline" href={downloadUrl} target="_blank" rel="noreferrer">Download export (5-minute link)</a>}
           </div>
           <form onSubmit={saveRetention} className="mt-4 grid gap-2 sm:grid-cols-[1fr_auto]">
             <input className={inputClass} type="number" min="30" max="3650" required value={auditDays} onChange={(e) => setAuditDays(e.target.value)} aria-label="Audit retention days" />
