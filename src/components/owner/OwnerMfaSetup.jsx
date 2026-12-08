@@ -72,7 +72,7 @@ export default function OwnerMfaSetup({ onVerified }) {
   };
 
   return <main className="mx-auto max-w-xl rounded-2xl border border-slate-200 bg-white p-6 shadow-sm sm:p-8">
-    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-50 text-violet-700"><ShieldCheck className="h-6 w-6"/></div>
+    <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><ShieldCheck className="h-6 w-6"/></div>
     <h1 className="mt-4 text-center text-xl font-bold text-slate-900">Secure Plivex Controls</h1>
     <p className="mt-2 text-center text-sm leading-6 text-slate-600">Platform Owner access requires an authenticator app and a verified six-digit code. Your authenticator secret stays in your account and is never sent to Plivex support.</p>
 
@@ -86,8 +86,8 @@ export default function OwnerMfaSetup({ onVerified }) {
     {phase === "challenge" && <div className="mt-6 rounded-xl bg-slate-50 p-4 text-sm text-slate-700">An authenticator is already enrolled. Enter its current six-digit code to verify this session.</div>}
     {(phase === "enroll" || phase === "challenge") && <form onSubmit={verify} className="mt-4 space-y-3">
       <label htmlFor="owner-mfa-code" className="block text-sm font-medium text-slate-700">Authenticator verification code</label>
-      <input id="owner-mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(cleanCode(event.target.value))} placeholder="000000" className="h-12 w-full rounded-xl border border-slate-300 px-4 text-center text-xl tracking-[.45em] outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100" required />
-      <button type="submit" disabled={busy || code.length !== 6} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin"/> : <ShieldCheck className="h-4 w-4"/>}Verify and open Controls</button>
+      <input id="owner-mfa-code" inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} value={code} onChange={(event) => setCode(cleanCode(event.target.value))} placeholder="000000" className="h-12 w-full rounded-xl border border-slate-300 px-4 text-center text-xl tracking-[.45em] outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100" required />
+      <button type="submit" disabled={busy || code.length !== 6} className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{busy ? <Loader2 className="h-4 w-4 animate-spin"/> : <ShieldCheck className="h-4 w-4"/>}Verify and open Controls</button>
     </form>}
     {phase === "error" && <button onClick={() => void prepare()} disabled={busy} className="mt-5 flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-3 text-sm font-semibold text-slate-700 disabled:opacity-50"><RefreshCw className="h-4 w-4"/>Retry MFA setup</button>}
     {error && <p role="alert" className="mt-4 rounded-xl bg-rose-50 p-3 text-sm text-rose-700">{error}</p>}
