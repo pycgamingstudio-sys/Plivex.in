@@ -356,7 +356,7 @@ export default function Controls() {
     const healthy = sources.filter((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400).length;
     return { country, total: sources.length, healthy, pending: agtiCandidates.filter((candidate) => candidate.countryCode === country).length };
   });
-  const agtiAllGood = agtiSources.length > 0 && agtiCandidates.length === 0 && agtiSources.every((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400);
+  const agtiAllGood = agtiSources.length > 0 && agtiCandidates.length === 0 && agtiSources.every((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && (!source.lastChangedAt || Date.now() - new Date(source.lastChangedAt).getTime() > 24 * 60 * 60 * 1000) && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400);
   return <main className="space-y-6">
     <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-900 px-5 py-7 text-white md:px-8">
