@@ -65,7 +65,7 @@
 @media (prefers-reduced-motion:reduce){.nvh-skel i{animation:none}}
 
 /* Phase 1B manager identity and responsive overview */
-.nv-head{background:linear-gradient(135deg,#123BB0,#123bb0);border-bottom:0;color:#fff;gap:10px}
+.nv-head{background:linear-gradient(135deg,#1749d8,#123bb0);border-bottom:0;color:#fff;gap:10px}
 .nv-head .nv-title b,.nv-head .nv-ic{color:#fff}.nv-head .nv-title small{color:rgba(255,255,255,.82)}
 .nv-head .nv-btn{background:#fff;color:#123bb0}.nv-head .nv-btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
 .nv-logo{width:34px;height:34px;border-radius:10px;background:#fff;padding:4px;flex:none;object-fit:contain}
