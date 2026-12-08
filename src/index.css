@@ -420,7 +420,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-dashboard.dark [class~="border-slate-100"],
 .plivex-dashboard.dark [class~="border-slate-200"] { border-color: #374151 !important; }
 .plivex-dashboard.dark [class~="bg-blue-50"] { background-color: #312e45 !important; }
-.plivex-dashboard.dark [class~="text-blue-800"] { color: #ddd6fe !important; }
+.plivex-dashboard.dark [class~="text-blue-800"] { color: #dbeafe !important; }
 .plivex-dashboard.dark [class~="bg-emerald-50"] { background-color: #12352d !important; }
 .plivex-dashboard.dark [class~="bg-amber-50"] { background-color: #3b2f16 !important; }
 .plivex-dashboard.dark [class~="bg-rose-50"],
@@ -471,7 +471,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-main-layout.dark [class~="border-slate-100"],
 .plivex-main-layout.dark [class~="border-slate-200"] { border-color: #374151 !important; }
 .plivex-main-layout.dark [class~="bg-blue-50"] { background-color: #312e45 !important; }
-.plivex-main-layout.dark [class~="text-blue-800"] { color: #ddd6fe !important; }
+.plivex-main-layout.dark [class~="text-blue-800"] { color: #dbeafe !important; }
 .plivex-main-layout.dark :where(input, select, textarea) {
   color-scheme: dark;
   background-color: #1f2937;
