@@ -4,7 +4,7 @@ import { Download, FileUp, RefreshCw } from "lucide-react";
 import { exportCsv } from "@/lib/dashboardData";
 import { parseGstr2bCsv, reconcileGstr2bRows } from "@/global/tax/gstr2b-reconciliation.js";
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
+const button="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
 const secondary="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50";
 const periodNow=()=>new Date().toISOString().slice(0,7);
 export default function GlobalGstr2bPanel({account}) {
@@ -59,7 +59,7 @@ export default function GlobalGstr2bPanel({account}) {
   return <div className="space-y-4">
     <div className="rounded-xl border border-slate-200 bg-white p-5">
       <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="font-bold">GSTR-2B import & ITC reconciliation</h2><p className="mt-1 text-xs text-slate-500">Import a GST portal CSV and compare supplier GSTIN, invoice and tax values with saved purchase bills.</p></div><button type="button" className={secondary} disabled={loading} onClick={loadData}><RefreshCw className="mr-1 inline h-4 w-4"/>{loading?"Loading…":"Refresh saved data"}</button></div>
-      <div className="mt-4 grid gap-3 sm:grid-cols-[180px_1fr]"><label className="text-xs font-semibold text-slate-600">Return period<input className={field+" mt-1"} type="month" value={period} onChange={(e)=>setPeriod(e.target.value)}/></label><label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-violet-300 bg-violet-50/50 px-4 py-3 text-sm font-semibold text-violet-800"><FileUp className="h-5 w-5"/>Choose GSTR-2B CSV<input className="hidden" type="file" accept=".csv,text/csv" onChange={readFile}/></label></div>
+      <div className="mt-4 grid gap-3 sm:grid-cols-[180px_1fr]"><label className="text-xs font-semibold text-slate-600">Return period<input className={field+" mt-1"} type="month" value={period} onChange={(e)=>setPeriod(e.target.value)}/></label><label className="flex cursor-pointer items-center gap-3 rounded-lg border border-dashed border-blue-300 bg-blue-50/50 px-4 py-3 text-sm font-semibold text-blue-800"><FileUp className="h-5 w-5"/>Choose GSTR-2B CSV<input className="hidden" type="file" accept=".csv,text/csv" onChange={readFile}/></label></div>
       {fileName&&<p className="mt-2 text-xs text-slate-500">Selected: {fileName}</p>}
       {error&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
       {notice&&<p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
