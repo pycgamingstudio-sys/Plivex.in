@@ -36,7 +36,7 @@ function SectionCard({ icon: Icon, title, eyebrow, children, action }) {
     <section className="rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)] transition-colors sm:p-5">
       <div className="mb-4 flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-violet-100 to-indigo-100 text-primary ring-1 ring-violet-200/60"><Icon className="h-4 w-4" /></div>
+          <div className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-blue-100 to-blue-100 text-primary ring-1 ring-blue-200/60"><Icon className="h-4 w-4" /></div>
           <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary/70">{eyebrow || "Invoice details"}</p><h2 className="mt-0.5 text-[15px] font-bold tracking-[-0.025em] text-slate-900">{title}</h2></div>
         </div>
         {action}

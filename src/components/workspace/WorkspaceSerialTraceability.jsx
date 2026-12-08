@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 import { Barcode,RefreshCw,ArrowLeftRight } from "lucide-react";
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
+const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 
 export default function WorkspaceSerialTraceability(){
@@ -31,7 +31,7 @@ export default function WorkspaceSerialTraceability(){
  const change=(s,status,warehouseId=null)=>run(()=>rpc("main_workspace_update_inventory_serial",{p_workspace_id:workspaceId,p_serial_id:s.id,p_new_status:status,p_new_warehouse_id:warehouseId,p_invoice_id:status==="sold"?invoiceId:null,p_note:"Updated from serial traceability"}),"Serial unit updated.");
  if(!["admin","manager","storekeeper"].includes(user?.role))return null;
  return <section className="rounded-2xl border bg-white p-4 sm:p-5">
-  <div className="flex items-center gap-2"><Barcode className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Serial-number traceability</h2></div>
+  <div className="flex items-center gap-2"><Barcode className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Serial-number traceability</h2></div>
   <p className="mt-1 text-xs text-slate-500">Register unique serial numbers, trace warehouse location and track in-stock, reserved, sold, returned and defective states. This is a traceability ledger and does not change aggregate stock quantity.</p>
   <form onSubmit={register} className="mt-4 space-y-2">
    <div className="grid gap-2 sm:grid-cols-2"><select className={field} required value={form.stockId} onChange={e=>setForm(v=>({...v,stockId:e.target.value}))}><option value="">Select stock item</option>{stock.map(s=><option key={s.id} value={s.id}>{s.name}{s.sku?" · "+s.sku:""}</option>)}</select><select className={field} required value={form.warehouseId} onChange={e=>setForm(v=>({...v,warehouseId:e.target.value}))}><option value="">Select warehouse</option>{warehouses.map(w=><option key={w.id} value={w.id}>{w.name} · {w.code}</option>)}</select></div>

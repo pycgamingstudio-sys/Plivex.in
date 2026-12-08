@@ -145,7 +145,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><BellRing className="h-4 w-4" /></span>
               <div><h3 className="text-sm font-bold text-slate-900">Payment Reminder Centre</h3><p className="text-[11px] text-slate-500">Review unpaid invoices before sending an email.</p></div>
             </div>
-            <Link to="/invoice-history" className="text-xs font-semibold text-[#6D28D9]">View history</Link>
+            <Link to="/invoice-history" className="text-xs font-semibold text-[#1749D8]">View history</Link>
           </div>
           {reminderNotice && <p className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">{reminderNotice}</p>}
           {reminderLoading && reminderItems.length === 0 ? <p className="mt-3 text-xs text-slate-500">Checking reminders…</p> : reminderItems.length === 0 ? (
@@ -155,7 +155,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
               {reminderItems.map((event) => (
                 <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
                   <div className="min-w-0"><p className="text-xs font-bold text-slate-900">{event.invoice?.number || "Invoice"} · {event.invoice?.client_name || "Customer"}</p><p className="mt-0.5 text-[11px] text-slate-500">Due reminder · {event.scheduled_for} · {event.recipient_email}</p><p className="mt-0.5 text-xs font-semibold text-slate-700">{formatMoney(Number(event.invoice?.total || 0), event.invoice?.currency || user?.currency_code || "INR", user?.locale_code)}</p></div>
-                  <button onClick={() => confirmReminder(event)} disabled={!!reminderBusyId} className="inline-flex items-center gap-1.5 rounded-lg bg-[#6D28D9] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reminderBusyId === event.id ? "Sending…" : <><Send className="h-3.5 w-3.5" /> Still unpaid · Send</>}</button>
+                  <button onClick={() => confirmReminder(event)} disabled={!!reminderBusyId} className="inline-flex items-center gap-1.5 rounded-lg bg-[#1749D8] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reminderBusyId === event.id ? "Sending…" : <><Send className="h-3.5 w-3.5" /> Still unpaid · Send</>}</button>
                 </div>
               ))}
             </div>
@@ -167,11 +167,11 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
           const hasLimit = Number.isFinite(Number(item.limit)) && item.limit !== null && item.limit !== undefined;
           const limit = hasLimit ? Number(item.limit) : null;
           const percent = limit && limit > 0 ? Math.min(100, item.used / limit * 100) : 0;
-          return <div key={item.id} className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-sm"><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-600">{item.label}</span><span className="text-[12px] font-bold tabular-nums text-slate-800">{item.used}{hasLimit ? ` / ${limit}` : " saved"}</span></div>{hasLimit && <><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${item.label} usage`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(item.used, limit)}><div className={`h-full rounded-full transition-[width] duration-300 ${percent >= 100 ? "bg-rose-500" : percent >= 80 ? "bg-amber-500" : "bg-[#6D28D9]"}`} style={{ width: `${percent}%` }} /></div><p className={`mt-1.5 text-[10px] font-medium ${item.used >= limit ? "text-amber-700" : "text-slate-500"}`}>{item.used > limit ? `Limit exceeded by ${item.used - limit}` : item.used === limit ? "Plan limit reached" : `${limit - item.used} remaining this cycle`}</p></>}</div>;
+          return <div key={item.id} className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-sm"><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-600">{item.label}</span><span className="text-[12px] font-bold tabular-nums text-slate-800">{item.used}{hasLimit ? ` / ${limit}` : " saved"}</span></div>{hasLimit && <><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${item.label} usage`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(item.used, limit)}><div className={`h-full rounded-full transition-[width] duration-300 ${percent >= 100 ? "bg-rose-500" : percent >= 80 ? "bg-amber-500" : "bg-[#1749D8]"}`} style={{ width: `${percent}%` }} /></div><p className={`mt-1.5 text-[10px] font-medium ${item.used >= limit ? "text-amber-700" : "text-slate-500"}`}>{item.used > limit ? `Limit exceeded by ${item.used - limit}` : item.used === limit ? "Plan limit reached" : `${limit - item.used} remaining this cycle`}</p></>}</div>;
         })}
       </section>
       {pct < 100 && (
-      <div className="plivex-hover-lift overflow-hidden rounded-2xl border border-violet-300/20 bg-gradient-to-br from-[#6D28D9] to-[#7C3AED] p-5 text-white shadow-[0_12px_32px_rgba(109,40,217,.16)] sm:p-6">
+      <div className="plivex-hover-lift overflow-hidden rounded-2xl border border-blue-300/20 bg-gradient-to-br from-[#1749D8] to-[#123BB0] p-5 text-white shadow-[0_12px_32px_rgba(23,73,216,.16)] sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-wider text-white/70">Getting started</p>
@@ -181,7 +181,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
           <div className="text-right"><p className="text-[28px] font-bold leading-none">{pct}%</p><p className="text-[11px] text-white/70">{done}/{fields.length} steps</p></div>
         </div>
         <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-white/20"><div className="h-full rounded-full bg-white transition-all" style={{ width: `${pct}%` }} /></div>
-        <Link to="/business-profile" className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-[12px] font-bold text-[#6D28D9] hover:bg-white/90">Finish setup <ArrowRight className="h-3.5 w-3.5" /></Link>
+        <Link to="/business-profile" className="mt-4 inline-flex items-center gap-1.5 rounded-lg bg-white px-3.5 py-2 text-[12px] font-bold text-[#1749D8] hover:bg-white/90">Finish setup <ArrowRight className="h-3.5 w-3.5" /></Link>
       </div>
       )}
 
@@ -197,7 +197,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
         {visibleCards.map((c) => (
           <div key={c.id} className="plivex-hover-lift group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E8E7EF] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200">
             <div className={`relative flex h-24 items-center justify-center sm:h-28 ${c.gradient} transition-colors`}>
-              <c.icon className="h-10 w-10 text-[#6D28D9] sm:h-11 sm:w-11" strokeWidth={1.5} aria-hidden="true" />
+              <c.icon className="h-10 w-10 text-[#1749D8] sm:h-11 sm:w-11" strokeWidth={1.5} aria-hidden="true" />
               {c.stat !== undefined && <span className="absolute right-3 top-3 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm">{c.stat} saved</span>}
               {c.alert > 0 && <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-rose-500 px-2.5 py-1 text-[10px] font-bold uppercase text-white shadow-sm"><AlertTriangle className="h-3 w-3" />Low Stock Alert</span>}
             </div>
@@ -207,22 +207,22 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
                 {c.planFeature && <PlanFeatureIcon feature={c.planFeature} className="end-3 top-3" />}
               </div>
               <p className="mt-2 flex-1 text-[11px] leading-[1.7] text-slate-600 sm:text-[12px]">{c.desc}</p>
-              <button onClick={c.onClick} className="mt-4 inline-flex min-h-10 max-w-full items-center gap-1.5 self-start rounded-xl bg-[#6D28D9] px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition-all hover:bg-[#5B21B6] hover:shadow">{c.cta}</button>
+              <button onClick={c.onClick} className="mt-4 inline-flex min-h-10 max-w-full items-center gap-1.5 self-start rounded-xl bg-[#1749D8] px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition-all hover:bg-[#123BB0] hover:shadow">{c.cta}</button>
             </div>
           </div>
         ))}
-        {isAdmin && <button type="button" onClick={() => setFeatureOpen(true)} className="group flex min-h-[270px] flex-col items-start justify-between overflow-hidden rounded-2xl border border-violet-200 bg-gradient-to-br from-white via-white to-violet-50/80 p-5 text-left shadow-[0_1px_3px_rgba(76,29,149,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-violet-300 hover:shadow-md sm:p-6">
-          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-violet-100 bg-violet-50 text-violet-700 transition-colors group-hover:bg-violet-100"><Settings2 className="h-5 w-5" /></span>
+        {isAdmin && <button type="button" onClick={() => setFeatureOpen(true)} className="group flex min-h-[270px] flex-col items-start justify-between overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-white via-white to-blue-50/80 p-5 text-left shadow-[0_1px_3px_rgba(23,73,216,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md sm:p-6">
+          <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-700 transition-colors group-hover:bg-blue-100"><Settings2 className="h-5 w-5" /></span>
           <span className="mt-5 block"><span className="block text-[15px] font-bold tracking-tight text-slate-900">More Features</span><span className="mt-1.5 block max-w-[250px] text-[12px] leading-[1.65] text-slate-600">Shape your workspace with the tools that match the way your business works.</span></span>
-          <span className="mt-5 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#6D28D9] px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition-colors group-hover:bg-[#5B21B6]">Explore features <ArrowRight className="h-3.5 w-3.5" /></span>
+          <span className="mt-5 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#1749D8] px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition-colors group-hover:bg-[#123BB0]">Explore features <ArrowRight className="h-3.5 w-3.5" /></span>
         </button>}
       </div>
 
       <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2"><HelpCircle className="h-4 w-4 text-[#6D28D9]" /><h3 className="text-[14px] font-bold text-slate-900">Help & Support</h3></div>
+        <div className="flex items-center gap-2"><HelpCircle className="h-4 w-4 text-[#1749D8]" /><h3 className="text-[14px] font-bold text-slate-900">Help & Support</h3></div>
         <div className="mt-3 grid gap-3 sm:grid-cols-3">
           <a href="tel:+919758455218" className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] p-3 hover:bg-slate-50"><Phone className="h-4 w-4 text-emerald-600" /><div><p className="text-[12px] font-semibold text-slate-700">+91 97584 55218</p><p className="text-[11px] text-slate-400">Phone support</p></div></a>
-          <a href="mailto:support@plivex.in" className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] p-3 hover:bg-slate-50"><Mail className="h-4 w-4 text-[#6D28D9]" /><div><p className="text-[12px] font-semibold text-slate-700">support@plivex.in</p><p className="text-[11px] text-slate-400">Email support</p></div></a>
+          <a href="mailto:support@plivex.in" className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] p-3 hover:bg-slate-50"><Mail className="h-4 w-4 text-[#1749D8]" /><div><p className="text-[12px] font-semibold text-slate-700">support@plivex.in</p><p className="text-[11px] text-slate-400">Email support</p></div></a>
           <Link to="/help-center" className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] p-3 hover:bg-slate-50"><HelpCircle className="h-4 w-4 text-amber-500" /><div><p className="text-[12px] font-semibold text-slate-700">FAQs & Guides</p><p className="text-[11px] text-slate-400">Browse the help center</p></div></Link>
         </div>
       </div>
@@ -245,18 +245,18 @@ function VisibilityModal({ cards, vis, setVis, onMove, onClose }) {
         <div className="mt-4 space-y-2">
           {cards.map((c, index) => (
             <div key={c.id} className="flex min-w-0 items-center gap-2 rounded-xl border border-[#E5E7EB] p-2 hover:bg-slate-50">
-              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#6D28D9]/10 text-[#6D28D9]"><c.icon className="h-4 w-4" /></span>
+              <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#1749D8]/10 text-[#1749D8]"><c.icon className="h-4 w-4" /></span>
               <span className="min-w-0 flex-1 break-words text-[12px] font-semibold leading-4 text-slate-700">{c.title}</span>
               <div className="flex shrink-0 items-center gap-1">
                 <button type="button" onClick={() => onMove(c.id, -1)} disabled={index === 0} aria-label={`Move ${c.title} up`} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 disabled:cursor-not-allowed disabled:opacity-30"><ChevronUp className="h-4 w-4" /></button>
                 <button type="button" onClick={() => onMove(c.id, 1)} disabled={index === cards.length - 1} aria-label={`Move ${c.title} down`} className="rounded-lg border border-slate-200 p-1.5 text-slate-600 disabled:cursor-not-allowed disabled:opacity-30"><ChevronDown className="h-4 w-4" /></button>
-                <button type="button" onClick={() => toggle(c.id)} aria-label={`${vis[c.id] !== false ? "Hide" : "Show"} ${c.title}`} aria-pressed={vis[c.id] !== false} className={`relative ml-1 h-6 w-11 rounded-full transition-colors ${vis[c.id] !== false ? "bg-[#6D28D9]" : "bg-slate-200"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${vis[c.id] !== false ? "left-[22px]" : "left-0.5"}`} /></button>
+                <button type="button" onClick={() => toggle(c.id)} aria-label={`${vis[c.id] !== false ? "Hide" : "Show"} ${c.title}`} aria-pressed={vis[c.id] !== false} className={`relative ml-1 h-6 w-11 rounded-full transition-colors ${vis[c.id] !== false ? "bg-[#1749D8]" : "bg-slate-200"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${vis[c.id] !== false ? "left-[22px]" : "left-0.5"}`} /></button>
               </div>
             </div>
           ))}
         </div>
         <p className="mt-3 flex items-center gap-1.5 text-[11px] leading-4 text-slate-500"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />As the workspace owner, you always see every card.</p>
-        <div className="mt-4 flex justify-end"><button onClick={onClose} className="min-h-10 rounded-lg bg-[#6D28D9] px-5 py-2 text-[12px] font-bold text-white hover:bg-[#7C3AED]">Done</button></div>
+        <div className="mt-4 flex justify-end"><button onClick={onClose} className="min-h-10 rounded-lg bg-[#1749D8] px-5 py-2 text-[12px] font-bold text-white hover:bg-[#123BB0]">Done</button></div>
       </section>
     </div>
   );

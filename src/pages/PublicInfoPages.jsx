@@ -36,7 +36,7 @@ function PublicShell({ title, subtitle, children }) {
   }, [location.pathname, title, subtitle]);
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,#faf9ff_0%,#f8fafc_34%,#f8fafc_100%)] text-slate-900">
+    <div className="min-h-screen bg-[linear-gradient(180deg,#f5f8ff_0%,#f8fafc_34%,#f8fafc_100%)] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-3">
           <Link to="/" className="flex items-center gap-2.5"><Logo className="h-9 w-9" rounded="rounded-xl" /><span><span className="block text-sm font-bold">Plivex</span><span className="block text-xs text-slate-500">Smart Invoicing &amp; Business OS</span></span></Link>
@@ -86,7 +86,7 @@ const FEATURES = [
 
 export function AboutPage() {
   return <PublicShell title="About Plivex" subtitle="Meet the people and purpose behind Plivex, one connected billing and business management workspace for teams wherever they operate.">
-    <div className="rounded-3xl border border-[#E8E7EF] bg-white p-3.5 shadow-[0_12px_40px_rgba(36,24,72,.06)] sm:p-8">
+    <div className="rounded-3xl border border-[#E8E7EF] bg-white p-3.5 shadow-[0_12px_40px_rgba(23,73,216,.06)] sm:p-8">
       <div className="mb-6 flex flex-col items-start gap-4 rounded-2xl border border-blue-100 bg-gradient-to-br from-blue-50 to-white p-5 sm:flex-row sm:items-center">
         <img src="/images/yashvant-sharma.webp" alt="Yashvant Sharma, Developer of Plivex" width="88" height="88" loading="eager" className="h-20 w-20 rounded-full border-4 border-white object-cover shadow-sm sm:h-22 sm:w-22" />
         <div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Developer</p><h2 className="mt-1 text-xl font-bold">Yashvant Sharma</h2><p className="mt-1 text-sm text-slate-600">Developer of Plivex</p><p className="mt-2 max-w-2xl text-sm leading-6 text-slate-700">Building practical business software to make everyday billing and business management simpler for small businesses.</p></div>

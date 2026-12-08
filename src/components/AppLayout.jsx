@@ -25,7 +25,7 @@ const GLOBAL_NAV = [
 ];
 
 const navPillClass = (isActive) =>
-  `flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${isActive ? "bg-primary text-primary-foreground shadow-sm" : "border border-[#E8E7EF] bg-white text-muted-foreground hover:border-violet-200 hover:bg-violet-50/60 hover:text-foreground"}`;
+  `flex min-h-10 shrink-0 snap-start items-center gap-1.5 rounded-full px-3 py-1.5 text-[12px] font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${isActive ? "bg-primary text-primary-foreground shadow-sm" : "border border-[#E8E7EF] bg-white text-muted-foreground hover:border-blue-200 hover:bg-blue-50/60 hover:text-foreground"}`;
 
 export default function AppLayout({ children }) {
   const { role } = useRole();
@@ -109,7 +109,7 @@ export default function AppLayout({ children }) {
               <p className="text-[15px] font-bold tracking-[-0.04em]">Pli<span className="text-primary">vex</span></p>
             </NavLink>
             <div className="hidden min-w-0 items-center gap-2 sm:flex">
-              <span className="rounded-full border border-violet-200 bg-violet-50 px-2 py-1 text-[10px] font-semibold text-violet-800">Workspace</span>
+              <span className="rounded-full border border-blue-200 bg-blue-50 px-2 py-1 text-[10px] font-semibold text-blue-800">Workspace</span>
               <span className="max-w-[22rem] truncate text-[11px] text-muted-foreground">
                 {[user?.workspace_name, getCountryByCode(user?.country_code)?.name || user?.country_code, user?.currency_code].filter(Boolean).join(" · ") || "Set up your workspace"}
               </span>
@@ -161,7 +161,7 @@ export default function AppLayout({ children }) {
               aria-haspopup="menu"
               aria-expanded={moreOpen}
               onClick={() => setMoreOpen((open) => !open)}
-              className="flex min-h-10 items-center gap-1.5 rounded-full border border-violet-200 bg-violet-50 px-3 py-1.5 text-[12px] font-bold text-violet-800 shadow-sm transition-colors hover:bg-violet-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+              className="flex min-h-10 items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-3 py-1.5 text-[12px] font-bold text-blue-800 shadow-sm transition-colors hover:bg-blue-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
             >
               <MoreHorizontal className="h-4 w-4" />More
               <ChevronDown className={`h-3 w-3 transition-transform ${moreOpen ? "rotate-180" : ""}`} />
@@ -172,7 +172,7 @@ export default function AppLayout({ children }) {
                 <div role="menu" className="absolute right-0 top-[calc(100%+8px)] z-50 max-h-[min(70vh,28rem)] w-64 overflow-y-auto rounded-2xl border border-[#E8E7EF] bg-white p-2 shadow-[0_14px_40px_rgba(25,18,48,.16)]">
                   <p className="px-3 pb-2 pt-1 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Workspace & account</p>
                   {moreItems.map((item) => (
-                    <NavLink key={item.to} to={item.to} role="menuitem" onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors ${isActive ? "bg-violet-50 text-violet-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
+                    <NavLink key={item.to} to={item.to} role="menuitem" onClick={() => setMoreOpen(false)} className={({ isActive }) => `flex min-h-10 items-center gap-2.5 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors ${isActive ? "bg-blue-50 text-blue-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}>
                       <item.icon className="h-4 w-4 shrink-0" />{item.label}
                     </NavLink>
                   ))}
@@ -187,23 +187,23 @@ export default function AppLayout({ children }) {
         {!isGlobal && !isNovaRoute && <aside aria-label="Primary workspace navigation" className="sticky top-[76px] hidden h-[calc(100dvh-76px)] w-64 shrink-0 flex-col overflow-y-auto border-r border-[#E8E7EF] bg-white px-3 py-5 xl:flex">
           <p className="px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Workspace</p>
           <nav className="mt-2 space-y-1">
-            {items.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors " + (isActive ? "bg-violet-50 text-violet-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950")}>
+            {items.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors " + (isActive ? "bg-blue-50 text-blue-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950")}>
               <item.icon className="h-4 w-4 shrink-0" />{item.label}
             </NavLink>)}
           </nav>
           <div className="mt-5 border-t border-slate-100 pt-4">
             <p className="px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">More</p>
             <nav className="mt-2 space-y-1">
-              {moreItems.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[12px] font-medium transition-colors " + (isActive ? "bg-violet-50 text-violet-800" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900")}>
+              {moreItems.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[12px] font-medium transition-colors " + (isActive ? "bg-blue-50 text-blue-800" : "text-slate-500 hover:bg-slate-50 hover:text-slate-900")}>
                 <item.icon className="h-4 w-4 shrink-0" />{item.label}
               </NavLink>)}
             </nav>
           </div>
         </aside>}
-        <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-6 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F8F7FC]" : "xl:px-8"}`}>{children ?? <Outlet />}</main>
+        <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-6 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F5F8FF]" : "xl:px-8"}`}>{children ?? <Outlet />}</main>
       </div>
       {!isGlobal && <nav aria-label="Main workspace navigation" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-[#E8E7EF] bg-white/95 shadow-[0_-8px_28px_rgba(24,24,40,.08)] backdrop-blur-xl md:hidden" style={{ gridTemplateColumns: "repeat(" + mobilePrimaryItems.length + ", minmax(0, 1fr))", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        {mobilePrimaryItems.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-[62px] flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors " + (isActive ? "text-violet-700" : "text-slate-500 hover:text-slate-900")}>
+        {mobilePrimaryItems.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-[62px] flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors " + (isActive ? "text-blue-700" : "text-slate-500 hover:text-slate-900")}>
           <item.icon className="h-5 w-5" /><span className="max-w-full truncate">{item.label}</span>
         </NavLink>)}
       </nav>}

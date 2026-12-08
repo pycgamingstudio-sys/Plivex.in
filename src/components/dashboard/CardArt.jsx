@@ -1,12 +1,12 @@
 export function InvoiceArt() {
   return (
     <svg viewBox="0 0 120 96" className="h-[84px] w-[108px]" fill="none" xmlns="http://www.w3.org/2000/svg">
-      <rect x="36" y="12" width="56" height="74" rx="8" fill="#fff" stroke="#A78BFA" strokeWidth="2" />
-      <rect x="24" y="20" width="56" height="74" rx="8" fill="#fff" stroke="#8B5CF6" strokeWidth="2" />
-      <path d="M32 20 H72 a8 8 0 0 1 8 8 V36 H24 V28 a8 8 0 0 1 8-8 Z" fill="#7C3AED" />
-      <rect x="33" y="46" width="38" height="5" rx="2.5" fill="#EDE9FE" />
-      <rect x="33" y="57" width="26" height="5" rx="2.5" fill="#EDE9FE" />
-      <rect x="33" y="68" width="32" height="5" rx="2.5" fill="#EDE9FE" />
+      <rect x="36" y="12" width="56" height="74" rx="8" fill="#fff" stroke="#60A5FA" strokeWidth="2" />
+      <rect x="24" y="20" width="56" height="74" rx="8" fill="#fff" stroke="#3B82F6" strokeWidth="2" />
+      <path d="M32 20 H72 a8 8 0 0 1 8 8 V36 H24 V28 a8 8 0 0 1 8-8 Z" fill="#123BB0" />
+      <rect x="33" y="46" width="38" height="5" rx="2.5" fill="#DBEAFE" />
+      <rect x="33" y="57" width="26" height="5" rx="2.5" fill="#DBEAFE" />
+      <rect x="33" y="68" width="32" height="5" rx="2.5" fill="#DBEAFE" />
       <circle cx="62" cy="82" r="11" fill="#F59E0B" stroke="#fff" strokeWidth="2.5" />
       <text x="62" y="86" textAnchor="middle" fontSize="12" fontWeight="800" fill="#fff">₹</text>
     </svg>

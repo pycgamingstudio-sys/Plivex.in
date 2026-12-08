@@ -8,7 +8,7 @@ export default function AuthLayout({ icon: Icon, title, subtitle, footer, childr
       <div className="w-full max-w-[27rem]">
         <div className="mb-7 text-center sm:mb-8">
           <Logo className="mx-auto mb-4 h-12 w-12" />
-          <div className="mx-auto mb-4 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-violet-100 bg-gradient-to-br from-violet-50 to-indigo-50 text-primary">
+          <div className="mx-auto mb-4 inline-flex h-9 w-9 items-center justify-center rounded-xl border border-blue-100 bg-gradient-to-br from-blue-50 to-blue-50 text-primary">
             <Icon className="h-4 w-4" aria-hidden="true" />
           </div>
           <h1 className="text-balance text-[25px] font-bold tracking-[-0.04em] text-foreground sm:text-[29px]">{title}</h1>

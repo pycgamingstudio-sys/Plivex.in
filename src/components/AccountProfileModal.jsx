@@ -73,7 +73,7 @@ export default function AccountProfileModal({ onClose }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/50 px-3 py-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <div className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-[420px] overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-[#E5E7EB] bg-white shadow-xl sm:max-h-[calc(100dvh-2rem)]" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-center justify-between bg-gradient-to-br from-[#6D28D9] to-[#7C3AED] px-4 py-3 text-white sm:px-5 sm:py-4">
+        <div className="sticky top-0 z-10 flex items-center justify-between bg-gradient-to-br from-[#1749D8] to-[#123BB0] px-4 py-3 text-white sm:px-5 sm:py-4">
           <h3 className="text-[15px] font-bold">Account profile</h3>
           <button onClick={onClose} className="rounded-lg p-2 hover:bg-white/10" aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
@@ -90,8 +90,8 @@ export default function AccountProfileModal({ onClose }) {
           )}
           <div className="flex items-center gap-4">
             <div className="relative">
-              {avatar ? <img src={avatar} alt="avatar" className="h-16 w-16 rounded-full object-cover" /> : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#6D28D9] text-[20px] font-bold text-white">{initial}</div>}
-              <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#6D28D9] text-white shadow"><Upload className="h-3.5 w-3.5" /><input type="file" accept="image/*" className="hidden" onChange={onUpload} /></label>
+              {avatar ? <img src={avatar} alt="avatar" className="h-16 w-16 rounded-full object-cover" /> : <div className="flex h-16 w-16 items-center justify-center rounded-full bg-[#1749D8] text-[20px] font-bold text-white">{initial}</div>}
+              <label className="absolute -bottom-1 -right-1 flex h-7 w-7 cursor-pointer items-center justify-center rounded-full border-2 border-white bg-[#1749D8] text-white shadow"><Upload className="h-3.5 w-3.5" /><input type="file" accept="image/*" className="hidden" onChange={onUpload} /></label>
             </div>
             <div className="min-w-0">
               <p className="truncate text-[15px] font-bold text-slate-900">{user?.full_name || "Plivex user"}</p>
@@ -100,9 +100,9 @@ export default function AccountProfileModal({ onClose }) {
           </div>
 
           <div className="mt-5 space-y-3">
-            <label className="block text-[12px] font-semibold text-slate-500">Display name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-[13px] focus:border-[#6D28D9]" /></label>
+            <label className="block text-[12px] font-semibold text-slate-500">Display name<input value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name" className="mt-1 w-full rounded-lg border border-[#E5E7EB] px-3 py-2 text-[13px] focus:border-[#1749D8]" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Mobile number ({phonePrefix})
-              <span className="mt-1 flex overflow-hidden rounded-lg border border-[#E5E7EB] focus-within:border-[#6D28D9]">
+              <span className="mt-1 flex overflow-hidden rounded-lg border border-[#E5E7EB] focus-within:border-[#1749D8]">
                 <span className="flex items-center border-r border-[#E5E7EB] bg-slate-50 px-3 text-[13px] text-slate-500">{phonePrefix}</span>
                 <input type="tel" inputMode="numeric" autoComplete="tel-national" maxLength={phoneDigits} value={phone} onChange={(e) => setPhone(e.target.value.replace(/[^0-9]/g, "").slice(0, phoneDigits))} placeholder={phonePrefix === "+91" ? "98765 43210" : "Mobile number"} className="min-w-0 flex-1 px-3 py-2 text-[13px] outline-none" />
               </span>
@@ -127,8 +127,8 @@ export default function AccountProfileModal({ onClose }) {
               <p className="text-[12px] font-semibold text-slate-500">Current Plan</p>
               <div className="mt-1 rounded-lg border border-[#E5E7EB] bg-slate-50 px-3 py-2.5">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="truncate text-[13px] font-bold text-[#6D28D9]">{planName}</span>
-                  <button onClick={openPaywall} className="shrink-0 rounded-lg bg-[#6D28D9] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#7C3AED]">{isPremium ? "Manage plan" : "Activate plan"}</button>
+                  <span className="truncate text-[13px] font-bold text-[#1749D8]">{planName}</span>
+                  <button onClick={openPaywall} className="shrink-0 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[11px] font-bold text-white hover:bg-[#123BB0]">{isPremium ? "Manage plan" : "Activate plan"}</button>
                 </div>
                 <div className="mt-2 grid grid-cols-2 gap-2">
                   <div><p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Activated on</p><p className="mt-0.5 text-[11px] font-bold text-slate-700">{fmtDate(planStartsAt)}</p></div>
@@ -138,10 +138,10 @@ export default function AccountProfileModal({ onClose }) {
             </div>
           </div>
 
-          {toast && <p className="mt-3 text-center text-[11px] font-semibold text-[#6D28D9]">{toast}</p>}
+          {toast && <p className="mt-3 text-center text-[11px] font-semibold text-[#1749D8]">{toast}</p>}
 
           <div className="mt-5 flex flex-col gap-2">
-            <button onClick={save} disabled={saving} className="w-full rounded-xl bg-[#6D28D9] py-2.5 text-[13px] font-bold text-white hover:bg-[#7C3AED] disabled:opacity-60">{saving ? "Saving…" : "Save changes"}</button>
+            <button onClick={save} disabled={saving} className="w-full rounded-xl bg-[#1749D8] py-2.5 text-[13px] font-bold text-white hover:bg-[#123BB0] disabled:opacity-60">{saving ? "Saving…" : "Save changes"}</button>
             <button onClick={() => logout(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 py-2.5 text-[13px] font-bold text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4" />Log out</button>
           </div>
 

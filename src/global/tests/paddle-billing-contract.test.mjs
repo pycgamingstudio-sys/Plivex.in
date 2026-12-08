@@ -102,9 +102,9 @@ test("Paddle hosted checkout returns to Plivex without reopening the checkout", 
   assert.doesNotMatch(resultPage, /httpStatus === 403/);
 });
 
-test("Paddle return screen uses the Plivex light purple brand palette", async () => {
+test("Paddle return screen uses the Plivex Royal Blue brand palette", async () => {
   const resultPage = await read("../../../src/pages/PaymentResult.jsx");
-  assert.match(resultPage, /#6D28D9/);
+  assert.match(resultPage, /#1749D8/);
   assert.match(resultPage, /#F8F7FC/);
   assert.match(resultPage, /PLIVEX/);
 });

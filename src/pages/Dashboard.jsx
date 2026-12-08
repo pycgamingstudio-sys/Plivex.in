@@ -121,7 +121,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
         </div>
         <nav className="mt-2 space-y-1 px-3">
           {visibleTabs.map((t) => (
-            <button key={t.id} onClick={() => go(t.id)} className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? "bg-[#6D28D9] text-white" : "text-slate-600 hover:bg-slate-100"}`}><t.icon className="h-4 w-4" />{t.label}{t.planFeature && <PlanFeatureIcon feature={t.planFeature} />}</button>
+            <button key={t.id} onClick={() => go(t.id)} className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? "bg-[#1749D8] text-white" : "text-slate-600 hover:bg-slate-100"}`}><t.icon className="h-4 w-4" />{t.label}{t.planFeature && <PlanFeatureIcon feature={t.planFeature} />}</button>
           ))}
         </nav>
         <div className="mt-4 px-3">
@@ -160,19 +160,19 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
         </div>
         <div className="mt-auto border-t border-[#E5E7EB] p-3">
           <button onClick={() => setAccountOpen(true)} className="mb-3 flex w-full items-center gap-2.5 rounded-xl border border-[#E5E7EB] px-2.5 py-2 text-left hover:bg-slate-50">
-            {user?.profilePicture ? <img src={user.profilePicture} alt="avatar" className="h-8 w-8 rounded-full object-cover" /> : <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#6D28D9] text-[12px] font-bold text-white">{(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}</div>}
+            {user?.profilePicture ? <img src={user.profilePicture} alt="avatar" className="h-8 w-8 rounded-full object-cover" /> : <div className="flex h-8 w-8 items-center justify-center rounded-full bg-[#1749D8] text-[12px] font-bold text-white">{(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}</div>}
             <div className="min-w-0 flex-1"><p className="truncate text-[12px] font-bold text-slate-900">{user?.full_name || "Account"}</p><p className="truncate text-[10px] text-slate-400">{user?.email || "View profile"}</p></div>
           </button>
           {isPremium ? (
             <div className="mb-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-[12px] font-bold text-emerald-700"><Sparkles className="h-4 w-4" />{planName} plan active</div>
           ) : (
-            <button onClick={openPaywall} className="mb-3 flex w-full items-center justify-between rounded-xl bg-gradient-to-br from-[#6D28D9] to-[#7C3AED] px-3 py-2.5 text-[12px] font-bold text-white transition-opacity hover:opacity-95">
+            <button onClick={openPaywall} className="mb-3 flex w-full items-center justify-between rounded-xl bg-gradient-to-br from-[#1749D8] to-[#123BB0] px-3 py-2.5 text-[12px] font-bold text-white transition-opacity hover:opacity-95">
               <span className="flex items-center gap-2"><Zap className="h-4 w-4" />Get Premium</span>
             </button>
           )}
-          {!isAccountant && <button onClick={createInvoice} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] py-2.5 text-[12px] font-bold text-white hover:bg-[#7C3AED]">+ New Invoice</button>}
+          {!isAccountant && <button onClick={createInvoice} className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#1749D8] py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]">+ New Invoice</button>}
           <div className="mt-4 border-t border-[#E5E7EB] pt-3">
-            <a href="mailto:support@plivex.in" className="block truncate text-[10px] font-semibold text-slate-500 hover:text-[#6D28D9]">support@plivex.in</a>
+            <a href="mailto:support@plivex.in" className="block truncate text-[10px] font-semibold text-slate-500 hover:text-[#1749D8]">support@plivex.in</a>
           </div>
         </div>
       </aside>
@@ -180,14 +180,14 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
       <div className="md:pl-64">
         <header className="sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/90 backdrop-blur-xl">
           <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-3 sm:px-6">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><active.icon className="h-5 w-5 shrink-0 text-[#6D28D9]" /><h1 className="min-w-0 max-w-full break-words text-[15px] font-bold leading-tight tracking-[-0.03em] sm:text-[17px]">{active.label}</h1></div>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><active.icon className="h-5 w-5 shrink-0 text-[#1749D8]" /><h1 className="min-w-0 max-w-full break-words text-[15px] font-bold leading-tight tracking-[-0.03em] sm:text-[17px]">{active.label}</h1></div>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <span className="hidden rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 sm:inline">{`● ${planName || "Free"}`}</span>
-              <span data-testid="active-workspace-edition" className="hidden rounded-full border border-violet-200 bg-violet-50 px-2.5 py-1 text-[11px] font-semibold text-violet-800 sm:inline-flex">Workspace · {getCountryByCode(user?.country_code)?.name || "Choose country"}</span>
-              {!isAccountant && <button onClick={createInvoice} aria-label="Create new invoice" title="Create new invoice" className="flex h-9 items-center gap-1 rounded-lg bg-[#6D28D9] px-2 sm:px-2.5 text-[11px] font-bold text-white hover:bg-[#7C3AED] md:hidden">+ <span>Invoice</span></button>}
+              <span data-testid="active-workspace-edition" className="hidden rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-800 sm:inline-flex">Workspace · {getCountryByCode(user?.country_code)?.name || "Choose country"}</span>
+              {!isAccountant && <button onClick={createInvoice} aria-label="Create new invoice" title="Create new invoice" className="flex h-9 items-center gap-1 rounded-lg bg-[#1749D8] px-2 sm:px-2.5 text-[11px] font-bold text-white hover:bg-[#123BB0] md:hidden">+ <span>Invoice</span></button>}
               <button type="button" onClick={() => setIsDark((value) => !value)} aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"} title={isDark ? "Switch to light theme" : "Switch to dark theme"} className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] text-slate-600 hover:bg-slate-50"><span className="sr-only">{isDark ? "Light theme" : "Dark theme"}</span>{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
               <button onClick={() => setAccountOpen(true)} aria-label="Account" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[#E5E7EB] p-0.5 hover:bg-slate-50 sm:w-auto sm:gap-2 sm:py-1 sm:pl-1 sm:pr-2.5">
-                {user?.profilePicture ? <img src={user.profilePicture} alt="avatar" className="h-7 w-7 rounded-full object-cover" /> : <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#6D28D9] text-[11px] font-bold text-white">{(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}</div>}
+                {user?.profilePicture ? <img src={user.profilePicture} alt="avatar" className="h-7 w-7 rounded-full object-cover" /> : <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1749D8] text-[11px] font-bold text-white">{(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}</div>}
                 <span className="hidden text-[11px] font-semibold text-slate-700 sm:inline">{user?.full_name?.split(" ")[0] || "Account"}</span>
               </button>
               <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-expanded={moreOpen} className="flex h-9 items-center gap-1 rounded-lg border border-[#E5E7EB] px-2 text-[11px] font-bold text-slate-600 hover:bg-slate-50 md:hidden"><LayoutGrid className="h-4 w-4" /><span>More</span></button>
@@ -207,14 +207,14 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
           {tab === "crm" && <CrmTab intent={intent} onConsumeIntent={consume} />}
           {tab === "stock" && <StockTab />}
           {tab === "warehouses" && <IndiaPart4Tab user={user} />}
-          {tab === "team" && (teamUnlocked ? <TeamManagement /> : <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm"><Lock className="mx-auto h-8 w-8 text-[#6D28D9]" /><h2 className="mt-3 text-lg font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to add and manage workspace members.</p><button onClick={openPaywall} className="mt-5 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-sm font-bold text-white">Upgrade to Pro</button></div>)}
+          {tab === "team" && (teamUnlocked ? <TeamManagement /> : <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm"><Lock className="mx-auto h-8 w-8 text-[#1749D8]" /><h2 className="mt-3 text-lg font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to add and manage workspace members.</p><button onClick={openPaywall} className="mt-5 rounded-xl bg-[#1749D8] px-5 py-2.5 text-sm font-bold text-white">Upgrade to Pro</button></div>)}
           {tab === "reconciliation" && <ReconciliationTab />}
         </main>
       </div>
 
       <nav aria-label="Primary workspace navigation" className="plivex-bottom-nav fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-[#E5E7EB] bg-white md:hidden">
         {mobilePrimaryTabs.map((t) => (
-          <button key={t.id} onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2.5 text-[10px] font-semibold transition-colors ${tab === t.id ? "text-[#6D28D9]" : "text-slate-400"}`}><t.icon className="h-5 w-5" /><span className="max-w-full truncate">{t.label}</span></button>
+          <button key={t.id} onClick={() => go(t.id)} aria-current={tab === t.id ? "page" : undefined} className={`flex min-w-0 flex-1 flex-col items-center justify-center gap-1 px-1 py-2.5 text-[10px] font-semibold transition-colors ${tab === t.id ? "text-[#1749D8]" : "text-slate-400"}`}><t.icon className="h-5 w-5" /><span className="max-w-full truncate">{t.label}</span></button>
         ))}
       </nav>
 
@@ -231,17 +231,17 @@ export default function Dashboard({ initialTab, initialSub, initialIntent }) {
               <button type="button" onClick={() => setMoreOpen(false)} aria-label="Close workspace tools" className="rounded-lg border border-slate-200 p-2 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900"><X className="h-4 w-4" /></button>
             </div>
             <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
-              {secondaryTabs.length > 0 && <section className="mb-5"><h4 className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">More workspace tabs</h4><div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{secondaryTabs.map((item) => <button key={item.id} type="button" onClick={() => { go(item.id); setMoreOpen(false); }} className="group relative flex min-h-[88px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-colors hover:border-violet-300 hover:bg-violet-50/40"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-600 group-hover:bg-violet-50 group-hover:text-[#6D28D9]"><item.icon className="h-4 w-4" /></span><span className="text-[12px] font-semibold leading-snug text-slate-800">{item.label}</span>{item.planFeature && <PlanFeatureIcon feature={item.planFeature} className="end-2 top-2" />}</button>)}</div></section>}
+              {secondaryTabs.length > 0 && <section className="mb-5"><h4 className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">More workspace tabs</h4><div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{secondaryTabs.map((item) => <button key={item.id} type="button" onClick={() => { go(item.id); setMoreOpen(false); }} className="group relative flex min-h-[88px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-600 group-hover:bg-blue-50 group-hover:text-[#1749D8]"><item.icon className="h-4 w-4" /></span><span className="text-[12px] font-semibold leading-snug text-slate-800">{item.label}</span>{item.planFeature && <PlanFeatureIcon feature={item.planFeature} className="end-2 top-2" />}</button>)}</div></section>}
               <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
                 {morePages.map((p) => p.to === "/tax-summary" && !hasGstrAccess ? (
-                  <button key={p.to} onClick={() => { setMoreOpen(false); openPaywall("Tax reporting is available on eligible plans."); }} className="group flex min-h-[104px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-all hover:-translate-y-px hover:border-violet-300 hover:bg-violet-50/40 hover:shadow-sm">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-violet-50 text-[#6D28D9] transition-colors group-hover:bg-violet-100"><p.icon className="h-4 w-4" /></span>
+                  <button key={p.to} onClick={() => { setMoreOpen(false); openPaywall("Tax reporting is available on eligible plans."); }} className="group flex min-h-[104px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-all hover:-translate-y-px hover:border-blue-300 hover:bg-blue-50/40 hover:shadow-sm">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-[#1749D8] transition-colors group-hover:bg-blue-100"><p.icon className="h-4 w-4" /></span>
                     <span className="text-[12px] font-semibold leading-snug text-slate-800">{p.label}</span>
                     <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-800">BASIC / PRO</span>
                   </button>
                 ) : (
-                  <NavLink key={p.to} to={p.to} onClick={() => setMoreOpen(false)} className="group flex min-h-[104px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-all hover:-translate-y-px hover:border-violet-300 hover:bg-violet-50/40 hover:shadow-sm">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-50 text-slate-600 transition-colors group-hover:bg-violet-50 group-hover:text-[#6D28D9]"><p.icon className="h-4 w-4" /></span>
+                  <NavLink key={p.to} to={p.to} onClick={() => setMoreOpen(false)} className="group flex min-h-[104px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-all hover:-translate-y-px hover:border-blue-300 hover:bg-blue-50/40 hover:shadow-sm">
+                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-50 text-slate-600 transition-colors group-hover:bg-blue-50 group-hover:text-[#1749D8]"><p.icon className="h-4 w-4" /></span>
                     <span className="text-[12px] font-semibold leading-snug text-slate-800">{p.label}</span>
                   </NavLink>
                 ))}

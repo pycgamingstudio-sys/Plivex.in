@@ -4,7 +4,7 @@ import { supabase } from "@/api/backendClient";
 import { Repeat, RefreshCw } from "lucide-react";
 
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
+const button="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");};
 
@@ -30,7 +30,7 @@ export default function WorkspaceRecurringInvoices(){
  const setStatus=(id,status)=>run(()=>rpc("main_workspace_recurring_schedule_set_status",{p_workspace_id:workspaceId,p_schedule_id:id,p_status:status}),"Schedule updated.");
  if(!["admin","manager"].includes(user?.role))return null;
  return <section className="rounded-2xl border bg-white p-4 sm:p-5">
-  <div className="flex items-center gap-2"><Repeat className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Recurring invoices</h2></div>
+  <div className="flex items-center gap-2"><Repeat className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Recurring invoices</h2></div>
   <p className="mt-1 text-xs text-slate-500">Schedules generate draft invoices from an issued invoice template. They never auto-issue or send invoices; review the country-specific tax snapshot before issuing each draft.</p>
   <form onSubmit={create} className="mt-4 grid gap-2 sm:grid-cols-2">
    <select className={input+" sm:col-span-2"} required value={form.invoiceId} onChange={e=>setForm(v=>({...v,invoiceId:e.target.value}))}><option value="">Choose an issued source invoice</option>{invoices.map(x=><option key={x.id} value={x.id}>{x.number} · {x.currency||currency} {x.total}</option>)}</select>

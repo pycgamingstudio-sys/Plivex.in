@@ -7,8 +7,8 @@ import useWorkspaceTeam from "@/components/team/useWorkspaceTeam";
 import WorkspaceTeamStatus from "@/components/team/WorkspaceTeamStatus";
 
 const roleStyle = (role) => ({
-  admin: "bg-[#6D28D9]/10 text-[#6D28D9]",
-  manager: "bg-indigo-50 text-indigo-700",
+  admin: "bg-[#1749D8]/10 text-[#1749D8]",
+  manager: "bg-blue-50 text-blue-700",
   employee: "bg-blue-50 text-blue-700",
   storekeeper: "bg-teal-50 text-teal-700",
   accountant: "bg-amber-50 text-amber-700",
@@ -32,8 +32,8 @@ export default function TeamManagement() {
   const removeMember = (member) => actions.removeMember(member);
 
   const stats = [
-    { label: "Total members", value: team?.totalMembers || 0, color: "from-[#6D28D9] to-[#7C3AED]" },
-    { label: "Owners", value: counts.admin || 0, color: "from-[#6D28D9] to-[#7C3AED]" },
+    { label: "Total members", value: team?.totalMembers || 0, color: "from-[#1749D8] to-[#123BB0]" },
+    { label: "Owners", value: counts.admin || 0, color: "from-[#1749D8] to-[#123BB0]" },
     { label: "Managers", value: counts.manager || 0, color: "from-[#4F46E5] to-[#6366F1]" },
     { label: "Billing / Sales", value: counts.employee || 0, color: "from-[#2563EB] to-[#3B82F6]" },
     { label: "Store Keepers", value: counts.storekeeper || 0, color: "from-[#0D9488] to-[#14B8A6]" },
@@ -44,7 +44,7 @@ export default function TeamManagement() {
     <div className="space-y-5">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#6D28D9]/10 text-[#6D28D9]"><UsersRound className="h-5 w-5" /></span>
+          <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1749D8]/10 text-[#1749D8]"><UsersRound className="h-5 w-5" /></span>
           <div>
             <h1 className="text-[20px] font-bold tracking-[-0.03em] text-slate-900">Team Management</h1>
             <p className="text-[12px] text-slate-500">Invite teammates and control what each role can access.</p>
@@ -52,7 +52,7 @@ export default function TeamManagement() {
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
           <span className="rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-600">Your role: {getRoleLabel(role)}</span>
-          <button onClick={() => { actions.clearError(); setAddOpen(true); }} className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#6D28D9] px-3.5 py-2.5 text-[12px] font-bold text-white hover:bg-[#7C3AED]"><UserPlus className="h-4 w-4 shrink-0" />Add New Team Member</button>
+          <button onClick={() => { actions.clearError(); setAddOpen(true); }} className="inline-flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-[#1749D8] px-3.5 py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]"><UserPlus className="h-4 w-4 shrink-0" />Add New Team Member</button>
         </div>
       </div>
 
@@ -69,16 +69,16 @@ export default function TeamManagement() {
       {actionError && !addOpen && !editTarget && <p role="alert" className="rounded-xl bg-destructive/10 p-3 text-sm text-destructive">{actionError}</p>}
 
       {inviteResult && (
-        <div className="fade-up rounded-2xl border border-[#6D28D9]/30 bg-[#6D28D9]/5 p-4 shadow-sm">
+        <div className="fade-up rounded-2xl border border-[#1749D8]/30 bg-[#1749D8]/5 p-4 shadow-sm">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[12px] font-bold text-slate-900">Invite saved for {inviteResult.email}</p>
               <p className="mt-0.5 text-[11px] text-slate-500">Share this workspace invite token if the email doesn't arrive:</p>
-              <p className="mt-1 break-all font-mono-ui text-[13px] font-bold text-[#6D28D9]">{inviteResult.code}</p>
+              <p className="mt-1 break-all font-mono-ui text-[13px] font-bold text-[#1749D8]">{inviteResult.code}</p>
               {inviteResult.warning && <p role="alert" className="mt-2 text-[12px] text-destructive">{inviteResult.warning}</p>}
             </div>
             {inviteResult.code && (
-              <button onClick={() => { try { navigator.clipboard.writeText(`${window.location.origin}/register?invite_token=${encodeURIComponent(inviteResult.code)}`); } catch { /* best effort */ } }} className="shrink-0 rounded-xl bg-[#6D28D9] px-3.5 py-2 text-[11px] font-bold text-white hover:bg-[#7C3AED]">Copy invite link</button>
+              <button onClick={() => { try { navigator.clipboard.writeText(`${window.location.origin}/register?invite_token=${encodeURIComponent(inviteResult.code)}`); } catch { /* best effort */ } }} className="shrink-0 rounded-xl bg-[#1749D8] px-3.5 py-2 text-[11px] font-bold text-white hover:bg-[#123BB0]">Copy invite link</button>
             )}
           </div>
         </div>
@@ -111,7 +111,7 @@ export default function TeamManagement() {
                         {!m.isOwner ? (
                           <button onClick={() => { actions.clearError(); setEditTarget(m); }} className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="Edit role"><Pencil className="h-3.5 w-3.5" /></button>
                         ) : (
-                          <span className="rounded-lg bg-[#6D28D9]/10 px-2 py-1.5 text-[9px] font-bold uppercase text-[#6D28D9]">Owner · Locked</span>
+                          <span className="rounded-lg bg-[#1749D8]/10 px-2 py-1.5 text-[9px] font-bold uppercase text-[#1749D8]">Owner · Locked</span>
                         )}
                         {!m.isOwner && <button onClick={() => removeMember(m)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete member"><Trash2 className="h-3.5 w-3.5" /></button>}
                       </div>
@@ -131,7 +131,7 @@ export default function TeamManagement() {
                 type="button"
                 onClick={() => loadMore()}
                 disabled={isLoadingMore}
-                className="rounded-xl border border-[#6D28D9]/30 px-3.5 py-2 text-[11px] font-bold text-[#6D28D9] hover:bg-[#6D28D9]/5 disabled:cursor-wait disabled:opacity-60"
+                className="rounded-xl border border-[#1749D8]/30 px-3.5 py-2 text-[11px] font-bold text-[#1749D8] hover:bg-[#1749D8]/5 disabled:cursor-wait disabled:opacity-60"
               >
                 {isLoadingMore ? "Loading members…" : "Load more members"}
               </button>

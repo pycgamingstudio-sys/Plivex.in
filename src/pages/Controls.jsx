@@ -41,7 +41,7 @@ function StatusPill({ status = "Untested" }) {
     Untested: "bg-slate-100 text-slate-600",
     Stale: "bg-orange-50 text-orange-700",
     Unavailable: "bg-slate-100 text-slate-500",
-    "Not configured": "bg-violet-50 text-violet-700"
+    "Not configured": "bg-amber-50 text-amber-700"
   };
   return <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${styles[status] || styles.Untested}`}>{status}</span>;
 }
@@ -345,7 +345,7 @@ export default function Controls() {
     <h1 className="mt-4 text-xl font-bold text-slate-900">Controls access unavailable</h1>
     <p className="mt-2 text-sm text-slate-600">{error || "This account is not authorized for Platform Owner controls."}</p>
     <p className="mt-3 text-xs text-slate-500">Access requires the server-verified Platform Owner identity and an MFA-authenticated session (AAL2).</p>
-    <button onClick={load} disabled={refreshing} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><RefreshCw className="h-4 w-4"/>Retry verification</button>
+    <button onClick={load} disabled={refreshing} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"><RefreshCw className="h-4 w-4"/>Retry verification</button>
   </main>;
 
   const lastRun = overview?.lastRunAt ? new Date(overview.lastRunAt).toLocaleString() : "No scan evidence received";
@@ -359,16 +359,16 @@ export default function Controls() {
   const agtiAllGood = agtiSources.length > 0 && agtiCandidates.length === 0 && agtiSources.every((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && (!source.lastChangedAt || Date.now() - new Date(source.lastChangedAt).getTime() > 24 * 60 * 60 * 1000) && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400);
   return <main className="space-y-6">
     <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
-      <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-900 px-5 py-7 text-white md:px-8">
+      <div className="bg-gradient-to-r from-slate-950 via-blue-950 to-blue-900 px-5 py-7 text-white md:px-8">
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-xs font-bold uppercase tracking-[.18em] text-violet-200">PLIVEX / PRIVATE COMPANY OPERATIONS</p>
+            <p className="text-xs font-bold uppercase tracking-[.18em] text-blue-200">PLIVEX / PRIVATE COMPANY OPERATIONS</p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">Controls</h1>
             <p className="mt-2 max-w-2xl text-sm text-slate-200">One private place to inspect platform quality, security, operations and business health.</p>
           </div>
           <div className="flex flex-wrap gap-2">
-            <button onClick={runPublicScan} disabled={scanning} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-violet-900 hover:bg-violet-50 disabled:opacity-60"><Search className={`h-4 w-4 ${scanning ? "animate-pulse" : ""}`}/>{scanning ? "Scanning…" : "Run public scan"}</button>
-            <button onClick={runApiDiagnostics} disabled={apiDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-violet-700 px-4 py-2 text-sm font-semibold text-white hover:bg-violet-600 disabled:opacity-60"><Network className={`h-4 w-4 ${apiDiagnosticsRunning ? "animate-pulse" : ""}`}/>{apiDiagnosticsRunning ? "Testing APIs…" : "Run API diagnostics"}</button>
+            <button onClick={runPublicScan} disabled={scanning} className="inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2 text-sm font-semibold text-blue-900 hover:bg-blue-50 disabled:opacity-60"><Search className={`h-4 w-4 ${scanning ? "animate-pulse" : ""}`}/>{scanning ? "Scanning…" : "Run public scan"}</button>
+            <button onClick={runApiDiagnostics} disabled={apiDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-blue-700 px-4 py-2 text-sm font-semibold text-white hover:bg-blue-600 disabled:opacity-60"><Network className={`h-4 w-4 ${apiDiagnosticsRunning ? "animate-pulse" : ""}`}/>{apiDiagnosticsRunning ? "Testing APIs…" : "Run API diagnostics"}</button>
             <button onClick={runDatabaseDiagnostics} disabled={databaseDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-emerald-700 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-600 disabled:opacity-60"><Database className={`h-4 w-4 ${databaseDiagnosticsRunning ? "animate-pulse" : ""}`}/>{databaseDiagnosticsRunning ? "Checking database…" : "Run DB diagnostics"}</button>
             <button onClick={runSecurityDiagnostics} disabled={securityDiagnosticsRunning} className="inline-flex items-center gap-2 rounded-xl border border-white/30 bg-rose-700 px-4 py-2 text-sm font-semibold text-white hover:bg-rose-600 disabled:opacity-60"><ShieldCheck className={`h-4 w-4 ${securityDiagnosticsRunning ? "animate-pulse" : ""}`}/>{securityDiagnosticsRunning ? "Auditing security…" : "Run security audit"}</button>
             <button onClick={load} disabled={refreshing} className="inline-flex items-center gap-2 rounded-xl border border-white/20 bg-white/10 px-4 py-2 text-sm font-semibold text-white hover:bg-white/15 disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`}/>Refresh access</button>
@@ -530,7 +530,7 @@ export default function Controls() {
     </section>
 
 
-    <section className="rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">Scheduled browser rendering · desktop + mobile</h2>
@@ -581,7 +581,7 @@ export default function Controls() {
         <p className="mt-3 text-xs leading-5 text-slate-500">Accounting note: Amounts are grouped by currency and are never added across currencies. Active subscription amounts remain separated by billing period. No MRR/ARR conversion is inferred and no exchange rate is applied.</p>
       </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Revenue overview evidence has not been loaded.</p>}
     </section>
-\n    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+\n    <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-base font-semibold text-slate-900">Nova AI Monitoring</h2><p className="mt-1 text-xs text-slate-500">Aggregated request reliability, SLO alerts and scheduled-task health. No customer message content is read.</p></div>
         <StatusPill status={novaMonitoring?.status || "Untested"}/>
@@ -613,8 +613,8 @@ export default function Controls() {
       </div>)}</div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No incident records are available. This is a verified empty queue only after the incident query succeeds.</p>}
     </section>
 
-    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
-      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-slate-900">Owner Notification Center</h2><p className="mt-1 text-xs text-slate-500">In-app notifications generated from deduplicated incidents. External email/SMS delivery is not configured here.</p></div><span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800">{notificationData.unreadCount || 0} unread</span></div>
+    <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="text-base font-semibold text-slate-900">Owner Notification Center</h2><p className="mt-1 text-xs text-slate-500">In-app notifications generated from deduplicated incidents. External email/SMS delivery is not configured here.</p></div><span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-800">{notificationData.unreadCount || 0} unread</span></div>
       {notificationError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{notificationError}</p>}
       {notificationData.notifications?.length ? <div className="mt-4 space-y-2">{notificationData.notifications.map((notification) => <div key={notification.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3"><div className="min-w-0"><p className="text-sm font-semibold text-slate-900">{notification.title}</p><p className="mt-1 text-xs text-slate-500">{notification.message} · {notification.occurrences} occurrences</p><p className="mt-1 text-xs text-slate-400">{new Date(notification.lastSeenAt).toLocaleString()}</p></div><div className="flex items-center gap-2"><StatusPill status={notification.status==="resolved"?"Verified healthy":notification.status==="read"?"Degraded":"Failed"}/>{notification.status!=="resolved" && <button onClick={() => markNotification(notification.id,notification.status==="unread"?"read":"unread")} disabled={notificationActionId===notification.id} className="rounded-lg border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 disabled:opacity-50">{notification.status==="unread"?"Mark read":"Mark unread"}</button>}</div></div>)}</div> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No owner notifications are currently stored.</p>}
     </section>
@@ -645,10 +645,10 @@ export default function Controls() {
     </section>}
 
 
-    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+    <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <div className="flex items-center gap-2"><Globe2 className="h-5 w-5 text-violet-700"/><h2 className="text-base font-semibold text-slate-900">Autonomous Global Tax Intelligence</h2></div>
+          <div className="flex items-center gap-2"><Globe2 className="h-5 w-5 text-blue-700"/><h2 className="text-base font-semibold text-slate-900">Autonomous Global Tax Intelligence</h2></div>
           <p className="mt-1 text-xs leading-5 text-slate-500">Seven-country official-source watch. Content changes are review signals, not confirmed legal or tax-rate changes.</p>
         </div>
         <StatusPill status={overview?.agti?.status || "Untested"}/>
@@ -659,7 +659,7 @@ export default function Controls() {
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Official sources</p><p className="mt-1 text-xl font-bold text-slate-900">{overview?.agti?.sourceCount ?? agtiQueue?.sources?.length ?? "—"}</p></div>
         <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Observed in 36h</p><p className="mt-1 text-xl font-bold text-slate-900">{overview?.agti?.observedCount ?? "—"}</p></div>
         <div className="rounded-xl bg-amber-50 p-3"><p className="text-xs text-amber-700">Unavailable</p><p className="mt-1 text-xl font-bold text-amber-900">{overview?.agti?.unavailableCount ?? "—"}</p></div>
-        <div className="rounded-xl bg-violet-50 p-3"><p className="text-xs text-violet-700">Pending review</p><p className="mt-1 text-xl font-bold text-violet-900">{overview?.agti?.pendingReviewCount ?? agtiQueue?.candidates?.length ?? "—"}</p></div>
+        <div className="rounded-xl bg-blue-50 p-3"><p className="text-xs text-blue-700">Pending review</p><p className="mt-1 text-xl font-bold text-blue-900">{overview?.agti?.pendingReviewCount ?? agtiQueue?.candidates?.length ?? "—"}</p></div>
       </div>
       <p className="mt-3 text-xs leading-5 text-slate-600">{overview?.agti?.summary || "Official-source evidence is not yet available."} The monitor does not publish rates, interpret legislation as legal advice, or alter historical invoice tax snapshots.</p>
       <div className={"mt-4 rounded-xl border p-4 " + (agtiAllGood ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200 bg-slate-50")}>
@@ -670,7 +670,7 @@ export default function Controls() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
           <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Sources monitored</p><p className="text-xl font-bold text-slate-900">{agtiSources.length}</p></div>
           <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Fresh & reachable</p><p className="text-xl font-bold text-emerald-700">{agtiSources.filter((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400).length}</p></div>
-          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Pending review</p><p className="text-xl font-bold text-violet-700">{agtiCandidates.length}</p></div>
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Pending review</p><p className="text-xl font-bold text-blue-700">{agtiCandidates.length}</p></div>
           <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Source errors / stale</p><p className="text-xl font-bold text-amber-700">{agtiSources.filter((source) => !source.lastCheckedAt || Date.now() - new Date(source.lastCheckedAt).getTime() > 36 * 60 * 60 * 1000 || source.lastErrorCode || !source.lastHttpStatus || source.lastHttpStatus < 200 || source.lastHttpStatus >= 400).length}</p></div>
         </div>
         <div className="mt-4"><h3 className="text-xs font-semibold text-slate-800">Country-wise source coverage</h3><div className="mt-3 space-y-3">{agtiCountryStats.map((item) => <div key={item.country}><div className="mb-1 flex items-center justify-between text-xs"><span className="font-semibold text-slate-700">{item.country}</span><span className="text-slate-500">{item.healthy}/{item.total} fresh · {item.pending} pending</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-500" style={{ width: item.total ? (item.healthy / item.total * 100) + "%" : "0%" }}/></div></div>)}</div></div>
@@ -685,7 +685,7 @@ export default function Controls() {
               const unavailable = Boolean(source.lastErrorCode) || !source.lastHttpStatus || source.lastHttpStatus < 200 || source.lastHttpStatus >= 400;
               return <tr key={source.sourceKey} className="border-b last:border-0">
                 <td className="py-2.5 pr-3 font-semibold text-slate-700">{source.countryCode}</td>
-                <td className="py-2.5 pr-3"><a className="font-medium text-violet-700 underline-offset-2 hover:underline" href={source.sourceUrl} target="_blank" rel="noreferrer">{source.authority}</a><p className="mt-0.5 text-[11px] text-slate-500">{source.category}</p></td>
+                <td className="py-2.5 pr-3"><a className="font-medium text-blue-700 underline-offset-2 hover:underline" href={source.sourceUrl} target="_blank" rel="noreferrer">{source.authority}</a><p className="mt-0.5 text-[11px] text-slate-500">{source.category}</p></td>
                 <td className="py-2.5 pr-3 text-slate-600">{source.lastCheckedAt ? new Date(source.lastCheckedAt).toLocaleString() : "Never checked"}</td>
                 <td className="py-2.5 pr-3 text-slate-600">{source.lastHttpStatus ?? "—"}</td>
                 <td className="py-2.5"><StatusPill status={unavailable ? "Unavailable" : "Verified healthy"}/>{source.lastErrorCode && <p className="mt-1 text-[10px] text-rose-600">{source.lastErrorCode}</p>}</td>
@@ -702,10 +702,10 @@ export default function Controls() {
             <div className="flex flex-wrap items-start justify-between gap-2"><div><p className="text-sm font-semibold text-slate-900">{candidate.authority} · {candidate.countryCode}</p><p className="mt-1 text-xs text-slate-600">{candidate.sourceKey} · Detected {new Date(candidate.detectedAt).toLocaleString()}</p></div><StatusPill status="Degraded"/></div>
             <p className="mt-2 text-xs leading-5 text-slate-600">The source page content hash changed. This is not proof that a tax law, rate, jurisdiction or effective date changed.</p>
             {candidate.preliminaryAnalysis && <div className="mt-3 rounded-lg border border-amber-100 bg-white/80 p-3"><p className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Preliminary source analysis · lexical only</p><p className="mt-1 text-xs font-semibold text-slate-800">{candidate.preliminaryAnalysis.candidateType?.replaceAll("_", " ") || "Content change"}</p><p className="mt-1 text-[11px] text-slate-600">Possible rates: {(candidate.preliminaryAnalysis.possibleRates || []).join(", ") || "None detected"} · Possible dates: {(candidate.preliminaryAnalysis.possibleDates || []).join(", ") || "None detected"}</p>{candidate.preliminaryAnalysis.noticeReferences?.length > 0 && <p className="mt-1 text-[11px] text-slate-600">Notice references: {candidate.preliminaryAnalysis.noticeReferences.join(", ")}</p>}</div>}
-            {candidate.sourceExcerpt && <details className="mt-2 rounded-lg bg-white/80 p-3"><summary className="cursor-pointer text-xs font-medium text-violet-700">View captured official-source excerpt</summary><p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-600">{candidate.sourceExcerpt}</p></details>}
-            <a className="mt-1 inline-block text-xs font-medium text-violet-700 underline-offset-2 hover:underline" href={candidate.sourceUrl} target="_blank" rel="noreferrer">Open official source</a>
+            {candidate.sourceExcerpt && <details className="mt-2 rounded-lg bg-white/80 p-3"><summary className="cursor-pointer text-xs font-medium text-blue-700">View captured official-source excerpt</summary><p className="mt-2 whitespace-pre-wrap text-xs leading-5 text-slate-600">{candidate.sourceExcerpt}</p></details>}
+            <a className="mt-1 inline-block text-xs font-medium text-blue-700 underline-offset-2 hover:underline" href={candidate.sourceUrl} target="_blank" rel="noreferrer">Open official source</a>
             <div className="mt-3 flex flex-wrap gap-2">
-              <button type="button" disabled={reviewingCandidate === candidate.id} onClick={() => reviewAgtiCandidate(candidate.id, "approved_for_analysis")} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reviewingCandidate === candidate.id ? "Saving…" : "Acknowledge for legal analysis"}</button>
+              <button type="button" disabled={reviewingCandidate === candidate.id} onClick={() => reviewAgtiCandidate(candidate.id, "approved_for_analysis")} className="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reviewingCandidate === candidate.id ? "Saving…" : "Acknowledge for legal analysis"}</button>
               <button type="button" disabled={reviewingCandidate === candidate.id} onClick={() => reviewAgtiCandidate(candidate.id, "rejected")} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Dismiss candidate</button>
             </div>
           </article>)}</div>}
@@ -727,7 +727,7 @@ export default function Controls() {
       </div>
     </section>
 
-    {overview?.rootCauseOverview && <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+    {overview?.rootCauseOverview && <section className="rounded-2xl border border-blue-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="text-base font-semibold text-slate-900">AI Root Cause Detective · free evidence triage</h2>
@@ -753,17 +753,17 @@ export default function Controls() {
       <p className="mt-3 text-[11px] leading-5 text-slate-500">{overview.rootCauseOverview.scope}</p>
     </section>}
 
-    <section className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
-      <div className="flex items-center gap-3 border-b border-violet-100 bg-violet-50/70 px-5 py-4">
-        <span className="rounded-xl bg-violet-700 p-2 text-white"><Bot className="h-5 w-5"/></span>
+    <section className="overflow-hidden rounded-2xl border border-blue-200 bg-white shadow-sm">
+      <div className="flex items-center gap-3 border-b border-blue-100 bg-blue-50/70 px-5 py-4">
+        <span className="rounded-xl bg-blue-700 p-2 text-white"><Bot className="h-5 w-5"/></span>
         <div className="min-w-0 flex-1"><h2 className="text-base font-semibold text-slate-900">Private Controls AI</h2><p className="text-xs text-slate-600">Separate owner-only operations AI · not Workspace Nova</p></div>
         <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Owner only</span>
       </div>
       <div className="space-y-3 p-4">
         <p className="text-xs leading-5 text-slate-600">Inspect department health, explain failures, review AGTI source evidence, check Nova monitoring and identify the next safe repair. It receives redacted Controls summaries only; messages are not saved as Workspace Nova memory. It cannot publish tax rules or change production.</p>
         <div className="max-h-[360px] space-y-3 overflow-y-auto rounded-xl bg-slate-50 p-3">
-          {controlsAiMessages.length === 0 && <div className="rounded-lg border border-dashed border-violet-200 bg-white p-3 text-sm text-slate-600">Try: “Poore Controls ka audit karo. Sabse serious 5 problems evidence ke saath batao aur unke fixes ka order do.”</div>}
-          {controlsAiMessages.map((item, index) => <article key={index} className={`max-w-[95%] whitespace-pre-wrap rounded-xl p-3 text-sm leading-6 ${item.role === "owner" ? "ml-auto bg-violet-700 text-white" : "mr-auto border border-slate-200 bg-white text-slate-800"}`}>
+          {controlsAiMessages.length === 0 && <div className="rounded-lg border border-dashed border-blue-200 bg-white p-3 text-sm text-slate-600">Try: “Poore Controls ka audit karo. Sabse serious 5 problems evidence ke saath batao aur unke fixes ka order do.”</div>}
+          {controlsAiMessages.map((item, index) => <article key={index} className={`max-w-[95%] whitespace-pre-wrap rounded-xl p-3 text-sm leading-6 ${item.role === "owner" ? "ml-auto bg-blue-700 text-white" : "mr-auto border border-slate-200 bg-white text-slate-800"}`}>
             <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">{item.role === "owner" ? "You" : "Controls AI"}</p>{item.text}
             {item.checkedAt && <p className="mt-2 text-[10px] opacity-60">Evidence checked: {new Date(item.checkedAt).toLocaleString()}</p>}
           </article>)}
@@ -771,8 +771,8 @@ export default function Controls() {
         </div>
         {controlsAiError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{controlsAiError}</p>}
         <form onSubmit={sendControlsAiMessage} className="flex items-end gap-2">
-          <textarea value={controlsAiInput} onChange={(event) => setControlsAiInput(event.target.value)} maxLength={1800} rows={2} placeholder="Ask Controls AI about a department, issue or AGTI…" className="min-h-[48px] flex-1 resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"/>
-          <button type="submit" disabled={controlsAiSending || !controlsAiInput.trim()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-semibold text-white disabled:opacity-50"><Send className="h-4 w-4"/>{controlsAiSending ? "Reviewing…" : "Send"}</button>
+          <textarea value={controlsAiInput} onChange={(event) => setControlsAiInput(event.target.value)} maxLength={1800} rows={2} placeholder="Ask Controls AI about a department, issue or AGTI…" className="min-h-[48px] flex-1 resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"/>
+          <button type="submit" disabled={controlsAiSending || !controlsAiInput.trim()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-blue-700 px-4 text-sm font-semibold text-white disabled:opacity-50"><Send className="h-4 w-4"/>{controlsAiSending ? "Reviewing…" : "Send"}</button>
         </form>
         <p className="text-[11px] text-slate-500">Read-only diagnostic assistant. All code, tax-rule, configuration and deployment changes require separate review and owner approval.</p>
       </div>
@@ -780,15 +780,15 @@ export default function Controls() {
 
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {departments.map(([name, Icon]) => <button type="button" key={name} onClick={() => setSelectedDepartment(name)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-violet-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-violet-300">
-        <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
+      {departments.map(([name, Icon]) => <button type="button" key={name} onClick={() => setSelectedDepartment(name)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-blue-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-blue-300">
+        <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-blue-50 p-2.5 text-blue-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
         <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : name === "Autonomous Global Tax Intelligence (AGTI)" ? "Daily official-source page change detection across seven supported countries. Changes create review candidates only; no tax rate or invoice snapshot is auto-published." : "No verified monitoring evidence is connected for this module yet.")}</p>
       </button>)}
     </section>
 
         {selectedDepartment && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-2 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={selectedDepartment + " details"} onClick={() => setSelectedDepartment("")}>
       <section className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
-        <div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-wide text-violet-700">Department detail</p><h2 className="mt-1 text-xl font-bold text-slate-900">{selectedDepartment}</h2></div><button type="button" onClick={() => setSelectedDepartment("")} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700">Close</button></div>
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-wide text-blue-700">Department detail</p><h2 className="mt-1 text-xl font-bold text-slate-900">{selectedDepartment}</h2></div><button type="button" onClick={() => setSelectedDepartment("")} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700">Close</button></div>
         <div className="mt-4 flex flex-wrap items-center gap-3"><StatusPill status={overview?.moduleStatuses?.[selectedDepartment] || "Untested"}/><span className="text-xs text-slate-500">Latest recorded status</span></div>
         <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{overview?.moduleSummaries?.[selectedDepartment] || "No department-specific evidence collector is connected yet. This department remains Untested until real checks are implemented and recorded."}</p>
         <div className="mt-4 rounded-xl border border-slate-200 p-4"><h3 className="text-sm font-semibold text-slate-900">Available test evidence</h3>
@@ -797,7 +797,7 @@ export default function Controls() {
       </section>
     </div>}
 <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-2"><CircleHelp className="h-5 w-5 text-violet-700"/><h2 className="font-semibold text-slate-900">AI diagnostic policy</h2></div>
+      <div className="flex items-center gap-2"><CircleHelp className="h-5 w-5 text-blue-700"/><h2 className="font-semibold text-slate-900">AI diagnostic policy</h2></div>
       <p className="mt-2 text-sm leading-6 text-slate-600">AI is read-only: it may analyze redacted logs, failed checks, traces and deployment evidence, then report the exact affected feature, evidence, probable root cause, confidence and suggested repair. All changes are made by a human after review. AI cannot edit source code, create commits or pull requests, change infrastructure, or deploy fixes.</p>
     </section>
     <p className="text-xs text-slate-500">Health states remain Untested until an automated check has actually run and its evidence has been stored. No estimated scores or synthetic results are displayed.</p>

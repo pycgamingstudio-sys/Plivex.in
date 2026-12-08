@@ -52,13 +52,13 @@ export default function PlatformTaxPublisherCard() {
   if (checking || !authorized) return null;
 
   return (
-    <section data-testid="platform-tax-publisher" className="mt-4 rounded-2xl border border-violet-200 bg-white p-4 shadow-sm sm:p-5">
+    <section data-testid="platform-tax-publisher" className="mt-4 rounded-2xl border border-blue-200 bg-white p-4 shadow-sm sm:p-5">
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-violet-50 text-violet-700"><ShieldCheck className="h-5 w-5" /></span>
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-50 text-blue-700"><ShieldCheck className="h-5 w-5" /></span>
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold text-foreground">Platform tax publication</h2>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">Restricted platform control. Eligible rules are validated individually before publication; rejected rules remain drafts.</p>
-          <button type="button" onClick={publish} disabled={publishing} className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-violet-700 px-4 py-2 text-xs font-bold text-white hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-60">
+          <button type="button" onClick={publish} disabled={publishing} className="mt-3 inline-flex min-h-10 items-center justify-center gap-2 rounded-lg bg-blue-700 px-4 py-2 text-xs font-bold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60">
             {publishing ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
             {publishing ? "Publishing tax rules…" : "Publish eligible tax rules"}
           </button>

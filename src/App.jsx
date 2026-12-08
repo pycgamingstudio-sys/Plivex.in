@@ -202,7 +202,7 @@ function GlobalFeatureGate({ children }) {
 function ProTeamRoute() {
   const { canAccess, openPaywall } = usePaywall();
   useEffect(() => { if (!canAccess("team_management")) openPaywall("Team management requires the Pro plan."); }, [canAccess, openPaywall]);
-  return canAccess("team_management") ? <TeamManagement /> : <div className="mx-auto max-w-lg p-8 text-center"><h2 className="text-xl font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to manage team members.</p><button onClick={() => openPaywall("Team management requires the Pro plan.")} className="relative mt-4 rounded-xl bg-[#6D28D9] py-2 ps-5 pe-12 text-sm font-bold text-white">Upgrade to Pro<PlanFeatureIcon feature="team_management" /></button></div>;
+  return canAccess("team_management") ? <TeamManagement /> : <div className="mx-auto max-w-lg p-8 text-center"><h2 className="text-xl font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to manage team members.</p><button onClick={() => openPaywall("Team management requires the Pro plan.")} className="relative mt-4 rounded-xl bg-[#1749D8] py-2 ps-5 pe-12 text-sm font-bold text-white">Upgrade to Pro<PlanFeatureIcon feature="team_management" /></button></div>;
 }
 
 function SyncErrorListener() {

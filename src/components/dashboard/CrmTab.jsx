@@ -94,7 +94,7 @@ export default function CrmTab({ intent, onConsumeIntent }) {
   return (
     <div className="space-y-5">
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-        <SummaryCard label="Total Clients" value={String(clients.length)} gradient="bg-gradient-to-br from-[#6D28D9] to-[#7C3AED]" icon={Users} badge="directory" />
+        <SummaryCard label="Total Clients" value={String(clients.length)} gradient="bg-gradient-to-br from-[#1749D8] to-[#123BB0]" icon={Users} badge="directory" />
         <SummaryCard label="Active Leads" value={String(activeLeads.length)} gradient="bg-gradient-to-br from-[#2563EB] to-[#3B82F6]" icon={Target} badge="open" />
         <SummaryCard label="Pipeline Value" value={pipelineValue} gradient="bg-gradient-to-br from-[#059669] to-[#10B981]" icon={Wallet} badge="forecast" />
       </div>
@@ -151,7 +151,7 @@ export default function CrmTab({ intent, onConsumeIntent }) {
                           <td className="px-3 py-3 font-mono-ui text-slate-500">{c.gstin || "—"}</td>
                           <td className="px-3 py-3">
                             <div className="flex items-center justify-end gap-1.5">
-                              <button onClick={() => invoiceFor(c)} className="inline-flex items-center gap-1 rounded-lg bg-[#6D28D9] px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-[#7C3AED]"><ArrowRight className="h-3 w-3" />Invoice</button>
+                              <button onClick={() => invoiceFor(c)} className="inline-flex items-center gap-1 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-[#123BB0]"><ArrowRight className="h-3 w-3" />Invoice</button>
                               <button onClick={() => setClientModal({ ...c })} className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>
                               <button onClick={() => { if (window.confirm("Delete client " + c.name + "? This cannot be undone.")) persistClients(removeItem(KEYS.clients, c.id)); }} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete client"><Trash2 className="h-3.5 w-3.5" /></button>
                             </div>
@@ -192,7 +192,7 @@ export default function CrmTab({ intent, onConsumeIntent }) {
                 return <article key={client.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5">
                   <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{client.name}</p><p className="mt-0.5 text-[10px] text-slate-500">{client.company || "Individual client"}</p><p className="mt-1 break-all text-[10px] text-slate-500">{client.email || "No email"}{client.phone ? " · " + client.phone : ""}</p></div><button type="button" onClick={() => setExpanded(clientOpen ? null : client.id)} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600">{clientOpen ? "Hide details" : "Details"}</button></div>
                   {clientOpen && <div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Invoice history · {clientInvoices.length}</p>{clientInvoices.length ? clientInvoices.slice(0, 5).map((invoice) => <div key={invoice.id} className="flex items-center justify-between gap-2 border-b border-slate-200 py-2 text-[10px] last:border-0"><span className="text-slate-600">{invoice.number} · {invoice.issueDate || "—"}</span><strong className="text-slate-800">{money2(invoice.total, invoice.currency || currencyCode)}</strong></div>) : <p className="mt-2 text-[11px] text-slate-500">No invoices recorded.</p>}{client.address && <p className="mt-2 text-[10px] text-slate-500">{client.address}</p>}</div>}
-                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => invoiceFor(client)} className="min-h-9 rounded-lg bg-[#6D28D9] px-3 text-[11px] font-bold text-white">Create invoice</button><button type="button" onClick={() => setClientModal({ ...client })} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-700">Edit</button><button type="button" onClick={() => { if (window.confirm("Delete client " + client.name + "? This cannot be undone.")) persistClients(removeItem(KEYS.clients, client.id)); }} className="min-h-9 rounded-lg border border-rose-100 px-3 text-[11px] font-semibold text-rose-700">Delete</button></div>
+                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => invoiceFor(client)} className="min-h-9 rounded-lg bg-[#1749D8] px-3 text-[11px] font-bold text-white">Create invoice</button><button type="button" onClick={() => setClientModal({ ...client })} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-700">Edit</button><button type="button" onClick={() => { if (window.confirm("Delete client " + client.name + "? This cannot be undone.")) persistClients(removeItem(KEYS.clients, client.id)); }} className="min-h-9 rounded-lg border border-rose-100 px-3 text-[11px] font-semibold text-rose-700">Delete</button></div>
                 </article>;
               })}
             </div>
@@ -218,7 +218,7 @@ export default function CrmTab({ intent, onConsumeIntent }) {
               return (
                 <div key={stage} className="rounded-2xl border border-[#E5E7EB] bg-white p-3 shadow-sm">
                   <div className="mb-3 flex items-center justify-between"><h4 className="text-[12px] font-bold text-slate-700">{stage}</h4><span className="rounded-full bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-500">{items.length}</span></div>
-                  {stageValue && <p className="mb-2 text-[11px] font-bold text-[#6D28D9]">{stageValue}</p>}
+                  {stageValue && <p className="mb-2 text-[11px] font-bold text-[#1749D8]">{stageValue}</p>}
                   <div className="space-y-2">
                     {items.map((l) => (
                       <div key={l.id} className="rounded-xl border border-[#E5E7EB] p-3">
@@ -227,7 +227,7 @@ export default function CrmTab({ intent, onConsumeIntent }) {
                         <p className="mt-1 text-[9px] font-semibold text-slate-500">Lead score: {Number(l.score || 0)}/100</p>
                         {l.nextFollowUpAt && <p className="text-[9px] text-slate-600">Follow-up: {new Date(l.nextFollowUpAt).toLocaleString()} <span className={new Date(l.nextFollowUpAt).getTime() < Date.now() ? "ml-1 font-bold text-rose-600" : "ml-1 font-semibold text-emerald-700"}>{new Date(l.nextFollowUpAt).getTime() < Date.now() ? "Overdue" : "Upcoming"}</span></p>}
                         <p className="mt-1 text-[11px] text-slate-500">{l.requirement || "—"}</p>
-                        <p className="mt-1 text-[12px] font-bold text-[#6D28D9]">{recordedLeadAmount(l)}</p>
+                        <p className="mt-1 text-[12px] font-bold text-[#1749D8]">{recordedLeadAmount(l)}</p>
                         <div className="mt-2 flex flex-wrap gap-1">
                           {STAGES.filter((s) => s !== stage).map((s) => <button key={s} onClick={() => moveLead(l.id, s)} className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600 hover:bg-slate-200">→ {s}</button>)}
                           <button onClick={() => { if (window.confirm("Delete lead " + l.name + "? This cannot be undone.")) persistLeads(removeItem(KEYS.leads, l.id)); }} className="rounded-md bg-red-50 px-2 py-1 text-[9px] font-semibold text-red-500 hover:bg-red-100" aria-label={"Delete lead " + l.name}>Delete</button>
@@ -277,7 +277,7 @@ function LeadModal({ currencyCode, onClose, onSave }) {
     <div className="fixed inset-0 z-50 flex items-end justify-center overflow-y-auto bg-slate-950/45 p-2 backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <section role="dialog" aria-modal="true" aria-labelledby="lead-modal-title" className="my-1 flex max-h-[calc(100dvh-0.5rem)] w-full max-w-[480px] flex-col overflow-hidden rounded-2xl border border-[#E8E7EF] bg-white shadow-[0_24px_72px_rgba(15,23,42,.18)] sm:my-0 sm:max-h-[min(88dvh,760px)] sm:rounded-3xl" onClick={(e) => e.stopPropagation()}>
         <header className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-4 py-3.5 sm:px-5">
-          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-violet-700">Lead pipeline</p><h3 id="lead-modal-title" className="mt-0.5 text-lg font-bold text-slate-900">Add new lead</h3></div>
+          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-[0.14em] text-blue-700">Lead pipeline</p><h3 id="lead-modal-title" className="mt-0.5 text-lg font-bold text-slate-900">Add new lead</h3></div>
           <button type="button" onClick={onClose} aria-label="Close add lead" className="shrink-0 rounded-xl p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button>
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-5">

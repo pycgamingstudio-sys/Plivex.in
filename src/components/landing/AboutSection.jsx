@@ -5,7 +5,7 @@ import {
 
 const PILLARS = [
   {
-    icon: Receipt, title: "Smart Billing & Invoicing", tone: "from-[#6D28D9] to-[#7C3AED]",
+    icon: Receipt, title: "Smart Billing & Invoicing", tone: "from-[#1749D8] to-[#123BB0]",
     features: [
       "GST and non-GST invoicing where supported", "Country-aware tax calculation for supported regions", "Invoice sharing through supported channels",
       "Recurring bills & cycles", "Credit notes & adjustments", "Quotation → invoice convert",

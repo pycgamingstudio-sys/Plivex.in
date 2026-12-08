@@ -44,7 +44,7 @@ export default function HSNAutocomplete({ value, onChange, onSelect, placeholder
               className="flex w-full items-start gap-3 px-3 py-2.5 text-left text-[12px] hover:bg-slate-50"
               onMouseDown={(e) => { e.preventDefault(); onSelect(s); setOpen(false); }}
             >
-              <span className="mt-0.5 shrink-0 rounded-md bg-[#6D28D9]/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#6D28D9]">{s.hsn_code}</span>
+              <span className="mt-0.5 shrink-0 rounded-md bg-[#1749D8]/10 px-1.5 py-0.5 font-mono text-[9px] font-bold text-[#1749D8]">{s.hsn_code}</span>
               <div>
                 <p className="font-semibold text-slate-800 line-clamp-1">{s.description}</p>
                 <p className="text-[10px] text-slate-400">GST: {s.gst_rate}%</p>
