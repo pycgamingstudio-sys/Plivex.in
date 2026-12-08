@@ -640,7 +640,7 @@ export default function Controls() {
         {overview?.incidents?.length > 0 ? <div className="mt-3 space-y-2">{overview.incidents.map((incident) => <article key={incident.id} className="rounded-xl border border-rose-100 bg-rose-50/50 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{incident.title}</p><span className="text-[11px] font-semibold uppercase text-rose-700">{incident.severity} · {incident.status}</span></div>
           <p className="mt-1 text-xs text-slate-600">Seen {new Date(incident.firstSeenAt).toLocaleString()} · {incident.occurrences} observations</p>
-        <span className="mt-3 inline-flex text-xs font-semibold text-violet-700">Open department details →</span></button>)}</div> : <p className="mt-3 text-sm text-slate-500">No open incidents recorded by the connected public HTTP scanner.</p>}
+        </article>)}</div> : <p className="mt-3 text-sm text-slate-500">No open incidents recorded by the connected public HTTP scanner.</p>}
       </div>
     </section>}
 
