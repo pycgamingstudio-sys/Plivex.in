@@ -47,7 +47,7 @@ Deno.serve(async (req) => {
   const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   const ownerId = Deno.env.get("OWNER_AUTH_USER_ID");
-  const geminiKey = Deno.env.get("GEMINI_API_KEY");
+  const geminiKey = Deno.env.get("OWNER_CONTROLS_GEMINI_API_KEY") || Deno.env.get("GEMINI_API_KEY");
   if (!supabaseUrl || !anonKey || !serviceRoleKey || !ownerId || !geminiKey) {
     return json({ error: "Private Controls AI is not fully configured. No workspace AI fallback is used." }, 503, origin);
   }
