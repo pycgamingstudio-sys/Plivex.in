@@ -15,8 +15,8 @@ const minor = (amount, currency) => Math.round(Number(amount || 0) * (10 ** digi
 const formatMoney = (amount, currency, locale) => new Intl.NumberFormat(locale || "en", {
   style: "currency", currency: currency || "USD",
 }).format(Number(amount || 0) / (10 ** digits(currency || "USD")));
-const field = "w-full min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100";
-const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-violet-800 disabled:cursor-not-allowed disabled:opacity-50";
+const field = "w-full min-h-11 rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
+const primary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50";
 const secondary = "inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50";
 const statusTone = {
   draft: "bg-slate-100 text-slate-700",
@@ -24,7 +24,7 @@ const statusTone = {
   accepted: "bg-emerald-50 text-emerald-700",
   rejected: "bg-rose-50 text-rose-700",
   expired: "bg-amber-50 text-amber-800",
-  converted: "bg-violet-50 text-violet-700",
+  converted: "bg-blue-50 text-blue-700",
 };
 const newId = () => crypto.randomUUID();
 
@@ -207,7 +207,7 @@ export default function GlobalQuotationsPanel({ account }) {
   return (
     <section className="mt-5 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-700">Sales workspace</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Quotations</h1><p className="mt-1 text-sm text-slate-500">Prepare estimates, track customer decisions and convert accepted quotations into invoice drafts.</p></div>
+        <div><p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Sales workspace</p><h1 className="mt-1 text-2xl font-bold text-slate-900">Quotations</h1><p className="mt-1 text-sm text-slate-500">Prepare estimates, track customer decisions and convert accepted quotations into invoice drafts.</p></div>
         <button type="button" className={primary} onClick={() => { setError(""); setShowCreate(true); }}><Plus className="h-4 w-4" /> New quotation</button>
       </div>
 
@@ -227,7 +227,7 @@ export default function GlobalQuotationsPanel({ account }) {
             <div className="divide-y divide-slate-100">
               {records.map((entry) => {
                 const q = entry.quotation;
-                return <button key={q.id} type="button" onClick={() => setSelectedId(q.id)} className={`flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-violet-50/50 ${selectedId === q.id ? "bg-violet-50" : "bg-white"}`}>
+                return <button key={q.id} type="button" onClick={() => setSelectedId(q.id)} className={`flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-blue-50/50 ${selectedId === q.id ? "bg-blue-50" : "bg-white"}`}>
                   <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-900">{q.quotation_number}</span><span className="mt-1 block truncate text-xs text-slate-500">{entry.client?.name || "No customer"} · {q.issue_date}</span></span>
                   <span className="shrink-0 text-right"><span className="block text-sm font-bold text-slate-900">{formatMoney(q.total_including_tax_minor ?? q.total_minor, q.currency_code, locale)}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-[10px] font-bold capitalize ${statusTone[q.status] || statusTone.draft}`}>{q.status}</span></span>
                 </button>;
@@ -238,7 +238,7 @@ export default function GlobalQuotationsPanel({ account }) {
 
         <aside className="rounded-2xl border border-slate-200 bg-white p-4">
           {!selected ? <div className="flex min-h-48 flex-col items-center justify-center text-center"><FileText className="h-8 w-8 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">Select a quotation</p><p className="mt-1 max-w-xs text-xs text-slate-500">Review details, download its PDF and manage its status here.</p></div> : <>
-            <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">Quotation details</p><h2 className="mt-1 break-all text-lg font-bold text-slate-900">{selected.quotation.quotation_number}</h2><p className="mt-1 text-xs text-slate-500">{selected.client?.name || "No customer"}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${statusTone[selected.quotation.status]}`}>{selected.quotation.status}</span></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Quotation details</p><h2 className="mt-1 break-all text-lg font-bold text-slate-900">{selected.quotation.quotation_number}</h2><p className="mt-1 text-xs text-slate-500">{selected.client?.name || "No customer"}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${statusTone[selected.quotation.status]}`}>{selected.quotation.status}</span></div>
             <div className="mt-4 space-y-2 border-y border-slate-100 py-3 text-sm">
               <div className="flex justify-between gap-3"><span className="text-slate-500">Date</span><span>{selected.quotation.issue_date}</span></div>
               <div className="flex justify-between gap-3"><span className="text-slate-500">Valid until</span><span>{selected.quotation.valid_until || "Not specified"}</span></div>
@@ -252,7 +252,7 @@ export default function GlobalQuotationsPanel({ account }) {
             {selected.quotation.status === "draft" && <button type="button" className={primary + " mt-2 w-full"} disabled={busy} onClick={() => changeStatus("sent")}><Send className="h-4 w-4" /> Mark as sent</button>}
             {["draft", "sent"].includes(selected.quotation.status) && <div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className={secondary} disabled={busy} onClick={() => changeStatus("accepted")}><CheckCircle2 className="h-4 w-4" /> Accept</button><button type="button" className={secondary} disabled={busy} onClick={() => changeStatus("rejected")}><XCircle className="h-4 w-4" /> Reject</button></div>}
             {selected.quotation.status === "accepted" && <button type="button" className={primary + " mt-2 w-full"} disabled={busy} onClick={convertToInvoice}>Convert to invoice draft <ArrowRight className="h-4 w-4" /></button>}
-            {selected.quotation.status === "converted" && <p className="mt-3 rounded-xl bg-violet-50 p-3 text-xs font-medium text-violet-800">Converted successfully. Open Sales → Invoices to review the invoice draft before issuing.</p>}
+            {selected.quotation.status === "converted" && <p className="mt-3 rounded-xl bg-blue-50 p-3 text-xs font-medium text-blue-800">Converted successfully. Open Sales → Invoices to review the invoice draft before issuing.</p>}
             <p className="mt-3 text-[11px] leading-5 text-slate-500">A quotation is not an invoice, does not create a receivable and cannot accept payments. Its tax breakdown is a quotation estimate only.</p>
           </>}
         </aside>
@@ -260,7 +260,7 @@ export default function GlobalQuotationsPanel({ account }) {
 
       {showCreate && <div className="fixed inset-0 z-[70] flex items-end justify-center bg-slate-950/40 p-0 backdrop-blur-sm sm:items-center sm:p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setShowCreate(false); }}>
         <form onSubmit={createQuotation} className="max-h-[92dvh] w-full max-w-3xl overflow-y-auto rounded-t-3xl bg-white p-5 shadow-2xl sm:rounded-3xl sm:p-7">
-          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-violet-700">New sales document</p><h2 className="mt-1 text-xl font-bold text-slate-900">Create quotation</h2><p className="mt-1 text-xs text-slate-500">Currency follows your verified Global workspace settings: {currency}.</p></div><button type="button" onClick={() => setShowCreate(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-100">Close</button></div>
+          <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">New sales document</p><h2 className="mt-1 text-xl font-bold text-slate-900">Create quotation</h2><p className="mt-1 text-xs text-slate-500">Currency follows your verified Global workspace settings: {currency}.</p></div><button type="button" onClick={() => setShowCreate(false)} className="rounded-lg px-3 py-2 text-sm font-semibold text-slate-500 hover:bg-slate-100">Close</button></div>
           <div className="mt-5 grid gap-3 sm:grid-cols-3">
             <label className="text-xs font-semibold text-slate-600 sm:col-span-1">Customer<select className={field + " mt-1"} value={form.client_id} onChange={(event) => setForm({ ...form, client_id: event.target.value })}><option value="">Walk-in / not selected</option>{clients.map((client) => <option key={client.id} value={client.id}>{client.name}</option>)}</select></label>
             <label className="text-xs font-semibold text-slate-600">Quotation date<input required type="date" className={field + " mt-1"} value={form.issue_date} onChange={(event) => setForm({ ...form, issue_date: event.target.value })} /></label>
