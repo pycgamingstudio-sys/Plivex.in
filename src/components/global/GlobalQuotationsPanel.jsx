@@ -24,7 +24,7 @@ const statusTone = {
   accepted: "bg-emerald-50 text-emerald-700",
   rejected: "bg-rose-50 text-rose-700",
   expired: "bg-amber-50 text-amber-800",
-  converted: "bg-blue-50 text-blue-700",
+  converted: "bg-emerald-50 text-emerald-700",
 };
 const newId = () => crypto.randomUUID();
 
