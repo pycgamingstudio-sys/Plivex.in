@@ -374,14 +374,14 @@ export default function PaymentResult() {
 
   return (
     <main className="min-h-[100dvh] bg-[#F8F7FC] px-4 py-8 text-[#171717] sm:grid sm:place-items-center">
-      <section className="relative mx-auto flex min-h-[min(680px,calc(100dvh-4rem))] w-full max-w-md flex-col items-center justify-center rounded-[28px] border border-[#E8E7EF] bg-white px-6 py-10 text-center shadow-[0_20px_70px_rgba(91,33,182,0.10)] sm:min-h-[620px] sm:px-9">
+      <section className="relative mx-auto flex min-h-[min(680px,calc(100dvh-4rem))] w-full max-w-md flex-col items-center justify-center rounded-[28px] border border-[#E8E7EF] bg-white px-6 py-10 text-center shadow-[0_20px_70px_rgba(23,73,216,0.10)] sm:min-h-[620px] sm:px-9">
         <button type="button" onClick={goNow} aria-label="Close payment result and return to Plivex" className="absolute right-4 top-4 grid h-11 w-11 place-items-center rounded-full border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900">
           <X className="h-5 w-5" />
         </button>
 
-        <div className="mb-7 flex items-center gap-2 rounded-full border border-[#E8E0FA] bg-[#EFF6FF] px-4 py-2">
+        <div className="mb-7 flex items-center gap-2 rounded-full border border-[#DBEAFE] bg-[#EFF6FF] px-4 py-2">
           <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1749D8] text-sm font-black text-white">P</span>
-          <span className="text-sm font-extrabold tracking-tight text-[#30204F]">PLIVEX</span>
+          <span className="text-sm font-extrabold tracking-tight text-[#172554]">PLIVEX</span>
           <span className="h-4 w-px bg-[#BFDBFE]" />
           <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1749D8]">Secure payments</span>
         </div>
@@ -391,11 +391,11 @@ export default function PaymentResult() {
         </div>
 
         <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#1749D8]">PLIVEX PAYMENTS</p>
-        <h1 className="text-3xl font-extrabold tracking-tight text-[#211735] sm:text-[34px]">{title}</h1>
+        <h1 className="text-3xl font-extrabold tracking-tight text-[#172554] sm:text-[34px]">{title}</h1>
         <p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">{description}</p>
 
         {(amount || plan || txnid) && (
-          <div className="mt-8 w-full rounded-2xl border border-[#E8E7EF] bg-[#FAF9FC] p-4 text-left">
+          <div className="mt-8 w-full rounded-2xl border border-[#E8E7EF] bg-[#F8FAFC] p-4 text-left">
             {amount && <div className="mb-3 flex items-center justify-between gap-3"><span className="text-sm text-slate-500">Amount</span><strong className="text-lg font-extrabold text-[#211735]">{amount}</strong></div>}
             {plan && <div className="mb-3 flex items-center justify-between gap-3"><span className="text-sm text-slate-500">Plan</span><strong className="text-sm text-[#211735]">{plan}</strong></div>}
             {txnid && <div className="border-t border-[#E8E7EF] pt-3"><p className="text-xs text-slate-500">Transaction ID</p><p className="mt-1 break-all font-mono text-xs font-semibold text-slate-700">{txnid}</p></div>}
