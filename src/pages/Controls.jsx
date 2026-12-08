@@ -6,7 +6,7 @@ import {
   Activity, AlertTriangle, Bell, BrainCircuit, CircleHelp,
   Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
   LayoutDashboard, LockKeyhole, Network, Search, Settings2, ShieldCheck,
-  Users, Wallet, Workflow, RefreshCw, Wrench
+  Users, Wallet, Workflow, RefreshCw, Wrench, Send, Bot
 } from "lucide-react";
 
 const departments = [
@@ -83,6 +83,10 @@ export default function Controls() {
   const [revenueError, setRevenueError] = useState("");
   const [countryOperations, setCountryOperations] = useState({ run: null, checks: [] });
   const [countryOperationsError, setCountryOperationsError] = useState("");
+  const [controlsAiInput, setControlsAiInput] = useState("");
+  const [controlsAiMessages, setControlsAiMessages] = useState([]);
+  const [controlsAiSending, setControlsAiSending] = useState(false);
+  const [controlsAiError, setControlsAiError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -309,6 +313,27 @@ export default function Controls() {
       setReviewingCandidate("");
     }
   }, [load]);
+
+
+  const sendControlsAiMessage = useCallback(async (event) => {
+    event?.preventDefault?.();
+    const message = controlsAiInput.trim();
+    if (!message || controlsAiSending) return;
+    setControlsAiMessages((current) => [...current, { role: "owner", text: message }]);
+    setControlsAiInput("");
+    setControlsAiSending(true);
+    setControlsAiError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls-ai", { body: { message } });
+      if (invokeError) throw new Error(invokeError.message || "Controls AI could not be reached.");
+      if (!data?.authorized || !data?.reply) throw new Error(data?.error || "Controls AI did not return an analysis.");
+      setControlsAiMessages((current) => [...current, { role: "ai", text: data.reply, checkedAt: data.evidenceCheckedAt }]);
+    } catch (e) {
+      setControlsAiError(e?.message || "Controls AI request failed.");
+    } finally {
+      setControlsAiSending(false);
+    }
+  }, [controlsAiInput, controlsAiSending]);
 
   useEffect(() => { void load(); }, [load]);
 
@@ -704,6 +729,31 @@ export default function Controls() {
       </div>}
       <p className="mt-3 text-[11px] leading-5 text-slate-500">{overview.rootCauseOverview.scope}</p>
     </section>}
+
+    <section className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
+      <div className="flex items-center gap-3 border-b border-violet-100 bg-violet-50/70 px-5 py-4">
+        <span className="rounded-xl bg-violet-700 p-2 text-white"><Bot className="h-5 w-5"/></span>
+        <div className="min-w-0 flex-1"><h2 className="text-base font-semibold text-slate-900">Private Controls AI</h2><p className="text-xs text-slate-600">Separate owner-only operations AI · not Workspace Nova</p></div>
+        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Owner only</span>
+      </div>
+      <div className="space-y-3 p-4">
+        <p className="text-xs leading-5 text-slate-600">Inspect department health, explain failures, review AGTI source evidence, check Nova monitoring and identify the next safe repair. It receives redacted Controls summaries only; messages are not saved as Workspace Nova memory. It cannot publish tax rules or change production.</p>
+        <div className="max-h-[360px] space-y-3 overflow-y-auto rounded-xl bg-slate-50 p-3">
+          {controlsAiMessages.length === 0 && <div className="rounded-lg border border-dashed border-violet-200 bg-white p-3 text-sm text-slate-600">Try: “Poore Controls ka audit karo. Sabse serious 5 problems evidence ke saath batao aur unke fixes ka order do.”</div>}
+          {controlsAiMessages.map((item, index) => <article key={index} className={`max-w-[95%] whitespace-pre-wrap rounded-xl p-3 text-sm leading-6 ${item.role === "owner" ? "ml-auto bg-violet-700 text-white" : "mr-auto border border-slate-200 bg-white text-slate-800"}`}>
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">{item.role === "owner" ? "You" : "Controls AI"}</p>{item.text}
+            {item.checkedAt && <p className="mt-2 text-[10px] opacity-60">Evidence checked: {new Date(item.checkedAt).toLocaleString()}</p>}
+          </article>)}
+          {controlsAiSending && <p className="text-xs text-slate-500" role="status">Controls AI is reviewing current evidence…</p>}
+        </div>
+        {controlsAiError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{controlsAiError}</p>}
+        <form onSubmit={sendControlsAiMessage} className="flex items-end gap-2">
+          <textarea value={controlsAiInput} onChange={(event) => setControlsAiInput(event.target.value)} maxLength={1800} rows={2} placeholder="Ask Controls AI about a department, issue or AGTI…" className="min-h-[48px] flex-1 resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"/>
+          <button type="submit" disabled={controlsAiSending || !controlsAiInput.trim()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-semibold text-white disabled:opacity-50"><Send className="h-4 w-4"/>{controlsAiSending ? "Reviewing…" : "Send"}</button>
+        </form>
+        <p className="text-[11px] text-slate-500">Read-only diagnostic assistant. All code, tax-rule, configuration and deployment changes require separate review and owner approval.</p>
+      </div>
+    </section>
 
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
