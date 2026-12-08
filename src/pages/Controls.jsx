@@ -6,7 +6,7 @@ import {
   Activity, AlertTriangle, Bell, BrainCircuit, CircleHelp,
   Database, FileCheck2, FileText, Globe2, Gauge, GitBranch,
   LayoutDashboard, LockKeyhole, Network, Search, Settings2, ShieldCheck,
-  Users, Wallet, Workflow, RefreshCw, Wrench
+  Users, Wallet, Workflow, RefreshCw, Wrench, Send, Bot
 } from "lucide-react";
 
 const departments = [
@@ -83,6 +83,11 @@ export default function Controls() {
   const [revenueError, setRevenueError] = useState("");
   const [countryOperations, setCountryOperations] = useState({ run: null, checks: [] });
   const [countryOperationsError, setCountryOperationsError] = useState("");
+  const [selectedDepartment, setSelectedDepartment] = useState("");
+  const [controlsAiInput, setControlsAiInput] = useState("");
+  const [controlsAiMessages, setControlsAiMessages] = useState([]);
+  const [controlsAiSending, setControlsAiSending] = useState(false);
+  const [controlsAiError, setControlsAiError] = useState("");
 
   const load = useCallback(async () => {
     setRefreshing(true);
@@ -310,6 +315,27 @@ export default function Controls() {
     }
   }, [load]);
 
+
+  const sendControlsAiMessage = useCallback(async (event) => {
+    event?.preventDefault?.();
+    const message = controlsAiInput.trim();
+    if (!message || controlsAiSending) return;
+    setControlsAiMessages((current) => [...current, { role: "owner", text: message }]);
+    setControlsAiInput("");
+    setControlsAiSending(true);
+    setControlsAiError("");
+    try {
+      const { data, error: invokeError } = await supabase.functions.invoke("owner-controls-ai", { body: { message } });
+      if (invokeError) throw new Error(invokeError.message || "Controls AI could not be reached.");
+      if (!data?.authorized || !data?.reply) throw new Error(data?.error || "Controls AI did not return an analysis.");
+      setControlsAiMessages((current) => [...current, { role: "ai", text: data.reply, checkedAt: data.evidenceCheckedAt }]);
+    } catch (e) {
+      setControlsAiError(e?.message || "Controls AI request failed.");
+    } finally {
+      setControlsAiSending(false);
+    }
+  }, [controlsAiInput, controlsAiSending]);
+
   useEffect(() => { void load(); }, [load]);
 
   if (access === "checking") return <div className="mx-auto max-w-3xl p-8 text-center text-sm text-slate-500" role="status">Verifying private Platform Owner access…</div>;
@@ -323,6 +349,14 @@ export default function Controls() {
   </main>;
 
   const lastRun = overview?.lastRunAt ? new Date(overview.lastRunAt).toLocaleString() : "No scan evidence received";
+  const agtiSources = agtiQueue?.sources || [];
+  const agtiCandidates = agtiQueue?.candidates || [];
+  const agtiCountryStats = ["IN", "US", "GB", "AE", "CA", "AU", "SG"].map((country) => {
+    const sources = agtiSources.filter((source) => source.countryCode === country);
+    const healthy = sources.filter((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400).length;
+    return { country, total: sources.length, healthy, pending: agtiCandidates.filter((candidate) => candidate.countryCode === country).length };
+  });
+  const agtiAllGood = agtiSources.length > 0 && agtiCandidates.length === 0 && agtiSources.every((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && (!source.lastChangedAt || Date.now() - new Date(source.lastChangedAt).getTime() > 24 * 60 * 60 * 1000) && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400);
   return <main className="space-y-6">
     <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-900 px-5 py-7 text-white md:px-8">
@@ -628,6 +662,20 @@ export default function Controls() {
         <div className="rounded-xl bg-violet-50 p-3"><p className="text-xs text-violet-700">Pending review</p><p className="mt-1 text-xl font-bold text-violet-900">{overview?.agti?.pendingReviewCount ?? agtiQueue?.candidates?.length ?? "—"}</p></div>
       </div>
       <p className="mt-3 text-xs leading-5 text-slate-600">{overview?.agti?.summary || "Official-source evidence is not yet available."} The monitor does not publish rates, interpret legislation as legal advice, or alter historical invoice tax snapshots.</p>
+      <div className={"mt-4 rounded-xl border p-4 " + (agtiAllGood ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200 bg-slate-50")}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="text-sm font-semibold text-slate-900">Daily AGTI result</h3><p className="mt-1 text-xs text-slate-600">Official source freshness · last 36 hours</p></div>
+          <span className={"rounded-full px-3 py-1 text-xs font-bold " + (agtiAllGood ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>{agtiAllGood ? "All good — no source changes detected" : agtiQueue && agtiSources.length ? "Review required / checks incomplete" : "Waiting for source evidence"}</span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Sources monitored</p><p className="text-xl font-bold text-slate-900">{agtiSources.length}</p></div>
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Fresh & reachable</p><p className="text-xl font-bold text-emerald-700">{agtiSources.filter((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400).length}</p></div>
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Pending review</p><p className="text-xl font-bold text-violet-700">{agtiCandidates.length}</p></div>
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Source errors / stale</p><p className="text-xl font-bold text-amber-700">{agtiSources.filter((source) => !source.lastCheckedAt || Date.now() - new Date(source.lastCheckedAt).getTime() > 36 * 60 * 60 * 1000 || source.lastErrorCode || !source.lastHttpStatus || source.lastHttpStatus < 200 || source.lastHttpStatus >= 400).length}</p></div>
+        </div>
+        <div className="mt-4"><h3 className="text-xs font-semibold text-slate-800">Country-wise source coverage</h3><div className="mt-3 space-y-3">{agtiCountryStats.map((item) => <div key={item.country}><div className="mb-1 flex items-center justify-between text-xs"><span className="font-semibold text-slate-700">{item.country}</span><span className="text-slate-500">{item.healthy}/{item.total} fresh · {item.pending} pending</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-500" style={{ width: item.total ? (item.healthy / item.total * 100) + "%" : "0%" }}/></div></div>)}</div></div>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500">“All good” means monitored official pages were reachable and no page-change candidate is waiting. It does not certify that every tax rule is legally current or published.</p>
+      </div>
       <div className="mt-5">
         <h3 className="text-sm font-semibold text-slate-900">Official source coverage</h3>
         <div className="mt-2 overflow-x-auto">
@@ -705,15 +753,50 @@ export default function Controls() {
       <p className="mt-3 text-[11px] leading-5 text-slate-500">{overview.rootCauseOverview.scope}</p>
     </section>}
 
-    {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {departments.map(([name, Icon]) => <article key={name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
-        <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
-        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : name === "Autonomous Global Tax Intelligence (AGTI)" ? "Daily official-source page change detection across seven supported countries. Changes create review candidates only; no tax rate or invoice snapshot is auto-published." : "No verified monitoring evidence is connected for this module yet.")}</p>
-      </article>)}
+    <section className="overflow-hidden rounded-2xl border border-violet-200 bg-white shadow-sm">
+      <div className="flex items-center gap-3 border-b border-violet-100 bg-violet-50/70 px-5 py-4">
+        <span className="rounded-xl bg-violet-700 p-2 text-white"><Bot className="h-5 w-5"/></span>
+        <div className="min-w-0 flex-1"><h2 className="text-base font-semibold text-slate-900">Private Controls AI</h2><p className="text-xs text-slate-600">Separate owner-only operations AI · not Workspace Nova</p></div>
+        <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">Owner only</span>
+      </div>
+      <div className="space-y-3 p-4">
+        <p className="text-xs leading-5 text-slate-600">Inspect department health, explain failures, review AGTI source evidence, check Nova monitoring and identify the next safe repair. It receives redacted Controls summaries only; messages are not saved as Workspace Nova memory. It cannot publish tax rules or change production.</p>
+        <div className="max-h-[360px] space-y-3 overflow-y-auto rounded-xl bg-slate-50 p-3">
+          {controlsAiMessages.length === 0 && <div className="rounded-lg border border-dashed border-violet-200 bg-white p-3 text-sm text-slate-600">Try: “Poore Controls ka audit karo. Sabse serious 5 problems evidence ke saath batao aur unke fixes ka order do.”</div>}
+          {controlsAiMessages.map((item, index) => <article key={index} className={`max-w-[95%] whitespace-pre-wrap rounded-xl p-3 text-sm leading-6 ${item.role === "owner" ? "ml-auto bg-violet-700 text-white" : "mr-auto border border-slate-200 bg-white text-slate-800"}`}>
+            <p className="mb-1 text-[10px] font-semibold uppercase tracking-wide opacity-70">{item.role === "owner" ? "You" : "Controls AI"}</p>{item.text}
+            {item.checkedAt && <p className="mt-2 text-[10px] opacity-60">Evidence checked: {new Date(item.checkedAt).toLocaleString()}</p>}
+          </article>)}
+          {controlsAiSending && <p className="text-xs text-slate-500" role="status">Controls AI is reviewing current evidence…</p>}
+        </div>
+        {controlsAiError && <p role="alert" className="rounded-lg bg-rose-50 p-3 text-xs text-rose-700">{controlsAiError}</p>}
+        <form onSubmit={sendControlsAiMessage} className="flex items-end gap-2">
+          <textarea value={controlsAiInput} onChange={(event) => setControlsAiInput(event.target.value)} maxLength={1800} rows={2} placeholder="Ask Controls AI about a department, issue or AGTI…" className="min-h-[48px] flex-1 resize-y rounded-xl border border-slate-300 px-3 py-2 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100"/>
+          <button type="submit" disabled={controlsAiSending || !controlsAiInput.trim()} className="inline-flex h-11 items-center gap-2 rounded-xl bg-violet-700 px-4 text-sm font-semibold text-white disabled:opacity-50"><Send className="h-4 w-4"/>{controlsAiSending ? "Reviewing…" : "Send"}</button>
+        </form>
+        <p className="text-[11px] text-slate-500">Read-only diagnostic assistant. All code, tax-rule, configuration and deployment changes require separate review and owner approval.</p>
+      </div>
     </section>
 
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
+    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+      {departments.map(([name, Icon]) => <button type="button" key={name} onClick={() => setSelectedDepartment(name)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-violet-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-violet-300">
+        <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
+        <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : name === "Autonomous Global Tax Intelligence (AGTI)" ? "Daily official-source page change detection across seven supported countries. Changes create review candidates only; no tax rate or invoice snapshot is auto-published." : "No verified monitoring evidence is connected for this module yet.")}</p>
+      </button>)}
+    </section>
+
+        {selectedDepartment && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-2 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={selectedDepartment + " details"} onClick={() => setSelectedDepartment("")}>
+      <section className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-wide text-violet-700">Department detail</p><h2 className="mt-1 text-xl font-bold text-slate-900">{selectedDepartment}</h2></div><button type="button" onClick={() => setSelectedDepartment("")} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700">Close</button></div>
+        <div className="mt-4 flex flex-wrap items-center gap-3"><StatusPill status={overview?.moduleStatuses?.[selectedDepartment] || "Untested"}/><span className="text-xs text-slate-500">Latest recorded status</span></div>
+        <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{overview?.moduleSummaries?.[selectedDepartment] || "No department-specific evidence collector is connected yet. This department remains Untested until real checks are implemented and recorded."}</p>
+        <div className="mt-4 rounded-xl border border-slate-200 p-4"><h3 className="text-sm font-semibold text-slate-900">Available test evidence</h3>
+          {selectedDepartment.includes("API") ? <p className="mt-2 text-xs text-slate-600">{apiDiagnostics?.checks?.length || 0} API checks recorded.</p> : selectedDepartment.includes("Database") ? <p className="mt-2 text-xs text-slate-600">{databaseDiagnostics?.checks?.length || 0} database checks recorded.</p> : selectedDepartment.includes("Security") ? <p className="mt-2 text-xs text-slate-600">{securityDiagnostics?.checks?.length || 0} security checks recorded.</p> : selectedDepartment.includes("Website") || selectedDepartment.includes("Workflow") ? <p className="mt-2 text-xs text-slate-600">{browserDiagnostics?.checks?.length || 0} browser checks recorded.</p> : selectedDepartment.includes("Country") ? <p className="mt-2 text-xs text-slate-600">{countryOperations?.checks?.length || 0} country regression checks recorded.</p> : selectedDepartment.includes("AGTI") ? <p className="mt-2 text-xs text-slate-600">{agtiSources.length} official sources · {agtiCandidates.length} pending source candidates. Full source and candidate report is available in the AGTI section below.</p> : <p className="mt-2 text-xs text-slate-600">Department-specific detailed checks are not yet available. No test status is inferred.</p>}
+        </div>
+      </section>
+    </div>}
+<section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center gap-2"><CircleHelp className="h-5 w-5 text-violet-700"/><h2 className="font-semibold text-slate-900">AI diagnostic policy</h2></div>
       <p className="mt-2 text-sm leading-6 text-slate-600">AI is read-only: it may analyze redacted logs, failed checks, traces and deployment evidence, then report the exact affected feature, evidence, probable root cause, confidence and suggested repair. All changes are made by a human after review. AI cannot edit source code, create commits or pull requests, change infrastructure, or deploy fixes.</p>
     </section>
