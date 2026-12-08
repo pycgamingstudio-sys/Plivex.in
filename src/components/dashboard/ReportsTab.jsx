@@ -8,7 +8,7 @@ import { usePaywall } from "@/lib/paywall";
 import { buildGstr1Draft } from "@/global/tax/gstr1-draft.js";
 import { buildCashflowForecast, buildCustomBusinessReport, buildSalesTrend } from "@/global/analytics/business-insights.js";
 
-const tone = { emerald: "bg-emerald-100 text-emerald-600", amber: "bg-amber-100 text-amber-600", rose: "bg-rose-100 text-rose-600", violet: "bg-violet-100 text-violet-600" };
+const tone = { emerald: "bg-emerald-100 text-emerald-600", amber: "bg-amber-100 text-amber-600", rose: "bg-rose-100 text-rose-600", blue: "bg-blue-100 text-blue-600" };
 const validCurrency = (value) => /^[A-Z]{3}$/.test(String(value || "").trim().toUpperCase());
 
 const groupedTotals = (records, amountKey, currencyKey) => {
@@ -99,7 +99,7 @@ export default function ReportsTab() {
     { label: "Sales Revenue", value: revenue, icon: TrendingUp, tone: "emerald" },
     { label: "Paid / Collected", value: paid, icon: Clock, tone: "amber" },
     { label: "Expenses", value: totalExp, icon: Wallet, tone: "rose" },
-    { label: "Operating Difference · " + currencyCode, value: money2(baseProfit, currencyCode), icon: PiggyBank, tone: "violet" },
+    { label: "Operating Difference · " + currencyCode, value: money2(baseProfit, currencyCode), icon: PiggyBank, tone: "blue" },
   ];
 
   return (
@@ -125,9 +125,9 @@ export default function ReportsTab() {
           <label className="grid gap-1 text-[11px] font-semibold text-slate-600">Metric<select className="min-h-9 rounded-lg border border-slate-200 px-2.5 text-[12px]" value={reportMetric} onChange={(e)=>{const next=e.target.value;setReportMetric(next);if(next==="operating_difference"||(next!=="expenses"&&reportGroupBy==="category"))setReportGroupBy("month");}}><option value="revenue">Sales revenue</option><option value="collected">Collected</option><option value="outstanding">Outstanding</option><option value="expenses">Expenses</option><option value="operating_difference">Operating difference</option></select></label>
           <label className="grid gap-1 text-[11px] font-semibold text-slate-600">Group by<select className="min-h-9 rounded-lg border border-slate-200 px-2.5 text-[12px]" value={reportGroupBy} onChange={(e)=>setReportGroupBy(e.target.value)}><option value="month">Month</option>{reportMetric==="expenses"?<><option value="party">Vendor</option><option value="category">Expense category</option></>:reportMetric!=="operating_difference"?<option value="party">Customer</option>:null}</select></label>
           <label className="grid gap-1 text-[11px] font-semibold text-slate-600">Currency<select className="min-h-9 rounded-lg border border-slate-200 px-2.5 text-[12px]" value={reportCurrency} onChange={(e)=>setReportCurrency(e.target.value)}>{availableCurrencies.map(x=><option key={x} value={x}>{x}</option>)}</select></label>
-          <button type="button" onClick={doCustomExport} disabled={!customRows.length} className="min-h-9 rounded-lg bg-[#6D28D9] px-3 text-[11px] font-bold text-white disabled:opacity-50"><Download className="mr-1 inline h-3.5 w-3.5"/>Export custom report</button>
+          <button type="button" onClick={doCustomExport} disabled={!customRows.length} className="min-h-9 rounded-lg bg-[#1749D8] px-3 text-[11px] font-bold text-white disabled:opacity-50"><Download className="mr-1 inline h-3.5 w-3.5"/>Export custom report</button>
         </div>
-        <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-[12px]"><thead><tr className="border-b text-[10px] uppercase text-slate-500"><th className="py-2">Group</th><th className="py-2">Amount</th><th className="py-2">Records</th><th className="py-2">Relative scale</th></tr></thead><tbody>{customRows.map((row)=> <tr key={row.label} className="border-b last:border-0"><td className="py-2 font-semibold text-slate-800">{row.label}</td><td className="py-2 font-bold">{money2(row.amount,reportCurrency)}</td><td className="py-2">{row.records}</td><td className="py-2"><div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-violet-500" style={{width:`${Math.max(2,Math.min(100,Math.abs(row.amount)/customMax*100))}%`}}/></div></td></tr>)}</tbody></table>{!customRows.length&&<p className="py-5 text-center text-xs text-slate-500">No records match this metric, date range and currency.</p>}</div>
+        <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[420px] text-left text-[12px]"><thead><tr className="border-b text-[10px] uppercase text-slate-500"><th className="py-2">Group</th><th className="py-2">Amount</th><th className="py-2">Records</th><th className="py-2">Relative scale</th></tr></thead><tbody>{customRows.map((row)=> <tr key={row.label} className="border-b last:border-0"><td className="py-2 font-semibold text-slate-800">{row.label}</td><td className="py-2 font-bold">{money2(row.amount,reportCurrency)}</td><td className="py-2">{row.records}</td><td className="py-2"><div className="h-2 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-blue-500" style={{width:`${Math.max(2,Math.min(100,Math.abs(row.amount)/customMax*100))}%`}}/></div></td></tr>)}</tbody></table>{!customRows.length&&<p className="py-5 text-center text-xs text-slate-500">No records match this metric, date range and currency.</p>}</div>
       </section>
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-[14px] font-bold text-slate-900">Cash-flow forecast and sales trend</h3><p className="text-[11px] text-slate-500">A transparent, rule-based estimate for {reportCurrency}; not a guarantee of future collections.</p></div><button type="button" onClick={doCashflowExport} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold"><Download className="mr-1 inline h-3.5 w-3.5"/>Export forecast</button></div>
@@ -144,7 +144,7 @@ export default function ReportsTab() {
       <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="text-[14px] font-bold text-slate-900">GSTR-1 preparation</h3><p className="mt-1 text-[11px] text-slate-500">Draft B2B, B2C and HSN/SAC sales registers from saved invoices in the selected period.</p></div>
-          <button type="button" disabled={!gstr1Draft.invoiceCount} onClick={canAccess("gstr1") ? doGstr1Export : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#6D28D9] px-4 py-2.5 text-[12px] font-bold text-white disabled:opacity-50"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Download GSTR-1 drafts</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
+          <button type="button" disabled={!gstr1Draft.invoiceCount} onClick={canAccess("gstr1") ? doGstr1Export : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white disabled:opacity-50"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Download GSTR-1 drafts</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
         </div>
         <div className="mt-3 grid gap-2 sm:grid-cols-3">
           <div className="rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-semibold uppercase text-slate-500">B2B tax-rate rows</p><p className="mt-1 text-lg font-bold">{gstr1Draft.b2b.length}</p></div>
@@ -156,7 +156,7 @@ export default function ReportsTab() {
       </section>
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03),0_8px_24px_rgba(24,24,40,.035)] sm:p-5">
         <div><h3 className="text-[15px] font-bold text-slate-900">Export your books</h3><p className="text-[12px] text-slate-500">Download filtered sales and expense records, including currency.</p></div>
-        <button type="button" onClick={canAccess("gstr1") ? doExport : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#6D28D9] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#5B21B6]"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Export CSV</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
+        <button type="button" onClick={canAccess("gstr1") ? doExport : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Export CSV</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
       </div>
     </div>
   );
