@@ -48,6 +48,7 @@ There are **58 top-level function entrypoints**. A folder name is an externally 
 | `manage-workspace-member` | Workspace & operations | platform default — no override |
 | `nova-scheduled-runner` | Nova / scheduled reports | false — private cron secret required in handler |
 | `owner-controls` | Private platform operations | true — verified owner Auth ID + AAL2 required |
+| `owner-controls-ai` | Private platform operations | platform default — handler verifies owner Auth ID + AAL2; read-only AI analysis |
 | `owner-controls-ingest` | Private platform operations | false — GitHub OIDC workflow identity verified in handler |
 | `paddle-webhook` | Payments | platform default — no override |
 | `phonepe-return` | Payments | platform default — no override |
