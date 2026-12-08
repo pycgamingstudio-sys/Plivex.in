@@ -380,15 +380,17 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
       setNotice("");
       return;
     }
-    if (!savedBillingAddress || savedBillingAddress.country_code !== savedBillingCountry) {
+    const needsPostalCode = ["IN", "US", "GB", "CA", "AU", "SG"].includes(savedBillingCountry);
+    if (!savedBillingAddress || savedBillingAddress.country_code !== savedBillingCountry
+      || !savedBillingAddress.first_line?.trim() || !savedBillingAddress.city?.trim()
+      || (needsPostalCode && !savedBillingAddress.postal_code?.trim())) {
       setPendingPlan(plan);
       setSelectedBillingCountry(savedBillingCountry);
       setShowBillingAddressPrompt(true);
       setNotice("");
       return;
     }
-    // Paddle securely collects international customer details; only Cashfree
-    // India checkout needs the existing saved-phone confirmation step.
+    // Paddle uses the saved billing address. Cashfree still needs a confirmed phone number.
     if (billingCountryCode !== "IN") {
       await startCheckout(plan);
       return;

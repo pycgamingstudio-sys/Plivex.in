@@ -15,17 +15,8 @@ export async function startPaddleCheckout({ planId }) {
   if (!data?.ok || typeof data.checkoutUrl !== "string" || !data.checkoutUrl.startsWith("https://")) {
     throw new Error(data?.error || "Paddle did not return a valid checkout link.");
   }
-  try {
-    if (data.transactionId && data.email && data.countryCode) {
-      window.sessionStorage.setItem(`plivex:paddle-checkout:${data.transactionId}`, JSON.stringify({
-        email: data.email,
-        countryCode: data.countryCode,
-        customerId: data.customerId || "",
-        addressId: data.addressId || "",
-      }));
-    }
-  } catch {
-    // If storage is unavailable, Paddle will collect the details itself.
-  }
-  window.location.assign(data.checkoutUrl);
+  const checkoutUrl = new URL(data.checkoutUrl);
+  // Keep the customer in the workspace that launched checkout when they close it.
+  checkoutUrl.searchParams.set("next", window.location.pathname);
+  window.location.assign(checkoutUrl.href);
 }
