@@ -1,5 +1,5 @@
-.nv{--nv-primary:#6d28d9;--nv-primary-ink:#fff;--nv-bg:#f5f8ff;--nv-surface:#fff;--nv-text:#1e1b3a;--nv-muted:#6b678a;--nv-line:#e6e0f7;--nv-ok:#0f8a5f;--nv-bad:#c2362f;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--nv-text);background:var(--nv-bg);height:calc(100dvh - var(--nv-top,0px) - var(--nv-bottom,0px));display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:240px 1fr 300px;grid-template-areas:"h h h" "d d d" "s m p";box-sizing:border-box;overflow:hidden;position:relative;font-size:16px}
-@media (prefers-color-scheme:dark){.nv{--nv-bg:#0f172a;--nv-surface:#1e293b;--nv-text:#eff6ff;--nv-muted:#94a3b8;--nv-line:#334155;--nv-primary:#8b5cf6;--nv-user-bg:#1e3a5f}}
+.nv{--nv-primary:#1749d8;--nv-primary-ink:#fff;--nv-bg:#f5f8ff;--nv-surface:#fff;--nv-text:#172554;--nv-muted:#64748b;--nv-line:#e5eaf3;--nv-ok:#0f8a5f;--nv-bad:#c2362f;font-family:Inter,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--nv-text);background:var(--nv-bg);height:calc(100dvh - var(--nv-top,0px) - var(--nv-bottom,0px));display:grid;grid-template-rows:auto auto 1fr;grid-template-columns:240px 1fr 300px;grid-template-areas:"h h h" "d d d" "s m p";box-sizing:border-box;overflow:hidden;position:relative;font-size:16px}
+@media (prefers-color-scheme:dark){.nv{--nv-bg:#0f172a;--nv-surface:#1e293b;--nv-text:#eff6ff;--nv-muted:#94a3b8;--nv-line:#334155;--nv-primary:#3b82f6;--nv-user-bg:#1e3a5f}}
 .nv{--nv-user-bg:#ece6fb;--nv-font:Inter,"Segoe UI",system-ui,-apple-system,Roboto,sans-serif;font-family:var(--nv-font)}
 .nv *{box-sizing:border-box}.nv button{font:inherit;cursor:pointer}.nv :focus-visible{outline:2px solid color-mix(in srgb,var(--nv-primary) 38%,transparent);outline-offset:2px;border-radius:8px}.nv .nv-box textarea:focus,.nv .nv-box textarea:focus-visible{outline:none!important;box-shadow:none!important;border:0!important}
 .nv-head{grid-area:h;display:flex;gap:4px;align-items:center;padding:max(8px,env(safe-area-inset-top)) 10px 8px;background:var(--nv-surface);border-bottom:1px solid var(--nv-line)}
@@ -65,11 +65,11 @@
 @media (prefers-reduced-motion:reduce){.nvh-skel i{animation:none}}
 
 /* Phase 1B manager identity and responsive overview */
-.nv-head{background:linear-gradient(135deg,#123BB0,#7c3aed);border-bottom:0;color:#fff;gap:10px}
+.nv-head{background:linear-gradient(135deg,#123BB0,#123bb0);border-bottom:0;color:#fff;gap:10px}
 .nv-head .nv-title b,.nv-head .nv-ic{color:#fff}.nv-head .nv-title small{color:rgba(255,255,255,.82)}
-.nv-head .nv-btn{background:#fff;color:#5b21b6}.nv-head .nv-btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
+.nv-head .nv-btn{background:#fff;color:#123bb0}.nv-head .nv-btn.ghost{background:transparent;color:#fff;border:1px solid rgba(255,255,255,.55)}
 .nv-logo{width:34px;height:34px;border-radius:10px;background:#fff;padding:4px;flex:none;object-fit:contain}
-.nv-logo-fb{display:grid;place-items:center;color:#5b21b6;font-weight:800}
+.nv-logo-fb{display:grid;place-items:center;color:#123bb0;font-weight:800}
 .nv-menu-btn,.nv-ov-btn{display:none}
 .nv-msg.nova::before{content:"Nova";font-size:12px;font-weight:700;letter-spacing:.05em;color:var(--nv-primary)}
 .nv-brief{background:var(--nv-surface);border:1px solid var(--nv-line);border-radius:18px;padding:16px;display:grid;gap:8px;box-shadow:0 6px 22px rgba(109,40,217,.08)}
