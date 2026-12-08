@@ -783,7 +783,7 @@ export default function Controls() {
       {departments.map(([name, Icon]) => <button type="button" key={name} onClick={() => setSelectedDepartment(name)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-violet-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-violet-300">
         <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
         <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : name === "Autonomous Global Tax Intelligence (AGTI)" ? "Daily official-source page change detection across seven supported countries. Changes create review candidates only; no tax rate or invoice snapshot is auto-published." : "No verified monitoring evidence is connected for this module yet.")}</p>
-      </article>)}
+      </button>)}
     </section>
 
         {selectedDepartment && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-2 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={selectedDepartment + " details"} onClick={() => setSelectedDepartment("")}>
