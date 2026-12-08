@@ -25,7 +25,7 @@ const TREND = [
 ];
 
 const ACTIONS = [
-  { id: "create-invoice", label: "Create Invoice", desc: "Country-aware, print-perfect invoices in under a minute.", icon: FileText, gradient: "bg-gradient-to-br from-[#EDE9FE] to-[#DDD6FE]" },
+  { id: "create-invoice", label: "Create Invoice", desc: "Country-aware, print-perfect invoices in under a minute.", icon: FileText, gradient: "bg-gradient-to-br from-[#DBEAFE] to-[#93C5FD]" },
   { id: "add-stock", label: "Add Stock", desc: "Inventory auto-deducts on every bill you raise.", icon: Package, gradient: "bg-gradient-to-br from-[#FEE2E2] to-[#FECACA]" },
   { id: "open-crm", label: "Open CRM", desc: "Client directory and lead pipeline in one place.", icon: Users, gradient: "bg-gradient-to-br from-[#FAE8FF] to-[#F5D0FE]" },
   { id: "export-gst", label: "Tax reports", desc: "Country-specific tax and business reports.", icon: FileCheck2, gradient: "bg-gradient-to-br from-[#DBEAFE] to-[#BFDBFE]" },
