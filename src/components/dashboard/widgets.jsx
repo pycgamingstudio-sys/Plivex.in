@@ -12,7 +12,7 @@ export function Panel({ icon: Icon, title, action, children }) {
     <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
       <div className="mb-3 flex items-center justify-between gap-2">
         <div className="flex items-center gap-2">
-          {Icon && <Icon className="h-4 w-4 text-[#6D28D9]" />}
+          {Icon && <Icon className="h-4 w-4 text-[#1749D8]" />}
           <h3 className="text-[13px] font-bold text-slate-900">{title}</h3>
         </div>
         {action}
@@ -25,7 +25,7 @@ export function Panel({ icon: Icon, title, action, children }) {
 export function Bar({ pct }) {
   return (
     <div className="h-1.5 w-full rounded-full bg-slate-100">
-      <div className="h-full rounded-full bg-[#6D28D9] transition-all" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
+      <div className="h-full rounded-full bg-[#1749D8] transition-all" style={{ width: `${Math.min(100, Math.max(0, pct))}%` }} />
     </div>
   );
 }
@@ -43,5 +43,5 @@ export function Row({ left, right, sub }) {
 }
 
 export function PanelLink({ label, onClick }) {
-  return <button onClick={onClick} className="flex items-center gap-1 text-[11px] font-bold text-[#6D28D9] hover:underline">{label}<span aria-hidden="true">→</span></button>;
+  return <button onClick={onClick} className="flex items-center gap-1 text-[11px] font-bold text-[#1749D8] hover:underline">{label}<span aria-hidden="true">→</span></button>;
 }
