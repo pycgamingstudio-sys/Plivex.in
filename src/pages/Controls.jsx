@@ -83,6 +83,7 @@ export default function Controls() {
   const [revenueError, setRevenueError] = useState("");
   const [countryOperations, setCountryOperations] = useState({ run: null, checks: [] });
   const [countryOperationsError, setCountryOperationsError] = useState("");
+  const [selectedDepartment, setSelectedDepartment] = useState("");
   const [controlsAiInput, setControlsAiInput] = useState("");
   const [controlsAiMessages, setControlsAiMessages] = useState([]);
   const [controlsAiSending, setControlsAiSending] = useState(false);
@@ -348,6 +349,14 @@ export default function Controls() {
   </main>;
 
   const lastRun = overview?.lastRunAt ? new Date(overview.lastRunAt).toLocaleString() : "No scan evidence received";
+  const agtiSources = agtiQueue?.sources || [];
+  const agtiCandidates = agtiQueue?.candidates || [];
+  const agtiCountryStats = ["IN", "US", "GB", "AE", "CA", "AU", "SG"].map((country) => {
+    const sources = agtiSources.filter((source) => source.countryCode === country);
+    const healthy = sources.filter((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400).length;
+    return { country, total: sources.length, healthy, pending: agtiCandidates.filter((candidate) => candidate.countryCode === country).length };
+  });
+  const agtiAllGood = agtiSources.length > 0 && agtiCandidates.length === 0 && agtiSources.every((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400);
   return <main className="space-y-6">
     <header className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm">
       <div className="bg-gradient-to-r from-slate-950 via-indigo-950 to-violet-900 px-5 py-7 text-white md:px-8">
@@ -653,6 +662,20 @@ export default function Controls() {
         <div className="rounded-xl bg-violet-50 p-3"><p className="text-xs text-violet-700">Pending review</p><p className="mt-1 text-xl font-bold text-violet-900">{overview?.agti?.pendingReviewCount ?? agtiQueue?.candidates?.length ?? "—"}</p></div>
       </div>
       <p className="mt-3 text-xs leading-5 text-slate-600">{overview?.agti?.summary || "Official-source evidence is not yet available."} The monitor does not publish rates, interpret legislation as legal advice, or alter historical invoice tax snapshots.</p>
+      <div className={"mt-4 rounded-xl border p-4 " + (agtiAllGood ? "border-emerald-200 bg-emerald-50/60" : "border-slate-200 bg-slate-50")}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div><h3 className="text-sm font-semibold text-slate-900">Daily AGTI result</h3><p className="mt-1 text-xs text-slate-600">Official source freshness · last 36 hours</p></div>
+          <span className={"rounded-full px-3 py-1 text-xs font-bold " + (agtiAllGood ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800")}>{agtiAllGood ? "All good — no source changes detected" : agtiQueue && agtiSources.length ? "Review required / checks incomplete" : "Waiting for source evidence"}</span>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Sources monitored</p><p className="text-xl font-bold text-slate-900">{agtiSources.length}</p></div>
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Fresh & reachable</p><p className="text-xl font-bold text-emerald-700">{agtiSources.filter((source) => source.lastCheckedAt && Date.now() - new Date(source.lastCheckedAt).getTime() <= 36 * 60 * 60 * 1000 && !source.lastErrorCode && source.lastHttpStatus >= 200 && source.lastHttpStatus < 400).length}</p></div>
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Pending review</p><p className="text-xl font-bold text-violet-700">{agtiCandidates.length}</p></div>
+          <div className="rounded-lg bg-white p-3"><p className="text-[11px] text-slate-500">Source errors / stale</p><p className="text-xl font-bold text-amber-700">{agtiSources.filter((source) => !source.lastCheckedAt || Date.now() - new Date(source.lastCheckedAt).getTime() > 36 * 60 * 60 * 1000 || source.lastErrorCode || !source.lastHttpStatus || source.lastHttpStatus < 200 || source.lastHttpStatus >= 400).length}</p></div>
+        </div>
+        <div className="mt-4"><h3 className="text-xs font-semibold text-slate-800">Country-wise source coverage</h3><div className="mt-3 space-y-3">{agtiCountryStats.map((item) => <div key={item.country}><div className="mb-1 flex items-center justify-between text-xs"><span className="font-semibold text-slate-700">{item.country}</span><span className="text-slate-500">{item.healthy}/{item.total} fresh · {item.pending} pending</span></div><div className="h-2 overflow-hidden rounded-full bg-slate-200"><div className="h-full rounded-full bg-emerald-500" style={{ width: item.total ? (item.healthy / item.total * 100) + "%" : "0%" }}/></div></div>)}</div></div>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500">“All good” means monitored official pages were reachable and no page-change candidate is waiting. It does not certify that every tax rule is legally current or published.</p>
+      </div>
       <div className="mt-5">
         <h3 className="text-sm font-semibold text-slate-900">Official source coverage</h3>
         <div className="mt-2 overflow-x-auto">
