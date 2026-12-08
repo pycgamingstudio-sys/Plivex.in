@@ -379,18 +379,18 @@ export default function PaymentResult() {
           <X className="h-5 w-5" />
         </button>
 
-        <div className="mb-7 flex items-center gap-2 rounded-full border border-[#E8E0FA] bg-[#F7F3FF] px-4 py-2">
-          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#6D28D9] text-sm font-black text-white">P</span>
+        <div className="mb-7 flex items-center gap-2 rounded-full border border-[#E8E0FA] bg-[#EFF6FF] px-4 py-2">
+          <span className="grid h-7 w-7 place-items-center rounded-lg bg-[#1749D8] text-sm font-black text-white">P</span>
           <span className="text-sm font-extrabold tracking-tight text-[#30204F]">PLIVEX</span>
-          <span className="h-4 w-px bg-[#D8CCF5]" />
-          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#6D28D9]">Secure payments</span>
+          <span className="h-4 w-px bg-[#BFDBFE]" />
+          <span className="text-[10px] font-bold uppercase tracking-[0.16em] text-[#1749D8]">Secure payments</span>
         </div>
 
-        <div className={`mb-6 grid h-24 w-24 place-items-center rounded-full ${isSuccess ? "bg-emerald-50 text-emerald-600" : isFailed ? "bg-rose-50 text-rose-600" : "bg-[#F7F3FF] text-[#6D28D9]"}`}>
+        <div className={`mb-6 grid h-24 w-24 place-items-center rounded-full ${isSuccess ? "bg-emerald-50 text-emerald-600" : isFailed ? "bg-rose-50 text-rose-600" : "bg-[#EFF6FF] text-[#1749D8]"}`}>
           {isSuccess ? <CheckCircle2 className="h-14 w-14" strokeWidth={1.8} /> : isFailed ? <XCircle className="h-14 w-14" strokeWidth={1.8} /> : <Clock3 className="h-14 w-14" strokeWidth={1.8} />}
         </div>
 
-        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#6D28D9]">PLIVEX PAYMENTS</p>
+        <p className="mb-2 text-xs font-bold uppercase tracking-[0.2em] text-[#1749D8]">PLIVEX PAYMENTS</p>
         <h1 className="text-3xl font-extrabold tracking-tight text-[#211735] sm:text-[34px]">{title}</h1>
         <p className="mt-3 max-w-sm text-sm leading-6 text-slate-500">{description}</p>
 
@@ -429,17 +429,17 @@ export default function PaymentResult() {
           </section>
         )}
         {isPaddleFlow && !isPaddleCheckoutEntry && paddleCheckMessage && <p role="status" aria-live="polite" className="mt-5 text-xs leading-5 text-slate-600">{paddleCheckMessage}</p>}
-        {isPaddleFlow && !isPaddleCheckoutEntry && !isSuccess && !isFailed && <button type="button" disabled={isChecking} onClick={() => void refreshPaddleStatus()} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#D8CCF5] bg-white px-4 py-2 text-sm font-semibold text-[#6D28D9] transition hover:bg-[#F8F5FF] disabled:cursor-wait disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${isChecking ? "animate-spin" : ""}`} />Check payment status</button>}
-        {isFailed && <Link to="/pricing" className="mt-5 text-sm font-semibold text-[#6D28D9] underline underline-offset-4">View plans and try again</Link>}
+        {isPaddleFlow && !isPaddleCheckoutEntry && !isSuccess && !isFailed && <button type="button" disabled={isChecking} onClick={() => void refreshPaddleStatus()} className="mt-4 inline-flex min-h-10 items-center justify-center gap-2 rounded-xl border border-[#BFDBFE] bg-white px-4 py-2 text-sm font-semibold text-[#1749D8] transition hover:bg-[#EFF6FF] disabled:cursor-wait disabled:opacity-60"><RefreshCw className={`h-4 w-4 ${isChecking ? "animate-spin" : ""}`} />Check payment status</button>}
+        {isFailed && <Link to="/pricing" className="mt-5 text-sm font-semibold text-[#1749D8] underline underline-offset-4">View plans and try again</Link>}
         {isPaddleFlow && !isPaddleCheckoutEntry && displayStatus === "pending" && <p className="mt-5 text-xs text-amber-700">Please don’t make another payment until the status is clear.</p>}
 
         <div className="mt-9 w-full">
-          <button type="button" onClick={goNow} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#6D28D9] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-violet-200 transition hover:bg-[#5B21B6] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6D28D9]">
+          <button type="button" onClick={goNow} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-[#1749D8] px-5 py-3 text-sm font-bold text-white shadow-lg shadow-blue-200 transition hover:bg-[#123BB0] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1749D8]">
             {isFailed ? "Return to Plivex" : "Continue to Plivex"} <ArrowRight className="h-4 w-4" />
           </button>
           {!isPaddleFlow && <>
             <div className="mt-4 flex items-center justify-center gap-2 text-xs text-slate-400"><Home className="h-3.5 w-3.5" /> Returning automatically in {seconds}s</div>
-            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#EEE7FA]"><div className="h-full rounded-full bg-[#6D28D9] transition-[width] duration-300" style={{ width: `${((15 - seconds) / 15) * 100}%` }} /></div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[#DBEAFE]"><div className="h-full rounded-full bg-[#1749D8] transition-[width] duration-300" style={{ width: `${((15 - seconds) / 15) * 100}%` }} /></div>
           </>}
         </div>
         <p className="mt-8 text-[11px] text-slate-400">Secure payment experience by Plivex</p>
