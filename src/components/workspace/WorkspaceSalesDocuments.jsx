@@ -4,7 +4,7 @@ import { supabase } from "@/api/backendClient";
 import { ClipboardList,PackageCheck,ReceiptText,Plus,Trash2 } from "lucide-react";
 
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
+const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const blankItem=()=>({description:"",quantity:"1",unitPrice:"0",taxRate:"0",stockId:""});
 
@@ -37,7 +37,7 @@ export default function WorkspaceSalesDocuments(){
  if(!["admin","manager","accountant","storekeeper"].includes(user?.role))return null;
  return <div className="space-y-5">
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
-   <div className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Sales orders</h2></div>
+   <div className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Sales orders</h2></div>
    <p className="mt-1 text-xs text-slate-500">Workspace-currency sales orders with item-level tax and idempotent creation. Orders do not post accounting entries automatically.</p>
    <form onSubmit={createOrder} className="mt-4 space-y-3">
     <div className="grid gap-2 sm:grid-cols-2"><input className={input} required placeholder="Customer / client name" value={orderForm.clientName} onChange={e=>setOrderForm(v=>({...v,clientName:e.target.value}))}/><input className={input} type="date" value={orderForm.expectedDate} onChange={e=>setOrderForm(v=>({...v,expectedDate:e.target.value}))}/></div>
@@ -47,11 +47,11 @@ export default function WorkspaceSalesDocuments(){
    <div className="mt-4 space-y-2">{orders.map(o=><article key={o.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{o.order_number} · {o.client_name}</p><p className="text-xs text-slate-500">{o.status} · {o.currency_code} {o.total} · {o.order_date}</p></div><div className="flex gap-2">{o.status==="draft"&&<button className={outline} disabled={busy} onClick={()=>status("sales_order",o.id,"confirmed","Sales order confirmed.")}>Confirm</button>}{["confirmed","partially_fulfilled"].includes(o.status)&&<button className={outline} disabled={busy} onClick={()=>createChallan(o)}>Create challan</button>}</div></div><div className="mt-2 space-y-1">{(o.items||[]).map(i=><p key={i.id} className="text-xs text-slate-600">{i.description} · {i.delivered_quantity}/{i.quantity} delivered</p>)}</div></article>)}{!orders.length&&<p className="text-xs text-slate-500">No sales orders yet.</p>}</div>
   </section>
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
-   <div className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Delivery challans</h2></div>
+   <div className="flex items-center gap-2"><PackageCheck className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Delivery challans</h2></div>
    <div className="mt-3 space-y-2">{challans.map(c=><div key={c.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2"><div><p className="text-sm font-semibold">{c.challan_number} · {c.client_name}</p><p className="text-xs text-slate-500">{c.status} · {c.dispatch_date} · {(c.items||[]).map(i=>i.description+" × "+i.quantity).join(", ")}</p></div><div className="flex gap-2">{c.status==="draft"&&<button className={outline} disabled={busy} onClick={()=>status("delivery_challan",c.id,"dispatched","Challan marked dispatched.")}>Dispatch</button>}{c.status==="dispatched"&&<button className={outline} disabled={busy} onClick={()=>status("delivery_challan",c.id,"received","Delivery receipt recorded.")}>Mark received</button>}</div></div>)}{!challans.length&&<p className="text-xs text-slate-500">No delivery challans yet.</p>}</div>
   </section>
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
-   <div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Credit & debit notes</h2></div>
+   <div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Credit & debit notes</h2></div>
    <p className="mt-1 text-xs text-slate-500">Credit notes are capped at the remaining issued invoice total. Issuing a note records its lifecycle; it does not silently post a journal entry or submit a government return.</p>
    <form onSubmit={createNote} className="mt-3 grid gap-2 sm:grid-cols-2">
     <select className={input+" sm:col-span-2"} required value={noteForm.invoiceId} onChange={e=>setNoteForm(v=>({...v,invoiceId:e.target.value}))}><option value="">Select an issued invoice</option>{invoices.map(i=><option key={i.id} value={i.id}>{i.number} · {i.currency} {i.total}</option>)}</select>
