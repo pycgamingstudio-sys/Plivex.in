@@ -18,13 +18,13 @@ export default function OwnerHealthPanel() {
   }
   const passed = report?.results.filter(r => r.status === 'passed').length;
   return <main className="min-h-screen bg-slate-50 p-4 text-slate-900 md:p-8">
-    <header className="rounded-3xl bg-gradient-to-r from-indigo-950 to-violet-800 p-6 text-white">
-      <p className="text-sm font-semibold text-violet-200">PLIVEX / COMPANY OPERATIONS</p>
+    <header className="rounded-3xl bg-gradient-to-r from-blue-950 to-blue-800 p-6 text-white">
+      <p className="text-sm font-semibold text-blue-200">PLIVEX / COMPANY OPERATIONS</p>
       <h1 className="mt-2 text-3xl font-bold">Command Center</h1>
-      <p className="mt-2 text-violet-100">Evidence-based system health</p>
+      <p className="mt-2 text-blue-100">Evidence-based system health</p>
     </header>
     <section className="my-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-      {[[Activity,'HTTP checks',report?.results.length,'text-indigo-600'],[FileCheck,'Passed',passed,'text-emerald-600'],[AlertTriangle,'Failed',report ? report.results.length-passed : null,'text-rose-600'],[ShieldCheck,'Security','Not verified','text-amber-600']].map(([Icon,label,value,color]) => <article key={label} className="rounded-2xl border bg-white p-5 shadow-sm"><Icon className={color}/><p className="mt-3 text-sm text-slate-500">{label}</p><p className="mt-1 text-xl font-bold">{value ?? 'Unknown'}</p></article>)}
+      {[[Activity,'HTTP checks',report?.results.length,'text-blue-600'],[FileCheck,'Passed',passed,'text-emerald-600'],[AlertTriangle,'Failed',report ? report.results.length-passed : null,'text-rose-600'],[ShieldCheck,'Security','Not verified','text-amber-600']].map(([Icon,label,value,color]) => <article key={label} className="rounded-2xl border bg-white p-5 shadow-sm"><Icon className={color}/><p className="mt-3 text-sm text-slate-500">{label}</p><p className="mt-1 text-xl font-bold">{value ?? 'Unknown'}</p></article>)}
     </section>
     <section className="rounded-2xl border bg-white p-5">
       <h2 className="flex items-center gap-2 text-lg font-semibold"><Globe className="text-blue-600"/> Public availability</h2>
