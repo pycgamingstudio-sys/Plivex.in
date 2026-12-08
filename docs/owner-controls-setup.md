@@ -25,3 +25,15 @@ Supabase supplies `SUPABASE_SERVICE_ROLE_KEY` to Edge Functions. Do not copy it 
 ## Explicit coverage limits
 
 The public HTTP scanner does not verify authenticated customer workflows, invoices, tax calculations, payments, subscriptions, database tenant isolation, Nova AI, or UI button behavior. Those modules remain Untested until dedicated safe test environments and collectors are available. AI remains diagnostic-only; human review is required for every repair.
+
+
+## Private Controls AI
+
+The separate Controls AI endpoint is `owner-controls-ai`. It is not the workspace Nova assistant:
+- It has its own endpoint, system instructions and stateless request flow.
+- It accepts only the Platform Owner identity with an AAL2 session.
+- It receives redacted department summaries, incident summaries, AGTI source-review evidence and diagnostic summaries; it does not load workspace chat history, Nova memory, customer rows, or raw logs.
+- It does not persist chat messages or write to production systems.
+- It cannot publish tax changes, edit code, change configuration, or deploy. Those actions remain separate reviewed owner-approved workflows.
+
+The endpoint uses the existing `GEMINI_API_KEY` provider secret and the low-cost Gemini Flash Lite model. If a separately managed provider credential is desired, set `OWNER_CONTROLS_GEMINI_API_KEY`; this dedicated secret takes precedence. No new paid provider is enabled.
