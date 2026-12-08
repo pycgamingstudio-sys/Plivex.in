@@ -410,6 +410,13 @@ Deno.serve(async (req: Request) => {
       return json({jsonrpc:"2.0",id,error:{code:invalid?-32600:-32601,message:invalid?"Invalid Request":"Method not found"}},200,origin);
     }
     if (mcpRoute.kind === "mcp") body = { id:body.id, params:body.params, action:mcpRoute.action };
+    if (body.action === "lead.capture") {
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const {data,error} = await admin.rpc("main_workspace_capture_lead", {
+        p_key:body.key,p_id:body.id,p_name:body.name,p_email:body.email,p_company:body.company ?? null,
+      });
+      return json({ok:!error && data===true},error || data!==true ? 400 : 200,origin);
+    }
     if (body.action === "contract.preview" || body.action === "contract.complete") {
       const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       return json(await contractSigning(admin,req,body),200,origin);

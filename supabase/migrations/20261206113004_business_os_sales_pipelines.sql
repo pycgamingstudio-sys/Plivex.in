@@ -139,7 +139,7 @@ create function public.main_workspace_pipeline_report(p_workspace text,p_pipelin
 returns jsonb language plpgsql stable security invoker set search_path=pg_catalog,public as $$
 declare result jsonb;
 begin
- if not business_access.pipeline_permission(p_workspace,'crm.pipeline.read') then raise exception using errcode='42501',message='pipeline_access_denied'; end if;
+ if auth.uid() is null or not business_access.pipeline_permission(p_workspace,'crm.pipeline.read') then raise exception using errcode='42501',message='pipeline_access_denied'; end if;
  with dataset as (
  select d.lead_id,l.name,l.value,l.currency_code,l.owner_id,d.pipeline_id,p.name as pipeline,d.stage,d.expected_close,d.probability,d.lost_reason,
  s->>'kind' as kind,
@@ -169,7 +169,7 @@ $$;
 create function public.main_workspace_pipeline_funnel(p_workspace text,p_pipeline uuid)
 returns table(stage text,entered bigint,total bigint) language plpgsql stable security definer set search_path=pg_catalog,public as $$
 begin
- if not business_access.pipeline_permission(p_workspace,'crm.pipeline.read') then raise exception using errcode='42501',message='pipeline_access_denied'; end if;
+ if auth.uid() is null or not business_access.pipeline_permission(p_workspace,'crm.pipeline.read') then raise exception using errcode='42501',message='pipeline_access_denied'; end if;
  return query with visits as (
  select distinct e.metadata->>'lead' as lead,e.metadata->>'stage' as stage from public.workspace_audit_events e
  where e.workspace_id=p_workspace and e.action in ('crm.deal_updated','crm.lead_captured') and e.metadata->>'pipeline'=p_pipeline::text
@@ -204,5 +204,5 @@ end;
 $$;
 revoke all on function public.main_workspace_pipeline_report(text,uuid),public.main_workspace_pipeline_funnel(text,uuid),public.main_workspace_capture_lead(uuid,uuid,text,text,text) from public,anon,authenticated;
 grant execute on function public.main_workspace_pipeline_report(text,uuid),public.main_workspace_pipeline_funnel(text,uuid) to authenticated;
-grant execute on function public.main_workspace_capture_lead(uuid,uuid,text,text,text) to anon,authenticated;
+grant execute on function public.main_workspace_capture_lead(uuid,uuid,text,text,text) to service_role;
 commit;

@@ -9,8 +9,8 @@ export default function PublicLeadForm() {
     e.preventDefault();const f=new FormData(e.currentTarget);
     setBusy(true);setError("");
     try {
-      const {data,error:issue}=await supabase.rpc("main_workspace_capture_lead",{p_key:token,p_id:id.current,p_name:f.get("name"),p_email:f.get("email"),p_company:f.get("company")||null});
-      if(issue || data!==true) throw new Error("This form is unavailable. Try again later.");
+      const {data,error:issue}=await supabase.functions.invoke("workspace-platform",{body:{action:"lead.capture",key:token,id:id.current,name:f.get("name"),email:f.get("email"),company:f.get("company")||null}});
+      if(issue || data?.ok!==true) throw new Error("This form is unavailable. Try again later.");
       setSent(true);
     }catch(issue){setError(issue.message);}finally{setBusy(false);}
   };

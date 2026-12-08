@@ -45,9 +45,9 @@ begin
  if public.main_workspace_pipeline_report('qa-contracts',pipe)#>>'{losses,0,lost_reason}' is distinct from 'Price' then raise exception 'lost reason missing'; end if;
  if not exists(select 1 from public.main_workspace_pipeline_funnel('qa-contracts',pipe) where stage='Lost' and entered=1 and total=2) then raise exception 'incorrect funnel'; end if;
  select capture_key into strict cap from public.workspace_sales_pipelines where id=pipe;
- if not public.main_workspace_capture_lead(cap,evt,'Fixture Visitor','visitor@example.test',null) then raise exception 'initial capture failed'; end if;
- if not public.main_workspace_capture_lead(cap,evt,'Fixture Visitor','visitor@example.test',null) then raise exception 'capture retry failed'; end if;
- if (select count(*) from public.workspace_sales_intake where id=evt)<>1 then raise exception 'duplicate intake'; end if;
+ perform set_config('test.pipeline_capture_key',cap::text,true);
+ if has_function_privilege('authenticated','public.main_workspace_capture_lead(uuid,uuid,text,text,text)','execute')
+ or has_function_privilege('anon','public.main_workspace_capture_lead(uuid,uuid,text,text,text)','execute') then raise exception 'intake RPC exposed'; end if;
  perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000003',true);
  if exists(select 1 from public.workspace_sales_deals where pipeline_id=pipe) then raise exception 'deals leaked'; end if;
  begin
@@ -58,4 +58,16 @@ begin
 end;
 $$;
 reset role;
+set local role service_role;
+do $$
+declare cap uuid:=current_setting('test.pipeline_capture_key')::uuid; evt uuid:=gen_random_uuid();
+begin
+ if not public.main_workspace_capture_lead(cap,evt,'Fixture Visitor','visitor@example.test',null) then raise exception 'initial capture failed'; end if;
+ if not public.main_workspace_capture_lead(cap,evt,'Fixture Visitor','visitor@example.test',null) then raise exception 'capture retry failed'; end if;
+end;
+$$;
+reset role;
+do $$ begin
+ if (select count(*) from public.workspace_sales_intake where workspace_id='qa-contracts')<>1 then raise exception 'duplicate intake'; end if;
+end; $$;
 rollback;
