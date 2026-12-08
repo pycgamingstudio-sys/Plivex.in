@@ -4,7 +4,7 @@ import { supabase } from "@/api/backendClient";
 import { RefreshCw, ShieldCheck, Workflow, UserRoundCog } from "lucide-react";
 
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
+const button="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const ROLES=["admin","manager","accountant","employee","storekeeper"];
 const PERMISSIONS=["approval.request","approval.decide","approval.read","audit.read","export.request","fx.convert","branch.read","invoice.read","invoice.create"];
@@ -42,7 +42,7 @@ export default function WorkspaceEnterpriseControls(){
  const saveOverride=e=>{e.preventDefault();const [kind,value]=override.target.split(":");return run(()=>rpc("main_workspace_permission_override_set",{p_workspace_id:workspaceId,p_member_id:kind==="member"?value:null,p_role:kind==="role"?value:null,p_permission_key:override.permission,p_effect:override.effect}),"Permission override saved.");};
  return <div className="space-y-5">
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
-   <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2"><Workflow className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Multi-level approvals</h2></div><button className={outline} disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}><RefreshCw className="mr-1 inline h-3.5 w-3.5"/>Refresh</button></div>
+   <div className="flex items-center justify-between gap-2"><div className="flex items-center gap-2"><Workflow className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Multi-level approvals</h2></div><button className={outline} disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}><RefreshCw className="mr-1 inline h-3.5 w-3.5"/>Refresh</button></div>
    <p className="mt-1 text-xs text-slate-500">Configure up to five sequential approval roles. Self-approval is blocked; overdue active steps escalate automatically every five minutes.</p>
    <form onSubmit={savePolicy} className="mt-4 grid gap-2 sm:grid-cols-2">
     <select className={input} value={policy.action} onChange={e=>setPolicy(v=>({...v,action:e.target.value}))}><option value="expense.create">Expense creation</option><option value="expense.update">Expense update</option><option value="invoice.issue">Invoice issue</option><option value="invoice.payment.record">Invoice payment record</option></select>
@@ -63,7 +63,7 @@ export default function WorkspaceEnterpriseControls(){
    <div className="mt-4 space-y-2"><h3 className="text-sm font-semibold">Approval queue</h3>{requests.length?requests.map(r=><article key={r.id} className="rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold">{r.action_type} · {r.amount} {r.currency_code}</p><p className="text-xs text-slate-500">{r.entity_type} {r.entity_id||""} · Level {r.current_level}/{r.approval_levels?.length||1} · {r.status}</p></div>{r.status==="pending"&&<div className="flex gap-2"><button className={outline} disabled={busy} onClick={()=>decide(r.id,"approve")}>Approve</button><button className={outline} disabled={busy} onClick={()=>decide(r.id,"reject")}>Reject</button><button className={outline} disabled={busy} onClick={()=>cancel(r.id)}>Cancel</button></div>}</div><div className="mt-2 flex flex-wrap gap-2">{(r.steps||[]).map(s=><span key={s.id} className="rounded bg-slate-100 px-2 py-1 text-[10px]">{s.level}. {s.approver_role}: {s.status}{s.escalated_at?" · escalated":""}</span>)}</div></article>):<p className="text-xs text-slate-500">No approval requests yet.</p>}</div>
   </section>
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
-   <div className="flex items-center gap-2"><UserRoundCog className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Enterprise permissions & delegation</h2></div>
+   <div className="flex items-center gap-2"><UserRoundCog className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Enterprise permissions & delegation</h2></div>
    <p className="mt-1 text-xs text-slate-500">Delegate selected permissions to an active team member for up to 90 days. All changes are audited and can be revoked.</p>
    <form onSubmit={createDelegation} className="mt-4 space-y-3">
     <select className={input} required value={delegate.memberId} onChange={e=>setDelegate(v=>({...v,memberId:e.target.value}))}><option value="">Select active team member</option>{members.filter(m=>m.user_id!==user?.id).map(m=><option key={m.id} value={m.id}>{m.name||m.email} · {m.role}</option>)}</select>
@@ -72,7 +72,7 @@ export default function WorkspaceEnterpriseControls(){
    </form>
    <div className="mt-4 space-y-2">{delegations.length?delegations.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{d.delegate_name||d.delegate_email} · {d.permission_keys.join(", ")} · until {new Date(d.expires_at).toLocaleDateString()}</span>{d.revoked_at?<span>Revoked</span>:<button className={outline} disabled={busy} onClick={()=>revoke(d.id)}>Revoke</button>}</div>):<p className="text-xs text-slate-500">No active delegations.</p>}</div>
    {user?.role==="admin"&&<form onSubmit={saveOverride} className="mt-5 space-y-2 border-t pt-4">
-    <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-violet-700"/><h3 className="text-sm font-semibold">Permission override</h3></div>
+    <div className="flex items-center gap-2"><ShieldCheck className="h-4 w-4 text-blue-700"/><h3 className="text-sm font-semibold">Permission override</h3></div>
     <select className={input} value={override.target} onChange={e=>setOverride(v=>({...v,target:e.target.value}))}><optgroup label="Roles">{ROLES.map(r=><option key={r} value={"role:"+r}>{r} role</option>)}</optgroup><optgroup label="Members">{members.map(m=><option key={m.id} value={"member:"+m.id}>{m.name||m.email}</option>)}</optgroup></select>
     <div className="grid gap-2 sm:grid-cols-2"><select className={input} value={override.permission} onChange={e=>setOverride(v=>({...v,permission:e.target.value}))}>{PERMISSIONS.map(p=><option key={p} value={p}>{p}</option>)}</select><select className={input} value={override.effect} onChange={e=>setOverride(v=>({...v,effect:e.target.value}))}><option value="allow">Allow</option><option value="deny">Deny</option></select></div>
     <button className={outline} disabled={busy}>Save permission override</button>
