@@ -73,6 +73,10 @@ verify_jwt = false
 [functions.owner-controls]
 verify_jwt = true
 
+# Private Controls AI requires a verified JWT plus owner Auth ID and AAL2 checks; it only analyzes redacted monitoring evidence.
+[functions.owner-controls-ai]
+verify_jwt = true
+
 # GitHub Actions public scan ingestion verifies the signed OIDC workflow identity in the handler.
 [functions.owner-controls-ingest]
 verify_jwt = false
