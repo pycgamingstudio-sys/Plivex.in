@@ -60,8 +60,8 @@ const STATS = [
 export default function AboutSection({ showFounderPhotos = true } = {}) {
   return (
     <section id="about" className="plivex-public-section fade-up">
-      <div className="overflow-hidden rounded-3xl border border-[#E8E7EF] bg-white shadow-[0_12px_40px_rgba(36,24,72,.06)]">
-        <div className="bg-gradient-to-br from-[#6D28D9] to-[#4c1d95] p-6 text-white sm:p-8">
+      <div className="overflow-hidden rounded-3xl border border-[#E8E7EF] bg-white shadow-[0_12px_40px_rgba(23,73,216,.06)]">
+        <div className="bg-gradient-to-br from-[#1749D8] to-[#123BB0] p-6 text-white sm:p-8">
           <div className="flex items-center gap-2"><Sparkles className="h-4 w-4" /><p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">About Plivex</p></div>
           <h2 className="mt-2 text-[22px] font-bold leading-tight sm:text-[28px]">Smart invoicing with your built-in AI Business Assistant.</h2>
           <p className="mt-2 max-w-2xl text-[13px] leading-relaxed text-white/85">
@@ -85,7 +85,7 @@ export default function AboutSection({ showFounderPhotos = true } = {}) {
         </div>
 
         <div className="p-5 sm:p-8">
-          <div className="flex items-center gap-2"><Rocket className="h-4 w-4 text-[#6D28D9]" /><h3 className="text-[16px] font-bold text-slate-900">Business tools in one workspace</h3></div>
+          <div className="flex items-center gap-2"><Rocket className="h-4 w-4 text-[#1749D8]" /><h3 className="text-[16px] font-bold text-slate-900">Business tools in one workspace</h3></div>
           <p className="mt-1 text-[12px] text-slate-500">Explore the main capability areas available in Plivex.</p>
           <div className="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {PILLARS.map((p) => (
@@ -121,15 +121,15 @@ export default function AboutSection({ showFounderPhotos = true } = {}) {
               {showFounderPhotos && <img src="/images/yashvant-sharma.webp" alt="Yashvant Sharma, Developer of Plivex" loading="lazy" width="64" height="64" className="h-16 w-16 shrink-0 rounded-full border border-slate-200 object-cover" />}
               <div className="min-w-0">
                 <h3 className="text-[14px] font-bold text-slate-900">Yashvant Sharma</h3>
-                <p className="mt-0.5 text-[11px] font-semibold text-[#6D28D9]">Developer, Plivex</p>
+                <p className="mt-0.5 text-[11px] font-semibold text-[#1749D8]">Developer, Plivex</p>
                 <p className="mt-1 text-[12px] leading-relaxed text-slate-600">Building practical billing and business management tools for businesses and teams.</p>
               </div>
             </div>
           </div>
-          <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-[#6D28D9]/20 bg-[#6D28D9]/5 p-4">
-            <Zap className="h-4 w-4 text-[#6D28D9]" />
+          <div className="mt-6 flex flex-wrap items-center gap-2 rounded-2xl border border-[#1749D8]/20 bg-[#1749D8]/5 p-4">
+            <Zap className="h-4 w-4 text-[#1749D8]" />
             <p className="flex-1 text-[12px] font-medium text-slate-700">Workspace records are scoped to the signed-in business account, with role-based access for supported team workflows.</p>
-            <Link to="/register" className="rounded-xl bg-[#6D28D9] px-4 py-2 text-[11px] font-bold text-white hover:bg-[#7C3AED]">Start free</Link>
+            <Link to="/register" className="rounded-xl bg-[#1749D8] px-4 py-2 text-[11px] font-bold text-white hover:bg-[#123BB0]">Start free</Link>
           </div>
         </div>
       </div>
