@@ -377,12 +377,12 @@ export default function AssistantWidget() {
   return (
     <div className="notranslate">
       {!open ? (
-        <button onClick={() => { if (suppressFabClickRef.current) { suppressFabClickRef.current = false; return; } setOpen(true); }} onPointerDown={startFabDrag} onPointerMove={moveFabDrag} onPointerUp={endFabDrag} onPointerCancel={endFabDrag} aria-label="Drag or open Plivex Nova assistant" title="Drag to move; tap to open" style={fabPosition ? { left: fabPosition.left, top: fabPosition.top, right: "auto", bottom: "auto", touchAction: "none" } : { touchAction: "none" }} className={`fixed ${fabPosition ? "" : "bottom-20 right-4 md:bottom-5"} z-[60] flex h-14 w-14 cursor-grab items-center justify-center rounded-full bg-[#6D28D9] text-white shadow-xl hover:bg-[#5B21B6] active:cursor-grabbing`}>
+        <button onClick={() => { if (suppressFabClickRef.current) { suppressFabClickRef.current = false; return; } setOpen(true); }} onPointerDown={startFabDrag} onPointerMove={moveFabDrag} onPointerUp={endFabDrag} onPointerCancel={endFabDrag} aria-label="Drag or open Plivex Nova assistant" title="Drag to move; tap to open" style={fabPosition ? { left: fabPosition.left, top: fabPosition.top, right: "auto", bottom: "auto", touchAction: "none" } : { touchAction: "none" }} className={`fixed ${fabPosition ? "" : "bottom-20 right-4 md:bottom-5"} z-[60] flex h-14 w-14 cursor-grab items-center justify-center rounded-full bg-[#1749D8] text-white shadow-xl hover:bg-[#123BB0] active:cursor-grabbing`}>
           <Sparkles className="h-6 w-6" />
         </button>
       ) : (
         <section role="dialog" aria-label="Plivex Nova assistant" className="fixed bottom-20 left-3 right-3 z-[70] flex h-[70vh] max-h-[680px] flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl sm:left-auto sm:right-4 sm:w-[390px] md:bottom-4">
-          <header className="flex items-center justify-between bg-[#6D28D9] px-4 py-3 text-white">
+          <header className="flex items-center justify-between bg-[#1749D8] px-4 py-3 text-white">
             <div className="flex items-center gap-2"><Sparkles className="h-5 w-5" /><div><p className="text-sm font-bold">Plivex Nova</p><p className="text-[11px] opacity-80">Your AI Business Manager</p></div></div>
             <button onClick={() => setOpen(false)} aria-label="Close assistant" className="rounded-lg p-2 hover:bg-white/10"><X className="h-4 w-4" /></button>
           </header>
@@ -390,10 +390,10 @@ export default function AssistantWidget() {
             {messages.length === 0 && <div className="rounded-xl bg-white p-3 text-sm text-slate-600 shadow-sm">
               <p className="font-semibold text-slate-800">Namaste! Apne business ke baare mein freely baat karein — Nova aapki madad ke liye hai.</p>
               <p className="mt-1 text-xs">Ask questions, discuss business strategy, understand reports, explore ideas, and ask follow-up questions in Hindi, Hinglish or English. Nova can also prepare supported business actions for your review. Nothing is saved until you confirm; unsupported actions are clearly identified.</p>
-              <div className="mt-3 flex flex-wrap gap-2">{STARTERS.map((q) => <button key={q} onClick={() => send(q)} className="rounded-full border border-purple-200 bg-purple-50 px-3 py-2 text-left text-xs text-purple-800">{q}</button>)}</div>
+              <div className="mt-3 flex flex-wrap gap-2">{STARTERS.map((q) => <button key={q} onClick={() => send(q)} className="rounded-full border border-blue-200 bg-blue-50 px-3 py-2 text-left text-xs text-blue-800">{q}</button>)}</div>
             </div>}
             {messages.map((m, i) => <div key={m.id || i} className={m.role === "user" ? "flex justify-end" : "flex justify-start"}>
-              <div className={m.role === "user" ? "max-w-[90%] whitespace-pre-wrap rounded-2xl bg-[#6D28D9] px-3.5 py-2.5 text-sm text-white" : "max-w-[94%] whitespace-pre-wrap rounded-2xl bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm"}>
+              <div className={m.role === "user" ? "max-w-[90%] whitespace-pre-wrap rounded-2xl bg-[#1749D8] px-3.5 py-2.5 text-sm text-white" : "max-w-[94%] whitespace-pre-wrap rounded-2xl bg-white px-3.5 py-2.5 text-sm text-slate-800 shadow-sm"}>
                 {m.content}
                 {m.role === "assistant" && m.content && !m.isStreaming && <div className="mt-2 flex justify-end">
                   <button type="button" onClick={() => speakMessage(m.content, i)} aria-label={speakingMessageIndex === i ? "Stop reading reply aloud" : "Read reply aloud"} title={speakingMessageIndex === i ? "Stop voice playback" : "Read reply aloud"} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2 py-1 text-[11px] text-slate-600 hover:bg-slate-50">
@@ -401,13 +401,13 @@ export default function AssistantWidget() {
                     {speakingMessageIndex === i ? "Stop" : "Listen"}
                   </button>
                 </div>}
-                {m.imageDataUrl && (m.attachmentMimeType === "application/pdf" ? <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700"><FileText className="h-4 w-4 text-[#6D28D9]" />{m.attachmentName || "Attached PDF document"}</div> : <img src={m.imageDataUrl} alt="Attached business image" className="mt-2 max-h-40 max-w-full rounded-lg border border-slate-200 object-contain" />)}
-                {(m.pendingAction || m.pendingActions?.length) && <div className="mt-3 rounded-xl border border-purple-200 bg-purple-50 p-3">
-                  <div className="flex items-center gap-2 text-xs font-semibold text-purple-900"><PlusCircle className="h-4 w-4" /> {m.pendingActions?.length > 1 ? "Ready to complete " + m.pendingActions.length + " actions" : "Ready for confirmation"}</div>
+                {m.imageDataUrl && (m.attachmentMimeType === "application/pdf" ? <div className="mt-2 flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-xs text-slate-700"><FileText className="h-4 w-4 text-[#1749D8]" />{m.attachmentName || "Attached PDF document"}</div> : <img src={m.imageDataUrl} alt="Attached business image" className="mt-2 max-h-40 max-w-full rounded-lg border border-slate-200 object-contain" />)}
+                {(m.pendingAction || m.pendingActions?.length) && <div className="mt-3 rounded-xl border border-blue-200 bg-blue-50 p-3">
+                  <div className="flex items-center gap-2 text-xs font-semibold text-blue-900"><PlusCircle className="h-4 w-4" /> {m.pendingActions?.length > 1 ? "Ready to complete " + m.pendingActions.length + " actions" : "Ready for confirmation"}</div>
                   <div className="mt-2 space-y-2">{(m.pendingActions || [m.pendingAction]).map((action, actionIndex) => <p key={actionIndex} className="text-sm font-medium text-slate-800">{actionIndex + 1}. {action.summary}</p>)}</div>
                   <p className="mt-2 text-[11px] text-slate-600">Nothing is saved until you confirm. Purchase orders and goods receipts are confirmed separately; other supported action batches are validated and executed atomically.</p>
                   <div className="mt-3 flex gap-2">
-                    <button disabled={busy} onClick={() => confirmAction(m.pendingActions || [m.pendingAction], m.idempotencyKey || m.pendingAction?.idempotencyKey, i)} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#6D28D9] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</> : <><CheckCircle2 className="h-3.5 w-3.5" /> Confirm & Save</>}</button>
+                    <button disabled={busy} onClick={() => confirmAction(m.pendingActions || [m.pendingAction], m.idempotencyKey || m.pendingAction?.idempotencyKey, i)} className="flex flex-1 items-center justify-center gap-1 rounded-lg bg-[#1749D8] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{busy ? <><Loader2 className="h-3.5 w-3.5 animate-spin" /> Saving…</> : <><CheckCircle2 className="h-3.5 w-3.5" /> Confirm & Save</>}</button>
                     <button disabled={busy} onClick={() => cancelAction(i)} className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs text-slate-700 disabled:opacity-50">Cancel</button>
                   </div>
                 </div>}
@@ -421,13 +421,13 @@ export default function AssistantWidget() {
             <div ref={bottomRef} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-slate-200 bg-white p-3">
-            {attachment && <div className="mb-2 flex items-center gap-2 rounded-lg bg-purple-50 p-2">{attachmentMimeType === "application/pdf" ? <FileText className="h-8 w-8 shrink-0 text-[#6D28D9]" /> : <img src={attachment} alt="Attachment preview" className="h-12 w-12 rounded object-cover" />}<span className="min-w-0 flex-1 truncate text-xs text-purple-900">{attachmentMimeType === "application/pdf" ? "PDF attached" : "Image attached"} · {attachmentName || "Ready for AI review"}</span><button type="button" onClick={() => { setAttachment(null); setAttachmentName(""); setAttachmentMimeType(""); }} className="rounded px-2 py-1 text-xs text-slate-600">Remove</button></div>}
+            {attachment && <div className="mb-2 flex items-center gap-2 rounded-lg bg-blue-50 p-2">{attachmentMimeType === "application/pdf" ? <FileText className="h-8 w-8 shrink-0 text-[#1749D8]" /> : <img src={attachment} alt="Attachment preview" className="h-12 w-12 rounded object-cover" />}<span className="min-w-0 flex-1 truncate text-xs text-blue-900">{attachmentMimeType === "application/pdf" ? "PDF attached" : "Image attached"} · {attachmentName || "Ready for AI review"}</span><button type="button" onClick={() => { setAttachment(null); setAttachmentName(""); setAttachmentMimeType(""); }} className="rounded px-2 py-1 text-xs text-slate-600">Remove</button></div>}
             <div className="flex items-center gap-2">
               <input ref={imageInputRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="hidden" onChange={handleAttachmentChange} />
-              <button type="button" onClick={() => imageInputRef.current?.click()} disabled={busy} aria-label="Attach receipt or image" title="Attach receipt or image" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-[#6D28D9] disabled:opacity-50"><ImagePlus className="h-5 w-5" /></button>
-              <button type="button" onClick={toggleVoiceInput} disabled={busy} aria-label={listening ? "Stop voice input" : "Start voice input"} title={listening ? "Stop voice input" : "Speak to Nova"} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border disabled:opacity-50 ${listening ? "border-red-300 bg-red-50 text-red-600" : "border-slate-200 text-[#6D28D9]"}`}>{listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
-              <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} placeholder="Ask Nova about your business…" className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-purple-500" />
-              <button type="submit" disabled={busy || (!draft.trim() && !attachment)} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#6D28D9] text-white disabled:opacity-50"><Send className="h-4 w-4" /></button>
+              <button type="button" onClick={() => imageInputRef.current?.click()} disabled={busy} aria-label="Attach receipt or image" title="Attach receipt or image" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-slate-200 text-[#1749D8] disabled:opacity-50"><ImagePlus className="h-5 w-5" /></button>
+              <button type="button" onClick={toggleVoiceInput} disabled={busy} aria-label={listening ? "Stop voice input" : "Start voice input"} title={listening ? "Stop voice input" : "Speak to Nova"} className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border disabled:opacity-50 ${listening ? "border-red-300 bg-red-50 text-red-600" : "border-slate-200 text-[#1749D8]"}`}>{listening ? <MicOff className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</button>
+              <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={1000} placeholder="Ask Nova about your business…" className="h-11 min-w-0 flex-1 rounded-xl border border-slate-200 px-3 text-sm outline-none focus:border-blue-500" />
+              <button type="submit" disabled={busy || (!draft.trim() && !attachment)} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-[#1749D8] text-white disabled:opacity-50"><Send className="h-4 w-4" /></button>
             </div>
           </form>
         </section>
