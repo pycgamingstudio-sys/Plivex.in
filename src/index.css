@@ -10,7 +10,7 @@
     --card-foreground: 235 31% 17%;
     --popover: 0 0% 100%;
     --popover-foreground: 235 31% 17%;
-    --primary: 264 69% 50%;
+    --primary: 223 81% 47%;
     --primary-foreground: 0 0% 100%;
     --secondary: 244 33% 93%;
     --secondary-foreground: 247 43% 31%;
@@ -22,7 +22,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 231 20% 88%;
     --input: 231 20% 83%;
-    --ring: 264 69% 50%;
+    --ring: 223 81% 47%;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -50,8 +50,8 @@
     --card-foreground: 241 29% 92%;
     --popover: 245 22% 15%;
     --popover-foreground: 241 29% 92%;
-    --primary: 249 75% 73%;
-    --primary-foreground: 247 43% 17%;
+    --primary: 221 100% 72%;
+    --primary-foreground: 222 47% 11%;
     --secondary: 246 25% 22%;
     --secondary-foreground: 242 31% 90%;
     --muted: 244 20% 19%;
@@ -62,7 +62,7 @@
     --destructive-foreground: 245 25% 10%;
     --border: 243 18% 22%;
     --input: 243 20% 28%;
-    --ring: 249 70% 68%;
+    --ring: 221 100% 72%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
@@ -268,8 +268,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 
 /* Unified Plivex finish: consistent surfaces and readable secondary content without flattening feature colors. */
 :root {
-  --plivex-brand: #6D28D9;
-  --plivex-brand-hover: #5B21B6;
+  --plivex-brand: #1749D8;
+  --plivex-brand-hover: #123BB0;
   --plivex-ink: #171717;
   --plivex-muted: #596273;
   --plivex-border: #E5E7EB;
@@ -330,12 +330,12 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 }
 .plivex-auth-shell {
   background:
-    radial-gradient(ellipse at 12% 8%, rgb(109 40 217 / .09), transparent 34rem),
+    radial-gradient(ellipse at 12% 8%, rgb(23 73 216 / .09), transparent 34rem),
     radial-gradient(ellipse at 92% 88%, rgb(59 130 246 / .07), transparent 30rem),
     hsl(var(--background));
 }
 .plivex-auth-card {
-  box-shadow: 0 16px 48px rgb(36 24 72 / .07), 0 2px 8px rgb(36 24 72 / .035);
+  box-shadow: 0 16px 48px rgb(23 73 216 / .07), 0 2px 8px rgb(23 73 216 / .035);
 }
 .plivex-public-section {
   scroll-margin-top: 5rem;
@@ -358,7 +358,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-dashboard-tab :where(tbody td) { border-color: #efedf4; }
 .plivex-dashboard-tab :where(.rounded-xl.border, .rounded-2xl.border) { box-shadow: 0 1px 2px rgb(24 24 40 / .025); }
 .plivex-onboarding-card :where(input, select, textarea) { border-radius: .75rem; }
-.plivex-onboarding :where(button:focus-visible, input:focus-visible, select:focus-visible) { outline: 2px solid #6D28D9; outline-offset: 2px; }
+.plivex-onboarding :where(button:focus-visible, input:focus-visible, select:focus-visible) { outline: 2px solid #1749D8; outline-offset: 2px; }
 
 /* Shared responsive table treatment: keep wide data inside its own scroll region. */
 .app-shell :where(table),
@@ -500,8 +500,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-tools-center select:focus,
 .plivex-tools-center textarea:focus {
   outline: none;
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(109, 40, 217, .10);
+  border-color: #1749D8;
+  box-shadow: 0 0 0 3px rgba(23, 73, 216, .10);
 }
 .plivex-tools-center button { touch-action: manipulation; }
 .plivex-tools-center pre { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -530,8 +530,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-crm select:focus,
 .plivex-crm textarea:focus {
   outline: none;
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(109, 40, 217, .10);
+  border-color: #1749D8;
+  box-shadow: 0 0 0 3px rgba(23, 73, 216, .10);
 }
 .plivex-crm section { min-width: 0; }
 .plivex-crm article { min-width: 0; overflow-wrap: anywhere; }
@@ -540,7 +540,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 
 
 /* Minimal Plivex loading state: real logo, subtle shine, white/lavender backdrop. */
-.plivex-loading-screen { position:fixed; inset:0; z-index:9999; display:grid; min-height:100dvh; overflow:hidden; place-items:center; background:radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.105), transparent 48%), #fff; color:#171329; }
+.plivex-loading-screen { position:fixed; inset:0; z-index:9999; display:grid; min-height:100dvh; overflow:hidden; place-items:center; background:radial-gradient(ellipse at 50% 8%, rgba(23,73,216,.09), transparent 48%), #fff; color:#171329; }
 .plivex-loading-brand { display:flex; flex-direction:column; align-items:center; gap:18px; animation:plivex-brand-arrive .38s ease-out both; }
 .plivex-loading-logo { position:relative; display:grid; width:clamp(76px, 20vw, 88px); height:clamp(76px, 20vw, 88px); place-items:center; overflow:hidden; border-radius:22px; }
 .plivex-loading-logo::after { position:absolute; inset:-45% -85%; background:linear-gradient(108deg, transparent 39%, var(--plivex-shine-edge, rgba(255,255,255,.12)) 45%, var(--plivex-shine-core, rgba(255,255,255,.98)) 50%, var(--plivex-shine-edge, rgba(255,255,255,.12)) 55%, transparent 61%); content:""; transform:translateX(-90%); animation:plivex-logo-shine 1.45s ease-in-out infinite; pointer-events:none; }
@@ -585,7 +585,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   display: grid;
   min-height: 100dvh;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.075), transparent 48%), #fff;
+  background: radial-gradient(ellipse at 50% 8%, rgba(23,73,216,.07), transparent 48%), #fff;
 }
 .plivex-logo-loader-screen .plivex-logo-loader-mark {
   border-radius: 11px;

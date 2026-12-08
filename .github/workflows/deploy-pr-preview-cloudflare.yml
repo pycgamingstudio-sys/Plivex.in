@@ -1,0 +1,51 @@
+name: Deploy Plivex PR preview to Cloudflare
+
+on:
+  pull_request:
+    branches:
+      - main
+    types: [opened, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: plivex-pr-preview-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  deploy-preview:
+    name: Build and deploy isolated PR preview
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Verify Cloudflare credential is configured
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN repository Actions secret is missing."
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      - name: Build preview without live Paddle checkout credentials
+        env:
+          VITE_APP_EDITION: unified
+          VITE_PADDLE_ENV: sandbox
+        run: npm run build
+
+      - name: Deploy to the dedicated preview Worker (never production)
+        uses: cloudflare/wrangler-action@v4
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: b85d15e337a2d822cfa53bd62731e44b
+          command: deploy --config wrangler.jsonc --name plivex-unified-preview --assets ./dist --var VITE_APP_EDITION:unified --var VITE_PADDLE_ENV:sandbox
