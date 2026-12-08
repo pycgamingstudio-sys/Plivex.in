@@ -16,7 +16,7 @@ import { canAccessRoute } from "@/lib/roles";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const primary = "rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
+const primary = "rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
 const secondary = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50";
 const toBase64 = async (file) => {
   const bytes = new Uint8Array(await file.arrayBuffer());
@@ -168,21 +168,21 @@ export default function WorkspacePlatformPage() {
   const selectedTool = (toolDirectory[activeGroup] || []).find((item) => item.slug === toolParam);
   const selectedGroupTitle = { integrations: "Connected apps", finance: "Finance & tax", inventory: "Inventory traceability", operations: "Sales & suppliers", security: "Team & approvals" }[activeGroup];
   const groupToneClasses = {
-    integrations: { icon: "bg-violet-50 text-violet-700", active: "bg-violet-700 text-white", selected: "border-violet-300 bg-violet-50/70" },
+    integrations: { icon: "bg-blue-50 text-blue-700", active: "bg-blue-700 text-white", selected: "border-blue-300 bg-blue-50/70" },
     finance: { icon: "bg-emerald-50 text-emerald-700", active: "bg-emerald-700 text-white", selected: "border-emerald-300 bg-emerald-50/70" },
     inventory: { icon: "bg-sky-50 text-sky-700", active: "bg-sky-700 text-white", selected: "border-sky-300 bg-sky-50/70" },
     operations: { icon: "bg-amber-50 text-amber-700", active: "bg-amber-600 text-white", selected: "border-amber-300 bg-amber-50/70" },
     security: { icon: "bg-rose-50 text-rose-700", active: "bg-rose-700 text-white", selected: "border-rose-300 bg-rose-50/70" },
   };
   const groupHeroTone = {
-    integrations: "border-violet-100 bg-gradient-to-br from-white via-[#FBFAFF] to-violet-50/80",
+    integrations: "border-blue-100 bg-gradient-to-br from-white via-[#FBFAFF] to-blue-50/80",
     finance: "border-emerald-100 bg-gradient-to-br from-white via-emerald-50/50 to-emerald-100/50",
     inventory: "border-sky-100 bg-gradient-to-br from-white via-sky-50/60 to-cyan-50",
     operations: "border-amber-100 bg-gradient-to-br from-white via-amber-50/50 to-orange-50",
     security: "border-rose-100 bg-gradient-to-br from-white via-rose-50/50 to-pink-50",
   };
   const groupLabelTone = {
-    integrations: "text-violet-700",
+    integrations: "text-blue-700",
     finance: "text-emerald-700",
     inventory: "text-sky-700",
     operations: "text-amber-700",
@@ -204,8 +204,8 @@ export default function WorkspacePlatformPage() {
          </div>
          <div className="flex items-center gap-2">{groupParam && <Link to={toolParam ? "/platform/"+groupParam : "/platform"} className={secondary+" inline-flex items-center gap-2"}>← {toolParam ? "Category" : "All tools"}</Link>}<button type="button" className={secondary+" inline-flex items-center gap-2"} disabled={busy} onClick={()=>refresh().catch(e=>setError(e.message))}><RefreshCw className="h-4 w-4"/>Refresh data</button></div>
        </div>
-       <div className={groupParam ? "hidden" : "border-t border-violet-100/80 bg-white/80 px-5 py-3 sm:px-7"}>
-         <label className="flex max-w-xl items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm focus-within:border-violet-400 focus-within:ring-2 focus-within:ring-violet-100">
+       <div className={groupParam ? "hidden" : "border-t border-blue-100/80 bg-white/80 px-5 py-3 sm:px-7"}>
+         <label className="flex max-w-xl items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2.5 shadow-sm focus-within:border-blue-400 focus-within:ring-2 focus-within:ring-blue-100">
            <Search className="h-4 w-4 shrink-0 text-slate-400"/>
            <input aria-label="Search business tool categories" className="min-w-0 flex-1 border-0 bg-transparent text-sm outline-none placeholder:text-slate-400 focus:ring-0" placeholder="Find a tool category…" value={search} onChange={e=>{const value=e.target.value;setSearch(value);const term=value.trim().toLowerCase();if(term&&["finance & tax gst return preparation bank reconciliation journals reports cash flow","inventory traceability serial numbers warehouse locations batch references item lifecycle","sales & suppliers sales orders delivery challans credit debit notes recurring invoices supplier onboarding","team & approvals approval policies approval requests time-bound delegated permissions","connected apps electronic signatures document ocr whatsapp cloud public api mcp"].some(label=>label.includes(term))){const labels=[["finance","finance & tax gst return preparation bank reconciliation journals reports cash flow"],["inventory","inventory traceability serial numbers warehouse locations batch references item lifecycle"],["operations","sales & suppliers sales orders delivery challans credit debit notes recurring invoices supplier onboarding"],["security","team & approvals approval policies approval requests time-bound delegated permissions"],["integrations","connected apps electronic signatures document ocr whatsapp cloud public api mcp"]];setActiveGroup(labels.find(([,label])=>label.includes(term))?.[0]||"integrations");}}}/>
          </label>
@@ -222,12 +222,12 @@ export default function WorkspacePlatformPage() {
          {id:"security",title:"Team & approvals",description:"Approval policies, approval requests and time-bound delegated permissions.",detail:"Access controls",Icon:Users},
        ].filter(group=>(group.title+" "+group.description).toLowerCase().includes(search.trim().toLowerCase())).map(group=>{
          const selected=activeGroup===group.id;
-         return <button key={group.id} type="button" aria-pressed={selected} onClick={()=>navigate("/platform/"+group.id)} className={`group flex min-h-[142px] items-start gap-3 rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500 focus-visible:ring-offset-2 sm:p-5 ${selected?groupToneClasses[group.id].selected+" shadow-[0_8px_24px_rgba(30,20,60,.07)]":"border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_8px_24px_rgba(30,20,60,.07)]"}`}>
+         return <button key={group.id} type="button" aria-pressed={selected} onClick={()=>navigate("/platform/"+group.id)} className={`group flex min-h-[142px] items-start gap-3 rounded-2xl border p-4 text-left transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500 focus-visible:ring-offset-2 sm:p-5 ${selected?groupToneClasses[group.id].selected+" shadow-[0_8px_24px_rgba(30,20,60,.07)]":"border-slate-200 bg-white hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-[0_8px_24px_rgba(30,20,60,.07)]"}`}>
            <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-xl ${selected?groupToneClasses[group.id].active:groupToneClasses[group.id].icon}`}><group.Icon className="h-5 w-5"/></span>
            <span className="min-w-0 flex-1">
-             <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">{group.title}{selected&&<span className="rounded-full bg-violet-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-violet-800">Selected</span>}</span>
+             <span className="flex flex-wrap items-center gap-2 text-sm font-bold text-slate-900">{group.title}{selected&&<span className="rounded-full bg-blue-100 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wide text-blue-800">Selected</span>}</span>
              <span className="mt-1.5 block text-xs leading-5 text-slate-600">{group.description}</span>
-             <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-violet-700">{group.detail}<ArrowRight className="h-3 w-3"/></span>
+             <span className="mt-3 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-blue-700">{group.detail}<ArrowRight className="h-3 w-3"/></span>
            </span>
          </button>;
        })}
@@ -239,14 +239,14 @@ export default function WorkspacePlatformPage() {
        "Sales & suppliers Sales orders, delivery challans, credit/debit notes, recurring invoices and supplier onboarding.",
        "Team & approvals Approval policies, approval requests and time-bound delegated permissions."
      ].some(label=>label.toLowerCase().includes(search.trim().toLowerCase()))&&<p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">No matching category. Try a shorter search.</p>}
-     {groupParam && !toolParam && <section aria-label="Tools in this category" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(toolDirectory[activeGroup] || []).map((tool) => <Link key={tool.slug} to={tool.to || "/platform/"+groupParam+"/"+tool.slug} className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500">{tool.planFeature && <PlanFeatureIcon feature={tool.planFeature} className="end-3 top-3" />}<span className={"flex h-10 w-10 items-center justify-center rounded-xl "+groupToneClasses[activeGroup].icon}><tool.Icon className="h-5 w-5"/></span><h2 className="mt-4 text-sm font-bold text-slate-900">{tool.title}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700">Open workspace <ArrowRight className="h-3.5 w-3.5"/></span></Link>)}</section>}
+     {groupParam && !toolParam && <section aria-label="Tools in this category" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(toolDirectory[activeGroup] || []).map((tool) => <Link key={tool.slug} to={tool.to || "/platform/"+groupParam+"/"+tool.slug} className="group relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500">{tool.planFeature && <PlanFeatureIcon feature={tool.planFeature} className="end-3 top-3" />}<span className={"flex h-10 w-10 items-center justify-center rounded-xl "+groupToneClasses[activeGroup].icon}><tool.Icon className="h-5 w-5"/></span><h2 className="mt-4 text-sm font-bold text-slate-900">{tool.title}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-blue-700">Open workspace <ArrowRight className="h-3.5 w-3.5"/></span></Link>)}</section>}
      {toolParam && <section className="space-y-4">
        <div className="flex flex-wrap items-end justify-between gap-2">
-         <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">Selected workspace</p><h2 className="mt-1 text-lg font-bold text-slate-950">{({integrations:"Connected apps",finance:"Finance & tax",inventory:"Inventory traceability",operations:"Sales & suppliers",security:"Team & approvals"})[activeGroup]}</h2></div>
+         <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">Selected workspace</p><h2 className="mt-1 text-lg font-bold text-slate-950">{({integrations:"Connected apps",finance:"Finance & tax",inventory:"Inventory traceability",operations:"Sales & suppliers",security:"Team & approvals"})[activeGroup]}</h2></div>
          <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold text-slate-500">Changes are saved to this workspace</span>
        </div>
        {activeGroup==="integrations"&&<div className="space-y-4">{toolParam==="signature-audit"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
-      <div className="flex items-center gap-2"><FileSignature className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Electronic signature audit</h2></div>
+      <div className="flex items-center gap-2"><FileSignature className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Electronic signature audit</h2></div>
       <p className="mt-1 text-xs text-slate-500">Creates a one-time, expiring signing link and immutable consent/audit record. This is not a qualified eIDAS, Aadhaar eSign or government-certified signature.</p>
       <form onSubmit={createSignature} className="mt-4 grid gap-2 sm:grid-cols-2">
         <select className={field+" sm:col-span-2"} required value={invoiceId} onChange={e=>setInvoiceId(e.target.value)}><option value="">Select an issued invoice</option>{invoices.filter(x=>!["draft","cancelled","void"].includes(String(x.status).toLowerCase())).map(x=><option key={x.id} value={x.id}>{x.number} · {x.status} · {x.currency} {x.total}</option>)}</select>
@@ -254,16 +254,16 @@ export default function WorkspacePlatformPage() {
         <input className={field} required type="email" placeholder="Signer email" value={signerEmail} onChange={e=>setSignerEmail(e.target.value)}/>
         <button className={primary+" sm:col-span-2"} disabled={busy||!invoiceId}>Create signing link</button>
       </form>
-      {signatureLink&&<div className="mt-3 rounded-lg border border-violet-200 bg-violet-50 p-3"><p className="text-xs font-semibold">One-time signing link</p><code className="mt-1 block break-all text-xs">{signatureLink}</code><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>navigator.clipboard.writeText(signatureLink)}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy link</button><button type="button" className={secondary} disabled={busy||!signatureRequestId} onClick={()=>run(()=>invoke({action:"signature.revoke",requestId:signatureRequestId}),"Signing link revoked.")}>Revoke link</button></div></div>}
+      {signatureLink&&<div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3"><p className="text-xs font-semibold">One-time signing link</p><code className="mt-1 block break-all text-xs">{signatureLink}</code><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>navigator.clipboard.writeText(signatureLink)}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy link</button><button type="button" className={secondary} disabled={busy||!signatureRequestId} onClick={()=>run(()=>invoke({action:"signature.revoke",requestId:signatureRequestId}),"Signing link revoked.")}>Revoke link</button></div></div>}
     </section>}
     {toolParam==="document-ocr"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
-      <div className="flex items-center gap-2"><ScanText className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Document OCR & AI extraction · Plivex Nova</h2></div>
+      <div className="flex items-center gap-2"><ScanText className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Document OCR & AI extraction · Plivex Nova</h2></div>
       <p className="mt-1 text-xs text-slate-500">Upload up to 10 JPEG, PNG, WebP or PDF files (4 MB each). Plivex Nova extracts review-only draft data for your team to verify; no accounting records are posted automatically.</p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row"><input className={field} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFilesSelected}/><button type="button" className={primary} disabled={busy||!files.length||files.length>10} onClick={runOcr}>Extract {files.length||""} document(s)</button></div>
       {ocrResults.map(r=><article key={r.jobId} className="mt-3 rounded-lg border p-3"><p className="text-sm font-semibold">{r.name}</p><pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify(r.extracted,null,2)}</pre></article>)}
     </section>}
     {toolParam==="whatsapp-cloud"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
-      <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">WhatsApp Cloud messaging</h2></div>
+      <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">WhatsApp Cloud messaging</h2></div>
       <p className="mt-1 text-xs text-slate-500">Requires Meta WhatsApp Cloud credentials in Supabase secrets, an approved template outside the 24-hour customer-service window, and recorded opt-in evidence.</p>
       <form onSubmit={sendWhatsapp} className="mt-4 grid gap-2 sm:grid-cols-2">
         <input className={field} required placeholder="Recipient phone (+country code)" value={phone} onChange={e=>setPhone(e.target.value)}/>
@@ -276,7 +276,7 @@ export default function WorkspacePlatformPage() {
       <div className="mt-4"><h3 className="text-sm font-semibold">Recent delivery statuses</h3>{whatsappLogs.length?whatsappLogs.map(x=><p key={x.id} className="border-t py-2 text-xs">{x.recipient_phone} · {x.message_type} · {x.status} · {new Date(x.created_at).toLocaleString()}</p>):<p className="mt-2 text-xs text-slate-500">No messages recorded yet.</p>}</div>
     </section>}
     {toolParam==="public-api"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
-      <div className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Public API & MCP access</h2></div>
+      <div className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Public API & MCP access</h2></div>
       <p className="mt-1 text-xs text-slate-500">Scoped, hashed, revocable and expiring keys. The secret is displayed once; keep it on a trusted server, never in browser code.</p>
       <form onSubmit={createKey} className="mt-4 space-y-3"><input className={field} required minLength={2} maxLength={80} placeholder="API key label" value={apiLabel} onChange={e=>setApiLabel(e.target.value)}/><div className="flex flex-wrap gap-3 text-xs">{scopes.map(s=><label key={s} className="flex items-center gap-1"><input type="checkbox" checked={apiScopes.includes(s)} onChange={()=>toggleScope(s)}/>{s}</label>)}</div><button className={primary} disabled={busy||!apiScopes.length}>Create API key</button></form>
       {newSecret&&<div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-semibold">Copy this secret now</p><code className="mt-1 block break-all text-xs">{newSecret}</code><button className={secondary+" mt-2"} type="button" onClick={()=>navigator.clipboard.writeText(newSecret)}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy secret</button></div>}
