@@ -640,7 +640,7 @@ export default function Controls() {
         {overview?.incidents?.length > 0 ? <div className="mt-3 space-y-2">{overview.incidents.map((incident) => <article key={incident.id} className="rounded-xl border border-rose-100 bg-rose-50/50 p-3">
           <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{incident.title}</p><span className="text-[11px] font-semibold uppercase text-rose-700">{incident.severity} · {incident.status}</span></div>
           <p className="mt-1 text-xs text-slate-600">Seen {new Date(incident.firstSeenAt).toLocaleString()} · {incident.occurrences} observations</p>
-        </article>)}</div> : <p className="mt-3 text-sm text-slate-500">No open incidents recorded by the connected public HTTP scanner.</p>}
+        <span className="mt-3 inline-flex text-xs font-semibold text-violet-700">Open department details →</span></button>)}</div> : <p className="mt-3 text-sm text-slate-500">No open incidents recorded by the connected public HTTP scanner.</p>}
       </div>
     </section>}
 
@@ -780,13 +780,23 @@ export default function Controls() {
 
     {error && <div role="alert" className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-900">{error}</div>}
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-      {departments.map(([name, Icon]) => <article key={name} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+      {departments.map(([name, Icon]) => <button type="button" key={name} onClick={() => setSelectedDepartment(name)} className="rounded-2xl border border-slate-200 bg-white p-4 text-left shadow-sm transition hover:border-violet-300 hover:shadow-md focus:outline-none focus:ring-2 focus:ring-violet-300">
         <div className="flex items-start justify-between gap-3"><div className="flex min-w-0 items-center gap-3"><span className="rounded-xl bg-violet-50 p-2.5 text-violet-700"><Icon className="h-5 w-5"/></span><h2 className="text-sm font-semibold text-slate-900">{name}</h2></div><StatusPill status={overview?.moduleStatuses?.[name] || "Untested"}/></div>
         <p className="mt-3 text-xs leading-5 text-slate-500">{overview?.moduleSummaries?.[name] || (name === "AI Repair Engineer (guided)" ? "Human-led repair suggestions only. AI cannot change source code, infrastructure or deployments." : name === "Autonomous Global Tax Intelligence (AGTI)" ? "Daily official-source page change detection across seven supported countries. Changes create review candidates only; no tax rate or invoice snapshot is auto-published." : "No verified monitoring evidence is connected for this module yet.")}</p>
       </article>)}
     </section>
 
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+        {selectedDepartment && <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/50 p-2 sm:items-center sm:p-6" role="dialog" aria-modal="true" aria-label={selectedDepartment + " details"} onClick={() => setSelectedDepartment("")}>
+      <section className="max-h-[88vh] w-full max-w-3xl overflow-y-auto rounded-2xl bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()}>
+        <div className="flex items-start justify-between gap-3"><div><p className="text-[11px] font-bold uppercase tracking-wide text-violet-700">Department detail</p><h2 className="mt-1 text-xl font-bold text-slate-900">{selectedDepartment}</h2></div><button type="button" onClick={() => setSelectedDepartment("")} className="rounded-lg border px-3 py-2 text-xs font-semibold text-slate-700">Close</button></div>
+        <div className="mt-4 flex flex-wrap items-center gap-3"><StatusPill status={overview?.moduleStatuses?.[selectedDepartment] || "Untested"}/><span className="text-xs text-slate-500">Latest recorded status</span></div>
+        <p className="mt-3 rounded-xl bg-slate-50 p-4 text-sm leading-6 text-slate-700">{overview?.moduleSummaries?.[selectedDepartment] || "No department-specific evidence collector is connected yet. This department remains Untested until real checks are implemented and recorded."}</p>
+        <div className="mt-4 rounded-xl border border-slate-200 p-4"><h3 className="text-sm font-semibold text-slate-900">Available test evidence</h3>
+          {selectedDepartment.includes("API") ? <p className="mt-2 text-xs text-slate-600">{apiDiagnostics?.checks?.length || 0} API checks recorded.</p> : selectedDepartment.includes("Database") ? <p className="mt-2 text-xs text-slate-600">{databaseDiagnostics?.checks?.length || 0} database checks recorded.</p> : selectedDepartment.includes("Security") ? <p className="mt-2 text-xs text-slate-600">{securityDiagnostics?.checks?.length || 0} security checks recorded.</p> : selectedDepartment.includes("Website") || selectedDepartment.includes("Workflow") ? <p className="mt-2 text-xs text-slate-600">{browserDiagnostics?.checks?.length || 0} browser checks recorded.</p> : selectedDepartment.includes("Country") ? <p className="mt-2 text-xs text-slate-600">{countryOperations?.checks?.length || 0} country regression checks recorded.</p> : selectedDepartment.includes("AGTI") ? <p className="mt-2 text-xs text-slate-600">{agtiSources.length} official sources · {agtiCandidates.length} pending source candidates. Full source and candidate report is available in the AGTI section below.</p> : <p className="mt-2 text-xs text-slate-600">Department-specific detailed checks are not yet available. No test status is inferred.</p>}
+        </div>
+      </section>
+    </div>}
+<section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
       <div className="flex items-center gap-2"><CircleHelp className="h-5 w-5 text-violet-700"/><h2 className="font-semibold text-slate-900">AI diagnostic policy</h2></div>
       <p className="mt-2 text-sm leading-6 text-slate-600">AI is read-only: it may analyze redacted logs, failed checks, traces and deployment evidence, then report the exact affected feature, evidence, probable root cause, confidence and suggested repair. All changes are made by a human after review. AI cannot edit source code, create commits or pull requests, change infrastructure, or deploy fixes.</p>
     </section>
