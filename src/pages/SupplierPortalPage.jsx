@@ -6,7 +6,7 @@ const initialForm = {
   website: "", business_type: "", payment_terms: "net_30",
   address_line1: "", address_line2: "", city: "", region: "", postal_code: "", country_code: "IN",
 };
-const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-violet-500 focus:ring-2 focus:ring-violet-100";
+const input = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100";
 const countries = [
   ["IN","India"],["US","United States"],["GB","United Kingdom"],["AE","United Arab Emirates"],
   ["CA","Canada"],["AU","Australia"],["SG","Singapore"],
@@ -104,12 +104,12 @@ export default function SupplierPortalPage() {
     <main className="min-h-screen bg-[#F7F5FC] px-4 py-10 text-slate-900">
       <div className="mx-auto max-w-2xl">
         <header className="mb-6 text-center">
-          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-violet-700 text-lg font-black text-white">P</div>
-          <p className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-violet-700">Plivex supplier portal</p>
+          <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-700 text-lg font-black text-white">P</div>
+          <p className="mt-3 text-xs font-bold uppercase tracking-[0.18em] text-blue-700">Plivex supplier portal</p>
           <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Complete your supplier profile</h1>
           <p className="mt-2 text-sm text-slate-500">{supplierName ? "Supplier record: " + supplierName : "Secure supplier onboarding"}</p>
         </header>
-        <section className="rounded-2xl border border-violet-100 bg-white p-5 shadow-sm sm:p-7">
+        <section className="rounded-2xl border border-blue-100 bg-white p-5 shadow-sm sm:p-7">
           {loading ? <p className="py-12 text-center text-sm text-slate-500">Checking your invitation…</p>
             : submitted ? <div className="py-10 text-center"><div className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-emerald-100 text-emerald-700">✓</div><h2 className="mt-4 text-xl font-bold">Profile submitted</h2><p className="mt-2 text-sm leading-6 text-slate-600">Your details have been sent to the business that invited you. They will review your supplier profile.</p></div>
             : error && !supplierName ? <div className="py-10 text-center"><h2 className="text-lg font-bold">Invitation unavailable</h2><p className="mt-2 text-sm text-slate-600">{error}</p></div>
@@ -138,7 +138,7 @@ export default function SupplierPortalPage() {
                 </div></div>
                 <div><h2 className="text-sm font-bold">Payment preferences</h2><label className="mt-3 block text-xs font-semibold text-slate-600">Preferred payment terms<select className={input+" mt-1"} value={form.payment_terms} onChange={(e)=>change("payment_terms",e.target.value)}><option value="due_on_receipt">Due on receipt</option><option value="net_7">Net 7 days</option><option value="net_15">Net 15 days</option><option value="net_30">Net 30 days</option><option value="net_45">Net 45 days</option><option value="net_60">Net 60 days</option><option value="custom">Custom / discuss</option></select></label></div>
                 <div className="rounded-lg bg-slate-50 p-3 text-xs leading-5 text-slate-500">Do not submit passwords, full payment-card details or other sensitive credentials through this form.</div>
-                <button type="submit" disabled={saving} className="w-full rounded-lg bg-violet-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Submitting…" : "Submit supplier profile"}</button>
+                <button type="submit" disabled={saving} className="w-full rounded-lg bg-blue-700 px-4 py-3 text-sm font-semibold text-white disabled:opacity-60">{saving ? "Submitting…" : "Submit supplier profile"}</button>
               </form>
             </>}
         </section>
