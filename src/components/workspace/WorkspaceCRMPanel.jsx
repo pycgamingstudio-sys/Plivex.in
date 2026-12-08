@@ -9,7 +9,7 @@ const stageTone={
  "New Lead":{dot:"bg-sky-500",label:"text-sky-700",count:"border-sky-200 bg-sky-50 text-sky-700"},
  Qualified:{dot:"bg-cyan-500",label:"text-cyan-700",count:"border-cyan-200 bg-cyan-50 text-cyan-700"},
  Proposal:{dot:"bg-amber-500",label:"text-amber-700",count:"border-amber-200 bg-amber-50 text-amber-700"},
- Negotiation:{dot:"bg-blue-500",label:"text-blue-700",count:"border-blue-200 bg-blue-50 text-blue-700"},
+ Negotiation:{dot:"bg-cyan-500",label:"text-cyan-700",count:"border-cyan-200 bg-cyan-50 text-cyan-700"},
  Won:{dot:"bg-emerald-500",label:"text-emerald-700",count:"border-emerald-200 bg-emerald-50 text-emerald-700"},
  Lost:{dot:"bg-rose-500",label:"text-rose-700",count:"border-rose-200 bg-rose-50 text-rose-700"}
 };
