@@ -44,7 +44,7 @@ export default function WorkspaceActions() {
     <div className="mt-4 border-t border-[#E5E7EB] pt-4">
       <p className="text-[12px] font-semibold text-slate-500">Workspace membership</p>
       {isAdmin ? (
-        <button onClick={() => openDialog("join")} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#6D28D9] py-2.5 text-[13px] font-bold text-[#6D28D9] hover:bg-[#6D28D9]/5"><Ticket className="h-4 w-4" />Join another workspace</button>
+        <button onClick={() => openDialog("join")} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-[#1749D8] py-2.5 text-[13px] font-bold text-[#1749D8] hover:bg-[#1749D8]/5"><Ticket className="h-4 w-4" />Join another workspace</button>
       ) : (
         <button onClick={() => openDialog("exit")} className="mt-2 flex w-full items-center justify-center gap-2 rounded-xl border border-amber-300 py-2.5 text-[13px] font-bold text-amber-700 hover:bg-amber-50"><DoorOpen className="h-4 w-4" />Exit Workspace</button>
       )}
@@ -69,7 +69,7 @@ export default function WorkspaceActions() {
                 <label className="block text-[12px] font-semibold text-slate-500">Invite code</label>
                 <div className="relative mt-1">
                   <Ticket className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-                  <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. S-WS-6B2A8F-9F2B-K9X2M4" className="w-full rounded-lg border border-[#E5E7EB] py-2.5 pl-10 pr-3 text-[13px] focus:border-[#6D28D9]" />
+                  <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. S-WS-6B2A8F-9F2B-K9X2M4" className="w-full rounded-lg border border-[#E5E7EB] py-2.5 pl-10 pr-3 text-[13px] focus:border-[#1749D8]" />
                 </div>
               </div>
             )}
@@ -78,7 +78,7 @@ export default function WorkspaceActions() {
 
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={closeDialog} disabled={busy} className="rounded-lg border border-[#E5E7EB] px-3.5 py-2 text-[12px] font-semibold text-slate-500 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
-              <button onClick={dialog === "exit" ? confirmExit : confirmJoin} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-[#6D28D9] px-3.5 py-2 text-[12px] font-bold text-white hover:bg-[#7C3AED] disabled:opacity-70">
+              <button onClick={dialog === "exit" ? confirmExit : confirmJoin} disabled={busy} className="inline-flex items-center gap-2 rounded-lg bg-[#1749D8] px-3.5 py-2 text-[12px] font-bold text-white hover:bg-[#123BB0] disabled:opacity-70">
                 {busy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <DoorOpen className="h-3.5 w-3.5" />}{dialog === "exit" ? "Exit & start fresh" : "Join workspace"}
               </button>
             </div>
