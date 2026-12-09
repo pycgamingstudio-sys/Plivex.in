@@ -110,7 +110,7 @@ test("Nova document indexing is explicit opt-in and retrieval stays creator/work
   const searchEnd = endpoint.indexOf("async function whatsappSend", searchStart);
   const search = endpoint.slice(searchStart, searchEnd);
   assert.match(ocr, /document_text/);
-  assert.match(ocr, /source_name: sourceName/);
+  assert.match(ocr, /source_name: body\.knowledgeEnabled === true \? \(sourceName \|\| "Uploaded document"\) : null/);
   assert.match(ocr, /knowledge_enabled: body\.knowledgeEnabled === true && Boolean\(validated\.document_text\)/);
   assert.match(ocr, /document_text: body\.knowledgeEnabled === true \? validated\.document_text : null/);
   assert.match(search, /\.eq\("created_by", ctx\.user\.id\)/);
@@ -122,5 +122,6 @@ test("Nova document indexing is explicit opt-in and retrieval stays creator/work
   assert.match(unindex, /\.eq\("workspace_id", ctx\.workspaceId\)/);
   assert.match(unindex, /\.eq\("created_by", ctx\.user\.id\)/);
   assert.match(unindex, /document_text: null/);
+  assert.match(unindex, /source_name: null/);
   assert.match(search, /\.eq\("workspace_id", ctx\.workspaceId\)/);
 });
