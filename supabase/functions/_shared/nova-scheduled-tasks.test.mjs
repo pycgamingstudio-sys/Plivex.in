@@ -1,10 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt } from "./nova-scheduled-tasks.mjs";
+import { buildNovaScheduledReport as buildRunnerReport, classifyNovaScheduledPrompt as classifyRunnerPrompt } from "../nova-scheduled-runner/nova-scheduled-tasks.mjs";
 
 test("only explicit read-only report prompts are auto-classified", () => {
   assert.equal(classifyNovaScheduledPrompt("Show me yesterday's sales summary"), "sales");
   assert.equal(classifyNovaScheduledPrompt("Pending invoices report"), "pending_invoices");
+  assert.equal(classifyNovaScheduledPrompt("Overdue invoices report"), "overdue_invoices");
+  assert.equal(classifyRunnerPrompt("Overdue invoices report"), "overdue_invoices");
   assert.equal(classifyNovaScheduledPrompt("Low stock alerts"), "low_stock");
   assert.equal(classifyNovaScheduledPrompt("Add expense for Yash"), null);
   assert.equal(classifyNovaScheduledPrompt("Create an invoice and show sales"), null);
@@ -36,4 +39,24 @@ test("scheduled report summaries clearly separate counts and totals", () => {
   ] });
   assert.match(report.text, /Pending invoices: 1/);
   assert.match(report.text, /₹120/);
+});
+
+test("overdue invoice reports use due-date aging and exclude paid, draft, and invalid-date rows", () => {
+  const invoices = [
+    { number: "INV-1", status: "sent", due_date: "2026-12-08", is_draft: false, total: 100, currency: "INR" },
+    { number: "INV-2", status: "pending", due_date: "2026-11-10", is_draft: false, total: 200, currency: "USD" },
+    { number: "INV-3", status: "pending", due_date: "2026-10-01", is_draft: false, total: 300, currency: "EUR" },
+    { number: "INV-4", status: "paid", due_date: "2026-10-01", is_draft: false, total: 400, currency: "INR" },
+    { number: "INV-5", status: "pending", due_date: "2026-10-01", is_draft: true, total: 500, currency: "INR" },
+    { number: "INV-6", status: "pending", due_date: "2026-02-30", is_draft: false, total: 600, currency: "INR" },
+  ];
+  const report = buildNovaScheduledReport("overdue_invoices", { invoices, asOfDate: "2026-12-09" });
+  assert.equal(report.overdue_count, 3);
+  assert.match(report.text, /1–7 days: 1/);
+  assert.match(report.text, /8–30 days: 1/);
+  assert.match(report.text, /over 30 days: 1/);
+  assert.match(report.text, /Oldest overdue: 69 days/);
+  assert.doesNotMatch(report.text, /INR|USD|EUR|₹|\$|€|300/);
+  const runnerReport = buildRunnerReport("overdue_invoices", { invoices, asOfDate: "2026-12-09" });
+  assert.equal(runnerReport.overdue_count, 3);
 });
