@@ -22,7 +22,7 @@ import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../../_shar
 import { buildNovaAnalyticsDataCoverage } from "../../_shared/assistant-analytics-data-coverage.mjs";
 import { detectSupplementaryContextNeeds } from "../../_shared/assistant-context-intent.mjs";
 import { buildConversationRoutingText } from "../../_shared/assistant-conversation-context.mjs";
-import { buildNovaConversationRecallContext, buildNovaConversationRecallQuery, isNovaConversationRecallRequest } from "../../_shared/assistant-memory-retrieval.mjs";
+import { buildNovaConversationRecallContext, buildNovaConversationRecallQuery, isNovaConversationRecallRequest, rankNovaMemoryContext } from "../../_shared/assistant-memory-retrieval.mjs";
 import { getLiveContextQueryPlan, isOperationsReviewRequest } from "../../_shared/assistant-context-query-plan.mjs";
 import { getAssistantRequestPolicy } from "../../_shared/assistant-request-policy.mjs";
 import { detectPurchasingWriteIntent } from "../../_shared/assistant-purchasing-write-intent.mjs";
@@ -315,6 +315,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       full_name: globalUser?.full_name || profileResult.data?.full_name || "",
     };
     const body = await req.json();
+    const memoryQueryText = Array.isArray(body?.messages)
+      ? [...body.messages].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || ""
+      : "";
 
     // Retrieve saved Nova memory through the caller's authenticated JWT so RLS
     // remains the authority for personal, workspace and project-scoped context.
@@ -336,13 +339,11 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       console.warn("Nova saved memory retrieval failed", { workspaceId, userId: user.id });
       return json({ error: "Nova business memory could not be loaded securely. Please retry.", reply: "I could not safely load your saved business memory. Please retry." }, 503);
     }
-    const novaMemoryContext = [...(baseMemoryResult.data || []), ...(projectMemoryResult.data || [])]
-      .slice(0, 50)
-      .map((item: any) => ({
-        scope: item.scope,
-        type: item.memory_type,
-        content: String(item.content || "").slice(0, 1200),
-      }));
+    const novaMemoryContext = rankNovaMemoryContext(
+      [...(baseMemoryResult.data || []), ...(projectMemoryResult.data || [])],
+      memoryQueryText,
+      { limit: 18 },
+    );
 
     const incoming = Array.isArray(body?.messages) ? body.messages : [];
     const image = body?.image && typeof body.image === "object" ? body.image : null;
