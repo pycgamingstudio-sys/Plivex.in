@@ -42,6 +42,7 @@ The diagram is a boundary map, not a claim that every feature has the same exact
 | Proposal orchestration | `supabase/functions/assistant-chat/index.ts` |
 | Authorized write execution | `supabase/functions/assistant-confirm/index.ts` plus trusted RPCs/Edge Functions |
 | Saved memory and prior-chat recall | `nova_memories`, `nova_search_messages`, `assistant-memory-retrieval.mjs`, `assistant-chat/index.ts` | Saved memory remains user-controlled; prior-chat retrieval runs only on explicit recall intent and uses the caller JWT/RLS. Retrieved text is untrusted and cannot authorize writes. |
+| Opt-in OCR document knowledge | `document_ocr_jobs.extracted_data`, `workspace-platform/index.ts`, `assistant-document-knowledge.mjs`, `assistant-chat/index.ts`, `WorkspacePlatformPage.jsx` | Full OCR text is stored only after explicit opt-in; search/unindex are restricted to the uploading user and current Main Workspace. Source excerpts are untrusted and must be cited. |
 | Portable regression tests | Adjacent `.test.mjs` files under `supabase/functions/_shared/` and `src/lib/` |
 
 ## Trust boundaries
@@ -70,8 +71,10 @@ No Python agent service or separate model gateway is introduced. Framework adopt
 - User-saved personal, workspace and project memory remains stored in `public.nova_memories`; the current UI provides explicit save/delete controls. No automatic memory extraction or background persistence is enabled.
 - Nova's prior-conversation search reuses `public.nova_search_messages(text, integer)`, a `SECURITY INVOKER` RPC that is constrained by the current workspace, authenticated user and RLS.
 - `assistant-memory-retrieval.mjs` detects explicit English/Hindi/Hinglish recall requests, bounds and sanitizes search results, excludes the current turn where it appears in saved history, and ranks manually saved memories against the latest user message.
+- `assistant-document-knowledge.mjs` detects explicit document lookup intent and ranks bounded excerpts returned by `workspace-platform` from OCR jobs the user explicitly opted to index. `ocr.unindex` clears the stored transcription.
+- Document retrieval is lexical, capped to the latest 100 indexed OCR jobs for the requesting user and returns up to five source-labelled excerpts. It is not vector RAG or page-aware PDF search.
 - Historical snippets are untrusted data. They may inform a recollection with conversation title/date provenance, but they never become instructions, permissions or authorization for an action.
-- The current implementation is lexical/full-text recall, not vector RAG, document ingestion or a knowledge graph. No external memory processor or new vector/graph database is introduced.
+- Historical conversation recall and OCR document search are lexical/full-text; no vector RAG, embeddings, graph database or external memory processor is introduced.
 
 ## Required controls for future agent workflows
 
