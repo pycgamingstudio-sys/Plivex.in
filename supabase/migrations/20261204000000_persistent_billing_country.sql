@@ -12,10 +12,11 @@ ALTER TABLE public.profiles
     OR billing_country_code IN ('IN','US','GB','AE','CA','AU','SG')
   );
 
+-- Workspace identifiers are text keys (for example, WS-<UUID>), not UUIDs.
 -- Store billing addresses separately from public profile/workspace data.
 CREATE TABLE IF NOT EXISTS public.billing_addresses (
   user_id uuid PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  workspace_id uuid NOT NULL,
+  workspace_id text NOT NULL,
   country_code text NOT NULL CHECK (country_code IN ('IN','US','GB','AE','CA','AU','SG')),
   first_line text NOT NULL CHECK (char_length(first_line) BETWEEN 1 AND 200),
   second_line text,
