@@ -46,12 +46,7 @@ export function rankNovaDocumentKnowledgeRows(rows, query, { limit = 5 } = {}) {
     const documentText = clean(data.document_text, 12000);
     if (!documentText) continue;
     seen.add(id);
-    const searchable = [
-      documentText,
-      clean(data.source_name, 120),
-      clean(data.document_number, 100),
-      clean(data.supplier_name, 200),
-    ].join(" ").toLocaleLowerCase();
+    const searchable = documentText.toLocaleLowerCase();
     const matched = terms.filter((term) => searchable.includes(term));
     if (!matched.length) continue;
     const score = matched.reduce((sum, term) => sum + (searchable.split(term).length - 1), 0);
