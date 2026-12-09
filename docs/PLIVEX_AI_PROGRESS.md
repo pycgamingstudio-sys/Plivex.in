@@ -84,7 +84,7 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ### Verification and release boundary
 
-- The first PR CI attempt exposed a stale assistant-chat parity snapshot: the deployed root entrypoint and sibling source snapshot were already out of sync. The source snapshot was synchronized to the current root entrypoint (only shared-import paths are normalized), and byte parity was rechecked successfully after path normalization.
+- The first PR CI attempt caught that this change updated the deployed root entrypoint without updating its required sibling source parity snapshot. The snapshot was synchronized to the same entrypoint (only shared-import paths are normalized), and byte parity was rechecked successfully after path normalization.
 - **Tests:** branch CI is running again after the parity correction; no final green result is claimed yet.
 - **Live Supabase RPC recall:** not yet verified with a disposable staging account. CI alone cannot prove real RLS-backed recall.
 - **Database:** no migration or schema change.
