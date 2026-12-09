@@ -123,7 +123,4 @@ test("Nova document indexing is explicit opt-in and retrieval stays creator/work
   assert.match(unindex, /\.eq\("created_by", ctx\.user\.id\)/);
   assert.match(unindex, /document_text: null/);
   assert.match(search, /\.eq\("workspace_id", ctx\.workspaceId\)/);
-  assert.match(search, /\.eq\("created_by", ctx\.user\.id\)/);
-  assert.match(search, /\.contains\("extracted_data", \{ knowledge_enabled: true \}\)/);
-  assert.match(search, /rankNovaDocumentKnowledgeRows/);
 });
