@@ -59,6 +59,9 @@ async function executeTask(admin: any, task: any) {
     invoices: invoiceResult.data || [],
     expenses: expenseResult.data || [],
     stock: stockResult.data || [],
+    asOfDate: new Intl.DateTimeFormat("en-CA", {
+      timeZone: task.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit",
+    }).format(new Date()),
   });
   return {
     status: "succeeded",
