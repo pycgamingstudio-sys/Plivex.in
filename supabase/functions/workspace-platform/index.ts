@@ -208,12 +208,14 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
     .maybeSingle();
   if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
   const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
-  const { error: updateError } = await ctx.admin.from("document_ocr_jobs")
+  const { data, error: updateError } = await ctx.admin.from("document_ocr_jobs")
     .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null } })
     .eq("id", jobId)
     .eq("workspace_id", ctx.workspaceId)
-    .eq("created_by", ctx.user.id);
-  if (updateError) throw new Error("DOCUMENT_KNOWLEDGE_UPDATE_FAILED");
+    .eq("created_by", ctx.user.id)
+    .select("id")
+    .maybeSingle();
+  if (updateError || !data) throw new Error("DOCUMENT_KNOWLEDGE_UPDATE_FAILED");
   return { ok: true, jobId };
 }
 async function whatsappSend(ctx: any, body: any) {
