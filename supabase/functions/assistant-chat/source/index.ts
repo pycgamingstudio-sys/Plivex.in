@@ -325,11 +325,11 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       ? body.projectId
       : null;
     const memoryQueries = [
-      supabase.from("nova_memories").select("scope,memory_type,content,project_id,updated_at")
+      supabase.from("nova_memories").select("id,scope,memory_type,content,project_id,updated_at")
         .eq("workspace_id", workspaceId).in("scope", ["personal", "workspace"])
         .order("updated_at", { ascending: false }).limit(30),
       requestedProjectId
-        ? supabase.from("nova_memories").select("scope,memory_type,content,project_id,updated_at")
+        ? supabase.from("nova_memories").select("id,scope,memory_type,content,project_id,updated_at")
           .eq("workspace_id", workspaceId).eq("scope", "project").eq("project_id", requestedProjectId)
           .order("updated_at", { ascending: false }).limit(20)
         : Promise.resolve({ data: [], error: null }),
