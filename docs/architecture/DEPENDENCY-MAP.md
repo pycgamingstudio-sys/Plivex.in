@@ -37,6 +37,8 @@ src/components/AssistantWidget.jsx
             ├─ _shared/assistant-context-intent.mjs / conversation-context / context-query-plan
             ├─ _shared/assistant-model-router.mjs (provider routing/fallback)
             ├─ _shared/assistant-request-policy.mjs / assistant-rate-limit.mjs
+            ├─ _shared/assistant-memory-retrieval.mjs / assistant-document-knowledge.mjs
+            └─ workspace-platform (explicitly opted-in OCR document search/unindex; caller JWT + creator/workspace checks)
             ├─ _shared/assistant-*-validation.mjs (proposal validation)
             └─ _shared/assistant-observability.mjs / metric persistence / SLO alerting
 
