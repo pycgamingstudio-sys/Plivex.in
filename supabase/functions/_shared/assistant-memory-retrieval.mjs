@@ -1,4 +1,4 @@
-const RECALL_CUE = /\b(?:remember|recall|previous(?:ly)?|earlier|last time|last conversation|previous chat|past conversation|we discussed|we talked about|what did we discuss|what did we talk about|what did i tell you|what did you tell me|you said before)\b|yaad|pichli baar|pichhle waqt|pichle waqt|pichhli chat|pichli chat|pehle bataya|pehle bola|humne pehle|hamne pehle|humne pichle|hamne pichle/i;
+const RECALL_CUE = /\b(?:remember|recall|previous(?:ly)?|earlier|last time|last conversation|previous chat|past conversation|we discussed|we talked about|what did we discuss|what did we talk about|what did i tell you|what did you tell me|you said before)\b|yaad|pichli baar|pichhle waqt|pichle waqt|pichhli chat|pichli chat|pehle bataya|pehle bola|pehle.{0,35}(?:bataya|bola|discuss)|maine pehle|humne pehle|hamne pehle|humne pichle|hamne pichle/i;
 
 const RECALL_PREFIXES = [
   /^(?:can you|could you|please|tell me|show me)\s+/i,
