@@ -40,7 +40,7 @@ test("ranks only explicitly indexed documents and returns traceable bounded sour
   ];
   const result = rankNovaDocumentKnowledgeRows(rows, "GST registration number");
   assert.equal(result.length, 1);
-  assert.equal(result[0].source_ref, "DOC-12345678");
+  assert.equal(result[0].source_ref, "DOC-12345678-AAAA");
   assert.equal(result[0].document_name, "Vendor invoice.pdf");
   assert.match(result[0].snippet, /27ABCDE1234F1Z5/);
   assert.equal(result[0].document_number, "INV-45");
