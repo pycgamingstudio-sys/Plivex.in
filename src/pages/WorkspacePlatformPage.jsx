@@ -141,6 +141,10 @@ export default function WorkspacePlatformPage() {
     }
     setOcrResults(results);return results;
   },indexForNova?"OCR extraction complete. Documents are now searchable by Nova for your account. Review every extracted field before using it.":"OCR extraction complete. Review every field before using it.");
+  const unindexOcrDocument = (jobId) => run(async()=>{
+    await invoke({action:"ocr.unindex",jobId});
+    setOcrResults(current=>current.map(item=>item.jobId===jobId?{...item,extracted:{...item.extracted,knowledge_enabled:false,document_text:null}}:item));
+  },"Document text removed from Nova knowledge.");
   const sendWhatsapp = (e) => {
     e.preventDefault();
     return run(async()=>invoke({action:"whatsapp.send",recipientPhone:phone,messageType,templateName,templateLanguage,message,customerInitiatedAt,consentConfirmed:consent,consentStatement}),"WhatsApp request submitted. Check delivery status for the final result.");
@@ -261,8 +265,8 @@ export default function WorkspacePlatformPage() {
       <div className="flex items-center gap-2"><ScanText className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Document OCR & AI extraction · Plivex Nova</h2></div>
       <p className="mt-1 text-xs text-slate-500">Upload up to 10 JPEG, PNG, WebP or PDF files (4 MB each). Plivex Nova extracts review-only draft data for your team to verify; no accounting records are posted automatically.</p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row"><input className={field} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFilesSelected}/><button type="button" className={primary} disabled={busy||!files.length||files.length>10} onClick={runOcr}>Extract {files.length||""} document(s)</button></div>
-      <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-0.5" checked={indexForNova} onChange={e=>setIndexForNova(e.target.checked)}/><span><b>Make these documents searchable by Plivex Nova</b><small className="mt-0.5 block text-xs text-slate-500">Optional. Only your account can retrieve the document text; you can leave this off for private OCR review.</small></span></label>
-      {ocrResults.map(r=><article key={r.jobId} className="mt-3 rounded-lg border p-3"><p className="text-sm font-semibold">{r.name}</p><pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify(r.extracted,null,2)}</pre></article>)}
+      <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-0.5" checked={indexForNova} onChange={e=>setIndexForNova(e.target.checked)}/><span><b>Make these documents searchable by Plivex Nova</b><small className="mt-0.5 block text-xs text-slate-500">Optional. Only your account can retrieve the document text. You can remove it from Nova knowledge later.</small></span></label>
+      {ocrResults.map(r=><article key={r.jobId} className="mt-3 rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{r.name}</p>{r.extracted?.knowledge_enabled&&<button type="button" className={secondary} disabled={busy} onClick={()=>unindexOcrDocument(r.jobId)}>Remove from Nova knowledge</button>}</div><pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify({...r.extracted,document_text:undefined},null,2)}</pre></article>)}
     </section>}
     {toolParam==="whatsapp-cloud"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">WhatsApp Cloud messaging</h2></div>
