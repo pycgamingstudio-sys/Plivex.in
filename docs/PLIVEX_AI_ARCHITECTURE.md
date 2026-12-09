@@ -69,7 +69,7 @@ No Python agent service or separate model gateway is introduced. Framework adopt
 
 - User-saved personal, workspace and project memory remains stored in `public.nova_memories`; the current UI provides explicit save/delete controls. No automatic memory extraction or background persistence is enabled.
 - Nova's prior-conversation search reuses `public.nova_search_messages(text, integer)`, a `SECURITY INVOKER` RPC that is constrained by the current workspace, authenticated user and RLS.
-- `assistant-memory-retrieval.mjs` detects explicit English/Hindi/Hinglish recall requests, bounds and sanitizes search results, and excludes the current turn where it appears in saved history.
+- `assistant-memory-retrieval.mjs` detects explicit English/Hindi/Hinglish recall requests, bounds and sanitizes search results, excludes the current turn where it appears in saved history, and ranks manually saved memories against the latest user message.
 - Historical snippets are untrusted data. They may inform a recollection with conversation title/date provenance, but they never become instructions, permissions or authorization for an action.
 - The current implementation is lexical/full-text recall, not vector RAG, document ingestion or a knowledge graph. No external memory processor or new vector/graph database is introduced.
 
