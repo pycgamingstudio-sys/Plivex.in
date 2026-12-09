@@ -3,6 +3,9 @@ import { PADDLE_BILLING, PADDLE_DEFAULT_LOCALE, paddleApi, paddleConfig } from "
 
 import { paddleTransactionAmounts } from "../_shared/paddle-transaction-amounts.mjs";
 
+// Public catalog ID for the verified GBP 4.99 UK Basic monthly price in Paddle live.
+const GB_BASIC_MONTHLY_LIVE_PRICE_ID = "pri_01m8t47h1nz42fbadrxc21djqh";
+
 const PLANS = {
   basic_monthly: { name: "Basic Monthly", tier: "basic", period: "month" },
   pro_monthly: { name: "Pro Monthly", tier: "pro", period: "month" },
@@ -80,7 +83,9 @@ Deno.serve(async (req: Request) => {
     // Billing country is an account-level preference and may differ from the workspace operating currency.
     const plan = PLANS[planId];
     const priceSecret = `PADDLE_PRICE_ID_${countryCode}_${planId.toUpperCase()}`;
-    const priceId = Deno.env.get(priceSecret);
+    const priceId = Deno.env.get("PADDLE_ENV") === "production" && countryCode === "GB" && planId === "basic_monthly"
+      ? GB_BASIC_MONTHLY_LIVE_PRICE_ID
+      : Deno.env.get(priceSecret);
     if (!priceId || !/^pri_[a-z0-9]{20,30}$/i.test(priceId)) {
       return json({ error: `Paddle price is not configured for ${countryCode} ${planId}. Add ${priceSecret} in Supabase Edge Function secrets.`, code: "PADDLE_PRICE_NOT_CONFIGURED" }, 503, origin);
     }

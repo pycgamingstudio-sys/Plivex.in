@@ -125,3 +125,9 @@ test("tax-exclusive Paddle plans still verify the subtotal against the catalog",
   transaction.details.totals.total = "1058";
   assert.equal(paddleTransactionAmounts(transaction, plan), null);
 });
+
+test("Only live UK Basic Monthly uses the verified Paddle catalog ID", async () => {
+  const create = await read("../../../supabase/functions/create-paddle-transaction/index.ts");
+  assert.match(create, /GB_BASIC_MONTHLY_LIVE_PRICE_ID = "pri_01m8t47h1nz42fbadrxc21djqh"/);
+  assert.match(create, /Deno.env.get\("PADDLE_ENV"\) === "production" && countryCode === "GB" && planId === "basic_monthly"\s*\? GB_BASIC_MONTHLY_LIVE_PRICE_ID\s*:\s*Deno.env.get\(priceSecret\)/);
+});
