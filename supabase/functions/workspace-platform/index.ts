@@ -159,6 +159,7 @@ async function processOcr(ctx: any, body: any) {
         ...validated,
         source_name: sourceName || "Uploaded document",
         knowledge_enabled: body.knowledgeEnabled === true,
+        document_text: body.knowledgeEnabled === true ? validated.document_text : null,
       };
       break;
     } catch (error) {
@@ -193,6 +194,27 @@ async function searchOcrKnowledge(ctx: any, body: any) {
     documents,
     coverage: { scannedDocuments: (data || []).length, scanLimit: 100, capped: (data || []).length === 100 },
   };
+}
+async function unindexOcrKnowledge(ctx: any, body: any) {
+  if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  const jobId = clean(body.jobId, 36);
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) throw new Error("INVALID_DOCUMENT_ID");
+  const { data: job, error } = await ctx.admin.from("document_ocr_jobs")
+    .select("id,extracted_data")
+    .eq("id", jobId)
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("created_by", ctx.user.id)
+    .eq("status", "completed")
+    .maybeSingle();
+  if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
+  const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
+  const { error: updateError } = await ctx.admin.from("document_ocr_jobs")
+    .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null } })
+    .eq("id", jobId)
+    .eq("workspace_id", ctx.workspaceId)
+    .eq("created_by", ctx.user.id);
+  if (updateError) throw new Error("DOCUMENT_KNOWLEDGE_UPDATE_FAILED");
+  return { ok: true, jobId };
 }
 async function whatsappSend(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
@@ -372,6 +394,7 @@ Deno.serve(async (req: Request) => {
     }
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
     else if (body.action === "ocr.search") result = await searchOcrKnowledge(ctx,body);
+    else if (body.action === "ocr.unindex") result = await unindexOcrKnowledge(ctx,body);
     else if (body.action === "whatsapp.send") result = await whatsappSend(ctx,body);
     else if (body.action === "whatsapp.list") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
