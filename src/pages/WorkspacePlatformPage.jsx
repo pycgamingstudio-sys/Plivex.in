@@ -42,6 +42,7 @@ export default function WorkspacePlatformPage() {
   const [signatureRequestId,setSignatureRequestId] = useState("");
   const [files,setFiles] = useState([]);
   const [ocrResults,setOcrResults] = useState([]);
+  const [indexForNova,setIndexForNova] = useState(false);
   const [phone,setPhone] = useState("");
   const [messageType,setMessageType] = useState("template");
   const [templateName,setTemplateName] = useState("");
@@ -135,11 +136,15 @@ export default function WorkspacePlatformPage() {
     const results=[];
     for(const file of files){
       if(file.size>4*1024*1024) throw new Error(file.name+" exceeds the 4 MB file limit.");
-      const data=await invoke({action:"ocr.process",documentType:"other",mimeType:file.type,fileBase64:file.fileBase64});
+      const data=await invoke({action:"ocr.process",documentType:"other",mimeType:file.type,fileName:file.name,knowledgeEnabled:indexForNova,fileBase64:file.fileBase64});
       results.push({name:file.name,...data});
     }
     setOcrResults(results);return results;
-  },"OCR extraction complete. Review every field before using it.");
+  },indexForNova?"OCR extraction complete. Readable document text was added to your private Nova knowledge. Review every extracted field before using it.":"OCR extraction complete. Review every field before using it.");
+  const unindexOcrDocument = (jobId) => run(async()=>{
+    await invoke({action:"ocr.unindex",jobId});
+    setOcrResults(current=>current.map(item=>item.jobId===jobId?{...item,extracted:{...item.extracted,knowledge_enabled:false,document_text:null}}:item));
+  },"Document text removed from Nova knowledge.");
   const sendWhatsapp = (e) => {
     e.preventDefault();
     return run(async()=>invoke({action:"whatsapp.send",recipientPhone:phone,messageType,templateName,templateLanguage,message,customerInitiatedAt,consentConfirmed:consent,consentStatement}),"WhatsApp request submitted. Check delivery status for the final result.");
@@ -260,7 +265,8 @@ export default function WorkspacePlatformPage() {
       <div className="flex items-center gap-2"><ScanText className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Document OCR & AI extraction · Plivex Nova</h2></div>
       <p className="mt-1 text-xs text-slate-500">Upload up to 10 JPEG, PNG, WebP or PDF files (4 MB each). Plivex Nova extracts review-only draft data for your team to verify; no accounting records are posted automatically.</p>
       <div className="mt-4 flex flex-col gap-2 sm:flex-row"><input className={field} type="file" multiple accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFilesSelected}/><button type="button" className={primary} disabled={busy||!files.length||files.length>10} onClick={runOcr}>Extract {files.length||""} document(s)</button></div>
-      {ocrResults.map(r=><article key={r.jobId} className="mt-3 rounded-lg border p-3"><p className="text-sm font-semibold">{r.name}</p><pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify(r.extracted,null,2)}</pre></article>)}
+      <label className="mt-3 flex items-start gap-2 text-sm text-slate-700"><input type="checkbox" className="mt-0.5" checked={indexForNova} onChange={e=>setIndexForNova(e.target.checked)}/><span><b>Make these documents searchable by Plivex Nova</b><small className="mt-0.5 block text-xs text-slate-500">Optional. Only your account can retrieve the document text. You can remove it from Nova knowledge later.</small></span></label>
+      {ocrResults.map(r=><article key={r.jobId} className="mt-3 rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{r.name}</p>{r.extracted?.knowledge_enabled&&<button type="button" className={secondary} disabled={busy} onClick={()=>unindexOcrDocument(r.jobId)}>Remove from Nova knowledge</button>}</div><pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify({...r.extracted,document_text:undefined},null,2)}</pre></article>)}
     </section>}
     {toolParam==="whatsapp-cloud"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">WhatsApp Cloud messaging</h2></div>

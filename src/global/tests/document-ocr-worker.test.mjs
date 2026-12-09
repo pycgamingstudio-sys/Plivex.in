@@ -91,3 +91,37 @@ test("OCR extraction preserves missing values as null and marks unsupported docu
   assert.equal(result.supplier_name, null);
   assert.ok(result.review_notes.length >= 3);
 });
+
+
+test("OCR extraction retains bounded plain document text for explicit knowledge indexing", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  const result = validateOcrExtraction({ document_text: "  Invoice\r\nGST number: 27ABCDE1234F1Z5\u0000  " });
+  assert.equal(result.document_text, "Invoice\nGST number: 27ABCDE1234F1Z5");
+  assert.equal(validateOcrExtraction({ document_text: "x".repeat(13000) }).document_text.length, 12000);
+  assert.equal(validateOcrExtraction({ document_text: 123 }).document_text, null);
+});
+
+
+test("Nova document indexing is explicit opt-in and retrieval stays creator/workspace scoped", () => {
+  const start = endpoint.indexOf("async function processOcr");
+  const end = endpoint.indexOf("async function whatsappSend", start);
+  const ocr = endpoint.slice(start, end);
+  const searchStart = endpoint.indexOf("async function searchOcrKnowledge");
+  const searchEnd = endpoint.indexOf("async function whatsappSend", searchStart);
+  const search = endpoint.slice(searchStart, searchEnd);
+  assert.match(ocr, /document_text/);
+  assert.match(ocr, /source_name: body\.knowledgeEnabled === true \? \(sourceName \|\| "Uploaded document"\) : null/);
+  assert.match(ocr, /knowledge_enabled: body\.knowledgeEnabled === true && Boolean\(validated\.document_text\)/);
+  assert.match(ocr, /document_text: body\.knowledgeEnabled === true \? validated\.document_text : null/);
+  assert.match(search, /\.eq\("created_by", ctx\.user\.id\)/);
+  assert.match(search, /\.contains\("extracted_data", \{ knowledge_enabled: true \}\)/);
+  assert.match(search, /rankNovaDocumentKnowledgeRows/);
+  const unindexStart = endpoint.indexOf("async function unindexOcrKnowledge");
+  const unindexEnd = endpoint.indexOf("async function whatsappSend", unindexStart);
+  const unindex = endpoint.slice(unindexStart, unindexEnd);
+  assert.match(unindex, /\.eq\("workspace_id", ctx\.workspaceId\)/);
+  assert.match(unindex, /\.eq\("created_by", ctx\.user\.id\)/);
+  assert.match(unindex, /document_text: null/);
+  assert.match(unindex, /source_name: null/);
+  assert.match(search, /\.eq\("workspace_id", ctx\.workspaceId\)/);
+});
