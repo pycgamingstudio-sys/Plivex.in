@@ -1,8 +1,9 @@
 # Plivex Nova Phase 3 — Business Intelligence and Automation
 
-**Status:** In progress  
+**Status:** In progress — PR #398 open; initial check set passed  
 **Base:** `main` at `fa669e30a63ef5469143517dc43914e564d8c949`  
-**Branch:** `feat/nova-phase-3-business-intelligence-automation`
+**Branch:** `feat/nova-phase-3-business-intelligence-automation`  
+**Pull request:** [#398](https://github.com/pycgamingstudio-sys/Plivex.in/pull/398)
 
 ## Mission
 
