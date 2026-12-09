@@ -4,6 +4,7 @@ import {
   buildNovaConversationRecallContext,
   buildNovaConversationRecallQuery,
   isNovaConversationRecallRequest,
+  rankNovaMemoryContext,
 } from "./assistant-memory-retrieval.mjs";
 
 test("detects explicit English conversation recall requests", () => {
@@ -51,4 +52,30 @@ test("treats retrieved snippets as bounded plain text", () => {
   assert.equal(result[0].conversation_title.length, 120);
   assert.equal(result[0].snippet.length, 240);
   assert.doesNotMatch(result[0].snippet, /\n/);
+});
+
+test("ranks saved memories by current-topic relevance before recency", () => {
+  const result = rankNovaMemoryContext([
+    { id: "new", scope: "personal", memory_type: "preference", content: "Prefers concise weekly summaries.", updated_at: "2026-12-09T10:00:00Z" },
+    { id: "relevant", scope: "workspace", memory_type: "business_context", content: "GST registration is active for the business.", updated_at: "2026-11-01T10:00:00Z" },
+  ], "What did we discuss about GST registration?");
+  assert.equal(result[0].content, "GST registration is active for the business.");
+});
+
+test("bounds saved memory context and ignores invalid scopes and duplicate IDs", () => {
+  const result = rankNovaMemoryContext([
+    { id: "a", scope: "personal", content: "First fact", updated_at: "2026-12-01T00:00:00Z" },
+    { id: "a", scope: "workspace", content: "Duplicate fact", updated_at: "2026-12-02T00:00:00Z" },
+    { id: "b", scope: "untrusted", content: "Invalid scope" },
+    { id: "c", scope: "project", content: "Project fact" },
+  ], "", { limit: 2 });
+  assert.deepEqual(result.map((item) => item.content), ["First fact", "Project fact"]);
+});
+
+test("falls back to most recently updated saved memories when query has no useful terms", () => {
+  const result = rankNovaMemoryContext([
+    { id: "old", scope: "personal", content: "Older fact", updated_at: "2026-01-01T00:00:00Z" },
+    { id: "new", scope: "personal", content: "Newer fact", updated_at: "2026-12-01T00:00:00Z" },
+  ], "kya hai please");
+  assert.equal(result[0].content, "Newer fact");
 });
