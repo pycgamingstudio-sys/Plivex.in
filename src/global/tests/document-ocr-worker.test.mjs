@@ -91,3 +91,12 @@ test("OCR extraction preserves missing values as null and marks unsupported docu
   assert.equal(result.supplier_name, null);
   assert.ok(result.review_notes.length >= 3);
 });
+
+
+test("OCR extraction retains bounded plain document text for explicit knowledge indexing", async () => {
+  const { validateOcrExtraction } = await import("../../../supabase/functions/workspace-platform/ocr-validation.mjs");
+  const result = validateOcrExtraction({ document_text: "  Invoice\\r\\nGST number: 27ABCDE1234F1Z5\\u0000  " });
+  assert.equal(result.document_text, "Invoice\\nGST number: 27ABCDE1234F1Z5");
+  assert.equal(validateOcrExtraction({ document_text: "x".repeat(13000) }).document_text.length, 12000);
+  assert.equal(validateOcrExtraction({ document_text: 123 }).document_text, null);
+});
