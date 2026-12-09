@@ -100,3 +100,20 @@ test("OCR extraction retains bounded plain document text for explicit knowledge 
   assert.equal(validateOcrExtraction({ document_text: "x".repeat(13000) }).document_text.length, 12000);
   assert.equal(validateOcrExtraction({ document_text: 123 }).document_text, null);
 });
+
+
+test("Nova document indexing is explicit opt-in and retrieval stays creator/workspace scoped", () => {
+  const start = endpoint.indexOf("async function processOcr");
+  const end = endpoint.indexOf("async function whatsappSend", start);
+  const ocr = endpoint.slice(start, end);
+  const searchStart = endpoint.indexOf("async function searchOcrKnowledge");
+  const searchEnd = endpoint.indexOf("async function whatsappSend", searchStart);
+  const search = endpoint.slice(searchStart, searchEnd);
+  assert.match(ocr, /document_text/);
+  assert.match(ocr, /source_name: sourceName/);
+  assert.match(ocr, /knowledge_enabled: body\.knowledgeEnabled === true/);
+  assert.match(search, /\.eq\("workspace_id", ctx\.workspaceId\)/);
+  assert.match(search, /\.eq\("created_by", ctx\.user\.id\)/);
+  assert.match(search, /\.contains\("extracted_data", \{ knowledge_enabled: true \}\)/);
+  assert.match(search, /rankNovaDocumentKnowledgeRows/);
+});
