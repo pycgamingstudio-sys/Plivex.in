@@ -60,6 +60,8 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
   - `67ca6489102193dec0becc59c4627b5be5eed964` — test relevance ranking, deduplication and bounds
   - `e7221a51fb0b97f7500459b26f0dd4d6e909b35f` — use relevant saved memories in assistant context
   - `faf64a8e8e9bc8e78416089fedc7434849ce62c0` — resync assistant-chat source parity snapshot
+  - `8aa389465c77e510b4085529ed60b8e26a4056a9` — include memory IDs required by the ranking helper
+  - `8d0f66bf8b8b4e59f3113c5bbd3e4773aaa52ef2` — resync the source parity snapshot after memory-query fix
   - Architecture/progress documentation updates are being recorded on this branch.
 
 ### Main-branch baseline findings
@@ -90,7 +92,7 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 ### Verification and release boundary
 
 - The first PR CI attempt caught that this change updated the deployed root entrypoint without updating its required sibling source parity snapshot. The snapshot was synchronized to the same entrypoint (only shared-import paths are normalized), and byte parity was rechecked successfully after path normalization.
-- **Tests:** branch CI is running again after the parity correction; no final green result is claimed yet.
+- **Tests:** the earlier parity-corrected head passed the full CI, Global Foundation CI, migration validation, CodeQL and Cloudflare PR preview. A subsequent saved-memory ranking extension and its memory-ID integration fix are on the current head; all checks are being rerun before verification is declared complete.
 - **Live Supabase RPC recall:** not yet verified with a disposable staging account. CI alone cannot prove real RLS-backed recall.
 - **Database:** no migration or schema change.
 - **Production:** no data changes, secrets, provider activation or deployment.
