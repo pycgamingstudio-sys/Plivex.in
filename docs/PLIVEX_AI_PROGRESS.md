@@ -41,7 +41,7 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ## Phase 2 — memory and knowledge
 
-- **Status:** **Implementation slice added; verification pending. Phase remains in progress.**
+- **Status:** **Initial memory/knowledge delivery slice merged and deployed to production; broader Phase 2 scope remains in progress pending live staging RLS validation and semantic retrieval.**
 - **Base branch / SHA:** `main` / `15918325593ade41056ad78ab7e0409c11f44bfe`
 - **Working branch:** `feat/nova-phase-2-memory-knowledge`
 - **Scope:** saved memory, explicit prior-conversation recall, knowledge retrieval and source traceability.
@@ -125,16 +125,16 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ### Verification and release boundary
 
-- **Verified code head:** `a5f422f0dbb7d39553f170e6ff11d35112d19324`.
-- **CI:** run `48340636388` — success. Includes `npm run test:global`, `npm run test:assistant`, lint, TypeScript checks, standard/unified builds and public/mocked-auth browser smoke tests.
-- **Global Foundation CI:** run `48340636546` — success, including isolated Global tests and TypeScript checks.
-- **Migration validation:** run `48340642232` — success, including Deno Edge Function type-check and isolated migration validation/replay.
-- **Cloudflare PR preview:** run `48340636428` — success on the dedicated preview Worker; this is not production.
-- **CodeQL:** run `48340636603` remained queued/pending at last check; no CodeQL success is claimed.
+- **Verified PR head:** `e8babd91ed1c40d02c9f9fe780792d7c3dd0c2ed`. **Main merge SHA:** `fa669e30a63ef5469143517dc43914e564d8c949`.
+- **CI:** run `48341653406` — success on the final PR head. Includes global and assistant regression suites, lint, TypeScript checks, standard/unified builds and browser smoke tests.
+- **Global Foundation CI:** run `48341654018` — success, including isolated Global tests and TypeScript checks.
+- **Migration validation:** run `48341653312` — success, including Deno Edge Function type-check and isolated migration validation/replay.
+- **Cloudflare PR preview:** run `48341654054` — success on the dedicated preview Worker; this is not production.
+- **CodeQL:** run `48341653302` — success on the final PR head.
 - **Live Supabase integration:** prior-chat RPC and document retrieval were not exercised against a disposable staging account. CI does not prove real RLS-backed user data retrieval.
 - **Database:** no SQL migration or schema change. Existing OCR job storage is reused; no production records were changed.
-- **Production:** no production deployment, provider activation or secrets change.
-- **PR:** #397 is open and unmerged. Merging to `main` triggers `.github/workflows/deploy-cloudflare.yml`, which automatically deploys the production Worker. Do not merge until the user explicitly approves that production-deployment side effect.
+- **Production:** PR #397 was squash-merged at `2026-12-09T16:00:09Z`. Cloudflare production deployment run `48343429790` — success. Main branch points to merge SHA `fa669e30a63ef5469143517dc43914e564d8c949`. No provider activation or secrets change.
+- **PR:** [#397](https://github.com/pycgamingstudio-sys/Plivex.in/pull/397) is closed/merged. Production deployment was explicitly approved by the user and verified successful.
 ### Remaining Phase 2 work
 
 - Complete a disposable staging-account test for real caller-JWT/RLS-backed prior-chat and document retrieval.
@@ -143,3 +143,44 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - Add semantic multilingual/hybrid retrieval, page-aware PDF citations and broader document coverage after evaluating the lexical OCR slice.
 - Build a recall/knowledge evaluation corpus before considering embeddings or graph storage.
 - Keep automatic extraction off until explicit opt-in, review/edit/delete controls, retention and deduplication rules are tested.
+
+
+## Phase 3 — business intelligence and automation
+
+- **Status:** In progress; implementation branch created and first read-only automation slice added. No PR or deployment yet.
+- **Base:** `main` / `fa669e30a63ef5469143517dc43914e564d8c949` (Phase 2 production merge).
+- **Working branch:** `feat/nova-phase-3-business-intelligence-automation`.
+- **Scope:** reliable business intelligence, scheduled reporting, forecasting quality, and safe automation boundaries.
+
+### Existing capability audit
+
+- Plivex already has saved custom Main Workspace reports, currency-separated sales analytics, a rule-based three-month cash-flow estimate, actual imported bank-statement movement summaries, and a Nova scheduled-task runner.
+- The scheduler runs from a one-minute Supabase cron, claims tasks with `FOR UPDATE SKIP LOCKED`, uses a secret header, verifies the task creator's active workspace membership, enforces role-specific read-only report allowlists, records idempotent run history, and pauses unsupported or approval-required tasks.
+- Existing scheduled report modes covered sales, pending invoices, expenses, low stock and overview. They did not have a dedicated due-date aging report.
+- Existing cash-flow forecasts are estimates, not live bank balances; they intentionally keep currencies separate. Existing scheduled pending-invoice totals are invoice totals rather than reconciled remaining balances, so the new overdue report deliberately avoids presenting monetary balances.
+
+### External repository research
+
+- Refine — MIT; inspected README, LICENSE and `packages/core/src/hooks/use-resource-params/use-resource/index.ts`. Its resource-context pattern is useful, but replacing Plivex's existing React/Vite application with a CRUD framework would be unnecessary.
+- n8n — Sustainable Use License (fair-code), not OSI-approved open source; inspected `LICENSE.md`, README and workflow graph source. Its license restricts commercial SaaS distribution, so no n8n code is copied or embedded.
+- DuckDB — MIT; inspected README, LICENSE and query-result source. Its analytical engine is C++/native-oriented and not a direct Supabase Edge Function dependency; defer adoption until a concrete local/offline analytical workload exists.
+- Darts — Apache-2.0; inspected README, LICENSE and forecasting model source. It is a Python time-series package; defer runtime use until a separate Python forecasting service is justified by sufficient historical data and evaluation.
+- DoWhy — MIT; inspected LICENSE and causal model source. It is Python-based and causal conclusions require explicit assumptions and suitable data; defer runtime use and avoid unsupported causal claims.
+- No upstream code copied and no new runtime dependency added.
+
+### Initial implementation slice
+
+- Added `overdue_invoices` as a scheduled, read-only report mode in the Nova scheduler.
+- English classification includes overdue/past-due/late invoice report prompts; Hindi phrase matching includes “मियाद पार”. Write-intent prompts remain excluded.
+- The runner reads invoice due dates within the active workspace and derives the reference date in the task's timezone.
+- The report excludes drafts, paid, cancelled, void, written-off and invalid-date rows; provides 1–7, 8–30 and over-30-day aging buckets, oldest overdue age and up to 20 invoice references.
+- It intentionally omits amounts because invoice totals are not reconciled outstanding balances.
+- Existing admin/manager/accountant role gate, service-role cron boundary, workspace membership check, task claim/idempotency and approval-required pause behavior remain unchanged.
+- Updated both Edge helper copies and the shared client-side schedule classifier; added regression coverage for date validity, aging buckets, excluded rows and parity with the runner helper.
+- No SQL migration, schema change, secret change, provider activation or production data write.
+
+### Verification / release state
+
+- Verification is pending on this branch until PR CI runs.
+- No PR created yet; no merge or production deployment.
+- Live scheduled-task execution was not triggered. The scheduled runner remains a server-side cron job and this change is only a new read-only report path.
