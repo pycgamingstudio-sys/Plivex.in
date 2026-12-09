@@ -45,10 +45,10 @@ test("treats retrieved snippets as bounded plain text", () => {
     message_id: "m1",
     conversation_id: "c1",
     title: "A".repeat(300),
-    snippet: "  prior\\n  note " + "x".repeat(400),
+    snippet: "  prior\n  note " + "x".repeat(400),
     message_created_at: "2026-12-01T00:00:00Z",
   }]);
   assert.equal(result[0].conversation_title.length, 120);
   assert.equal(result[0].snippet.length, 240);
-  assert.doesNotMatch(result[0].snippet, /\\n/);
+  assert.doesNotMatch(result[0].snippet, /\n/);
 });
