@@ -5,18 +5,19 @@ This is the canonical progress ledger for the phased Nova + Business Manager upg
 ## Phase 1 — intelligence foundation
 
 - **Timestamp (UTC):** 2026-12-09T13:56:42.444Z
-- **Status:** Implemented as an architecture/research foundation; branch CI verification pending at the time of this entry.
+- **Status:** **Complete — architecture/research foundation and branch CI verification passed.** This phase does not claim new runtime AI capabilities.
 - **Repository:** `pycgamingstudio-sys/Plivex.in`
 - **Base branch / SHA:** `main` / `53b0cfddbe930ae8f70374e5d60a06f4dfb30fe3`
 - **Working branch:** `feat/plivex-nova-upgrade`
-- **Current commit at log creation:** `22b1a62eb088881c26c316a3d150bd3a431fc4dd`
-- **Production changes:** None. No main merge, database migration, secret change, provider activation or deployment was performed.
+- **Verified branch head:** `238933b7ec5d014312da1c3a56c05d3d3067d978`
+- **Production changes:** None. No main merge, database migration, secret change, provider activation or production deployment was performed.
 
 ### Files added
 
 1. `docs/PLIVEX_NOVA_PHASE_1_FOUNDATION.md` — inspected four external projects and representative source files; recorded license/runtime fit, reusable patterns, integration decisions and deferred adoption gates.
 2. `docs/PLIVEX_AI_ARCHITECTURE.md` — documented current Nova runtime topology, canonical module ownership, trust boundaries, framework adoption policy and future workflow controls.
 3. `docs/architecture/decisions/0001-nova-foundation-runtime.md` — ADR deciding to retain the current runtime and selectively adopt patterns instead of adding overlapping dependencies.
+4. `docs/PLIVEX_AI_PROGRESS.md` — canonical phased progress ledger.
 
 ### Technical findings
 
@@ -29,17 +30,26 @@ This is the canonical progress ledger for the phased Nova + Business Manager upg
 
 ### Verification
 
-- Base commit GitHub Actions results: CI **success**, Cloudflare deploy workflow **success**, CodeQL **success** (push runs for base SHA above).
+All five branch-specific GitHub Actions workflow runs for the verified head SHA `238933b7ec5d014312da1c3a56c05d3d3067d978` completed successfully:
+
+| Workflow | Run ID | Result |
+| --- | ---: | --- |
+| Deploy Plivex PR preview to Cloudflare | 48318057015 | success |
+| Global Foundation CI | 48318056837 | success |
+| CodeQL Security Analysis | 48318056962 | success |
+| CI | 48318056882 | success |
+| Validate Plivex migration branch | 48318057444 | success |
+
+- The PR preview deployment workflow succeeded; this is a preview, not a production deployment.
 - Phase 1 changed documentation/architecture records only; no application runtime files, SQL migrations, secrets or production configuration changed.
-- Branch-specific CI is required before marking this phase complete. Record exact workflow conclusions and final branch SHA below.
+- No live provider API call was made.
 
 ### Risks / not verified
 
-- Upstream review was scoped to README, license and representative implementation files; it is not a full audit of dependencies, vulnerabilities or all source paths.
-- No live provider API call was made.
+- Upstream review was scoped to README, license and representative implementation files; it is not a complete security or dependency audit of those upstream projects.
 - No runtime framework compatibility spike was needed or performed because no framework dependency was adopted.
-- Production deployment was intentionally not triggered.
+- No new Nova feature or capability has been implemented in this phase. Phase 1 is a verified foundation and architecture decision, not the completed ultra-advanced AI upgrade.
 
 ### Next step
 
-Fetch GitHub Actions runs for the latest `feat/plivex-nova-upgrade` commit. If CI is successful, update this entry to **Phase 1 complete** with the exact SHA and workflow evidence. Then wait for explicit user approval before Phase 2.
+Phase 1 is complete. Wait for explicit user approval before starting Phase 2. Continue on `feat/plivex-nova-upgrade`; do not merge to `main` or deploy production without the agreed release gate.
