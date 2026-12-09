@@ -1,0 +1,88 @@
+# Plivex AI architecture — Nova foundation
+
+**Last updated:** 2026-12-09T13:56:15.646Z  
+**Current implementation branch:** `feat/plivex-nova-upgrade`  
+**Architecture status:** Phase 1 foundation decision recorded; framework adoption intentionally selective.
+
+## Runtime topology
+
+```text
+React + Vite client
+  └─ Nova UI / streaming adapter
+       └─ Supabase Edge Function: assistant-chat
+            ├─ authenticate user and resolve Main Workspace
+            ├─ classify request and plan authorized context
+            ├─ load bounded workspace-scoped context
+            ├─ call canonical provider router
+            │    ├─ Gemini primary
+            │    ├─ configured privacy-compatible OpenRouter fallback
+            │    └─ opt-in Groq fallback (server-side flag)
+            ├─ normalize untrusted model output
+            ├─ validate allow-listed action proposals
+            └─ return answer / confirmation draft
+                 └─ assistant-confirm (separate trust boundary)
+                      ├─ re-authenticate and re-check role
+                      ├─ revalidate domain rules and idempotency
+                      ├─ execute approved backend action
+                      └─ verify persisted result
+```
+
+The diagram is a boundary map, not a claim that every feature has the same exact call path.
+
+## Canonical module ownership
+
+| Responsibility | Canonical location |
+| --- | --- |
+| Provider routing, retries, deadlines and normalization | `supabase/functions/_shared/assistant-model-router.mjs` |
+| Provider circuit breaker | `supabase/functions/_shared/assistant-provider-circuit-breaker.mjs` |
+| Request/context planning | `assistant-context-query-plan.mjs`, `assistant-context-intent.mjs`, `assistant-request-policy.mjs` |
+| Tool catalogue and action batch normalization | `assistant-tool-registry.mjs` |
+| Pure action schema/summary validation | `assistant-action-validation.mjs` |
+| Domain-specific proposal checks | `assistant-*-validation.mjs` and context validators in `supabase/functions/_shared/` |
+| Proposal orchestration | `supabase/functions/assistant-chat/index.ts` |
+| Authorized write execution | `supabase/functions/assistant-confirm/index.ts` plus trusted RPCs/Edge Functions |
+| Portable regression tests | Adjacent `.test.mjs` files under `supabase/functions/_shared/` and `src/lib/` |
+
+## Trust boundaries
+
+- User messages, attachments, OCR, retrieved text, provider output and tool results are untrusted input.
+- Workspace identity, membership, role, country and permissions come from authenticated server-side context; never trust client-supplied equivalents.
+- The model may propose a tool call but cannot authorize or directly execute it.
+- The chat endpoint is proposal-only for business writes. The confirmation endpoint is a separate authorization and execution boundary.
+- Database RLS and server-side role checks remain mandatory even when a tool schema validates.
+- A draft is not a saved record. Report a write as successful only after backend verification.
+- Logs must not contain provider credentials, raw prompts, attachment contents or unnecessary customer business payloads.
+
+## Framework adoption policy from Phase 1
+
+| Project | Direct dependency now? | Adopted design pattern |
+| --- | --- | --- |
+| LiteLLM | No | bounded routing, retries, cooldown, health and budget-aware fallback |
+| LangGraph.js | No | explicit workflow states, bounded transitions and human approval interrupts |
+| PydanticAI | No | typed dependencies, structured output validation and explicit retry categories |
+| LangChain.js | No | composable adapters, cancellation, concurrency limits and normalized streaming events |
+
+No Python agent service or separate model gateway is introduced. Framework adoption requires a concrete Plivex use case, runtime compatibility proof, threat review, cost/latency analysis, an ADR and regression coverage.
+
+## Required controls for future agent workflows
+
+Every multi-step workflow must define:
+- typed input and state contracts;
+- an explicit allow-list of tools and their permissions;
+- maximum steps and total execution deadline;
+- cancellation and retry semantics;
+- idempotency keys for side effects;
+- human confirmation before consequential writes;
+- a safe failure/timeout state;
+- workspace-scoped checkpoint storage if durable execution is required;
+- replay-safe event and audit records;
+- tests for unauthorized context, invalid proposals, partial failure and retry.
+
+## Compatibility invariants
+
+- React + Vite and Supabase remain the current app/runtime architecture.
+- Main Workspace remains the only active workspace model across supported countries.
+- Provider routing cannot bypass the confirmation endpoint.
+- Existing Gemini-first behavior and server-side optional fallback gates remain intact.
+- No new dependency may expose privileged credentials to browser code.
+- Applied migrations remain immutable; schema changes require a forward migration and owner-approved release.
