@@ -147,7 +147,7 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ## Phase 3 — business intelligence and automation
 
-- **Status:** In progress; implementation branch created and first read-only automation slice added. No PR or deployment yet.
+- **Status:** In progress; first read-only automation slice implemented. [PR #398](https://github.com/pycgamingstudio-sys/Plivex.in/pull/398) is open; initial full check set passed. No merge or production deployment.
 - **Base:** `main` / `fa669e30a63ef5469143517dc43914e564d8c949` (Phase 2 production merge).
 - **Working branch:** `feat/nova-phase-3-business-intelligence-automation`.
 - **Scope:** reliable business intelligence, scheduled reporting, forecasting quality, and safe automation boundaries.
@@ -181,6 +181,6 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ### Verification / release state
 
-- Verification is pending on this branch until PR CI runs.
-- No PR created yet; no merge or production deployment.
+- Initial verification on PR head `40ed14fb0546233f4b514df4a7a43366ff3c6bda`: CI run `48347243833` success (including `test:assistant`, `test:global`, lint, typecheck, standard/unified builds and browser smoke); Global Foundation CI `48347243841` success; migration validation `48347243744` success; CodeQL `48347243780` success; Cloudflare isolated PR preview `48347243908` success. A documentation-only progress update will trigger a fresh check set on the updated head.
+- PR #398 is open; no merge or production deployment.
 - Live scheduled-task execution was not triggered. The scheduled runner remains a server-side cron job and this change is only a new read-only report path.
