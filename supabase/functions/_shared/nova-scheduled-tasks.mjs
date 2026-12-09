@@ -105,7 +105,7 @@ function formatTotals(totals) {
 }
 
 function isValidDateOnly(value) {
-  if (typeof value !== "string" || !/^\\d{4}-\\d{2}-\\d{2}$/.test(value)) return false;
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const parsed = new Date(value + "T00:00:00.000Z");
   return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
 }
@@ -139,12 +139,12 @@ export function buildNovaScheduledReport(mode, data = {}) {
     return {
       title: "Overdue invoices",
       text: "Overdue invoices: " + rows.length
-        + "\\nAging · 1–7 days: " + rows.filter((row) => row.daysOverdue <= 7).length
+        + "\nAging · 1–7 days: " + rows.filter((row) => row.daysOverdue <= 7).length
         + " · 8–30 days: " + rows.filter((row) => row.daysOverdue >= 8 && row.daysOverdue <= 30).length
         + " · over 30 days: " + rows.filter((row) => row.daysOverdue > 30).length
-        + "\\nOldest overdue: " + oldest + " days"
-        + (list.length ? "\\n" + list.join("\\n") : "\\nNo overdue invoices in the available snapshot.")
-        + "\\nAmounts are omitted because invoice totals are not reconciled outstanding balances.",
+        + "\nOldest overdue: " + oldest + " days"
+        + (list.length ? "\n" + list.join("\n") : "\nNo overdue invoices in the available snapshot.")
+        + "\nAmounts are omitted because invoice totals are not reconciled outstanding balances.",
       overdue_count: rows.length,
     };
   }
