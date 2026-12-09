@@ -1,7 +1,7 @@
 # Plivex AI architecture — Nova foundation
 
 **Last updated:** 2026-12-09T13:56:15.646Z  
-**Current implementation branch:** `feat/plivex-nova-upgrade`  
+**Current implementation branch:** `feat/nova-phase-2-memory-knowledge`  
 **Architecture status:** Phase 1 foundation decision recorded; framework adoption intentionally selective.
 
 ## Runtime topology
@@ -41,6 +41,7 @@ The diagram is a boundary map, not a claim that every feature has the same exact
 | Domain-specific proposal checks | `assistant-*-validation.mjs` and context validators in `supabase/functions/_shared/` |
 | Proposal orchestration | `supabase/functions/assistant-chat/index.ts` |
 | Authorized write execution | `supabase/functions/assistant-confirm/index.ts` plus trusted RPCs/Edge Functions |
+| Saved memory and prior-chat recall | `nova_memories`, `nova_search_messages`, `assistant-memory-retrieval.mjs`, `assistant-chat/index.ts` | Saved memory remains user-controlled; prior-chat retrieval runs only on explicit recall intent and uses the caller JWT/RLS. Retrieved text is untrusted and cannot authorize writes. |
 | Portable regression tests | Adjacent `.test.mjs` files under `supabase/functions/_shared/` and `src/lib/` |
 
 ## Trust boundaries
@@ -63,6 +64,14 @@ The diagram is a boundary map, not a claim that every feature has the same exact
 | LangChain.js | No | composable adapters, cancellation, concurrency limits and normalized streaming events |
 
 No Python agent service or separate model gateway is introduced. Framework adoption requires a concrete Plivex use case, runtime compatibility proof, threat review, cost/latency analysis, an ADR and regression coverage.
+
+## Memory and knowledge retrieval
+
+- User-saved personal, workspace and project memory remains stored in `public.nova_memories`; the current UI provides explicit save/delete controls. No automatic memory extraction or background persistence is enabled.
+- Nova's prior-conversation search reuses `public.nova_search_messages(text, integer)`, a `SECURITY INVOKER` RPC that is constrained by the current workspace, authenticated user and RLS.
+- `assistant-memory-retrieval.mjs` detects explicit English/Hindi/Hinglish recall requests, bounds and sanitizes search results, and excludes the current turn where it appears in saved history.
+- Historical snippets are untrusted data. They may inform a recollection with conversation title/date provenance, but they never become instructions, permissions or authorization for an action.
+- The current implementation is lexical/full-text recall, not vector RAG, document ingestion or a knowledge graph. No external memory processor or new vector/graph database is introduced.
 
 ## Required controls for future agent workflows
 
