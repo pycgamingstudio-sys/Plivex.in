@@ -35,6 +35,7 @@ Before creating a module, identify its existing owner and confirm whether a cano
 | Nova conversation parsing | `supabase/functions/_shared/assistant-conversation-parsers.mjs` | Pure conversation-to-draft parsing only; never writes records. |
 | Nova action validation and summaries | `supabase/functions/_shared/assistant-action-validation.mjs` | Pure proposal validation/summary normalization only; it does not authorize or write. `assistant-chat` still applies context checks and `assistant-confirm` remains the write boundary. |
 | Nova confirmation validation | `supabase/functions/assistant-confirm/index.ts`, `supabase/functions/_shared/assistant-*-validation.mjs` | Confirmation re-validates draft actions on the server before writes. Do not move authorization or persistence into browser code. |
+| Nova memory and document retrieval | `supabase/functions/_shared/assistant-memory-retrieval.mjs`, `assistant-document-knowledge.mjs`, `supabase/functions/assistant-chat/index.ts`, `supabase/functions/workspace-platform/index.ts`, `src/pages/WorkspacePlatformPage.jsx` | Keep recall/document lookup explicit, bounded and source-labelled. OCR full text requires uploader opt-in; search and unindex must scope to the caller's workspace and creator. |
 
 
 ## Pricing and subscription UI
