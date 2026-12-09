@@ -1,9 +1,9 @@
 const ALLOWED_TYPES = new Set(["invoice", "receipt", "purchase_order", "identity", "other"]);
 const cleanText = (value, max = 240) => typeof value === "string" ? value.trim().slice(0, max) || null : null;
 const cleanDocumentText = (value) => typeof value === "string"
-  ? value.replace(/\\r\\n?/g, "\\n")
-    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, " ")
-    .replace(/[ \\t]+\\n/g, "\\n")
+  ? value.replace(/\r\n?/g, "\n")
+    .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ")
+    .replace(/[ \t]+\n/g, "\n")
     .trim()
     .slice(0, 12000) || null
   : null;
