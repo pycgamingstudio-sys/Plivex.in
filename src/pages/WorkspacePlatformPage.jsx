@@ -140,7 +140,7 @@ export default function WorkspacePlatformPage() {
       results.push({name:file.name,...data});
     }
     setOcrResults(results);return results;
-  },indexForNova?"OCR extraction complete. Documents are now searchable by Nova for your account. Review every extracted field before using it.":"OCR extraction complete. Review every field before using it.");
+  },indexForNova?"OCR extraction complete. Readable document text was added to your private Nova knowledge. Review every extracted field before using it.":"OCR extraction complete. Review every field before using it.");
   const unindexOcrDocument = (jobId) => run(async()=>{
     await invoke({action:"ocr.unindex",jobId});
     setOcrResults(current=>current.map(item=>item.jobId===jobId?{...item,extracted:{...item.extracted,knowledge_enabled:false,document_text:null}}:item));
