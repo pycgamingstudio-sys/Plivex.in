@@ -111,7 +111,17 @@ test("Nova document indexing is explicit opt-in and retrieval stays creator/work
   const search = endpoint.slice(searchStart, searchEnd);
   assert.match(ocr, /document_text/);
   assert.match(ocr, /source_name: sourceName/);
-  assert.match(ocr, /knowledge_enabled: body\.knowledgeEnabled === true/);
+  assert.match(ocr, /knowledge_enabled: body\.knowledgeEnabled === true && Boolean\(validated\.document_text\)/);
+  assert.match(ocr, /document_text: body\.knowledgeEnabled === true \? validated\.document_text : null/);
+  assert.match(search, /\.eq\("created_by", ctx\.user\.id\)/);
+  assert.match(search, /\.contains\("extracted_data", \{ knowledge_enabled: true \}\)/);
+  assert.match(search, /rankNovaDocumentKnowledgeRows/);
+  const unindexStart = endpoint.indexOf("async function unindexOcrKnowledge");
+  const unindexEnd = endpoint.indexOf("async function whatsappSend", unindexStart);
+  const unindex = endpoint.slice(unindexStart, unindexEnd);
+  assert.match(unindex, /\.eq\("workspace_id", ctx\.workspaceId\)/);
+  assert.match(unindex, /\.eq\("created_by", ctx\.user\.id\)/);
+  assert.match(unindex, /document_text: null/);
   assert.match(search, /\.eq\("workspace_id", ctx\.workspaceId\)/);
   assert.match(search, /\.eq\("created_by", ctx\.user\.id\)/);
   assert.match(search, /\.contains\("extracted_data", \{ knowledge_enabled: true \}\)/);
