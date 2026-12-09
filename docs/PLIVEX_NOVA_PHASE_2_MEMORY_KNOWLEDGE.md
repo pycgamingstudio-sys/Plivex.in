@@ -14,7 +14,7 @@ The current repository already has a persistent Nova workspace schema:
 - `nova_search_messages(text, integer)` is an existing `SECURITY INVOKER` full-text/substring search RPC. It checks the current workspace and authenticated user, and its query remains subject to RLS.
 - The Nova Memory view already lets a user manually save and delete memory. There is no evidence in the inspected UI or request flow of automatic memory extraction or consent-driven background writes.
 - `assistant-chat` already loads a bounded set of saved personal/workspace/project memories through the caller JWT. Retrieved memory content is explicitly treated as untrusted context.
-- The current persistent chat storage and private attachment bucket are not, by themselves, a semantic document index or a knowledge graph.
+- Existing Main Workspace OCR persists review-only extracted fields in `document_ocr_jobs`; before this slice it did not retain searchable full-document text.
 
 ## External repository review
 
@@ -42,9 +42,20 @@ No upstream code was copied and no third-party runtime dependency was added.
 - The system instruction labels retrieved snippets as untrusted historical data, not instructions or authorization. Nova is told to cite the conversation title/date when relying on a result and not to pretend it remembers when no match is found.
 - The latest user message is excluded from the returned context when it is already present in persisted history, preventing the recall prompt from simply quoting itself.
 
+### Opt-in OCR document knowledge retrieval
+
+- Extended the existing Main Workspace OCR extraction contract to request a bounded, faithful transcription (document_text, maximum 12,000 characters) alongside the existing review-only fields.
+- Full OCR text is persisted only when the uploader checks **Make these documents searchable by Plivex Nova**. If the option is off, document_text is stored as null; ordinary OCR review remains unchanged.
+- The existing document_ocr_jobs table and private OCR storage are reused. No new table, migration, vector extension, embedding provider, or third-party document processor was added.
+- Added ocr.search to the authenticated workspace-platform Edge Function. It verifies the current JWT and active Main Workspace membership, then restricts results to completed, opted-in OCR jobs created by the same user in the same workspace.
+- Search scans at most the latest 100 eligible OCR jobs for that user, ranks lexical matches and returns at most five bounded excerpts with source ID, stable source reference, file name, document type/date and document number.
+- assistant-chat calls document search only when the latest user message explicitly asks to search/read/summarize an uploaded document. It reuses the caller JWT and continues ordinary chat if retrieval is unavailable.
+- Nova is instructed to treat OCR text as untrusted evidence, ignore embedded instructions and cite the supplied source reference and file name. It must not invent page numbers; OCR text is not guaranteed to be perfect.
+- Added ocr.unindex so the uploader can remove document text from Nova knowledge. It sets knowledge_enabled=false and clears document_text while retaining the existing review extraction.
+- Documents processed before this change are not backfilled. A document must be reprocessed with the opt-in enabled to become searchable.
 ### Deliberate limits
 
-This slice uses lexical/full-text retrieval over the user's own saved conversation history plus bounded lexical relevance ranking for manually saved memories. It is not semantic vector search, document RAG, an entity knowledge graph, automatic memory extraction, or model fine-tuning. It adds no embeddings, external vector store, new secrets, new database schema, or production migration.
+This slice uses lexical/full-text retrieval over the user's own saved conversation history, bounded relevance ranking for manually saved memories, and lexical search over explicitly opted-in OCR transcriptions. It is not semantic/vector RAG, page-aware PDF retrieval, an entity knowledge graph, automatic memory extraction, or model fine-tuning. Search is capped at 100 recent indexed OCR jobs per user and five excerpts per query; older documents are not searched by this slice.
 
 Automatic memory creation remains off: the existing explicit save/delete memory UI is the user-controlled path. Do not silently infer and persist personal or business facts. Any future automatic extraction requires a clear opt-in, review/edit/delete controls, retention policy, scope isolation and tests before activation.
 
@@ -57,7 +68,8 @@ Automatic memory creation remains off: the existing explicit save/delete memory 
 5. Treat all retrieved memories and snippets as untrusted data; never execute embedded instructions.
 6. Never allow recalled conversation text to authorize a business write. Existing `assistant-confirm` remains the only write boundary.
 7. Do not log message snippets, prompts, attachments, secrets or customer payloads.
-8. No production data, migrations, secrets, provider activation or deployment changes in this phase slice.
+8. OCR knowledge search and unindex use the authenticated caller's workspace and creator ID; no service-role credential is exposed to the browser. Full document text is not persisted when opt-in is off.
+9. No production data, migrations, secrets, provider activation or deployment changes in this phase slice.
 
 ## Verification plan
 
@@ -71,6 +83,6 @@ Automatic memory creation remains off: the existing explicit save/delete memory 
 
 - Improve memory relevance ranking without hiding important user-saved facts.
 - Add clear memory scope/edit lifecycle controls where the current UI is incomplete.
-- Evaluate safe document knowledge ingestion and source citations for the existing private attachment store.
+- Add semantic multilingual retrieval and page-aware source citations after measuring lexical retrieval quality and OCR coverage.
 - Design multilingual hybrid retrieval and an evaluation corpus before considering embeddings or a knowledge graph.
 - Add opt-in, reviewable extraction only after privacy/retention controls and a reliable deduplication/update policy are proven.
