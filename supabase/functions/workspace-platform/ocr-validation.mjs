@@ -1,5 +1,12 @@
 const ALLOWED_TYPES = new Set(["invoice", "receipt", "purchase_order", "identity", "other"]);
 const cleanText = (value, max = 240) => typeof value === "string" ? value.trim().slice(0, max) || null : null;
+const cleanDocumentText = (value) => typeof value === "string"
+  ? value.replace(/\\r\\n?/g, "\\n")
+    .replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, " ")
+    .replace(/[ \\t]+\\n/g, "\\n")
+    .trim()
+    .slice(0, 12000) || null
+  : null;
 const validDate = (value) => {
   if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
   const date = new Date(value + "T00:00:00.000Z");
@@ -69,6 +76,7 @@ export function validateOcrExtraction(input) {
     supplier_tax_id: cleanText(input.supplier_tax_id, 80), document_number: cleanText(input.document_number, 100),
     document_date: dateValue("document_date"), due_date: dateValue("due_date"), currency,
     subtotal, tax_total: taxTotal, total, line_items: lineItems,
-    payment_reference: cleanText(input.payment_reference, 160), confidence, review_notes: notes.slice(0, 30),
+    payment_reference: cleanText(input.payment_reference, 160), confidence,
+    document_text: cleanDocumentText(input.document_text), review_notes: notes.slice(0, 30),
   };
 }
