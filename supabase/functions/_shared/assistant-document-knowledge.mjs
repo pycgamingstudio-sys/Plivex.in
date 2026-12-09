@@ -19,9 +19,9 @@ export function getNovaDocumentSearchTerms(value, limit = 8) {
 export function isNovaDocumentKnowledgeRequest(value) {
   const text = clean(value, 1200).toLocaleLowerCase();
   if (!text) return false;
-  const documentMention = /\b(document|documents|pdf|file|files|attachment|attachments|uploaded|scan|receipt|contract|agreement|report|policy|statement)\b/.test(text);
-  const retrievalIntent = /\b(search|find|look(?:\s+up)?|read|check|summari[sz]e|compare|according to|based on|what does|what is written|what\s+.{0,35}\s+say|show me|tell me)\b/.test(text);
-  const hindiIntent = /(?:document|pdf|file|receipt|contract|agreement|report).{0,55}(?:mein|me|se|ka|ki|ke).{0,45}(?:kya|bata|dikha|dhund|dhoond|likha|padho|search|check)|(?:mere|hamare|humare).{0,30}(?:document|file|pdf|receipt|contract).{0,45}(?:mein|me|se)/.test(text);
+  const documentMention = /\b(document|documents|pdf|file|files|attachment|attachments|uploaded|scan|receipt|contract|agreement|policy|statement)\b/.test(text);
+  const retrievalIntent = /\b(search|find|look(?:\s+up)?|read|check|summari[sz]e|compare|according to|based on|what does|what is written|what\s+.{0,35}\s+say|show|tell me)\b/.test(text);
+  const hindiIntent = /(?:document|pdf|file|receipt|invoice|contract|agreement).{0,55}(?:mein|me|se|ka|ki|ke).{0,45}(?:kya|bata|dikha|dhund|dhoond|likha|padho|search|check)|(?:mere|hamare|humare).{0,30}(?:document|file|pdf|receipt|contract).{0,45}(?:mein|me|se)/.test(text);
   const invoiceDocumentIntent = /(?:uploaded|scanned|attached|pdf|file|document).{0,35}invoice|invoice.{0,35}(?:pdf|file|document|scan|uploaded|attached)/.test(text);
   return (documentMention && retrievalIntent) || hindiIntent || invoiceDocumentIntent;
 }
@@ -59,7 +59,7 @@ export function rankNovaDocumentKnowledgeRows(rows, query, { limit = 5 } = {}) {
     const createdAt = Date.parse(row.created_at || "");
     ranked.push({
       source_id: id,
-      source_ref: "DOC-" + id.slice(0, 8).toUpperCase(),
+      source_ref: "DOC-" + id.toUpperCase(),
       document_name: clean(data.source_name, 120) || "Uploaded document",
       document_type: clean(row.document_type, 40) || "other",
       document_number: clean(data.document_number, 100) || null,
