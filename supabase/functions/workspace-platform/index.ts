@@ -158,7 +158,7 @@ async function processOcr(ctx: any, body: any) {
       extracted = {
         ...validated,
         source_name: sourceName || "Uploaded document",
-        knowledge_enabled: body.knowledgeEnabled === true,
+        knowledge_enabled: body.knowledgeEnabled === true && Boolean(validated.document_text),
         document_text: body.knowledgeEnabled === true ? validated.document_text : null,
       };
       break;
