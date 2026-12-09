@@ -19,6 +19,50 @@ function normalize(value) {
   return clean(value, 1200).toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
+const MEMORY_STOP_WORDS = new Set([
+  "the", "and", "for", "with", "from", "this", "that", "what", "when", "where", "which",
+  "did", "does", "do", "we", "you", "i", "me", "my", "our", "your", "about", "earlier",
+  "previous", "previously", "remember", "recall", "please", "tell", "show", "can", "could",
+  "hai", "hain", "tha", "thi", "the", "kya", "kaise", "kab", "kahan", "humne", "hamne",
+  "maine", "mujhe", "tumhe", "aapko", "pehle", "pichli", "pichle", "baar", "baat", "bata",
+]);
+
+function memoryTerms(value) {
+  return [...new Set((clean(value, 1200).toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [])
+    .filter((term) => !MEMORY_STOP_WORDS.has(term)))];
+}
+
+export function rankNovaMemoryContext(items, query, { limit = 18 } = {}) {
+  if (!Array.isArray(items)) return [];
+  const maxItems = Math.max(1, Math.min(30, Number(limit) || 18));
+  const queryTerms = memoryTerms(query);
+  const seen = new Set();
+  const ranked = [];
+
+  for (const item of items) {
+    if (!item || typeof item !== "object") continue;
+    const id = clean(item.id, 80);
+    const scope = clean(item.scope, 20);
+    const type = clean(item.memory_type, 80) || "business_context";
+    const content = clean(item.content, 1200);
+    if (!id || !content || !["personal", "workspace", "project"].includes(scope) || seen.has(id)) continue;
+    seen.add(id);
+    const terms = new Set(memoryTerms(content));
+    const score = queryTerms.reduce((total, term) => total + (terms.has(term) ? 1 : 0), 0);
+    const updatedAt = Date.parse(item.updated_at || "");
+    ranked.push({
+      scope,
+      type,
+      content,
+      score,
+      updatedAt: Number.isFinite(updatedAt) ? updatedAt : 0,
+    });
+  }
+
+  ranked.sort((a, b) => b.score - a.score || b.updatedAt - a.updatedAt);
+  return ranked.slice(0, maxItems).map(({ scope, type, content }) => ({ scope, type, content }));
+}
+
 export function isNovaConversationRecallRequest(value) {
   return RECALL_CUE.test(String(value ?? "").trim());
 }
