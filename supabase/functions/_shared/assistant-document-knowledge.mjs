@@ -1,5 +1,5 @@
 const clean = (value, max = 1200) => typeof value === "string"
-  ? value.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, " ").replace(/\\s+/g, " ").trim().slice(0, max)
+  ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
   : "";
 
 const STOP_WORDS = new Set([
@@ -12,15 +12,15 @@ const STOP_WORDS = new Set([
 ]);
 
 export function getNovaDocumentSearchTerms(value, limit = 8) {
-  const terms = clean(value, 1200).toLocaleLowerCase().match(/[\\p{L}\\p{N}]{2,}/gu) || [];
+  const terms = clean(value, 1200).toLocaleLowerCase().match(/[\p{L}\p{N}]{2,}/gu) || [];
   return [...new Set(terms.filter((term) => !STOP_WORDS.has(term)))].slice(0, Math.max(1, Math.min(12, Number(limit) || 8)));
 }
 
 export function isNovaDocumentKnowledgeRequest(value) {
   const text = clean(value, 1200).toLocaleLowerCase();
   if (!text) return false;
-  const documentMention = /\\b(document|documents|pdf|file|files|attachment|attachments|uploaded|scan|receipt|contract|agreement|report|policy|statement)\\b/.test(text);
-  const retrievalIntent = /\\b(search|find|look(?:\\s+up)?|read|check|summari[sz]e|compare|according to|based on|what does|what is written|what\\s+.{0,35}\\s+say|show me|tell me)\\b/.test(text);
+  const documentMention = /\b(document|documents|pdf|file|files|attachment|attachments|uploaded|scan|receipt|contract|agreement|report|policy|statement)\b/.test(text);
+  const retrievalIntent = /\b(search|find|look(?:\s+up)?|read|check|summari[sz]e|compare|according to|based on|what does|what is written|what\s+.{0,35}\s+say|show me|tell me)\b/.test(text);
   const hindiIntent = /(?:document|pdf|file|receipt|contract|agreement|report).{0,55}(?:mein|me|se|ka|ki|ke).{0,45}(?:kya|bata|dikha|dhund|dhoond|likha|padho|search|check)|(?:mere|hamare|humare).{0,30}(?:document|file|pdf|receipt|contract).{0,45}(?:mein|me|se)/.test(text);
   const invoiceDocumentIntent = /(?:uploaded|scanned|attached|pdf|file|document).{0,35}invoice|invoice.{0,35}(?:pdf|file|document|scan|uploaded|attached)/.test(text);
   return (documentMention && retrievalIntent) || hindiIntent || invoiceDocumentIntent;
