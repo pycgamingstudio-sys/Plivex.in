@@ -154,7 +154,7 @@ async function processOcr(ctx: any, body: any) {
       const raw = payload?.candidates?.[0]?.content?.parts?.map((p: any) => p.text || "").join("") || "";
       const parsed = JSON.parse(raw);
       const validated = validateOcrExtraction(parsed);
-      const sourceName = clean(body.fileName, 120).replace(/[\\\\/]/g, " ").replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim();
+      const sourceName = clean(body.fileName, 120).replace(/[\\/]/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
       extracted = {
         ...validated,
         source_name: sourceName || "Uploaded document",
