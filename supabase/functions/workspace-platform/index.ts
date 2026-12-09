@@ -157,7 +157,7 @@ async function processOcr(ctx: any, body: any) {
       const sourceName = clean(body.fileName, 120).replace(/[\\/]/g, " ").replace(/[\u0000-\u001f\u007f]/g, " ").replace(/\s+/g, " ").trim();
       extracted = {
         ...validated,
-        source_name: sourceName || "Uploaded document",
+        source_name: body.knowledgeEnabled === true ? (sourceName || "Uploaded document") : null,
         knowledge_enabled: body.knowledgeEnabled === true && Boolean(validated.document_text),
         document_text: body.knowledgeEnabled === true ? validated.document_text : null,
       };
@@ -209,7 +209,7 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
   if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
   const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
   const { data, error: updateError } = await ctx.admin.from("document_ocr_jobs")
-    .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null } })
+    .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null, source_name: null } })
     .eq("id", jobId)
     .eq("workspace_id", ctx.workspaceId)
     .eq("created_by", ctx.user.id)
