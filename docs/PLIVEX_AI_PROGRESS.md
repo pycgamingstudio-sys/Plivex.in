@@ -56,6 +56,10 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
   - `a2bd6fb361fe7794d365148048958e207521d746` — restrict recall instructions to explicit recall turns only
   - `c5c9bb7a94ca64b0745f3aff3b8ab56db5b2a07e` — test actual control-character sanitization
   - `ac89b01651c5e27ea7f67830f77ef1bb8d99af70` — synchronize assistant-chat source parity snapshot with deployed entrypoint
+  - `ce9df5ea8d613a4f5428c4b2cd752fe2011be8c3` — add deterministic saved-memory relevance ranking
+  - `67ca6489102193dec0becc59c4627b5be5eed964` — test relevance ranking, deduplication and bounds
+  - `e7221a51fb0b97f7500459b26f0dd4d6e909b35f` — use relevant saved memories in assistant context
+  - `faf64a8e8e9bc8e78416089fedc7434849ce62c0` — resync assistant-chat source parity snapshot
   - Architecture/progress documentation updates are being recorded on this branch.
 
 ### Main-branch baseline findings
@@ -79,7 +83,8 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - The helper recognizes explicit English/Hindi/Hinglish requests to recall earlier conversations, normalizes a bounded search query, sanitizes and deduplicates search results, caps the context and excludes the current message when already stored.
 - `assistant-chat` now calls the existing `nova_search_messages` RPC only for explicit recall requests, after authentication and quota checks, using the caller JWT.
 - Retrieval errors fail soft; ordinary chat continues without historical snippets.
-- The prompt labels results as untrusted historical data, requires conversation title/date provenance when used, and prohibits treating recalled content as instructions or write authorization.
+- Saved memory context is now ranked against the latest user message and capped at 18 entries; it remains user-managed and is not auto-written.
+- The prompt labels prior-chat results as untrusted historical data, requires conversation title/date provenance when used, and prohibits treating recalled content as instructions or write authorization.
 - `npm run test:assistant` now includes the new test file.
 
 ### Verification and release boundary
