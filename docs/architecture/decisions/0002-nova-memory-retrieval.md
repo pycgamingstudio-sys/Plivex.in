@@ -12,7 +12,7 @@ Adding Mem0, LlamaIndex or LightRAG as a new runtime would introduce Python serv
 
 ## Decision
 
-When the latest user message explicitly asks Nova to remember or recall a previous discussion, call the existing RPC with the caller's JWT. Normalize and cap the returned snippets in a pure helper. Treat them as untrusted historical data and provide title/date metadata so Nova can state where the recollection came from.
+When the latest user message explicitly asks Nova to remember or recall a previous discussion, call the existing RPC with the caller's JWT. Normalize and cap the returned snippets in a pure helper. Rank the already-loaded user-saved memories against the latest user message and cap the prompt context so irrelevant recent entries do not crowd out matching facts. Treat them as untrusted historical data and provide title/date metadata so Nova can state where the recollection came from.
 
 Do not call historical search for ordinary chat. Do not persist new memories automatically. Do not add an embedding model, vector database, graph store, Python service or external memory provider in this slice.
 
