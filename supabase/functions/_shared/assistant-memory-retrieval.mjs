@@ -1,22 +1,22 @@
-const RECALL_CUE = /\\b(?:remember|recall|previous(?:ly)?|earlier|last time|last conversation|previous chat|past conversation|we discussed|we talked about|what did we discuss|what did we talk about|what did i tell you|what did you tell me|you said before)\\b|yaad|pichli baar|pichhle waqt|pichle waqt|pichhli chat|pichli chat|pehle bataya|pehle bola|humne pehle|hamne pehle|humne pichle|hamne pichle/i;
+const RECALL_CUE = /\b(?:remember|recall|previous(?:ly)?|earlier|last time|last conversation|previous chat|past conversation|we discussed|we talked about|what did we discuss|what did we talk about|what did i tell you|what did you tell me|you said before)\b|yaad|pichli baar|pichhle waqt|pichle waqt|pichhli chat|pichli chat|pehle bataya|pehle bola|humne pehle|hamne pehle|humne pichle|hamne pichle/i;
 
 const RECALL_PREFIXES = [
-  /^(?:can you|could you|please|tell me|show me)\\s+/i,
-  /^(?:what did we discuss|what did we talk about|what did i tell you|what did you tell me|what was discussed|what did we decide)\\s*/i,
-  /^(?:do you remember|can you remember|could you remember|please remember|recall)\\s*/i,
-  /^(?:humne|hamne)\\s+(?:pehle|pichle|pichhli|pichli)\\s+(?:baar|chat|conversation)?\\s*/i,
+  /^(?:can you|could you|please|tell me|show me)\s+/i,
+  /^(?:what did we discuss|what did we talk about|what did i tell you|what did you tell me|what was discussed|what did we decide)\s*/i,
+  /^(?:do you remember|can you remember|could you remember|please remember|recall)\s*/i,
+  /^(?:humne|hamne)\s+(?:pehle|pichle|pichhli|pichli)\s+(?:baar|chat|conversation)?\s*/i,
 ];
 
 function clean(value, maxLength) {
   return String(value ?? "")
-    .replace(/[\\u0000-\\u001f\\u007f-\\u009f]/g, " ")
-    .replace(/\\s+/g, " ")
+    .replace(/[\u0000-\u001f\u007f-\u009f]/g, " ")
+    .replace(/\s+/g, " ")
     .trim()
     .slice(0, maxLength);
 }
 
 function normalize(value) {
-  return clean(value, 1200).toLocaleLowerCase().replace(/[^\\p{L}\\p{N}]+/gu, " ").trim();
+  return clean(value, 1200).toLocaleLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
 }
 
 export function isNovaConversationRecallRequest(value) {
@@ -28,11 +28,11 @@ export function buildNovaConversationRecallQuery(value) {
   let query = original;
   for (const pattern of RECALL_PREFIXES) query = query.replace(pattern, "");
   query = query
-    .replace(/\\b(?:from our|in our|in the|from the)\\s+(?:previous|past|last)\\s+(?:chat|conversation)\\b/gi, " ")
-    .replace(/\\b(?:last time|previously|earlier|before|about|regarding)\\b/gi, " ")
+    .replace(/\b(?:from our|in our|in the|from the)\s+(?:previous|past|last)\s+(?:chat|conversation)\b/gi, " ")
+    .replace(/\b(?:last time|previously|earlier|before|about|regarding)\b/gi, " ")
     .replace(/(?:yaad hai|yaad dilao|yaad dilaao|pichli baar|pichhle waqt|pichle waqt|ke baare mein kya baat ki thi|ke bare mein kya baat hui thi)/gi, " ")
-    .replace(/\\s+/g, " ")
-    .replace(/^[\\s,.:;!?-]+|[\\s,.:;!?-]+$/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/^[\s,.:;!?-]+|[\s,.:;!?-]+$/g, "")
     .trim();
   return (query || original).slice(0, 240);
 }
