@@ -50,6 +50,7 @@ jobs:
       - name: Test invoice document utility extraction
         run: npm run test:invoice-utils
       - run: npm run test:global
+      - run: npm run test:assistant
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
       - name: Test extracted Nova conversation parsers
