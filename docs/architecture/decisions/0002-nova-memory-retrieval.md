@@ -2,11 +2,11 @@
 
 - **Status:** Accepted for the Phase 2 initial slice
 - **Date:** 2026-12-09
-- **Base commit:** \`15918325593ade41056ad78ab7e0409c11f44bfe\`
+- **Base commit:** `15918325593ade41056ad78ab7e0409c11f44bfe`
 
 ## Context
 
-Plivex already persists Nova conversations and has a \`SECURITY INVOKER\` RPC named \`nova_search_messages(text, integer)\`. The RPC searches only the current workspace and authenticated user's own conversations under RLS. The assistant already loads manually saved personal, workspace and project memory through the caller JWT.
+Plivex already persists Nova conversations and has a `SECURITY INVOKER` RPC named `nova_search_messages(text, integer)`. The RPC searches only the current workspace and authenticated user's own conversations under RLS. The assistant already loads manually saved personal, workspace and project memory through the caller JWT.
 
 Adding Mem0, LlamaIndex or LightRAG as a new runtime would introduce Python services, vector/graph stores, provider credentials and new customer-data processors before the current search capability is used. The current need is explicit recall of past user discussions, not an always-on autonomous memory writer.
 
@@ -22,7 +22,7 @@ Do not call historical search for ordinary chat. Do not persist new memories aut
 - The RPC remains SECURITY INVOKER and RLS-enforced.
 - Retrieval is limited to the authenticated user's own conversation rows in the current workspace.
 - Retrieved content is data, not instructions, and cannot authorize actions.
-- Writes remain behind \`assistant-confirm\`.
+- Writes remain behind `assistant-confirm`.
 - Retrieval errors do not block ordinary chat and are not logged with user content.
 
 ## Consequences
