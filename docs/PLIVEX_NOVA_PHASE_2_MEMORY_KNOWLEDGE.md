@@ -34,6 +34,7 @@ No upstream code was copied and no third-party runtime dependency was added.
 ### Explicit prior-conversation recall
 
 - Added `supabase/functions/_shared/assistant-memory-retrieval.mjs` with pure helpers to detect explicit English/Hindi/Hinglish recall requests, remove recall phrasing from the search query, sanitize retrieved text, deduplicate results and cap context to six snippets.
+- Added deterministic saved-memory relevance ranking: current user message terms rank up to 18 existing personal/workspace/project memory entries, with recency fallback when the query has no useful terms. This does not rewrite or delete saved memories.
 - Added Node tests in `assistant-memory-retrieval.test.mjs` and included them in `npm run test:assistant`.
 - Integrated the helper into `assistant-chat`. It calls the existing `nova_search_messages` RPC only when the latest user message explicitly asks about a previous discussion.
 - The RPC is called with the signed-in user's JWT. It remains `SECURITY INVOKER`; current workspace/user checks and RLS remain authoritative.
@@ -43,7 +44,7 @@ No upstream code was copied and no third-party runtime dependency was added.
 
 ### Deliberate limits
 
-This slice is keyword/full-text retrieval over the user's own saved conversation history. It is not semantic vector search, document RAG, an entity knowledge graph, automatic memory extraction, or model fine-tuning. It adds no embeddings, external vector store, new secrets, new database schema, or production migration.
+This slice uses lexical/full-text retrieval over the user's own saved conversation history plus bounded lexical relevance ranking for manually saved memories. It is not semantic vector search, document RAG, an entity knowledge graph, automatic memory extraction, or model fine-tuning. It adds no embeddings, external vector store, new secrets, new database schema, or production migration.
 
 Automatic memory creation remains off: the existing explicit save/delete memory UI is the user-controlled path. Do not silently infer and persist personal or business facts. Any future automatic extraction requires a clear opt-in, review/edit/delete controls, retention policy, scope isolation and tests before activation.
 
