@@ -307,11 +307,9 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
     .maybeSingle();
   if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
   const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
-  if (novaSemanticRagEnabled()) {
-    const { error: semanticDeleteError } = await ctx.admin.from("nova_document_chunks").delete()
-      .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
-    if (semanticDeleteError) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
-  }
+  const { error: semanticDeleteError } = await ctx.admin.from("nova_document_chunks").delete()
+    .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
+  if (semanticDeleteError) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
   const { data, error: updateError } = await ctx.admin.from("document_ocr_jobs")
     .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null, source_name: null } })
     .eq("id", jobId)
