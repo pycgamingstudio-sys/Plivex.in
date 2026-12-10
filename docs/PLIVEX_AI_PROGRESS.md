@@ -353,3 +353,9 @@ This section supersedes older in-progress/open-PR status notes above where later
 - The prompt now explicitly prevents claims of full-workspace coverage when sources are unavailable, capped or truncated. No business record values or IDs are added to the manifest.
 - Added the tests to `npm run test:assistant`; architecture map updated.
 - Exact-head CI and source-parity verification pending. No production database change, merge or production deployment.
+
+### Phase 5 context evidence Deno typecheck correction
+
+- Exact-head CI at `4070897c39225e78c66f3fb022b97b59f0ad0304` found Deno TS2322 because the JavaScript helper's destructured `relationshipGraph = null` inferred a null-only type.
+- Added an explicit JSDoc input contract to `assistant-context-evidence.mjs` so both assistant-chat entrypoints type-check the shared helper correctly.
+- Fix commit: `3b37437b59975c4b49f6203a67d8b2beb17bda40`. All CI must be rerun on the resulting head; prior passes do not count.
