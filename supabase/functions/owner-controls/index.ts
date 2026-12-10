@@ -3,6 +3,8 @@ import { evaluateOwnerControlsAccess } from "../_shared/owner-controls-security.
 import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-github.mjs";
 import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence, summarizeWorkflowVerificationEvidence } from "../_shared/owner-controls-operations.mjs";
 import { summarizeOwnerRootCauses } from "../_shared/owner-controls-root-cause.mjs";
+import { createNovaLearningCandidate, evaluateNovaLearningCandidate } from "../_shared/assistant-learning-governance.mjs";
+import { evaluateNovaRetrievalCandidate } from "../_shared/assistant-learning-evaluator.mjs";
 
 const allowedOrigins = new Set([
   "https://plivex.in",
@@ -137,7 +139,7 @@ Deno.serve(async (req) => {
 
   let body: { action?: string; candidateId?: string; incidentId?: string; notificationId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview", "incidents_overview", "notifications_overview", "audit_overview", "update_incident", "mark_notification", "nova_monitoring_overview", "nova_learning_overview", "nova_learning_review", "revenue_overview", "country_operations_overview"].includes(body.action || "")) {
+  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview", "incidents_overview", "notifications_overview", "audit_overview", "update_incident", "mark_notification", "nova_monitoring_overview", "nova_learning_overview", "nova_learning_observe", "nova_learning_propose", "nova_learning_evaluate", "nova_learning_review", "nova_learning_stage", "nova_learning_rollout", "nova_learning_rollback", "revenue_overview", "country_operations_overview"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
   }
 
@@ -175,10 +177,114 @@ Deno.serve(async (req) => {
   }
 
 
+
+  if (body.action === "nova_learning_observe") {
+    const windowEnd = new Date();
+    windowEnd.setUTCHours(0, 0, 0, 0);
+    const windowStart = new Date(windowEnd.getTime() - 30 * 86400000);
+    const { data: signals, error: signalsError } = await admin.from("nova_interaction_feedback")
+      .select("feedback,reason_code").gte("created_at", windowStart.toISOString()).lt("created_at", windowEnd.toISOString()).limit(10000);
+    if (signalsError) return json({ authorized: true, error: "Interaction feedback signals are unavailable." }, 503, origin);
+    const counts = new Map();
+    for (const signal of signals || []) {
+      const reasonCode = signal.reason_code || "none";
+      const key = String(signal.feedback) + "|" + reasonCode;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    const snapshots = [...counts.entries()].filter(([, count]) => count >= 5).map(([key, sampleCount]) => {
+      const [feedback, reasonCode] = key.split("|");
+      return { signal_type: "interaction_feedback", feedback, reason_code: reasonCode, sample_count: sampleCount, window_start: windowStart.toISOString(), window_end: windowEnd.toISOString() };
+    });
+    if (!snapshots.length) return json({ authorized: true, evidence: [], message: "No aggregate signal reached the privacy minimum of five responses." }, 200, origin);
+    const { data: evidence, error: evidenceError } = await admin.from("nova_learning_evidence")
+      .upsert(snapshots, { onConflict: "signal_type,feedback,reason_code,window_start,window_end" })
+      .select("id,signal_type,feedback,reason_code,sample_count,window_start,window_end,created_at");
+    if (evidenceError) return json({ authorized: true, error: "Anonymized evidence snapshots could not be saved." }, 503, origin);
+    return json({ authorized: true, evidence: evidence || [] }, 200, origin);
+  }
+
+  if (body.action === "nova_learning_propose") {
+    const changeSummary = String(body.changeSummary || "").trim().slice(0, 500);
+    const evidenceIds = Array.isArray(body.evidenceIds) ? [...new Set(body.evidenceIds.filter((value) => typeof value === "string"))].slice(0, 40) : [];
+    if (changeSummary.length < 10 || !evidenceIds.length || !body.proposal || typeof body.proposal !== "object" || Array.isArray(body.proposal)) {
+      return json({ authorized: true, error: "A change summary, anonymized evidence and retrieval proposal are required." }, 400, origin);
+    }
+    const { data: evidence, error: evidenceError } = await admin.from("nova_learning_evidence")
+      .select("id,sample_count").in("id", evidenceIds);
+    if (evidenceError || (evidence || []).length !== evidenceIds.length || evidence.some((item) => item.sample_count < 5)) {
+      return json({ authorized: true, error: "Every evidence reference must be an anonymized aggregate with at least five responses." }, 400, origin);
+    }
+    const proposalCheck = evaluateNovaRetrievalCandidate(body.proposal);
+    if (!proposalCheck.ok) return json({ authorized: true, error: proposalCheck.error }, 400, origin);
+    const candidate = createNovaLearningCandidate({
+      id: crypto.randomUUID(), scope: "global_anonymized", changeType: "retrieval",
+      evidenceIds, anonymized: true,
+    });
+    if (!candidate.ok) return json({ authorized: true, error: candidate.error }, 400, origin);
+    const { data: created, error: createError } = await admin.from("nova_learning_candidates").insert({
+      id: candidate.candidate.id, created_by: user.id, scope: "global_anonymized", workspace_id: null,
+      change_type: "retrieval", status: "proposed", version: 1, evidence_ids: evidenceIds,
+      anonymized: true, change_summary: changeSummary, proposal: proposalCheck.config,
+    }).select("id,scope,change_type,status,version,evidence_ids,anonymized,change_summary,proposal,created_at,updated_at").single();
+    if (createError || !created) return json({ authorized: true, error: "Learning candidate could not be created." }, 503, origin);
+    await admin.from("nova_learning_events").insert({ candidate_id: created.id, actor_id: user.id, event_type: "proposed", evidence: { evidenceCount: evidenceIds.length } });
+    return json({ authorized: true, candidate: created }, 200, origin);
+  }
+
+  if (body.action === "nova_learning_evaluate") {
+    const candidateId = String(body.candidateId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)) {
+      return json({ authorized: true, error: "A valid learning candidate is required." }, 400, origin);
+    }
+    const { data: candidate, error: candidateError } = await admin.from("nova_learning_candidates")
+      .select("id,status,version,scope,workspace_id,change_type,proposal,anonymized")
+      .eq("id", candidateId).eq("scope", "global_anonymized").is("workspace_id", null).eq("anonymized", true).maybeSingle();
+    if (candidateError || !candidate) return json({ authorized: true, error: "Anonymized learning candidate was not found." }, 404, origin);
+    const offline = evaluateNovaRetrievalCandidate(candidate.proposal || {});
+    if (!offline.ok) return json({ authorized: true, error: offline.error }, 400, origin);
+    const evaluated = evaluateNovaLearningCandidate({ ...candidate, status: "proposed" }, offline);
+    if (!evaluated.ok) return json({ authorized: true, error: evaluated.error }, 409, origin);
+    const { data: saved, error: evaluationError } = await admin.rpc("nova_evaluate_learning_candidate", {
+      p_candidate_id: candidateId, p_actor_id: user.id, p_evaluation: evaluated.candidate.evaluation,
+    });
+    if (evaluationError || !saved?.[0]) return json({ authorized: true, error: "Offline evaluation could not be persisted." }, 503, origin);
+    return json({ authorized: true, evaluation: saved[0], metrics: evaluated.candidate.evaluation }, 200, origin);
+  }
+
+  if (body.action === "nova_learning_stage") {
+    const candidateId = String(body.candidateId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)) return json({ authorized: true, error: "A valid learning candidate is required." }, 400, origin);
+    const { data, error } = await admin.rpc("nova_stage_learning_candidate", { p_candidate_id: candidateId, p_actor_id: user.id, p_rollout_percent: 10 });
+    if (error || !data?.[0]) return json({ authorized: true, error: "Only an approved, passing retrieval candidate can be staged." }, 409, origin);
+    return json({ authorized: true, stage: data[0] }, 200, origin);
+  }
+
+  if (body.action === "nova_learning_rollout") {
+    const candidateId = String(body.candidateId || "");
+    const rolloutPercent = Number(body.rolloutPercent);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId) || ![10,25,50,100].includes(rolloutPercent)) {
+      return json({ authorized: true, error: "A valid candidate and rollout percentage are required." }, 400, origin);
+    }
+    const { data, error } = await admin.rpc("nova_set_learning_rollout", { p_candidate_id: candidateId, p_actor_id: user.id, p_rollout_percent: rolloutPercent });
+    if (error || !data?.[0]) return json({ authorized: true, error: "The retrieval rollout could not be updated." }, 409, origin);
+    return json({ authorized: true, rollout: data[0] }, 200, origin);
+  }
+
+  if (body.action === "nova_learning_rollback") {
+    const candidateId = String(body.candidateId || "");
+    const reason = String(body.reason || "").trim().slice(0, 240);
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId) || reason.length < 8) {
+      return json({ authorized: true, error: "A valid candidate and rollback reason are required." }, 400, origin);
+    }
+    const { data, error } = await admin.rpc("nova_rollback_learning_candidate", { p_candidate_id: candidateId, p_actor_id: user.id, p_reason: reason });
+    if (error || !data?.[0]) return json({ authorized: true, error: "The retrieval candidate could not be rolled back." }, 409, origin);
+    return json({ authorized: true, rollback: data[0] }, 200, origin);
+  }
+
   if (body.action === "nova_learning_overview") {
     const [{ data: candidates, error: candidateError }, { count: pendingCount, error: countError }, { count: positiveFeedback, error: positiveError }, { count: negativeFeedback, error: negativeError }] = await Promise.all([
       admin.from("nova_learning_candidates")
-        .select("id,scope,change_type,status,version,evidence_ids,anonymized,evaluation,release,created_at,updated_at")
+        .select("id,scope,change_type,status,version,evidence_ids,anonymized,evaluation,release,change_summary,proposal,created_at,updated_at")
         .eq("scope", "global_anonymized").is("workspace_id", null).eq("anonymized", true)
         .order("updated_at", { ascending: false }).limit(30),
       admin.from("nova_learning_candidates").select("id", { count: "exact", head: true })
@@ -190,8 +296,10 @@ Deno.serve(async (req) => {
         .eq("feedback", "negative").gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString())
     ]);
     if (candidateError || countError || positiveError || negativeError) return json({ authorized: true, error: "Nova learning records are temporarily unavailable." }, 503, origin);
+    const { data: evidence, error: evidenceListError } = await admin.from("nova_learning_evidence").select("id,signal_type,feedback,reason_code,sample_count,window_start,window_end,created_at").order("created_at", { ascending: false }).limit(20);
+    if (evidenceListError) return json({ authorized: true, error: "Anonymized learning evidence is unavailable." }, 503, origin);
     return json({ authorized: true, learning: {
-      candidates: candidates || [], pendingCount: pendingCount || 0,
+      candidates: candidates || [], evidence: evidence || [], pendingCount: pendingCount || 0,
       feedbackSignals: { positive30d: positiveFeedback || 0, negative30d: negativeFeedback || 0 },
       privacyScope: "Only anonymized global candidates and aggregate feedback counts are exposed. Workspace and personal learning records are not shown."
     } }, 200, origin);
