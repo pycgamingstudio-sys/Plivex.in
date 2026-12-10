@@ -48,3 +48,11 @@ No upstream source was copied. No runtime dependency, provider, hosted service, 
 4. Improve operational error visibility and recovery without weakening server-side authorization or making model output authoritative.
 5. Verify all seven supported country experiences and mobile/desktop behavior; run focused tests, assistant/global suites, lint, typecheck, build, CodeQL and isolated preview.
 6. Open a reviewable PR only after exact-head checks pass. Merge and production release remain separate owner-approved steps.
+
+
+## Reliability acceptance test expansion
+
+- Added `supabase/functions/_shared/assistant-reliability-acceptance.test.mjs` and included it in `npm run test:assistant`.
+- The suite exercises the existing production helpers (without replacing them): request-class escalation, allow-listed and schema-validated write proposals, rejection of unsupported/invalid/oversized action batches, opt-in-only document retrieval with bounded source excerpts, and explicit affirmative confirmation parsing.
+- The tests use deterministic synthetic fixtures only; no customer data, provider calls, live Supabase writes or production actions.
+- This is additional acceptance coverage, not proof of model-level hallucination/refusal calibration, live cross-workspace isolation, production metric sampling, alert delivery or backup restoration. Those remain separate gates.
