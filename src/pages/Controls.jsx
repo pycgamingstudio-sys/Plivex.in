@@ -663,7 +663,7 @@ export default function Controls() {
       </div>}
       <div className="mt-4 rounded-xl border border-slate-200 p-3">
         <p className="text-sm font-semibold text-slate-900">Propose retrieval improvement</p>
-        <p className="mt-1 text-xs text-slate-500">Only anonymized aggregate evidence is used. The candidate is evaluated offline before owner approval and staged rollout.</p>
+        <p className="mt-1 text-xs text-slate-500">Only anonymized aggregate evidence is used. The candidate is evaluated offline against fixed synthetic retrieval cases before owner approval and staged rollout; customer documents are not used in this benchmark.</p>
         <textarea value={novaLearningSummary} onChange={(event) => setNovaLearningSummary(event.target.value.slice(0,500))} maxLength={500} rows={2} className="mt-3 w-full rounded-lg border border-slate-300 p-2 text-sm" placeholder="Describe the retrieval improvement (no customer data)."/>
         <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className="text-xs text-slate-600">Top results<input type="number" min="1" max="10" value={novaRetrievalProposal.topK} onChange={(event)=>setNovaRetrievalProposal(current=>({...current,topK:Number(event.target.value)}))} className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
@@ -690,7 +690,7 @@ export default function Controls() {
           {candidate.status === "released" && <button type="button" disabled={!!novaLearningActionId} onClick={() => runNovaLearningAction("nova_learning_rollback",{candidateId:candidate.id,reason:"Owner rollback after release monitoring."},"Released retrieval candidate rolled back to the previous configuration.")} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Rollback</button>}
         </div>
       </div>)}</div> : !novaLearningError ? <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No anonymized global retrieval candidates yet. Capture enough feedback signals to propose one.</p> : null}
-      <p className="mt-3 text-xs leading-5 text-slate-500">{novaLearning.privacyScope || "Signals are aggregated across workspaces only when at least five responses exist. Evaluation is offline; owner approval and staged cohort rollout are required. Rollback restores the previous active retrieval configuration."}</p>
+      <p className="mt-3 text-xs leading-5 text-slate-500">{novaLearning.privacyScope || "Signals are aggregated across workspaces only when at least five responses exist. Offline evaluation uses synthetic fixtures; only result count is tunable. Owner approval and staged cohort rollout are required. Rollback restores the previous active retrieval configuration."}</p>
     </section>
 
     <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
