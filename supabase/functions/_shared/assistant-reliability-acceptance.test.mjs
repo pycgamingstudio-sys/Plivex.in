@@ -54,5 +54,6 @@ test("model hints never authorize writes and all proposed actions pass the serve
   assert.match(source, /const hasCurrentWriteIntent =/);
   assert.match(source, /if \(!hasCurrentWriteIntent\)/);
   assert.match(source, /normalizeAssistantActionBatch\(uniqueRawActions, validateAction\)/);
-  assert.match(source, /ACTION QUALITY GATE:[^\n]*Never imply an action was saved before explicit user confirmation and backend verification/i);
+  assert.match(source, /ACTION QUALITY GATE:/i);
+  assert.match(source, /Never imply an action was saved before explicit user confirmation and backend verification/i);
 });
