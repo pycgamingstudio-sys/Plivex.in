@@ -33,13 +33,13 @@ test("embedding validation requires exact dimensions, finite values and non-zero
 test("semantic rows require complete workspace/source identity and valid vectors", () => {
   const chunks = [{ chunkIndex: 0, characterStart: 0, characterEnd: 4, content: "text" }];
   const valid = buildNovaSemanticChunkRows({
-    chunks, embeddings: [[1, 0]], workspaceId: "workspace-a", createdBy: "user-a",
+    chunks, embeddings: [Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0)], workspaceId: "workspace-a", createdBy: "user-a",
     sourceJobId: "job-a", sourceName: "invoice.pdf", embeddingModel: "gemini-embedding-001",
   });
   assert.equal(valid.length, 1);
   assert.equal(valid[0].workspace_id, "workspace-a");
-  assert.equal(buildNovaSemanticChunkRows({ chunks, embeddings: [[1, 0]], workspaceId: "", createdBy: "u", sourceJobId: "j", embeddingModel: "m" }).length, 0);
-  assert.equal(buildNovaSemanticChunkRows({ chunks, embeddings: [[0, 0]], workspaceId: "w", createdBy: "u", sourceJobId: "j", embeddingModel: "m" }).length, 0);
+  assert.equal(buildNovaSemanticChunkRows({ chunks, embeddings: [Array.from({ length: 768 }, (_, index) => index === 0 ? 1 : 0)], workspaceId: "", createdBy: "u", sourceJobId: "j", embeddingModel: "m" }).length, 0);
+  assert.equal(buildNovaSemanticChunkRows({ chunks, embeddings: [Array(768).fill(0)], workspaceId: "w", createdBy: "u", sourceJobId: "j", embeddingModel: "m" }).length, 0);
 });
 
 test("hybrid results prefer semantic hits, deduplicate chunks and stay bounded", () => {
