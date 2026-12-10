@@ -640,6 +640,11 @@ export default function Controls() {
         <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800">{novaLearning.pendingCount || 0} pending</span>
       </div>
       {novaLearningError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{novaLearningError}</p>}
+      {novaLearning.feedbackSignals && <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Helpful responses · 30 days</p><p className="mt-1 text-xl font-bold text-emerald-700">{novaLearning.feedbackSignals.positive30d}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Needs improvement · 30 days</p><p className="mt-1 text-xl font-bold text-amber-700">{novaLearning.feedbackSignals.negative30d}</p></div>
+      </div>}
+
       {novaLearningMessage && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{novaLearningMessage}</p>}
       {novaLearning.candidates?.length ? <div className="mt-4 space-y-3">{novaLearning.candidates.map((candidate) => <div key={candidate.id} className="rounded-xl border border-slate-200 p-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
