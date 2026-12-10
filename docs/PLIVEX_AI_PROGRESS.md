@@ -247,8 +247,12 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ## Phase 4 reliability acceptance expansion — 2026-12-10
 
-- Added `supabase/functions/_shared/assistant-reliability-acceptance.test.mjs` with deterministic tests for request-class boundaries, strict allow-listed action proposals, invalid/unsupported/oversized batch rejection, opt-in document retrieval/source bounds, and explicit confirmation parsing.
+- Added `supabase/functions/_shared/assistant-reliability-acceptance.test.mjs` with deterministic tests for request-class boundaries, strict allow-listed action proposals, invalid/unsupported/oversized batch rejection, opt-in document retrieval/source bounds, privacy-minimized metric field allowlists, untrusted retrieval-source prompt contracts, exact source citation instructions, and the current-write-intent/server-validator boundary. Existing dedicated client tests cover explicit confirmation parsing.
 - Added the new suite to `npm run test:assistant`; no new dependency or runtime behavior changed.
 - Tests use synthetic fixtures and existing server-side helpers. No live model/provider calls, customer data, Supabase writes, migration, secret, billing, or production deployment.
 - **Verification status:** new tests are committed to the Phase 4 branch but have not yet been run on the updated head. The previously passing CI runs apply to the prior head only and do not verify these commits.
 - **Still open:** adversarial model-output evaluation and uncertainty/refusal calibration, owner-only durable observability and retention/alert operations, authenticated role-by-role/cross-workspace acceptance in a disposable environment, seven-country end-to-end verification, and updated-head full CI/CodeQL/preview. Phase 4 remains in progress.
+
+- Added source-contract regression tests for untrusted saved memory, historical conversation and document retrieval; embedded document commands must remain untrusted, and document-derived claims must cite exact source references.
+- Added checks that intent hints remain advisory, stale write proposals are stripped without current write intent, and candidate action batches are passed through strict server validation.
+- These checks are deterministic source-contract coverage, not provider-backed model red-team or refusal/uncertainty calibration. The latest exact-head CI/CodeQL/preview run is being checked separately.
