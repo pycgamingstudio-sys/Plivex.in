@@ -3,6 +3,7 @@ import { validateOcrExtraction } from "./ocr-validation.mjs";
 import { getNovaDocumentSearchTerms, rankNovaDocumentKnowledgeRows } from "../_shared/assistant-document-knowledge.mjs";
 import { buildNovaSemanticChunkRows, chunkNovaSemanticDocumentText, mergeNovaSemanticAndLexicalResults, normalizeNovaSemanticEmbedding } from "../_shared/assistant-semantic-document-knowledge.mjs";
 import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval } from "../_shared/assistant-agent-workflow.mjs";
+import { normalizeNovaInteractionFeedback } from "../_shared/assistant-interaction-feedback.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -306,12 +307,9 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
 
 async function submitNovaFeedback(ctx: any, body: any) {
   if (!["admin", "manager", "employee", "accountant", "storekeeper"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
-  const conversationId = clean(body.conversationId, 36);
-  const messageId = clean(body.messageId, 36);
-  const feedback = clean(body.feedback, 16);
-  const reasonCode = clean(body.reasonCode, 32) || null;
-  if (!validUuid(conversationId) || !validUuid(messageId) || !["positive", "negative"].includes(feedback)) throw new Error("INVALID_FEEDBACK");
-  if (reasonCode && !["incorrect", "incomplete", "unclear", "not_relevant", "other"].includes(reasonCode)) throw new Error("INVALID_FEEDBACK_REASON");
+  const normalized = normalizeNovaInteractionFeedback(body);
+  if (!normalized.ok) throw new Error(normalized.error);
+  const { conversationId, messageId, feedback, reasonCode } = normalized.feedback;
   const { data: message, error: messageError } = await ctx.admin.from("nova_messages")
     .select("id").eq("id", messageId).eq("conversation_id", conversationId)
     .eq("workspace_id", ctx.workspaceId).eq("user_id", ctx.user.id).eq("role", "assistant").maybeSingle();
