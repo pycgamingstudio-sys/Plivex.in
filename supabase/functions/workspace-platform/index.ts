@@ -4,6 +4,7 @@ import { getNovaDocumentSearchTerms, rankNovaDocumentKnowledgeRows } from "../_s
 import { buildNovaSemanticChunkRows, chunkNovaSemanticDocumentText, mergeNovaSemanticAndLexicalResults, normalizeNovaSemanticEmbedding } from "../_shared/assistant-semantic-document-knowledge.mjs";
 import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval } from "../_shared/assistant-agent-workflow.mjs";
 import { normalizeNovaInteractionFeedback } from "../_shared/assistant-interaction-feedback.mjs";
+import { analyzeNovaCausalEvidence } from "../_shared/assistant-causal-analysis.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -305,6 +306,13 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
 }
 
 
+async function analyzeNovaCausalEvidenceRequest(ctx: any, body: any) {
+  if (!["admin", "manager", "accountant"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  const analysis = analyzeNovaCausalEvidence(body);
+  if (!analysis.ok) throw new Error(analysis.error);
+  return { ok: true, analysis };
+}
+
 async function submitNovaFeedback(ctx: any, body: any) {
   if (!["admin", "manager", "employee", "accountant", "storekeeper"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
   const normalized = normalizeNovaInteractionFeedback(body);
@@ -586,6 +594,7 @@ Deno.serve(async (req: Request) => {
       await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"document.signing_request_revoked",entity_type:"signature_request",entity_id:data.id,metadata:{}});
       result={ok:true};
     }
+    else if (body.action === "nova.causal.analyze") result = await analyzeNovaCausalEvidenceRequest(ctx,body);
     else if (body.action === "nova.feedback.submit") result = await submitNovaFeedback(ctx,body);
     else if (body.action?.startsWith("nova.workflow.")) result = await novaAgentWorkflow(ctx,body);
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
