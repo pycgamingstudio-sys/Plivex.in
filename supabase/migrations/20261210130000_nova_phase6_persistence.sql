@@ -255,7 +255,7 @@ begin
     and workspace_id = p_workspace_id
     and created_by = p_created_by
     and version = p_expected_version
-    and deadline_at > now()
+    and (deadline_at > now() or p_status in ('failed','cancelled'))
   returning * into v_row;
 
   if not found then
@@ -277,5 +277,60 @@ revoke all on function public.nova_create_agent_workflow(text, uuid, text, text,
 revoke all on function public.nova_transition_agent_workflow(uuid, text, uuid, integer, text, integer, timestamptz, jsonb, text, jsonb) from public, anon, authenticated;
 grant execute on function public.nova_create_agent_workflow(text, uuid, text, text, integer, text, timestamptz, jsonb) to service_role;
 grant execute on function public.nova_transition_agent_workflow(uuid, text, uuid, integer, text, integer, timestamptz, jsonb, text, jsonb) to service_role;
+
+
+create or replace function public.nova_review_learning_candidate(
+  p_candidate_id uuid,
+  p_actor_id uuid,
+  p_decision text
+)
+returns table(candidate_id uuid, candidate_status text, candidate_version integer, candidate_scope text, candidate_change_type text)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_candidate public.nova_learning_candidates%rowtype;
+  v_status text;
+  v_release jsonb;
+begin
+  if p_decision not in ('approve','reject') or p_actor_id is null then
+    raise exception 'INVALID_LEARNING_REVIEW';
+  end if;
+
+  select * into v_candidate
+  from public.nova_learning_candidates
+  where id = p_candidate_id
+    and scope = 'global_anonymized'
+    and workspace_id is null
+    and anonymized = true
+  for update;
+
+  if not found then raise exception 'LEARNING_CANDIDATE_NOT_FOUND'; end if;
+  if v_candidate.status <> 'evaluated' then raise exception 'LEARNING_CANDIDATE_NOT_EVALUATED'; end if;
+  if p_decision = 'approve' and coalesce((v_candidate.evaluation->>'passed')::boolean, false) is not true then
+    raise exception 'LEARNING_EVALUATION_NOT_PASSED';
+  end if;
+
+  v_status := case when p_decision = 'approve' then 'approved' else 'rejected' end;
+  v_release := coalesce(v_candidate.release, '{}'::jsonb) || case
+    when p_decision = 'approve' then jsonb_build_object('approvedBy', p_actor_id, 'approvedAt', now(), 'staged', false)
+    else jsonb_build_object('rejectedBy', p_actor_id, 'rejectedAt', now())
+  end;
+
+  update public.nova_learning_candidates
+  set status = v_status, release = v_release, version = version + 1, updated_at = now()
+  where id = v_candidate.id
+  returning * into v_candidate;
+
+  insert into public.nova_learning_events(candidate_id, actor_id, event_type, evidence)
+  values (v_candidate.id, p_actor_id, v_status, jsonb_build_object('version', v_candidate.version, 'evaluationPassed', coalesce((v_candidate.evaluation->>'passed')::boolean, false)));
+
+  return query select v_candidate.id, v_candidate.status, v_candidate.version, v_candidate.scope, v_candidate.change_type;
+end;
+$function$;
+
+revoke all on function public.nova_review_learning_candidate(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.nova_review_learning_candidate(uuid, uuid, text) to service_role;
 
 commit;
