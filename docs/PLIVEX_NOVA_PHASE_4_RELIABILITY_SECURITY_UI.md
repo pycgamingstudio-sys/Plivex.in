@@ -63,3 +63,11 @@ No upstream source was copied. No runtime dependency, provider, hosted service, 
 - Added source-level checks that deterministic intent hints are advisory only, stale model-proposed writes are removed without current write intent, and every proposed action batch is passed through the server validator.
 - Existing dedicated confirmation tests continue to cover affirmative, negative and ambiguous English/Hinglish replies. The new Edge Function acceptance suite intentionally does not import browser application modules.
 - These deterministic tests protect critical prompt and authorization contracts; they do not simulate or certify live model behavior. Model-provider red-team runs still require an isolated provider-backed evaluation environment.
+
+## Bounded telemetry retention implementation
+
+- Added `supabase/migrations/20261210120000_nova_observability_retention.sql`.
+- Daily `pg_cron` cleanup retains privacy-minimized request metrics for 90 days and SLO breach events for 180 days.
+- The cleanup RPC is revoked from browser roles and granted only to service_role and the database scheduler role.
+- Extended `supabase/tests/nova-slo-alerts.integration.sql` to verify least-privilege execution, scheduled job presence, deletion of expired rows, and preservation of in-window rows.
+- Extended Global Foundation disposable PostgreSQL replay to apply the metrics, SLO and retention migrations before the integration test. No production DB or live data is touched.
