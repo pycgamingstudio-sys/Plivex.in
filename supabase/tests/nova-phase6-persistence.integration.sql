@@ -22,9 +22,16 @@ BEGIN
     ) THEN RAISE EXCEPTION 'RLS is required on %',v_table; END IF;
     IF has_table_privilege('anon','public.'||v_table,'SELECT')
       OR has_table_privilege('anon','public.'||v_table,'INSERT')
+      OR has_table_privilege('anon','public.'||v_table,'UPDATE')
+      OR has_table_privilege('anon','public.'||v_table,'DELETE')
       OR has_table_privilege('authenticated','public.'||v_table,'SELECT')
-      OR has_table_privilege('authenticated','public.'||v_table,'INSERT') THEN
+      OR has_table_privilege('authenticated','public.'||v_table,'INSERT')
+      OR has_table_privilege('authenticated','public.'||v_table,'UPDATE')
+      OR has_table_privilege('authenticated','public.'||v_table,'DELETE') THEN
       RAISE EXCEPTION 'Client roles must not access % directly',v_table;
+    END IF;
+    IF NOT has_table_privilege('service_role','public.'||v_table,'SELECT') THEN
+      RAISE EXCEPTION 'service_role must be able to read %',v_table;
     END IF;
   END LOOP;
 
