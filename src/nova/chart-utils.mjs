@@ -8,7 +8,7 @@ export function normalizeNovaChartData(labels, values) {
 
 export function formatNovaChartLabel(label) {
   const value = String(label ?? "");
-  const match = value.match(/^(\\d{4})-(\\d{2})$/);
+  const match = value.match(/^(\d{4})-(\d{2})$/);
   if (match) {
     const month = Number(match[2]);
     if (month >= 1 && month <= 12) {
