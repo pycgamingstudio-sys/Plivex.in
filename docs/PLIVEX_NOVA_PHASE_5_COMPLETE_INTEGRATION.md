@@ -1,6 +1,6 @@
 # Plivex Nova — Phase 5 complete integration
 
-**Status:** In progress — baseline audit complete; first bounded relationship-graph slice implemented on this branch; verification is pending.  
+**Status:** Integration implementation in progress — bounded relationship graph, context evidence manifest, response completion-claim guard, OCR chunk provenance, bounded workflow state foundation and 25-pillar evidence ledger are implemented on this branch; exact-head verification and release remain pending.  
 **Branch:** `feat/nova-phase-5-complete-integration`  
 **Base / Phase 4 merge:** `a2310c33dc04ea0da4462632a871464fcc9b1455`  
 **Scope:** integrate the 25 architecture pillars without duplicating working Plivex capabilities, weakening the assistant trust boundary, or creating a separate workspace product.
@@ -115,3 +115,10 @@ Status meanings:
 - `deferred`: intentionally not implemented or enabled; the named limitation must be preserved in user-facing capability claims.
 
 Deferred/partial items are explicit rather than silently represented as complete: durable multi-agent checkpoint execution, semantic/vector RAG and embeddings, native audio/video model processing, learned predictive forecasting, provider-backed live evaluation, causal inference, online learning and production telemetry retention rollout. The acceptance ledger records their evidence and limits. It does not claim these capabilities are deployed.
+## 8. Additional Phase 5 integration slices
+
+- **Context evidence:** `assistant-context-evidence.mjs` emits request-scoped module/record counts, unavailable modules, aggregate-context availability and relationship-graph truncation. The prompt and `liveData.evidence` now disclose the bounded evidence scope.
+- **Response verification:** `assistant-response-verification.mjs` prevents a model reply from claiming a proposed write is already saved/sent while the validated action is still awaiting user confirmation. It does not execute or authorize writes.
+- **OCR retrieval provenance:** document retrieval now ranks bounded overlapping chunks and returns a source reference, chunk reference and normalized OCR character offsets. These are not PDF page numbers; semantic/vector search remains disabled.
+- **Workflow state foundation:** a pure bounded state machine supports step/deadline caps, cancellation and explicit approval interrupts. It is not a durable multi-agent runtime and is not presented as one.
+- **Acceptance ledger:** the machine-checked 25-pillar ledger requires evidence paths and explicit capability boundaries for all pillars.
