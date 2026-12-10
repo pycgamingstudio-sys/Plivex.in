@@ -1,5 +1,6 @@
 const rows = (value) => Array.isArray(value) ? value : [];
 
+/** @param {{ liveContext?: any, globalBusinessContext?: any, relationshipGraph?: any }} options */
 export function buildNovaContextEvidence({
   liveContext = null,
   globalBusinessContext = null,
