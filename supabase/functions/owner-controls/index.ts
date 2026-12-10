@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
 
   let body: { action?: string; candidateId?: string; incidentId?: string; notificationId?: string; decision?: string; note?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
-  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview", "incidents_overview", "notifications_overview", "audit_overview", "update_incident", "mark_notification", "nova_monitoring_overview", "revenue_overview", "country_operations_overview"].includes(body.action || "")) {
+  if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview", "incidents_overview", "notifications_overview", "audit_overview", "update_incident", "mark_notification", "nova_monitoring_overview", "nova_learning_overview", "nova_learning_review", "revenue_overview", "country_operations_overview"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
   }
 
@@ -172,6 +172,54 @@ Deno.serve(async (req) => {
     const { data: monitoring, error: monitoringError } = await admin.rpc("owner_controls_nova_monitoring_overview");
     if (monitoringError) return json({ error: "Nova telemetry is temporarily unavailable." }, 503, origin);
     return json({ authorized: true, monitoring }, 200, origin);
+  }
+
+
+  if (body.action === "nova_learning_overview") {
+    const [{ data: candidates, error: candidateError }, { count: pendingCount, error: countError }] = await Promise.all([
+      admin.from("nova_learning_candidates")
+        .select("id,scope,change_type,status,version,evidence_ids,anonymized,evaluation,release,created_at,updated_at")
+        .eq("scope", "global_anonymized").is("workspace_id", null).eq("anonymized", true)
+        .order("updated_at", { ascending: false }).limit(30),
+      admin.from("nova_learning_candidates").select("id", { count: "exact", head: true })
+        .eq("scope", "global_anonymized").is("workspace_id", null).eq("anonymized", true)
+        .in("status", ["proposed", "evaluated"])
+    ]);
+    if (candidateError || countError) return json({ authorized: true, error: "Nova learning records are temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, learning: { candidates: candidates || [], pendingCount: pendingCount || 0, privacyScope: "Anonymized global candidates only. Workspace and personal learning records are not exposed here." } }, 200, origin);
+  }
+
+  if (body.action === "nova_learning_review") {
+    const candidateId = String(body.candidateId || "");
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateId)
+      || !["approve", "reject"].includes(String(body.decision || ""))) {
+      return json({ authorized: true, error: "A valid candidate and review decision are required." }, 400, origin);
+    }
+    const { data: candidate, error: candidateReadError } = await admin.from("nova_learning_candidates")
+      .select("id,status,version,evaluation,release,scope,anonymized,workspace_id")
+      .eq("id", candidateId).eq("scope", "global_anonymized").is("workspace_id", null)
+      .eq("anonymized", true).maybeSingle();
+    if (candidateReadError || !candidate) return json({ authorized: true, error: "Anonymized learning candidate was not found." }, 404, origin);
+    if (candidate.status !== "evaluated") return json({ authorized: true, error: "Only evaluated candidates can be reviewed." }, 409, origin);
+    if (body.decision === "approve" && candidate.evaluation?.passed !== true) {
+      return json({ authorized: true, error: "A passing offline evaluation is required before approval." }, 409, origin);
+    }
+    const approvedAt = new Date().toISOString();
+    const nextStatus = body.decision === "approve" ? "approved" : "rejected";
+    const release = body.decision === "approve"
+      ? { ...(candidate.release && typeof candidate.release === "object" ? candidate.release : {}), approvedBy: user.id, approvedAt, staged: false }
+      : { ...(candidate.release && typeof candidate.release === "object" ? candidate.release : {}), rejectedBy: user.id, rejectedAt: approvedAt, reason: String(body.note || "Rejected by Platform Owner").slice(0, 240) };
+    const { data: reviewed, error: reviewError } = await admin.from("nova_learning_candidates")
+      .update({ status: nextStatus, release, version: candidate.version + 1, updated_at: approvedAt })
+      .eq("id", candidateId).eq("status", "evaluated").eq("version", candidate.version)
+      .select("id,status,version,scope,change_type,updated_at").maybeSingle();
+    if (reviewError || !reviewed) return json({ authorized: true, error: "Candidate changed during review. Refresh and retry." }, 409, origin);
+    const { error: eventError } = await admin.from("nova_learning_events").insert({
+      candidate_id: candidateId, actor_id: user.id, event_type: nextStatus,
+      evidence: { ownerDecision: body.decision, version: reviewed.version, evaluationPassed: candidate.evaluation?.passed === true }
+    });
+    if (eventError) return json({ authorized: true, error: "Review was saved but its audit event could not be recorded." }, 503, origin);
+    return json({ authorized: true, review: reviewed }, 200, origin);
   }
 
   if (body.action === "incidents_overview") {
