@@ -17,7 +17,7 @@
 - Existing deterministic acceptance coverage includes a generated 1,200-variation business-intent corpus in `assistant-scenario-evaluation.test.mjs`.
 - Existing request metrics record request class, provider/model labels, status, duration and TTFT only; prompt text, response text, workspace IDs and customer payloads are excluded.
 - Existing SLO breach events are persisted idempotently and contain only bounded routing/timing metadata.
-- `docs/NOVA-OBSERVABILITY.md` confirms there is no durable product SLO dashboard or external notification delivery yet. Production metric migration/sample-window verification is not complete; do not claim production SLOs or create a misleading green status.
+- The repository now includes a private Owner Controls → Nova AI Monitoring panel backed by a service-role-only aggregate RPC (migration `20261207120000_owner_controls_nova_monitoring.sql`). It reports 24-hour latency/errors/SLO events, scheduled-task health and seven-day provider/model breakdowns without exposing prompts or customer payloads. Production migration application and a representative sample window remain unverified; external notification delivery and retention policy are not implemented. Do not claim production SLOs or show a misleading green status.
 - `docs/NOVA-SECURITY-VERIFICATION.md` is a dated read-only snapshot, not a blanket security certification. It explicitly leaves authenticated cross-workspace browser tests, role-by-role business-action tests, durable metric retention/alert delivery and isolated restore drills open.
 
 ## Open-source review
