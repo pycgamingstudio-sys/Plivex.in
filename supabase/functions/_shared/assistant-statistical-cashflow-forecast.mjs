@@ -4,7 +4,7 @@ const finite = (value) => {
   return Number.isFinite(number) ? number : null;
 };
 const monthKey = (value) => {
-  const match = String(value || "").match(/^(\\d{4})-(\\d{2})/);
+  const match = String(value || "").match(/^(\d{4})-(\d{2})/);
   if (!match) return null;
   const year = Number(match[1]), month = Number(match[2]);
   return month >= 1 && month <= 12 ? year * 12 + month - 1 : null;
