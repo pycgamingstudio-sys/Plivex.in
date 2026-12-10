@@ -265,3 +265,16 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - Extended `supabase/tests/nova-slo-alerts.integration.sql` with expired/recent synthetic rows, retention-window assertions, role grants and cron schedule checks.
 - Extended Global Foundation disposable PostgreSQL workflow to apply the Nova metric/SLO/retention migrations and run the integration suite.
 - This affects only privacy-minimized Nova telemetry; no conversation history, customer data, business records or production data are deleted.
+
+
+## Phase 4 exact-head verification — 2026-12-10
+
+- Final verified branch head before this log entry: `0fc61df44135b4776be78d49ce676e49e48a5103`.
+- GitHub Actions on that exact head: **CI PASS** (`48530051894`), **migration validation PASS** (`48530051879`), **Global Foundation CI PASS** (`48530051960`), **CodeQL PASS** (`48530051893`), and **isolated Cloudflare PR preview PASS** (`48530051878`).
+- CI included architecture boundaries, Nova 21-item acceptance ledger, membership/workspace/global/assistant tests, the new retrieval/write authorization source-contract tests, lint, typecheck, normal and unified production builds, and desktop/mobile Playwright smoke tests.
+- Migration validation completed all Edge Function typechecks, refund regression, lint, membership tests, production build and desktop/mobile browser smoke tests.
+- Global Foundation CI completed disposable candidate replay, Global isolation tests, actual rollback, Nova SLO privacy/permissions/retention integration tests, team RBAC and business-insight regression.
+- CodeQL reported success. The dedicated PR preview Worker deployed successfully; production was not deployed.
+- The retention migration and its integration test are now part of the branch; they apply only to Nova operational telemetry, not business records or conversation data.
+- This log-only commit changes no runtime behavior. Its new exact head must still receive the final CI/CodeQL/preview rerun before the PR is marked ready.
+- Merge and production deployment remain owner-approved release actions.
