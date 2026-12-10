@@ -371,7 +371,7 @@ function validUuid(value: unknown) {
 }
 
 async function novaAgentWorkflow(ctx: any, body: any) {
-  if (!["admin", "manager", "employee", "accountant"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
   const action = String(body.action || "");
   const table = ctx.admin.from("nova_agent_workflows");
   if (action === "nova.workflow.create") {
