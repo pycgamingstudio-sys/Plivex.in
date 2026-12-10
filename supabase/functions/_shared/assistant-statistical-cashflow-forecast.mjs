@@ -28,6 +28,7 @@ function oneStepForecast(values) {
   return level + trend * 0.5;
 }
 
+/** @param {{ movements?: Array<Record<string, unknown>>, asOfDate?: string, horizon?: number }} input */
 export function buildNovaStatisticalCashflowForecast({ movements = [], asOfDate, horizon = 3 } = {}) {
   const asOfMonth = monthKey(asOfDate || new Date().toISOString().slice(0, 10));
   if (asOfMonth === null) return { status: "unavailable", reason: "invalid_as_of_date", forecasts: [] };
