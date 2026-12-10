@@ -91,3 +91,13 @@ Research included each repository's README, root license and representative sour
 - Netlify deploy-preview status: success. Production Cloudflare Worker was not deployed.
 - No live scheduled-task execution, production database write, SQL migration, secret/provider change or merge was performed.
 - Phase 3 implementation is complete for the agreed safe scope. Learned forecasting remains intentionally deferred until enough historical observations exist for backtesting/calibration; the existing three-month estimate remains explicitly rule-based. Causal analysis remains deferred until defensible assumptions can be declared. PR #398 is ready for review and awaits explicit merge approval.
+
+
+## Final PR-head verification — 2026-12-10
+
+- Final PR #398 head: `a9ca0ed40ccded0f5262401c8896d43ce3948671`.
+- Fresh checks on this exact head all passed: CI `48514378970`; Global Foundation CI `48514379153`; migration validation `48514378956`; CodeQL `48514378955`; isolated Cloudflare PR preview `48514379108`; Netlify deploy-preview status success.
+- CI verified assistant/global suites, lint, TypeScript, standard/unified builds, architecture/navigation checks and mocked browser workflows. Global Foundation CI verified disposable migration replay/isolation. Migration validation verified Deno Edge entrypoint types, lint/build and desktop/mobile browser smoke. Security analysis and dedicated Cloudflare preview succeeded.
+- PR #398 remains open and mergeable. No merge or production deployment; Cloudflare preview is isolated and is not production.
+- No live cron execution, production database write, SQL migration, secret/provider change.
+- Phase 3 safe-scope delivery is complete. Learned forecasting and causal inference remain deferred pending sufficient historical data, backtesting/calibration and defensible assumptions; the current three-month cash-flow estimate remains rule-based.
