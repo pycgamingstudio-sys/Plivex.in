@@ -192,7 +192,8 @@ export function createNovaAdapter({ workspaceId, userId }) {
   async function uploadAttachment(file, conversationId) {
     requireScope();
     if (!file || !conversationId) throw new Error("A valid conversation and attachment are required.");
-    const mimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+    const rawMimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+    const mimeType = rawMimeType === "audio/m4a" || rawMimeType === "audio/x-m4a" ? "audio/mp4" : rawMimeType === "audio/x-wav" ? "audio/wav" : rawMimeType === "audio/mp3" ? "audio/mpeg" : rawMimeType;
     if (!/^(image\/(jpeg|png|webp)|application\/pdf|audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac))$/i.test(mimeType) || file.size > 8 * 1024 * 1024) {
       throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio files up to 8 MB.");
     }
@@ -224,7 +225,8 @@ export function createNovaAdapter({ workspaceId, userId }) {
     let audio = null;
     const file = files?.[0];
     if (file) {
-      const fileMimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+      const rawFileMimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+      const fileMimeType = rawFileMimeType === "audio/m4a" || rawFileMimeType === "audio/x-m4a" ? "audio/mp4" : rawFileMimeType === "audio/x-wav" ? "audio/wav" : rawFileMimeType === "audio/mp3" ? "audio/mpeg" : rawFileMimeType;
       const audioFile = /^audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac)$/i.test(fileMimeType);
       if (!audioFile && !/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(fileMimeType)) {
         throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio attachments.");
