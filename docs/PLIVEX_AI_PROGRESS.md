@@ -502,3 +502,13 @@ This section supersedes older in-progress/open-PR status notes above where later
 
 - The Learning Center now has a persisted retrieval-tuning lifecycle: aggregate response feedback into evidence snapshots only when each bucket has at least five responses; let the Platform Owner propose a bounded retrieval result-count candidate; run an offline synthetic-fixture benchmark for quality, grounding, adversarial marking and workspace isolation; approve only passing candidates; stage to a deterministic 10% workspace cohort; raise rollout to 50% or 100%; or roll back to the previous active config. A partial unique index allows only one staged candidate at a time.
 - Runtime retrieval reads the approved config by stable workspace hash. Existing opted-in OCR documents are lazily backfilled one relevant document per search request, while lexical retrieval remains available as the fallback. Only top-result count is tunable in this first evaluator. Chunk size, overlap and similarity threshold remain fixed until a complete reindex/semantic benchmark exists. No prompt/model weights or customer records are changed by this learning pipeline.
+
+
+## Phase 6 production deployment verification — 2026-12-10
+
+- PR #401 merged to `main`: merge commit `a5f6748efda9287a2d48406b6b11f2baf774d16b`.
+- Production migration `20261210140000_nova_phase6_persistence.sql` applied successfully. Post-apply checks confirmed pgvector in `extensions`, all eight new persistence tables with RLS enabled, client-role access denied, service-role RPC access, vector index and single-staged-candidate guard. New learning evidence/candidate/runtime tables are empty; no customer rows were written.
+- Supabase Edge Functions active: `assistant-chat` v124 (JWT required), `workspace-platform` v19 (existing internal-auth configuration preserved), and `owner-controls` v16 (JWT required). Deployed source checks confirmed audio/forecast/causal, hybrid RAG/lazy backfill/durable workflows/runtime retrieval, and owner learning lifecycle actions respectively.
+- Cloudflare Worker `plivex-in` production deployment succeeded in workflow `48602469528`; 76 assets uploaded, 41 reused.
+- Post-merge CI `48602469318`, CodeQL `48602469336`, and Cloudflare deploy `48602469528` all succeeded. PR validation also passed: 377 Node tests, 42 browser smoke checks (1 skipped), isolated migration replay, Phase 6 privacy/privilege assertions and disposable rollback verification.
+- A direct external HTTP page-open check was unavailable in this environment; deployment status is confirmed by the successful Cloudflare workflow and uploaded Worker artifact, not by claiming a separate browser smoke test.
