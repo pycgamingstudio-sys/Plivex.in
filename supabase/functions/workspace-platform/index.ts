@@ -12,6 +12,7 @@ const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin
 const json = (body: unknown, status = 200, origin: string | null = null) => new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const encoder = new TextEncoder();
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
+const novaSemanticRagEnabled = () => Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") !== "false";
 const HEX = /^[a-f0-9]{64}$/;
 const clean = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
 const sha256 = async (value: string | Uint8Array) => {
@@ -177,7 +178,7 @@ async function processOcr(ctx: any, body: any) {
   const { data: completed, error: updateError } = await ctx.admin.rpc("complete_document_ocr_job", { p_job_id: jobId, p_extracted_data: extracted, p_model_name: model });
   if (updateError || completed?.id !== jobId) throw new Error("OCR_SAVE_FAILED");
   let semanticIndexStatus = "disabled";
-  if (extracted.knowledge_enabled === true && Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") === "true") {
+  if (extracted.knowledge_enabled === true && novaSemanticRagEnabled()) {
     try {
       await indexNovaSemanticDocument(ctx, jobId, extracted);
       semanticIndexStatus = "indexed";
