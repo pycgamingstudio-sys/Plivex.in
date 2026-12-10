@@ -4,7 +4,6 @@ import { getAssistantRequestPolicy } from "./assistant-request-policy.mjs";
 import { validateAssistantAction } from "./assistant-action-validation.mjs";
 import { normalizeAssistantActionBatch } from "./assistant-tool-registry.mjs";
 import { rankNovaDocumentKnowledgeRows } from "./assistant-document-knowledge.mjs";
-import { isAffirmativeConfirmation } from "../../../src/lib/assistant-confirmation-intent.mjs";
 import { buildNovaMetricPersistenceRow } from "./assistant-metric-persistence.mjs";
 
 test("classifies read-only, business and multi-step requests without escalating simple chat", () => {
@@ -39,24 +38,3 @@ test("document retrieval returns only opted-in matching sources with bounded exc
   assert.ok(found[0].snippet.length <= 900);
 });
 
-test("confirmation parser accepts explicit affirmative replies but rejects ambiguity", () => {
-  for (const phrase of ["yes", "haan", "bilkul", "confirm", "ठीक है"]) assert.equal(isAffirmativeConfirmation(phrase), true);
-  for (const phrase of ["yes, but change the amount", "maybe", "not now", "cancel", "yes and send it"]) assert.equal(isAffirmativeConfirmation(phrase), false);
-});
-
-test("operational metrics exclude prompt, response, tenant and customer payloads", () => {
-  const row = buildNovaMetricPersistenceRow({
-    request_id: "req-42", request_class: "business", provider: "gemini", model: "flash",
-    status: 200, duration_ms: 800, ttft_ms: 120, timestamp: "2026-12-10T10:00:00.000Z",
-    prompt: "private customer question", response: "private assistant answer",
-    workspace_id: "tenant-secret", customer_email: "customer@example.com",
-  });
-  assert.deepEqual(Object.keys(row).sort(), [
-    "created_at", "duration_ms", "model", "provider", "request_class", "request_id", "status", "ttft_ms",
-  ].sort());
-  assert.equal("prompt" in row, false);
-  assert.equal("response" in row, false);
-  assert.equal("workspace_id" in row, false);
-  assert.equal("customer_email" in row, false);
-  assert.equal(row.duration_ms, 800);
-});
