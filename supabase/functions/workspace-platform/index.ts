@@ -303,6 +303,29 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
   return { ok: true, jobId };
 }
 
+
+async function submitNovaFeedback(ctx: any, body: any) {
+  if (!["admin", "manager", "employee", "accountant", "storekeeper"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  const conversationId = clean(body.conversationId, 36);
+  const messageId = clean(body.messageId, 36);
+  const feedback = clean(body.feedback, 16);
+  const reasonCode = clean(body.reasonCode, 32) || null;
+  if (!validUuid(conversationId) || !validUuid(messageId) || !["positive", "negative"].includes(feedback)) throw new Error("INVALID_FEEDBACK");
+  if (reasonCode && !["incorrect", "incomplete", "unclear", "not_relevant", "other"].includes(reasonCode)) throw new Error("INVALID_FEEDBACK_REASON");
+  const { data: message, error: messageError } = await ctx.admin.from("nova_messages")
+    .select("id").eq("id", messageId).eq("conversation_id", conversationId)
+    .eq("workspace_id", ctx.workspaceId).eq("user_id", ctx.user.id).eq("role", "assistant").maybeSingle();
+  if (messageError || !message) throw new Error("ASSISTANT_MESSAGE_NOT_FOUND");
+  const { data, error } = await ctx.admin.from("nova_interaction_feedback").upsert({
+    workspace_id: ctx.workspaceId, created_by: ctx.user.id,
+    conversation_id: conversationId, message_id: messageId,
+    feedback, reason_code: reasonCode, updated_at: new Date().toISOString(),
+  }, { onConflict: "workspace_id,created_by,message_id" })
+    .select("id,feedback,reason_code,created_at,updated_at").single();
+  if (error || !data) throw new Error("FEEDBACK_SAVE_FAILED");
+  return { ok: true, feedback: data };
+}
+
 function validUuid(value: unknown) {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -565,6 +588,7 @@ Deno.serve(async (req: Request) => {
       await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"document.signing_request_revoked",entity_type:"signature_request",entity_id:data.id,metadata:{}});
       result={ok:true};
     }
+    else if (body.action === "nova.feedback.submit") result = await submitNovaFeedback(ctx,body);
     else if (body.action?.startsWith("nova.workflow.")) result = await novaAgentWorkflow(ctx,body);
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
     else if (body.action === "ocr.search") result = await searchOcrKnowledge(ctx,body);
