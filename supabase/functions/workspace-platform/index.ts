@@ -451,12 +451,12 @@ async function novaAgentWorkflow(ctx: any, body: any) {
   } else if (action === "nova.workflow.approval") {
     if (typeof body.approved !== "boolean") throw new Error("EXPLICIT_APPROVAL_DECISION_REQUIRED");
     transition = resumeNovaWorkflowAfterApproval(current.checkpoint, { approved: body.approved, now });
-    eventType = body.approved ? "approval_granted" : "approval_denied";
+    eventType = transition.workflow?.status === "failed" ? "failed" : body.approved ? "approval_granted" : "approval_denied";
   } else if (action === "nova.workflow.cancel") {
     transition = current.status === "awaiting_approval"
       ? resumeNovaWorkflowAfterApproval(current.checkpoint, { approved: false, now })
       : advanceNovaWorkflow(current.checkpoint, { now, cancelled: true });
-    eventType = "cancelled";
+    eventType = transition.workflow?.status === "failed" ? "failed" : "cancelled";
   } else {
     throw new Error("UNKNOWN_ACTION");
   }
