@@ -5,6 +5,7 @@ import { validateAssistantAction } from "./assistant-action-validation.mjs";
 import { normalizeAssistantActionBatch } from "./assistant-tool-registry.mjs";
 import { rankNovaDocumentKnowledgeRows } from "./assistant-document-knowledge.mjs";
 import { isAffirmativeConfirmation } from "../../../src/lib/assistant-confirmation-intent.mjs";
+import { buildNovaMetricPersistenceRow } from "./assistant-metric-persistence.mjs";
 
 test("classifies read-only, business and multi-step requests without escalating simple chat", () => {
   assert.equal(getAssistantRequestPolicy().requestClass, "simple");
@@ -22,6 +23,7 @@ test("model-proposed write actions remain allow-listed, validated and bounded", 
   assert.equal(normalizeAssistantActionBatch([{ type: "delete_workspace", payload: {} }], validateAssistantAction).error, "UNSUPPORTED_OR_INVALID_ACTION");
   assert.equal(normalizeAssistantActionBatch(Array.from({ length: 11 }, () => valid), validateAssistantAction).error, "TOO_MANY_ACTIONS");
   assert.equal(normalizeAssistantActionBatch([valid, { type: "create_client", payload: {} }], validateAssistantAction).error, "UNSUPPORTED_OR_INVALID_ACTION");
+  assert.equal(normalizeAssistantActionBatch([valid, valid], validateAssistantAction).actions.length, 1);
 });
 
 test("document retrieval returns only opted-in matching sources with bounded excerpts", () => {
@@ -40,4 +42,21 @@ test("document retrieval returns only opted-in matching sources with bounded exc
 test("confirmation parser accepts explicit affirmative replies but rejects ambiguity", () => {
   for (const phrase of ["yes", "haan", "bilkul", "confirm", "ठीक है"]) assert.equal(isAffirmativeConfirmation(phrase), true);
   for (const phrase of ["yes, but change the amount", "maybe", "not now", "cancel", "yes and send it"]) assert.equal(isAffirmativeConfirmation(phrase), false);
+});
+
+test("operational metrics exclude prompt, response, tenant and customer payloads", () => {
+  const row = buildNovaMetricPersistenceRow({
+    request_id: "req-42", request_class: "business", provider: "gemini", model: "flash",
+    status: 200, duration_ms: 800, ttft_ms: 120, timestamp: "2026-12-10T10:00:00.000Z",
+    prompt: "private customer question", response: "private assistant answer",
+    workspace_id: "tenant-secret", customer_email: "customer@example.com",
+  });
+  assert.deepEqual(Object.keys(row).sort(), [
+    "created_at", "duration_ms", "model", "provider", "request_class", "request_id", "status", "ttft_ms",
+  ].sort());
+  assert.equal("prompt" in row, false);
+  assert.equal("response" in row, false);
+  assert.equal("workspace_id" in row, false);
+  assert.equal("customer_email" in row, false);
+  assert.equal(row.duration_ms, 800);
 });
