@@ -70,7 +70,7 @@ test("retrieves the matching OCR chunk with normalized-text provenance", () => {
   }], "settlement due 45 calendar days");
   assert.equal(result.length, 1);
   assert.match(result[0].snippet, /settlement is due within 45 calendar days/);
-  assert.match(result[0].chunk_ref, /^DOC-CHUNK-TEST-01#chunk-\\d{3}$/);
+  assert.match(result[0].chunk_ref, /^DOC-CHUNK-TEST-01#chunk-\d{3}$/);
   assert.ok(result[0].character_start > 0);
   assert.ok(result[0].character_end > result[0].character_start);
   assert.equal(result[0].provenance, "normalized_ocr_text_character_range");
