@@ -69,7 +69,7 @@ Status meanings: **Existing** = verified capability already present; **Partial**
 
 The helper derives bounded edges only from the authenticated context already loaded by Nova. It covers supported relationships such as invoice/client/line/reminder/allocation, purchase order/receipt/stock/batch/warehouse/transfer and lead/activity, plus country-scoped product/stock/warehouse/approval references. IDs are namespaced by source context to avoid accidental joins between separate schemas. The graph is explanatory context only: it does not query data, authorize writes, infer missing records or replace assistant-confirm.
 
-**Verification state:** tests have been authored and wired into the assistant suite; exact-head CI, Deno checks and parity verification have not yet run. This slice is not merged or deployed.
+**Verification state on initial PR head `c79e3a3bf8ab45d11e4716f4bb5d8ca83b7e98fa`:** the assistant suite (including graph tests), lint, TypeScript typecheck, production build, unified build/config checks, Deno Edge Function type-check, India regression, Global/country-selection tests, disposable migration replay/rollback, migration validation, CodeQL and isolated Cloudflare preview passed. The main CI workflow's final disposable Playwright browser smoke step was still running at the time of the checkpoint; the separate migration-validation workflow's desktop/mobile smoke tests passed. The PR is draft, not merged or deployed.
 
 ## 4. Open-source / platform research and decisions
 
