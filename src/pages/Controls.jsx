@@ -343,7 +343,7 @@ export default function Controls() {
     try {
       const { data, error } = await supabase.functions.invoke("owner-controls", { body: { action, ...payload } });
       if (error || !data?.authorized || data?.error) throw new Error(error?.message || data?.error || "Nova learning action could not be verified.");
-      setNovaLearningMessage(successMessage);
+      setNovaLearningMessage(data.message || successMessage);
       await refreshNovaLearning();
     } catch (e) {
       setNovaLearningError(e?.message || "Nova learning action failed.");
