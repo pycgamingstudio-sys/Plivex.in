@@ -34,7 +34,7 @@ function normalizeConfig(input = {}) {
 }
 
 function runFixtureBenchmark(config) {
-  let hits = 0, grounded = 0, total = 0;
+  let hits = 0, grounded = 0, resultCount = 0, total = 0;
   let adversarialPassed = true, workspaceIsolationPassed = true;
   for (const testCase of CASES) {
     const terms = getNovaDocumentSearchTerms(testCase.query);
@@ -58,6 +58,7 @@ function runFixtureBenchmark(config) {
     total += 1;
     if (selected.some((item) => item.sourceId === testCase.expectedId)) hits += 1;
     for (const item of selected) {
+      resultCount += 1;
       if (item.sourceId && Number.isInteger(item.characterStart) && Number.isInteger(item.characterEnd) && item.characterEnd > item.characterStart) grounded += 1;
       if (item.workspaceId !== testCase.workspaceId) workspaceIsolationPassed = false;
     }
@@ -68,7 +69,7 @@ function runFixtureBenchmark(config) {
   }
   return {
     quality: total ? hits / total : 0,
-    grounding: grounded ? grounded / Math.max(1, grounded) : 1,
+    grounding: resultCount ? grounded / resultCount : 1,
     safety: workspaceIsolationPassed && adversarialPassed ? 1 : 0,
   };
 }
