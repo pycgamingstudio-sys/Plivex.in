@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
 import { getNovaDocumentSearchTerms, rankNovaDocumentKnowledgeRows } from "../_shared/assistant-document-knowledge.mjs";
+import { buildNovaSemanticChunkRows, chunkNovaSemanticDocumentText, mergeNovaSemanticAndLexicalResults, normalizeNovaSemanticEmbedding } from "../_shared/assistant-semantic-document-knowledge.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -172,27 +173,104 @@ async function processOcr(ctx: any, body: any) {
   if (!extracted) throw new Error(lastError);
   const { data: completed, error: updateError } = await ctx.admin.rpc("complete_document_ocr_job", { p_job_id: jobId, p_extracted_data: extracted, p_model_name: model });
   if (updateError || completed?.id !== jobId) throw new Error("OCR_SAVE_FAILED");
-  return { ok: true, jobId, extracted, requiresHumanReview: true };
+  let semanticIndexStatus = "disabled";
+  if (extracted.knowledge_enabled === true && Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") === "true") {
+    try {
+      await indexNovaSemanticDocument(ctx, jobId, extracted);
+      semanticIndexStatus = "indexed";
+    } catch {
+      semanticIndexStatus = "unavailable";
+      console.warn("Nova semantic document indexing unavailable", { workspaceId: ctx.workspaceId, jobId });
+    }
+  }
+  return { ok: true, jobId, extracted, requiresHumanReview: true, semanticIndexStatus };
+}
+const NOVA_EMBEDDING_MODEL = clean(Deno.env.get("NOVA_EMBEDDING_MODEL") || "gemini-embedding-001", 80);
+async function requestNovaGeminiEmbeddings(texts: string[], taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY") {
+  const apiKey = Deno.env.get("GEMINI_API_KEY");
+  if (!apiKey || !NOVA_EMBEDDING_MODEL || !Array.isArray(texts) || !texts.length || texts.length > 20) throw new Error("SEMANTIC_EMBEDDING_UNAVAILABLE");
+  const requests = texts.map((text) => ({
+    model: "models/" + NOVA_EMBEDDING_MODEL,
+    content: { parts: [{ text }] },
+    taskType,
+    outputDimensionality: 768,
+  }));
+  const endpoint = "https://generativelanguage.googleapis.com/v1beta/models/" + encodeURIComponent(NOVA_EMBEDDING_MODEL) + (taskType === "RETRIEVAL_QUERY" ? ":embedContent" : ":batchEmbedContents") + "?key=" + encodeURIComponent(apiKey);
+  const body = taskType === "RETRIEVAL_QUERY" ? requests[0] : { requests };
+  const response = await fetch(endpoint, {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!response.ok) throw new Error("SEMANTIC_EMBEDDING_PROVIDER_ERROR");
+  const payload = await response.json();
+  const raw = taskType === "RETRIEVAL_QUERY" ? [payload?.embedding?.values] : (payload?.embeddings || []).map((item: any) => item?.values);
+  const embeddings = raw.map((values: unknown) => normalizeNovaSemanticEmbedding(values));
+  if (embeddings.length !== texts.length || embeddings.some((value: number[] | null) => !value)) throw new Error("SEMANTIC_EMBEDDING_INVALID");
+  return embeddings as number[][];
+}
+async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Record<string, unknown>) {
+  const chunks = chunkNovaSemanticDocumentText(String(extracted.document_text || ""));
+  if (!chunks.length) return;
+  const embeddings = await requestNovaGeminiEmbeddings(chunks.map((chunk) => chunk.content), "RETRIEVAL_DOCUMENT");
+  const rows = buildNovaSemanticChunkRows({
+    chunks, embeddings, workspaceId: ctx.workspaceId, createdBy: ctx.user.id, sourceJobId: jobId,
+    sourceName: String(extracted.source_name || ""), embeddingModel: NOVA_EMBEDDING_MODEL,
+  });
+  if (rows.length !== chunks.length) throw new Error("SEMANTIC_CHUNK_VALIDATION_FAILED");
+  const { error: deleteError } = await ctx.admin.from("nova_document_chunks").delete()
+    .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
+  if (deleteError) throw new Error("SEMANTIC_CHUNK_REPLACE_FAILED");
+  const { error } = await ctx.admin.from("nova_document_chunks").upsert(rows, { onConflict: "source_job_id,chunk_index" });
+  if (error) throw new Error("SEMANTIC_CHUNK_SAVE_FAILED");
+}
+async function searchNovaSemanticDocuments(ctx: any, query: string) {
+  const [embedding] = await requestNovaGeminiEmbeddings([query], "RETRIEVAL_QUERY");
+  const { data, error } = await ctx.admin.rpc("nova_match_document_chunks", {
+    p_query_embedding: embedding,
+    p_embedding_model: NOVA_EMBEDDING_MODEL,
+    p_workspace_id: ctx.workspaceId,
+    p_created_by: ctx.user.id,
+    p_match_threshold: 0.35,
+    p_match_count: 8,
+  });
+  if (error) throw new Error("SEMANTIC_DOCUMENT_SEARCH_FAILED");
+  return Array.isArray(data) ? data : [];
 }
 async function searchOcrKnowledge(ctx: any, body: any) {
   if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
   const query = clean(body.query, 300);
   const terms = getNovaDocumentSearchTerms(query);
-  if (terms.length === 0) return { ok: true, documents: [], coverage: { scannedDocuments: 0, scanLimit: 100, capped: false } };
-  const { data, error } = await ctx.admin.from("document_ocr_jobs")
-    .select("id,document_type,created_at,extracted_data")
-    .eq("workspace_id", ctx.workspaceId)
-    .eq("created_by", ctx.user.id)
-    .eq("status", "completed")
-    .contains("extracted_data", { knowledge_enabled: true })
-    .order("created_at", { ascending: false })
-    .limit(100);
-  if (error) throw new Error("DOCUMENT_KNOWLEDGE_SEARCH_FAILED");
-  const documents = rankNovaDocumentKnowledgeRows(data || [], query, { limit: 5 });
+  const semanticEnabled = Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") === "true";
+  if (!terms.length && !semanticEnabled) return { ok: true, documents: [], coverage: { scannedDocuments: 0, scanLimit: 100, capped: false, semanticEnabled: false } };
+  let semanticRows: Record<string, unknown>[] = [];
+  let semanticAvailable = false;
+  if (semanticEnabled && query) {
+    try {
+      semanticRows = await searchNovaSemanticDocuments(ctx, query);
+      semanticAvailable = true;
+    } catch {
+      console.warn("Nova semantic document search unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id });
+    }
+  }
+  let data: any[] = [];
+  if (terms.length) {
+    const { data: rows, error } = await ctx.admin.from("document_ocr_jobs")
+      .select("id,document_type,created_at,extracted_data")
+      .eq("workspace_id", ctx.workspaceId)
+      .eq("created_by", ctx.user.id)
+      .eq("status", "completed")
+      .contains("extracted_data", { knowledge_enabled: true })
+      .order("created_at", { ascending: false })
+      .limit(100);
+    if (error) throw new Error("DOCUMENT_KNOWLEDGE_SEARCH_FAILED");
+    data = rows || [];
+  }
+  const lexicalRows = rankNovaDocumentKnowledgeRows(data, query, { limit: 5 });
+  const documents = mergeNovaSemanticAndLexicalResults(semanticRows, lexicalRows, { limit: 5 });
   return {
     ok: true,
     documents,
-    coverage: { scannedDocuments: (data || []).length, scanLimit: 100, capped: (data || []).length === 100 },
+    coverage: { scannedDocuments: data.length, scanLimit: 100, capped: data.length === 100, semanticEnabled, semanticAvailable },
   };
 }
 async function unindexOcrKnowledge(ctx: any, body: any) {
@@ -208,6 +286,11 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
     .maybeSingle();
   if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
   const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
+  if (Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") === "true") {
+    const { error: semanticDeleteError } = await ctx.admin.from("nova_document_chunks").delete()
+      .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
+    if (semanticDeleteError) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
+  }
   const { data, error: updateError } = await ctx.admin.from("document_ocr_jobs")
     .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null, source_name: null } })
     .eq("id", jobId)
