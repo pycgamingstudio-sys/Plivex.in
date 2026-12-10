@@ -400,7 +400,7 @@ async function novaAgentWorkflow(ctx: any, body: any) {
     return { ok: true, workflow: { id: data?.[0]?.workflow_id || id, workflow_type: workflowType, status: workflow.status, current_step: 0, version: 1, deadline_at: new Date(workflow.deadlineAt).toISOString(), checkpoint: workflow } };
   }
   if (action === "nova.workflow.list") {
-    const { data, error } = await table.select("id,workflow_type,status,current_step,version,deadline_at,last_error_code,created_at,updated_at")
+    const { data, error } = await table.select("id,workflow_type,status,current_step,version,deadline_at,last_error_code,checkpoint,created_at,updated_at")
       .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).order("updated_at", { ascending: false }).limit(20);
     if (error) throw new Error("WORKFLOW_LIST_FAILED");
     return { ok: true, workflows: data || [] };
