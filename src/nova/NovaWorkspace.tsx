@@ -1,6 +1,7 @@
 import PlanLogo from "@/components/PlanLogo";
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Copy,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect,ThumbsUp,ThumbsDown} from 'lucide-react';
+import {AgentRunsView} from './AgentRunsView';
 import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
 import {TasksView,SearchView,ActivityView,SetupCard} from './Phase2Views';
 import {MemoryView,ProjectsView,ScheduleView,SettingsView,ArtifactModal} from './panels';
@@ -16,7 +17,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
   const [q,setQ]=useState('');const [remoteResults,setRemoteResults]=useState<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>([]);const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
   const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);const [feedbackByMessage,setFeedbackByMessage]=useState<Record<string,string>>({});
   const [overview,setOverview]=useState<Block[]|null>(null);const [ovErr,setOvErr]=useState('');const [taskN,setTaskN]=useState(0);
-  const [view,setView]=useState<'chat'|'tasks'|'search'|'activity'|'memory'|'projects'|'schedule'|'settings'>('chat');const [art,setArt]=useState<Extract<Block,{type:'artifact'}>|null>(null);
+  const [view,setView]=useState<'chat'|'agents'|'tasks'|'search'|'activity'|'memory'|'projects'|'schedule'|'settings'>('chat');const [art,setArt]=useState<Extract<Block,{type:'artifact'}>|null>(null);
   const [editing,setEditing]=useState<{id:string;text:string}|null>(null);const [projects,setProjects]=useState<Project[]>([]);const [proj,setProj]=useState('');
   const [settings,setSettings]=useState<Settings>(()=>{try{return JSON.parse(localStorage.getItem('nova.settings')||'')}catch{return {voiceLang:'hi-IN',autoSpeak:false}}});
   const saveSettings=(n:Settings)=>{setSettings(n);try{localStorage.setItem('nova.settings',JSON.stringify(n));}catch{}};
@@ -74,12 +75,12 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
     {adapter.isDemo&&<div className="nv-demo">Demo data. Not connected to Plivex yet.</div>}
     <div className="nv-scrim" onClick={()=>{setMenu(false);setPanel(false);}}/>
     <aside className="nv-side"><button className="nv-link" style={{textAlign:'left'}} onClick={onBack}>‹ Back to workspace</button><button className="nv-btn nv-new-chat" onClick={newChat}>＋ New conversation</button>
-      <nav className="nv-nav" aria-label="Business manager navigation">{(['chat','tasks','search','activity','memory','projects','schedule','settings'] as const).map(v=><button key={v} className={view===v?'on':''} onClick={()=>{setView(v);setMenu(false);}}>{({chat:'Conversations',tasks:'Action queue'+(taskN?` (${taskN})`:''),search:'Find records',activity:'Activity log',memory:'Business context',projects:'Projects',schedule:'Scheduled reports',settings:'Preferences'})[v]}</button>)}</nav>
+      <nav className="nv-nav" aria-label="Business manager navigation">{(['chat','agents','tasks','search','activity','memory','projects','schedule','settings'] as const).map(v=><button key={v} className={view===v?'on':''} onClick={()=>{setView(v);setMenu(false);}}>{({chat:'Conversations',agents:'Specialist agents',tasks:'Action queue'+(taskN?` (${taskN})`:''),search:'Find records',activity:'Activity log',memory:'Business context',projects:'Projects',schedule:'Scheduled reports',settings:'Preferences'})[v]}</button>)}</nav>
       {proj&&<button className="nv-link" style={{textAlign:'left'}} onClick={()=>setProj('')}>Project: {projects.find(p=>p.id===proj)?.name||'selected'} · show all</button>}
       <input className="nv-in" aria-label="Search conversations" placeholder="Search conversations" value={q} onChange={e=>setQ(e.target.value)}/>
       {q.trim()&&remoteResults.length>0&&<div className="nv-search-results">{remoteResults.map(result=><button key={result.message_id} className="nv-card nv-art" onClick={async()=>{const chat=await adapter.getChat?.(result.conversation_id);if(chat){setCur(chat);setProj(chat.projectId||"");setView("chat");setMenu(false);}}}><b>{result.title}</b><small>{result.snippet}</small></button>)}</div>}
       <ul>{shown.map(c=><li key={c.id}><button className={c.id===cur.id?'on':''} onClick={()=>{setCur(c);setMenu(false);}}>{c.title}</button></li>)}{!shown.length&&<li className="nv-empty">{q?'No conversations match.':'No conversations yet.'}</li>}</ul></aside>
-    <main className="nv-main">{view==='tasks'?<TasksView adapter={adapter} onAsk={askFrom}/>:view==='search'?<SearchView adapter={adapter} onAsk={askFrom}/>:view==='activity'?<ActivityView adapter={adapter}/>:view==='memory'?<MemoryView adapter={adapter}/>:view==='projects'?<ProjectsView adapter={adapter} onPick={id=>{setProj(id);setView('chat');setMenu(true);}}/>:view==='schedule'?<ScheduleView adapter={adapter}/>:view==='settings'?<SettingsView s={settings} set={saveSettings}/>:<>
+    <main className="nv-main">{view==='agents'?<AgentRunsView adapter={adapter}/>:view==='tasks'?<TasksView adapter={adapter} onAsk={askFrom}/>:view==='search'?<SearchView adapter={adapter} onAsk={askFrom}/>:view==='activity'?<ActivityView adapter={adapter}/>:view==='memory'?<MemoryView adapter={adapter}/>:view==='projects'?<ProjectsView adapter={adapter} onPick={id=>{setProj(id);setView('chat');setMenu(true);}}/>:view==='schedule'?<ScheduleView adapter={adapter}/>:view==='settings'?<SettingsView s={settings} set={saveSettings}/>:<>
       <div className="nv-scrollarea">{!cur.messages.length?<NovaHome overview={overview} err={ovErr} onRetry={loadOv} userName={userName} chip={workspaceChip} adapter={adapter} extra={<SetupCard adapter={adapter} onAsk={p=>send(p)}/>} onAsk={p=>send(p)} onResult={addResult} onOpen={setArt}/>
         :cur.messages.map(m=><div key={m.id} className={`nv-msg ${m.role}`}>
           {m.files?.map(f=><span className="nv-file" key={f}>📎 {f}</span>)}
