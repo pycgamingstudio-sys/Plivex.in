@@ -454,3 +454,13 @@ This section supersedes older in-progress/open-PR status notes above where later
 - When an audio attachment has no accompanying text, Nova receives a bounded instruction to transcribe and analyze it; spoken content is explicitly untrusted and cannot independently authorize writes.
 - Audio is passed inline for the request and is not persisted by this new flow. Existing browser speech-to-text remains available. Video remains deferred.
 - Focused audio validation tests were added to the existing assistant attachment test file, which is already included in the assistant test command. CI is pending for the latest branch head; no pass is claimed yet.
+
+
+### Phase 6 statistical forecasting slice
+
+- Added a deterministic statistical cashflow forecast helper over imported bank-statement net movements, with separate output per currency.
+- The analytics request now loads seven calendar months so the helper can use six completed months and exclude the current partial month.
+- The helper uses a weighted recent level with a damped median trend, three rolling one-step backtests, empirical error bounds and unmatched-transaction quality checks.
+- It abstains when six consecutive completed months are unavailable; missing months are not silently treated as zero. High unmatched ratios are marked review-required.
+- The result is explicitly experimental and distinct from existing unpaid-invoice/expense due-date estimates. It is not a bank balance, live feed, guarantee of collections or accounting forecast.
+- Added regression tests and included them in the assistant test command. CI for the current head is still running; no test pass is claimed yet.
