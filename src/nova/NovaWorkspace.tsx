@@ -1,6 +1,6 @@
 import PlanLogo from "@/components/PlanLogo";
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
-import {Copy,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect} from 'lucide-react';
+import {Copy,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect,ThumbsUp,ThumbsDown} from 'lucide-react';
 import type {Block,Chat,Msg,NovaAdapter,Project,Settings} from './types';
 import {TasksView,SearchView,ActivityView,SetupCard} from './Phase2Views';
 import {MemoryView,ProjectsView,ScheduleView,SettingsView,ArtifactModal} from './panels';
@@ -14,7 +14,7 @@ type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void;userName?
 export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,workspaceChip}:Props){
   const [chats,setChats]=useState<Chat[]>([]);const [cur,setCur]=useState<Chat>(()=>({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[]}));
   const [q,setQ]=useState('');const [remoteResults,setRemoteResults]=useState<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>([]);const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
-  const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);
+  const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);const [feedbackByMessage,setFeedbackByMessage]=useState<Record<string,string>>({});
   const [overview,setOverview]=useState<Block[]|null>(null);const [ovErr,setOvErr]=useState('');const [taskN,setTaskN]=useState(0);
   const [view,setView]=useState<'chat'|'tasks'|'search'|'activity'|'memory'|'projects'|'schedule'|'settings'>('chat');const [art,setArt]=useState<Extract<Block,{type:'artifact'}>|null>(null);
   const [editing,setEditing]=useState<{id:string;text:string}|null>(null);const [projects,setProjects]=useState<Project[]>([]);const [proj,setProj]=useState('');
@@ -55,6 +55,13 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
     r.onresult=(e:any)=>setText(t=>(t+' '+e.results[0][0].transcript).trim());r.start();
   }
   const speak=(s:string)=>{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(s.replace(/[#*\`|]/g,''));speechSynthesis.cancel();speechSynthesis.speak(u);};
+  async function sendFeedback(messageId:string, feedback:"positive"|"negative"){
+    if(!adapter.submitFeedback)return;
+    try{
+      await adapter.submitFeedback({conversationId:cur.id,messageId,feedback,reasonCode:feedback==="negative"?"other":undefined});
+      setFeedbackByMessage(current=>({...current,[messageId]:feedback}));
+    }catch(e){alert(String((e as Error).message||"Feedback could not be saved."));}
+  }
   const addResult=(b:Block)=>setCur(c=>{const n={...c,messages:[...c.messages,{id:uid(),role:'nova' as const,text:'',blocks:[b]}]};persist(n);if(b.type==='status'&&b.ok)loadOv();return n;});
   const newChat=()=>{setCur({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[],projectId:proj||undefined});setView('chat');setMenu(false);};
   return <div className="nv" data-menu={menu} data-panel={panel} style={{'--nv-top':'0px','--nv-bottom':'calc(88px + env(safe-area-inset-bottom, 0px))'} as React.CSSProperties}>
@@ -79,7 +86,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
           {m.role==='user'?(editing?.id===m.id?<><textarea className="nv-in" rows={3} value={editing.text} onChange={e=>setEditing({id:m.id,text:e.target.value})}/><div className="nv-row"><button className="nv-btn ghost" onClick={()=>setEditing(null)}>Cancel</button><button className="nv-btn" onClick={saveEdit}>Save and resend</button></div></>:<p className="nv-user-text" data-message-content={m.id} onContextMenu={e=>{e.preventDefault();setMessageMenu({id:m.id,x:Math.min(e.clientX,window.innerWidth-230),y:Math.min(e.clientY,window.innerHeight-230)});}} onPointerDown={e=>{if(e.pointerType==='touch'){holdTimer.current=setTimeout(()=>setMessageMenu({id:m.id,x:Math.min(e.clientX,window.innerWidth-230),y:Math.min(e.clientY,window.innerHeight-230)}),520);}}} onPointerUp={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}} onPointerLeave={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}} onPointerMove={()=>{if(holdTimer.current)clearTimeout(holdTimer.current);}}>{m.text}</p>):<>{m.text&&<Rich text={m.text}/>}{m.pending&&!m.text&&<span className="nv-dots" aria-label="Preparing your business answer"><i/><i/><i/></span>}
             {m.blocks&&<Blocks blocks={m.blocks} adapter={adapter} onResult={addResult} onOpen={setArt} onAsk={p=>send(p)}/>}
             {m.error&&<div className="nv-status bad" role="alert">{m.error} <button className="nv-link" onClick={()=>regen(m.id)}>Retry</button></div>}
-            {!m.pending&&!m.error&&m.text&&<div className="nv-message-actions" aria-label="Response actions"><button title="Copy response" aria-label="Copy response" onClick={()=>navigator.clipboard?.writeText(m.text)}><Copy size={18}/></button><button title="Listen" aria-label="Listen" onClick={()=>speak(m.text)}><Volume2 size={19}/></button>{!busy&&<button title="Regenerate" aria-label="Regenerate" onClick={()=>regen(m.id)}><RefreshCw size={18}/></button>}<button title="More options" aria-label="More options" onClick={e=>setMessageMenu({id:m.id,x:Math.min(e.currentTarget.getBoundingClientRect().right,window.innerWidth-230),y:Math.min(e.currentTarget.getBoundingClientRect().bottom,window.innerHeight-230)})}><MoreHorizontal size={19}/></button></div>}</>}
+            {!m.pending&&!m.error&&m.text&&<div className="nv-message-actions" aria-label="Response actions"><button title="Copy response" aria-label="Copy response" onClick={()=>navigator.clipboard?.writeText(m.text)}><Copy size={18}/></button><button title="Listen" aria-label="Listen" onClick={()=>speak(m.text)}><Volume2 size={19}/></button>{!busy&&<button title="Regenerate" aria-label="Regenerate" onClick={()=>regen(m.id)}><RefreshCw size={18}/></button>}<button title="More options" aria-label="More options" onClick={e=>setMessageMenu({id:m.id,x:Math.min(e.currentTarget.getBoundingClientRect().right,window.innerWidth-230),y:Math.min(e.currentTarget.getBoundingClientRect().bottom,window.innerHeight-230)})}><MoreHorizontal size={19}/></button></div>}{!m.pending&&!m.error&&m.text&&adapter.submitFeedback&&<div className="nv-message-actions" aria-label="Rate this response"><button title="Helpful" aria-label="Helpful" aria-pressed={feedbackByMessage[m.id]==="positive"} onClick={()=>sendFeedback(m.id,"positive")}><ThumbsUp size={17}/></button><button title="Not helpful" aria-label="Not helpful" aria-pressed={feedbackByMessage[m.id]==="negative"} onClick={()=>sendFeedback(m.id,"negative")}><ThumbsDown size={17}/></button>{feedbackByMessage[m.id]&&<small className="nv-muted">Feedback saved</small>}</div>}</>}
         </div>)}<div ref={end}/></div>
       <div className="nv-comp">
         {files.length>0&&<div className="nv-row">{files.map((f,i)=><span className="nv-file" key={i}>{f.name} <button className="nv-link" onClick={()=>setFiles(files.filter((_,k)=>k!==i))} aria-label="Remove">×</button></span>)}</div>}
