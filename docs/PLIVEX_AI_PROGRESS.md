@@ -195,3 +195,14 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - New commits: `816574364feaf025c97987b0b4e987d4ddde6db1` (analytics stock-flag fix), `e2252e96a95560caa657dbc10bfc7ef4e161a7c0` (regression test).
 - **Verification after these two commits:** pending. Earlier checks on `40ed14fb0546233f4b514df4a7a43366ff3c6bda` passed, but they do not verify the updated branch head. No live cron execution, staging data mutation, merge, or production deployment was performed.
 - **Remaining Phase 3 gate:** run the complete CI suite on the updated head and review all resulting checks. Forecasting remains a clearly labelled rule-based estimate in the existing product; a learned Darts model is not introduced without sufficient historical data, backtesting and calibration. No causal claims or arbitrary workflow execution are introduced.
+
+
+## Phase 3 follow-up hardening — 2026-12-10
+
+- Fixed low-stock boolean interpretation in the BI analytics helper and added regression coverage.
+- Hardened overdue-report task-local date formatting with `formatToParts`-based ISO date assembly; added timezone boundary tests for Asia/Kolkata, UTC and America/Los_Angeles.
+- Normalized written-off invoice status variants (spaces/hyphens) and added regression coverage. Shared and runner helper copies were updated in lockstep.
+- Audited the PR patches and package test command. The new scheduled-task tests are included in `test:assistant`; no new dependencies or SQL migrations were added.
+- External library review remains unchanged: Refine concepts only; n8n not adopted due commercial license constraints; DuckDB/Darts/DoWhy deferred due runtime/data/validation fit. No upstream code copied.
+- Current PR #398 head after source hardening: `de192e68fa47e7917dae508e67d51253add20559` (latest source commit; documentation checkpoint follows).
+- **Verification gate:** the previous CI/CodeQL/preview successes apply to `40ed14fb0546233f4b514df4a7a43366ff3c6bda`, not the current head. Updated-head workflow results are not yet available through the connected workflow-run lookup. No local full test execution is claimed, no live cron invoked, no merge or production deployment.
