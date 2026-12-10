@@ -206,3 +206,15 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - External library review remains unchanged: Refine concepts only; n8n not adopted due commercial license constraints; DuckDB/Darts/DoWhy deferred due runtime/data/validation fit. No upstream code copied.
 - Current PR #398 head after source hardening: `de192e68fa47e7917dae508e67d51253add20559` (latest source commit; documentation checkpoint follows).
 - **Verification gate:** the previous CI/CodeQL/preview successes apply to `40ed14fb0546233f4b514df4a7a43366ff3c6bda`, not the current head. Updated-head workflow results are not yet available through the connected workflow-run lookup. No local full test execution is claimed, no live cron invoked, no merge or production deployment.
+
+
+## Phase 3 current-head verification — 2026-12-10
+
+- Current PR #398 head verified: `8296b6df05292a7fd554f1e0aa276b6a1715e62d`.
+- CI `48513922855`: success — `test:assistant`, `test:global`, lint, typecheck, standard/unified builds, architecture/navigation guards and mocked browser workflows passed.
+- Global Foundation CI `48513923095`: success — disposable isolation/migration replay passed.
+- Migration validation `48513922868`: success — Deno/Edge type checks, lint, production build and desktop/mobile browser smoke passed.
+- CodeQL `48513922891`: success.
+- Dedicated Cloudflare PR preview `48513923466`: success. Netlify deploy-preview status also success. Neither is production deployment.
+- Phase 3 safe-scope implementation is complete and PR #398 is ready for review. No merge, production deployment, live cron execution, production database write, migration or secret change was performed.
+- Learned forecasting remains deferred pending sufficient historical data/backtesting/calibration; existing three-month forecast is rule-based. Causal analysis remains deferred pending defensible causal assumptions.
