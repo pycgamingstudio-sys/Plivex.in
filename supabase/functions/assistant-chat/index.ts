@@ -10,6 +10,7 @@ import { validateGlobalRecordUpdateAgainstContext } from "../_shared/assistant-g
 import { generateWithFallback } from "../_shared/assistant-model-router.mjs";
 import { validateAssistantAttachment } from "../_shared/assistant-attachment.mjs";
 import { validateAssistantAudioAttachment } from "../_shared/assistant-attachment.mjs";
+import { buildNovaStatisticalCashflowForecast } from "../_shared/assistant-statistical-cashflow-forecast.mjs";
 import { validateGlobalStockTransferAgainstContext } from "../_shared/assistant-global-stock-transfer-validation.mjs";
 import { validateGlobalBranchAgainstContext } from "../_shared/assistant-global-branch-validation.mjs";
 import { validateGlobalMemberPermissionAgainstContext } from "../_shared/assistant-global-member-permission-validation.mjs";
@@ -521,7 +522,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
             const globalWorkspaceAnalyticsInvocation = needsGlobalOperationalAnalytics && isGlobalWorkspace
               ? Promise.resolve(supabase.rpc("global_workspace_nova_analytics", {
                   p_workspace_id: profile.workspace_id,
-                  p_months: 6,
+                  p_months: 7,
                 })).then(({ data, error }: any) => {
                   completedAnalytics = !error && data?.ok ? { ...data, verified: true } : null;
                   return completedAnalytics;
@@ -606,6 +607,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 }).then(({ data, error }: any) => !error && Array.isArray(data?.records) ? data.records.slice(0, 500) : null).catch(() => null)
               : Promise.resolve(null);
             const assembleGlobalContext = (finance: any = null, financialStatements: any = null, globalAnalytics: any = null, clients: any = null, expenses: any = null, products: any = null, stockLevels: any = null, suppliers: any = null, transferWarehouses: any = null, transferStockLevels: any = null, branches: any = null, members: any = null, approvals: any = null) => {
+              const statisticalCashflowForecast = globalAnalytics
+                ? buildNovaStatisticalCashflowForecast({ movements: globalAnalytics.actual_cash_movements || [], asOfDate: new Date().toISOString().slice(0, 10), horizon: 3 })
+                : null;
               if (!finance && !financialStatements && !globalAnalytics && !clients && !expenses && !products && !stockLevels && !suppliers && !transferWarehouses && !transferStockLevels && !branches && !members && !approvals && !isGlobalWorkspace) return null;
               return {
                 global_workspace: isGlobalWorkspace || Boolean(finance || financialStatements || globalAnalytics || clients || expenses || products || stockLevels || suppliers || transferWarehouses || transferStockLevels || branches || members || approvals),
@@ -615,6 +619,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
                 financial_statements: financialStatements,
                 financial_statements_unavailable: needsGlobalFinanceContext && isGlobalWorkspace && !financialStatements,
                 cashflow_forecast: globalAnalytics?.cashflow_forecast || null,
+                statistical_cashflow_forecast: statisticalCashflowForecast,
+                statistical_cashflow_forecast_method: globalAnalytics ? "six completed months of imported bank-statement net movements; weighted recent level with damped median trend and rolling one-step backtest" : null,
+                statistical_cashflow_forecast_caveat: globalAnalytics ? "Experimental, currency-separated estimate only. It is not a bank balance, live bank feed, guaranteed collection, or accounting forecast. The model abstains when six consecutive completed months are unavailable and flags high unmatched-transaction ratios." : null,
                 gross_profit_estimate: globalAnalytics?.gross_profit_estimate || null,
                 gross_profit_estimate_method: globalAnalytics ? "invoice-time product purchase-cost snapshots; incomplete rows have no gross-profit amount" : null,
                 gross_profit_estimate_unavailable: needsGlobalOperationalAnalytics && isGlobalWorkspace && !globalAnalytics,
