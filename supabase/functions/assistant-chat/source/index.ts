@@ -32,6 +32,7 @@ import { validateGoodsReceiptAgainstContext } from "../../_shared/assistant-good
 import { consumeNovaRequestQuota } from "../../_shared/assistant-rate-limit.mjs";
 import { buildNovaResponseBlocks } from "../../_shared/assistant-nova-response-blocks.mjs";
 import { buildNovaRelationshipGraph } from "../../_shared/assistant-relationship-graph.mjs";
+import { verifyNovaResponse } from "../../_shared/assistant-response-verification.mjs";
 import { buildAgtiOwnerContext, readAgtiAssuranceLevel, shouldLoadAgtiOwnerContext } from "../../_shared/agti-owner-context.mjs";
 
 function persistNovaMetricInBackground(metric: Record<string, unknown>, alert: Record<string, unknown> | null = null) {
@@ -1262,6 +1263,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
     const idempotencyKey = proposedActions.length ? crypto.randomUUID() : null;
     const pendingActions = proposedActions.map((item: any) => ({ type: item.type, payload: item.payload, summary: item.summary }));
+    const verifiedResponse = verifyNovaResponse({ reply, pendingActionCount: pendingActions.length });
+    reply = verifiedResponse.reply;
     // WIRE-4: cards/tables/charts and follow-up suggestions are derived only from the verified RLS-filtered workspace context, never from model-generated figures.
     const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, globalBusinessContext, currencyCode: profile.currency_code || "INR", operationsReview });
     return json({
