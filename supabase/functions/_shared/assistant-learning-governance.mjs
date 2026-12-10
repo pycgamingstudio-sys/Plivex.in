@@ -14,13 +14,12 @@ export function createNovaLearningCandidate(input = {}) {
   const changeType = clean(input.changeType, 32);
   const evidenceIds = Array.isArray(input.evidenceIds) ? [...new Set(input.evidenceIds.map((v) => clean(v, 100)).filter(Boolean))].slice(0, MAX_EVIDENCE) : [];
   const anonymized = input.anonymized === true;
-  const ownerApproved = input.ownerApproved === true;
 
-  if (!id || !workspaceId || !ALLOWED_SCOPES.has(scope) || !ALLOWED_CHANGE_TYPES.has(changeType)) {
+  if (!id || (scope !== "global_anonymized" && !workspaceId) || !ALLOWED_SCOPES.has(scope) || !ALLOWED_CHANGE_TYPES.has(changeType)) {
     return { ok: false, error: "INVALID_CANDIDATE_CONTEXT" };
   }
   if (!evidenceIds.length) return { ok: false, error: "VERIFIED_EVIDENCE_REQUIRED" };
-  if (scope === "global_anonymized" && (!anonymized || !ownerApproved)) {
+  if (scope === "global_anonymized" && !anonymized) {
     return { ok: false, error: "GLOBAL_DATA_REQUIRES_ANONYMIZATION_AND_APPROVAL" };
   }
   if (scope !== "global_anonymized" && anonymized) {
@@ -29,7 +28,7 @@ export function createNovaLearningCandidate(input = {}) {
   return {
     ok: true,
     candidate: {
-      id, workspaceId, scope, changeType, evidenceIds,
+      id, workspaceId: scope === "global_anonymized" ? null : workspaceId, scope, changeType, evidenceIds,
       status: "proposed",
       anonymized,
       createdAt: finite(input.now) ? input.now : Date.now(),
