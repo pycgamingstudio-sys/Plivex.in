@@ -471,3 +471,15 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added an evidence gate to Nova's system instruction: causal claims require a defined intervention/timing, comparable control group, adequate pre/post observations, consistent outcome definitions and currency, pre-trend checks, and documented confounders/concurrent changes.
 - When evidence is incomplete, Nova must describe association only, identify missing evidence and explicitly state that causation cannot be established. No causal-inference engine or causal conclusion is claimed yet.
 - Kept the assistant-chat source snapshot synchronized.
+
+
+### Phase 6 verification update — 2026-12-10
+
+- Verified feature-branch head: `8021725582c09539541a128b0dd7dd8f27b301e2`.
+- GitHub Actions CI run `48572503024`: `owner-controls-migration` and `build` completed successfully. The build job passed the assistant regression suite, lint, typecheck, production build, unified build, and mocked public/authenticated Playwright workflow checks.
+- Migration validation run `48572503375`: passed.
+- Isolated PR preview run `48572503105`: passed. This is a preview deployment only, not production.
+- Global foundation isolation and migration replay run `48572502894`: both jobs passed.
+- CodeQL run `48572502956`: passed.
+- These results verify the current Phase 6 feature-branch slice only. They do not complete the full Phase 6 scope: persisted semantic/vector RAG schema and activation, durable persisted agent checkpoints/replay, full causal analysis, a persisted continuous-learning lifecycle, and the owner-only Nova Learning Center remain outstanding.
+- PR #401 remains draft and unmerged. No production deployment, production migration, secret/provider activation, or customer-data write was performed.
