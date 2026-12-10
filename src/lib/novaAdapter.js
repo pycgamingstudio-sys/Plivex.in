@@ -260,6 +260,16 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return result;
   }
 
+  async function submitFeedback({ conversationId, messageId, feedback, reasonCode }) {
+    requireScope();
+    const { data, error } = await supabase.functions.invoke("workspace-platform", {
+      body: { action: "nova.feedback.submit", conversationId, messageId, feedback, reasonCode },
+    });
+    if (error) throw asError(error, "Could not save Nova response feedback.");
+    if (!data?.ok) throw new Error(data?.error || "Could not save Nova response feedback.");
+    return data.feedback;
+  }
+
   async function confirm(actions, idempotencyKey) {
     requireScope();
     const { data, error } = await supabase.functions.invoke("assistant-confirm", {
@@ -269,5 +279,5 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return data || { ok: false, error: "No confirmation result was returned." };
   }
 
-  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, uploadAttachment, searchMessages, ask, confirm };
+  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, uploadAttachment, searchMessages, ask, confirm, submitFeedback };
 }
