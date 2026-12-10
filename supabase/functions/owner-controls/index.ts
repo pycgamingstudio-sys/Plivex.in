@@ -308,7 +308,7 @@ Deno.serve(async (req) => {
     if (evidenceListError) return json({ authorized: true, error: "Anonymized learning evidence is unavailable." }, 503, origin);
     return json({ authorized: true, learning: {
       candidates: candidates || [], evidence: evidence || [], pendingCount: pendingCount || 0,
-      feedbackSignals: { positive30d: positiveFeedback || 0, negative30d: negativeFeedback || 0 },
+      feedbackSignals: { positive30d: (positiveFeedback || 0) >= 5 ? positiveFeedback : 0, negative30d: (negativeFeedback || 0) >= 5 ? negativeFeedback : 0 },
       privacyScope: "Only anonymized global candidates and aggregate feedback counts are exposed. Workspace and personal learning records are not shown."
     } }, 200, origin);
   }
