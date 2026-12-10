@@ -480,6 +480,7 @@ declare
   v_previous uuid;
 begin
   if p_actor_id is null or p_rollout_percent not between 1 and 100 then raise exception 'INVALID_LEARNING_STAGE'; end if;
+  if exists (select 1 from public.nova_learning_runtime_config where status = 'staged') then raise exception 'ANOTHER_LEARNING_CANDIDATE_IS_STAGED'; end if;
   select * into v_candidate from public.nova_learning_candidates
   where id = p_candidate_id and scope = 'global_anonymized' and workspace_id is null
     and anonymized = true and status = 'approved' and change_type = 'retrieval'
