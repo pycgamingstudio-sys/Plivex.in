@@ -20,7 +20,7 @@ export function createNovaLearningCandidate(input = {}) {
   }
   if (!evidenceIds.length) return { ok: false, error: "VERIFIED_EVIDENCE_REQUIRED" };
   if (scope === "global_anonymized" && !anonymized) {
-    return { ok: false, error: "GLOBAL_DATA_REQUIRES_ANONYMIZATION_AND_APPROVAL" };
+    return { ok: false, error: "GLOBAL_DATA_REQUIRES_ANONYMIZATION" };
   }
   if (scope !== "global_anonymized" && anonymized) {
     return { ok: false, error: "UNEXPECTED_ANONYMIZATION_FLAG" };
