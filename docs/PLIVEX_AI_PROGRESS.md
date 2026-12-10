@@ -317,3 +317,13 @@ This section supersedes older in-progress/open-PR status notes above where later
 - PASS: assistant test suite (including the new graph tests), lint, TypeScript typecheck, production build, unified build/config checks, Deno Edge Function type-check, India regression, Global/country-selection tests, owner-controls disposable migration integration, Global Foundation disposable migration replay/rollback, migration validation, CodeQL and isolated Cloudflare preview.
 - Pending at log time: the main CI workflow's final disposable Playwright browser smoke stage. The separate migration-validation workflow completed its desktop/mobile browser smoke tests successfully.
 - The PR remains draft and no production merge/deployment or Supabase migration was performed. Any new commit invalidates this head's checks and requires exact-head reruns.
+
+
+## Phase 5 — implementation continuation (2026-12-10)
+
+- Corrected relationship-graph stock-level linking to require the explicit `product_id`; a stock-level row's own `id` is no longer treated as a product ID.
+- Removed an unused transfer-line label calculation.
+- Added a regression test proving that a stock-level row without `product_id` cannot create a false product relationship.
+- Commits: `f4b010e98d81b6aa911da10cd8d534835eada17b`, `c0302af1c2754fc0dafad3d6062f1061b143970c`.
+- Verification: pending on the new branch head; the prior five successful CI workflows were for the previous head and are not reused as evidence.
+- Phase 5 remains in progress. No merge, production migration, or production deployment has occurred.
