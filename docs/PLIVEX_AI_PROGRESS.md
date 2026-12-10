@@ -306,5 +306,14 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md` with the evidence-backed 25-pillar capability matrix, release caveats, open-source/platform decisions and staged acceptance plan.
 - Implemented a bounded relationship graph derived only from already-authorized Nova context snapshots. It does not query data or grant permissions; source IDs are namespaced and graph edges cannot authorize writes.
 - Added graph unit tests, wired them into `npm run test:assistant`, integrated the helper into assistant-chat, and synchronized the documented source parity snapshot.
-- **Verification status:** implementation and test wiring are present on the Phase 5 branch. CI, Deno type-check, source parity, India/other-country regression and build have not yet been run for this branch. No merge or production deployment has occurred.
+- **Verification status on initial PR head `c79e3a3bf8ab45d11e4716f4bb5d8ca83b7e98fa`:** `npm run test:assistant`, lint, TypeScript typecheck, production build, unified build/config verification, Deno Edge Function type-check, India regression, Global/country-selection tests, disposable owner-controls migration integration, Global Foundation CI/migration replay, migration validation, CodeQL and isolated Cloudflare preview all completed successfully. Source parity was also confirmed before PR creation. The overall CI workflow was still running its final disposable Playwright browser smoke step at the time of this log update, so the full CI workflow is not yet recorded as PASS. No merge or production deployment has occurred.
 - **External research:** Supabase pgvector is a candidate but is not enabled in production; Gemini Embedding 2 is a candidate only; LangGraph.js remains deferred pending Deno/checkpoint compatibility; Promptfoo remains deferred because current installation requirements exceed this repository's Node 20 CI runtime. No upstream code or runtime dependency was added.
+
+
+### Phase 5 initial verification checkpoint — 2026-12-10
+
+- Draft PR #400: `https://github.com/pycgamingstudio-sys/Plivex.in/pull/400`.
+- Initial tested head: `c79e3a3bf8ab45d11e4716f4bb5d8ca83b7e98fa`.
+- PASS: assistant test suite (including the new graph tests), lint, TypeScript typecheck, production build, unified build/config checks, Deno Edge Function type-check, India regression, Global/country-selection tests, owner-controls disposable migration integration, Global Foundation disposable migration replay/rollback, migration validation, CodeQL and isolated Cloudflare preview.
+- Pending at log time: the main CI workflow's final disposable Playwright browser smoke stage. The separate migration-validation workflow completed its desktop/mobile browser smoke tests successfully.
+- The PR remains draft and no production merge/deployment or Supabase migration was performed. Any new commit invalidates this head's checks and requires exact-head reruns.
