@@ -13,7 +13,7 @@ test("chunks bounded OCR text with stable offsets and overlap", () => {
   assert.equal(chunks.length, 3);
   assert.equal(chunks[0].characterStart, 0);
   assert.equal(chunks[0].characterEnd, 900);
-  assert.equal(chunks[1].characterStart, 740);
+  assert.equal(chunks[1].characterStart, 720);
   assert.equal(chunks[2].characterEnd, 2100);
 });
 
@@ -51,4 +51,16 @@ test("hybrid results prefer semantic hits, deduplicate chunks and stay bounded",
   assert.equal(result.length, 2);
   assert.equal(result[0].provenance, "gemini_embedding_vector");
   assert.equal(result[1].source_id, "doc-b");
+});
+
+test("semantic and lexical retrieval use identical normalized chunk boundaries", () => {
+  const source = "a".repeat(950) + " target phrase " + "b".repeat(900);
+  const semantic = chunkNovaSemanticDocumentText(source);
+  const lexical = rankNovaDocumentKnowledgeRows([{
+    id: "doc-a", document_type: "other", created_at: "2026-01-01T00:00:00Z",
+    extracted_data: { knowledge_enabled: true, document_text: source, source_name: "source.pdf" },
+  }], "target");
+  assert.equal(lexical[0].chunk_index, 1);
+  assert.equal(semantic[lexical[0].chunk_index].chunkIndex, lexical[0].chunk_index);
+  assert.equal(semantic[lexical[0].chunk_index].characterStart, lexical[0].character_start);
 });
