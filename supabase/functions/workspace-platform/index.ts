@@ -447,22 +447,22 @@ async function novaAgentWorkflow(ctx: any, body: any) {
       transition = advanceNovaWorkflow(current.checkpoint, { now: Date.now() });
     }
     if (!transition?.ok || !transition.workflow) throw new Error(transition?.error || "WORKFLOW_STEP_FAILED");
-    const next = transition.workflow.status === "failed" ? transition.workflow : {
+    const nextWorkflow = transition.workflow.status === "failed" ? transition.workflow : {
       ...transition.workflow,
       results: [...(Array.isArray(current.checkpoint.results) ? current.checkpoint.results : []), {
         stepId: step.id, type: step.type, completedAt: Date.now(),
         summary: stepResult.summary, evidenceRefs: stepResult.evidenceRefs, ...(stepResult.metrics ? { metrics: stepResult.metrics } : {}),
       }],
     };
-    const eventType = next.status === "completed" ? "completed" : next.status === "failed" ? "failed" : "step_completed";
-    const { error: saveError } = await ctx.admin.rpc("nova_transition_agent_workflow", {
+    const stepEventType = nextWorkflow.status === "completed" ? "completed" : nextWorkflow.status === "failed" ? "failed" : "step_completed";
+    const { error: stepSaveError } = await ctx.admin.rpc("nova_transition_agent_workflow", {
       p_workflow_id: workflowId, p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id,
-      p_expected_version: current.version, p_status: next.status, p_current_step: next.currentStep,
-      p_deadline_at: new Date(next.deadlineAt).toISOString(), p_checkpoint: next,
-      p_event_type: eventType, p_payload: { stepId: step.id, stepType: step.type, summary: stepResult?.summary || "Workflow deadline exceeded." },
+      p_expected_version: current.version, p_status: nextWorkflow.status, p_current_step: nextWorkflow.currentStep,
+      p_deadline_at: new Date(nextWorkflow.deadlineAt).toISOString(), p_checkpoint: nextWorkflow,
+      p_event_type: stepEventType, p_payload: { stepId: step.id, stepType: step.type, summary: stepResult?.summary || "Workflow deadline exceeded." },
     });
-    if (saveError) throw new Error("WORKFLOW_TRANSITION_SAVE_FAILED");
-    return { ok: true, workflow: { ...current, status: next.status, current_step: next.currentStep, version: current.version + 1, checkpoint: next, updated_at: new Date().toISOString() }, stepResult };
+    if (stepSaveError) throw new Error("WORKFLOW_TRANSITION_SAVE_FAILED");
+    return { ok: true, workflow: { ...current, status: nextWorkflow.status, current_step: nextWorkflow.currentStep, version: current.version + 1, checkpoint: nextWorkflow, updated_at: new Date().toISOString() }, stepResult };
   } else if (action === "nova.workflow.advance") {
     throw new Error("WORKFLOW_STEPS_MUST_EXECUTE_SERVER_SIDE");
   } else if (action === "nova.workflow.approval") {
