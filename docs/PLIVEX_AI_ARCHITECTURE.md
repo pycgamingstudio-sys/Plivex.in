@@ -133,7 +133,7 @@ Every multi-step workflow must define:
 - The new helper bounds OCR chunk sizes and overlap, validates fixed-dimension embeddings, retains source/job/workspace/user identifiers and character offsets, and merges semantic results ahead of lexical matches.
 - workspace-platform contains a Gemini embedding adapter and hybrid search/index/unindex integration. It is disabled unless the server-side NOVA_SEMANTIC_RAG_ENABLED=true flag is configured.
 - The adapter uses the existing server-side GEMINI_API_KEY; no key is exposed to the browser and no new provider is activated.
-- The adapter expects a future public.nova_document_chunks table and public.nova_match_document_chunks RPC using extensions.vector(768), with explicit workspace and creator filters. The migration has not yet been generated or applied; semantic indexing therefore remains off and the existing lexical retrieval remains the active behavior.
+- Forward migration `20261210130000_nova_phase6_persistence.sql` now defines `public.nova_document_chunks`, `extensions.vector(768)`, the HNSW cosine index and `nova_match_document_chunks` RPC. The RPC filters by workspace, creator, embedding model and still-consented completed OCR job. The migration is committed to the Phase 6 branch but has not been applied to production; `NOVA_SEMANTIC_RAG_ENABLED` remains off until isolated migration replay and release checks pass.
 - Unindex must remove semantic chunks as well as the stored OCR transcription before reporting success.
 - Semantic provider/RPC failures fall back to lexical retrieval. Retrieved content remains untrusted and cannot authorize actions.
 - Nova's workspace composer now accepts a bounded audio attachment and sends it as inline audio to the existing Gemini-first assistant path. Audio is validated server-side, limited to 4 MB, not persisted by this flow, and accompanied by an explicit transcription/analysis instruction when no text prompt is supplied. Spoken content is treated as untrusted; it cannot independently authorize business actions.
@@ -161,6 +161,15 @@ Every multi-step workflow must define:
 5. Complete the controlled learning lifecycle: evidence capture, offline evaluation, candidate versioning, owner review, staged release and rollback. No live self-training or autonomous production self-modification.
 6. Audio intelligence is first; video remains deferred until audio privacy, quality, latency and cost gates pass.
 7. Build the owner-only Nova Learning Center over verified persisted learning records; never expose owner controls to ordinary workspace members.
+
+
+### Phase 6 persisted foundations added to the feature branch
+
+- The forward migration adds service-role-only semantic document chunks and a creator/workspace/model-filtered vector match RPC. It also adds durable agent workflow checkpoints, ordered event history, idempotent creation and compare-and-swap transitions. Expired workflows can be marked failed or cancelled without allowing later steps to run.
+- `workspace-platform` now exposes authenticated, workspace-scoped workflow create/list/get/advance/approval/cancel operations. The API stores only bounded workflow plans and references; it does not execute arbitrary tools or bypass `assistant-confirm`.
+- The migration adds privacy-minimized interaction feedback tied by composite foreign keys to the caller's own assistant message and conversation. Feedback stores only positive/negative and a bounded reason code, never prompt or response content.
+- The owner-only Controls API and Nova Learning Center UI are guarded by the existing Platform Owner identity and MFA/AAL2 check. They display only anonymized global candidates and aggregate feedback counts; workspace/personal learning content is not exposed. Owner review is an atomic database operation and can approve only an evaluated candidate whose offline evaluation passed.
+- Candidate capture and automated offline evaluation, staged model/prompt rollout and rollback are not yet complete. No live self-training, automatic prompt/model update or autonomous production deployment is enabled.
 
 ### Phase 6 invariants
 
