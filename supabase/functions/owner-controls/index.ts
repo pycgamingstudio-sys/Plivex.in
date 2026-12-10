@@ -219,6 +219,7 @@ Deno.serve(async (req) => {
     const proposalCheck = evaluateNovaRetrievalCandidate(body.proposal);
     if (!("config" in proposalCheck)) return json({ authorized: true, error: "Retrieval candidate configuration is invalid." }, 400, origin);
     const proposalConfig = proposalCheck.config;
+    if (!proposalConfig) return json({ authorized: true, error: "Retrieval candidate configuration is invalid." }, 400, origin);
     if (proposalConfig.chunkSize !== NOVA_DEFAULT_RETRIEVAL_CONFIG.chunkSize || proposalConfig.overlap !== NOVA_DEFAULT_RETRIEVAL_CONFIG.overlap || proposalConfig.threshold !== NOVA_DEFAULT_RETRIEVAL_CONFIG.threshold) {
       return json({ authorized: true, error: "Chunk geometry and similarity threshold remain fixed until a complete reindex benchmark is available. Only result count can be tuned." }, 400, origin);
     }
