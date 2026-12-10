@@ -397,7 +397,6 @@ create table if not exists public.nova_learning_runtime_config (
   rollout_percent integer not null default 10 check (rollout_percent between 0 and 100),
   status text not null check (status in ('staged','active','rolled_back')),
   previous_version_id uuid references public.nova_learning_runtime_config(id) on delete set null,
-  created_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -491,8 +490,8 @@ begin
   if not found then raise exception 'LEARNING_CANDIDATE_NOT_APPROVED'; end if;
   select coalesce(max(version), 0) + 1 into v_version from public.nova_learning_runtime_config;
   select id into v_previous from public.nova_learning_runtime_config where status = 'active' order by version desc limit 1;
-  insert into public.nova_learning_runtime_config(candidate_id, version, config, rollout_percent, status, previous_version_id, created_by)
-  values (v_candidate.id, v_version, v_candidate.proposal, p_rollout_percent, case when p_rollout_percent = 100 then 'active' else 'staged' end, v_previous, p_actor_id)
+  insert into public.nova_learning_runtime_config(candidate_id, version, config, rollout_percent, status, previous_version_id)
+  values (v_candidate.id, v_version, v_candidate.proposal, p_rollout_percent, case when p_rollout_percent = 100 then 'active' else 'staged' end, v_previous)
   returning id into v_config_id;
   update public.nova_learning_candidates
   set status = case when p_rollout_percent = 100 then 'released' else 'staged' end,
