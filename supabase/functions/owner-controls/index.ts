@@ -221,13 +221,15 @@ Deno.serve(async (req) => {
       evidenceIds, anonymized: true,
     });
     if (!candidate.ok) return json({ authorized: true, error: candidate.error }, 400, origin);
-    const { data: created, error: createError } = await admin.from("nova_learning_candidates").insert({
-      id: candidate.candidate.id, created_by: user.id, scope: "global_anonymized", workspace_id: null,
-      change_type: "retrieval", status: "proposed", version: 1, evidence_ids: evidenceIds,
-      anonymized: true, change_summary: changeSummary, proposal: proposalCheck.config,
-    }).select("id,scope,change_type,status,version,evidence_ids,anonymized,change_summary,proposal,created_at,updated_at").single();
-    if (createError || !created) return json({ authorized: true, error: "Learning candidate could not be created." }, 503, origin);
-    await admin.from("nova_learning_events").insert({ candidate_id: created.id, actor_id: user.id, event_type: "proposed", evidence: { evidenceCount: evidenceIds.length } });
+    const { data: createdResult, error: createError } = await admin.rpc("nova_create_learning_candidate", {
+      p_candidate_id: candidate.candidate.id, p_actor_id: user.id, p_evidence_ids: evidenceIds,
+      p_change_summary: changeSummary, p_proposal: proposalCheck.config,
+    });
+    if (createError || !createdResult?.[0]) return json({ authorized: true, error: "Learning candidate could not be created." }, 503, origin);
+    const { data: created, error: readCreatedError } = await admin.from("nova_learning_candidates")
+      .select("id,scope,change_type,status,version,evidence_ids,anonymized,change_summary,proposal,created_at,updated_at")
+      .eq("id", candidate.candidate.id).single();
+    if (readCreatedError || !created) return json({ authorized: true, error: "Learning candidate was created but could not be loaded." }, 503, origin);
     return json({ authorized: true, candidate: created }, 200, origin);
   }
 
@@ -240,6 +242,7 @@ Deno.serve(async (req) => {
       .select("id,status,version,scope,workspace_id,change_type,proposal,anonymized")
       .eq("id", candidateId).eq("scope", "global_anonymized").is("workspace_id", null).eq("anonymized", true).maybeSingle();
     if (candidateError || !candidate) return json({ authorized: true, error: "Anonymized learning candidate was not found." }, 404, origin);
+    if (candidate.status !== "proposed" || candidate.change_type !== "retrieval") return json({ authorized: true, error: "Only proposed retrieval candidates can be evaluated." }, 409, origin);
     const offline = evaluateNovaRetrievalCandidate(candidate.proposal || {});
     if (!offline.ok) return json({ authorized: true, error: offline.error }, 400, origin);
     const evaluated = evaluateNovaLearningCandidate({ ...candidate, status: "proposed" }, offline);
