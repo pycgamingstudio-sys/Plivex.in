@@ -464,3 +464,10 @@ This section supersedes older in-progress/open-PR status notes above where later
 - It abstains when six consecutive completed months are unavailable; missing months are not silently treated as zero. High unmatched ratios are marked review-required.
 - The result is explicitly experimental and distinct from existing unpaid-invoice/expense due-date estimates. It is not a bank balance, live feed, guarantee of collections or accounting forecast.
 - Added regression tests and included them in the assistant test command. CI for the current head is still running; no test pass is claimed yet.
+
+
+### Phase 6 causal-reasoning safety slice
+
+- Added an evidence gate to Nova's system instruction: causal claims require a defined intervention/timing, comparable control group, adequate pre/post observations, consistent outcome definitions and currency, pre-trend checks, and documented confounders/concurrent changes.
+- When evidence is incomplete, Nova must describe association only, identify missing evidence and explicitly state that causation cannot be established. No causal-inference engine or causal conclusion is claimed yet.
+- Kept the assistant-chat source snapshot synchronized.
