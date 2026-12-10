@@ -385,3 +385,8 @@ This section supersedes older in-progress/open-PR status notes above where later
 
 - Reconciled `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md` to include all current runtime slices: relationship graph, bounded context evidence, pending-action response verification, OCR chunk provenance, bounded workflow state foundation and the 25-pillar acceptance ledger.
 - This documentation change is not a release. The exact branch head has changed; final CI/CodeQL/preview results must correspond to the latest head before the PR can be marked ready or merged.
+### Phase 5 acceptance gate wired into CI
+
+- Added dedicated `npm run verify:nova-phase5` command and a required CI step to run the 25-pillar evidence-ledger test.
+- This ensures the release pipeline checks all 25 unique pillar entries, evidence file existence and explicit deferred boundaries on every full CI run.
+- CI workflow commit: `d63374bbd16a95a8f11bc030159a6695ac408343`. The resulting exact head must pass a fresh full CI, Deno validation, CodeQL, country regressions and isolated preview.
