@@ -53,6 +53,13 @@ No upstream source was copied. No runtime dependency, provider, hosted service, 
 ## Reliability acceptance test expansion
 
 - Added `supabase/functions/_shared/assistant-reliability-acceptance.test.mjs` and included it in `npm run test:assistant`.
-- The suite exercises the existing production helpers (without replacing them): request-class escalation, allow-listed and schema-validated write proposals, rejection of unsupported/invalid/oversized action batches, opt-in-only document retrieval with bounded source excerpts, and explicit affirmative confirmation parsing.
+- The suite exercises existing production helpers and source contracts (without replacing them): request-class escalation, allow-listed and schema-validated write proposals, rejection of unsupported/invalid/oversized action batches, opt-in-only document retrieval with bounded source excerpts, privacy-minimized metric fields, untrusted-memory/history/document instructions, exact document-source citation requirements, and the current-write-intent/server-validator boundary. Explicit confirmation parsing remains covered by the existing dedicated client-side test suite.
 - The tests use deterministic synthetic fixtures only; no customer data, provider calls, live Supabase writes or production actions.
 - This is additional acceptance coverage, not proof of model-level hallucination/refusal calibration, live cross-workspace isolation, production metric sampling, alert delivery or backup restoration. Those remain separate gates.
+
+## Additional adversarial source-contract coverage
+
+- Added source-level regression checks that retrieved saved memory, prior conversation snippets and opted-in document excerpts remain explicitly untrusted evidence, with embedded document commands ignored.
+- Added source-level checks that deterministic intent hints are advisory only, stale model-proposed writes are removed without current write intent, and every proposed action batch is passed through the server validator.
+- Existing dedicated confirmation tests continue to cover affirmative, negative and ambiguous English/Hinglish replies. The new Edge Function acceptance suite intentionally does not import browser application modules.
+- These deterministic tests protect critical prompt and authorization contracts; they do not simulate or certify live model behavior. Model-provider red-team runs still require an isolated provider-backed evaluation environment.
