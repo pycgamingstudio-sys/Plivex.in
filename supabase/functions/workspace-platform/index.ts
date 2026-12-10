@@ -263,16 +263,6 @@ async function searchOcrKnowledge(ctx: any, body: any) {
   const semanticEnabled = novaSemanticRagEnabled();
   const retrievalConfig = await getNovaRetrievalConfig(ctx);
   if (!terms.length && !semanticEnabled) return { ok: true, documents: [], coverage: { scannedDocuments: 0, scanLimit: 100, capped: false, semanticEnabled: false } };
-  let semanticRows: Record<string, unknown>[] = [];
-  let semanticAvailable = false;
-  if (semanticEnabled && query) {
-    try {
-      semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
-      semanticAvailable = true;
-    } catch {
-      console.warn("Nova semantic document search unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id });
-    }
-  }
   let data: any[] = [];
   if (terms.length) {
     const { data: rows, error } = await ctx.admin.from("document_ocr_jobs")
@@ -287,11 +277,39 @@ async function searchOcrKnowledge(ctx: any, body: any) {
     data = rows || [];
   }
   const lexicalRows = rankNovaDocumentKnowledgeRows(data, query, { limit: retrievalConfig.topK });
+  let semanticRows: Record<string, unknown>[] = [];
+  let semanticAvailable = false;
+  let semanticBackfillCount = 0;
+  if (semanticEnabled && query) {
+    try {
+      semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
+      semanticAvailable = true;
+    } catch {
+      console.warn("Nova semantic document search unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id });
+    }
+    const topSourceId = lexicalRows[0]?.source_id;
+    const sourceJob = topSourceId ? data.find((row) => row.id === topSourceId) : null;
+    if (sourceJob && Deno.env.get("GEMINI_API_KEY")) {
+      const { count, error: indexCheckError } = await ctx.admin.from("nova_document_chunks")
+        .select("id", { count: "exact", head: true })
+        .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", topSourceId);
+      if (!indexCheckError && !count) {
+        try {
+          await indexNovaSemanticDocument(ctx, sourceJob.id, sourceJob.extracted_data, retrievalConfig);
+          semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
+          semanticAvailable = true;
+          semanticBackfillCount = 1;
+        } catch {
+          console.warn("Nova lazy semantic backfill unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id, sourceJobId: topSourceId });
+        }
+      }
+    }
+  }
   const documents = mergeNovaSemanticAndLexicalResults(semanticRows, lexicalRows, { limit: retrievalConfig.topK });
   return {
     ok: true,
     documents,
-    coverage: { scannedDocuments: data.length, scanLimit: 100, capped: data.length === 100, semanticEnabled, semanticAvailable },
+    coverage: { scannedDocuments: data.length, scanLimit: 100, capped: data.length === 100, semanticEnabled, semanticAvailable, semanticBackfillCount },
   };
 }
 async function unindexOcrKnowledge(ctx: any, body: any) {
