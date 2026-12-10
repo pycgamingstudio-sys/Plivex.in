@@ -367,3 +367,10 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Updated canonical and source-parity assistant prompts. No vector extension, embedding provider, database migration or production setting was activated; retrieval remains lexical.
 - Commits: `bbd74bc47324443268361f52c24d473a7a58631d`, `19d8a7a736c6cdd04d55a59c147f4a5404d6b44b`, `148ed98b81dc0276b67f7edddcb2c684385f4bc1`, `06c71472d75288b866fc8e7c4859bc3a928aa7ef`.
 - Exact-head assistant tests, Deno type-check, India/country regressions, source parity, CodeQL and preview verification pending.
+
+### Phase 5 OCR chunk test corrections
+
+- Exact-head assistant CI exposed two test-only mismatches after the OCR citation change: the chunk-ref regex was over-escaped, and the existing reliability prompt assertion still expected the old citation wording.
+- Corrected the regex and updated the existing acceptance assertion to require `source_ref`, `chunk_ref` and `document_name`.
+- Fix commits: `2a8c81367bc6fd5fcbad5a7d652e505d6804c917`, `dc8e69e9e2cb4adcc97e65331b802833da26962a`.
+- The previous assistant-suite run had 343 passing and 2 failing tests; the corrected exact head must rerun the full suite and all country/edge-function checks.
