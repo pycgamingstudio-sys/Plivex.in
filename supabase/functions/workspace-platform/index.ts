@@ -456,7 +456,7 @@ async function novaAgentWorkflow(ctx: any, body: any) {
       }],
     };
     const eventType = next.status === "completed" ? "completed" : next.status === "failed" ? "failed" : "step_completed";
-    const { data: saved, error: saveError } = await ctx.admin.rpc("nova_transition_agent_workflow", {
+    const { error: saveError } = await ctx.admin.rpc("nova_transition_agent_workflow", {
       p_workflow_id: workflowId, p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id,
       p_expected_version: current.version, p_status: next.status, p_current_step: next.currentStep,
       p_deadline_at: new Date(next.deadlineAt).toISOString(), p_checkpoint: next,
