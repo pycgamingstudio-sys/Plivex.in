@@ -41,7 +41,7 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ## Phase 2 — memory and knowledge
 
-- **Status:** **Implementation slice added; verification pending. Phase remains in progress.**
+- **Status:** **Initial memory/knowledge delivery slice merged and deployed to production; broader Phase 2 scope remains in progress pending live staging RLS validation and semantic retrieval.**
 - **Base branch / SHA:** `main` / `15918325593ade41056ad78ab7e0409c11f44bfe`
 - **Working branch:** `feat/nova-phase-2-memory-knowledge`
 - **Scope:** saved memory, explicit prior-conversation recall, knowledge retrieval and source traceability.
@@ -125,16 +125,16 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 
 ### Verification and release boundary
 
-- **Verified code head:** `a5f422f0dbb7d39553f170e6ff11d35112d19324`.
-- **CI:** run `48340636388` — success. Includes `npm run test:global`, `npm run test:assistant`, lint, TypeScript checks, standard/unified builds and public/mocked-auth browser smoke tests.
-- **Global Foundation CI:** run `48340636546` — success, including isolated Global tests and TypeScript checks.
-- **Migration validation:** run `48340642232` — success, including Deno Edge Function type-check and isolated migration validation/replay.
-- **Cloudflare PR preview:** run `48340636428` — success on the dedicated preview Worker; this is not production.
-- **CodeQL:** run `48340636603` remained queued/pending at last check; no CodeQL success is claimed.
+- **Verified PR head:** `e8babd91ed1c40d02c9f9fe780792d7c3dd0c2ed`. **Main merge SHA:** `fa669e30a63ef5469143517dc43914e564d8c949`.
+- **CI:** run `48341653406` — success on the final PR head. Includes global and assistant regression suites, lint, TypeScript checks, standard/unified builds and browser smoke tests.
+- **Global Foundation CI:** run `48341654018` — success, including isolated Global tests and TypeScript checks.
+- **Migration validation:** run `48341653312` — success, including Deno Edge Function type-check and isolated migration validation/replay.
+- **Cloudflare PR preview:** run `48341654054` — success on the dedicated preview Worker; this is not production.
+- **CodeQL:** run `48341653302` — success on the final PR head.
 - **Live Supabase integration:** prior-chat RPC and document retrieval were not exercised against a disposable staging account. CI does not prove real RLS-backed user data retrieval.
 - **Database:** no SQL migration or schema change. Existing OCR job storage is reused; no production records were changed.
-- **Production:** no production deployment, provider activation or secrets change.
-- **PR:** #397 is open and unmerged. Merging to `main` triggers `.github/workflows/deploy-cloudflare.yml`, which automatically deploys the production Worker. Do not merge until the user explicitly approves that production-deployment side effect.
+- **Production:** PR #397 was squash-merged at `2026-12-09T16:00:09Z`. Cloudflare production deployment run `48343429790` — success. Main branch points to merge SHA `fa669e30a63ef5469143517dc43914e564d8c949`. No provider activation or secrets change.
+- **PR:** [#397](https://github.com/pycgamingstudio-sys/Plivex.in/pull/397) is closed/merged. Production deployment was explicitly approved by the user and verified successful.
 ### Remaining Phase 2 work
 
 - Complete a disposable staging-account test for real caller-JWT/RLS-backed prior-chat and document retrieval.
@@ -143,3 +143,89 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - Add semantic multilingual/hybrid retrieval, page-aware PDF citations and broader document coverage after evaluating the lexical OCR slice.
 - Build a recall/knowledge evaluation corpus before considering embeddings or graph storage.
 - Keep automatic extraction off until explicit opt-in, review/edit/delete controls, retention and deduplication rules are tested.
+
+
+## Phase 3 — business intelligence and automation
+
+- **Status:** In progress; first read-only automation slice implemented. [PR #398](https://github.com/pycgamingstudio-sys/Plivex.in/pull/398) is open; initial full check set passed. No merge or production deployment.
+- **Base:** `main` / `fa669e30a63ef5469143517dc43914e564d8c949` (Phase 2 production merge).
+- **Working branch:** `feat/nova-phase-3-business-intelligence-automation`.
+- **Scope:** reliable business intelligence, scheduled reporting, forecasting quality, and safe automation boundaries.
+
+### Existing capability audit
+
+- Plivex already has saved custom Main Workspace reports, currency-separated sales analytics, a rule-based three-month cash-flow estimate, actual imported bank-statement movement summaries, and a Nova scheduled-task runner.
+- The scheduler runs from a one-minute Supabase cron, claims tasks with `FOR UPDATE SKIP LOCKED`, uses a secret header, verifies the task creator's active workspace membership, enforces role-specific read-only report allowlists, records idempotent run history, and pauses unsupported or approval-required tasks.
+- Existing scheduled report modes covered sales, pending invoices, expenses, low stock and overview. They did not have a dedicated due-date aging report.
+- Existing cash-flow forecasts are estimates, not live bank balances; they intentionally keep currencies separate. Existing scheduled pending-invoice totals are invoice totals rather than reconciled remaining balances, so the new overdue report deliberately avoids presenting monetary balances.
+
+### External repository research
+
+- Refine — MIT; inspected README, LICENSE and `packages/core/src/hooks/use-resource-params/use-resource/index.ts`. Its resource-context pattern is useful, but replacing Plivex's existing React/Vite application with a CRUD framework would be unnecessary.
+- n8n — Sustainable Use License (fair-code), not OSI-approved open source; inspected `LICENSE.md`, README and workflow graph source. Its license restricts commercial SaaS distribution, so no n8n code is copied or embedded.
+- DuckDB — MIT; inspected README, LICENSE and query-result source. Its analytical engine is C++/native-oriented and not a direct Supabase Edge Function dependency; defer adoption until a concrete local/offline analytical workload exists.
+- Darts — Apache-2.0; inspected README, LICENSE and forecasting model source. It is a Python time-series package; defer runtime use until a separate Python forecasting service is justified by sufficient historical data and evaluation.
+- DoWhy — MIT; inspected LICENSE and causal model source. It is Python-based and causal conclusions require explicit assumptions and suitable data; defer runtime use and avoid unsupported causal claims.
+- No upstream code copied and no new runtime dependency added.
+
+### Initial implementation slice
+
+- Added `overdue_invoices` as a scheduled, read-only report mode in the Nova scheduler.
+- English classification includes overdue/past-due/late invoice report prompts; Hindi phrase matching includes “मियाद पार”. Write-intent prompts remain excluded.
+- The runner reads invoice due dates within the active workspace and derives the reference date in the task's timezone.
+- The report excludes drafts, paid, cancelled, void, written-off and invalid-date rows; provides 1–7, 8–30 and over-30-day aging buckets, oldest overdue age and up to 20 invoice references.
+- It intentionally omits amounts because invoice totals are not reconciled outstanding balances.
+- Existing admin/manager/accountant role gate, service-role cron boundary, workspace membership check, task claim/idempotency and approval-required pause behavior remain unchanged.
+- Updated both Edge helper copies and the shared client-side schedule classifier; added regression coverage for date validity, aging buckets, excluded rows and parity with the runner helper.
+- No SQL migration, schema change, secret change, provider activation or production data write.
+
+### Verification / release state
+
+- Initial verification on PR head `40ed14fb0546233f4b514df4a7a43366ff3c6bda`: CI run `48347243833` success (including `test:assistant`, `test:global`, lint, typecheck, standard/unified builds and browser smoke); Global Foundation CI `48347243841` success; migration validation `48347243744` success; CodeQL `48347243780` success; Cloudflare isolated PR preview `48347243908` success. A documentation-only progress update will trigger a fresh check set on the updated head.
+- PR #398 is open; no merge or production deployment.
+- Live scheduled-task execution was not triggered. The scheduled runner remains a server-side cron job and this change is only a new read-only report path.
+
+
+## Follow-up audit — 2026-12-10
+
+- Re-inspected the latest `main` baseline and the full 15-commit Phase 3 branch diff. The existing implementation already includes the overdue mode in the runner's role allowlist, selects `due_date`, calculates the reference date in the task timezone, and avoids the seven-day issue-date filter for overdue reports. Both deployed Edge helper copies are synchronized with the canonical shared helper.
+- Audited the existing read-only analytics engine and its coverage tests: monthly invoice/expense trends remain currency-separated; receivables are counts rather than unsupported money totals; purchasing and expiry signals use validated calendar dates; missing/unavailable/truncated sources are distinguished.
+- Found and fixed a low-stock interpretation defect in `assistant-business-analytics.mjs`: boolean `true` was being coerced to numeric threshold 1, while `false` could act as threshold 0. Boolean true now means explicitly flagged, false means not flagged, numeric thresholds remain per-item, and absent/null thresholds use the documented default of 5. Added a focused regression test.
+- No new framework/dependency was needed. Refine's MIT resource-context pattern remains design-only; n8n's Sustainable Use License is commercially restrictive for customer-configurable SaaS workflows; DuckDB is MIT but native C++ and not required by the current Edge data path; Darts is Apache-2.0/Python and remains deferred pending adequate history and backtesting; DoWhy is MIT/Python and remains deferred until causal assumptions and data are supportable. No upstream code was copied.
+- New commits: `816574364feaf025c97987b0b4e987d4ddde6db1` (analytics stock-flag fix), `e2252e96a95560caa657dbc10bfc7ef4e161a7c0` (regression test).
+- **Verification after these two commits:** pending. Earlier checks on `40ed14fb0546233f4b514df4a7a43366ff3c6bda` passed, but they do not verify the updated branch head. No live cron execution, staging data mutation, merge, or production deployment was performed.
+- **Remaining Phase 3 gate:** run the complete CI suite on the updated head and review all resulting checks. Forecasting remains a clearly labelled rule-based estimate in the existing product; a learned Darts model is not introduced without sufficient historical data, backtesting and calibration. No causal claims or arbitrary workflow execution are introduced.
+
+
+## Phase 3 follow-up hardening — 2026-12-10
+
+- Fixed low-stock boolean interpretation in the BI analytics helper and added regression coverage.
+- Hardened overdue-report task-local date formatting with `formatToParts`-based ISO date assembly; added timezone boundary tests for Asia/Kolkata, UTC and America/Los_Angeles.
+- Normalized written-off invoice status variants (spaces/hyphens) and added regression coverage. Shared and runner helper copies were updated in lockstep.
+- Audited the PR patches and package test command. The new scheduled-task tests are included in `test:assistant`; no new dependencies or SQL migrations were added.
+- External library review remains unchanged: Refine concepts only; n8n not adopted due commercial license constraints; DuckDB/Darts/DoWhy deferred due runtime/data/validation fit. No upstream code copied.
+- Current PR #398 head after source hardening: `de192e68fa47e7917dae508e67d51253add20559` (latest source commit; documentation checkpoint follows).
+- **Verification gate:** the previous CI/CodeQL/preview successes apply to `40ed14fb0546233f4b514df4a7a43366ff3c6bda`, not the current head. Updated-head workflow results are not yet available through the connected workflow-run lookup. No local full test execution is claimed, no live cron invoked, no merge or production deployment.
+
+
+## Phase 3 current-head verification — 2026-12-10
+
+- Current PR #398 head verified: `8296b6df05292a7fd554f1e0aa276b6a1715e62d`.
+- CI `48513922855`: success — `test:assistant`, `test:global`, lint, typecheck, standard/unified builds, architecture/navigation guards and mocked browser workflows passed.
+- Global Foundation CI `48513923095`: success — disposable isolation/migration replay passed.
+- Migration validation `48513922868`: success — Deno/Edge type checks, lint, production build and desktop/mobile browser smoke passed.
+- CodeQL `48513922891`: success.
+- Dedicated Cloudflare PR preview `48513923466`: success. Netlify deploy-preview status also success. Neither is production deployment.
+- Phase 3 safe-scope implementation is complete and PR #398 is ready for review. No merge, production deployment, live cron execution, production database write, migration or secret change was performed.
+- Learned forecasting remains deferred pending sufficient historical data/backtesting/calibration; existing three-month forecast is rule-based. Causal analysis remains deferred pending defensible causal assumptions.
+
+
+## Final PR-head verification — 2026-12-10
+
+- Final PR #398 head: `a9ca0ed40ccded0f5262401c8896d43ce3948671`.
+- Fresh checks on this exact head all completed successfully: CI run `48514378970`; Global Foundation CI `48514379153`; migration validation `48514378956`; CodeQL `48514378955`; isolated Cloudflare PR preview `48514379108`; Netlify deploy-preview status success.
+- CI jobs passed the assistant/global regression suites, lint, TypeScript, standard and unified builds, architecture/navigation checks and mocked public/authenticated browser workflows. Global Foundation CI passed disposable migration replay/isolation checks. Migration validation passed Deno Edge entrypoint type checks, lint/build and desktop/mobile browser smoke. CodeQL and isolated Cloudflare preview passed.
+- PR #398 remains open and mergeable. No merge or production deployment. The Cloudflare preview is an isolated preview Worker, not production.
+- No live cron invocation, production database write, SQL migration, provider activation or secret change.
+- Phase 3 safe-scope implementation is complete for the existing Plivex data/runtime: existing currency-safe BI and rule-based three-month cash-flow estimate audited; overdue aging scheduled report added; low-stock boolean handling fixed; date/timezone and status normalization hardened; regression coverage and docs updated.
+- Learned forecasting and causal inference remain intentionally deferred until sufficient historical data, backtesting/calibration and defensible causal assumptions exist. This is a data-quality limitation, not an unverified claim of model delivery.

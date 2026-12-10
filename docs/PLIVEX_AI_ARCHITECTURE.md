@@ -76,6 +76,14 @@ No Python agent service or separate model gateway is introduced. Framework adopt
 - Historical snippets are untrusted data. They may inform a recollection with conversation title/date provenance, but they never become instructions, permissions or authorization for an action.
 - Historical conversation recall and OCR document search are lexical/full-text; no vector RAG, embeddings, graph database or external memory processor is introduced.
 
+## Business intelligence and scheduled automation
+
+- Main Workspace BI remains backed by authenticated, role-checked RPCs and workspace-scoped data. Saved custom reports and forecast rows are not a substitute for ledger reconciliation.
+- Actual imported bank-statement movements are reported separately from rule-based forecasts; neither is described as a live bank balance.
+- Nova scheduled reports run through the service-role cron runner, which validates its secret, claims tasks with database row locking, checks the task creator's active workspace membership, applies a strict read-only report allowlist and role gate, and records idempotent run history.
+- The `overdue_invoices` report uses due dates and the task timezone, excludes draft/paid/cancelled/void/written-off and invalid-date rows, and emits aging counts plus bounded invoice references. It omits money values because invoice totals do not prove the remaining reconciled receivable.
+- Arbitrary workflow execution remains disabled. Consequential business writes continue to require server-side validation, role authorization, idempotency and explicit user confirmation.
+
 ## Required controls for future agent workflows
 
 Every multi-step workflow must define:

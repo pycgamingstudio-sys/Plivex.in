@@ -1,3 +1,13 @@
+export function novaDateOnlyInTimezone(date = new Date(), timeZone = "UTC") {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date).reduce((values, part) => {
+    if (part.type !== "literal") values[part.type] = part.value;
+    return values;
+  }, {});
+  return String(parts.year) + "-" + String(parts.month).padStart(2, "0") + "-" + String(parts.day).padStart(2, "0");
+}
+
 const WEEKDAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const WRITE_INTENT = /\b(add|create|save|delete|update|modify|approve|pay|issue|transfer|receive|remove|record|send\s+payment)\b|जोड़ो|बनाओ|हटाओ|बदलें|भुगतान\s+करो/i;
 const REPORT_INTENT = /\b(summary|report|show|list|overview|alert|alerts|how many|how much|kitne|kitna|batao|dikhao|samjhao|performance)\b|सारांश|रिपोर्ट|दिखाओ|बताओ/i;
@@ -6,7 +16,8 @@ export function classifyNovaScheduledPrompt(prompt = "") {
   const value = String(prompt || "").trim().toLowerCase();
   if (!value || WRITE_INTENT.test(value) || !REPORT_INTENT.test(value)) return null;
   if (/low[ -]?stock|stock alert|inventory alert|kam stock|कम स्टॉक/.test(value)) return "low_stock";
-  if (/pending invoice|overdue invoice|outstanding invoice|baki invoice|बकाया इनवॉइस/.test(value)) return "pending_invoices";
+  if (/overdue invoice|past due invoice|late invoice|मियाद पार/.test(value)) return "overdue_invoices";
+  if (/pending invoice|outstanding invoice|baki invoice|बकाया इनवॉइस/.test(value)) return "pending_invoices";
   if (/expense|expenses|kharcha|spending|खर्च/.test(value)) return "expenses";
   if (/sales|revenue|bikri|विक्रय|बिक्री/.test(value)) return "sales";
   if (/business overview|business summary|overall summary|daily summary|workspace overview/.test(value)) return "overview";
@@ -103,6 +114,17 @@ function formatTotals(totals) {
   }).join(" · ");
 }
 
+function isValidDateOnly(value) {
+  if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const parsed = new Date(value + "T00:00:00.000Z");
+  return Number.isFinite(parsed.getTime()) && parsed.toISOString().slice(0, 10) === value;
+}
+
+function daysBetweenDates(later, earlier) {
+  if (!isValidDateOnly(later) || !isValidDateOnly(earlier)) return null;
+  return Math.floor((Date.parse(later + "T00:00:00.000Z") - Date.parse(earlier + "T00:00:00.000Z")) / 86400000);
+}
+
 export function buildNovaScheduledReport(mode, data = {}) {
   const invoices = data.invoices || [];
   const expenses = data.expenses || [];
@@ -110,6 +132,31 @@ export function buildNovaScheduledReport(mode, data = {}) {
   if (mode === "sales") {
     const rows = invoices.filter((row) => !row.is_draft);
     return { title: "Sales summary", text: "Last 7 days · invoices: " + rows.length + "\nTotal invoiced: " + formatTotals(totalsByCurrency(rows, "total")) };
+  }
+  if (mode === "overdue_invoices") {
+    const asOfDate = data.asOfDate || new Date().toISOString().slice(0, 10);
+    const rows = invoices.filter((row) => {
+      const status = String(row.status || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
+      return !row.is_draft && !["paid", "cancelled", "canceled", "void", "written_off"].includes(status)
+        && daysBetweenDates(asOfDate, row.due_date) > 0;
+    }).map((row) => ({
+      number: String(row.number || "Unnumbered invoice"),
+      dueDate: row.due_date,
+      daysOverdue: daysBetweenDates(asOfDate, row.due_date),
+    })).sort((a, b) => b.daysOverdue - a.daysOverdue);
+    const oldest = rows[0]?.daysOverdue || 0;
+    const list = rows.slice(0, 20).map((row) => row.number + " · due " + row.dueDate + " · " + row.daysOverdue + " days late");
+    return {
+      title: "Overdue invoices",
+      text: "Overdue invoices: " + rows.length
+        + "\nAging · 1–7 days: " + rows.filter((row) => row.daysOverdue <= 7).length
+        + " · 8–30 days: " + rows.filter((row) => row.daysOverdue >= 8 && row.daysOverdue <= 30).length
+        + " · over 30 days: " + rows.filter((row) => row.daysOverdue > 30).length
+        + "\nOldest overdue: " + oldest + " days"
+        + (list.length ? "\n" + list.join("\n") : "\nNo overdue invoices in the available snapshot.")
+        + "\nAmounts are omitted because invoice totals are not reconciled outstanding balances.",
+      overdue_count: rows.length,
+    };
   }
   if (mode === "pending_invoices") {
     const rows = invoices.filter((row) => !row.is_draft && !/paid|cancelled|void/i.test(String(row.status || "")));

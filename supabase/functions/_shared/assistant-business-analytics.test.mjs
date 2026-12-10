@@ -222,3 +222,17 @@ test("ignores impossible due, expected, expiry and monthly trend dates", () => {
   ]);
   assert.deepEqual(result.expenses.monthlyRecordedExpenses, []);
 });
+
+
+test("respects boolean low-stock flags without treating booleans as numeric thresholds", () => {
+  const result = buildAssistantBusinessAnalytics({
+    stock: [
+      { name: "Flagged", quantity: 12, low_stock: true },
+      { name: "Not flagged", quantity: 0, low_stock: false },
+      { name: "Default threshold", quantity: 4, low_stock: null },
+      { name: "Configured threshold", quantity: 6, low_stock: 5 },
+    ],
+  });
+  assert.deepEqual(result.inventory.lowStockItems.map((item) => item.name), ["Flagged", "Default threshold"]);
+  assert.deepEqual(result.inventory.lowStockItems.map((item) => item.threshold), [5, 5]);
+});
