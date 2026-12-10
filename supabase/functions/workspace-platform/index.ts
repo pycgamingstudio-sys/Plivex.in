@@ -342,7 +342,7 @@ async function executeNovaSpecialistStep(ctx: any, step: any) {
     return {
       summary: result.documents.length ? String(result.documents.length) + " opted-in document matches found." : "No opted-in document matches found.",
       evidenceRefs: result.documents.map((item: any) => ({
-        sourceRef: item.source_ref, chunkRef: item.chunk_ref, documentName: item.document_name,
+        sourceRef: item.source_id, chunkRef: item.chunk_index, documentName: item.document_name,
         provenance: item.provenance, similarity: item.similarity ?? null,
       })),
     };
@@ -660,7 +660,7 @@ Deno.serve(async (req: Request) => {
     }
     else if (body.action === "nova.causal.analyze") result = await analyzeNovaCausalEvidenceRequest(ctx,body);
     else if (body.action === "nova.feedback.submit") result = await submitNovaFeedback(ctx,body);
-    else if (body.action?.startsWith("nova.workflow.")) result = await novaAgentWorkflow(ctx,body);
+    else if (typeof body.action === "string" && body.action.startsWith("nova.workflow.")) result = await novaAgentWorkflow(ctx,body);
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
     else if (body.action === "ocr.search") result = await searchOcrKnowledge(ctx,body);
     else if (body.action === "ocr.unindex") result = await unindexOcrKnowledge(ctx,body);
