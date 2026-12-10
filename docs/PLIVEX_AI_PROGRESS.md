@@ -374,3 +374,9 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Corrected the regex and updated the existing acceptance assertion to require `source_ref`, `chunk_ref` and `document_name`.
 - Fix commits: `2a8c81367bc6fd5fcbad5a7d652e505d6804c917`, `dc8e69e9e2cb4adcc97e65331b802833da26962a`.
 - The previous assistant-suite run had 343 passing and 2 failing tests; the corrected exact head must rerun the full suite and all country/edge-function checks.
+## Phase 5 — 25-pillar acceptance ledger checkpoint (2026-12-10)
+
+- Added `scripts/nova-phase5-capability-ledger.mjs` with all 25 architecture pillars, evidence file paths, current status and explicit release boundaries.
+- Added a test that enforces exactly 25 unique ordered entries, verifies each evidence path exists, and ensures causal reasoning and online learning remain explicitly deferred.
+- Wired the ledger test into `npm run test:assistant` and documented status semantics and deferred capabilities in `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md`.
+- This is an acceptance/release gate, not a claim that deferred features are implemented. Durable agent checkpoints, semantic/vector RAG, embeddings, native audio/video, learned forecasting, causal inference, online learning and the Phase 4 production retention migration remain unavailable/not enabled.
