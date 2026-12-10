@@ -218,3 +218,14 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - Dedicated Cloudflare PR preview `48513923466`: success. Netlify deploy-preview status also success. Neither is production deployment.
 - Phase 3 safe-scope implementation is complete and PR #398 is ready for review. No merge, production deployment, live cron execution, production database write, migration or secret change was performed.
 - Learned forecasting remains deferred pending sufficient historical data/backtesting/calibration; existing three-month forecast is rule-based. Causal analysis remains deferred pending defensible causal assumptions.
+
+
+## Final PR-head verification — 2026-12-10
+
+- Final PR #398 head: `a9ca0ed40ccded0f5262401c8896d43ce3948671`.
+- Fresh checks on this exact head all completed successfully: CI run `48514378970`; Global Foundation CI `48514379153`; migration validation `48514378956`; CodeQL `48514378955`; isolated Cloudflare PR preview `48514379108`; Netlify deploy-preview status success.
+- CI jobs passed the assistant/global regression suites, lint, TypeScript, standard and unified builds, architecture/navigation checks and mocked public/authenticated browser workflows. Global Foundation CI passed disposable migration replay/isolation checks. Migration validation passed Deno Edge entrypoint type checks, lint/build and desktop/mobile browser smoke. CodeQL and isolated Cloudflare preview passed.
+- PR #398 remains open and mergeable. No merge or production deployment. The Cloudflare preview is an isolated preview Worker, not production.
+- No live cron invocation, production database write, SQL migration, provider activation or secret change.
+- Phase 3 safe-scope implementation is complete for the existing Plivex data/runtime: existing currency-safe BI and rule-based three-month cash-flow estimate audited; overdue aging scheduled report added; low-stock boolean handling fixed; date/timezone and status normalization hardened; regression coverage and docs updated.
+- Learned forecasting and causal inference remain intentionally deferred until sufficient historical data, backtesting/calibration and defensible causal assumptions exist. This is a data-quality limitation, not an unverified claim of model delivery.
