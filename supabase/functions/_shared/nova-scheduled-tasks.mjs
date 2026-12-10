@@ -1,3 +1,13 @@
+export function novaDateOnlyInTimezone(date = new Date(), timeZone = "UTC") {
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone, year: "numeric", month: "2-digit", day: "2-digit",
+  }).formatToParts(date).reduce((values, part) => {
+    if (part.type !== "literal") values[part.type] = part.value;
+    return values;
+  }, {});
+  return String(parts.year) + "-" + String(parts.month).padStart(2, "0") + "-" + String(parts.day).padStart(2, "0");
+}
+
 const WEEKDAYS = ["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const WRITE_INTENT = /\b(add|create|save|delete|update|modify|approve|pay|issue|transfer|receive|remove|record|send\s+payment)\b|जोड़ो|बनाओ|हटाओ|बदलें|भुगतान\s+करो/i;
 const REPORT_INTENT = /\b(summary|report|show|list|overview|alert|alerts|how many|how much|kitne|kitna|batao|dikhao|samjhao|performance)\b|सारांश|रिपोर्ट|दिखाओ|बताओ/i;
@@ -126,7 +136,7 @@ export function buildNovaScheduledReport(mode, data = {}) {
   if (mode === "overdue_invoices") {
     const asOfDate = data.asOfDate || new Date().toISOString().slice(0, 10);
     const rows = invoices.filter((row) => {
-      const status = String(row.status || "").toLowerCase();
+      const status = String(row.status || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
       return !row.is_draft && !["paid", "cancelled", "canceled", "void", "written_off"].includes(status)
         && daysBetweenDates(asOfDate, row.due_date) > 0;
     }).map((row) => ({
