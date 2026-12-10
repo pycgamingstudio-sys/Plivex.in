@@ -6,7 +6,7 @@ const series = (values, currency = "INR") => values.map((value, index) => ({
   period: "2026-" + String(index + 1).padStart(2, "0"), value, currency, sampleSize: 100,
 }));
 const base = {
-  interventionPeriod: "2026-04", currency: "INR", interventionDefined: true, confoundersReviewed: true,
+  interventionPeriod: "2026-04", currency: "INR", outcomeDefinition: "monthly net revenue", interventionDefined: true, confoundersReviewed: true, controlGroupComparable: true,
   treatedSeries: series([10, 11, 12, 16, 17, 18]),
   controlSeries: series([5, 6, 7, 8, 9, 10]),
 };
@@ -20,7 +20,8 @@ test("computes a difference-in-differences estimate only with matched parallel p
 });
 
 test("abstains when intervention or confounder review is missing", () => {
-  assert.equal(analyzeNovaCausalEvidence({ ...base, confoundersReviewed: false }).error, "INTERVENTION_AND_CONFOUNDER_REVIEW_REQUIRED");
+  assert.equal(analyzeNovaCausalEvidence({ ...base, confoundersReviewed: false }).error, "INTERVENTION_CONTROL_AND_CONFOUNDER_REVIEW_REQUIRED");
+  assert.equal(analyzeNovaCausalEvidence({ ...base, controlGroupComparable: false }).error, "INTERVENTION_CONTROL_AND_CONFOUNDER_REVIEW_REQUIRED");
 });
 
 test("reports association only when pre-trends are not compatible", () => {
