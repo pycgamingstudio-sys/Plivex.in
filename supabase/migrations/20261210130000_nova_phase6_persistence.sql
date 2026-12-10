@@ -1,0 +1,172 @@
+-- Phase 6 durable Nova capabilities: tenant-scoped semantic chunks, agent checkpoints and governed learning.
+begin;
+
+create schema if not exists extensions;
+create extension if not exists vector with schema extensions;
+
+create table if not exists public.nova_document_chunks (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  source_job_id uuid not null,
+  chunk_index integer not null check (chunk_index between 0 and 19),
+  character_start integer not null check (character_start >= 0),
+  character_end integer not null check (character_end > character_start),
+  content text not null check (char_length(content) between 1 and 1200),
+  source_name text not null default 'Uploaded document' check (char_length(source_name) <= 120),
+  embedding_model text not null check (char_length(embedding_model) between 1 and 120),
+  embedding extensions.vector(768) not null,
+  created_at timestamptz not null default now(),
+  unique (source_job_id, chunk_index),
+  unique (id, workspace_id, created_by)
+);
+
+create index if not exists nova_document_chunks_owner_source_idx
+  on public.nova_document_chunks(workspace_id, created_by, source_job_id, chunk_index);
+create index if not exists nova_document_chunks_embedding_hnsw_idx
+  on public.nova_document_chunks using hnsw (embedding extensions.vector_cosine_ops);
+
+alter table public.nova_document_chunks enable row level security;
+revoke all on public.nova_document_chunks from public, anon, authenticated;
+grant select, insert, update, delete on public.nova_document_chunks to service_role;
+
+create or replace function public.nova_match_document_chunks(
+  p_query_embedding extensions.vector(768),
+  p_embedding_model text,
+  p_workspace_id text,
+  p_created_by uuid,
+  p_match_threshold double precision default 0.35,
+  p_match_count integer default 8
+)
+returns table (
+  source_id text,
+  source_name text,
+  document_type text,
+  created_at timestamptz,
+  chunk_index integer,
+  character_start integer,
+  character_end integer,
+  content text,
+  similarity double precision
+)
+language sql
+stable
+security definer
+set search_path = pg_catalog, public, extensions, pg_temp
+as $function$
+  select
+    c.source_job_id::text,
+    c.source_name,
+    coalesce(j.document_type, 'other'),
+    c.created_at,
+    c.chunk_index,
+    c.character_start,
+    c.character_end,
+    c.content,
+    (1 - (c.embedding <=> p_query_embedding))::double precision
+  from public.nova_document_chunks c
+  join public.document_ocr_jobs j
+    on j.id = c.source_job_id
+   and j.workspace_id = c.workspace_id
+   and j.created_by = c.created_by
+   and j.status = 'completed'
+   and j.extracted_data @> '{"knowledge_enabled":true}'::jsonb
+  where p_query_embedding is not null
+    and nullif(btrim(p_embedding_model), '') is not null
+    and c.embedding_model = p_embedding_model
+    and c.workspace_id = p_workspace_id
+    and c.created_by = p_created_by
+    and (1 - (c.embedding <=> p_query_embedding)) >= greatest(0, least(1, coalesce(p_match_threshold, 0.35)))
+  order by c.embedding <=> p_query_embedding
+  limit greatest(1, least(20, coalesce(p_match_count, 8)));
+$function$;
+
+revoke all on function public.nova_match_document_chunks(extensions.vector, text, text, uuid, double precision, integer) from public, anon, authenticated;
+grant execute on function public.nova_match_document_chunks(extensions.vector, text, text, uuid, double precision, integer) to service_role;
+
+create table if not exists public.nova_agent_workflows (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  workflow_type text not null check (char_length(workflow_type) between 1 and 80),
+  status text not null check (status in ('ready','running','awaiting_approval','completed','failed','cancelled')),
+  current_step integer not null default 0 check (current_step between 0 and 8),
+  version integer not null default 1 check (version > 0),
+  idempotency_key text not null check (char_length(idempotency_key) between 8 and 160),
+  deadline_at timestamptz not null,
+  checkpoint jsonb not null,
+  last_error_code text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (workspace_id, idempotency_key),
+  unique (id, workspace_id, created_by)
+);
+
+create index if not exists nova_agent_workflows_owner_recent_idx
+  on public.nova_agent_workflows(workspace_id, created_by, updated_at desc);
+create index if not exists nova_agent_workflows_recovery_idx
+  on public.nova_agent_workflows(status, deadline_at)
+  where status in ('ready','running','awaiting_approval');
+
+create table if not exists public.nova_agent_workflow_events (
+  id uuid primary key default gen_random_uuid(),
+  workflow_id uuid not null,
+  workspace_id text not null,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  sequence integer not null check (sequence > 0),
+  event_type text not null check (event_type in ('created','step_completed','approval_requested','approval_granted','approval_denied','resumed','failed','cancelled','completed')),
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now(),
+  foreign key (workflow_id, workspace_id, created_by)
+    references public.nova_agent_workflows(id, workspace_id, created_by) on delete cascade,
+  unique (workflow_id, sequence)
+);
+
+alter table public.nova_agent_workflows enable row level security;
+alter table public.nova_agent_workflow_events enable row level security;
+revoke all on public.nova_agent_workflows, public.nova_agent_workflow_events from public, anon, authenticated;
+grant select, insert, update, delete on public.nova_agent_workflows to service_role;
+grant select, insert on public.nova_agent_workflow_events to service_role;
+
+create table if not exists public.nova_learning_candidates (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text,
+  created_by uuid not null references auth.users(id) on delete restrict,
+  scope text not null check (scope in ('personal','workspace','global_anonymized')),
+  change_type text not null check (change_type in ('prompt','retrieval','routing','tool_contract','model_candidate')),
+  status text not null default 'proposed' check (status in ('proposed','evaluated','approved','staged','released','rejected','rolled_back')),
+  version integer not null default 1 check (version > 0),
+  evidence_ids jsonb not null check (jsonb_typeof(evidence_ids) = 'array' and jsonb_array_length(evidence_ids) between 1 and 40),
+  anonymized boolean not null default false,
+  evaluation jsonb,
+  release jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  check (
+    (scope = 'global_anonymized' and workspace_id is null and anonymized = true)
+    or (scope <> 'global_anonymized' and workspace_id is not null and anonymized = false)
+  )
+);
+
+create index if not exists nova_learning_candidates_status_idx
+  on public.nova_learning_candidates(status, scope, updated_at desc);
+create index if not exists nova_learning_candidates_workspace_idx
+  on public.nova_learning_candidates(workspace_id, created_by, updated_at desc)
+  where workspace_id is not null;
+
+create table if not exists public.nova_learning_events (
+  id uuid primary key default gen_random_uuid(),
+  candidate_id uuid not null references public.nova_learning_candidates(id) on delete cascade,
+  actor_id uuid references auth.users(id) on delete set null,
+  event_type text not null check (event_type in ('proposed','evaluated','approved','staged','released','rejected','rolled_back')),
+  evidence jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+
+alter table public.nova_learning_candidates enable row level security;
+alter table public.nova_learning_events enable row level security;
+revoke all on public.nova_learning_candidates, public.nova_learning_events from public, anon, authenticated;
+grant select, insert, update on public.nova_learning_candidates to service_role;
+grant select, insert on public.nova_learning_events to service_role;
+
+commit;
