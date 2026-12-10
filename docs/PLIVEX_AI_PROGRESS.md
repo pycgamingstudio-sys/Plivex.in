@@ -359,3 +359,11 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Exact-head CI at `4070897c39225e78c66f3fb022b97b59f0ad0304` found Deno TS2322 because the JavaScript helper's destructured `relationshipGraph = null` inferred a null-only type.
 - Added an explicit JSDoc input contract to `assistant-context-evidence.mjs` so both assistant-chat entrypoints type-check the shared helper correctly.
 - Fix commit: `3b37437b59975c4b49f6203a67d8b2beb17bda40`. All CI must be rerun on the resulting head; prior passes do not count.
+## Phase 5 — retrieval provenance checkpoint (2026-12-10)
+
+- Improved `assistant-document-knowledge.mjs` from whole-document first-match snippets to best-matching bounded OCR chunks (900-character window with 180-character overlap).
+- Each retrieved excerpt now includes `chunk_ref`, zero-based `chunk_index`, normalized OCR `character_start`/`character_end`, and explicit provenance type. The assistant prompt requires these source coordinates and warns they are not PDF page numbers.
+- Added regression coverage for a matching chunk deep inside a long document. Existing explicit opt-in filtering, per-user/workspace RLS retrieval, bounded excerpts and untrusted-document instructions remain unchanged.
+- Updated canonical and source-parity assistant prompts. No vector extension, embedding provider, database migration or production setting was activated; retrieval remains lexical.
+- Commits: `bbd74bc47324443268361f52c24d473a7a58631d`, `19d8a7a736c6cdd04d55a59c147f4a5404d6b44b`, `148ed98b81dc0276b67f7edddcb2c684385f4bc1`, `06c71472d75288b866fc8e7c4859bc3a928aa7ef`.
+- Exact-head assistant tests, Deno type-check, India/country regressions, source parity, CodeQL and preview verification pending.
