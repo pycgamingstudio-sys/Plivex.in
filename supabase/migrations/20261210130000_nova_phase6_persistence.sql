@@ -205,7 +205,17 @@ begin
     p_workspace_id, p_created_by, left(btrim(p_workflow_type), 80), p_status,
     p_current_step, left(btrim(p_idempotency_key), 160), p_deadline_at, p_checkpoint
   )
+  on conflict (workspace_id, idempotency_key) do nothing
   returning * into v_row;
+
+  if not found then
+    select * into v_row from public.nova_agent_workflows
+    where workspace_id = p_workspace_id and created_by = p_created_by
+      and idempotency_key = p_idempotency_key;
+    if not found then raise exception 'WORKFLOW_IDEMPOTENCY_CONFLICT'; end if;
+    return query select v_row.id, v_row.version, v_row.status;
+    return;
+  end if;
 
   insert into public.nova_agent_workflow_events(
     workflow_id, workspace_id, created_by, sequence, event_type, payload
