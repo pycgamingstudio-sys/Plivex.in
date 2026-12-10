@@ -260,6 +260,20 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return result;
   }
 
+  async function workflowRequest(action, payload = {}) {
+    requireScope();
+    const { data, error } = await supabase.functions.invoke("workspace-platform", { body: { action, ...payload } });
+    if (error) throw asError(error, "Nova specialist workflow is unavailable.");
+    if (!data?.ok) throw new Error(data?.error || "Nova specialist workflow failed.");
+    return data;
+  }
+  const listAgentWorkflows = async () => (await workflowRequest("nova.workflow.list")).workflows || [];
+  const createAgentWorkflow = async (workflow) => workflowRequest("nova.workflow.create", workflow);
+  const getAgentWorkflow = async (workflowId) => workflowRequest("nova.workflow.get", { workflowId });
+  const runAgentWorkflow = async (workflowId, expectedVersion) => workflowRequest("nova.workflow.run", { workflowId, expectedVersion });
+  const cancelAgentWorkflow = async (workflowId, expectedVersion) => workflowRequest("nova.workflow.cancel", { workflowId, expectedVersion });
+  const approveAgentWorkflow = async (workflowId, expectedVersion, approved) => workflowRequest("nova.workflow.approval", { workflowId, expectedVersion, approved });
+
   async function submitFeedback({ conversationId, messageId, feedback, reasonCode }) {
     requireScope();
     const { data, error } = await supabase.functions.invoke("workspace-platform", {
@@ -279,5 +293,5 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return data || { ok: false, error: "No confirmation result was returned." };
   }
 
-  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, uploadAttachment, searchMessages, ask, confirm, submitFeedback };
+  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, uploadAttachment, searchMessages, ask, confirm, submitFeedback, listAgentWorkflows, createAgentWorkflow, getAgentWorkflow, runAgentWorkflow, cancelAgentWorkflow, approveAgentWorkflow };
 }
