@@ -213,3 +213,30 @@
  .nvh-hero-meta{justify-items:start;display:flex;flex-wrap:wrap;align-items:center}
  .nvh-quick{grid-template-columns:1fr}
 }
+
+
+/* Phase 4: clearer business KPI hierarchy and readable, responsive charts */
+.nv-kpis .nv-card{--nv-kpi-accent:#6D28D9;--nv-kpi-tint:#EDE9FE;min-height:112px;padding:15px 16px;border-color:color-mix(in srgb,var(--nv-kpi-accent) 18%,var(--nv-line));border-top:3px solid var(--nv-kpi-accent);background:linear-gradient(145deg,color-mix(in srgb,var(--nv-kpi-tint) 72%,var(--nv-surface)),var(--nv-surface));box-shadow:0 5px 18px color-mix(in srgb,var(--nv-kpi-accent) 7%,transparent)}
+.nv-kpis .nv-card:nth-child(2){--nv-kpi-accent:#B45309;--nv-kpi-tint:#FEF3C7}
+.nv-kpis .nv-card:nth-child(3){--nv-kpi-accent:#BE123C;--nv-kpi-tint:#FFE4E6}
+.nv-kpis .nv-card:nth-child(4){--nv-kpi-accent:#0F766E;--nv-kpi-tint:#CCFBF1}
+.nv-kpis .nv-card small{font-size:12px;font-weight:650;letter-spacing:.01em;color:var(--nv-kpi-accent)}
+.nv-kpis .nv-card b{font-size:clamp(21px,2.4vw,28px);line-height:1.2;letter-spacing:-.035em;color:var(--nv-text);overflow-wrap:anywhere}
+.nv-kpis .nv-card em{align-self:flex-start;margin-top:5px;padding:3px 8px;border-radius:999px;background:color-mix(in srgb,var(--nv-kpi-accent) 10%,var(--nv-surface));font-size:12px;font-weight:650}
+.nv-kpis button.nv-kpi{color:var(--nv-text);text-align:left;cursor:pointer}
+.nv-kpis button.nv-kpi:hover{transform:translateY(-2px);border-color:var(--nv-kpi-accent);box-shadow:0 9px 22px color-mix(in srgb,var(--nv-kpi-accent) 14%,transparent)}
+.nv-chart-card{display:grid;gap:12px;padding:17px 18px 10px;background:linear-gradient(180deg,var(--nv-surface),color-mix(in srgb,#6D28D9 3%,var(--nv-surface)))}
+.nv-chart-card figcaption{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:0}
+.nv-chart-card figcaption b{font-size:15px;line-height:1.4;letter-spacing:-.015em}
+.nv-chart-card figcaption span{flex:none;color:var(--nv-muted);font-size:11px;font-weight:600}
+.nv-chart-card .nv-chart-svg{display:block;width:100%;height:auto;overflow:visible}
+.nv-chart-grid{stroke:var(--nv-line);stroke-width:1;stroke-dasharray:3 5}
+.nv-chart-axis{fill:var(--nv-muted);font-size:11px;font-weight:500}
+.nv-chart-value{fill:var(--nv-text);font-size:11px;font-weight:700}
+.nv-chart-line{fill:none;stroke:#6D28D9;stroke-width:4;stroke-linecap:round;stroke-linejoin:round}
+.nv-chart-point{fill:#fff;stroke:#6D28D9;stroke-width:3}
+.nv-chart-empty{margin:0;padding:36px 12px;text-align:center;color:var(--nv-muted);font-size:13px}
+.nvh-blocks>.nv-chart-card,.nvh-blocks>.nv-scroll,.nvh-blocks>.nv-brief,.nvh-blocks>.nv-insights,.nvh-blocks>.nv-kpis{grid-column:1/-1}
+@media(min-width:1100px){.nvh-blocks>.nv-kpis{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(prefers-color-scheme:dark){.nv-kpis .nv-card{background:linear-gradient(145deg,color-mix(in srgb,var(--nv-kpi-accent) 16%,var(--nv-surface)),var(--nv-surface));box-shadow:none}.nv-chart-point{fill:var(--nv-surface)}}
+@media(max-width:520px){.nv-chart-card{padding:14px 10px 8px}.nv-chart-card figcaption{align-items:flex-start;flex-direction:column;gap:3px}.nv-chart-card .nv-chart-svg{min-width:0}.nv-chart-axis{font-size:10px}}
