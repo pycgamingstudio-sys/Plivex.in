@@ -192,8 +192,8 @@ export function createNovaAdapter({ workspaceId, userId }) {
   async function uploadAttachment(file, conversationId) {
     requireScope();
     if (!file || !conversationId) throw new Error("A valid conversation and attachment are required.");
-    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type) || file.size > 8 * 1024 * 1024) {
-      throw new Error("Nova accepts JPG, PNG, WebP and PDF files up to 8 MB.");
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf|audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac))$/i.test(file.type) || file.size > 8 * 1024 * 1024) {
+      throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio files up to 8 MB.");
     }
     const safeName = String(file.name || "attachment").normalize("NFKC").replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(0, 90) || "attachment";
     const path = workspaceId + "/" + userId + "/" + conversationId + "/" + crypto.randomUUID() + "-" + safeName;
@@ -220,19 +220,24 @@ export function createNovaAdapter({ workspaceId, userId }) {
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
     if (!accessToken || !supabaseUrl || !anonKey) throw new Error("Your Plivex session is unavailable. Please sign in again.");
     let image = null;
+    let audio = null;
     const file = files?.[0];
     if (file) {
-      if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type)) {
-        throw new Error("Nova currently accepts images (JPG, PNG, WebP) and PDF attachments.");
+      const audioFile = /^audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac)$/i.test(file.type);
+      if (!audioFile && !/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type)) {
+        throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio attachments.");
       }
-      if (file.size > 8 * 1024 * 1024) throw new Error("Please attach a file smaller than 8 MB.");
+      if (audioFile && file.size > 4 * 1024 * 1024) throw new Error("Audio files must be smaller than 4 MB.");
+      if (!audioFile && file.size > 8 * 1024 * 1024) throw new Error("Please attach a file smaller than 8 MB.");
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
         reader.onerror = () => reject(new Error("Could not read the selected attachment."));
         reader.readAsDataURL(file);
       });
-      image = { mimeType: file.type, data: dataUrl.split(",")[1] || "" };
+      const attachment = { mimeType: file.type, data: dataUrl.split(",")[1] || "" };
+      if (audioFile) audio = attachment;
+      else image = attachment;
     }
     const result = await streamAssistantChat({
       url: supabaseUrl.replace(/\/+$/, "") + "/functions/v1/assistant-chat",
@@ -243,6 +248,7 @@ export function createNovaAdapter({ workspaceId, userId }) {
           content: String(message.text || "").slice(0, 1200),
         })),
         image,
+        audio,
         projectId: projectId || null,
       },
       onPartial,
