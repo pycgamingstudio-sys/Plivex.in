@@ -59,3 +59,19 @@ test("deduplicates source IDs, bounds results and sanitizes extracted text", () 
 test("returns no results when query has no meaningful searchable terms", () => {
   assert.deepEqual(rankNovaDocumentKnowledgeRows([], "search my uploaded PDF"), []);
 });
+
+test("retrieves the matching OCR chunk with normalized-text provenance", () => {
+  const documentText = "General introduction. ".repeat(90)
+    + "Special payment clause: settlement is due within 45 calendar days after acceptance.";
+  const result = rankNovaDocumentKnowledgeRows([{
+    id: "chunk-test-01",
+    document_type: "contract",
+    extracted_data: { knowledge_enabled: true, source_name: "Service contract", document_text: documentText },
+  }], "settlement due 45 calendar days");
+  assert.equal(result.length, 1);
+  assert.match(result[0].snippet, /settlement is due within 45 calendar days/);
+  assert.match(result[0].chunk_ref, /^DOC-CHUNK-TEST-01#chunk-\d{3}$/);
+  assert.ok(result[0].character_start > 0);
+  assert.ok(result[0].character_end > result[0].character_start);
+  assert.equal(result[0].provenance, "normalized_ocr_text_character_range");
+});

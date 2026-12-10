@@ -278,3 +278,115 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - The retention migration and its integration test are now part of the branch; they apply only to Nova operational telemetry, not business records or conversation data.
 - This log-only commit changes no runtime behavior. Its new exact head must still receive the final CI/CodeQL/preview rerun before the PR is marked ready.
 - Merge and production deployment remain owner-approved release actions.
+
+
+## Release reconciliation and Phase 5 kickoff — 2026-12-10
+
+### Verified Phase 1–4 release state
+
+This section supersedes older in-progress/open-PR status notes above where later merges or deployments had not yet been recorded.
+
+- Phase 1 PR #396 merged at `15918325593ade41056ad78ab7e0409c11f44bfe`; it was an architecture/research decision and did not require a runtime deployment.
+- Phase 2 PR #397 merged at `fa669e30a63ef5469143517dc43914e564d8c949`; production Cloudflare Worker workflow `48343429790` completed successfully.
+- Phase 3 PR #398 merged at `a54dea2aebbcaa818c95b564e442b9932f6a0401`; production Cloudflare Worker workflow `48518676988` completed successfully.
+- Phase 4 PR #399 merged at `a2310c33dc04ea0da4462632a871464fcc9b1455`; production Cloudflare Worker workflow `48531778300` completed successfully. The production CI and CodeQL workflows also completed successfully after the merge.
+- **Phase 4 migration caveat:** `20261210120000_nova_observability_retention.sql` is in the merged repository and passed disposable PostgreSQL integration coverage, but it was absent from the production Supabase applied-migration inventory during this audit. The production Cloudflare Worker deploy does not apply Supabase migrations. Do not claim that production telemetry retention cron is active until that migration is separately reviewed and applied with authorization.
+
+### Production read-only schema/runtime audit
+
+- Supabase project `sqzpaiibmfsvarrkwkvb` was `ACTIVE_HEALTHY` on PostgreSQL 17.11.
+- Active Edge Function versions observed: `assistant-chat` v122, `assistant-confirm` v42, `workspace-platform` v18, `owner-controls` v15.
+- The `vector` extension was available at default version 0.8.2 but not installed; the inspected Nova tables had no embedding/vector columns and no table name containing `knowledge`.
+- These were read-only metadata checks. No production schema, extension, secrets, Edge Function or customer/business data was changed.
+
+### Phase 5 baseline and first implementation slice
+
+- Created branch `feat/nova-phase-5-complete-integration` from Phase 4 merge commit `a2310c33dc04ea0da4462632a871464fcc9b1455`.
+- Read the seven-page Architecture and Handoff Guide, root and Supabase function instructions, repository/module/dependency maps, testing guide, Phase 1–4 records, assistant-chat/assistant-confirm boundaries, and current production function/migration metadata.
+- Added `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md` with the evidence-backed 25-pillar capability matrix, release caveats, open-source/platform decisions and staged acceptance plan.
+- Implemented a bounded relationship graph derived only from already-authorized Nova context snapshots. It does not query data or grant permissions; source IDs are namespaced and graph edges cannot authorize writes.
+- Added graph unit tests, wired them into `npm run test:assistant`, integrated the helper into assistant-chat, and synchronized the documented source parity snapshot.
+- **Verification status on initial PR head `c79e3a3bf8ab45d11e4716f4bb5d8ca83b7e98fa`:** `npm run test:assistant`, lint, TypeScript typecheck, production build, unified build/config verification, Deno Edge Function type-check, India regression, Global/country-selection tests, disposable owner-controls migration integration, Global Foundation CI/migration replay, migration validation, CodeQL and isolated Cloudflare preview all completed successfully. Source parity was also confirmed before PR creation. The overall CI workflow was still running its final disposable Playwright browser smoke step at the time of this log update, so the full CI workflow is not yet recorded as PASS. No merge or production deployment has occurred.
+- **External research:** Supabase pgvector is a candidate but is not enabled in production; Gemini Embedding 2 is a candidate only; LangGraph.js remains deferred pending Deno/checkpoint compatibility; Promptfoo remains deferred because current installation requirements exceed this repository's Node 20 CI runtime. No upstream code or runtime dependency was added.
+
+
+### Phase 5 initial verification checkpoint — 2026-12-10
+
+- Draft PR #400: `https://github.com/pycgamingstudio-sys/Plivex.in/pull/400`.
+- Initial tested head: `c79e3a3bf8ab45d11e4716f4bb5d8ca83b7e98fa`.
+- PASS: assistant test suite (including the new graph tests), lint, TypeScript typecheck, production build, unified build/config checks, Deno Edge Function type-check, India regression, Global/country-selection tests, owner-controls disposable migration integration, Global Foundation disposable migration replay/rollback, migration validation, CodeQL and isolated Cloudflare preview.
+- Pending at log time: the main CI workflow's final disposable Playwright browser smoke stage. The separate migration-validation workflow completed its desktop/mobile browser smoke tests successfully.
+- The PR remains draft and no production merge/deployment or Supabase migration was performed. Any new commit invalidates this head's checks and requires exact-head reruns.
+
+
+## Phase 5 — implementation continuation (2026-12-10)
+
+- Corrected relationship-graph stock-level linking to require the explicit `product_id`; a stock-level row's own `id` is no longer treated as a product ID.
+- Removed an unused transfer-line label calculation.
+- Added a regression test proving that a stock-level row without `product_id` cannot create a false product relationship.
+- Commits: `f4b010e98d81b6aa911da10cd8d534835eada17b`, `c0302af1c2754fc0dafad3d6062f1061b143970c`.
+- Verification: pending on the new branch head; the prior five successful CI workflows were for the previous head and are not reused as evidence.
+- Phase 5 remains in progress. No merge, production migration, or production deployment has occurred.
+
+## Phase 5 — bounded workflow foundation (2026-12-10)
+
+- Added `supabase/functions/_shared/assistant-agent-workflow.mjs`: bounded workflow construction, 8-step maximum, 30-second maximum deadline, workspace/user-scoped idempotency namespace, one-step-at-a-time advancement, cancellation, deadline failure and human-approval interrupt/resume.
+- Added `supabase/functions/_shared/assistant-agent-workflow.test.mjs` covering identity validation, malformed/oversized plans, sequential progression, completion, approval/rejection, deadline and cancellation.
+- Added the workflow tests to `npm run test:assistant`.
+- Scope limitation: this is a tested workflow-state foundation only. It does not yet persist checkpoints, execute tools, or replace the existing confirmation endpoint. Runtime integration and replay tests remain required before release.
+- Latest implementation commits: `91315b0de7cf3387554392ac5d336d483d65d399`, `501a51633f4674916de77478aabfd4226f37132b`, `3dc834381a978458780571a3ec2171abf5835343`.
+- Verification on the resulting exact branch head: pending. No merge or production deployment.
+
+
+## Phase 5 — response verification checkpoint (2026-12-10)
+
+- Added `supabase/functions/_shared/assistant-response-verification.mjs` and focused tests.
+- Wired the deterministic completion-claim guard into both `assistant-chat/index.ts` and `assistant-chat/source/index.ts`: if a validated write action is still pending confirmation, a model-generated “saved/created/updated/sent successfully” claim is replaced with a truthful review/confirmation message.
+- This guard does not execute, approve or authorize actions. The existing `assistant-confirm` endpoint remains the write boundary.
+- Added the tests to `npm run test:assistant`; architecture map updated.
+- Verification for this exact checkpoint: pending CI. Source parity, focused tests, India/country regression and full CI must pass before release.
+- Phase 5 remains in progress; no merge or production deployment.
+## Phase 5 — context evidence integration checkpoint (2026-12-10)
+
+- Added `supabase/functions/_shared/assistant-context-evidence.mjs` and tests to produce a privacy-minimized request coverage manifest: loaded module/record counts, unavailable modules, aggregate-context availability and relationship-graph truncation.
+- Integrated the manifest into the assistant system instruction and response `liveData.evidence` in both canonical `assistant-chat/index.ts` and source parity snapshot `assistant-chat/source/index.ts`.
+- The prompt now explicitly prevents claims of full-workspace coverage when sources are unavailable, capped or truncated. No business record values or IDs are added to the manifest.
+- Added the tests to `npm run test:assistant`; architecture map updated.
+- Exact-head CI and source-parity verification pending. No production database change, merge or production deployment.
+
+### Phase 5 context evidence Deno typecheck correction
+
+- Exact-head CI at `4070897c39225e78c66f3fb022b97b59f0ad0304` found Deno TS2322 because the JavaScript helper's destructured `relationshipGraph = null` inferred a null-only type.
+- Added an explicit JSDoc input contract to `assistant-context-evidence.mjs` so both assistant-chat entrypoints type-check the shared helper correctly.
+- Fix commit: `3b37437b59975c4b49f6203a67d8b2beb17bda40`. All CI must be rerun on the resulting head; prior passes do not count.
+## Phase 5 — retrieval provenance checkpoint (2026-12-10)
+
+- Improved `assistant-document-knowledge.mjs` from whole-document first-match snippets to best-matching bounded OCR chunks (900-character window with 180-character overlap).
+- Each retrieved excerpt now includes `chunk_ref`, zero-based `chunk_index`, normalized OCR `character_start`/`character_end`, and explicit provenance type. The assistant prompt requires these source coordinates and warns they are not PDF page numbers.
+- Added regression coverage for a matching chunk deep inside a long document. Existing explicit opt-in filtering, per-user/workspace RLS retrieval, bounded excerpts and untrusted-document instructions remain unchanged.
+- Updated canonical and source-parity assistant prompts. No vector extension, embedding provider, database migration or production setting was activated; retrieval remains lexical.
+- Commits: `bbd74bc47324443268361f52c24d473a7a58631d`, `19d8a7a736c6cdd04d55a59c147f4a5404d6b44b`, `148ed98b81dc0276b67f7edddcb2c684385f4bc1`, `06c71472d75288b866fc8e7c4859bc3a928aa7ef`.
+- Exact-head assistant tests, Deno type-check, India/country regressions, source parity, CodeQL and preview verification pending.
+
+### Phase 5 OCR chunk test corrections
+
+- Exact-head assistant CI exposed two test-only mismatches after the OCR citation change: the chunk-ref regex was over-escaped, and the existing reliability prompt assertion still expected the old citation wording.
+- Corrected the regex and updated the existing acceptance assertion to require `source_ref`, `chunk_ref` and `document_name`.
+- Fix commits: `2a8c81367bc6fd5fcbad5a7d652e505d6804c917`, `dc8e69e9e2cb4adcc97e65331b802833da26962a`.
+- The previous assistant-suite run had 343 passing and 2 failing tests; the corrected exact head must rerun the full suite and all country/edge-function checks.
+## Phase 5 — 25-pillar acceptance ledger checkpoint (2026-12-10)
+
+- Added `scripts/nova-phase5-capability-ledger.mjs` with all 25 architecture pillars, evidence file paths, current status and explicit release boundaries.
+- Added a test that enforces exactly 25 unique ordered entries, verifies each evidence path exists, and ensures causal reasoning and online learning remain explicitly deferred.
+- Wired the ledger test into `npm run test:assistant` and documented status semantics and deferred capabilities in `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md`.
+- This is an acceptance/release gate, not a claim that deferred features are implemented. Durable agent checkpoints, semantic/vector RAG, embeddings, native audio/video, learned forecasting, causal inference, online learning and the Phase 4 production retention migration remain unavailable/not enabled.
+
+### Phase 5 integration status reconciliation
+
+- Reconciled `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md` to include all current runtime slices: relationship graph, bounded context evidence, pending-action response verification, OCR chunk provenance, bounded workflow state foundation and the 25-pillar acceptance ledger.
+- This documentation change is not a release. The exact branch head has changed; final CI/CodeQL/preview results must correspond to the latest head before the PR can be marked ready or merged.
+### Phase 5 acceptance gate wired into CI
+
+- Added dedicated `npm run verify:nova-phase5` command and a required CI step to run the 25-pillar evidence-ledger test.
+- This ensures the release pipeline checks all 25 unique pillar entries, evidence file existence and explicit deferred boundaries on every full CI run.
+- CI workflow commit: `d63374bbd16a95a8f11bc030159a6695ac408343`. The resulting exact head must pass a fresh full CI, Deno validation, CodeQL, country regressions and isolated preview.

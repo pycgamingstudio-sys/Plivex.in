@@ -80,3 +80,8 @@ Migration `20261210120000_nova_observability_retention.sql` schedules a daily da
 - `nova_slo_alert_events`: retain 180 days.
 
 The purge function returns deleted-row counts and the configured windows, is executable only by `service_role` and the database scheduler role, and is not callable by `anon` or `authenticated`. The disposable PostgreSQL acceptance test inserts old and recent fixtures, verifies only expired rows are deleted, checks least-privilege grants and confirms the cron schedule exists. This retention does not delete conversation history, memories, documents or business records.
+
+
+## Production rollout status — 2026-12-10
+
+The Phase 4 retention migration `20261210120000_nova_observability_retention.sql` is merged and passed disposable PostgreSQL replay/integration checks, but the production Supabase applied-migration inventory did not contain it during the Phase 5 audit. The Cloudflare Worker deployment does not apply Supabase migrations. Therefore the production scheduled purge is not yet active. Do not claim production retention enforcement until the migration is separately reviewed and applied.

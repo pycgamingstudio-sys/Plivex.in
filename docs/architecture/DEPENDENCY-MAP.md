@@ -38,6 +38,7 @@ src/components/AssistantWidget.jsx
             ├─ _shared/assistant-model-router.mjs (provider routing/fallback)
             ├─ _shared/assistant-request-policy.mjs / assistant-rate-limit.mjs
             ├─ _shared/assistant-memory-retrieval.mjs / assistant-document-knowledge.mjs
+            ├─ _shared/assistant-relationship-graph.mjs (bounded edges from authenticated snapshots; no authority)
             └─ workspace-platform (explicitly opted-in OCR document search/unindex; caller JWT + creator/workspace checks)
             ├─ _shared/assistant-*-validation.mjs (proposal validation)
             └─ _shared/assistant-observability.mjs / metric persistence / SLO alerting

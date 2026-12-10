@@ -1,0 +1,24 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { NOVA_PHASE_5_CAPABILITIES } from "./nova-phase5-capability-ledger.mjs";
+
+test("Phase 5 acceptance ledger covers all 25 unique pillars with evidence and explicit boundaries", () => {
+  assert.equal(NOVA_PHASE_5_CAPABILITIES.length, 25);
+  assert.deepEqual(NOVA_PHASE_5_CAPABILITIES.map((item) => item.id), Array.from({ length: 25 }, (_, i) => i + 1));
+  assert.equal(new Set(NOVA_PHASE_5_CAPABILITIES.map((item) => item.name)).size, 25);
+  for (const item of NOVA_PHASE_5_CAPABILITIES) {
+    assert.ok(["existing", "partial", "integrated", "deferred"].includes(item.status), item.name);
+    assert.ok(item.boundary.length > 20, item.name + " must state its release boundary");
+    assert.ok(existsSync(new URL("../" + item.evidence, import.meta.url)), item.name + " evidence file missing: " + item.evidence);
+  }
+});
+
+test("the ledger keeps unsupported capabilities explicitly deferred rather than live", () => {
+  const causal = NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 23);
+  const learning = NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 24);
+  assert.equal(causal.status, "deferred");
+  assert.equal(learning.status, "deferred");
+  assert.match(causal.boundary, /No causal engine/);
+  assert.match(learning.boundary, /No online training/);
+});
