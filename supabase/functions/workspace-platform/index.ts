@@ -420,22 +420,29 @@ async function novaAgentWorkflow(ctx: any, body: any) {
     if (current.status !== "ready" && current.status !== "running") throw new Error("WORKFLOW_NOT_RUNNABLE");
     const step = current.checkpoint?.steps?.[current.current_step];
     if (!step) throw new Error("WORKFLOW_STEP_NOT_FOUND");
-    const stepResult = await executeNovaSpecialistStep(ctx, step);
-    transition = advanceNovaWorkflow(current.checkpoint, { now });
-    if (!transition.ok || !transition.workflow) throw new Error(transition.error || "WORKFLOW_STEP_FAILED");
-    const next = {
+    const startedAt = Date.now();
+    let stepResult: any = null;
+    let transition;
+    if (startedAt >= Number(current.checkpoint.deadlineAt)) {
+      transition = advanceNovaWorkflow(current.checkpoint, { now: startedAt });
+    } else {
+      stepResult = await executeNovaSpecialistStep(ctx, step);
+      transition = advanceNovaWorkflow(current.checkpoint, { now: Date.now() });
+    }
+    if (!transition?.ok || !transition.workflow) throw new Error(transition?.error || "WORKFLOW_STEP_FAILED");
+    const next = transition.workflow.status === "failed" ? transition.workflow : {
       ...transition.workflow,
       results: [...(Array.isArray(current.checkpoint.results) ? current.checkpoint.results : []), {
-        stepId: step.id, type: step.type, completedAt: now,
+        stepId: step.id, type: step.type, completedAt: Date.now(),
         summary: stepResult.summary, evidenceRefs: stepResult.evidenceRefs, ...(stepResult.metrics ? { metrics: stepResult.metrics } : {}),
       }],
     };
-    const eventType = next.status === "completed" ? "completed" : "step_completed";
+    const eventType = next.status === "completed" ? "completed" : next.status === "failed" ? "failed" : "step_completed";
     const { data: saved, error: saveError } = await ctx.admin.rpc("nova_transition_agent_workflow", {
       p_workflow_id: workflowId, p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id,
       p_expected_version: current.version, p_status: next.status, p_current_step: next.currentStep,
       p_deadline_at: new Date(next.deadlineAt).toISOString(), p_checkpoint: next,
-      p_event_type: eventType, p_payload: { stepId: step.id, stepType: step.type, summary: stepResult.summary },
+      p_event_type: eventType, p_payload: { stepId: step.id, stepType: step.type, summary: stepResult?.summary || "Workflow deadline exceeded." },
     });
     if (saveError) throw new Error("WORKFLOW_TRANSITION_SAVE_FAILED");
     return { ok: true, workflow: { ...current, status: next.status, current_step: next.currentStep, version: current.version + 1, checkpoint: next, updated_at: new Date().toISOString() }, stepResult };
@@ -446,7 +453,9 @@ async function novaAgentWorkflow(ctx: any, body: any) {
     transition = resumeNovaWorkflowAfterApproval(current.checkpoint, { approved: body.approved, now });
     eventType = body.approved ? "approval_granted" : "approval_denied";
   } else if (action === "nova.workflow.cancel") {
-    transition = advanceNovaWorkflow(current.checkpoint, { now, cancelled: true });
+    transition = current.status === "awaiting_approval"
+      ? resumeNovaWorkflowAfterApproval(current.checkpoint, { approved: false, now })
+      : advanceNovaWorkflow(current.checkpoint, { now, cancelled: true });
     eventType = "cancelled";
   } else {
     throw new Error("UNKNOWN_ACTION");
