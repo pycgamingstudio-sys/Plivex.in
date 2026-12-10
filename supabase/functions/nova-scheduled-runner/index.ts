@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt } from "./nova-scheduled-tasks.mjs";
+import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt, novaDateOnlyInTimezone } from "./nova-scheduled-tasks.mjs";
 
 const safeEqual = (left: string, right: string) => {
   if (left.length !== right.length) return false;
@@ -59,9 +59,7 @@ async function executeTask(admin: any, task: any) {
     invoices: invoiceResult.data || [],
     expenses: expenseResult.data || [],
     stock: stockResult.data || [],
-    asOfDate: new Intl.DateTimeFormat("en-CA", {
-      timeZone: task.timezone || "UTC", year: "numeric", month: "2-digit", day: "2-digit",
-    }).format(new Date()),
+    asOfDate: novaDateOnlyInTimezone(new Date(), task.timezone || "UTC"),
   });
   return {
     status: "succeeded",
