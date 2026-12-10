@@ -309,7 +309,7 @@ Deno.serve(async (req) => {
     return json({ authorized: true, learning: {
       candidates: candidates || [], evidence: evidence || [], pendingCount: pendingCount || 0,
       feedbackSignals: { positive30d: (positiveFeedback || 0) >= 5 ? positiveFeedback : 0, negative30d: (negativeFeedback || 0) >= 5 ? negativeFeedback : 0 },
-      privacyScope: "Only anonymized global candidates and aggregate feedback counts are exposed. Workspace and personal learning records are not shown."
+      privacyScope: "Only anonymized aggregate evidence with at least five responses and global retrieval candidates are exposed. Workspace and personal learning records are never shown. Offline evaluation uses synthetic fixtures; staged rollout is owner-controlled and reversible."
     } }, 200, origin);
   }
 
