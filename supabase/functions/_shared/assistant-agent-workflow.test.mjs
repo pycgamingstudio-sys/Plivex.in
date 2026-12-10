@@ -42,6 +42,6 @@ test("requires a human approval interrupt and resumes only after approval", () =
 });
 
 test("enforces deadline and cancellation without executing later steps", () => {
-  assert.equal(advanceNovaWorkflow(make().workflow, { now: 20000 }).workflow.failure, "DEADLINE_EXCEEDED");
+  assert.equal(advanceNovaWorkflow(make({ deadlineMs: 1000 }).workflow, { now: 20000 }).workflow.failure, "DEADLINE_EXCEEDED");
   assert.equal(advanceNovaWorkflow(make().workflow, { cancelled: true }).workflow.status, "cancelled");
 });

@@ -115,7 +115,11 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261129000200_nova_persistent_request_metrics.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130000001_global_invoice_cost_snapshots_and_profit_analytics.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130070000_nova_durable_slo_alert_events.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130171237_nova_persistent_workspace.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261210120000_nova_observability_retention.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261210140000_nova_phase6_persistence.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-phase6-persistence.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-phase6-persistence.rollback.sql
 
       - name: Verify Global trigger helper privileges in disposable candidate database
         env:

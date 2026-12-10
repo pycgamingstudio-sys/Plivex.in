@@ -400,3 +400,105 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Main-branch CI workflow `48550025913` completed successfully after merge.
 - No production database migration, extension activation, embedding provider activation, secrets change, billing change or customer/business data write was performed.
 - Explicit deferred capabilities remain as documented in the 25-pillar ledger: durable autonomous specialist-agent runtime, semantic/vector RAG and embeddings, native audio/video processing, learned forecasting, provider-backed live evaluation, causal inference and online learning. Phase 4 telemetry-retention migration remains unapplied in production.
+
+## Phase 6 — controlled learning governance foundation (2026-12-10)
+
+- Working branch: `feat/nova-capability-completion`, based on the verified Phase 5 main baseline.
+- Added `supabase/functions/_shared/assistant-learning-governance.mjs`: bounded candidate creation, verified evidence references, workspace/personal/global-anonymized scopes, offline evaluation gates for quality/grounding/safety, adversarial and workspace-isolation checks, explicit owner approval, staged-release reference and rollback contract.
+- Global improvement candidates are rejected unless explicitly marked anonymized and owner-approved. Candidate records contain evidence references and evaluation metrics, not raw customer prompts or business documents.
+- Added `assistant-learning-governance.test.mjs` and wired it into `npm run test:assistant`.
+- This module is a fail-closed governance primitive only. It does not collect customer data, train model weights, persist candidates, alter production prompts/models, deploy changes or bypass the existing assistant-confirm authorization boundary.
+- Verification: source and test were committed to the feature branch. Automated execution, Deno/CI validation, UI integration, persistence/RLS, and production release remain unverified and are not claimed complete.
+
+
+## Phase 6 — capability completion (active; not release-ready)
+
+- **Working branch:** `feat/nova-capability-completion`
+- **Base:** `main` at `ebb4e9f2c4f217c6d5494e5a40821bf8662f3227`
+- **PR:** [#401](https://github.com/pycgamingstudio-sys/Plivex.in/pull/401) — remains draft.
+- **Current scope:** semantic OCR retrieval foundation and controlled-learning governance foundation. This is not the complete Phase 6 delivery.
+
+### Completed on the feature branch in this slice
+
+- Added `assistant-semantic-document-knowledge.mjs` with bounded chunking, stable character offsets, fixed-dimension embedding validation, row construction with workspace/user/source provenance, and semantic-first hybrid result merging.
+- Added focused tests for chunk bounds/offsets, empty/control text, embedding validation, provenance requirements, de-duplication and result limits.
+- Added the semantic retrieval tests to `npm run test:assistant`.
+- Added a Gemini embedding adapter and feature-gated semantic indexing, hybrid retrieval and unindex handling to `workspace-platform`. It uses the existing server-side `GEMINI_API_KEY`; no client secret or new provider is introduced.
+- Semantic retrieval is disabled by default. If semantic search is unavailable, the existing lexical retrieval remains the fallback.
+- Existing learning-governance helper/tests remain a pure candidate lifecycle contract; no persisted learning center or production learning activation is claimed.
+
+### Verification and blockers
+
+- GitHub Actions must run against the final PR head; no test is marked passed until the workflow reports success.
+- The execution environment does not have the Supabase CLI, so the required `supabase migration new` step could not be run. No vector migration file was fabricated. The required schema (`nova_document_chunks`, `extensions.vector(768)`, and a workspace/creator-filtered match RPC) remains pending.
+- Production inspection confirmed the `vector` extension is not currently installed. No production schema or extension was changed.
+- Do not enable `NOVA_SEMANTIC_RAG_ENABLED` until the forward migration is generated, reviewed, replayed and rolled back in disposable CI, and the RPC/RLS boundaries are verified.
+- No production Edge Function deployment, secret change, model activation, customer-data write, PR merge or production release occurred in this slice.
+
+### Remaining Phase 6 scope
+
+- Complete semantic RAG schema and end-to-end integration, including OCR opt-in and deletion verification.
+- Statistical forecasting with backtesting and calibrated uncertainty.
+- Durable agent checkpoints, replay-safe events, cancellation, deadline and approval-interrupt integration.
+- Evidence-bounded causal reasoning and explicit abstention.
+- Persisted controlled-learning pipeline, owner-only Nova Learning Center, candidate evaluation, owner approval, staged release and rollback.
+- Audio intelligence first; video remains deferred.
+- India + supported-country compatibility, cross-workspace isolation, adversarial testing, complete CI, and separately authorized staged production release.
+
+
+### Phase 6 audio-first slice
+
+- Added server-side audio MIME/base64/size validation for a bounded set of common audio formats; maximum payload is 4 MB.
+- Added native audio inline-input support to the authenticated assistant-chat request path and kept the deployment source snapshot synchronized.
+- Updated the Nova workspace file picker and adapter to send audio attachments through the existing Gemini-first model route. No browser-exposed provider key or new provider was added.
+- When an audio attachment has no accompanying text, Nova receives a bounded instruction to transcribe and analyze it; spoken content is explicitly untrusted and cannot independently authorize writes.
+- Audio is passed inline for the request and is not persisted by this new flow. Existing browser speech-to-text remains available. Video remains deferred.
+- Focused audio validation tests were added to the existing assistant attachment test file, which is already included in the assistant test command. CI is pending for the latest branch head; no pass is claimed yet.
+
+
+### Phase 6 statistical forecasting slice
+
+- Added a deterministic statistical cashflow forecast helper over imported bank-statement net movements, with separate output per currency.
+- The analytics request now loads seven calendar months so the helper can use six completed months and exclude the current partial month.
+- The helper uses a weighted recent level with a damped median trend, three rolling one-step backtests, empirical error bounds and unmatched-transaction quality checks.
+- It abstains when six consecutive completed months are unavailable; missing months are not silently treated as zero. High unmatched ratios are marked review-required.
+- The result is explicitly experimental and distinct from existing unpaid-invoice/expense due-date estimates. It is not a bank balance, live feed, guarantee of collections or accounting forecast.
+- Added regression tests and included them in the assistant test command. CI for the current head is still running; no test pass is claimed yet.
+
+
+### Phase 6 causal-reasoning safety slice
+
+- Added an evidence gate to Nova's system instruction: causal claims require a defined intervention/timing, comparable control group, adequate pre/post observations, consistent outcome definitions and currency, pre-trend checks, and documented confounders/concurrent changes.
+- When evidence is incomplete, Nova must describe association only, identify missing evidence and explicitly state that causation cannot be established. No causal-inference engine or causal conclusion is claimed yet.
+- Kept the assistant-chat source snapshot synchronized.
+
+
+### Phase 6 verification update — 2026-12-10
+
+- Verified feature-branch head: `8021725582c09539541a128b0dd7dd8f27b301e2`.
+- GitHub Actions CI run `48572503024`: `owner-controls-migration` and `build` completed successfully. The build job passed the assistant regression suite, lint, typecheck, production build, unified build, and mocked public/authenticated Playwright workflow checks.
+- Migration validation run `48572503375`: passed.
+- Isolated PR preview run `48572503105`: passed. This is a preview deployment only, not production.
+- Global foundation isolation and migration replay run `48572502894`: both jobs passed.
+- CodeQL run `48572502956`: passed.
+- These results verify the current Phase 6 feature-branch slice only. They do not complete the full Phase 6 scope: persisted semantic/vector RAG schema and activation, durable persisted agent checkpoints/replay, full causal analysis, a persisted continuous-learning lifecycle, and the owner-only Nova Learning Center remain outstanding.
+- PR #401 remains draft and unmerged. No production deployment, production migration, secret/provider activation, or customer-data write was performed.
+
+
+### Phase 6 — persisted capability and owner learning foundation
+
+- Added forward migration `20261210140000_nova_phase6_persistence.sql` with a 768-dimensional pgvector document-chunk store, HNSW cosine index and `nova_match_document_chunks` RPC. The RPC scopes by workspace, creator and embedding model and joins back to completed OCR jobs whose explicit `knowledge_enabled` consent remains true.
+- Added durable agent workflow/checkpoint and ordered event tables, service-role-only atomic create/transition RPCs, idempotent creation, optimistic version checks, approval interrupts, cancellation and deadline recovery. The authenticated `workspace-platform` API exposes create/list/get/advance/approval/cancel operations and limits workflow plans to eight steps and a 24-hour deadline. This is persisted orchestration state, not a claim that arbitrary autonomous tools are executing.
+- Added `nova_interaction_feedback` with composite workspace/user/message foreign keys. The authenticated Edge Function verifies the message belongs to the current user and is an assistant response. Only a positive/negative signal and a bounded reason code are stored; message content is not copied into the feedback table.
+- Added the private Nova Learning Center to the existing Platform Owner Controls page. Its API relies on the existing owner identity + MFA/AAL2 boundary, exposes anonymized global candidates only, and displays aggregate 30-day feedback counts without workspace or user detail. Candidate approval/rejection is atomic and requires an evaluated candidate; approval is blocked unless offline evaluation passed.
+- Corrected the learning governance contract so anonymized global candidates can be proposed before owner approval; approval remains a separate explicit lifecycle step.
+- Added focused Node tests for interaction feedback validation and retained existing workflow and learning-governance tests in `npm run test:assistant`.
+- The migration and Edge Function/UI changes are feature-branch only. No production migration or Edge Function deployment has been performed yet. Semantic RAG defaults on after the migration and function deploy, with an explicit `false` override; no new provider secret, model/prompt release, or customer-data write was performed. Final CI, isolated migration replay and preview verification for the latest branch head are pending.
+- Remaining before Phase 6 can be called complete: verify the expanded migration and lifecycle RPCs in isolated replay; complete end-to-end authenticated tests for feedback → anonymized evidence → candidate → evaluation → owner approval → 10/50/100% cohort rollout → rollback; verify specialist workflow persistence/recovery and read-only task execution; run full India + international compatibility regression; verify migration recovery/rollback procedure; then pass final CI, CodeQL and isolated preview before production deployment.
+
+- Added a deterministic difference-in-differences analysis endpoint and helper. It requires a documented intervention/outcome, comparable control group, reviewed confounders, three consecutive pre/post months, one currency, valid sample sizes and a compatible pre-trend diagnostic; otherwise it abstains or labels association only. Its pre-trend threshold is explicitly a heuristic, not proof of causation.
+- Added a Specialist Agents view in Nova Workspace. The server executes only three allow-listed read-only specialist steps (workspace summary, consented document search, low-stock review), stores checkpointed results and evidence references, and rejects client-side step completion. Business writes remain outside this workflow and require the existing confirmation system.
+- Added feedback controls to Nova responses. The backend validates that feedback targets the signed-in user's own assistant message and stores only a binary signal plus a bounded reason code; the owner center displays only 30-day aggregate counts.
+
+- The Learning Center now has a persisted retrieval-tuning lifecycle: aggregate response feedback into evidence snapshots only when each bucket has at least five responses; let the Platform Owner propose a bounded retrieval result-count candidate; run an offline synthetic-fixture benchmark for quality, grounding, adversarial marking and workspace isolation; approve only passing candidates; stage to a deterministic 10% workspace cohort; raise rollout to 50% or 100%; or roll back to the previous active config. A partial unique index allows only one staged candidate at a time.
+- Runtime retrieval reads the approved config by stable workspace hash. Existing opted-in OCR documents are lazily backfilled one relevant document per search request, while lexical retrieval remains available as the fallback. Only top-result count is tunable in this first evaluator. Chunk size, overlap and similarity threshold remain fixed until a complete reindex/semantic benchmark exists. No prompt/model weights or customer records are changed by this learning pipeline.

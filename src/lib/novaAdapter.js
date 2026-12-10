@@ -192,13 +192,15 @@ export function createNovaAdapter({ workspaceId, userId }) {
   async function uploadAttachment(file, conversationId) {
     requireScope();
     if (!file || !conversationId) throw new Error("A valid conversation and attachment are required.");
-    if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type) || file.size > 8 * 1024 * 1024) {
-      throw new Error("Nova accepts JPG, PNG, WebP and PDF files up to 8 MB.");
+    const rawMimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+    const mimeType = rawMimeType === "audio/m4a" || rawMimeType === "audio/x-m4a" ? "audio/mp4" : rawMimeType === "audio/x-wav" ? "audio/wav" : rawMimeType === "audio/mp3" ? "audio/mpeg" : rawMimeType;
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf|audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac))$/i.test(mimeType) || file.size > 8 * 1024 * 1024) {
+      throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio files up to 8 MB.");
     }
     const safeName = String(file.name || "attachment").normalize("NFKC").replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(0, 90) || "attachment";
     const path = workspaceId + "/" + userId + "/" + conversationId + "/" + crypto.randomUUID() + "-" + safeName;
     const { error } = await supabase.storage.from("nova-attachments").upload(path, file, {
-      upsert: false, contentType: file.type, cacheControl: "3600",
+      upsert: false, contentType: mimeType, cacheControl: "3600",
     });
     if (error) throw asError(error, "Could not securely save this attachment.");
     return { bucket: "nova-attachments", path, name: safeName, type: file.type, size: file.size };
@@ -220,19 +222,26 @@ export function createNovaAdapter({ workspaceId, userId }) {
     const anonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
     if (!accessToken || !supabaseUrl || !anonKey) throw new Error("Your Plivex session is unavailable. Please sign in again.");
     let image = null;
+    let audio = null;
     const file = files?.[0];
     if (file) {
-      if (!/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type)) {
-        throw new Error("Nova currently accepts images (JPG, PNG, WebP) and PDF attachments.");
+      const rawFileMimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+      const fileMimeType = rawFileMimeType === "audio/m4a" || rawFileMimeType === "audio/x-m4a" ? "audio/mp4" : rawFileMimeType === "audio/x-wav" ? "audio/wav" : rawFileMimeType === "audio/mp3" ? "audio/mpeg" : rawFileMimeType;
+      const audioFile = /^audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac)$/i.test(fileMimeType);
+      if (!audioFile && !/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(fileMimeType)) {
+        throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio attachments.");
       }
-      if (file.size > 8 * 1024 * 1024) throw new Error("Please attach a file smaller than 8 MB.");
+      if (audioFile && file.size > 4 * 1024 * 1024) throw new Error("Audio files must be smaller than 4 MB.");
+      if (!audioFile && file.size > 8 * 1024 * 1024) throw new Error("Please attach a file smaller than 8 MB.");
       const dataUrl = await new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onload = () => resolve(String(reader.result || ""));
         reader.onerror = () => reject(new Error("Could not read the selected attachment."));
         reader.readAsDataURL(file);
       });
-      image = { mimeType: file.type, data: dataUrl.split(",")[1] || "" };
+      const attachment = { mimeType: fileMimeType, data: dataUrl.split(",")[1] || "" };
+      if (audioFile) audio = attachment;
+      else image = attachment;
     }
     const result = await streamAssistantChat({
       url: supabaseUrl.replace(/\/+$/, "") + "/functions/v1/assistant-chat",
@@ -243,11 +252,36 @@ export function createNovaAdapter({ workspaceId, userId }) {
           content: String(message.text || "").slice(0, 1200),
         })),
         image,
+        audio,
         projectId: projectId || null,
       },
       onPartial,
     });
     return result;
+  }
+
+  async function workflowRequest(action, payload = {}) {
+    requireScope();
+    const { data, error } = await supabase.functions.invoke("workspace-platform", { body: { action, ...payload } });
+    if (error) throw asError(error, "Nova specialist workflow is unavailable.");
+    if (!data?.ok) throw new Error(data?.error || "Nova specialist workflow failed.");
+    return data;
+  }
+  const listAgentWorkflows = async () => (await workflowRequest("nova.workflow.list")).workflows || [];
+  const createAgentWorkflow = async (workflow) => workflowRequest("nova.workflow.create", workflow);
+  const getAgentWorkflow = async (workflowId) => workflowRequest("nova.workflow.get", { workflowId });
+  const runAgentWorkflow = async (workflowId, expectedVersion) => workflowRequest("nova.workflow.run", { workflowId, expectedVersion });
+  const cancelAgentWorkflow = async (workflowId, expectedVersion) => workflowRequest("nova.workflow.cancel", { workflowId, expectedVersion });
+  const approveAgentWorkflow = async (workflowId, expectedVersion, approved) => workflowRequest("nova.workflow.approval", { workflowId, expectedVersion, approved });
+
+  async function submitFeedback({ conversationId, messageId, feedback, reasonCode }) {
+    requireScope();
+    const { data, error } = await supabase.functions.invoke("workspace-platform", {
+      body: { action: "nova.feedback.submit", conversationId, messageId, feedback, reasonCode },
+    });
+    if (error) throw asError(error, "Could not save Nova response feedback.");
+    if (!data?.ok) throw new Error(data?.error || "Could not save Nova response feedback.");
+    return data.feedback;
   }
 
   async function confirm(actions, idempotencyKey) {
@@ -259,5 +293,5 @@ export function createNovaAdapter({ workspaceId, userId }) {
     return data || { ok: false, error: "No confirmation result was returned." };
   }
 
-  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, uploadAttachment, searchMessages, ask, confirm };
+  return { listChats, getChat, saveChat, listProjects, saveProject, listMemory, saveMemory, deleteMemory, listSchedules, saveSchedule, deleteSchedule, uploadAttachment, searchMessages, ask, confirm, submitFeedback, listAgentWorkflows, createAgentWorkflow, getAgentWorkflow, runAgentWorkflow, cancelAgentWorkflow, approveAgentWorkflow };
 }

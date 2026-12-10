@@ -79,6 +79,12 @@ export default function Controls() {
   const [auditError, setAuditError] = useState("");
   const [novaMonitoring, setNovaMonitoring] = useState(null);
   const [novaMonitoringError, setNovaMonitoringError] = useState("");
+  const [novaLearning, setNovaLearning] = useState({ candidates: [], evidence: [], pendingCount: 0, feedbackSignals: { positive30d: 0, negative30d: 0 }, privacyScope: "" });
+  const [novaLearningSummary, setNovaLearningSummary] = useState("Improve opted-in document retrieval using anonymized feedback signals.");
+  const [novaRetrievalProposal, setNovaRetrievalProposal] = useState({ chunkSize: 900, overlap: 180, topK: 6, threshold: 0.35 });
+  const [novaLearningError, setNovaLearningError] = useState("");
+  const [novaLearningActionId, setNovaLearningActionId] = useState("");
+  const [novaLearningMessage, setNovaLearningMessage] = useState("");
   const [revenueData, setRevenueData] = useState(null);
   const [revenueError, setRevenueError] = useState("");
   const [countryOperations, setCountryOperations] = useState({ run: null, checks: [] });
@@ -129,6 +135,13 @@ export default function Controls() {
       } else {
         setNovaMonitoring(novaResponse.monitoring || null);
         setNovaMonitoringError("");
+      }
+      const { data: learningResponse, error: learningLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "nova_learning_overview" } });
+      if (learningLoadError || !learningResponse?.authorized) {
+        setNovaLearningError(learningLoadError?.message || learningResponse?.error || "Nova learning evidence is unavailable.");
+      } else {
+        setNovaLearning(learningResponse.learning || { candidates: [], pendingCount: 0 });
+        setNovaLearningError("");
       }
       const { data: incidentResponse, error: incidentLoadError } = await supabase.functions.invoke("owner-controls", { body: { action: "incidents_overview" } });
       if (incidentLoadError || !incidentResponse?.authorized) {
@@ -314,6 +327,35 @@ export default function Controls() {
       setReviewingCandidate("");
     }
   }, [load]);
+
+
+  const refreshNovaLearning = useCallback(async () => {
+    const { data, error } = await supabase.functions.invoke("owner-controls", { body: { action: "nova_learning_overview" } });
+    if (error || !data?.authorized || !data?.learning) throw new Error(error?.message || data?.error || "Learning records could not be refreshed.");
+    setNovaLearning(data.learning);
+  }, []);
+
+  const runNovaLearningAction = useCallback(async (action, payload = {}, successMessage = "Learning action completed.") => {
+    const actionId = payload.candidateId || action;
+    setNovaLearningActionId(actionId);
+    setNovaLearningMessage("");
+    setNovaLearningError("");
+    try {
+      const { data, error } = await supabase.functions.invoke("owner-controls", { body: { action, ...payload } });
+      if (error || !data?.authorized || data?.error) throw new Error(error?.message || data?.error || "Nova learning action could not be verified.");
+      setNovaLearningMessage(data.message || successMessage);
+      await refreshNovaLearning();
+    } catch (e) {
+      setNovaLearningError(e?.message || "Nova learning action failed.");
+    } finally {
+      setNovaLearningActionId("");
+    }
+  }, [refreshNovaLearning]);
+
+  const reviewNovaLearning = useCallback(async (candidateId, decision) => {
+    await runNovaLearningAction("nova_learning_review", { candidateId, decision },
+      decision === "approve" ? "Candidate approved. It is not live until staged." : "Candidate rejected.");
+  }, [runNovaLearningAction]);
 
 
   const sendControlsAiMessage = useCallback(async (event) => {
@@ -601,7 +643,57 @@ export default function Controls() {
         <p className="mt-3 text-xs leading-5 text-slate-500">Privacy scope: Prompts and message content are excluded. The monitor reads aggregated request metadata, provider/model labels, latency, SLO events and scheduled-task status only. No model calls are made by this diagnostic.</p>
       </> : <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">Nova monitoring evidence has not been loaded.</p>}
     </section>
-\n    <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
+\n
+    <section className="rounded-2xl border border-violet-200 bg-white p-5 shadow-sm">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div><h2 className="text-base font-semibold text-slate-900">Nova Learning Center</h2><p className="mt-1 text-xs text-slate-500">Private Platform Owner learning governance. Only anonymized global feedback aggregates and retrieval candidates appear here.</p></div>
+        <span className="rounded-full bg-violet-50 px-3 py-1 text-xs font-semibold text-violet-800">{novaLearning.pendingCount || 0} pending</span>
+      </div>
+      {novaLearningError && <p role="alert" className="mt-3 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{novaLearningError}</p>}
+      {novaLearning.feedbackSignals && <div className="mt-4 grid grid-cols-2 gap-3">
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Helpful responses · 30 days</p><p className="mt-1 text-xl font-bold text-emerald-700">{novaLearning.feedbackSignals.positive30d}</p></div>
+        <div className="rounded-xl bg-slate-50 p-3"><p className="text-xs text-slate-500">Needs improvement · 30 days</p><p className="mt-1 text-xl font-bold text-amber-700">{novaLearning.feedbackSignals.negative30d}</p></div>
+      </div>}
+      <div className="mt-4 flex flex-wrap items-center gap-2">
+        <button type="button" disabled={!!novaLearningActionId} onClick={() => runNovaLearningAction("nova_learning_observe", {}, "Anonymized feedback aggregates refreshed. Signals below five responses are withheld.")} className="rounded-lg border border-violet-300 px-3 py-2 text-xs font-semibold text-violet-800 disabled:opacity-50">{novaLearningActionId==="nova_learning_observe"?"Collecting…":"Capture anonymized signals"}</button>
+      </div>
+      {novaLearning.evidence?.length > 0 && <div className="mt-3 rounded-xl border border-slate-200 p-3">
+        <p className="text-xs font-semibold text-slate-700">Anonymized evidence snapshots (minimum 5 responses)</p>
+        <div className="mt-2 flex flex-wrap gap-2">{novaLearning.evidence.map((item) => <span key={item.id} className="rounded-full bg-slate-100 px-3 py-1 text-xs text-slate-700">{item.feedback} · {item.reason_code} · n={item.sample_count}</span>)}</div>
+      </div>}
+      <div className="mt-4 rounded-xl border border-slate-200 p-3">
+        <p className="text-sm font-semibold text-slate-900">Propose retrieval improvement</p>
+        <p className="mt-1 text-xs text-slate-500">Only anonymized aggregate evidence is used. The candidate is evaluated offline against fixed synthetic retrieval cases before owner approval and staged rollout; customer documents are not used in this benchmark.</p>
+        <textarea value={novaLearningSummary} onChange={(event) => setNovaLearningSummary(event.target.value.slice(0,500))} maxLength={500} rows={2} className="mt-3 w-full rounded-lg border border-slate-300 p-2 text-sm" placeholder="Describe the retrieval improvement (no customer data)."/>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
+          <label className="text-xs text-slate-600">Top results<input type="number" min="1" max="10" value={novaRetrievalProposal.topK} onChange={(event)=>setNovaRetrievalProposal(current=>({...current,topK:Number(event.target.value)}))} className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
+          <div className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Chunk size fixed at 900 characters</div>
+          <div className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Similarity threshold fixed at 0.35</div>
+        </div>
+        <button type="button" disabled={!!novaLearningActionId || !novaLearning.evidence?.some((item)=>item.feedback==="negative") || novaLearningSummary.trim().length<10} onClick={() => runNovaLearningAction("nova_learning_propose", { changeSummary:novaLearningSummary, evidenceIds:novaLearning.evidence.map((item)=>item.id), proposal:novaRetrievalProposal }, "Anonymized retrieval candidate created. Run its offline evaluation next.")} className="mt-3 rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{novaLearningActionId==="nova_learning_propose"?"Saving…":"Create retrieval candidate"}</button>
+      </div>
+      {novaLearningMessage && <p role="status" className="mt-3 rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{novaLearningMessage}</p>}
+      {novaLearning.candidates?.length ? <div className="mt-4 space-y-3">{novaLearning.candidates.map((candidate) => <div key={candidate.id} className="rounded-xl border border-slate-200 p-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><p className="text-sm font-semibold text-slate-900">{candidate.change_type.replaceAll("_"," ")} · v{candidate.version}</p><p className="mt-1 text-xs text-slate-700">{candidate.change_summary}</p><p className="mt-1 text-xs text-slate-500">{candidate.status} · {candidate.evidence_ids?.length || 0} anonymized evidence references · updated {new Date(candidate.updated_at).toLocaleString()}</p></div>
+          <StatusPill status={candidate.evaluation?.passed === true ? "Verified healthy" : candidate.status === "rejected" || candidate.status === "rolled_back" ? "Failed" : candidate.status}/>
+        </div>
+        {candidate.evaluation && <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {["quality","grounding","safety"].map((metric) => <div key={metric} className="rounded-lg bg-slate-50 p-2"><p className="text-[10px] uppercase text-slate-500">{metric}</p><p className="mt-1 text-xs font-semibold text-slate-800">{Math.round((candidate.evaluation.proposed?.[metric] ?? 0)*100)}% proposed</p><p className="text-[10px] text-slate-500">{Math.round((candidate.evaluation.baseline?.[metric] ?? 0)*100)}% baseline</p></div>)}
+          <div className="rounded-lg bg-slate-50 p-2"><p className="text-[10px] uppercase text-slate-500">Offline cases</p><p className="mt-1 text-xs font-semibold text-slate-800">{candidate.evaluation.caseCount || 0}</p><p className="text-[10px] text-slate-500">{candidate.evaluation.adversarialPassed ? "Adversarial passed" : "Adversarial not passed"} · {candidate.evaluation.workspaceIsolationPassed ? "Isolation passed" : "Isolation failed"}</p></div>
+        </div>}
+        <div className="mt-3 flex flex-wrap gap-2">
+          {candidate.status === "proposed" && <button type="button" disabled={!!novaLearningActionId} onClick={() => runNovaLearningAction("nova_learning_evaluate",{candidateId:candidate.id},"Offline retrieval evaluation completed.")} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Evaluate offline</button>}
+          {candidate.status === "evaluated" && <><button type="button" disabled={!!novaLearningActionId || candidate.evaluation?.passed!==true} onClick={() => reviewNovaLearning(candidate.id,"approve")} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Approve</button><button type="button" disabled={!!novaLearningActionId} onClick={() => reviewNovaLearning(candidate.id,"reject")} className="rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50">Reject</button></>}
+          {candidate.status === "approved" && <button type="button" disabled={!!novaLearningActionId} onClick={() => runNovaLearningAction("nova_learning_stage",{candidateId:candidate.id},"Candidate staged for a 10% workspace cohort.")} className="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">Stage at 10%</button>}
+          {candidate.status === "staged" && <><button type="button" disabled={!!novaLearningActionId} onClick={() => runNovaLearningAction("nova_learning_rollout",{candidateId:candidate.id,rolloutPercent:50},"Retrieval candidate rollout increased to 50%.")} className="rounded-lg border border-violet-300 px-3 py-2 text-xs font-semibold text-violet-800 disabled:opacity-50">Increase to 50%</button><button type="button" disabled={!!novaLearningActionId} onClick={() => window.confirm("Roll out this retrieval configuration to every workspace?") && runNovaLearningAction("nova_learning_rollout",{candidateId:candidate.id,rolloutPercent:100},"Retrieval candidate is now active for all workspaces.")} className="rounded-lg border border-violet-300 px-3 py-2 text-xs font-semibold text-violet-800 disabled:opacity-50">Roll out 100%</button><button type="button" disabled={!!novaLearningActionId} onClick={() => window.confirm("Roll back this staged retrieval configuration?") && runNovaLearningAction("nova_learning_rollback",{candidateId:candidate.id,reason:"Owner rollback after staged monitoring."},"Retrieval candidate rolled back.")} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Rollback</button></>}
+          {candidate.status === "released" && <button type="button" disabled={!!novaLearningActionId} onClick={() => runNovaLearningAction("nova_learning_rollback",{candidateId:candidate.id,reason:"Owner rollback after release monitoring."},"Released retrieval candidate rolled back to the previous configuration.")} className="rounded-lg border border-rose-300 px-3 py-2 text-xs font-semibold text-rose-700 disabled:opacity-50">Rollback</button>}
+        </div>
+      </div>)}</div> : !novaLearningError ? <p className="mt-4 rounded-xl bg-slate-50 p-4 text-sm text-slate-500">No anonymized global retrieval candidates yet. Capture enough feedback signals to propose one.</p> : null}
+      <p className="mt-3 text-xs leading-5 text-slate-500">{novaLearning.privacyScope || "Signals are aggregated across workspaces only when at least five responses exist. Offline evaluation uses synthetic fixtures; only result count is tunable. Owner approval and staged cohort rollout are required. Rollback restores the previous active retrieval configuration."}</p>
+    </section>
+
+    <section className="rounded-2xl border border-amber-200 bg-white p-5 shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div><h2 className="text-base font-semibold text-slate-900">Incident Management</h2><p className="mt-1 text-xs text-slate-500">Deduplicated production incidents from connected availability monitors. Owner actions are audited.</p></div>
         <div className="flex gap-2 text-xs"><span className="rounded-lg bg-rose-50 px-2 py-1 text-rose-700">{incidentData.criticalCount || 0} critical</span><span className="rounded-lg bg-amber-50 px-2 py-1 text-amber-800">{incidentData.openCount || 0} open</span><span className="rounded-lg bg-slate-100 px-2 py-1 text-slate-700">{incidentData.acknowledgedCount || 0} acknowledged</span></div>
