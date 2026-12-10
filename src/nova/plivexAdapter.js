@@ -68,6 +68,12 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
     },
     deleteSchedule: backend.deleteSchedule,
     submitFeedback: backend.submitFeedback,
+    listAgentWorkflows: backend.listAgentWorkflows,
+    createAgentWorkflow: backend.createAgentWorkflow,
+    getAgentWorkflow: backend.getAgentWorkflow,
+    runAgentWorkflow: backend.runAgentWorkflow,
+    cancelAgentWorkflow: backend.cancelAgentWorkflow,
+    approveAgentWorkflow: backend.approveAgentWorkflow,
     async *stream(chatId, messages, files, signal, projectId) {
       if (!chatId) throw new Error("A Nova conversation is required.");
       if (files.length > 1) {
