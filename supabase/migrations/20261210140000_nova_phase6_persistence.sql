@@ -89,7 +89,7 @@ create unique index if not exists nova_conversations_workspace_identity_idx
   on public.nova_conversations(id, workspace_id);
 
 create unique index if not exists nova_messages_feedback_identity_idx
-  on public.nova_messages(id, workspace_id, created_by);
+  on public.nova_messages(id, workspace_id, user_id);
 
 create table if not exists public.nova_interaction_feedback (
   id uuid primary key default gen_random_uuid(),
