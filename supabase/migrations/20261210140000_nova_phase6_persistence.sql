@@ -89,7 +89,7 @@ create unique index if not exists nova_conversations_workspace_identity_idx
   on public.nova_conversations(id, workspace_id);
 
 create unique index if not exists nova_messages_feedback_identity_idx
-  on public.nova_messages(id, workspace_id, user_id);
+  on public.nova_messages(id, workspace_id, created_by);
 
 create table if not exists public.nova_interaction_feedback (
   id uuid primary key default gen_random_uuid(),
@@ -104,7 +104,7 @@ create table if not exists public.nova_interaction_feedback (
   foreign key (conversation_id, workspace_id)
     references public.nova_conversations(id, workspace_id) on delete cascade,
   foreign key (message_id, workspace_id, created_by)
-    references public.nova_messages(id, workspace_id, user_id) on delete cascade,
+    references public.nova_messages(id, workspace_id, created_by) on delete cascade,
   unique (workspace_id, created_by, message_id)
 );
 
