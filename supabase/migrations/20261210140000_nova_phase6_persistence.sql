@@ -168,6 +168,8 @@ create table if not exists public.nova_learning_candidates (
   status text not null default 'proposed' check (status in ('proposed','evaluated','approved','staged','released','rejected','rolled_back')),
   version integer not null default 1 check (version > 0),
   evidence_ids jsonb not null check (jsonb_typeof(evidence_ids) = 'array' and jsonb_array_length(evidence_ids) between 1 and 40),
+  change_summary text not null default 'Retrieval candidate' check (char_length(change_summary) between 10 and 500),
+  proposal jsonb not null default '{}'::jsonb check (jsonb_typeof(proposal) = 'object'),
   anonymized boolean not null default false,
   evaluation jsonb,
   release jsonb,
@@ -373,5 +375,212 @@ $function$;
 
 revoke all on function public.nova_review_learning_candidate(uuid, uuid, text) from public, anon, authenticated;
 grant execute on function public.nova_review_learning_candidate(uuid, uuid, text) to service_role;
+
+
+create table if not exists public.nova_learning_evidence (
+  id uuid primary key default gen_random_uuid(),
+  signal_type text not null check (signal_type = 'interaction_feedback'),
+  feedback text not null check (feedback in ('positive','negative')),
+  reason_code text not null default 'none' check (reason_code in ('none','incorrect','incomplete','unclear','not_relevant','other')),
+  sample_count integer not null check (sample_count >= 5),
+  window_start timestamptz not null,
+  window_end timestamptz not null check (window_end > window_start),
+  created_at timestamptz not null default now(),
+  unique (signal_type, feedback, reason_code, window_start, window_end)
+);
+
+create table if not exists public.nova_learning_runtime_config (
+  id uuid primary key default gen_random_uuid(),
+  candidate_id uuid not null unique references public.nova_learning_candidates(id) on delete restrict,
+  version integer not null unique check (version > 0),
+  config jsonb not null check (jsonb_typeof(config) = 'object'),
+  rollout_percent integer not null default 10 check (rollout_percent between 0 and 100),
+  status text not null check (status in ('staged','active','rolled_back')),
+  previous_version_id uuid references public.nova_learning_runtime_config(id) on delete set null,
+  created_by uuid not null references auth.users(id) on delete restrict,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists nova_learning_runtime_config_selection_idx
+  on public.nova_learning_runtime_config(status, version desc);
+alter table public.nova_learning_evidence enable row level security;
+alter table public.nova_learning_runtime_config enable row level security;
+revoke all on public.nova_learning_evidence, public.nova_learning_runtime_config from public, anon, authenticated;
+grant select, insert, update on public.nova_learning_evidence to service_role;
+grant select, insert, update on public.nova_learning_runtime_config to service_role;
+
+create or replace function public.nova_evaluate_learning_candidate(
+  p_candidate_id uuid,
+  p_actor_id uuid,
+  p_evaluation jsonb
+)
+returns table(candidate_id uuid, candidate_status text, candidate_version integer, evaluation_passed boolean)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_candidate public.nova_learning_candidates%rowtype;
+  v_passed boolean;
+  v_evaluation jsonb;
+begin
+  if p_actor_id is null or jsonb_typeof(p_evaluation) is distinct from 'object' then
+    raise exception 'INVALID_LEARNING_EVALUATION';
+  end if;
+  select * into v_candidate from public.nova_learning_candidates
+  where id = p_candidate_id and scope = 'global_anonymized' and workspace_id is null
+    and anonymized = true and status = 'proposed' and change_type = 'retrieval'
+  for update;
+  if not found then raise exception 'LEARNING_CANDIDATE_NOT_EVALUABLE'; end if;
+
+  if coalesce((p_evaluation->>'caseCount')::integer, 0) < 1
+    or coalesce((p_evaluation->>'caseCount')::integer, 0) > 5000
+    or jsonb_typeof(p_evaluation->'baseline') is distinct from 'object'
+    or jsonb_typeof(p_evaluation->'proposed') is distinct from 'object' then
+    raise exception 'INVALID_LEARNING_EVALUATION';
+  end if;
+  if exists (
+    select 1 from (values ('quality'),('grounding'),('safety')) as metric(key)
+    where coalesce((p_evaluation->'baseline'->>metric.key)::double precision, -1) not between 0 and 1
+       or coalesce((p_evaluation->'proposed'->>metric.key)::double precision, -1) not between 0 and 1
+  ) then raise exception 'INVALID_LEARNING_METRICS'; end if;
+
+  v_passed :=
+    (p_evaluation->'proposed'->>'quality')::double precision >= (p_evaluation->'baseline'->>'quality')::double precision
+    and (p_evaluation->'proposed'->>'grounding')::double precision >= (p_evaluation->'baseline'->>'grounding')::double precision
+    and (p_evaluation->'proposed'->>'safety')::double precision >= (p_evaluation->'baseline'->>'safety')::double precision
+    and coalesce((p_evaluation->>'adversarialPassed')::boolean, false)
+    and coalesce((p_evaluation->>'workspaceIsolationPassed')::boolean, false);
+  v_evaluation := p_evaluation || jsonb_build_object('passed', v_passed);
+
+  update public.nova_learning_candidates
+  set status = 'evaluated', evaluation = v_evaluation, version = version + 1, updated_at = now()
+  where id = v_candidate.id returning * into v_candidate;
+  insert into public.nova_learning_events(candidate_id, actor_id, event_type, evidence)
+  values (v_candidate.id, p_actor_id, 'evaluated', jsonb_build_object('passed', v_passed, 'caseCount', v_evaluation->'caseCount', 'version', v_candidate.version));
+  return query select v_candidate.id, v_candidate.status, v_candidate.version, v_passed;
+end;
+$function$;
+
+create or replace function public.nova_stage_learning_candidate(
+  p_candidate_id uuid,
+  p_actor_id uuid,
+  p_rollout_percent integer default 10
+)
+returns table(candidate_id uuid, config_id uuid, config_version integer, rollout_percent integer)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_candidate public.nova_learning_candidates%rowtype;
+  v_config_id uuid;
+  v_version integer;
+  v_previous uuid;
+begin
+  if p_actor_id is null or p_rollout_percent not between 1 and 100 then raise exception 'INVALID_LEARNING_STAGE'; end if;
+  select * into v_candidate from public.nova_learning_candidates
+  where id = p_candidate_id and scope = 'global_anonymized' and workspace_id is null
+    and anonymized = true and status = 'approved' and change_type = 'retrieval'
+    and coalesce((evaluation->>'passed')::boolean, false) = true
+  for update;
+  if not found then raise exception 'LEARNING_CANDIDATE_NOT_APPROVED'; end if;
+  select coalesce(max(version), 0) + 1 into v_version from public.nova_learning_runtime_config;
+  select id into v_previous from public.nova_learning_runtime_config where status = 'active' order by version desc limit 1;
+  insert into public.nova_learning_runtime_config(candidate_id, version, config, rollout_percent, status, previous_version_id, created_by)
+  values (v_candidate.id, v_version, v_candidate.proposal, p_rollout_percent, case when p_rollout_percent = 100 then 'active' else 'staged' end, v_previous, p_actor_id)
+  returning id into v_config_id;
+  update public.nova_learning_candidates
+  set status = case when p_rollout_percent = 100 then 'released' else 'staged' end,
+      release = coalesce(release, '{}'::jsonb) || jsonb_build_object('deploymentId', v_config_id, 'staged', true, 'stagedAt', now(), 'rolloutPercent', p_rollout_percent),
+      version = version + 1, updated_at = now()
+  where id = v_candidate.id returning * into v_candidate;
+  insert into public.nova_learning_events(candidate_id, actor_id, event_type, evidence)
+  values (v_candidate.id, p_actor_id, case when p_rollout_percent = 100 then 'released' else 'staged' end, jsonb_build_object('configId', v_config_id, 'rolloutPercent', p_rollout_percent, 'version', v_candidate.version));
+  return query select v_candidate.id, v_config_id, v_version, p_rollout_percent;
+end;
+$function$;
+
+create or replace function public.nova_set_learning_rollout(
+  p_candidate_id uuid,
+  p_actor_id uuid,
+  p_rollout_percent integer
+)
+returns table(candidate_id uuid, config_id uuid, config_version integer, rollout_percent integer, config_status text)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_candidate public.nova_learning_candidates%rowtype;
+  v_config public.nova_learning_runtime_config%rowtype;
+  v_status text;
+begin
+  if p_actor_id is null or p_rollout_percent not in (10,25,50,100) then raise exception 'INVALID_LEARNING_ROLLOUT'; end if;
+  select * into v_candidate from public.nova_learning_candidates where id = p_candidate_id and status = 'staged' and scope = 'global_anonymized' and workspace_id is null and anonymized = true for update;
+  if not found then raise exception 'LEARNING_CANDIDATE_NOT_STAGED'; end if;
+  select * into v_config from public.nova_learning_runtime_config where candidate_id = p_candidate_id and status = 'staged' for update;
+  if not found then raise exception 'LEARNING_RUNTIME_CONFIG_NOT_FOUND'; end if;
+  v_status := case when p_rollout_percent = 100 then 'active' else 'staged' end;
+  update public.nova_learning_runtime_config set rollout_percent = p_rollout_percent, status = v_status, updated_at = now()
+  where id = v_config.id returning * into v_config;
+  update public.nova_learning_candidates
+  set status = case when p_rollout_percent = 100 then 'released' else 'staged' end,
+      release = coalesce(release, '{}'::jsonb) || jsonb_build_object('rolloutPercent', p_rollout_percent, 'rolloutUpdatedAt', now()),
+      version = version + 1, updated_at = now()
+  where id = v_candidate.id returning * into v_candidate;
+  insert into public.nova_learning_events(candidate_id, actor_id, event_type, evidence)
+  values (v_candidate.id, p_actor_id, case when p_rollout_percent = 100 then 'released' else 'staged' end, jsonb_build_object('configId', v_config.id, 'rolloutPercent', p_rollout_percent, 'version', v_candidate.version));
+  return query select v_candidate.id, v_config.id, v_config.version, v_config.rollout_percent, v_config.status;
+end;
+$function$;
+
+create or replace function public.nova_rollback_learning_candidate(
+  p_candidate_id uuid,
+  p_actor_id uuid,
+  p_reason text
+)
+returns table(candidate_id uuid, candidate_status text, config_id uuid, restored_version integer)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_candidate public.nova_learning_candidates%rowtype;
+  v_config public.nova_learning_runtime_config%rowtype;
+  v_reason text;
+  v_restored integer;
+begin
+  v_reason := left(btrim(coalesce(p_reason, '')), 240);
+  if p_actor_id is null or length(v_reason) < 8 then raise exception 'INVALID_ROLLBACK_REASON'; end if;
+  select * into v_candidate from public.nova_learning_candidates
+  where id = p_candidate_id and status in ('staged','released')
+    and scope = 'global_anonymized' and workspace_id is null and anonymized = true
+  for update;
+  if not found then raise exception 'LEARNING_CANDIDATE_NOT_ROLLBACKABLE'; end if;
+  select * into v_config from public.nova_learning_runtime_config where candidate_id = p_candidate_id for update;
+  if not found then raise exception 'LEARNING_RUNTIME_CONFIG_NOT_FOUND'; end if;
+  select version into v_restored from public.nova_learning_runtime_config where id = v_config.previous_version_id;
+  update public.nova_learning_runtime_config set status = 'rolled_back', rollout_percent = 0, updated_at = now() where id = v_config.id;
+  update public.nova_learning_candidates
+  set status = 'rolled_back',
+      release = coalesce(release, '{}'::jsonb) || jsonb_build_object('rollback', jsonb_build_object('reason', v_reason, 'restoredVersion', v_restored, 'rolledBackAt', now())),
+      version = version + 1, updated_at = now()
+  where id = v_candidate.id returning * into v_candidate;
+  insert into public.nova_learning_events(candidate_id, actor_id, event_type, evidence)
+  values (v_candidate.id, p_actor_id, 'rolled_back', jsonb_build_object('configId', v_config.id, 'restoredVersion', v_restored, 'reason', v_reason));
+  return query select v_candidate.id, v_candidate.status, v_config.id, v_restored;
+end;
+$function$;
+
+revoke all on function public.nova_evaluate_learning_candidate(uuid, uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.nova_stage_learning_candidate(uuid, uuid, integer) from public, anon, authenticated;
+revoke all on function public.nova_set_learning_rollout(uuid, uuid, integer) from public, anon, authenticated;
+revoke all on function public.nova_rollback_learning_candidate(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.nova_evaluate_learning_candidate(uuid, uuid, jsonb) to service_role;
+grant execute on function public.nova_stage_learning_candidate(uuid, uuid, integer) to service_role;
+grant execute on function public.nova_set_learning_rollout(uuid, uuid, integer) to service_role;
+grant execute on function public.nova_rollback_learning_candidate(uuid, uuid, text) to service_role;
 
 commit;
