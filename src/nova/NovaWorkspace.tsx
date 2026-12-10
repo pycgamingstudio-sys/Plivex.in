@@ -56,7 +56,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
     r.onresult=(e:any)=>setText(t=>(t+' '+e.results[0][0].transcript).trim());r.start();
   }
   const speak=(s:string)=>{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(s.replace(/[#*\`|]/g,''));speechSynthesis.cancel();speechSynthesis.speak(u);};
-  async function sendFeedback(messageId:string, feedback:"positive"|"negative", reasonCode?:string){
+  async function sendFeedback(messageId:string, feedback:"positive"|"negative", reasonCode?:"incorrect"|"incomplete"|"unclear"|"not_relevant"|"other"){
     if(!adapter.submitFeedback)return;
     if(feedback==="negative"&&!reasonCode){setFeedbackPromptId(messageId);return;}
     try{
