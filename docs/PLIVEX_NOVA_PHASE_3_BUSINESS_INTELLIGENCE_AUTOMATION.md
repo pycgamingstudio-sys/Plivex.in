@@ -67,3 +67,14 @@ Research included each repository's README, root license and representative sour
 - Corrected boolean low-stock flag handling in the existing business analytics helper and added a regression test. Numeric per-item thresholds and the documented default threshold of 5 are preserved.
 - Reviewed current external license/runtime constraints. No direct dependency or upstream code was added. The existing three-month cash-flow estimate remains a rule-based estimate; a learned forecast is deferred until a sufficient historical dataset, backtest and calibration evidence exist.
 - Previous PR checks passed on `40ed14fb0546233f4b514df4a7a43366ff3c6bda`; checks must rerun on the new head after these follow-up commits. No live cron, database write, merge or production deployment.
+
+
+## Follow-up hardening — 2026-12-10
+
+- Replaced locale-rendered `en-CA` date formatting in the scheduled runner with a shared `novaDateOnlyInTimezone` helper built from `Intl.DateTimeFormat.formatToParts`. This avoids depending on locale display ordering when producing the task-local ISO date used for overdue aging.
+- Normalized invoice statuses by converting whitespace and hyphens to underscores before exclusion, so both `written_off`, `written-off` and `Written Off` are excluded. The shared helper and runner-local helper copies remain synchronized.
+- Added regression tests for Asia/Kolkata/UTC/America-Los-Angeles date boundaries and written-off status variants.
+- During source review, caught and corrected an over-escaped whitespace regular expression before finalizing the branch. The checked-in expression is now `/[\\s-]+/g` in the JS source (whitespace or hyphen).
+- No dependencies, migrations, secrets, production data or live scheduled tasks changed.
+- Latest implementation commits: `816574364feaf025c97987b0b4e987d4ddde6db1`, `e2252e96a95560caa657dbc10bfc7ef4e161a7c0`, `7e7253ff6a58c8e0fcad2522e6f32b0dd6fdfe25`, `59935f71c42861cacb3085ba98d0c24867efed8c`, `4fdab5a1545ca1c208639d7482abc24d3b6f27da`, `420cd962ac86301219849a0b454862307c3d9bbf`, `9d3a0c846443df7670452169dc0638a413ebb0ac`, `de192e68fa47e7917dae508e67d51253add20559`.
+- Updated-head tests and CI are still pending; the previous successful check set applies only to the earlier commit `40ed14fb0546233f4b514df4a7a43366ff3c6bda`.
