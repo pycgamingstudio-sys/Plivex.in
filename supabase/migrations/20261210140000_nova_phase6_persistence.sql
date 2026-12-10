@@ -605,6 +605,7 @@ declare
   v_overlap integer;
   v_top_k integer;
   v_threshold double precision;
+  v_has_negative boolean;
 begin
   v_summary := left(btrim(coalesce(p_change_summary, '')), 500);
   if p_candidate_id is null or p_actor_id is null or length(v_summary) < 10
@@ -623,11 +624,11 @@ begin
     raise exception 'INVALID_RETRIEVAL_CANDIDATE_CONFIG';
   end if;
 
-  select count(*) into v_count
+  select count(*), coalesce(bool_or(e.feedback = 'negative'), false) into v_count, v_has_negative
   from public.nova_learning_evidence e
   where e.id in (select value::uuid from jsonb_array_elements_text(p_evidence_ids))
     and e.sample_count >= 5;
-  if v_count <> jsonb_array_length(p_evidence_ids) then raise exception 'VERIFIED_ANONYMIZED_EVIDENCE_REQUIRED'; end if;
+  if v_count <> jsonb_array_length(p_evidence_ids) or not v_has_negative then raise exception 'VERIFIED_ANONYMIZED_EVIDENCE_REQUIRED'; end if;
 
   insert into public.nova_learning_candidates(
     id, created_by, scope, workspace_id, change_type, status, version,
