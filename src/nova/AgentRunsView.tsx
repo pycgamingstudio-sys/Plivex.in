@@ -44,7 +44,7 @@ export function AgentRunsView({adapter}:{adapter:NovaAdapter}) {
     setBusyId(workflow.id);setError("");setMessage("");
     try{
       const result=await adapter.runAgentWorkflow(workflow.id,workflow.version) as any;
-      setMessage(result?.stepResult?.summary||"Specialist step completed.");
+      setMessage(result?.workflow?.status==="failed"?"Workflow deadline expired before the next step could run.":result?.stepResult?.summary||"Specialist step completed.");
       await refresh();
     }catch(e){setError(String((e as Error).message||"Specialist step failed."));}
     finally{setBusyId("");}
@@ -69,7 +69,7 @@ export function AgentRunsView({adapter}:{adapter:NovaAdapter}) {
         <option value="workspace_health_review">Workspace health review</option>
         <option value="document_search">Search opted-in documents</option>
       </select>
-      {kind==="document_search"&&<input className="nv-in" value={query} maxLength={300} onChange={e=>setQuery(e.target.value)} placeholder="What should Nova find in your opted-in documents?"/>}
+      {kind==="document_search"&&<input className="nv-in" value={query} maxLength={120} onChange={e=>setQuery(e.target.value)} placeholder="What should Nova find in your opted-in documents?"/>}
       <button className="nv-btn" disabled={busyId==="new"||(kind==="document_search"&&!query.trim())} onClick={()=>void createWorkflow()}>{busyId==="new"?"Creating…":"Create workflow"}</button>
     </div>
     {error&&<div className="nv-status bad" role="alert">{error}</div>}
