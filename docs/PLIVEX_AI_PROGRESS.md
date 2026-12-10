@@ -346,3 +346,10 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added the tests to `npm run test:assistant`; architecture map updated.
 - Verification for this exact checkpoint: pending CI. Source parity, focused tests, India/country regression and full CI must pass before release.
 - Phase 5 remains in progress; no merge or production deployment.
+## Phase 5 — context evidence integration checkpoint (2026-12-10)
+
+- Added `supabase/functions/_shared/assistant-context-evidence.mjs` and tests to produce a privacy-minimized request coverage manifest: loaded module/record counts, unavailable modules, aggregate-context availability and relationship-graph truncation.
+- Integrated the manifest into the assistant system instruction and response `liveData.evidence` in both canonical `assistant-chat/index.ts` and source parity snapshot `assistant-chat/source/index.ts`.
+- The prompt now explicitly prevents claims of full-workspace coverage when sources are unavailable, capped or truncated. No business record values or IDs are added to the manifest.
+- Added the tests to `npm run test:assistant`; architecture map updated.
+- Exact-head CI and source-parity verification pending. No production database change, merge or production deployment.
