@@ -244,7 +244,7 @@ async function getNovaRetrievalConfig(ctx: any): Promise<NovaRetrievalConfig> {
   }
 }
 
-async function searchNovaSemanticDocuments(ctx: any, query: string, retrievalConfig = NOVA_RETRIEVAL_DEFAULTS) {
+async function searchNovaSemanticDocuments(ctx: any, query: string, retrievalConfig: NovaRetrievalConfig = NOVA_RETRIEVAL_DEFAULTS as NovaRetrievalConfig) {
   const [embedding] = await requestNovaGeminiEmbeddings([query], "RETRIEVAL_QUERY");
   const { data, error } = await ctx.admin.rpc("nova_match_document_chunks", {
     p_query_embedding: embedding,
