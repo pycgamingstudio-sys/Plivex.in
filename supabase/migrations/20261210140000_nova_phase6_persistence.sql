@@ -583,4 +583,66 @@ grant execute on function public.nova_stage_learning_candidate(uuid, uuid, integ
 grant execute on function public.nova_set_learning_rollout(uuid, uuid, integer) to service_role;
 grant execute on function public.nova_rollback_learning_candidate(uuid, uuid, text) to service_role;
 
+
+create or replace function public.nova_create_learning_candidate(
+  p_candidate_id uuid,
+  p_actor_id uuid,
+  p_evidence_ids jsonb,
+  p_change_summary text,
+  p_proposal jsonb
+)
+returns table(candidate_id uuid, candidate_status text, candidate_version integer, evidence_count integer)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_summary text;
+  v_count integer;
+  v_chunk_size integer;
+  v_overlap integer;
+  v_top_k integer;
+  v_threshold double precision;
+begin
+  v_summary := left(btrim(coalesce(p_change_summary, '')), 500);
+  if p_candidate_id is null or p_actor_id is null or length(v_summary) < 10
+    or jsonb_typeof(p_evidence_ids) is distinct from 'array'
+    or jsonb_array_length(p_evidence_ids) < 1 or jsonb_array_length(p_evidence_ids) > 40
+    or jsonb_typeof(p_proposal) is distinct from 'object' then
+    raise exception 'INVALID_LEARNING_PROPOSAL';
+  end if;
+
+  v_chunk_size := (p_proposal->>'chunkSize')::integer;
+  v_overlap := (p_proposal->>'overlap')::integer;
+  v_top_k := (p_proposal->>'topK')::integer;
+  v_threshold := (p_proposal->>'threshold')::double precision;
+  if v_chunk_size not between 400 and 1200 or v_overlap < 0 or v_overlap >= v_chunk_size
+    or v_top_k not between 1 and 10 or v_threshold not between 0.2 and 0.8 then
+    raise exception 'INVALID_RETRIEVAL_CANDIDATE_CONFIG';
+  end if;
+
+  select count(*) into v_count
+  from public.nova_learning_evidence e
+  where e.id in (select value::uuid from jsonb_array_elements_text(p_evidence_ids))
+    and e.sample_count >= 5;
+  if v_count <> jsonb_array_length(p_evidence_ids) then raise exception 'VERIFIED_ANONYMIZED_EVIDENCE_REQUIRED'; end if;
+
+  insert into public.nova_learning_candidates(
+    id, created_by, scope, workspace_id, change_type, status, version,
+    evidence_ids, change_summary, proposal, anonymized
+  ) values (
+    p_candidate_id, p_actor_id, 'global_anonymized', null, 'retrieval', 'proposed', 1,
+    p_evidence_ids, v_summary, p_proposal, true
+  );
+
+  insert into public.nova_learning_events(candidate_id, actor_id, event_type, evidence)
+  values (p_candidate_id, p_actor_id, 'proposed', jsonb_build_object('evidenceCount', v_count, 'changeType', 'retrieval'));
+
+  return query select p_candidate_id, 'proposed'::text, 1, v_count;
+end;
+$function$;
+
+revoke all on function public.nova_create_learning_candidate(uuid, uuid, jsonb, text, jsonb) from public, anon, authenticated;
+grant execute on function public.nova_create_learning_candidate(uuid, uuid, jsonb, text, jsonb) to service_role;
+
 commit;
