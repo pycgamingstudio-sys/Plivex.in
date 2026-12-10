@@ -4,7 +4,7 @@ const CHUNK_SIZE = 900;
 const CHUNK_OVERLAP = 180;
 
 const clean = (value, max = MAX_DOCUMENT_TEXT) => typeof value === "string"
-  ? value.replace(/[\\u0000-\\u0008\\u000B\\u000C\\u000E-\\u001F\\u007F]/g, " ").replace(/\\s+/g, " ").trim().slice(0, max)
+  ? value.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/g, " ").replace(/\s+/g, " ").trim().slice(0, max)
   : "";
 
 export function chunkNovaSemanticDocumentText(value, { chunkSize = CHUNK_SIZE, overlap = CHUNK_OVERLAP } = {}) {
