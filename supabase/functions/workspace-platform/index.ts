@@ -332,6 +332,40 @@ async function submitNovaFeedback(ctx: any, body: any) {
   return { ok: true, feedback: data };
 }
 
+
+const NOVA_SPECIALIST_STEP_TYPES = new Set(["workspace_summary", "document_search", "inventory_alerts"]);
+
+async function executeNovaSpecialistStep(ctx: any, step: any) {
+  if (!step || !NOVA_SPECIALIST_STEP_TYPES.has(String(step.type || ""))) throw new Error("SPECIALIST_STEP_NOT_SUPPORTED");
+  if (step.type === "document_search") {
+    const result = await searchOcrKnowledge(ctx, { query: clean(step.inputRef, 300) });
+    return {
+      summary: result.documents.length ? String(result.documents.length) + " opted-in document matches found." : "No opted-in document matches found.",
+      evidenceRefs: result.documents.map((item: any) => ({
+        sourceRef: item.source_ref, chunkRef: item.chunk_ref, documentName: item.document_name,
+        provenance: item.provenance, similarity: item.similarity ?? null,
+      })),
+    };
+  }
+  if (step.type === "workspace_summary") {
+    const tables = ["invoices", "clients", "expenses", "leads"];
+    const counts = await Promise.all(tables.map(async (table) => {
+      const { count, error } = await ctx.admin.from(table).select("id", { count: "exact", head: true }).eq("workspace_id", ctx.workspaceId);
+      if (error) throw new Error("SPECIALIST_SOURCE_UNAVAILABLE");
+      return [table, count || 0];
+    }));
+    return { summary: "Verified aggregate Main Workspace counts loaded.", evidenceRefs: [], metrics: Object.fromEntries(counts) };
+  }
+  const { data, error } = await ctx.admin.from("stock")
+    .select("id,name,quantity,low_stock").eq("workspace_id", ctx.workspaceId).limit(500);
+  if (error) throw new Error("SPECIALIST_SOURCE_UNAVAILABLE");
+  const lowStock = (data || []).filter((item: any) => item.low_stock !== null && item.low_stock !== undefined && Number(item.quantity) <= Number(item.low_stock));
+  return {
+    summary: String(lowStock.length) + " low-stock items found.",
+    evidenceRefs: lowStock.slice(0, 50).map((item: any) => ({ itemId: item.id, itemName: String(item.name || "").slice(0, 100) })),
+  };
+}
+
 function validUuid(value: unknown) {
   return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
 }
@@ -356,6 +390,7 @@ async function novaAgentWorkflow(ctx: any, body: any) {
     });
     if (!created.ok) throw new Error(created.error);
     const workflow = created.workflow;
+    if (workflow.steps.some((step) => !NOVA_SPECIALIST_STEP_TYPES.has(step.type))) throw new Error("SPECIALIST_STEP_NOT_SUPPORTED");
     const { data, error } = await ctx.admin.rpc("nova_create_agent_workflow", {
       p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id, p_workflow_type: workflowType,
       p_status: workflow.status, p_current_step: workflow.currentStep, p_idempotency_key: idempotencyKey,
@@ -381,11 +416,31 @@ async function novaAgentWorkflow(ctx: any, body: any) {
   const now = Date.now();
   let transition;
   let eventType: string;
-  if (action === "nova.workflow.advance") {
-    transition = advanceNovaWorkflow(current.checkpoint, { now, outcome: body.outcome === "completed" ? "completed" : body.outcome || "completed", requiresApproval: body.requiresApproval === true });
-    eventType = transition.workflow?.status === "awaiting_approval" ? "approval_requested"
-      : transition.workflow?.status === "completed" ? "completed"
-      : transition.workflow?.status === "failed" ? "failed" : "step_completed";
+  if (action === "nova.workflow.run") {
+    if (current.status !== "ready" && current.status !== "running") throw new Error("WORKFLOW_NOT_RUNNABLE");
+    const step = current.checkpoint?.steps?.[current.current_step];
+    if (!step) throw new Error("WORKFLOW_STEP_NOT_FOUND");
+    const stepResult = await executeNovaSpecialistStep(ctx, step);
+    transition = advanceNovaWorkflow(current.checkpoint, { now });
+    if (!transition.ok || !transition.workflow) throw new Error(transition.error || "WORKFLOW_STEP_FAILED");
+    const next = {
+      ...transition.workflow,
+      results: [...(Array.isArray(current.checkpoint.results) ? current.checkpoint.results : []), {
+        stepId: step.id, type: step.type, completedAt: now,
+        summary: stepResult.summary, evidenceRefs: stepResult.evidenceRefs, ...(stepResult.metrics ? { metrics: stepResult.metrics } : {}),
+      }],
+    };
+    const eventType = next.status === "completed" ? "completed" : "step_completed";
+    const { data: saved, error: saveError } = await ctx.admin.rpc("nova_transition_agent_workflow", {
+      p_workflow_id: workflowId, p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id,
+      p_expected_version: current.version, p_status: next.status, p_current_step: next.currentStep,
+      p_deadline_at: new Date(next.deadlineAt).toISOString(), p_checkpoint: next,
+      p_event_type: eventType, p_payload: { stepId: step.id, stepType: step.type, summary: stepResult.summary },
+    });
+    if (saveError) throw new Error("WORKFLOW_TRANSITION_SAVE_FAILED");
+    return { ok: true, workflow: { ...current, status: next.status, current_step: next.currentStep, version: current.version + 1, checkpoint: next, updated_at: new Date().toISOString() }, stepResult };
+  } else if (action === "nova.workflow.advance") {
+    throw new Error("WORKFLOW_STEPS_MUST_EXECUTE_SERVER_SIDE");
   } else if (action === "nova.workflow.approval") {
     if (typeof body.approved !== "boolean") throw new Error("EXPLICIT_APPROVAL_DECISION_REQUIRED");
     transition = resumeNovaWorkflowAfterApproval(current.checkpoint, { approved: body.approved, now });
