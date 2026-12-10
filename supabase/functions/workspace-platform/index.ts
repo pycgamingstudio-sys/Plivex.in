@@ -14,6 +14,7 @@ const json = (body: unknown, status = 200, origin: string | null = null) => new 
 const encoder = new TextEncoder();
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const novaSemanticRagEnabled = () => Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") !== "false";
+type NovaRetrievalConfig = { chunkSize: number; overlap: number; topK: number; threshold: number };
 const HEX = /^[a-f0-9]{64}$/;
 const clean = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
 const sha256 = async (value: string | Uint8Array) => {
@@ -213,8 +214,8 @@ async function requestNovaGeminiEmbeddings(texts: string[], taskType: "RETRIEVAL
   if (embeddings.length !== texts.length || embeddings.some((value: number[] | null) => !value)) throw new Error("SEMANTIC_EMBEDDING_INVALID");
   return embeddings as number[][];
 }
-async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Record<string, unknown>, retrievalConfig = NOVA_RETRIEVAL_DEFAULTS) {
-  const chunks = chunkNovaSemanticDocumentText(String(extracted.document_text || ""), { maxChunks: 20, chunkSize: retrievalConfig.chunkSize, overlap: retrievalConfig.overlap });
+async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Record<string, unknown>, retrievalConfig: NovaRetrievalConfig = NOVA_RETRIEVAL_DEFAULTS as NovaRetrievalConfig) {
+  const chunks = chunkNovaSemanticDocumentText(String(extracted.document_text || ""), { chunkSize: retrievalConfig.chunkSize, overlap: retrievalConfig.overlap });
   if (!chunks.length) return;
   const embeddings = await requestNovaGeminiEmbeddings(chunks.map((chunk) => chunk.content), "RETRIEVAL_DOCUMENT");
   const rows = buildNovaSemanticChunkRows({
@@ -228,7 +229,7 @@ async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Rec
   const { error } = await ctx.admin.from("nova_document_chunks").upsert(rows, { onConflict: "source_job_id,chunk_index" });
   if (error) throw new Error("SEMANTIC_CHUNK_SAVE_FAILED");
 }
-async function getNovaRetrievalConfig(ctx: any) {
+async function getNovaRetrievalConfig(ctx: any): Promise<NovaRetrievalConfig> {
   try {
     const { data, error } = await ctx.admin.from("nova_learning_runtime_config")
       .select("config,rollout_percent,status,version")
@@ -237,7 +238,7 @@ async function getNovaRetrievalConfig(ctx: any) {
     if (error) return NOVA_RETRIEVAL_DEFAULTS;
     const digest = await sha256(String(ctx.workspaceId));
     const bucket = parseInt(digest.slice(0, 8), 16) % 100;
-    return selectNovaRetrievalRuntimeConfig(data || [], bucket, NOVA_RETRIEVAL_DEFAULTS);
+    return selectNovaRetrievalRuntimeConfig(data || [], bucket, NOVA_RETRIEVAL_DEFAULTS) as NovaRetrievalConfig;
   } catch {
     return NOVA_RETRIEVAL_DEFAULTS;
   }
