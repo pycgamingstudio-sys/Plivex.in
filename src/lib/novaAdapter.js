@@ -192,13 +192,14 @@ export function createNovaAdapter({ workspaceId, userId }) {
   async function uploadAttachment(file, conversationId) {
     requireScope();
     if (!file || !conversationId) throw new Error("A valid conversation and attachment are required.");
-    if (!/^(image\/(jpeg|png|webp)|application\/pdf|audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac))$/i.test(file.type) || file.size > 8 * 1024 * 1024) {
+    const mimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+    if (!/^(image\/(jpeg|png|webp)|application\/pdf|audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac))$/i.test(mimeType) || file.size > 8 * 1024 * 1024) {
       throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio files up to 8 MB.");
     }
     const safeName = String(file.name || "attachment").normalize("NFKC").replace(/[^\p{L}\p{N}._-]+/gu, "_").slice(0, 90) || "attachment";
     const path = workspaceId + "/" + userId + "/" + conversationId + "/" + crypto.randomUUID() + "-" + safeName;
     const { error } = await supabase.storage.from("nova-attachments").upload(path, file, {
-      upsert: false, contentType: file.type, cacheControl: "3600",
+      upsert: false, contentType: mimeType, cacheControl: "3600",
     });
     if (error) throw asError(error, "Could not securely save this attachment.");
     return { bucket: "nova-attachments", path, name: safeName, type: file.type, size: file.size };
@@ -223,8 +224,9 @@ export function createNovaAdapter({ workspaceId, userId }) {
     let audio = null;
     const file = files?.[0];
     if (file) {
-      const audioFile = /^audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac)$/i.test(file.type);
-      if (!audioFile && !/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(file.type)) {
+      const fileMimeType = String(file.type || "").split(";")[0].trim().toLowerCase();
+      const audioFile = /^audio\/(mpeg|mp3|wav|x-wav|mp4|m4a|ogg|webm|flac|aac)$/i.test(fileMimeType);
+      if (!audioFile && !/^(image\/(jpeg|png|webp)|application\/pdf)$/i.test(fileMimeType)) {
         throw new Error("Nova accepts JPG, PNG, WebP, PDF and supported audio attachments.");
       }
       if (audioFile && file.size > 4 * 1024 * 1024) throw new Error("Audio files must be smaller than 4 MB.");
@@ -235,7 +237,7 @@ export function createNovaAdapter({ workspaceId, userId }) {
         reader.onerror = () => reject(new Error("Could not read the selected attachment."));
         reader.readAsDataURL(file);
       });
-      const attachment = { mimeType: file.type, data: dataUrl.split(",")[1] || "" };
+      const attachment = { mimeType: fileMimeType, data: dataUrl.split(",")[1] || "" };
       if (audioFile) audio = attachment;
       else image = attachment;
     }
