@@ -206,7 +206,7 @@ Deno.serve(async (req) => {
 
   if (body.action === "nova_learning_propose") {
     const changeSummary = String(body.changeSummary || "").trim().slice(0, 500);
-    const evidenceIds = Array.isArray(body.evidenceIds) ? [...new Set(body.evidenceIds.filter((value) => typeof value === "string"))].slice(0, 40) : [];
+    const evidenceIds = Array.isArray(body.evidenceIds) ? [...new Set(body.evidenceIds.filter((value): value is string => typeof value === "string"))].slice(0, 40) : [];
     const containsSensitiveText = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/i.test(changeSummary) || /\+?\d[\d\s()-]{8,}\d/.test(changeSummary) || /\b[A-Z]{2}\d{2}[A-Z0-9]{10,}\b/i.test(changeSummary);
     if (changeSummary.length < 10 || containsSensitiveText || !evidenceIds.length || !body.proposal || typeof body.proposal !== "object" || Array.isArray(body.proposal)) {
       return json({ authorized: true, error: "A change summary, anonymized evidence and retrieval proposal are required." }, 400, origin);
