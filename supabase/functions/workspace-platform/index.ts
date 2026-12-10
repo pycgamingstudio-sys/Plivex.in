@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
 import { getNovaDocumentSearchTerms, rankNovaDocumentKnowledgeRows } from "../_shared/assistant-document-knowledge.mjs";
 import { buildNovaSemanticChunkRows, chunkNovaSemanticDocumentText, mergeNovaSemanticAndLexicalResults, normalizeNovaSemanticEmbedding } from "../_shared/assistant-semantic-document-knowledge.mjs";
+import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval } from "../_shared/assistant-agent-workflow.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -301,6 +302,93 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
   if (updateError || !data) throw new Error("DOCUMENT_KNOWLEDGE_UPDATE_FAILED");
   return { ok: true, jobId };
 }
+
+function validUuid(value: unknown) {
+  return typeof value === "string" && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(value);
+}
+
+async function novaAgentWorkflow(ctx: any, body: any) {
+  if (!["admin", "manager", "employee", "accountant"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  const action = String(body.action || "");
+  const table = ctx.admin.from("nova_agent_workflows");
+  if (action === "nova.workflow.create") {
+    const idempotencyKey = clean(body.idempotencyKey, 160);
+    const workflowType = clean(body.workflowType, 80);
+    if (idempotencyKey.length < 8 || !workflowType) throw new Error("INVALID_WORKFLOW_CONTEXT");
+    const { data: existing, error: existingError } = await table
+      .select("id,workflow_type,status,current_step,version,deadline_at,checkpoint,created_at,updated_at")
+      .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("idempotency_key", idempotencyKey).maybeSingle();
+    if (existingError) throw new Error("WORKFLOW_LOOKUP_FAILED");
+    if (existing) return { ok: true, workflow: existing, reused: true };
+    const id = crypto.randomUUID();
+    const created = createNovaWorkflow({
+      workflowId: id, workspaceId: ctx.workspaceId, userId: ctx.user.id,
+      steps: body.steps, deadlineMs: body.deadlineMs,
+    });
+    if (!created.ok) throw new Error(created.error);
+    const workflow = created.workflow;
+    const { data, error } = await ctx.admin.rpc("nova_create_agent_workflow", {
+      p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id, p_workflow_type: workflowType,
+      p_status: workflow.status, p_current_step: workflow.currentStep, p_idempotency_key: idempotencyKey,
+      p_deadline_at: new Date(workflow.deadlineAt).toISOString(), p_checkpoint: workflow,
+    });
+    if (error) throw new Error(String(error.message || "").includes("duplicate") ? "WORKFLOW_IDEMPOTENCY_CONFLICT" : "WORKFLOW_CREATE_FAILED");
+    return { ok: true, workflow: { id: data?.[0]?.workflow_id || id, workflow_type: workflowType, status: workflow.status, current_step: 0, version: 1, deadline_at: new Date(workflow.deadlineAt).toISOString(), checkpoint: workflow } };
+  }
+  if (action === "nova.workflow.list") {
+    const { data, error } = await table.select("id,workflow_type,status,current_step,version,deadline_at,last_error_code,created_at,updated_at")
+      .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).order("updated_at", { ascending: false }).limit(20);
+    if (error) throw new Error("WORKFLOW_LIST_FAILED");
+    return { ok: true, workflows: data || [] };
+  }
+  const workflowId = clean(body.workflowId, 36);
+  if (!validUuid(workflowId)) throw new Error("INVALID_WORKFLOW_ID");
+  const { data: current, error: readError } = await table
+    .select("id,workflow_type,status,current_step,version,deadline_at,checkpoint,last_error_code,created_at,updated_at")
+    .eq("id", workflowId).eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).maybeSingle();
+  if (readError || !current) throw new Error("WORKFLOW_NOT_FOUND");
+  if (action === "nova.workflow.get") return { ok: true, workflow: current, events: await loadNovaWorkflowEvents(ctx, workflowId) };
+  if (!Number.isInteger(body.expectedVersion) || body.expectedVersion !== current.version) throw new Error("WORKFLOW_VERSION_CONFLICT");
+  const now = Date.now();
+  let transition;
+  let eventType: string;
+  if (action === "nova.workflow.advance") {
+    transition = advanceNovaWorkflow(current.checkpoint, { now, outcome: body.outcome === "completed" ? "completed" : body.outcome || "completed", requiresApproval: body.requiresApproval === true });
+    eventType = transition.workflow?.status === "awaiting_approval" ? "approval_requested"
+      : transition.workflow?.status === "completed" ? "completed"
+      : transition.workflow?.status === "failed" ? "failed" : "step_completed";
+  } else if (action === "nova.workflow.approval") {
+    if (typeof body.approved !== "boolean") throw new Error("EXPLICIT_APPROVAL_DECISION_REQUIRED");
+    transition = resumeNovaWorkflowAfterApproval(current.checkpoint, { approved: body.approved, now });
+    eventType = body.approved ? "approval_granted" : "approval_denied";
+  } else if (action === "nova.workflow.cancel") {
+    transition = advanceNovaWorkflow(current.checkpoint, { now, cancelled: true });
+    eventType = "cancelled";
+  } else {
+    throw new Error("UNKNOWN_ACTION");
+  }
+  if (!transition?.ok) throw new Error(transition?.error || "WORKFLOW_TRANSITION_FAILED");
+  const next = transition.workflow;
+  if (next.status === "ready" && current.status === "awaiting_approval") eventType = "resumed";
+  const { data: saved, error: saveError } = await ctx.admin.rpc("nova_transition_agent_workflow", {
+    p_workflow_id: workflowId, p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id,
+    p_expected_version: current.version, p_status: next.status, p_current_step: next.currentStep,
+    p_deadline_at: new Date(next.deadlineAt).toISOString(), p_checkpoint: next,
+    p_event_type: eventType, p_payload: { fromStatus: current.status, toStatus: next.status, currentStep: next.currentStep },
+  });
+  if (saveError) throw new Error(String(saveError.message || "").includes("CONFLICT") ? "WORKFLOW_VERSION_CONFLICT" : "WORKFLOW_TRANSITION_SAVE_FAILED");
+  return { ok: true, workflow: { ...current, status: next.status, current_step: next.currentStep, version: current.version + 1, deadline_at: new Date(next.deadlineAt).toISOString(), checkpoint: next, updated_at: new Date().toISOString() }, transition: saved?.[0] || null };
+}
+
+async function loadNovaWorkflowEvents(ctx: any, workflowId: string) {
+  const { data, error } = await ctx.admin.from("nova_agent_workflow_events")
+    .select("sequence,event_type,payload,created_at")
+    .eq("workflow_id", workflowId).eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id)
+    .order("sequence", { ascending: true }).limit(30);
+  if (error) throw new Error("WORKFLOW_EVENTS_UNAVAILABLE");
+  return data || [];
+}
+
 async function whatsappSend(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
   const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN"), phoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
@@ -477,6 +565,7 @@ Deno.serve(async (req: Request) => {
       await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"document.signing_request_revoked",entity_type:"signature_request",entity_id:data.id,metadata:{}});
       result={ok:true};
     }
+    else if (body.action?.startsWith("nova.workflow.")) result = await novaAgentWorkflow(ctx,body);
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
     else if (body.action === "ocr.search") result = await searchOcrKnowledge(ctx,body);
     else if (body.action === "ocr.unindex") result = await unindexOcrKnowledge(ctx,body);
