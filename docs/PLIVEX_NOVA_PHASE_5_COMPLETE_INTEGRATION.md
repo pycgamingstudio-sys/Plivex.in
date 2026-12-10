@@ -103,3 +103,15 @@ No upstream source was copied and no runtime dependency was added in this slice.
 - **5E — Cross-pillar hardening:** test context, memory, graph, analytics, automation, security and observability together across all supported country configurations.
 
 Production merge/deployment will be requested only after final exact-head checks and owner review.
+
+## 7. Machine-checked 25-pillar acceptance ledger
+
+The canonical capability ledger is `scripts/nova-phase5-capability-ledger.mjs`; `scripts/nova-phase5-capability-ledger.test.mjs` enforces 25 unique ordered pillars, a real evidence file for every entry, and a documented release boundary. It is included in `npm run test:assistant`.
+
+Status meanings:
+- `existing`: pre-Phase-5 runtime capability retained and covered by its named test suite.
+- `integrated`: a Phase-5 integration guard or context layer is wired into the assistant runtime and has focused tests.
+- `partial`: useful capability exists, but the named boundary prevents claiming the full pillar is live.
+- `deferred`: intentionally not implemented or enabled; the named limitation must be preserved in user-facing capability claims.
+
+Deferred/partial items are explicit rather than silently represented as complete: durable multi-agent checkpoint execution, semantic/vector RAG and embeddings, native audio/video model processing, learned predictive forecasting, provider-backed live evaluation, causal inference, online learning and production telemetry retention rollout. The acceptance ledger records their evidence and limits. It does not claim these capabilities are deployed.
