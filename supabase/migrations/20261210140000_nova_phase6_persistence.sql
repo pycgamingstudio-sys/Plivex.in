@@ -85,6 +85,9 @@ revoke all on function public.nova_match_document_chunks(extensions.vector, text
 grant execute on function public.nova_match_document_chunks(extensions.vector, text, text, uuid, double precision, integer) to service_role;
 
 
+create unique index if not exists nova_conversations_workspace_identity_idx
+  on public.nova_conversations(id, workspace_id);
+
 create unique index if not exists nova_messages_feedback_identity_idx
   on public.nova_messages(id, workspace_id, user_id);
 
