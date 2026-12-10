@@ -136,7 +136,7 @@ export function buildNovaScheduledReport(mode, data = {}) {
   if (mode === "overdue_invoices") {
     const asOfDate = data.asOfDate || new Date().toISOString().slice(0, 10);
     const rows = invoices.filter((row) => {
-      const status = String(row.status || "").trim().toLowerCase().replace(/[\\s-]+/g, "_");
+      const status = String(row.status || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
       return !row.is_draft && !["paid", "cancelled", "canceled", "void", "written_off"].includes(status)
         && daysBetweenDates(asOfDate, row.due_date) > 0;
     }).map((row) => ({
