@@ -4,7 +4,7 @@ import { summarizeGitHubDeploymentEvidence } from "../_shared/owner-controls-git
 import { summarizeExecutiveOverview, summarizeInvoiceRegressionEvidence, summarizePerformanceEvidence, summarizeWorkflowVerificationEvidence } from "../_shared/owner-controls-operations.mjs";
 import { summarizeOwnerRootCauses } from "../_shared/owner-controls-root-cause.mjs";
 import { createNovaLearningCandidate, evaluateNovaLearningCandidate } from "../_shared/assistant-learning-governance.mjs";
-import { evaluateNovaRetrievalCandidate } from "../_shared/assistant-learning-evaluator.mjs";
+import { evaluateNovaRetrievalCandidate, NOVA_DEFAULT_RETRIEVAL_CONFIG } from "../_shared/assistant-learning-evaluator.mjs";
 
 const allowedOrigins = new Set([
   "https://plivex.in",
@@ -185,6 +185,7 @@ Deno.serve(async (req) => {
     const { data: signals, error: signalsError } = await admin.from("nova_interaction_feedback")
       .select("feedback,reason_code").gte("created_at", windowStart.toISOString()).lt("created_at", windowEnd.toISOString()).limit(10000);
     if (signalsError) return json({ authorized: true, error: "Interaction feedback signals are unavailable." }, 503, origin);
+    if ((signals || []).length >= 10000) return json({ authorized: true, error: "Feedback observation exceeded the safe aggregation cap; no partial evidence was created." }, 413, origin);
     const counts = new Map();
     for (const signal of signals || []) {
       const reasonCode = signal.reason_code || "none";
@@ -206,7 +207,8 @@ Deno.serve(async (req) => {
   if (body.action === "nova_learning_propose") {
     const changeSummary = String(body.changeSummary || "").trim().slice(0, 500);
     const evidenceIds = Array.isArray(body.evidenceIds) ? [...new Set(body.evidenceIds.filter((value) => typeof value === "string"))].slice(0, 40) : [];
-    if (changeSummary.length < 10 || !evidenceIds.length || !body.proposal || typeof body.proposal !== "object" || Array.isArray(body.proposal)) {
+    const containsSensitiveText = /[A-Z0-9._%+-]+@[A-Z0-9.-]+\\.[A-Z]{2,}/i.test(changeSummary) || /\\+?\\d[\\d\\s()-]{8,}\\d/.test(changeSummary) || /\\b[A-Z]{2}\\d{2}[A-Z0-9]{10,}\\b/i.test(changeSummary);
+    if (changeSummary.length < 10 || containsSensitiveText || !evidenceIds.length || !body.proposal || typeof body.proposal !== "object" || Array.isArray(body.proposal)) {
       return json({ authorized: true, error: "A change summary, anonymized evidence and retrieval proposal are required." }, 400, origin);
     }
     const { data: evidence, error: evidenceError } = await admin.from("nova_learning_evidence")
@@ -216,6 +218,9 @@ Deno.serve(async (req) => {
     }
     const proposalCheck = evaluateNovaRetrievalCandidate(body.proposal);
     if (!proposalCheck.ok) return json({ authorized: true, error: proposalCheck.error }, 400, origin);
+    if (proposalCheck.config.chunkSize !== NOVA_DEFAULT_RETRIEVAL_CONFIG.chunkSize || proposalCheck.config.overlap !== NOVA_DEFAULT_RETRIEVAL_CONFIG.overlap || proposalCheck.config.threshold !== NOVA_DEFAULT_RETRIEVAL_CONFIG.threshold) {
+      return json({ authorized: true, error: "Chunk geometry and similarity threshold remain fixed until a complete reindex benchmark is available. Only result count can be tuned." }, 400, origin);
+    }
     const candidate = createNovaLearningCandidate({
       id: crypto.randomUUID(), scope: "global_anonymized", changeType: "retrieval",
       evidenceIds, anonymized: true,
