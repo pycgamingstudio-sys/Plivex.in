@@ -195,31 +195,15 @@ Deno.serve(async (req) => {
       || !["approve", "reject"].includes(String(body.decision || ""))) {
       return json({ authorized: true, error: "A valid candidate and review decision are required." }, 400, origin);
     }
-    const { data: candidate, error: candidateReadError } = await admin.from("nova_learning_candidates")
-      .select("id,status,version,evaluation,release,scope,anonymized,workspace_id")
-      .eq("id", candidateId).eq("scope", "global_anonymized").is("workspace_id", null)
-      .eq("anonymized", true).maybeSingle();
-    if (candidateReadError || !candidate) return json({ authorized: true, error: "Anonymized learning candidate was not found." }, 404, origin);
-    if (candidate.status !== "evaluated") return json({ authorized: true, error: "Only evaluated candidates can be reviewed." }, 409, origin);
-    if (body.decision === "approve" && candidate.evaluation?.passed !== true) {
-      return json({ authorized: true, error: "A passing offline evaluation is required before approval." }, 409, origin);
-    }
-    const approvedAt = new Date().toISOString();
-    const nextStatus = body.decision === "approve" ? "approved" : "rejected";
-    const release = body.decision === "approve"
-      ? { ...(candidate.release && typeof candidate.release === "object" ? candidate.release : {}), approvedBy: user.id, approvedAt, staged: false }
-      : { ...(candidate.release && typeof candidate.release === "object" ? candidate.release : {}), rejectedBy: user.id, rejectedAt: approvedAt, reason: String(body.note || "Rejected by Platform Owner").slice(0, 240) };
-    const { data: reviewed, error: reviewError } = await admin.from("nova_learning_candidates")
-      .update({ status: nextStatus, release, version: candidate.version + 1, updated_at: approvedAt })
-      .eq("id", candidateId).eq("status", "evaluated").eq("version", candidate.version)
-      .select("id,status,version,scope,change_type,updated_at").maybeSingle();
-    if (reviewError || !reviewed) return json({ authorized: true, error: "Candidate changed during review. Refresh and retry." }, 409, origin);
-    const { error: eventError } = await admin.from("nova_learning_events").insert({
-      candidate_id: candidateId, actor_id: user.id, event_type: nextStatus,
-      evidence: { ownerDecision: body.decision, version: reviewed.version, evaluationPassed: candidate.evaluation?.passed === true }
+    const { data: reviewed, error: reviewError } = await admin.rpc("nova_review_learning_candidate", {
+      p_candidate_id: candidateId, p_actor_id: user.id, p_decision: body.decision,
     });
-    if (eventError) return json({ authorized: true, error: "Review was saved but its audit event could not be recorded." }, 503, origin);
-    return json({ authorized: true, review: reviewed }, 200, origin);
+    if (reviewError || !reviewed?.[0]) {
+      const message = String(reviewError?.message || "");
+      const status = message.includes("NOT_FOUND") ? 404 : message.includes("NOT_EVALUATED") || message.includes("NOT_PASSED") ? 409 : 503;
+      return json({ authorized: true, error: status === 404 ? "Anonymized learning candidate was not found." : status === 409 ? "Candidate is not eligible for this decision." : "Learning review could not be saved." }, status, origin);
+    }
+    return json({ authorized: true, review: reviewed[0] }, 200, origin);
   }
 
   if (body.action === "incidents_overview") {
