@@ -380,3 +380,8 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added a test that enforces exactly 25 unique ordered entries, verifies each evidence path exists, and ensures causal reasoning and online learning remain explicitly deferred.
 - Wired the ledger test into `npm run test:assistant` and documented status semantics and deferred capabilities in `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md`.
 - This is an acceptance/release gate, not a claim that deferred features are implemented. Durable agent checkpoints, semantic/vector RAG, embeddings, native audio/video, learned forecasting, causal inference, online learning and the Phase 4 production retention migration remain unavailable/not enabled.
+
+### Phase 5 integration status reconciliation
+
+- Reconciled `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md` to include all current runtime slices: relationship graph, bounded context evidence, pending-action response verification, OCR chunk provenance, bounded workflow state foundation and the 25-pillar acceptance ledger.
+- This documentation change is not a release. The exact branch head has changed; final CI/CodeQL/preview results must correspond to the latest head before the PR can be marked ready or merged.
