@@ -229,3 +229,52 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - No live cron invocation, production database write, SQL migration, provider activation or secret change.
 - Phase 3 safe-scope implementation is complete for the existing Plivex data/runtime: existing currency-safe BI and rule-based three-month cash-flow estimate audited; overdue aging scheduled report added; low-stock boolean handling fixed; date/timezone and status normalization hardened; regression coverage and docs updated.
 - Learned forecasting and causal inference remain intentionally deferred until sufficient historical data, backtesting/calibration and defensible causal assumptions exist. This is a data-quality limitation, not an unverified claim of model delivery.
+
+
+## Phase 4 — reliability, security and manager experience
+
+- **Status:** In progress on `feat/nova-phase-4-reliability-security-ui`; not merged and not deployed.
+- **Base:** `main` / `a54dea2aebbcaa818c95b564e442b9932f6a0401`.
+- **Initial audit:** re-read root `AGENTS.md`, dashboard `AGENTS.md`, repository/dependency/module maps, AI refactor playbook, architecture, Nova observability/security records, current Nova overview, analytics adapter, block renderer and existing dashboard surfaces.
+- **Findings:** Nova already renders verified workspace data for sales, pending invoices, expenses, low stock, collections, cash-flow estimate, gross-profit coverage and insights. The chart was a compact 320×140 SVG without y-axis/grid/value labels; KPI cards shared a single neutral treatment. The existing main dashboard already has colored feature cards and role gating, so the first UI change is scoped to Nova's actual chart/KPI presentation.
+- **Reliability/security baseline:** existing deterministic business-intent corpus covers 1,200 generated variations; request metrics and SLO breach persistence are privacy-minimized and idempotent. The observability record confirms no durable SLO dashboard or external notification channel; production metric migration/sample verification and several security acceptance gates remain open. No false production SLO or certification claim.
+- **Repository research:** DeepEval Apache-2.0; Promptfoo MIT; Langfuse core MIT with separately licensed enterprise paths; ERPNext GPL-3.0; Twenty primarily AGPLv3 with enterprise exceptions and selected MIT packages. No upstream code copied and no dependencies added. Promptfoo is the strongest future fit for an isolated Node/CI eval job, subject to CI Node-engine compatibility review; DeepEval remains Python-only candidate; Langfuse hosted/service adoption deferred.
+- **First code slice:** accessible responsive chart rendering, compact axis/value labels, safe chart-series normalization, soft semantic KPI colors and responsive full-width overview blocks; deterministic chart utility tests added to the assistant test command.
+- **Files planned/changed:** `src/nova/blocks.tsx`, `src/nova/nova.css`, `src/nova/chart-utils.mjs`, `src/nova/chart-utils.test.mjs`, `package.json`, `docs/PLIVEX_NOVA_PHASE_4_RELIABILITY_SECURITY_UI.md`, this progress log.
+- **Guardrails:** no changes to backend metrics, analytics definitions, business permissions, role gating, Main Workspace identity, seven-country behavior, DB schema/data, secrets, providers, billing or deployment settings. No merge or production deployment.
+- **Verification:** pending exact-branch checks; no local test/build execution is claimed.
+
+
+## Phase 4 reliability acceptance expansion — 2026-12-10
+
+- Added `supabase/functions/_shared/assistant-reliability-acceptance.test.mjs` with deterministic tests for request-class boundaries, strict allow-listed action proposals, invalid/unsupported/oversized batch rejection, opt-in document retrieval/source bounds, privacy-minimized metric field allowlists, untrusted retrieval-source prompt contracts, exact source citation instructions, and the current-write-intent/server-validator boundary. Existing dedicated client tests cover explicit confirmation parsing.
+- Added the new suite to `npm run test:assistant`; no new dependency or runtime behavior changed.
+- Tests use synthetic fixtures and existing server-side helpers. No live model/provider calls, customer data, Supabase writes, migration, secret, billing, or production deployment.
+- **Verification status:** new tests are committed to the Phase 4 branch but have not yet been run on the updated head. The previously passing CI runs apply to the prior head only and do not verify these commits.
+- **Still open:** adversarial model-output evaluation and uncertainty/refusal calibration, owner-only durable observability and retention/alert operations, authenticated role-by-role/cross-workspace acceptance in a disposable environment, seven-country end-to-end verification, and updated-head full CI/CodeQL/preview. Phase 4 remains in progress.
+
+- Added source-contract regression tests for untrusted saved memory, historical conversation and document retrieval; embedded document commands must remain untrusted, and document-derived claims must cite exact source references.
+- Added checks that intent hints remain advisory, stale write proposals are stripped without current write intent, and candidate action batches are passed through strict server validation.
+- These checks are deterministic source-contract coverage, not provider-backed model red-team or refusal/uncertainty calibration. The latest exact-head CI/CodeQL/preview run is being checked separately.
+
+
+## Phase 4 retention policy and disposable acceptance — 2026-12-10
+
+- Added migration `20261210120000_nova_observability_retention.sql`: daily 03:17 UTC cleanup, 90-day request-metric retention and 180-day SLO-event retention.
+- Purge RPC is not executable by `anon` or `authenticated`; only `service_role` and database scheduler role receive execute permission.
+- Extended `supabase/tests/nova-slo-alerts.integration.sql` with expired/recent synthetic rows, retention-window assertions, role grants and cron schedule checks.
+- Extended Global Foundation disposable PostgreSQL workflow to apply the Nova metric/SLO/retention migrations and run the integration suite.
+- This affects only privacy-minimized Nova telemetry; no conversation history, customer data, business records or production data are deleted.
+
+
+## Phase 4 exact-head verification — 2026-12-10
+
+- Final verified branch head before this log entry: `0fc61df44135b4776be78d49ce676e49e48a5103`.
+- GitHub Actions on that exact head: **CI PASS** (`48530051894`), **migration validation PASS** (`48530051879`), **Global Foundation CI PASS** (`48530051960`), **CodeQL PASS** (`48530051893`), and **isolated Cloudflare PR preview PASS** (`48530051878`).
+- CI included architecture boundaries, Nova 21-item acceptance ledger, membership/workspace/global/assistant tests, the new retrieval/write authorization source-contract tests, lint, typecheck, normal and unified production builds, and desktop/mobile Playwright smoke tests.
+- Migration validation completed all Edge Function typechecks, refund regression, lint, membership tests, production build and desktop/mobile browser smoke tests.
+- Global Foundation CI completed disposable candidate replay, Global isolation tests, actual rollback, Nova SLO privacy/permissions/retention integration tests, team RBAC and business-insight regression.
+- CodeQL reported success. The dedicated PR preview Worker deployed successfully; production was not deployed.
+- The retention migration and its integration test are now part of the branch; they apply only to Nova operational telemetry, not business records or conversation data.
+- This log-only commit changes no runtime behavior. Its new exact head must still receive the final CI/CodeQL/preview rerun before the PR is marked ready.
+- Merge and production deployment remain owner-approved release actions.

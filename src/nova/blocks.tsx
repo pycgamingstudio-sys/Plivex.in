@@ -1,4 +1,48 @@
-import {useState} from 'react';
+import {useId,useState} from 'react';
+import {normalizeNovaChartData,formatNovaChartLabel,formatNovaChartValue} from './chart-utils.mjs';
 import type {Block,NovaAdapter} from './types';
-function Chart({b}:{b:Extract<Block,{type:'chart'}>}){const W=320,H=140,P=18,max=Math.max(...b.values,1),n=b.values.length,step=(W-P*2)/Math.max(n,1);const y=(v:number)=>H-P-(v/max)*(H-P*2),x=(i:number)=>P+step*i+step/2;return <figure className="nv-card"><figcaption>{b.title}</figcaption><svg viewBox={'0 0 '+W+' '+H} role="img" aria-label={b.title}>{b.kind==='bar'?b.values.map((v,i)=><rect key={i} x={x(i)-step*.3} y={y(v)} width={step*.6} height={H-P-y(v)} rx="4" fill="var(--nv-primary)"/>):<><polyline fill="none" stroke="var(--nv-primary)" strokeWidth="2.5" points={b.values.map((v,i)=>x(i)+','+y(v)).join(' ')}/>{b.values.map((v,i)=><circle key={i} cx={x(i)} cy={y(v)} r="3.5" fill="var(--nv-primary)"/>)}</>}{b.labels.map((l,i)=><text key={i} x={x(i)} y={H-4} textAnchor="middle" fontSize="9" fill="var(--nv-muted)">{l}</text>)}</svg></figure>;}
+function Chart({b}:{b:Extract<Block,{type:'chart'}>}) {
+  const gradientId = useId().replace(/:/g, '');
+  const data = normalizeNovaChartData(b.labels, b.values);
+  const W = 720, H = 300, left = 64, right = 22, top = 24, bottom = 66;
+  const plotW = W - left - right, plotH = H - top - bottom;
+  const scaleMax = data.max > 0 ? data.max * 1.16 : 1;
+  const step = plotW / Math.max(data.values.length, 1);
+  const x = (i:number) => left + step * i + step / 2;
+  const y = (v:number) => top + plotH - (v / scaleMax) * plotH;
+  const ticks = [0, 0.25, 0.5, 0.75, 1];
+  const accessibleSummary = data.values.map((value:number, i:number) => data.labels[i] + ': ' + formatNovaChartValue(value)).join('; ');
+  return <figure className="nv-card nv-chart-card">
+    <figcaption><b>{b.title}</b><span>{data.values.length} data points</span></figcaption>
+    {data.values.length ? <svg className="nv-chart-svg" viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label={b.title + '. ' + accessibleSummary}>
+      <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6D28D9"/><stop offset="100%" stopColor="#8B5CF6"/></linearGradient></defs>
+      {ticks.map((fraction, i) => {
+        const value = scaleMax * fraction;
+        const yy = y(value);
+        return <g key={i}>
+          <line className="nv-chart-grid" x1={left} x2={W-right} y1={yy} y2={yy}/>
+          <text className="nv-chart-axis" x={left-12} y={yy+4} textAnchor="end">{formatNovaChartValue(value)}</text>
+        </g>;
+      })}
+      {b.kind === 'bar' ? data.values.map((value:number, i:number) => {
+        const barWidth = Math.min(58, step * 0.58);
+        const yy = y(value);
+        const height = Math.max(0, top + plotH - yy);
+        return <g key={i}>
+          <rect x={x(i)-barWidth/2} y={yy} width={barWidth} height={height} rx="7" fill={'url(#' + gradientId + ')'} />
+          {data.values.length <= 8 && <text className="nv-chart-value" x={x(i)} y={Math.max(top+12,yy-9)} textAnchor="middle">{formatNovaChartValue(value)}</text>}
+          <title>{data.labels[i]}: {formatNovaChartValue(value)}</title>
+        </g>;
+      }) : <>
+        <polyline className="nv-chart-line" points={data.values.map((value:number,i:number)=>x(i)+','+y(value)).join(' ')}/>
+        {data.values.map((value:number,i:number)=><g key={i}>
+          <circle className="nv-chart-point" cx={x(i)} cy={y(value)} r="5"/>
+          {data.values.length <= 8 && <text className="nv-chart-value" x={x(i)} y={Math.max(top+12,y(value)-12)} textAnchor="middle">{formatNovaChartValue(value)}</text>}
+          <title>{data.labels[i]}: {formatNovaChartValue(value)}</title>
+        </g>)}
+      </>}
+      {data.labels.map((label:string,i:number)=><text className="nv-chart-axis nv-chart-x-label" key={i} x={x(i)} y={H-28} textAnchor="middle">{formatNovaChartLabel(label)}</text>)}
+    </svg> : <p className="nv-chart-empty">No trend data is available yet.</p>}
+  </figure>;
+}
 export function Blocks({blocks,adapter,onResult,onOpen,onAsk}:{blocks:Block[];adapter:NovaAdapter;onResult:(b:Block)=>void;onAsk?:(p:string)=>void;onOpen?:(b:Extract<Block,{type:'artifact'}>)=>void}){const [busy,setBusy]=useState<string|null>(null);return <>{blocks.map((b,i)=>{if(b.type==='briefing')return <section className="nv-brief" key={i}><small className="nv-cap">Today's briefing</small><h3>{b.headline}</h3>{b.points.map(p=><button key={p.text} className={p.severity||''} onClick={()=>onAsk?.(p.prompt)}><i/><span>{p.text}</span><em>→</em></button>)}</section>;if(b.type==='kpis')return <div className="nv-kpis" key={i}>{b.items.map(k=>{const body=<><small>{k.label}</small><b>{k.value}</b>{k.delta&&<em className={k.tone}>{k.delta}</em>}</>;return k.prompt?<button className="nv-card nv-kpi" key={k.label} onClick={()=>onAsk?.(k.prompt!)}>{body}</button>:<div className="nv-card" key={k.label}>{body}</div>;})}</div>;if(b.type==='insights')return <div className="nv-insights" key={i}><small className="nv-cap">Nova noticed</small>{b.items.map(x=><button key={x.title} className={'nv-card nv-ins '+(x.severity||'')} onClick={()=>x.prompt&&onAsk?.(x.prompt)}><b>{x.title}</b><span>{x.summary}</span>{x.prompt&&<em>Ask Nova →</em>}</button>)}</div>;if(b.type==='actions')return <div className="nv-follow" key={i}>{b.items.map(x=><button key={x.label} onClick={()=>onAsk?.(x.prompt)}>{x.label}</button>)}</div>;if(b.type==='chart')return <Chart key={i} b={b}/>;if(b.type==='table')return <div className="nv-card nv-scroll" key={i}>{b.title&&<p><b>{b.title}</b></p>}<table><thead><tr>{b.columns.map(c=><th key={c}>{c}</th>)}</tr></thead><tbody>{b.rows.map((r,a)=><tr key={a}>{r.map((c,k)=><td key={k}>{c}</td>)}</tr>)}</tbody></table></div>;if(b.type==='artifact')return <button key={i} className="nv-card nv-art" onClick={()=>onOpen?.(b)}><b>{b.title}</b><small>{b.kind} · tap to open</small></button>;if(b.type==='status')return <div key={i} className={'nv-status '+(b.ok?'ok':'bad')} role="status">{b.ok?'Done: ':'Failed: '}{b.text}</div>;return <div className="nv-card nv-confirm" key={i}><b>{b.title}</b>{b.sensitive&&<small>Sensitive action. Needs your approval.</small>}<dl>{b.summary.map(([k,v])=><div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl><div className="nv-row"><button className="nv-btn" disabled={busy===b.id} onClick={async()=>{setBusy(b.id);try{const r=await adapter.confirm(b.id,true);onResult({type:'status',ok:r.ok,text:r.text});}catch(e){onResult({type:'status',ok:false,text:String((e as Error).message||e)});}setBusy(null);}}>Confirm</button><button className="nv-btn ghost" disabled={busy===b.id} onClick={()=>adapter.confirm(b.id,false).then(r=>onResult({type:'status',ok:true,text:r.text}))}>Cancel</button></div></div>;})}</>;}
