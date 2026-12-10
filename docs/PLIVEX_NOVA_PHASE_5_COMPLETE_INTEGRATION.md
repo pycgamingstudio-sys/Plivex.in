@@ -1,6 +1,6 @@
 # Plivex Nova — Phase 5 complete integration
 
-**Status:** Integration implementation in progress — bounded relationship graph, context evidence manifest, response completion-claim guard, OCR chunk provenance, bounded workflow state foundation and 25-pillar evidence ledger are implemented on this branch; exact-head verification and release remain pending.  
+**Status:** Phase 5 integration baseline merged and production-deployed. PR #400 merge commit `f4a717730e8b25acdc37644e43a00932367fc105`; Cloudflare Worker deployment succeeded; Supabase `assistant-chat` v123 is ACTIVE with JWT verification enabled. Remaining unsupported capabilities are explicitly deferred in the 25-pillar acceptance ledger.  
 **Branch:** `feat/nova-phase-5-complete-integration`  
 **Base / Phase 4 merge:** `a2310c33dc04ea0da4462632a871464fcc9b1455`  
 **Scope:** integrate the 25 architecture pillars without duplicating working Plivex capabilities, weakening the assistant trust boundary, or creating a separate workspace product.
@@ -122,3 +122,11 @@ Deferred/partial items are explicit rather than silently represented as complete
 - **OCR retrieval provenance:** document retrieval now ranks bounded overlapping chunks and returns a source reference, chunk reference and normalized OCR character offsets. These are not PDF page numbers; semantic/vector search remains disabled.
 - **Workflow state foundation:** a pure bounded state machine supports step/deadline caps, cancellation and explicit approval interrupts. It is not a durable multi-agent runtime and is not presented as one.
 - **Acceptance ledger:** the machine-checked 25-pillar ledger requires evidence paths and explicit capability boundaries for all pillars.
+## 9. Production release evidence
+
+- GitHub PR #400 merged to `main`: `f4a717730e8b25acdc37644e43a00932367fc105`.
+- Main CI, Deno validation, CodeQL, Global Foundation CI, disposable migration replay/rollback, owner-controls migration integration and isolated PR preview passed on the exact PR head before merge.
+- Production Cloudflare Worker deployment completed successfully for the merge commit.
+- Supabase Edge Function `assistant-chat` deployed as version `123`, status `ACTIVE`, `verify_jwt=true`; deployed entrypoint and required integration modules were verified after deployment.
+- No production database migration or extension activation, no provider/embedding activation, no secrets or billing changes, and no customer/business data writes were made.
+- This is the deployed Phase 5 integration baseline, not a claim that deferred features are live. The durable specialist-agent runtime, semantic/vector retrieval, native audio/video, learned prediction, provider-backed evaluation, causal engine and online learning remain deferred. The Phase 4 telemetry-retention migration remains unapplied in production.
