@@ -169,4 +169,113 @@ revoke all on public.nova_learning_candidates, public.nova_learning_events from 
 grant select, insert, update on public.nova_learning_candidates to service_role;
 grant select, insert on public.nova_learning_events to service_role;
 
+
+create or replace function public.nova_create_agent_workflow(
+  p_workspace_id text,
+  p_created_by uuid,
+  p_workflow_type text,
+  p_status text,
+  p_current_step integer,
+  p_idempotency_key text,
+  p_deadline_at timestamptz,
+  p_checkpoint jsonb
+)
+returns table(workflow_id uuid, version integer, workflow_status text)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_row public.nova_agent_workflows%rowtype;
+begin
+  if p_workspace_id is null or p_created_by is null
+    or nullif(btrim(p_workflow_type), '') is null
+    or p_status <> 'ready'
+    or p_current_step <> 0
+    or nullif(btrim(p_idempotency_key), '') is null
+    or p_deadline_at <= now()
+    or jsonb_typeof(p_checkpoint) <> 'object' then
+    raise exception 'INVALID_WORKFLOW_CREATE';
+  end if;
+
+  insert into public.nova_agent_workflows(
+    workspace_id, created_by, workflow_type, status, current_step,
+    idempotency_key, deadline_at, checkpoint
+  ) values (
+    p_workspace_id, p_created_by, left(btrim(p_workflow_type), 80), p_status,
+    p_current_step, left(btrim(p_idempotency_key), 160), p_deadline_at, p_checkpoint
+  )
+  returning * into v_row;
+
+  insert into public.nova_agent_workflow_events(
+    workflow_id, workspace_id, created_by, sequence, event_type, payload
+  ) values (v_row.id, v_row.workspace_id, v_row.created_by, 1, 'created',
+    jsonb_build_object('workflowType', v_row.workflow_type, 'stepCount', jsonb_array_length(coalesce(p_checkpoint->'steps','[]'::jsonb))));
+
+  return query select v_row.id, v_row.version, v_row.status;
+end;
+$function$;
+
+create or replace function public.nova_transition_agent_workflow(
+  p_workflow_id uuid,
+  p_workspace_id text,
+  p_created_by uuid,
+  p_expected_version integer,
+  p_status text,
+  p_current_step integer,
+  p_deadline_at timestamptz,
+  p_checkpoint jsonb,
+  p_event_type text,
+  p_payload jsonb default '{}'::jsonb
+)
+returns table(workflow_id uuid, version integer, workflow_status text, current_step integer)
+language plpgsql
+security definer
+set search_path = pg_catalog, public, pg_temp
+as $function$
+declare
+  v_row public.nova_agent_workflows%rowtype;
+begin
+  if p_status not in ('ready','running','awaiting_approval','completed','failed','cancelled')
+    or p_current_step < 0 or p_current_step > 8
+    or p_event_type not in ('step_completed','approval_requested','approval_granted','approval_denied','resumed','failed','cancelled','completed')
+    or jsonb_typeof(p_checkpoint) <> 'object' then
+    raise exception 'INVALID_WORKFLOW_TRANSITION';
+  end if;
+
+  update public.nova_agent_workflows
+  set status = p_status,
+      current_step = p_current_step,
+      deadline_at = p_deadline_at,
+      checkpoint = p_checkpoint,
+      last_error_code = nullif(left(coalesce(p_checkpoint->>'failure',''), 80), ''),
+      version = version + 1,
+      updated_at = now()
+  where id = p_workflow_id
+    and workspace_id = p_workspace_id
+    and created_by = p_created_by
+    and version = p_expected_version
+    and deadline_at > now()
+  returning * into v_row;
+
+  if not found then
+    raise exception 'WORKFLOW_VERSION_CONFLICT_OR_EXPIRED';
+  end if;
+
+  insert into public.nova_agent_workflow_events(
+    workflow_id, workspace_id, created_by, sequence, event_type, payload
+  ) values (
+    v_row.id, v_row.workspace_id, v_row.created_by, v_row.version,
+    p_event_type, coalesce(p_payload, '{}'::jsonb)
+  );
+
+  return query select v_row.id, v_row.version, v_row.status, v_row.current_step;
+end;
+$function$;
+
+revoke all on function public.nova_create_agent_workflow(text, uuid, text, text, integer, text, timestamptz, jsonb) from public, anon, authenticated;
+revoke all on function public.nova_transition_agent_workflow(uuid, text, uuid, integer, text, integer, timestamptz, jsonb, text, jsonb) from public, anon, authenticated;
+grant execute on function public.nova_create_agent_workflow(text, uuid, text, text, integer, text, timestamptz, jsonb) to service_role;
+grant execute on function public.nova_transition_agent_workflow(uuid, text, uuid, integer, text, integer, timestamptz, jsonb, text, jsonb) to service_role;
+
 commit;
