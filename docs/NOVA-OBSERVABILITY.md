@@ -59,3 +59,15 @@ This provides durable samples for measured latency reporting after the migration
 The assistant-chat Edge Function emits a separate `nova_slo_breach` JSON log record when a request exceeds the current per-request thresholds (15 seconds total duration or 5 seconds time-to-first-token), or returns a server error (HTTP 5xx). The record contains only request ID, request class, provider/model labels, status, timings, thresholds and breach labels. It excludes prompts, response text, workspace IDs, customer data and credentials.
 
 These are searchable operational log events, not an external notification channel. Pager/email/Slack delivery and a durable SLO dashboard remain separate operational work. Rate-limited HTTP 429 responses are not classified as server errors.
+
+## Private owner monitoring surface
+
+The repository includes a private Owner Controls → Nova AI Monitoring panel. The authenticated `owner-controls` Edge Function first enforces owner access and MFA assurance, then calls the service-role-only `owner_controls_nova_monitoring_overview()` RPC. The RPC aggregates:
+- 24-hour request count, HTTP errors, average and p95 duration, average TTFT and latest request timestamp.
+- 24-hour SLO breach count and latest breach.
+- Enabled, overdue and failed scheduled tasks plus 24-hour task-run outcomes.
+- Seven-day provider/model/request-class and SLO breakdowns.
+
+The RPC returns aggregated routing/timing metadata only. It does not return prompt text, response text, workspace IDs, customer data, memory, attachments or scheduler secrets. The function is revoked from `PUBLIC`, `anon` and `authenticated`, and granted to `service_role`; the Edge Function is the owner-authenticated gateway. The migration is `20261207120000_owner_controls_nova_monitoring.sql`.
+
+**Deployment and operations caveats:** repository presence and isolated migration CI do not prove that this migration is applied in production or that production metrics have accumulated. The UI must continue to show Untested/Stale/Not configured rather than implying health when evidence is missing. A scheduled retention policy and external alert delivery (email/Slack/PagerDuty) are not implemented by this RPC and remain separate operational work.
