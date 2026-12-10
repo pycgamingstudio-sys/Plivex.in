@@ -145,6 +145,11 @@ Every multi-step workflow must define:
 - The new deterministic helper forecasts imported bank-statement net movements per currency using a weighted recent level and damped median trend. It performs three rolling one-step backtests and reports empirical error bounds.
 - It abstains unless six consecutive completed months are present. It never fills missing statement months with zero, combines currencies, or treats unmatched transactions as reconciled.
 - High unmatched-transaction ratios are explicitly flagged for review. The output is labelled experimental and is not a bank balance, live feed, guaranteed collection, or accounting forecast.
+
+### Causal reasoning — evidence gate
+
+- Nova's system instruction now requires separation of association and causation. It prohibits causal claims unless the available evidence includes a defined intervention and timing, comparable control group, sufficient pre/post observations, consistent outcomes/currency, pre-trend checks and documented confounders or concurrent changes.
+- When these conditions are missing, Nova must state that causation cannot be established from the available data and identify the missing evidence. No causal-inference engine or automatic causal conclusion is claimed yet.
 - Existing due-date/expense cashflow estimates remain separate; this statistical estimate uses imported statement movements only.
 
 ### Phase 6 capability gates
@@ -152,7 +157,7 @@ Every multi-step workflow must define:
 1. Finish semantic RAG with a reviewed forward migration, disposable migration replay/rollback, creator/workspace isolation tests, opt-in/unindex tests, retrieval-quality evaluation, and an owner-approved staged release.
 2. Expand and calibrate the initial statistical cashflow estimate with longer history, stronger backtesting, data-quality gates and explicit separation of actual ledger movements from estimates.
 3. Persist bounded agent checkpoints and replay-safe events with cancellation, deadlines, idempotency and approval interrupts.
-4. Add causal analysis only with documented assumptions, confounder coverage and abstention when evidence is insufficient.
+4. Expand the new causal-claim guardrail into validated quasi-experimental analysis only when intervention timing, comparison groups, pre-trends, consistent outcome definitions and confounder coverage are available.
 5. Complete the controlled learning lifecycle: evidence capture, offline evaluation, candidate versioning, owner review, staged release and rollback. No live self-training or autonomous production self-modification.
 6. Audio intelligence is first; video remains deferred until audio privacy, quality, latency and cost gates pass.
 7. Build the owner-only Nova Learning Center over verified persisted learning records; never expose owner controls to ordinary workspace members.
