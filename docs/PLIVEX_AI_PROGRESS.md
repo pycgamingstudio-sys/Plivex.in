@@ -336,3 +336,13 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Scope limitation: this is a tested workflow-state foundation only. It does not yet persist checkpoints, execute tools, or replace the existing confirmation endpoint. Runtime integration and replay tests remain required before release.
 - Latest implementation commits: `91315b0de7cf3387554392ac5d336d483d65d399`, `501a51633f4674916de77478aabfd4226f37132b`, `3dc834381a978458780571a3ec2171abf5835343`.
 - Verification on the resulting exact branch head: pending. No merge or production deployment.
+
+
+## Phase 5 — response verification checkpoint (2026-12-10)
+
+- Added `supabase/functions/_shared/assistant-response-verification.mjs` and focused tests.
+- Wired the deterministic completion-claim guard into both `assistant-chat/index.ts` and `assistant-chat/source/index.ts`: if a validated write action is still pending confirmation, a model-generated “saved/created/updated/sent successfully” claim is replaced with a truthful review/confirmation message.
+- This guard does not execute, approve or authorize actions. The existing `assistant-confirm` endpoint remains the write boundary.
+- Added the tests to `npm run test:assistant`; architecture map updated.
+- Verification for this exact checkpoint: pending CI. Source parity, focused tests, India/country regression and full CI must pass before release.
+- Phase 5 remains in progress; no merge or production deployment.
