@@ -121,3 +121,37 @@ Every multi-step workflow must define:
 - Semantic retrieval is not live: production lists pgvector as available but not installed. Any vector migration must prove tenant RLS, consent/unindex deletion, dimensional compatibility, migration replay and retrieval quality in disposable CI before a production release.
 - Multi-agent orchestration remains bounded and human-approved. No autonomous write, self-training or self-deployment is introduced.
 - Phase 4's telemetry-retention migration is merged but not yet applied to production; do not conflate a Cloudflare Worker deployment with a Supabase schema migration.
+
+
+## Phase 6 — capability completion and controlled learning
+
+**Release boundary:** Phase 6 is a feature-branch implementation. No production migration, provider-secret change, model activation, customer-data write, or production deployment is authorized by this code change.
+
+### Semantic document retrieval — first implementation slice
+
+- Existing explicit OCR opt-in remains the consent boundary. Semantic chunks are generated only from completed OCR jobs whose knowledge_enabled flag is true.
+- The new helper bounds OCR chunk sizes and overlap, validates fixed-dimension embeddings, retains source/job/workspace/user identifiers and character offsets, and merges semantic results ahead of lexical matches.
+- workspace-platform contains a Gemini embedding adapter and hybrid search/index/unindex integration. It is disabled unless the server-side NOVA_SEMANTIC_RAG_ENABLED=true flag is configured.
+- The adapter uses the existing server-side GEMINI_API_KEY; no key is exposed to the browser and no new provider is activated.
+- The adapter expects a future public.nova_document_chunks table and public.nova_match_document_chunks RPC using extensions.vector(768), with explicit workspace and creator filters. The migration has not yet been generated or applied; semantic indexing therefore remains off and the existing lexical retrieval remains the active behavior.
+- Unindex must remove semantic chunks as well as the stored OCR transcription before reporting success.
+- Semantic provider/RPC failures fall back to lexical retrieval. Retrieved content remains untrusted and cannot authorize actions.
+
+### Phase 6 capability gates
+
+1. Finish semantic RAG with a reviewed forward migration, disposable migration replay/rollback, creator/workspace isolation tests, opt-in/unindex tests, retrieval-quality evaluation, and an owner-approved staged release.
+2. Add calibrated statistical forecasting with backtests and explicit separation of actual ledger movements from estimates.
+3. Persist bounded agent checkpoints and replay-safe events with cancellation, deadlines, idempotency and approval interrupts.
+4. Add causal analysis only with documented assumptions, confounder coverage and abstention when evidence is insufficient.
+5. Complete the controlled learning lifecycle: evidence capture, offline evaluation, candidate versioning, owner review, staged release and rollback. No live self-training or autonomous production self-modification.
+6. Audio intelligence is first; video remains deferred until audio privacy, quality, latency and cost gates pass.
+7. Build the owner-only Nova Learning Center over verified persisted learning records; never expose owner controls to ordinary workspace members.
+
+### Phase 6 invariants
+
+- The only active workspace model remains Main Workspace across supported countries.
+- Semantic retrieval must enforce both workspace and document-creator scope inside the database query, not only after result retrieval.
+- Embedding model and dimensions must be stored with each chunk and match the query model.
+- OCR opt-in is required; unindex removes both lexical transcription and semantic chunks.
+- Global learning requires anonymization and explicit owner approval; customer data is never automatically used for global training.
+- Production prompts, routing, models, permissions, financial records and code are never modified autonomously.
