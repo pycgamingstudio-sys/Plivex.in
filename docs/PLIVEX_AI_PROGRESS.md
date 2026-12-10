@@ -229,3 +229,17 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - No live cron invocation, production database write, SQL migration, provider activation or secret change.
 - Phase 3 safe-scope implementation is complete for the existing Plivex data/runtime: existing currency-safe BI and rule-based three-month cash-flow estimate audited; overdue aging scheduled report added; low-stock boolean handling fixed; date/timezone and status normalization hardened; regression coverage and docs updated.
 - Learned forecasting and causal inference remain intentionally deferred until sufficient historical data, backtesting/calibration and defensible causal assumptions exist. This is a data-quality limitation, not an unverified claim of model delivery.
+
+
+## Phase 4 — reliability, security and manager experience
+
+- **Status:** In progress on `feat/nova-phase-4-reliability-security-ui`; not merged and not deployed.
+- **Base:** `main` / `a54dea2aebbcaa818c95b564e442b9932f6a0401`.
+- **Initial audit:** re-read root `AGENTS.md`, dashboard `AGENTS.md`, repository/dependency/module maps, AI refactor playbook, architecture, Nova observability/security records, current Nova overview, analytics adapter, block renderer and existing dashboard surfaces.
+- **Findings:** Nova already renders verified workspace data for sales, pending invoices, expenses, low stock, collections, cash-flow estimate, gross-profit coverage and insights. The chart was a compact 320×140 SVG without y-axis/grid/value labels; KPI cards shared a single neutral treatment. The existing main dashboard already has colored feature cards and role gating, so the first UI change is scoped to Nova's actual chart/KPI presentation.
+- **Reliability/security baseline:** existing deterministic business-intent corpus covers 1,200 generated variations; request metrics and SLO breach persistence are privacy-minimized and idempotent. The observability record confirms no durable SLO dashboard or external notification channel; production metric migration/sample verification and several security acceptance gates remain open. No false production SLO or certification claim.
+- **Repository research:** DeepEval Apache-2.0; Promptfoo MIT; Langfuse core MIT with separately licensed enterprise paths; ERPNext GPL-3.0; Twenty primarily AGPLv3 with enterprise exceptions and selected MIT packages. No upstream code copied and no dependencies added. Promptfoo is the strongest future fit for an isolated Node/CI eval job, subject to CI Node-engine compatibility review; DeepEval remains Python-only candidate; Langfuse hosted/service adoption deferred.
+- **First code slice:** accessible responsive chart rendering, compact axis/value labels, safe chart-series normalization, soft semantic KPI colors and responsive full-width overview blocks; deterministic chart utility tests added to the assistant test command.
+- **Files planned/changed:** `src/nova/blocks.tsx`, `src/nova/nova.css`, `src/nova/chart-utils.mjs`, `src/nova/chart-utils.test.mjs`, `package.json`, `docs/PLIVEX_NOVA_PHASE_4_RELIABILITY_SECURITY_UI.md`, this progress log.
+- **Guardrails:** no changes to backend metrics, analytics definitions, business permissions, role gating, Main Workspace identity, seven-country behavior, DB schema/data, secrets, providers, billing or deployment settings. No merge or production deployment.
+- **Verification:** pending exact-branch checks; no local test/build execution is claimed.
