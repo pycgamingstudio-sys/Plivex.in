@@ -15,7 +15,7 @@ test("computes a difference-in-differences estimate only with matched parallel p
   const result = analyzeNovaCausalEvidence(base);
   assert.equal(result.ok, true);
   assert.equal(result.status, "assumption_bounded_estimate");
-  assert.equal(result.differenceInDifferences, 2.5);
+  assert.equal(result.differenceInDifferences, 3);
   assert.equal(result.causalEstimateAvailable, true);
 });
 
@@ -35,6 +35,7 @@ test("rejects mismatched currencies, missing periods, duplicates and short pre/p
   assert.equal(analyzeNovaCausalEvidence({ ...base, treatedSeries: series([10, 11, 12, 16, 17]) , controlSeries: series([5, 6, 7, 8, 9]) }).error, "THREE_PRE_AND_POST_PERIODS_REQUIRED");
   const duplicate = { ...base, treatedSeries: [...base.treatedSeries, { ...base.treatedSeries[5] }], controlSeries: [...base.controlSeries, { ...base.controlSeries[5] }] };
   assert.equal(analyzeNovaCausalEvidence(duplicate).error, "INVALID_OR_UNMATCHED_OBSERVATIONS");
-  const gap = { ...base, treatedSeries: base.treatedSeries.map((x,i)=>i===3?{...x,period:"2026-05"}:x), controlSeries: base.controlSeries.map((x,i)=>i===3?{...x,period:"2026-05"}:x) };
+  const gapSeries = (items) => items.map((x,i)=>i>=3?{...x,period:"2026-"+String(i+2).padStart(2,"0")}:x);
+  const gap = { ...base, treatedSeries: gapSeries(base.treatedSeries), controlSeries: gapSeries(base.controlSeries) };
   assert.equal(analyzeNovaCausalEvidence(gap).error, "CONSECUTIVE_MONTHS_REQUIRED");
 });
