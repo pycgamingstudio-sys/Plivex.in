@@ -90,13 +90,17 @@ export function buildAssistantBusinessAnalytics(input = {}) {
   })).filter((item) => item.daysOverdue !== null && item.daysOverdue > 0) : [];
   const lowStock = stock.filter((item) => {
     const quantity = finite(item?.quantity, NaN);
-    const threshold = finite(item?.low_stock, 5);
-    return Number.isFinite(quantity) && quantity <= threshold;
+    const configured = item?.low_stock;
+    if (!Number.isFinite(quantity) || configured === false) return false;
+    if (configured === true) return true;
+    const threshold = configured === null || configured === undefined || configured === ""
+      ? 5 : finite(configured, NaN);
+    return Number.isFinite(threshold) && quantity <= threshold;
   }).slice(0, 50).map((item) => ({
     name: String(item?.name || ""),
     sku: String(item?.sku || ""),
     quantity: finite(item?.quantity),
-    threshold: finite(item?.low_stock, 5),
+    threshold: typeof item?.low_stock === "number" && Number.isFinite(item.low_stock) ? item.low_stock : 5,
     unit: String(item?.unit || ""),
   }));
   const openPurchaseOrders = purchaseOrders.filter((order) =>
