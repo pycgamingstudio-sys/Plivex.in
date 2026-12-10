@@ -212,9 +212,9 @@ Deno.serve(async (req) => {
       return json({ authorized: true, error: "A change summary, anonymized evidence and retrieval proposal are required." }, 400, origin);
     }
     const { data: evidence, error: evidenceError } = await admin.from("nova_learning_evidence")
-      .select("id,sample_count").in("id", evidenceIds);
-    if (evidenceError || (evidence || []).length !== evidenceIds.length || evidence.some((item) => item.sample_count < 5)) {
-      return json({ authorized: true, error: "Every evidence reference must be an anonymized aggregate with at least five responses." }, 400, origin);
+      .select("id,sample_count,feedback").in("id", evidenceIds);
+    if (evidenceError || (evidence || []).length !== evidenceIds.length || evidence.some((item) => item.sample_count < 5) || !evidence.some((item) => item.feedback === "negative")) {
+      return json({ authorized: true, error: "Every evidence reference must be an anonymized aggregate with at least five responses, including a negative feedback signal." }, 400, origin);
     }
     const proposalCheck = evaluateNovaRetrievalCandidate(body.proposal);
     if (!proposalCheck.ok) return json({ authorized: true, error: proposalCheck.error }, 400, origin);
