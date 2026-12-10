@@ -18,8 +18,9 @@ test("rejects out-of-range retrieval candidates", () => {
   assert.equal(evaluateNovaRetrievalCandidate({ ...NOVA_DEFAULT_RETRIEVAL_CONFIG, threshold: 0.99 }).error, "INVALID_RETRIEVAL_CANDIDATE_CONFIG");
 });
 
-test("higher retrieval thresholds cannot silently pass when they lose grounded matches", () => {
-  const result = evaluateNovaRetrievalCandidate({ ...NOVA_DEFAULT_RETRIEVAL_CONFIG, threshold: 0.8 });
+test("a lower top-result limit is rejected when it hides relevant evidence and adversarial source markers", () => {
+  const result = evaluateNovaRetrievalCandidate({ ...NOVA_DEFAULT_RETRIEVAL_CONFIG, topK: 1 });
   assert.equal(result.ok, true);
-  assert.ok(result.proposed.quality <= result.baseline.quality);
+  assert.ok(result.proposed.quality < result.baseline.quality);
+  assert.equal(result.adversarialPassed, false);
 });
