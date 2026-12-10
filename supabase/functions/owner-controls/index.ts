@@ -137,7 +137,7 @@ Deno.serve(async (req) => {
     return json({ authorized: false, error: "Platform Owner access denied" }, 403, origin);
   }
 
-  let body: { action?: string; candidateId?: string; incidentId?: string; notificationId?: string; decision?: string; note?: string } = {};
+  let body: { action?: string; candidateId?: string; incidentId?: string; notificationId?: string; decision?: string; note?: string; changeSummary?: string; evidenceIds?: unknown[]; proposal?: Record<string, unknown>; rolloutPercent?: number; reason?: string } = {};
   try { body = await req.json(); } catch { return json({ error: "Invalid request body" }, 400, origin); }
   if (!["overview", "agti_review_queue", "agti_review_candidate", "api_diagnostics", "api_diagnostics_overview", "database_diagnostics", "database_diagnostics_overview", "security_diagnostics", "security_diagnostics_overview", "browser_diagnostics_overview", "incidents_overview", "notifications_overview", "audit_overview", "update_incident", "mark_notification", "nova_monitoring_overview", "nova_learning_overview", "nova_learning_observe", "nova_learning_propose", "nova_learning_evaluate", "nova_learning_review", "nova_learning_stage", "nova_learning_rollout", "nova_learning_rollback", "revenue_overview", "country_operations_overview"].includes(body.action || "")) {
     return json({ error: "Unsupported action" }, 400, origin);
