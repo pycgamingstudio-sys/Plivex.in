@@ -327,3 +327,12 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Commits: `f4b010e98d81b6aa911da10cd8d534835eada17b`, `c0302af1c2754fc0dafad3d6062f1061b143970c`.
 - Verification: pending on the new branch head; the prior five successful CI workflows were for the previous head and are not reused as evidence.
 - Phase 5 remains in progress. No merge, production migration, or production deployment has occurred.
+
+## Phase 5 — bounded workflow foundation (2026-12-10)
+
+- Added `supabase/functions/_shared/assistant-agent-workflow.mjs`: bounded workflow construction, 8-step maximum, 30-second maximum deadline, workspace/user-scoped idempotency namespace, one-step-at-a-time advancement, cancellation, deadline failure and human-approval interrupt/resume.
+- Added `supabase/functions/_shared/assistant-agent-workflow.test.mjs` covering identity validation, malformed/oversized plans, sequential progression, completion, approval/rejection, deadline and cancellation.
+- Added the workflow tests to `npm run test:assistant`.
+- Scope limitation: this is a tested workflow-state foundation only. It does not yet persist checkpoints, execute tools, or replace the existing confirmation endpoint. Runtime integration and replay tests remain required before release.
+- Latest implementation commits: `91315b0de7cf3387554392ac5d336d483d65d399`, `501a51633f4674916de77478aabfd4226f37132b`, `3dc834381a978458780571a3ec2171abf5835343`.
+- Verification on the resulting exact branch head: pending. No merge or production deployment.
