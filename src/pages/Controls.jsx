@@ -81,7 +81,7 @@ export default function Controls() {
   const [novaMonitoringError, setNovaMonitoringError] = useState("");
   const [novaLearning, setNovaLearning] = useState({ candidates: [], evidence: [], pendingCount: 0, feedbackSignals: { positive30d: 0, negative30d: 0 }, privacyScope: "" });
   const [novaLearningSummary, setNovaLearningSummary] = useState("Improve opted-in document retrieval using anonymized feedback signals.");
-  const [novaRetrievalProposal, setNovaRetrievalProposal] = useState({ chunkSize: 800, overlap: 160, topK: 6, threshold: 0.35 });
+  const [novaRetrievalProposal, setNovaRetrievalProposal] = useState({ chunkSize: 900, overlap: 180, topK: 6, threshold: 0.35 });
   const [novaLearningError, setNovaLearningError] = useState("");
   const [novaLearningActionId, setNovaLearningActionId] = useState("");
   const [novaLearningMessage, setNovaLearningMessage] = useState("");
@@ -665,11 +665,10 @@ export default function Controls() {
         <p className="text-sm font-semibold text-slate-900">Propose retrieval improvement</p>
         <p className="mt-1 text-xs text-slate-500">Only anonymized aggregate evidence is used. The candidate is evaluated offline before owner approval and staged rollout.</p>
         <textarea value={novaLearningSummary} onChange={(event) => setNovaLearningSummary(event.target.value.slice(0,500))} maxLength={500} rows={2} className="mt-3 w-full rounded-lg border border-slate-300 p-2 text-sm" placeholder="Describe the retrieval improvement (no customer data)."/>
-        <div className="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
-          <label className="text-xs text-slate-600">Chunk size<input type="number" min="400" max="1200" step="50" value={novaRetrievalProposal.chunkSize} onChange={(event)=>setNovaRetrievalProposal(current=>({...current,chunkSize:Number(event.target.value)}))} className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
-          <label className="text-xs text-slate-600">Overlap<input type="number" min="0" max="1199" step="20" value={novaRetrievalProposal.overlap} onChange={(event)=>setNovaRetrievalProposal(current=>({...current,overlap:Number(event.target.value)}))} className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
+        <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-3">
           <label className="text-xs text-slate-600">Top results<input type="number" min="1" max="10" value={novaRetrievalProposal.topK} onChange={(event)=>setNovaRetrievalProposal(current=>({...current,topK:Number(event.target.value)}))} className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
-          <label className="text-xs text-slate-600">Match threshold<input type="number" min="0.2" max="0.8" step="0.05" value={novaRetrievalProposal.threshold} onChange={(event)=>setNovaRetrievalProposal(current=>({...current,threshold:Number(event.target.value)}))} className="mt-1 w-full rounded-lg border border-slate-300 p-2 text-sm"/></label>
+          <div className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Chunk size fixed at 900 characters</div>
+          <div className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600">Similarity threshold fixed at 0.35</div>
         </div>
         <button type="button" disabled={!!novaLearningActionId || !novaLearning.evidence?.length || novaLearningSummary.trim().length<10} onClick={() => runNovaLearningAction("nova_learning_propose", { changeSummary:novaLearningSummary, evidenceIds:novaLearning.evidence.map((item)=>item.id), proposal:novaRetrievalProposal }, "Anonymized retrieval candidate created. Run its offline evaluation next.")} className="mt-3 rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{novaLearningActionId==="nova_learning_propose"?"Saving…":"Create retrieval candidate"}</button>
       </div>
