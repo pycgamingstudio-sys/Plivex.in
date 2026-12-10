@@ -136,6 +136,8 @@ Every multi-step workflow must define:
 - The adapter expects a future public.nova_document_chunks table and public.nova_match_document_chunks RPC using extensions.vector(768), with explicit workspace and creator filters. The migration has not yet been generated or applied; semantic indexing therefore remains off and the existing lexical retrieval remains the active behavior.
 - Unindex must remove semantic chunks as well as the stored OCR transcription before reporting success.
 - Semantic provider/RPC failures fall back to lexical retrieval. Retrieved content remains untrusted and cannot authorize actions.
+- Nova's workspace composer now accepts a bounded audio attachment and sends it as inline audio to the existing Gemini-first assistant path. Audio is validated server-side, limited to 4 MB, not persisted by this flow, and accompanied by an explicit transcription/analysis instruction when no text prompt is supplied. Spoken content is treated as untrusted; it cannot independently authorize business actions.
+- Browser speech-to-text remains available as a separate lightweight voice-typing path. This first native-audio slice does not add audio recording retention, speaker identity inference, voice cloning, or video processing.
 
 ### Phase 6 capability gates
 
