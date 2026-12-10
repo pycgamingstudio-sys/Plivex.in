@@ -58,7 +58,7 @@ DECLARE
   v_signature text;
 BEGIN
   FOREACH v_signature IN ARRAY ARRAY[
-    'public.nova_match_document_chunks(extensions.vector,text,uuid,uuid,text,integer,double precision)',
+    'public.nova_match_document_chunks(extensions.vector,text,text,uuid,double precision,integer)',
     'public.nova_create_agent_workflow(text,uuid,text,text,integer,text,timestamp with time zone,jsonb)',
     'public.nova_transition_agent_workflow(uuid,text,uuid,integer,text,integer,timestamp with time zone,jsonb,text,jsonb)',
     'public.nova_create_learning_candidate(uuid,uuid,jsonb,text,jsonb)',
