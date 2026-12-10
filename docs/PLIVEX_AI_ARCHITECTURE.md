@@ -139,10 +139,18 @@ Every multi-step workflow must define:
 - Nova's workspace composer now accepts a bounded audio attachment and sends it as inline audio to the existing Gemini-first assistant path. Audio is validated server-side, limited to 4 MB, not persisted by this flow, and accompanied by an explicit transcription/analysis instruction when no text prompt is supplied. Spoken content is treated as untrusted; it cannot independently authorize business actions.
 - Browser speech-to-text remains available as a separate lightweight voice-typing path. This first native-audio slice does not add audio recording retention, speaker identity inference, voice cloning, or video processing.
 
+### Statistical cashflow forecast — first conservative slice
+
+- The analytics query now requests seven calendar months so the forecast can evaluate six completed months while excluding the current partial month.
+- The new deterministic helper forecasts imported bank-statement net movements per currency using a weighted recent level and damped median trend. It performs three rolling one-step backtests and reports empirical error bounds.
+- It abstains unless six consecutive completed months are present. It never fills missing statement months with zero, combines currencies, or treats unmatched transactions as reconciled.
+- High unmatched-transaction ratios are explicitly flagged for review. The output is labelled experimental and is not a bank balance, live feed, guaranteed collection, or accounting forecast.
+- Existing due-date/expense cashflow estimates remain separate; this statistical estimate uses imported statement movements only.
+
 ### Phase 6 capability gates
 
 1. Finish semantic RAG with a reviewed forward migration, disposable migration replay/rollback, creator/workspace isolation tests, opt-in/unindex tests, retrieval-quality evaluation, and an owner-approved staged release.
-2. Add calibrated statistical forecasting with backtests and explicit separation of actual ledger movements from estimates.
+2. Expand and calibrate the initial statistical cashflow estimate with longer history, stronger backtesting, data-quality gates and explicit separation of actual ledger movements from estimates.
 3. Persist bounded agent checkpoints and replay-safe events with cancellation, deadlines, idempotency and approval interrupts.
 4. Add causal analysis only with documented assumptions, confounder coverage and abstention when evidence is insufficient.
 5. Complete the controlled learning lifecycle: evidence capture, offline evaluation, candidate versioning, owner review, staged release and rollback. No live self-training or autonomous production self-modification.
