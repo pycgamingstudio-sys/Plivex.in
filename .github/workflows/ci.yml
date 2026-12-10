@@ -43,6 +43,8 @@ jobs:
         run: bash -n scripts/verify-production-baseline-replay.sh
       - name: Verify Nova 21-item acceptance ledger
         run: npm run verify:nova-ledger
+      - name: Verify Nova Phase 5 25-pillar evidence ledger
+        run: npm run verify:nova-phase5
       - run: node --test scripts/verify-nova-acceptance-ledger.test.mjs
       - run: npm run test:membership
       - name: Test secure workspace identifiers and invite parsing
