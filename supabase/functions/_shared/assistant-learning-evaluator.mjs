@@ -37,6 +37,7 @@ function normalizeConfig(input = {}) {
   return { ok: true, config };
 }
 
+/** @param {{ chunkSize: number, overlap: number, topK: number, threshold: number }} config */
 function runFixtureBenchmark(config) {
   let hits = 0, grounded = 0, resultCount = 0, total = 0;
   let adversarialPassed = true, workspaceIsolationPassed = true;
