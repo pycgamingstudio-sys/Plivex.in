@@ -390,3 +390,13 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added dedicated `npm run verify:nova-phase5` command and a required CI step to run the 25-pillar evidence-ledger test.
 - This ensures the release pipeline checks all 25 unique pillar entries, evidence file existence and explicit deferred boundaries on every full CI run.
 - CI workflow commit: `d63374bbd16a95a8f11bc030159a6695ac408343`. The resulting exact head must pass a fresh full CI, Deno validation, CodeQL, country regressions and isolated preview.
+
+## Phase 5 — merge and production deployment evidence (2026-12-10)
+
+- PR #400 merged into `main` using squash merge. Merge commit: `f4a717730e8b25acdc37644e43a00932367fc105`.
+- Exact PR-head verification before merge: Main CI, Deno validation, CodeQL, Global Foundation CI, disposable migration replay/rollback, owner-controls migration integration and isolated Cloudflare preview all passed. The 25-pillar ledger gate and `npm run test:assistant` passed.
+- Production Cloudflare Worker deployment workflow `48550025932` completed successfully for merge commit `f4a717730e8b25acdc37644e43a00932367fc105`.
+- Supabase production Edge Function `assistant-chat` deployed successfully as version `123`, `ACTIVE`, `verify_jwt=true`. Deployment bundle includes the merged canonical assistant entrypoint plus memory retrieval, OCR chunk retrieval, relationship graph, response verification and context evidence modules. Verified deployed function metadata and module contents through Supabase.
+- Main-branch CI workflow `48550025913` completed successfully after merge.
+- No production database migration, extension activation, embedding provider activation, secrets change, billing change or customer/business data write was performed.
+- Explicit deferred capabilities remain as documented in the 25-pillar ledger: durable autonomous specialist-agent runtime, semantic/vector RAG and embeddings, native audio/video processing, learned forecasting, provider-backed live evaluation, causal inference and online learning. Phase 4 telemetry-retention migration remains unapplied in production.
