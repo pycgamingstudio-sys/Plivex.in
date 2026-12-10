@@ -256,3 +256,12 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - Added source-contract regression tests for untrusted saved memory, historical conversation and document retrieval; embedded document commands must remain untrusted, and document-derived claims must cite exact source references.
 - Added checks that intent hints remain advisory, stale write proposals are stripped without current write intent, and candidate action batches are passed through strict server validation.
 - These checks are deterministic source-contract coverage, not provider-backed model red-team or refusal/uncertainty calibration. The latest exact-head CI/CodeQL/preview run is being checked separately.
+
+
+## Phase 4 retention policy and disposable acceptance — 2026-12-10
+
+- Added migration `20261210120000_nova_observability_retention.sql`: daily 03:17 UTC cleanup, 90-day request-metric retention and 180-day SLO-event retention.
+- Purge RPC is not executable by `anon` or `authenticated`; only `service_role` and database scheduler role receive execute permission.
+- Extended `supabase/tests/nova-slo-alerts.integration.sql` with expired/recent synthetic rows, retention-window assertions, role grants and cron schedule checks.
+- Extended Global Foundation disposable PostgreSQL workflow to apply the Nova metric/SLO/retention migrations and run the integration suite.
+- This affects only privacy-minimized Nova telemetry; no conversation history, customer data, business records or production data are deleted.
