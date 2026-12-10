@@ -104,7 +104,7 @@ create table if not exists public.nova_interaction_feedback (
   foreign key (conversation_id, workspace_id)
     references public.nova_conversations(id, workspace_id) on delete cascade,
   foreign key (message_id, workspace_id, created_by)
-    references public.nova_messages(id, workspace_id, created_by) on delete cascade,
+    references public.nova_messages(id, workspace_id, user_id) on delete cascade,
   unique (workspace_id, created_by, message_id)
 );
 
