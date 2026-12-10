@@ -29,9 +29,9 @@ const firstLabel = (row, fields, fallback) => {
 export function buildNovaRelationshipGraph({
   liveContext = null,
   globalBusinessContext = null,
-  maxEdges = 300,
+  maxEdges = 120,
 } = {}) {
-  const edgeLimit = Math.max(1, Math.min(500, Number.isInteger(maxEdges) ? maxEdges : 300));
+  const edgeLimit = Math.max(1, Math.min(250, Number.isInteger(maxEdges) ? maxEdges : 120));
   const edges = [];
   const seen = new Set();
   let truncated = false;
@@ -77,7 +77,8 @@ export function buildNovaRelationshipGraph({
 
   coverage.workspace_records = invoices.length + clients.length + stock.length + warehouses.length
     + purchaseOrders.length + receipts.length + batches.length + transfers.length + leads.length
-    + leadActivities.length + invoiceItems.length + reminders.length + allocations.length + receiptItems.length;
+    + leadActivities.length + invoiceItems.length + reminders.length + allocations.length + receiptItems.length
+    + purchaseOrders.reduce((count, row) => count + asRows(row?.items).length, 0) + transferItems.length;
 
   const clientById = new Map();
   const clientNameIndex = new Map();
