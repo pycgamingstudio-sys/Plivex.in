@@ -444,3 +444,13 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Persisted controlled-learning pipeline, owner-only Nova Learning Center, candidate evaluation, owner approval, staged release and rollback.
 - Audio intelligence first; video remains deferred.
 - India + supported-country compatibility, cross-workspace isolation, adversarial testing, complete CI, and separately authorized staged production release.
+
+
+### Phase 6 audio-first slice
+
+- Added server-side audio MIME/base64/size validation for a bounded set of common audio formats; maximum payload is 4 MB.
+- Added native audio inline-input support to the authenticated assistant-chat request path and kept the deployment source snapshot synchronized.
+- Updated the Nova workspace file picker and adapter to send audio attachments through the existing Gemini-first model route. No browser-exposed provider key or new provider was added.
+- When an audio attachment has no accompanying text, Nova receives a bounded instruction to transcribe and analyze it; spoken content is explicitly untrusted and cannot independently authorize writes.
+- Audio is passed inline for the request and is not persisted by this new flow. Existing browser speech-to-text remains available. Video remains deferred.
+- Focused audio validation tests were added to the existing assistant attachment test file, which is already included in the assistant test command. CI is pending for the latest branch head; no pass is claimed yet.
