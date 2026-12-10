@@ -28,3 +28,17 @@ test("rejects unsupported types and malformed or oversized base64", () => {
   assert.equal(validateAssistantAttachment({ mimeType: "application/pdf", data: "not base64!" }).ok, false);
   assert.equal(validateAssistantAttachment({ mimeType: "application/pdf", data: "JVBERi0xLjQ=" + "A".repeat(5_600_001) }).ok, false);
 });
+
+import { validateAssistantAudioAttachment } from "./assistant-attachment.mjs";
+
+test("accepts bounded supported audio MIME types", () => {
+  for (const mimeType of ["audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/mp4", "audio/m4a", "audio/ogg", "audio/webm", "audio/flac", "audio/aac"]) {
+    assert.equal(validateAssistantAudioAttachment({ mimeType, data: "AQIDBA==" }).ok, true);
+  }
+});
+
+test("rejects unsupported, malformed and oversized audio", () => {
+  assert.equal(validateAssistantAudioAttachment({ mimeType: "video/mp4", data: "AQIDBA==" }).ok, false);
+  assert.equal(validateAssistantAudioAttachment({ mimeType: "audio/mpeg", data: "not base64!" }).ok, false);
+  assert.equal(validateAssistantAudioAttachment({ mimeType: "audio/mpeg", data: "A".repeat(5_600_001) }).ok, false);
+});
