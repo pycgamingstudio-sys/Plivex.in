@@ -174,6 +174,9 @@ Every multi-step workflow must define:
 - Nova Workspace now has a Specialist Agents view for durable, resumable read-only workflows. The server executes only allow-listed workspace summary, opted-in document search and low-stock review steps; it persists checkpoint results and evidence references. It does not execute arbitrary tools or bypass the existing confirmation boundary.
 - Candidate capture and automated offline evaluation, staged model/prompt rollout and rollback are not yet complete. No live self-training, automatic prompt/model update or autonomous production deployment is enabled.
 
+- The Learning Center now has a persisted retrieval-tuning lifecycle: aggregate response feedback into evidence snapshots only when each bucket has at least five responses; let the Platform Owner propose a bounded retrieval result-count candidate; run an offline synthetic-fixture benchmark for quality, grounding, adversarial marking and workspace isolation; approve only passing candidates; stage to a deterministic 10% workspace cohort; raise rollout to 50% or 100%; or roll back to the previous active config. A partial unique index allows only one staged candidate at a time.
+- Runtime retrieval reads the approved config by stable workspace hash. Only top-result count is tunable in this first evaluator. Chunk size, overlap and similarity threshold remain fixed until a complete reindex/semantic benchmark exists. No prompt/model weights or customer records are changed by this learning pipeline.
+
 ### Phase 6 invariants
 
 - The only active workspace model remains Main Workspace across supported countries.
