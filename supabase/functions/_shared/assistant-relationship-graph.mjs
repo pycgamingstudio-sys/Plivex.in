@@ -207,7 +207,6 @@ export function buildNovaRelationshipGraph({
     const transferId = firstId(item, ["transfer_id"]);
     const sourceId = firstId(item, ["source_stock_id"]);
     const destinationId = firstId(item, ["destination_stock_id"]);
-    const itemLabel = firstLabel(item, ["stock_name"], "Transferred stock line");
     if (!transferId || !transfers.some((row) => firstId(row, ["id", "transfer_id"]) === transferId)) continue;
     if (sourceId && stockById.has(sourceId)) addEdge("workspace", "stock_transfer", transferId, "Stock transfer " + transferId.slice(0, 8), "moves_stock_from", "stock_item", sourceId, stockById.get(sourceId));
     if (destinationId && stockById.has(destinationId)) addEdge("workspace", "stock_transfer", transferId, "Stock transfer " + transferId.slice(0, 8), "moves_stock_to", "stock_item", destinationId, stockById.get(destinationId));
@@ -261,7 +260,7 @@ export function buildNovaRelationshipGraph({
   const productById = new Map(products.map((row) => [firstId(row, ["id", "product_id"]), firstLabel(row, ["name", "sku"], "Product")]).filter(([id]) => id));
   const warehouseByIdAggregate = new Map(aggregateWarehouses.map((row) => [firstId(row, ["id", "warehouse_id"]), firstLabel(row, ["name", "code"], "Warehouse")]).filter(([id]) => id));
   for (const level of stockLevels) {
-    const productId = firstId(level, ["product_id", "id"]);
+    const productId = firstId(level, ["product_id"]);
     const levelId = firstId(level, ["id"]) || productId;
     if (productId && productById.has(productId)) {
       addEdge("workspace_aggregate", "stock_level", levelId, "Stock level", "quantity_for_product", "product", productId, productById.get(productId));
