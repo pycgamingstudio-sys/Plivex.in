@@ -235,12 +235,12 @@ async function getNovaRetrievalConfig(ctx: any): Promise<NovaRetrievalConfig> {
       .select("config,rollout_percent,status,version")
       .in("status", ["staged", "active"])
       .order("version", { ascending: false }).limit(20);
-    if (error) return NOVA_RETRIEVAL_DEFAULTS;
+    if (error) return NOVA_RETRIEVAL_DEFAULTS as NovaRetrievalConfig;
     const digest = await sha256(String(ctx.workspaceId));
     const bucket = parseInt(digest.slice(0, 8), 16) % 100;
     return selectNovaRetrievalRuntimeConfig(data || [], bucket, NOVA_RETRIEVAL_DEFAULTS) as NovaRetrievalConfig;
   } catch {
-    return NOVA_RETRIEVAL_DEFAULTS;
+    return NOVA_RETRIEVAL_DEFAULTS as NovaRetrievalConfig;
   }
 }
 
