@@ -176,17 +176,25 @@ Deno.serve(async (req) => {
 
 
   if (body.action === "nova_learning_overview") {
-    const [{ data: candidates, error: candidateError }, { count: pendingCount, error: countError }] = await Promise.all([
+    const [{ data: candidates, error: candidateError }, { count: pendingCount, error: countError }, { count: positiveFeedback, error: positiveError }, { count: negativeFeedback, error: negativeError }] = await Promise.all([
       admin.from("nova_learning_candidates")
         .select("id,scope,change_type,status,version,evidence_ids,anonymized,evaluation,release,created_at,updated_at")
         .eq("scope", "global_anonymized").is("workspace_id", null).eq("anonymized", true)
         .order("updated_at", { ascending: false }).limit(30),
       admin.from("nova_learning_candidates").select("id", { count: "exact", head: true })
         .eq("scope", "global_anonymized").is("workspace_id", null).eq("anonymized", true)
-        .in("status", ["proposed", "evaluated"])
+        .in("status", ["proposed", "evaluated"]),
+      admin.from("nova_interaction_feedback").select("id", { count: "exact", head: true })
+        .eq("feedback", "positive").gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString()),
+      admin.from("nova_interaction_feedback").select("id", { count: "exact", head: true })
+        .eq("feedback", "negative").gte("created_at", new Date(Date.now() - 30 * 86400000).toISOString())
     ]);
-    if (candidateError || countError) return json({ authorized: true, error: "Nova learning records are temporarily unavailable." }, 503, origin);
-    return json({ authorized: true, learning: { candidates: candidates || [], pendingCount: pendingCount || 0, privacyScope: "Anonymized global candidates only. Workspace and personal learning records are not exposed here." } }, 200, origin);
+    if (candidateError || countError || positiveError || negativeError) return json({ authorized: true, error: "Nova learning records are temporarily unavailable." }, 503, origin);
+    return json({ authorized: true, learning: {
+      candidates: candidates || [], pendingCount: pendingCount || 0,
+      feedbackSignals: { positive30d: positiveFeedback || 0, negative30d: negativeFeedback || 0 },
+      privacyScope: "Only anonymized global candidates and aggregate feedback counts are exposed. Workspace and personal learning records are not shown."
+    } }, 200, origin);
   }
 
   if (body.action === "nova_learning_review") {
