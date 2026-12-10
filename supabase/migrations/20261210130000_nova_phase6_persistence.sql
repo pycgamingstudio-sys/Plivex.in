@@ -84,6 +84,34 @@ $function$;
 revoke all on function public.nova_match_document_chunks(extensions.vector, text, text, uuid, double precision, integer) from public, anon, authenticated;
 grant execute on function public.nova_match_document_chunks(extensions.vector, text, text, uuid, double precision, integer) to service_role;
 
+
+create unique index if not exists nova_messages_feedback_identity_idx
+  on public.nova_messages(id, workspace_id, user_id);
+
+create table if not exists public.nova_interaction_feedback (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null,
+  created_by uuid not null references auth.users(id) on delete cascade,
+  conversation_id uuid not null,
+  message_id uuid not null,
+  feedback text not null check (feedback in ('positive','negative')),
+  reason_code text check (reason_code is null or reason_code in ('incorrect','incomplete','unclear','not_relevant','other')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key (conversation_id, workspace_id)
+    references public.nova_conversations(id, workspace_id) on delete cascade,
+  foreign key (message_id, workspace_id, created_by)
+    references public.nova_messages(id, workspace_id, user_id) on delete cascade,
+  unique (workspace_id, created_by, message_id)
+);
+
+create index if not exists nova_interaction_feedback_recent_idx
+  on public.nova_interaction_feedback(created_at desc, feedback);
+
+alter table public.nova_interaction_feedback enable row level security;
+revoke all on public.nova_interaction_feedback from public, anon, authenticated;
+grant select, insert, update on public.nova_interaction_feedback to service_role;
+
 create table if not exists public.nova_agent_workflows (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null,
