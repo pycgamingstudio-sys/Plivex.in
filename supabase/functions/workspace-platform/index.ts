@@ -440,7 +440,6 @@ async function novaAgentWorkflow(ctx: any, body: any) {
     if (!step) throw new Error("WORKFLOW_STEP_NOT_FOUND");
     const startedAt = Date.now();
     let stepResult: any = null;
-    let transition;
     if (startedAt >= Number(current.checkpoint.deadlineAt)) {
       transition = advanceNovaWorkflow(current.checkpoint, { now: startedAt });
     } else {
