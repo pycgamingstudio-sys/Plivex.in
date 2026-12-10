@@ -243,3 +243,12 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - **Files planned/changed:** `src/nova/blocks.tsx`, `src/nova/nova.css`, `src/nova/chart-utils.mjs`, `src/nova/chart-utils.test.mjs`, `package.json`, `docs/PLIVEX_NOVA_PHASE_4_RELIABILITY_SECURITY_UI.md`, this progress log.
 - **Guardrails:** no changes to backend metrics, analytics definitions, business permissions, role gating, Main Workspace identity, seven-country behavior, DB schema/data, secrets, providers, billing or deployment settings. No merge or production deployment.
 - **Verification:** pending exact-branch checks; no local test/build execution is claimed.
+
+
+## Phase 4 reliability acceptance expansion — 2026-12-10
+
+- Added `supabase/functions/_shared/assistant-reliability-acceptance.test.mjs` with deterministic tests for request-class boundaries, strict allow-listed action proposals, invalid/unsupported/oversized batch rejection, opt-in document retrieval/source bounds, and explicit confirmation parsing.
+- Added the new suite to `npm run test:assistant`; no new dependency or runtime behavior changed.
+- Tests use synthetic fixtures and existing server-side helpers. No live model/provider calls, customer data, Supabase writes, migration, secret, billing, or production deployment.
+- **Verification status:** new tests are committed to the Phase 4 branch but have not yet been run on the updated head. The previously passing CI runs apply to the prior head only and do not verify these commits.
+- **Still open:** adversarial model-output evaluation and uncertainty/refusal calibration, owner-only durable observability and retention/alert operations, authenticated role-by-role/cross-workspace acceptance in a disposable environment, seven-country end-to-end verification, and updated-head full CI/CodeQL/preview. Phase 4 remains in progress.
