@@ -409,3 +409,38 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added `assistant-learning-governance.test.mjs` and wired it into `npm run test:assistant`.
 - This module is a fail-closed governance primitive only. It does not collect customer data, train model weights, persist candidates, alter production prompts/models, deploy changes or bypass the existing assistant-confirm authorization boundary.
 - Verification: source and test were committed to the feature branch. Automated execution, Deno/CI validation, UI integration, persistence/RLS, and production release remain unverified and are not claimed complete.
+
+
+## Phase 6 — capability completion (active; not release-ready)
+
+- **Working branch:** `feat/nova-capability-completion`
+- **Base:** `main` at `ebb4e9f2c4f217c6d5494e5a40821bf8662f3227`
+- **PR:** [#401](https://github.com/pycgamingstudio-sys/Plivex.in/pull/401) — remains draft.
+- **Current scope:** semantic OCR retrieval foundation and controlled-learning governance foundation. This is not the complete Phase 6 delivery.
+
+### Completed on the feature branch in this slice
+
+- Added `assistant-semantic-document-knowledge.mjs` with bounded chunking, stable character offsets, fixed-dimension embedding validation, row construction with workspace/user/source provenance, and semantic-first hybrid result merging.
+- Added focused tests for chunk bounds/offsets, empty/control text, embedding validation, provenance requirements, de-duplication and result limits.
+- Added the semantic retrieval tests to `npm run test:assistant`.
+- Added a Gemini embedding adapter and feature-gated semantic indexing, hybrid retrieval and unindex handling to `workspace-platform`. It uses the existing server-side `GEMINI_API_KEY`; no client secret or new provider is introduced.
+- Semantic retrieval is disabled by default. If semantic search is unavailable, the existing lexical retrieval remains the fallback.
+- Existing learning-governance helper/tests remain a pure candidate lifecycle contract; no persisted learning center or production learning activation is claimed.
+
+### Verification and blockers
+
+- GitHub Actions must run against the final PR head; no test is marked passed until the workflow reports success.
+- The execution environment does not have the Supabase CLI, so the required `supabase migration new` step could not be run. No vector migration file was fabricated. The required schema (`nova_document_chunks`, `extensions.vector(768)`, and a workspace/creator-filtered match RPC) remains pending.
+- Production inspection confirmed the `vector` extension is not currently installed. No production schema or extension was changed.
+- Do not enable `NOVA_SEMANTIC_RAG_ENABLED` until the forward migration is generated, reviewed, replayed and rolled back in disposable CI, and the RPC/RLS boundaries are verified.
+- No production Edge Function deployment, secret change, model activation, customer-data write, PR merge or production release occurred in this slice.
+
+### Remaining Phase 6 scope
+
+- Complete semantic RAG schema and end-to-end integration, including OCR opt-in and deletion verification.
+- Statistical forecasting with backtesting and calibrated uncertainty.
+- Durable agent checkpoints, replay-safe events, cancellation, deadline and approval-interrupt integration.
+- Evidence-bounded causal reasoning and explicit abstention.
+- Persisted controlled-learning pipeline, owner-only Nova Learning Center, candidate evaluation, owner approval, staged release and rollback.
+- Audio intelligence first; video remains deferred.
+- India + supported-country compatibility, cross-workspace isolation, adversarial testing, complete CI, and separately authorized staged production release.
