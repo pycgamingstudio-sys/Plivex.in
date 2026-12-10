@@ -32,8 +32,9 @@ test("candidate requires bounded, verified evidence and valid scope", () => {
   assert.equal(makeCandidate().ok, true);
   assert.equal(makeCandidate({ evidenceIds: [] }).error, "VERIFIED_EVIDENCE_REQUIRED");
   assert.equal(makeCandidate({ scope: "unknown" }).error, "INVALID_CANDIDATE_CONTEXT");
-  assert.equal(makeCandidate({ scope: "global_anonymized", anonymized: true }).error, "GLOBAL_DATA_REQUIRES_ANONYMIZATION_AND_APPROVAL");
-  assert.equal(makeCandidate({ scope: "global_anonymized", anonymized: true, ownerApproved: true }).ok, true);
+  assert.equal(makeCandidate({ scope: "global_anonymized", anonymized: true, workspaceId: "" }).ok, true);
+  assert.equal(makeCandidate({ scope: "global_anonymized", anonymized: true, workspaceId: "" }).candidate.workspaceId, null);
+  assert.equal(makeCandidate({ scope: "global_anonymized", anonymized: false, workspaceId: "" }).error, "GLOBAL_DATA_REQUIRES_ANONYMIZATION");
 });
 
 test("evaluation rejects malformed metrics and any quality, grounding or safety regression", () => {
