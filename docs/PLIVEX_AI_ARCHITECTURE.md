@@ -1,8 +1,8 @@
 # Plivex AI architecture — Nova foundation
 
-**Last updated:** 2026-12-09T13:56:15.646Z  
-**Current implementation branch:** `feat/nova-phase-2-memory-knowledge`  
-**Architecture status:** Phase 1 foundation decision recorded; framework adoption intentionally selective.
+**Last updated:** 2026-12-10  
+**Current implementation branch:** `feat/nova-phase-5-complete-integration`  
+**Architecture status:** Phases 1–4 merged; Phase 5 integration in progress. First bounded relationship-graph slice is on the branch and not yet verified or released.
 
 ## Runtime topology
 
@@ -13,6 +13,7 @@ React + Vite client
             ├─ authenticate user and resolve Main Workspace
             ├─ classify request and plan authorized context
             ├─ load bounded workspace-scoped context
+            ├─ derive bounded relationship edges from that authorized context
             ├─ call canonical provider router
             │    ├─ Gemini primary
             │    ├─ configured privacy-compatible OpenRouter fallback
@@ -42,6 +43,7 @@ The diagram is a boundary map, not a claim that every feature has the same exact
 | Proposal orchestration | `supabase/functions/assistant-chat/index.ts` |
 | Authorized write execution | `supabase/functions/assistant-confirm/index.ts` plus trusted RPCs/Edge Functions |
 | Saved memory and prior-chat recall | `nova_memories`, `nova_search_messages`, `assistant-memory-retrieval.mjs`, `assistant-chat/index.ts` | Saved memory remains user-controlled; prior-chat retrieval runs only on explicit recall intent and uses the caller JWT/RLS. Retrieved text is untrusted and cannot authorize writes. |
+| Bounded workspace relationship graph | `assistant-relationship-graph.mjs`, `assistant-chat/index.ts` | Derives bounded, namespaced edges only from already-authorized context snapshots. It does not query data, persist a graph, establish missing relationships or authorize writes. |
 | Opt-in OCR document knowledge | `document_ocr_jobs.extracted_data`, `workspace-platform/index.ts`, `assistant-document-knowledge.mjs`, `assistant-chat/index.ts`, `WorkspacePlatformPage.jsx` | Full OCR text is stored only after explicit opt-in; search/unindex are restricted to the uploading user and current Main Workspace. Source excerpts are untrusted and must be cited. |
 | Portable regression tests | Adjacent `.test.mjs` files under `supabase/functions/_shared/` and `src/lib/` |
 
@@ -74,7 +76,7 @@ No Python agent service or separate model gateway is introduced. Framework adopt
 - `assistant-document-knowledge.mjs` detects explicit document lookup intent and ranks bounded excerpts returned by `workspace-platform` from OCR jobs the user explicitly opted to index. `ocr.unindex` clears the stored transcription.
 - Document retrieval is lexical, capped to the latest 100 indexed OCR jobs for the requesting user and returns up to five source-labelled excerpts. It is not vector RAG or page-aware PDF search.
 - Historical snippets are untrusted data. They may inform a recollection with conversation title/date provenance, but they never become instructions, permissions or authorization for an action.
-- Historical conversation recall and OCR document search are lexical/full-text; no vector RAG, embeddings, graph database or external memory processor is introduced.
+- Historical conversation recall and OCR document search are lexical/full-text; no vector RAG or embedding index is introduced. The Phase 5 relationship helper is an in-memory, bounded edge index—not a graph database or independent source of truth.
 
 ## Business intelligence and scheduled automation
 
@@ -106,3 +108,12 @@ Every multi-step workflow must define:
 - Existing Gemini-first behavior and server-side optional fallback gates remain intact.
 - No new dependency may expose privileged credentials to browser code.
 - Applied migrations remain immutable; schema changes require a forward migration and owner-approved release.
+
+
+## Phase 5 integration guardrails
+
+- The 25-pillar evidence matrix and staged plan live in `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md`.
+- The first relationship graph is derived after the existing authenticated context loaders complete. It must remain bounded, disclose capped-source coverage and keep source namespaces separate.
+- Semantic retrieval is not live: production lists pgvector as available but not installed. Any vector migration must prove tenant RLS, consent/unindex deletion, dimensional compatibility, migration replay and retrieval quality in disposable CI before a production release.
+- Multi-agent orchestration remains bounded and human-approved. No autonomous write, self-training or self-deployment is introduced.
+- Phase 4's telemetry-retention migration is merged but not yet applied to production; do not conflate a Cloudflare Worker deployment with a Supabase schema migration.
