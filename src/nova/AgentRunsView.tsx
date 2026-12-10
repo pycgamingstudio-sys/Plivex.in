@@ -1,5 +1,5 @@
 import {useCallback,useEffect,useState} from "react";
-import {Bot,Play,RefreshCw,Square,Search} from "lucide-react";
+import {Bot,Play,RefreshCw,Square} from "lucide-react";
 import type {AgentWorkflow,NovaAdapter} from "./types";
 
 export function AgentRunsView({adapter}:{adapter:NovaAdapter}) {
