@@ -84,7 +84,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
       <div className="nv-comp">
         {files.length>0&&<div className="nv-row">{files.map((f,i)=><span className="nv-file" key={i}>{f.name} <button className="nv-link" onClick={()=>setFiles(files.filter((_,k)=>k!==i))} aria-label="Remove">×</button></span>)}</div>}
         <div className="nv-box">
-          <label className="nv-ic" aria-label="Attach a file">＋<input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={e=>setFiles([...files,...Array.from(e.target.files||[])])}/></label>
+          <label className="nv-ic" aria-label="Attach a file">＋<input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/mp4,audio/m4a,audio/ogg,audio/webm,audio/flac,audio/aac" onChange={e=>setFiles([...files,...Array.from(e.target.files||[])])}/></label>
           <textarea rows={1} value={text} placeholder="Ask about sales, collections, expenses or stock…" onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!/Android|iPhone/i.test(navigator.userAgent)){e.preventDefault();send();}}}/>
           <button className={`nv-ic ${listening?'live':''}`} onClick={voice} aria-label="Voice input">🎤</button>
           {busy?<button className="nv-btn" aria-label="Stop response" onClick={()=>abort.current?.abort()}>■</button>:<button className="nv-btn" aria-label="Send message" onClick={()=>send()} disabled={!text.trim()&&!files.length}>↑</button>}
