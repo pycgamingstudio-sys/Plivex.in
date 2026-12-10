@@ -8,7 +8,7 @@ test("normalizes chart labels and values to a bounded, aligned series", () => {
 });
 
 test("bounds chart size and replaces invalid or negative values without inventing data", () => {
-  const result = normalizeNovaChartData(["a", "b"], [10, Number.NaN, -5, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110]);
+  const result = normalizeNovaChartData(["a"], [10, Number.NaN, -5, 20, 30, 40, 50, 60, 70, 80, 90, 100, 110]);
   assert.equal(result.values.length, 12);
   assert.deepEqual(result.values.slice(0, 3), [10, 0, 0]);
   assert.equal(result.max, 100);
