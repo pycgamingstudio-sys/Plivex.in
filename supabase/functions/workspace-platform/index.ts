@@ -5,6 +5,7 @@ import { buildNovaSemanticChunkRows, chunkNovaSemanticDocumentText, mergeNovaSem
 import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval } from "../_shared/assistant-agent-workflow.mjs";
 import { normalizeNovaInteractionFeedback } from "../_shared/assistant-interaction-feedback.mjs";
 import { analyzeNovaCausalEvidence } from "../_shared/assistant-causal-analysis.mjs";
+import { NOVA_RETRIEVAL_DEFAULTS, selectNovaRetrievalRuntimeConfig } from "../_shared/assistant-learning-runtime.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -180,7 +181,7 @@ async function processOcr(ctx: any, body: any) {
   let semanticIndexStatus = "disabled";
   if (extracted.knowledge_enabled === true && novaSemanticRagEnabled()) {
     try {
-      await indexNovaSemanticDocument(ctx, jobId, extracted);
+      await indexNovaSemanticDocument(ctx, jobId, extracted, await getNovaRetrievalConfig(ctx));
       semanticIndexStatus = "indexed";
     } catch {
       semanticIndexStatus = "unavailable";
@@ -212,8 +213,8 @@ async function requestNovaGeminiEmbeddings(texts: string[], taskType: "RETRIEVAL
   if (embeddings.length !== texts.length || embeddings.some((value: number[] | null) => !value)) throw new Error("SEMANTIC_EMBEDDING_INVALID");
   return embeddings as number[][];
 }
-async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Record<string, unknown>) {
-  const chunks = chunkNovaSemanticDocumentText(String(extracted.document_text || ""));
+async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Record<string, unknown>, retrievalConfig = NOVA_RETRIEVAL_DEFAULTS) {
+  const chunks = chunkNovaSemanticDocumentText(String(extracted.document_text || ""), { maxChunks: 20, chunkSize: retrievalConfig.chunkSize, overlap: retrievalConfig.overlap });
   if (!chunks.length) return;
   const embeddings = await requestNovaGeminiEmbeddings(chunks.map((chunk) => chunk.content), "RETRIEVAL_DOCUMENT");
   const rows = buildNovaSemanticChunkRows({
@@ -227,7 +228,22 @@ async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Rec
   const { error } = await ctx.admin.from("nova_document_chunks").upsert(rows, { onConflict: "source_job_id,chunk_index" });
   if (error) throw new Error("SEMANTIC_CHUNK_SAVE_FAILED");
 }
-async function searchNovaSemanticDocuments(ctx: any, query: string) {
+async function getNovaRetrievalConfig(ctx: any) {
+  try {
+    const { data, error } = await ctx.admin.from("nova_learning_runtime_config")
+      .select("config,rollout_percent,status,version")
+      .in("status", ["staged", "active"])
+      .order("version", { ascending: false }).limit(20);
+    if (error) return NOVA_RETRIEVAL_DEFAULTS;
+    const digest = await sha256(String(ctx.workspaceId));
+    const bucket = parseInt(digest.slice(0, 8), 16) % 100;
+    return selectNovaRetrievalRuntimeConfig(data || [], bucket, NOVA_RETRIEVAL_DEFAULTS);
+  } catch {
+    return NOVA_RETRIEVAL_DEFAULTS;
+  }
+}
+
+async function searchNovaSemanticDocuments(ctx: any, query: string, retrievalConfig = NOVA_RETRIEVAL_DEFAULTS) {
   const [embedding] = await requestNovaGeminiEmbeddings([query], "RETRIEVAL_QUERY");
   const { data, error } = await ctx.admin.rpc("nova_match_document_chunks", {
     p_query_embedding: embedding,
@@ -250,7 +266,7 @@ async function searchOcrKnowledge(ctx: any, body: any) {
   let semanticAvailable = false;
   if (semanticEnabled && query) {
     try {
-      semanticRows = await searchNovaSemanticDocuments(ctx, query);
+      semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
       semanticAvailable = true;
     } catch {
       console.warn("Nova semantic document search unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id });
@@ -269,8 +285,8 @@ async function searchOcrKnowledge(ctx: any, body: any) {
     if (error) throw new Error("DOCUMENT_KNOWLEDGE_SEARCH_FAILED");
     data = rows || [];
   }
-  const lexicalRows = rankNovaDocumentKnowledgeRows(data, query, { limit: 5 });
-  const documents = mergeNovaSemanticAndLexicalResults(semanticRows, lexicalRows, { limit: 5 });
+  const lexicalRows = rankNovaDocumentKnowledgeRows(data, query, { limit: retrievalConfig.topK });
+  const documents = mergeNovaSemanticAndLexicalResults(semanticRows, lexicalRows, { limit: retrievalConfig.topK });
   return {
     ok: true,
     documents,
