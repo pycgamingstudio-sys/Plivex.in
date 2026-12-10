@@ -1,0 +1,50 @@
+# Plivex Nova Phase 4 — Reliability, Security and Manager Experience
+
+**Status:** In progress on `feat/nova-phase-4-reliability-security-ui`; no merge or production deployment.
+**Base:** `main` / `a54dea2aebbcaa818c95b564e442b9932f6a0401`
+**Scope:** evidence-backed AI quality evaluation, privacy-safe observability, security boundary verification, and a focused Business Manager / Nova overview UI improvement.
+
+## Baseline audit
+
+- Main was rechecked at the base SHA above. The active product remains the React + Vite app backed by Supabase Edge Functions and the authenticated Main Workspace.
+- Nova's current manager landing page already receives its overview from workspace-scoped backend queries. Its existing blocks include a briefing, four KPI cards, currency-separated collection/sales data, an invoice-sales trend chart, cash-flow outlook, gross-profit estimate and limited insights. Do not fabricate values or fill missing metrics with placeholders that look real.
+- The chart component previously rendered a small 320×140 SVG with no y-axis, grid, value labels, responsive scale context or accessible per-point summary. KPI cards shared one neutral surface, so the four core metrics had weak visual differentiation.
+- The main dashboard already has colored feature cards and role/feature gating. This phase's first visual slice targets Nova's actual overview chart/KPI components rather than replacing the broader dashboard or changing its routes, permissions, data sources or card visibility.
+- Existing analytics keep currencies separate and label forecast/gross-profit coverage limitations. Preserve those semantics.
+
+## Evaluation and observability baseline
+
+- Existing deterministic acceptance coverage includes a generated 1,200-variation business-intent corpus in `assistant-scenario-evaluation.test.mjs`.
+- Existing request metrics record request class, provider/model labels, status, duration and TTFT only; prompt text, response text, workspace IDs and customer payloads are excluded.
+- Existing SLO breach events are persisted idempotently and contain only bounded routing/timing metadata.
+- `docs/NOVA-OBSERVABILITY.md` confirms there is no durable product SLO dashboard or external notification delivery yet. Production metric migration/sample-window verification is not complete; do not claim production SLOs or create a misleading green status.
+- `docs/NOVA-SECURITY-VERIFICATION.md` is a dated read-only snapshot, not a blanket security certification. It explicitly leaves authenticated cross-workspace browser tests, role-by-role business-action tests, durable metric retention/alert delivery and isolated restore drills open.
+
+## Open-source review
+
+| Project | Verified license / runtime | Plivex decision |
+| --- | --- | --- |
+| DeepEval | Apache-2.0; Python evaluation framework | Candidate for isolated offline/CI evaluation only if a Python runtime is justified; no production service or dependency added in this slice. |
+| Promptfoo | MIT; Node/TypeScript CLI and CI-oriented eval/red-team tooling | Best-fit candidate for a later isolated eval job; verify the repository's supported Node engine against CI before adoption. |
+| Langfuse | MIT core; `ee/` and listed enterprise paths use a separate Enterprise License; self-hosted observability platform | Use core concepts only; no hosted dependency, data export or enterprise source reuse. |
+| ERPNext | GPL-3.0; Frappe/Python ERP | Visual/product patterns may inform independent design; do not copy or embed source into Plivex. |
+| Twenty | AGPLv3 for most of the repo, with marked enterprise files under commercial terms and selected MIT packages | Do not copy application source; any UI inspiration must be independently implemented and package/file licenses checked. |
+
+No upstream source was copied. No runtime dependency, provider, hosted service, credential or production configuration was added or activated.
+
+## First implementation slice
+
+- Improve Nova chart readability with responsive SVG geometry, y-axis ticks, grid lines, compact value labels, point-level accessible descriptions and safe handling of malformed/oversized chart series.
+- Give the existing four KPI cards distinct soft brand-aligned semantic tints (violet, amber, rose and teal) while preserving a light premium surface and readable text.
+- Keep charts/tables/briefings/insights full-width within the overview layout and use four KPI columns only at wide desktop sizes; retain a two-column mobile layout.
+- Add deterministic Node tests for chart-series bounds, invalid values, label formatting and compact values.
+- No business metric definitions, backend query, permission, workspace routing, country logic, write action, database schema, provider, secret or deployment configuration is changed.
+
+## Remaining Phase 4 gates
+
+1. Add adversarial and golden-set AI evaluations for intent, retrieval grounding, tool proposal validation, confirmation boundaries, multilingual behavior and refusal/uncertainty calibration.
+2. Review privacy-safe metric collection, retention, failure handling and owner-only reporting. Do not expose service-role-only telemetry directly to browser clients.
+3. Complete role/workspace security tests in a disposable environment; no production data mutation or migration without separate approval.
+4. Improve operational error visibility and recovery without weakening server-side authorization or making model output authoritative.
+5. Verify all seven supported country experiences and mobile/desktop behavior; run focused tests, assistant/global suites, lint, typecheck, build, CodeQL and isolated preview.
+6. Open a reviewable PR only after exact-head checks pass. Merge and production release remain separate owner-approved steps.
