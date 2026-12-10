@@ -58,3 +58,12 @@ Research included each repository's README, root license and representative sour
 - Keep any future workflow action allowlisted, bounded, idempotent, role-checked and subject to human confirmation for consequential writes.
 - Do not execute arbitrary user-authored workflows or arbitrary n8n-like nodes.
 - Consider causal analysis only with a declared causal graph and explicit identification assumptions; observational correlation alone is not a causal claim.
+
+
+## Follow-up audit — 2026-12-10
+
+- Confirmed the Phase 3 branch is 15 commits ahead of the current `main` baseline with no behind commits; the full changed-file list includes scheduled reporting helpers, runner, tests, architecture and progress docs.
+- Rechecked the overdue-report path across the runner and both helper copies: admin/manager/accountant role gate, workspace creator membership, cron-secret authentication, row-locked claim RPC, workspace filter, due-date ordering, task-timezone reference date, bounded invoice references and no gross-total claim.
+- Corrected boolean low-stock flag handling in the existing business analytics helper and added a regression test. Numeric per-item thresholds and the documented default threshold of 5 are preserved.
+- Reviewed current external license/runtime constraints. No direct dependency or upstream code was added. The existing three-month cash-flow estimate remains a rule-based estimate; a learned forecast is deferred until a sufficient historical dataset, backtest and calibration evidence exist.
+- Previous PR checks passed on `40ed14fb0546233f4b514df4a7a43366ff3c6bda`; checks must rerun on the new head after these follow-up commits. No live cron, database write, merge or production deployment.
