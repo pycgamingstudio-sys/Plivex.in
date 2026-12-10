@@ -278,3 +278,33 @@ The Cloudflare run was a PR preview, not a production deployment. The merge comm
 - The retention migration and its integration test are now part of the branch; they apply only to Nova operational telemetry, not business records or conversation data.
 - This log-only commit changes no runtime behavior. Its new exact head must still receive the final CI/CodeQL/preview rerun before the PR is marked ready.
 - Merge and production deployment remain owner-approved release actions.
+
+
+## Release reconciliation and Phase 5 kickoff — 2026-12-10
+
+### Verified Phase 1–4 release state
+
+This section supersedes older in-progress/open-PR status notes above where later merges or deployments had not yet been recorded.
+
+- Phase 1 PR #396 merged at `15918325593ade41056ad78ab7e0409c11f44bfe`; it was an architecture/research decision and did not require a runtime deployment.
+- Phase 2 PR #397 merged at `fa669e30a63ef5469143517dc43914e564d8c949`; production Cloudflare Worker workflow `48343429790` completed successfully.
+- Phase 3 PR #398 merged at `a54dea2aebbcaa818c95b564e442b9932f6a0401`; production Cloudflare Worker workflow `48518676988` completed successfully.
+- Phase 4 PR #399 merged at `a2310c33dc04ea0da4462632a871464fcc9b1455`; production Cloudflare Worker workflow `48531778300` completed successfully. The production CI and CodeQL workflows also completed successfully after the merge.
+- **Phase 4 migration caveat:** `20261210120000_nova_observability_retention.sql` is in the merged repository and passed disposable PostgreSQL integration coverage, but it was absent from the production Supabase applied-migration inventory during this audit. The production Cloudflare Worker deploy does not apply Supabase migrations. Do not claim that production telemetry retention cron is active until that migration is separately reviewed and applied with authorization.
+
+### Production read-only schema/runtime audit
+
+- Supabase project `sqzpaiibmfsvarrkwkvb` was `ACTIVE_HEALTHY` on PostgreSQL 17.11.
+- Active Edge Function versions observed: `assistant-chat` v122, `assistant-confirm` v42, `workspace-platform` v18, `owner-controls` v15.
+- The `vector` extension was available at default version 0.8.2 but not installed; the inspected Nova tables had no embedding/vector columns and no table name containing `knowledge`.
+- These were read-only metadata checks. No production schema, extension, secrets, Edge Function or customer/business data was changed.
+
+### Phase 5 baseline and first implementation slice
+
+- Created branch `feat/nova-phase-5-complete-integration` from Phase 4 merge commit `a2310c33dc04ea0da4462632a871464fcc9b1455`.
+- Read the seven-page Architecture and Handoff Guide, root and Supabase function instructions, repository/module/dependency maps, testing guide, Phase 1–4 records, assistant-chat/assistant-confirm boundaries, and current production function/migration metadata.
+- Added `docs/PLIVEX_NOVA_PHASE_5_COMPLETE_INTEGRATION.md` with the evidence-backed 25-pillar capability matrix, release caveats, open-source/platform decisions and staged acceptance plan.
+- Implemented a bounded relationship graph derived only from already-authorized Nova context snapshots. It does not query data or grant permissions; source IDs are namespaced and graph edges cannot authorize writes.
+- Added graph unit tests, wired them into `npm run test:assistant`, integrated the helper into assistant-chat, and synchronized the documented source parity snapshot.
+- **Verification status:** implementation and test wiring are present on the Phase 5 branch. CI, Deno type-check, source parity, India/other-country regression and build have not yet been run for this branch. No merge or production deployment has occurred.
+- **External research:** Supabase pgvector is a candidate but is not enabled in production; Gemini Embedding 2 is a candidate only; LangGraph.js remains deferred pending Deno/checkpoint compatibility; Promptfoo remains deferred because current installation requirements exceed this repository's Node 20 CI runtime. No upstream code or runtime dependency was added.
