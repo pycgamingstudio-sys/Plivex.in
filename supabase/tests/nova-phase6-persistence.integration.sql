@@ -4,7 +4,6 @@
 DO $phase6_schema$
 DECLARE
   v_table text;
-  v_function text;
 BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_extension e JOIN pg_namespace n ON n.oid=e.extnamespace
@@ -57,7 +56,7 @@ BEGIN
     SELECT 1 FROM information_schema.columns
     WHERE table_schema='public' AND table_name='nova_learning_candidates' AND column_name='proposal'
   ) THEN RAISE EXCEPTION 'Learning candidates must persist bounded proposals'; END IF;
-END
+END;
 $phase6_schema$;
 
 DO $phase6_function_privileges$
@@ -81,7 +80,7 @@ BEGIN
       RAISE EXCEPTION 'Least-privilege function grants failed for %',v_signature;
     END IF;
   END LOOP;
-END
+END;
 $phase6_function_privileges$;
 
 SELECT 'PASS: Phase 6 vector, workspace-scoped checkpoints, privacy-minimized feedback, anonymized learning and service-role-only RPC grants' AS result;
