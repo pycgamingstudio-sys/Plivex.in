@@ -46,20 +46,31 @@ export function rankNovaDocumentKnowledgeRows(rows, query, { limit = 5 } = {}) {
     const documentText = clean(data.document_text, 12000);
     if (!documentText) continue;
     seen.add(id);
-    const searchable = documentText.toLocaleLowerCase();
-    const matched = terms.filter((term) => searchable.includes(term));
-    if (!matched.length) continue;
-    const score = matched.reduce((sum, term) => sum + (searchable.split(term).length - 1), 0);
-    const firstIndex = Math.min(...matched.map((term) => {
-      const index = documentText.toLocaleLowerCase().indexOf(term);
-      return index < 0 ? Number.MAX_SAFE_INTEGER : index;
-    }));
-    const start = Math.max(0, (Number.isFinite(firstIndex) ? firstIndex : 0) - 180);
-    const snippet = clean(documentText.slice(start, start + 900), 900);
+    const chunkSize = 900;
+    const overlap = 180;
+    let bestChunk = null;
+    for (let start = 0, chunkIndex = 0; start < documentText.length; start += chunkSize - overlap, chunkIndex += 1) {
+      const chunk = documentText.slice(start, start + chunkSize);
+      const searchable = chunk.toLocaleLowerCase();
+      const matched = terms.filter((term) => searchable.includes(term));
+      if (!matched.length) continue;
+      const score = matched.reduce((sum, term) => sum + (searchable.split(term).length - 1), 0) * 2 + matched.length;
+      if (!bestChunk || score > bestChunk.score) {
+        bestChunk = { score, chunkIndex, start, end: Math.min(documentText.length, start + chunkSize), snippet: clean(chunk, chunkSize) };
+      }
+      if (start + chunkSize >= documentText.length) break;
+    }
+    if (!bestChunk) continue;
+    const { score, chunkIndex, start, end, snippet } = bestChunk;
     const createdAt = Date.parse(row.created_at || "");
     ranked.push({
       source_id: id,
       source_ref: "DOC-" + id.toUpperCase(),
+      chunk_ref: "DOC-" + id.toUpperCase() + "#chunk-" + String(chunkIndex + 1).padStart(3, "0"),
+      chunk_index: chunkIndex,
+      character_start: start,
+      character_end: end,
+      provenance: "normalized_ocr_text_character_range",
       document_name: clean(data.source_name, 120) || "Uploaded document",
       document_type: clean(row.document_type, 40) || "other",
       document_number: clean(data.document_number, 100) || null,
