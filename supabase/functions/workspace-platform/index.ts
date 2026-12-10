@@ -260,7 +260,8 @@ async function searchOcrKnowledge(ctx: any, body: any) {
   if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
   const query = clean(body.query, 300);
   const terms = getNovaDocumentSearchTerms(query);
-  const semanticEnabled = Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") === "true";
+  const semanticEnabled = novaSemanticRagEnabled();
+  const retrievalConfig = await getNovaRetrievalConfig(ctx);
   if (!terms.length && !semanticEnabled) return { ok: true, documents: [], coverage: { scannedDocuments: 0, scanLimit: 100, capped: false, semanticEnabled: false } };
   let semanticRows: Record<string, unknown>[] = [];
   let semanticAvailable = false;
@@ -306,7 +307,7 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
     .maybeSingle();
   if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
   const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
-  if (Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") === "true") {
+  if (novaSemanticRagEnabled()) {
     const { error: semanticDeleteError } = await ctx.admin.from("nova_document_chunks").delete()
       .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
     if (semanticDeleteError) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
