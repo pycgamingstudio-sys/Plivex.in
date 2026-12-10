@@ -19,8 +19,8 @@ export function analyzeNovaCausalEvidence(input = {}) {
   const interventionPeriod = String(input.interventionPeriod ?? "").trim();
   const currency = String(input.currency ?? "").trim().toUpperCase();
   if (!PERIOD.test(interventionPeriod) || !CURRENCY.test(currency)) return { ok: false, error: "INVALID_CAUSAL_CONTEXT" };
-  if (input.interventionDefined !== true || input.confoundersReviewed !== true) {
-    return { ok: false, error: "INTERVENTION_AND_CONFOUNDER_REVIEW_REQUIRED" };
+  if (input.interventionDefined !== true || input.confoundersReviewed !== true || input.controlGroupComparable !== true || String(input.outcomeDefinition ?? "").trim().length < 3) {
+    return { ok: false, error: "INTERVENTION_CONTROL_AND_CONFOUNDER_REVIEW_REQUIRED" };
   }
   const treated = Array.isArray(input.treatedSeries) ? input.treatedSeries : [];
   const control = Array.isArray(input.controlSeries) ? input.controlSeries : [];
@@ -34,7 +34,7 @@ export function analyzeNovaCausalEvidence(input = {}) {
       || !Number.isInteger(t.sampleSize) || t.sampleSize < 1
       || !Number.isInteger(c.sampleSize) || c.sampleSize < 1
       || byPeriod.has(t.period)) return { ok: false, error: "INVALID_OR_UNMATCHED_OBSERVATIONS" };
-    byPeriod.set(t.period, { treated: t.value, control: c.value });
+    byPeriod.set(t.period, { treated: t.value, control: c.value, treatedSampleSize: t.sampleSize, controlSampleSize: c.sampleSize });
   }
   const periods = [...byPeriod.keys()].sort();
   if (periods.some((period, index) => index > 0 && period !== nextMonth(periods[index - 1]))) {
@@ -51,13 +51,19 @@ export function analyzeNovaCausalEvidence(input = {}) {
   const trendScale = Math.max(1, Math.abs(mean(treatedPre)), Math.abs(mean(controlPre)));
   const preTrendDifferenceRatio = Math.abs(treatedSlope - controlSlope) / trendScale;
   const parallelTrendsCompatible = preTrendDifferenceRatio <= PRE_TREND_TOLERANCE;
-  const differenceInDifferences = (mean(treatedPost) - mean(treatedPre)) - (mean(controlPost) - mean(controlPre));
+  const weightedMean = (selectedPeriods, valueKey, sizeKey) => {
+    const totalSize = selectedPeriods.reduce((sum, period) => sum + byPeriod.get(period)[sizeKey], 0);
+    return selectedPeriods.reduce((sum, period) => sum + byPeriod.get(period)[valueKey] * byPeriod.get(period)[sizeKey], 0) / totalSize;
+  };
+  const differenceInDifferences = (weightedMean(post, "treated", "treatedSampleSize") - weightedMean(pre, "treated", "treatedSampleSize"))
+    - (weightedMean(post, "control", "controlSampleSize") - weightedMean(pre, "control", "controlSampleSize"));
   const causalEstimateAvailable = parallelTrendsCompatible;
   return {
     ok: true,
     status: causalEstimateAvailable ? "assumption_bounded_estimate" : "association_only",
     currency,
     interventionPeriod,
+    outcomeDefinition: String(input.outcomeDefinition).trim().slice(0, 120),
     periods: { pre: pre.length, post: post.length },
     preTrend: { treatedSlope, controlSlope, differenceRatio: preTrendDifferenceRatio, compatible: parallelTrendsCompatible, tolerance: PRE_TREND_TOLERANCE },
     differenceInDifferences,
