@@ -217,8 +217,8 @@ Deno.serve(async (req) => {
       return json({ authorized: true, error: "Every evidence reference must be an anonymized aggregate with at least five responses, including a negative feedback signal." }, 400, origin);
     }
     const proposalCheck = evaluateNovaRetrievalCandidate(body.proposal);
+    if (!("config" in proposalCheck)) return json({ authorized: true, error: "Retrieval candidate configuration is invalid." }, 400, origin);
     const proposalConfig = proposalCheck.config;
-    if (!proposalConfig) return json({ authorized: true, error: "Retrieval candidate configuration is invalid." }, 400, origin);
     if (proposalConfig.chunkSize !== NOVA_DEFAULT_RETRIEVAL_CONFIG.chunkSize || proposalConfig.overlap !== NOVA_DEFAULT_RETRIEVAL_CONFIG.overlap || proposalConfig.threshold !== NOVA_DEFAULT_RETRIEVAL_CONFIG.threshold) {
       return json({ authorized: true, error: "Chunk geometry and similarity threshold remain fixed until a complete reindex benchmark is available. Only result count can be tuned." }, 400, origin);
     }
@@ -226,8 +226,8 @@ Deno.serve(async (req) => {
       id: crypto.randomUUID(), scope: "global_anonymized", changeType: "retrieval",
       evidenceIds, anonymized: true,
     });
-    const candidateId = candidate.candidate?.id;
-    if (!candidateId) return json({ authorized: true, error: "Learning candidate proposal is invalid." }, 400, origin);
+    if (!("candidate" in candidate) || !candidate.candidate) return json({ authorized: true, error: "Learning candidate proposal is invalid." }, 400, origin);
+    const candidateId = candidate.candidate.id;
     const { data: createdResult, error: createError } = await admin.rpc("nova_create_learning_candidate", {
       p_candidate_id: candidateId, p_actor_id: user.id, p_evidence_ids: evidenceIds,
       p_change_summary: changeSummary, p_proposal: proposalConfig,
@@ -251,10 +251,10 @@ Deno.serve(async (req) => {
     if (candidateError || !candidate) return json({ authorized: true, error: "Anonymized learning candidate was not found." }, 404, origin);
     if (candidate.status !== "proposed" || candidate.change_type !== "retrieval") return json({ authorized: true, error: "Only proposed retrieval candidates can be evaluated." }, 409, origin);
     const offline = evaluateNovaRetrievalCandidate(candidate.proposal || {});
-    if (!offline.config || !offline.baseline || !offline.proposed) return json({ authorized: true, error: "Offline retrieval evaluation could not be completed." }, 400, origin);
+    if (!("config" in offline) || !("baseline" in offline) || !("proposed" in offline)) return json({ authorized: true, error: "Offline retrieval evaluation could not be completed." }, 400, origin);
     const evaluated = evaluateNovaLearningCandidate({ ...candidate, status: "proposed" }, offline);
-    const evaluation = evaluated.candidate?.evaluation;
-    if (!evaluation) return json({ authorized: true, error: "Learning evaluation did not produce a valid result." }, 409, origin);
+    if (!("candidate" in evaluated) || !evaluated.candidate?.evaluation) return json({ authorized: true, error: "Learning evaluation did not produce a valid result." }, 409, origin);
+    const evaluation = evaluated.candidate.evaluation;
     const { data: saved, error: evaluationError } = await admin.rpc("nova_evaluate_learning_candidate", {
       p_candidate_id: candidateId, p_actor_id: user.id, p_evaluation: evaluation,
     });
