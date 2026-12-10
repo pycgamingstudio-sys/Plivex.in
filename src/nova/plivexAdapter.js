@@ -70,7 +70,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
     async *stream(chatId, messages, files, signal, projectId) {
       if (!chatId) throw new Error("A Nova conversation is required.");
       if (files.length > 1) {
-        throw new Error("Please attach one image or PDF at a time.");
+        throw new Error("Please attach one image, PDF or audio file at a time.");
       }
       const queue = [];
       let wake = null;
