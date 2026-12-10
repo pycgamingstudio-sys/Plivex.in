@@ -316,7 +316,7 @@ async function analyzeNovaCausalEvidenceRequest(ctx: any, body: any) {
 async function submitNovaFeedback(ctx: any, body: any) {
   if (!["admin", "manager", "employee", "accountant", "storekeeper"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
   const normalized = normalizeNovaInteractionFeedback(body);
-  if (!normalized.ok) throw new Error(normalized.error);
+  if (!normalized.ok || !normalized.feedback) throw new Error(normalized.error || "INVALID_FEEDBACK");
   const { conversationId, messageId, feedback, reasonCode } = normalized.feedback;
   const { data: message, error: messageError } = await ctx.admin.from("nova_messages")
     .select("id").eq("id", messageId).eq("conversation_id", conversationId)
