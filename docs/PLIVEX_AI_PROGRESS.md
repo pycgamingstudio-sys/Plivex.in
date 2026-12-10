@@ -400,3 +400,12 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Main-branch CI workflow `48550025913` completed successfully after merge.
 - No production database migration, extension activation, embedding provider activation, secrets change, billing change or customer/business data write was performed.
 - Explicit deferred capabilities remain as documented in the 25-pillar ledger: durable autonomous specialist-agent runtime, semantic/vector RAG and embeddings, native audio/video processing, learned forecasting, provider-backed live evaluation, causal inference and online learning. Phase 4 telemetry-retention migration remains unapplied in production.
+
+## Phase 6 — controlled learning governance foundation (2026-12-10)
+
+- Working branch: `feat/nova-capability-completion`, based on the verified Phase 5 main baseline.
+- Added `supabase/functions/_shared/assistant-learning-governance.mjs`: bounded candidate creation, verified evidence references, workspace/personal/global-anonymized scopes, offline evaluation gates for quality/grounding/safety, adversarial and workspace-isolation checks, explicit owner approval, staged-release reference and rollback contract.
+- Global improvement candidates are rejected unless explicitly marked anonymized and owner-approved. Candidate records contain evidence references and evaluation metrics, not raw customer prompts or business documents.
+- Added `assistant-learning-governance.test.mjs` and wired it into `npm run test:assistant`.
+- This module is a fail-closed governance primitive only. It does not collect customer data, train model weights, persist candidates, alter production prompts/models, deploy changes or bypass the existing assistant-confirm authorization boundary.
+- Verification: source and test were committed to the feature branch. Automated execution, Deno/CI validation, UI integration, persistence/RLS, and production release remain unverified and are not claimed complete.
