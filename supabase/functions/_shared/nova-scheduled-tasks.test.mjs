@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt } from "./nova-scheduled-tasks.mjs";
+import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt, novaDateOnlyInTimezone } from "./nova-scheduled-tasks.mjs";
 import { buildNovaScheduledReport as buildRunnerReport, classifyNovaScheduledPrompt as classifyRunnerPrompt } from "../nova-scheduled-runner/nova-scheduled-tasks.mjs";
 
 test("only explicit read-only report prompts are auto-classified", () => {
@@ -59,4 +59,26 @@ test("overdue invoice reports use due-date aging and exclude paid, draft, and in
   assert.doesNotMatch(report.text, /INR|USD|EUR|₹|\$|€|300/);
   const runnerReport = buildRunnerReport("overdue_invoices", { invoices, asOfDate: "2026-12-09" });
   assert.equal(runnerReport.overdue_count, 3);
+});
+
+
+test("formats the reference date from timezone parts, independent of locale output ordering", () => {
+  const instant = new Date("2026-12-09T20:00:00.000Z");
+  assert.equal(novaDateOnlyInTimezone(instant, "Asia/Kolkata"), "2026-12-10");
+  assert.equal(novaDateOnlyInTimezone(instant, "UTC"), "2026-12-09");
+  assert.equal(novaDateOnlyInTimezone(instant, "America/Los_Angeles"), "2026-12-09");
+});
+
+test("overdue reports exclude normalized written-off status variants", () => {
+  const report = buildNovaScheduledReport("overdue_invoices", {
+    asOfDate: "2026-12-10",
+    invoices: [
+      { number: "written-off", status: "written-off", due_date: "2026-12-01", is_draft: false },
+      { number: "written off", status: "Written Off", due_date: "2026-12-01", is_draft: false },
+      { number: "still due", status: "partially_paid", due_date: "2026-12-01", is_draft: false },
+    ],
+  });
+  assert.equal(report.overdue_count, 1);
+  assert.match(report.text, /still due/);
+  assert.doesNotMatch(report.text, /written-off|written off/);
 });
