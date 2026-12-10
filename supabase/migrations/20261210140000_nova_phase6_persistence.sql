@@ -404,6 +404,8 @@ create table if not exists public.nova_learning_runtime_config (
 
 create index if not exists nova_learning_runtime_config_selection_idx
   on public.nova_learning_runtime_config(status, version desc);
+create unique index if not exists nova_learning_single_staged_config_idx
+  on public.nova_learning_runtime_config(status) where status = 'staged';
 alter table public.nova_learning_evidence enable row level security;
 alter table public.nova_learning_runtime_config enable row level security;
 revoke all on public.nova_learning_evidence, public.nova_learning_runtime_config from public, anon, authenticated;
