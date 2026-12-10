@@ -71,3 +71,11 @@ No upstream source was copied. No runtime dependency, provider, hosted service, 
 - The cleanup RPC is revoked from browser roles and granted only to service_role and the database scheduler role.
 - Extended `supabase/tests/nova-slo-alerts.integration.sql` to verify least-privilege execution, scheduled job presence, deletion of expired rows, and preservation of in-window rows.
 - Extended Global Foundation disposable PostgreSQL replay to apply the metrics, SLO and retention migrations before the integration test. No production DB or live data is touched.
+
+
+## Exact-head verification record
+
+- The implementation commit `0fc61df44135b4776be78d49ce676e49e48a5103` passed CI, migration validation, Global Foundation CI, CodeQL and isolated Cloudflare PR preview.
+- CI passed Nova/assistant/global/workspace/membership tests, lint, typecheck, normal/unified builds and desktop/mobile Playwright smoke tests.
+- Global Foundation CI passed disposable migration replay and rollback plus Nova SLO privacy/permissions/retention integration tests.
+- The final progress-log-only commit requires its own exact-head rerun; do not transfer the prior PASS state to a later commit without rechecking.
