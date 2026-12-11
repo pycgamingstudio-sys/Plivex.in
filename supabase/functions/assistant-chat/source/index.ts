@@ -11,6 +11,7 @@ import { generateWithFallback } from "../../_shared/assistant-model-router.mjs";
 import { validateAssistantAttachment } from "../../_shared/assistant-attachment.mjs";
 import { validateAssistantAudioAttachment } from "../../_shared/assistant-attachment.mjs";
 import { buildNovaStatisticalCashflowForecast } from "../../_shared/assistant-statistical-cashflow-forecast.mjs";
+import { buildNovaBankStatementCashMovements } from "../../_shared/assistant-bank-statement-cashflow.mjs";
 import { validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
 import { validateGlobalBranchAgainstContext } from "../../_shared/assistant-global-branch-validation.mjs";
 import { validateGlobalMemberPermissionAgainstContext } from "../../_shared/assistant-global-member-permission-validation.mjs";
@@ -189,21 +190,9 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     pendingValueByCurrency: currencyTotals(pendingInvoices, "total", "currency").byGroup,
   };
   const stockQuantityTotals = groupNumericTotals(stock, "quantity", "unit");
-  const cashMovementGroups = new Map<string, { month: string; currency: string; net_movement: number; transaction_count: number; unmatched_count: number }>();
-  for (const transaction of bankStatementTransactions) {
-    const month = String(transaction.transaction_date || "").slice(0, 7);
-    const currency = String(transaction.currency_code || "").trim().toUpperCase();
-    const amount = number(transaction.amount, NaN);
-    if (!/^\d{4}-\d{2}$/.test(month) || !/^[A-Z]{3}$/.test(currency) || !Number.isFinite(amount) || amount <= 0) continue;
-    const key = month + "|" + currency;
-    const current = cashMovementGroups.get(key) || { month, currency, net_movement: 0, transaction_count: 0, unmatched_count: 0 };
-    current.net_movement += String(transaction.direction).toLowerCase() === "credit" ? amount : -amount;
-    current.transaction_count += 1;
-    if (!["matched", "excluded"].includes(String(transaction.status || "").toLowerCase())) current.unmatched_count += 1;
-    cashMovementGroups.set(key, current);
-  }
+  const cashMovements = buildNovaBankStatementCashMovements(bankStatementTransactions);
   const statisticalCashflowForecast = plan.bankStatements
-    ? buildNovaStatisticalCashflowForecast({ movements: [...cashMovementGroups.values()], asOfDate, horizon: 3 })
+    ? buildNovaStatisticalCashflowForecast({ movements: cashMovements, asOfDate, horizon: 3 })
     : null;
   const businessAnalytics = {
     ...buildAssistantBusinessAnalytics({ invoices, expenses, stock, stockMovements, purchaseOrders, inventoryBatches, asOfDate }),
