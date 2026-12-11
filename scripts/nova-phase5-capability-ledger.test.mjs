@@ -18,7 +18,15 @@ test("the ledger keeps unsupported capabilities explicitly deferred rather than 
   const causal = NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 23);
   const learning = NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 24);
   assert.equal(causal.status, "integrated");
-  assert.equal(learning.status, "integrated");
+  assert.equal(learning.status, "partial");
   assert.match(causal.boundary, /not proof of causation/);
   assert.match(learning.boundary, /no online model-weight training/);
+});
+
+test("runtime-incomplete capabilities are not marked integrated merely because helpers or migrations exist", () => {
+  for (const id of [2, 4, 13, 24]) {
+    assert.equal(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === id).status, "partial");
+  }
+  assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 4).boundary, /not wired into assistant-chat/);
+  assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 2).boundary, /does not yet invoke/);
 });
