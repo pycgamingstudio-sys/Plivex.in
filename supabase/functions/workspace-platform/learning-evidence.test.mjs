@@ -26,3 +26,18 @@ test("learning evidence aggregation never selects message content or workspace i
   assert.doesNotMatch(migration, /select[^;]*(?:content|message_id|workspace_id)/is);
   assert.match(migration, /group by f\.feedback, coalesce\(f\.reason_code, 'none'\)/);
 });
+
+
+test("learning candidate actions are owner-gated and evaluation uses the persisted proposal", () => {
+  assert.match(endpoint, /function assertNovaLearningOwner/);
+  assert.match(endpoint, /ctx\.user\.id !== ownerId/);
+  assert.match(endpoint, /nova\.learning\.propose/);
+  assert.match(endpoint, /nova\.learning\.evaluate/);
+  assert.match(endpoint, /nova\.learning\.review/);
+  assert.match(endpoint, /nova\.learning\.stage/);
+  assert.match(endpoint, /nova\.learning\.rollback/);
+  assert.match(endpoint, /select\("id,status,scope,workspace_id,proposal"\)/);
+  assert.match(endpoint, /evaluateNovaRetrievalCandidate\(candidateRow\.proposal \|\| \{\}\)/);
+  assert.match(endpoint, /p_match_threshold: retrievalConfig\.threshold/);
+  assert.match(endpoint, /p_match_count: retrievalConfig\.topK/);
+});
