@@ -60,3 +60,11 @@ Complete and evidence-verify Plivex Nova as a multilingual business intelligence
 ## Mission completion rule
 
 A pillar is complete only when code, integration, focused tests and required operational evidence all exist. CI success alone is not live-model or customer-workspace acceptance. The mission remains open while any required workstream is blocked, partial, unverified or awaiting an external source/credential/approval. Maintain this document and `docs/PLIVEX_AI_PROGRESS.md` as work proceeds.
+
+
+## User-selected reference repositories — 2026-12-11
+
+- Added a focused audit at `docs/NOVA_REFERENCE_REPOSITORY_AUDIT.md` for LibreChat, Chanakya AI (Niv AI), WrenAI and Libre WebUI. Mapped their useful patterns to the existing 25 pillars; no new pillar or parallel AI stack is authorized.
+- The review explicitly preserves Plivex's current React/Vite + Supabase/PostgreSQL + Cloudflare + Gemini architecture, Main Workspace isolation, and proposal → validation → explicit confirmation → execution → persisted readback for business writes.
+- License review is path-aware: LibreChat and Niv AI repositories declare MIT; Libre WebUI declares Apache-2.0; WrenAI is multi-licensed (core/sdk/skills/examples Apache-2.0, docs CC BY 4.0, and other paths may be AGPL-3.0). Any future source reuse requires checking the exact file and retaining notices; architecture-only inspiration is preferred.
+- These repositories do not replace or satisfy the missing original 2,000 Q&A corpus.
