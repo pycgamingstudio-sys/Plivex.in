@@ -120,7 +120,7 @@ test("an operations review loads Main Workspace analytics without requiring an a
   assert.equal(current.loadGlobalContext, true);
   assert.equal(current.requestClass, "multi_step");
   assert.equal(current.thinkingLevel, "high");
-  assert.equal(current.maxOutputTokens, 2600);
+  assert.equal(current.maxOutputTokens, 4096);
   assert.equal(getAssistantRequestPolicy({ needsAnalytics: true }).loadGlobalContext, false);
 });
 
