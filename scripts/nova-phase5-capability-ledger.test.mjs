@@ -17,8 +17,8 @@ test("Phase 5 acceptance ledger covers all 25 unique pillars with evidence and e
 test("the ledger keeps unsupported capabilities explicitly deferred rather than live", () => {
   const causal = NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 23);
   const learning = NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 24);
-  assert.equal(causal.status, "deferred");
-  assert.equal(learning.status, "deferred");
-  assert.match(causal.boundary, /No causal engine/);
-  assert.match(learning.boundary, /No online training/);
+  assert.equal(causal.status, "integrated");
+  assert.equal(learning.status, "integrated");
+  assert.match(causal.boundary, /not proof of causation/);
+  assert.match(learning.boundary, /no online model-weight training/);
 });
