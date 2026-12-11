@@ -1,0 +1,62 @@
+# PLIVEX NOVA — ULTIMATE BUSINESS INTELLIGENCE COMPLETION
+
+**Mission trigger:** `NOVA-ULTIMATE-START`  
+**Repository:** `pycgamingstudio-sys/Plivex.in`  
+**Working branch:** `feat/nova-ultimate-completion`  
+**Base:** `main` at `b2862ecd327386fcb263ad7c251f64f91bf54f03`  
+**Release rule:** no merge or production deployment without explicit owner approval. Existing production behavior and Main Workspace country support must remain intact.
+
+## Mission objective
+
+Complete and evidence-verify Plivex Nova as a multilingual business intelligence and business management assistant by integrating existing capabilities rather than duplicating them. Scope includes all 25 pillars, the original 2,000 Q&A corpus if it can be located, full Main Workspace business context, real tool lifecycle, controlled learning, audio-first multimodal support, and runtime evaluation.
+
+## Verified baseline at mission start
+
+- PR #401 (Phase 6 capability completion) is closed/merged. Its progress record states that the persistence migration, semantic retrieval foundations, durable bounded specialist workflows, feedback/learning lifecycle, causal-analysis helper, audio input and statistical cash-flow forecast were deployed.
+- PR #402 (Nova intelligence reliability) is merged and deployed. It corrected a false expense-command fast path and connected Main Workspace bank-statement movements to the statistical forecaster.
+- PR #405 (conversation clarification and interrupted-stream recovery) is merged. Cloudflare production deployment workflow succeeded.
+- Existing 25-pillar ledger remains the authoritative capability inventory; its statuses must be updated only with direct implementation and test evidence.
+- Existing Nova benchmark v1 is deterministic and does not call the live model. Existing answer-quality evaluator v1 evaluates supplied answer strings and does not measure live Gemini output.
+- Repository tree search found no clearly named 2,000 Q&A corpus. Searches for `2000 Q&A`, `2,000`, `knowledge base`, and `2000 questions` returned no matching repository results. Do not claim that corpus is integrated until its source is located and retrieved at runtime.
+
+## Workstreams and acceptance
+
+1. **Business understanding and context**
+   - Audit every supported Main Workspace module and country-aware data loader.
+   - Verify cross-module relationships, data freshness, source caps, unavailable-module disclosures, currency separation and evidence provenance.
+   - Test comprehensive natural-language business questions against authorized workspace fixtures.
+
+2. **25-pillar completion**
+   - Reconcile every ledger entry against active runtime code, imports, tests and deployment state.
+   - Finish partial/deferred pillars only where a safe, measurable implementation is justified.
+   - No arbitrary tool execution, silent memory writes, self-deployment or bypass of `assistant-confirm`.
+
+3. **2,000 Q&A knowledge corpus**
+   - Locate the exact source in repository, project assets or user-provided files.
+   - Validate count, duplicates, correctness, language coverage, versioning and provenance.
+   - Index through the existing consented knowledge pipeline and verify retrieval from actual Nova requests.
+   - If the source is absent, keep this item blocked rather than inventing replacement Q&A or claiming completion.
+
+4. **Reasoning, agents and business actions**
+   - Test bounded planning and durable checkpoint/replay behavior.
+   - Verify proposal → validation → user confirmation → execution → persisted readback.
+   - Exercise failures, retries, idempotency, cancellation, permissions and cross-workspace denial.
+
+5. **Learning and evaluation**
+   - Extend synthetic deterministic tests with controlled live-model evaluation only in a privacy-safe, cost-bounded environment.
+   - Measure answer grounding, citations, clarification quality, multi-turn continuity, tool success, latency, fallback and cost.
+   - Keep feedback and candidate lifecycle owner-controlled; require offline evaluation, approval, staged rollout and rollback.
+
+6. **Audio-first multimodal**
+   - Verify native audio input, transcription quality, Hindi/Hinglish intent and authorization separation.
+   - Preserve bounded payloads and non-persistence unless a separately approved retention design exists.
+   - Video remains deferred until audio acceptance is complete.
+
+7. **Compatibility and release**
+   - Preserve the single Main Workspace across IN, US, GB, AE, CA, AU and SG.
+   - Run assistant, global/country, browser, Deno, migration, lint, typecheck, build and CodeQL checks on the exact final head.
+   - Production migrations, secrets, provider/billing settings, merge and deployment require the established review and explicit approval.
+
+## Mission completion rule
+
+A pillar is complete only when code, integration, focused tests and required operational evidence all exist. CI success alone is not live-model or customer-workspace acceptance. The mission remains open while any required workstream is blocked, partial, unverified or awaiting an external source/credential/approval. Maintain this document and `docs/PLIVEX_AI_PROGRESS.md` as work proceeds.
