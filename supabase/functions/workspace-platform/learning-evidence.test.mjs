@@ -8,14 +8,14 @@ const [endpoint, migration] = await Promise.all([
 ]);
 
 test("learning evidence collection is owner-only and bounded to recent windows", () => {
-  const start = endpoint.indexOf("async function collectNovaLearningEvidence");
+  const start = endpoint.indexOf("async function manageNovaLearning");
   const end = endpoint.indexOf("\n}\n", start) + 2;
   const handler = endpoint.slice(start, end);
   assert.match(handler, /OWNER_AUTH_USER_ID/);
   assert.match(handler, /ctx\.user\.id/);
   assert.match(handler, /7 \* 86400000/);
   assert.match(handler, /90 \* 86400000/);
-  assert.match(handler, /nova_collect_learning_evidence/);
+  assert.match(handler, /nova_collect_learning_evidence/);\n  assert.match(handler, /evidence_id/);\n  assert.match(handler, /nova\.learning\.collect/);
   assert.match(migration, /having count\(\*\) >= 5/);
   assert.match(migration, /do update set sample_count = excluded\.sample_count/);
   assert.match(migration, /revoke all on function public\.nova_collect_learning_evidence/);
