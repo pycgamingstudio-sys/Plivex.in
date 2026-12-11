@@ -170,6 +170,38 @@ export function buildAssistantBusinessAnalytics(input = {}) {
     dateField: "date", valueField: "amount", currencyField: "currency_code",
   });
   return {
+    metricDefinitions: {
+      monthlyInvoiceTotals: {
+        source: "non-draft invoices excluding cancelled, void and written-off records",
+        formula: "sum invoice total grouped by issue month and currency",
+        meaning: "issued invoice value only; not collected cash or recognized accounting revenue",
+      },
+      monthlyRecordedExpenses: {
+        source: "loaded expense records with valid dates and explicit or unknown currency",
+        formula: "sum recorded expense amount grouped by expense month and currency",
+        meaning: "recorded expense value; payment status and cash outflow are not assumed",
+      },
+      openInvoiceCount: {
+        source: "loaded invoices excluding drafts, paid, cancelled, void and written-off records",
+        formula: "count of remaining invoice records",
+        meaning: "record count only; not an outstanding monetary balance",
+      },
+      overdueInvoiceCount: {
+        source: "open invoices with a valid due date before the supplied as-of date",
+        formula: "count of invoices where days overdue is greater than zero",
+        meaning: "overdue record count only; does not infer payment risk or amount",
+      },
+      lowStockCount: {
+        source: "loaded stock records with a valid quantity",
+        formula: "configured low-stock flag, or quantity at/below the item's threshold; missing thresholds default to 5",
+        meaning: "reorder signal; not a purchase recommendation or stock valuation",
+      },
+      overdueExpectedOrderCount: {
+        source: "open purchase orders with a valid expected date before the supplied as-of date",
+        formula: "count of open orders whose expected date has passed",
+        meaning: "delivery follow-up signal; not proof of supplier breach",
+      },
+    },
     insights,
     sales: {
       monthlyInvoiceTotals: monthlyInvoices,
