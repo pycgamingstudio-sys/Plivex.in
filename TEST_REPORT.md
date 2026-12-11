@@ -90,3 +90,20 @@ The migration adds contracts, contract versions, contract templates and signatur
 - [ ] Ask another admin to approve the old version. Check the signer and version before sharing.
 - [ ] Sign once on a phone. Open the PDF in Document Vault and compare it with the approved terms and signature.
 - [ ] Check the renewal alert and try an expired link. Ask local counsel which documents can use this workflow.
+
+## Phase 4 — Deep CRM
+
+Staff can configure sales pipelines and scoring, set deal owners or rotate assignments, track the expected close date and lost reason, and review forecasts by currency and salesperson. The public form submits leads through the workspace-platform Edge Function.
+
+The sales pipelines migration adds workspace_sales_pipelines, workspace_sales_deals and workspace_sales_intake. Main files include WorkspacePipelines.jsx, PublicLeadForm.jsx, WorkspaceCRMPanel.jsx, workspace-platform/index.ts and assistant-pipeline-tools.mjs.
+
+- All 52 browser tests passed on the public intake fix, including the Singapore sales pipeline and the public form retry. The application regression run recorded 973 global and 290 assistant tests passing.
+- A database test had retained the previous user's identity while switching to the service account. Commit 58c21f43 corrected the test identity. The local disposable migration replay then passed for tasks, support, contracts and CRM, including assignment retries, weighted forecast totals and cross-workspace denial.
+- Hosted lead capture on an external website remains UNVERIFIED. The final GitHub database run for the corrected test is pending verification.
+
+### Owner checklist
+
+- [ ] Assign two sample deals in rotation and check that different salespeople receive them.
+- [ ] Set a 200 INR deal to 50% and check that its weighted forecast is 100 INR.
+- [ ] Close a deal as lost and confirm its reason appears and its value leaves the open forecast.
+- [ ] Submit a sample enquiry from the embedded form and check that a retry creates only one lead.
