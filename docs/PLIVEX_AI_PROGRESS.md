@@ -512,3 +512,16 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Cloudflare Worker `plivex-in` production deployment succeeded in workflow `48602469528`; 76 assets uploaded, 41 reused.
 - Post-merge CI `48602469318`, CodeQL `48602469336`, and Cloudflare deploy `48602469528` all succeeded. PR validation also passed: 377 Node tests, 42 browser smoke checks (1 skipped), isolated migration replay, Phase 6 privacy/privilege assertions and disposable rollback verification.
 - A direct external HTTP page-open check was unavailable in this environment; deployment status is confirmed by the successful Cloudflare workflow and uploaded Worker artifact, not by claiming a separate browser smoke test.
+
+
+## Nova intelligence reliability mission — 2026-12-11
+
+- Reproduced and traced the reported failure to the deterministic expense fast path: its unbounded substring match treated the word `records` as the command `record` when the same business-analysis prompt mentioned `expenses`. That returned the old expense clarification before the LLM/router ran; the matching production request was HTTP 200 with request class `business` and provider/model `unknown`, consistent with an early deterministic return.
+- Audited the deployed assistant-chat source and Main Workspace context path. The existing statistical cash-flow forecaster was connected to the Global Workspace analytics path, but Main Workspace chat did not load `bank_statement_transactions` or attach that forecast to its live context.
+- Improved English/Hinglish business-review intent routing, including the exact reverse-order Hinglish phrasing `Mere business ko ... analyse karo` and hyphenated `cash-flow`; comprehensive reviews now request clients, leads, quotations, finance, inventory, purchasing and bank-statement context.
+- Replaced the expense substring detector with a tested explicit-command classifier and suppress its deterministic fast path during analytics reviews. Regression cases cover `historical records` and other multi-module analysis prompts so they cannot be mistaken for expense creation.
+- Connected workspace-RLS-scoped Main Workspace bank statement transactions to the existing statistical forecaster. It groups movements by month and currency, excludes excluded rows from unmatched counts, and continues to abstain unless six consecutive completed months are available.
+- Added a conditional evidence-led Business Intelligence response mode that prioritizes the latest request over unrelated older expense tasks, requires coverage/missing-data disclosure, avoids unsupported client-risk claims, and forbids invented forecasts.
+- Raised operations-review requests to the existing high-thinking multi-step profile (2,600 output-token budget). No new provider, secret, model-weight training, autonomous write, production migration or production deployment was introduced.
+- Added routing and request-policy regression tests. On PR #402 head `f92c359fd098542a574e8ccc08554fa8230c21b0`, `npm run test:assistant`, lint and typecheck completed successfully. Full CI, Edge Function validation, CodeQL and preview checks remain in progress; do not mark this mission production-ready until all checks pass and the live Main Workspace scenario is exercised.
+- PR #402 remains a draft and is not merged or deployed to production.
