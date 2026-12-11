@@ -17,7 +17,7 @@ Complete and evidence-verify Plivex Nova as a multilingual business intelligence
 - PR #405 (conversation clarification and interrupted-stream recovery) is merged. Cloudflare production deployment workflow succeeded.
 - Existing 25-pillar ledger remains the authoritative capability inventory; its statuses must be updated only with direct implementation and test evidence.
 - Existing Nova benchmark v1 is deterministic and does not call the live model. Existing answer-quality evaluator v1 evaluates supplied answer strings and does not measure live Gemini output.
-- Repository tree search found no clearly named 2,000 Q&A corpus. Searches for `2000 Q&A`, `2,000`, `knowledge base`, and `2000 questions` returned no matching repository results. Do not claim that corpus is integrated until its source is located and retrieved at runtime.
+- Repository tree search found no clearly named 2,000 Q&A corpus. Searches for `2000 Q&A`, `2,000`, `knowledge base`, and `2000 questions` returned no matching repository results. A Library search found only the architecture/handoff blueprint, not the Q&A corpus. Read-only production inspection found no corpus table and no stored objects in either existing Storage bucket. Do not claim that corpus is integrated until its source is located and retrieved at runtime.
 
 ## Workstreams and acceptance
 
