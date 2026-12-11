@@ -100,4 +100,24 @@ BEGIN
 END;
 $phase6_learning_evidence_collector$;
 
+
+DO $phase6_learning_evidence_execution$
+DECLARE
+  v_count integer;
+BEGIN
+  SELECT count(*) INTO v_count
+  FROM public.nova_collect_learning_evidence(now() - interval '1 hour', now() - interval '1 minute');
+  IF v_count <> 0 THEN
+    RAISE EXCEPTION 'Empty feedback window must not create learning evidence';
+  END IF;
+
+  BEGIN
+    PERFORM * FROM public.nova_collect_learning_evidence(now() - interval '8 days', now() - interval '1 minute');
+    RAISE EXCEPTION 'Overlong learning evidence windows must be rejected';
+  EXCEPTION WHEN OTHERS THEN
+    IF SQLERRM <> 'INVALID_LEARNING_EVIDENCE_WINDOW' THEN RAISE; END IF;
+  END;
+END;
+$phase6_learning_evidence_execution$;
+
 SELECT 'PASS: Phase 6 vector, workspace-scoped checkpoints, privacy-minimized feedback, anonymized learning and service-role-only RPC grants' AS result;
