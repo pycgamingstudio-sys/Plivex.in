@@ -569,3 +569,10 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Read-only production telemetry from the mission audit showed at least one `gemini_stream_MAX_TOKENS` failure, alongside provider timeouts. Tracing the active shared request policy showed that multi-step/analytics turns were capped at 2,600 output tokens while simple/business turns had smaller bounded profiles.
 - Raised only the multi-step/analytics profile to 4,096 output tokens; simple (1,200) and standard business (1,800) profiles remain unchanged. This gives complex structured business answers more room without globally increasing every request's token use.
 - Added/updated policy regression assertions for compound intents and analytics. This is a bounded mitigation for output truncation, not proof that all MAX_TOKENS events or latency failures are solved. Exact-head CI and authenticated live-model checks are still required.
+
+
+## Runtime-wiring audit correction — 2026-12-11
+
+- A deeper source trace found that several Phase 6 building blocks had been overstated in the 25-pillar ledger. The workflow state machine is pure/in-memory; although the Phase 6 migration defines durable workflow tables and RPCs, the active assistant-chat entrypoint does not call that lifecycle. Likewise, vector chunk helpers/schema/RPC exist but the assistant-chat request path does not invoke embedding generation or hybrid vector retrieval. Learning governance helpers/schema exist, but the end-to-end live feedback-to-candidate lifecycle is not wired.
+- Corrected pillars 2, 4, 13 and 24 from `integrated` to `partial` with explicit runtime boundaries and regression assertions. This intentionally removes unsupported completion claims before implementation.
+- Lexical OCR-document retrieval remains wired; the original 2,000 Q&A corpus remains absent. This correction is not the completion of those pillars; their runtime integration remains a mission blocker.
