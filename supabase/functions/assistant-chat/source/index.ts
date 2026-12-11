@@ -8,6 +8,7 @@ import { validateInvoiceReminderAgainstContext } from "../../_shared/assistant-i
 import { validateGlobalInvoiceDraftAgainstContext } from "../../_shared/assistant-global-invoice-validation.mjs";
 import { validateGlobalRecordUpdateAgainstContext } from "../../_shared/assistant-global-record-update-validation.mjs";
 import { generateWithFallback } from "../../_shared/assistant-model-router.mjs";
+import { readAssistantRequestBody } from "../../_shared/assistant-request-body.mjs";
 import { validateAssistantAttachment } from "../../_shared/assistant-attachment.mjs";
 import { validateAssistantAudioAttachment } from "../../_shared/assistant-attachment.mjs";
 import { buildNovaStatisticalCashflowForecast } from "../../_shared/assistant-statistical-cashflow-forecast.mjs";
@@ -338,7 +339,9 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       email: globalUser?.email || "",
       full_name: globalUser?.full_name || profileResult.data?.full_name || "",
     };
-    const body = await req.json();
+    const parsedBody = await readAssistantRequestBody(req);
+    if (!parsedBody.ok) return json({ error: "The request was incomplete. Please retry." }, 400);
+    const body = parsedBody.body;
     const memoryQueryText = Array.isArray(body?.messages)
       ? [...body.messages].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || ""
       : "";
