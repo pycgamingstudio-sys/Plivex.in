@@ -606,3 +606,9 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Applied WrenAI-inspired metric governance to the Nova system prompt: the model is explicitly required to use the metricDefinitions source/formula/meaning already included in the loaded businessAnalytics context and preserve caveats (invoice totals vs collected cash, expenses vs paid cash, counts vs balances, reorder flags vs valuation, late POs vs confirmed supplier breach).
 - Investigated a CI regression on head `a7aa3e7`: 675/676 global tests passed; the only failure was the expected source-snapshot equality test because assistant-chat/index.ts had changed but assistant-chat/source/index.ts had not been synced. Updated the source snapshot to match the entrypoint exactly. Latest branch head now includes the sync; acceptance is pending checks for the latest head.
 - Reference audit updated with the actual repo identities, existing Plivex capabilities reused, changes made, and no-duplication boundaries. No third-party application code, backend, desktop shell or paid model/provider was transplanted.
+
+
+## Persisted learning lifecycle integration test — 2026-12-11
+
+- Expanded the disposable PostgreSQL Phase 6 integration test to execute two anonymized retrieval candidates through persisted proposal, offline evaluation, explicit approval, 100% baseline activation, 10% staging, rollout adjustment to 25%, rollback and audit-event readback. It asserts that rollback restores the prior active configuration and marks the staged candidate/config rolled back.
+- Updated pillar 24 evidence to include the SQL integration test. It remains `partial`: CI now proves the database lifecycle and rollback, but no authenticated owner session has yet exercised the complete Edge Function path against a real signed-in owner account. No production data was used.
