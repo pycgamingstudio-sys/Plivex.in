@@ -1,45 +1,45 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../../_shared/assistant-conversation-parsers.mjs";
-import { validateAssistantAction } from "../../_shared/assistant-action-validation.mjs";
-import { createAssistantRequestMetric, createAssistantSloAlert } from "../../_shared/assistant-observability.mjs";
-import { persistNovaRequestMetric } from "../../_shared/assistant-metric-persistence.mjs";
-import { persistNovaSloAlert } from "../../_shared/assistant-slo-alert-persistence.mjs";
-import { validateInvoiceReminderAgainstContext } from "../../_shared/assistant-invoice-reminder-validation.mjs";
-import { validateGlobalInvoiceDraftAgainstContext } from "../../_shared/assistant-global-invoice-validation.mjs";
-import { validateGlobalRecordUpdateAgainstContext } from "../../_shared/assistant-global-record-update-validation.mjs";
-import { generateWithFallback } from "../../_shared/assistant-model-router.mjs";
-import { readAssistantRequestBody } from "../../_shared/assistant-request-body.mjs";
-import { validateAssistantAttachment } from "../../_shared/assistant-attachment.mjs";
-import { validateAssistantAudioAttachment } from "../../_shared/assistant-attachment.mjs";
-import { buildNovaStatisticalCashflowForecast } from "../../_shared/assistant-statistical-cashflow-forecast.mjs";
-import { buildNovaBankStatementCashMovements } from "../../_shared/assistant-bank-statement-cashflow.mjs";
-import { isExplicitExpenseCreateRequest } from "../../_shared/assistant-expense-command-intent.mjs";
-import { validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
-import { validateGlobalBranchAgainstContext } from "../../_shared/assistant-global-branch-validation.mjs";
-import { validateGlobalMemberPermissionAgainstContext } from "../../_shared/assistant-global-member-permission-validation.mjs";
-import { validateGlobalApprovalRequestAgainstContext } from "../../_shared/assistant-global-approval-validation.mjs";
-import { validateGlobalApprovalDecisionAgainstContext } from "../../_shared/assistant-global-approval-decision-validation.mjs";
-import { routeExpenseActionForWorkspace } from "../../_shared/assistant-expense-workspace-routing.mjs";
-import { validateGlobalStockAdjustmentAgainstContext } from "../../_shared/assistant-global-stock-adjustment-validation.mjs";
-import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../../_shared/assistant-tool-registry.mjs";
-import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../../_shared/assistant-intent-planner.mjs";
-import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../../_shared/assistant-business-analytics.mjs";
-import { buildNovaAnalyticsDataCoverage } from "../../_shared/assistant-analytics-data-coverage.mjs";
-import { detectSupplementaryContextNeeds } from "../../_shared/assistant-context-intent.mjs";
-import { buildConversationRoutingText } from "../../_shared/assistant-conversation-context.mjs";
-import { buildNovaConversationRecallContext, buildNovaConversationRecallQuery, isNovaConversationRecallRequest, rankNovaMemoryContext } from "../../_shared/assistant-memory-retrieval.mjs";
-import { buildNovaDocumentKnowledgeQuery, isNovaDocumentKnowledgeRequest } from "../../_shared/assistant-document-knowledge.mjs";
-import { getLiveContextQueryPlan, isOperationsReviewRequest } from "../../_shared/assistant-context-query-plan.mjs";
-import { getAssistantRequestPolicy } from "../../_shared/assistant-request-policy.mjs";
-import { detectPurchasingWriteIntent } from "../../_shared/assistant-purchasing-write-intent.mjs";
-import { validatePurchaseOrderAgainstContext } from "../../_shared/assistant-purchase-order-context.mjs";
-import { validateGoodsReceiptAgainstContext } from "../../_shared/assistant-goods-receipt-context.mjs";
-import { consumeNovaRequestQuota } from "../../_shared/assistant-rate-limit.mjs";
-import { buildNovaResponseBlocks } from "../../_shared/assistant-nova-response-blocks.mjs";
-import { buildNovaRelationshipGraph } from "../../_shared/assistant-relationship-graph.mjs";
-import { verifyNovaResponse } from "../../_shared/assistant-response-verification.mjs";
-import { buildNovaContextEvidence } from "../../_shared/assistant-context-evidence.mjs";
-import { buildAgtiOwnerContext, readAgtiAssuranceLevel, shouldLoadAgtiOwnerContext } from "../../_shared/agti-owner-context.mjs";
+import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../_shared/assistant-conversation-parsers.mjs";
+import { validateAssistantAction } from "../_shared/assistant-action-validation.mjs";
+import { createAssistantRequestMetric, createAssistantSloAlert } from "../_shared/assistant-observability.mjs";
+import { persistNovaRequestMetric } from "../_shared/assistant-metric-persistence.mjs";
+import { persistNovaSloAlert } from "../_shared/assistant-slo-alert-persistence.mjs";
+import { validateInvoiceReminderAgainstContext } from "../_shared/assistant-invoice-reminder-validation.mjs";
+import { validateGlobalInvoiceDraftAgainstContext } from "../_shared/assistant-global-invoice-validation.mjs";
+import { validateGlobalRecordUpdateAgainstContext } from "../_shared/assistant-global-record-update-validation.mjs";
+import { generateWithFallback } from "../_shared/assistant-model-router.mjs";
+import { readAssistantRequestBody } from "../_shared/assistant-request-body.mjs";
+import { validateAssistantAttachment } from "../_shared/assistant-attachment.mjs";
+import { validateAssistantAudioAttachment } from "../_shared/assistant-attachment.mjs";
+import { buildNovaStatisticalCashflowForecast } from "../_shared/assistant-statistical-cashflow-forecast.mjs";
+import { buildNovaBankStatementCashMovements } from "../_shared/assistant-bank-statement-cashflow.mjs";
+import { isExplicitExpenseCreateRequest } from "../_shared/assistant-expense-command-intent.mjs";
+import { validateGlobalStockTransferAgainstContext } from "../_shared/assistant-global-stock-transfer-validation.mjs";
+import { validateGlobalBranchAgainstContext } from "../_shared/assistant-global-branch-validation.mjs";
+import { validateGlobalMemberPermissionAgainstContext } from "../_shared/assistant-global-member-permission-validation.mjs";
+import { validateGlobalApprovalRequestAgainstContext } from "../_shared/assistant-global-approval-validation.mjs";
+import { validateGlobalApprovalDecisionAgainstContext } from "../_shared/assistant-global-approval-decision-validation.mjs";
+import { routeExpenseActionForWorkspace } from "../_shared/assistant-expense-workspace-routing.mjs";
+import { validateGlobalStockAdjustmentAgainstContext } from "../_shared/assistant-global-stock-adjustment-validation.mjs";
+import { normalizeAssistantActionBatch, ASSISTANT_WRITE_TOOLS } from "../_shared/assistant-tool-registry.mjs";
+import { buildBusinessIntentHints, classifyNovaExtendedWriteActions } from "../_shared/assistant-intent-planner.mjs";
+import { buildAssistantBusinessAnalytics, groupNumericTotals } from "../_shared/assistant-business-analytics.mjs";
+import { buildNovaAnalyticsDataCoverage } from "../_shared/assistant-analytics-data-coverage.mjs";
+import { detectSupplementaryContextNeeds } from "../_shared/assistant-context-intent.mjs";
+import { buildConversationRoutingText } from "../_shared/assistant-conversation-context.mjs";
+import { buildNovaConversationRecallContext, buildNovaConversationRecallQuery, isNovaConversationRecallRequest, rankNovaMemoryContext } from "../_shared/assistant-memory-retrieval.mjs";
+import { buildNovaDocumentKnowledgeQuery, isNovaDocumentKnowledgeRequest } from "../_shared/assistant-document-knowledge.mjs";
+import { getLiveContextQueryPlan, isOperationsReviewRequest } from "../_shared/assistant-context-query-plan.mjs";
+import { getAssistantRequestPolicy } from "../_shared/assistant-request-policy.mjs";
+import { detectPurchasingWriteIntent } from "../_shared/assistant-purchasing-write-intent.mjs";
+import { validatePurchaseOrderAgainstContext } from "../_shared/assistant-purchase-order-context.mjs";
+import { validateGoodsReceiptAgainstContext } from "../_shared/assistant-goods-receipt-context.mjs";
+import { consumeNovaRequestQuota } from "../_shared/assistant-rate-limit.mjs";
+import { buildNovaResponseBlocks } from "../_shared/assistant-nova-response-blocks.mjs";
+import { buildNovaRelationshipGraph } from "../_shared/assistant-relationship-graph.mjs";
+import { verifyNovaResponse } from "../_shared/assistant-response-verification.mjs";
+import { buildNovaContextEvidence } from "../_shared/assistant-context-evidence.mjs";
+import { buildAgtiOwnerContext, readAgtiAssuranceLevel, shouldLoadAgtiOwnerContext } from "../_shared/agti-owner-context.mjs";
 
 function persistNovaMetricInBackground(metric: Record<string, unknown>, alert: Record<string, unknown> | null = null) {
   const url = Deno.env.get("SUPABASE_URL");
@@ -710,6 +710,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       "MAIN WORKSPACE SALES ANALYTICS: When globalBusinessContext.sales_analytics is present, use its six-month invoice counts and sales totals grouped by month and currency. These are invoice-issue totals, not collected cash or recognized accounting revenue. Preserve the currency on every row; if sales_analytics_unavailable is true, do not infer zero sales." ,
       "GLOBAL WORKSPACE AGGREGATE ANALYTICS: When globalBusinessContext.business_analytics is present and verified, use its full workspace-scoped aggregates for sales, receivables, recorded expenses, inventory, procurement, cash-flow forecast and imported bank movements instead of summing the capped 100-row record snapshots. Use analytics_coverage to state source counts and the requested period. Keep every monetary total grouped by currency; never add INR, USD, GBP, AED, CAD, AUD or SGD together. receivables_analytics contains invoice balances after recorded payments and overdue amounts; purchase_bills_analytics contains open/overdue supplier bill liabilities grouped by currency. inventory_analytics.low_stock_count is null when reorder thresholds are not configured; do not call that zero low stock. If actual_cash_movements is empty and analytics_coverage.bank_statement_transaction_count is zero, say no bank statements were imported, not that the business has zero cash. These operational aggregates are not posted-ledger profit or a live bank balance. If business_analytics_unavailable is true, do not estimate these totals from record samples.",
       operationsReview ? "OPERATIONS REVIEW: Start with concrete findings from verified business_analytics.insights and analytics_coverage, or the loaded and available businessAnalytics sources for a compatibility workspace. For each material issue give the observed evidence and one practical next step, prioritizing overdue receivables, inventory risks, and late supplier orders when present. Missing posted financial statements or imported bank records limit only accounting or bank conclusions. They do not prevent reviewing other verified records. If no operating signals were found, explain which checks ran and any coverage gaps without declaring the business problem-free. If data could not be read, say which sources were unavailable. Never propose a write for the review itself." : "",
+      "GOVERNED BUSINESS METRICS: When businessAnalytics.metricDefinitions is present, use its source, formula and meaning as the definition of each metric. Do not silently substitute a different calculation or describe invoice issue totals as cash collected, recorded expenses as paid cash, record counts as balances, low-stock flags as stock valuation, or overdue purchase orders as confirmed supplier breaches. If a requested metric has no definition or required source coverage, explain the gap instead of inventing a formula.",
       "PROACTIVE BUSINESS INSIGHTS: Use businessAnalytics.insights to highlight overdue receivables, low stock, expired or soon-to-expire batches, and overdue purchase orders when relevant. Use businessAnalytics.sales.monthlyInvoiceTotals and businessAnalytics.expenses.monthlyRecordedExpenses for historical monthly trends, always state the currency, and disclose that these are loaded-record samples. Invoice totals are not collected cash or recognized profit; expense records do not prove paid cash outflow. These are operational indicators derived only from loaded rows, not guarantees or accounting balances. Never claim an issue is absent when its source module is unavailable.",
       "Do not invent facts or totals. Distinguish an empty result from an unavailable module: if unavailableModules lists a module, its empty records/default zero are NOT evidence that the workspace has no records or a zero balance. Tell the user that module could not be read and do not calculate or assert its totals. The lists are recent samples and summaries are calculated only from successfully loaded rows; disclose the stated limit when relevant.",
       "IMAGE-ONLY REQUESTS: If the user attaches a photo without any instruction, do not assume it is an expense, payment or inventory request. Briefly identify what the image appears to show, extract useful visible business information with uncertainty clearly stated, and ask what the user wants to do next. Never create or propose a record from an image alone unless the user clearly asks for that action.",
