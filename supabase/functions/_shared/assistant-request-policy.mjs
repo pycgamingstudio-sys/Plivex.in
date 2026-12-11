@@ -68,6 +68,6 @@ export function getAssistantRequestPolicy({
     multiStepTurn,
     requestClass,
     thinkingLevel: simpleConversationalTurn ? "low" : multiStepTurn ? "high" : "medium",
-    maxOutputTokens: simpleConversationalTurn ? 1200 : multiStepTurn ? 2600 : 1800,
+    maxOutputTokens: simpleConversationalTurn ? 1200 : multiStepTurn ? 4096 : 1800,
   };
 }
