@@ -7,6 +7,7 @@ test("recognizes explicit English and Hinglish expense creation commands", () =>
   assert.equal(isExplicitExpenseCreateRequest("Add expense: salary 5000"), true);
   assert.equal(isExplicitExpenseCreateRequest("Expense add karo: salary 5000"), true);
   assert.equal(isExplicitExpenseCreateRequest("Kharcha jod do: office rent 12000"), true);
+  assert.equal(isExplicitExpenseCreateRequest("खर्च जोड़ो: ऑफिस किराया 12000"), true);
 });
 
 test("does not mistake analytics requests or plural historical records for expense creation", () => {
