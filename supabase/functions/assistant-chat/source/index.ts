@@ -12,6 +12,7 @@ import { validateAssistantAttachment } from "../../_shared/assistant-attachment.
 import { validateAssistantAudioAttachment } from "../../_shared/assistant-attachment.mjs";
 import { buildNovaStatisticalCashflowForecast } from "../../_shared/assistant-statistical-cashflow-forecast.mjs";
 import { buildNovaBankStatementCashMovements } from "../../_shared/assistant-bank-statement-cashflow.mjs";
+import { isExplicitExpenseCreateRequest } from "../../_shared/assistant-expense-command-intent.mjs";
 import { validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
 import { validateGlobalBranchAgainstContext } from "../../_shared/assistant-global-branch-validation.mjs";
 import { validateGlobalMemberPermissionAgainstContext } from "../../_shared/assistant-global-member-permission-validation.mjs";
@@ -810,11 +811,10 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     // make their draft/confirmation depend on a model producing a valid action.
     const latestExpenseUserText = [...incoming].reverse().find((item: any) => item?.role !== "assistant")?.content || "";
     const previousExpenseAssistantText = [...incoming].reverse().find((item: any) => item?.role === "assistant")?.content || "";
-    const startsExpenseCommand = /(?:expense|kharcha|kharch|खर्च)/i.test(latestExpenseUserText)
-      && /(?:add|create|save|record|jod(?:o|na)?|बनाओ|जोड़ो)/i.test(latestExpenseUserText);
+    const startsExpenseCommand = isExplicitExpenseCreateRequest(latestExpenseUserText);
     const confirmsExpenseDraft = /^(?:(?:theek(?:\s+hai)?|ठीक(?:\s+है)?|haan|हाँ|yes|confirm)(?:\s+(?:add\s+kar\s+do|jod\s+do|add\s+it|save\s+it|जोड़\s+दो))?|add(?:\s+it)?|save(?:\s+it)?|add\s+kar\s+do|jod\s+do|जोड़\s+दो)[.!\s]*$/i.test(String(latestExpenseUserText).trim())
       && /expense draft ready|review and confirm to save|expense details are ready/i.test(String(previousExpenseAssistantText));
-    if (startsExpenseCommand || confirmsExpenseDraft) {
+    if (!operationsReview && (startsExpenseCommand || confirmsExpenseDraft)) {
       const deterministicExpense = parseExpenseConversation(incoming);
       if (deterministicExpense?.pending) return json({ reply: deterministicExpense.reply });
       if (deterministicExpense?.action) {
