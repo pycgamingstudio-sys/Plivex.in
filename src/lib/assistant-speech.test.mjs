@@ -31,3 +31,13 @@ test("replaces interim voice transcript instead of appending duplicate recogniti
   assert.equal(mergeAssistantVoiceTranscript("Mere liye", results), "Mere liye invoice banao kal ke liye");
   assert.equal(mergeAssistantVoiceTranscript("", []), "");
 });
+
+test("detects common Roman Hindi/Hinglish even when browser preference is English", () => {
+  assert.equal(getAssistantSpeechLanguage("Mera invoice dikhao", "en-US"), "hi-IN");
+  assert.equal(getAssistantSpeechLanguage("Invoice banao", "en-US"), "hi-IN");
+  assert.equal(getAssistantSpeechLanguage("Aapka invoice ready hai", "en-US"), "hi-IN");
+});
+
+test("does not misclassify ordinary English as Roman Hindi", () => {
+  assert.equal(getAssistantSpeechLanguage("Please show my invoice", "en-US"), "en-IN");
+});
