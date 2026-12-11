@@ -412,7 +412,7 @@ async function manageNovaLearning(ctx: any, body: any) {
       .eq("id", candidateId).eq("scope", "global_anonymized").is("workspace_id", null).eq("status", "proposed").maybeSingle();
     if (candidateReadError || !candidateRow) throw new Error("LEARNING_CANDIDATE_NOT_EVALUABLE");
     const evaluation = evaluateNovaRetrievalCandidate(candidateRow.proposal || {});
-    if (!evaluation.ok || !("baseline" in evaluation)) throw new Error(evaluation.error);
+    if (!evaluation.ok || !("baseline" in evaluation)) throw new Error("INVALID_RETRIEVAL_CANDIDATE_CONFIG");
     const { data, error } = await ctx.admin.rpc("nova_evaluate_learning_candidate", {
       p_candidate_id: candidateId, p_actor_id: ctx.user.id,
       p_evaluation: { caseCount: evaluation.caseCount, baseline: evaluation.baseline, proposed: evaluation.proposed, adversarialPassed: evaluation.adversarialPassed, workspaceIsolationPassed: evaluation.workspaceIsolationPassed },
