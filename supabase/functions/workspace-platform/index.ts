@@ -407,7 +407,11 @@ async function manageNovaLearning(ctx: any, body: any) {
   if (action === "nova.learning.evaluate") {
     const candidateId = clean(body.candidateId, 36);
     if (!validUuid(candidateId)) throw new Error("INVALID_CANDIDATE_ID");
-    const evaluation = evaluateNovaRetrievalCandidate(body.proposal || {});
+    const { data: candidateRow, error: candidateReadError } = await ctx.admin.from("nova_learning_candidates")
+      .select("id,status,scope,workspace_id,proposal")
+      .eq("id", candidateId).eq("scope", "global_anonymized").is("workspace_id", null).eq("status", "proposed").maybeSingle();
+    if (candidateReadError || !candidateRow) throw new Error("LEARNING_CANDIDATE_NOT_EVALUABLE");
+    const evaluation = evaluateNovaRetrievalCandidate(candidateRow.proposal || {});
     if (!evaluation.ok) throw new Error(evaluation.error);
     const { data, error } = await ctx.admin.rpc("nova_evaluate_learning_candidate", {
       p_candidate_id: candidateId, p_actor_id: ctx.user.id,
