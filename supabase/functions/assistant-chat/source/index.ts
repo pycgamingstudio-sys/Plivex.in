@@ -1,3 +1,4 @@
+import { hrIntent, hrReply } from "../../_shared/assistant-hr-tools.mjs";
 import { marketingIntent, marketingReply } from "../../_shared/assistant-marketing-tools.mjs";
 import { pipelineIntent, pipelineReply } from "../../_shared/assistant-pipeline-tools.mjs";
 import { contractIntent, contractReply } from "../../_shared/assistant-contract-tools.mjs";
@@ -380,6 +381,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    const hr=hrIntent(latestUserText);
+    if(hr)return json({reply:await hrReply(supabase,profileResult.data?.workspace_id,user.id,hr)});
     const marketing=marketingIntent(latestUserText);
     if(marketing)return json({reply:await marketingReply(supabase,profileResult.data?.workspace_id,marketing)});
     const pipeline = pipelineIntent(latestUserText);

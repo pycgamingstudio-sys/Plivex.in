@@ -49,6 +49,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let submission;
     let quotation;
     const tasks = [];
+    const attendance=[];
     const marketingCampaigns=[];
     const staffTickets = [];
     const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
@@ -81,6 +82,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if(path==="/rest/v1/workspace_hr_attendance") return respond(attendance);
+      if(path==="/rest/v1/rpc/main_workspace_hr_command"){
+        const {cmd,k}=request.postDataJSON();
+        if(cmd==="check_in") attendance.push({id:k,checked_in:new Date().toISOString()});
+        if(cmd==="check_out") attendance[0].checked_out=new Date().toISOString();
+        return respond({ok:true,id:k});
+      }
       if (path === "/rest/v1/workspace_marketing_campaigns") return respond(marketingCampaigns);
       if (path === "/rest/v1/workspace_marketing_audiences") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000001",name:"Retail"}]);
       if (path === "/rest/v1/workspace_marketing_templates") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000002",name:"Launch template"}]);
@@ -240,6 +248,14 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
       await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
+    }
+    if(countryCode==="AU"){
+      await page.setViewportSize({width:393,height:852});await page.goto("/workspace/hr");
+      await page.getByRole("button",{name:"Check in",exact:true}).click();
+      await expect(page.getByText(/· Checked in/)).toBeVisible();
+      await page.getByRole("button",{name:"Check out",exact:true}).click();
+      await expect.poll(()=>Boolean(attendance[0]?.checked_out)).toBe(true);
+      await page.setViewportSize({width:1365,height:900});
     }
     if (countryCode === "US") {
       await page.goto("/workspace/campaigns");
