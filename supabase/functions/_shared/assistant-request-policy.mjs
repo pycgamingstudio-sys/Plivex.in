@@ -58,7 +58,7 @@ export function getAssistantRequestPolicy({
     needsWorkspaceContext || needsPurchasingContext || needsGlobalContext || hasImage || needsAnalytics
   );
   const safeIntentCount = Number.isInteger(intentCount) && intentCount > 0 ? intentCount : 0;
-  const multiStepTurn = safeIntentCount > 1 || (needsPurchasingContext && hasWriteIntent);
+  const multiStepTurn = safeIntentCount > 1 || (needsPurchasingContext && hasWriteIntent) || needsAnalytics;
   const simpleConversationalTurn = !hasBusinessContext && safeIntentCount === 0 && !hasWriteIntent;
   const requestClass = simpleConversationalTurn ? "simple" : multiStepTurn ? "multi_step" : "business";
   return {
