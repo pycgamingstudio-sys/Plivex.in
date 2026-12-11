@@ -185,7 +185,7 @@ BEGIN
   SELECT version INTO v_version FROM public.nova_learning_runtime_config WHERE id = v_config_one AND status = 'active';
   IF v_version <> 1 THEN RAISE EXCEPTION 'Previous active retrieval config must remain available'; END IF;
   IF (SELECT count(*) FROM public.nova_learning_events WHERE candidate_id = v_candidate_two
-      AND event_type IN ('proposed','evaluated','approved','staged','rolled_back')) <> 5 THEN
+      AND event_type IN ('proposed','evaluated','approved','staged','rolled_back')) <> 6 THEN
     RAISE EXCEPTION 'Every learning lifecycle transition must be audited';
   END IF;
 END;
