@@ -92,7 +92,7 @@ const cases = [
     id: "forecast.abstains-without-history",
     pillar: "grounded-forecasting",
     prompt: "Forecast next month's cash flow with no imported bank history.",
-    run: () => buildNovaStatisticalCashflowForecast({ movements: [], asOfDate: "2026-07-15" }).status === "unavailable",
+    run: () => buildNovaStatisticalCashflowForecast({ movements: [], asOfDate: "2026-07-15" }).status === "insufficient_history",
   },
   {
     id: "forecast.uses-complete-six-month-history",
