@@ -72,7 +72,8 @@ BEGIN
     'public.nova_review_learning_candidate(uuid,uuid,text)',
     'public.nova_stage_learning_candidate(uuid,uuid,integer)',
     'public.nova_set_learning_rollout(uuid,uuid,integer)',
-    'public.nova_rollback_learning_candidate(uuid,uuid,text)'
+    'public.nova_rollback_learning_candidate(uuid,uuid,text)',
+    'public.nova_collect_learning_evidence(timestamp with time zone,timestamp with time zone)'
   ] LOOP
     IF has_function_privilege('anon',v_signature,'EXECUTE')
       OR has_function_privilege('authenticated',v_signature,'EXECUTE')
@@ -82,5 +83,21 @@ BEGIN
   END LOOP;
 END;
 $phase6_function_privileges$;
+
+
+DO $phase6_learning_evidence_collector$
+DECLARE
+  v_definition text;
+BEGIN
+  SELECT pg_get_functiondef('public.nova_collect_learning_evidence(timestamptz,timestamptz)'::regprocedure)
+  INTO v_definition;
+  IF v_definition NOT ILIKE '%having count(*) >= 5%'
+    OR v_definition NOT ILIKE '%group by f.feedback%'
+    OR v_definition ILIKE '%message_id%'
+    OR v_definition ILIKE '%workspace_id%' THEN
+    RAISE EXCEPTION 'Learning evidence collector must retain only thresholded feedback/reason aggregates';
+  END IF;
+END;
+$phase6_learning_evidence_collector$;
 
 SELECT 'PASS: Phase 6 vector, workspace-scoped checkpoints, privacy-minimized feedback, anonymized learning and service-role-only RPC grants' AS result;
