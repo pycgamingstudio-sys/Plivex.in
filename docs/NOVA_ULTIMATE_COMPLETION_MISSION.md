@@ -17,7 +17,7 @@ Complete and evidence-verify Plivex Nova as a multilingual business intelligence
 - PR #405 (conversation clarification and interrupted-stream recovery) is merged. Cloudflare production deployment workflow succeeded.
 - Existing 25-pillar ledger remains the authoritative capability inventory; its statuses must be updated only with direct implementation and test evidence.
 - Existing Nova benchmark v1 is deterministic and does not call the live model. Existing answer-quality evaluator v1 evaluates supplied answer strings and does not measure live Gemini output.
-- Repository tree search found no clearly named 2,000 Q&A corpus. Searches for `2000 Q&A`, `2,000`, `knowledge base`, and `2000 questions` returned no matching repository results. A Library search found only the architecture/handoff blueprint, not the Q&A corpus. Read-only production inspection found no corpus table and no stored objects in either existing Storage bucket. Do not claim that corpus is integrated until its source is located and retrieved at runtime.
+- Repository and Library searches did not locate the original 2,000 Q&A corpus. On 2026-12-11 the owner explicitly waived this requirement; it is not an acceptance blocker and must not be recreated or falsely claimed as integrated.
 
 ## Workstreams and acceptance
 
@@ -65,7 +65,7 @@ A pillar is complete only when code, integration, focused tests and required ope
 - Added a focused audit at `docs/NOVA_REFERENCE_REPOSITORY_AUDIT.md` for LibreChat, Chanakya AI (Niv AI), WrenAI and Libre WebUI. Mapped their useful patterns to the existing 25 pillars; no new pillar or parallel AI stack is authorized.
 - The review explicitly preserves Plivex's current React/Vite + Supabase/PostgreSQL + Cloudflare + Gemini architecture, Main Workspace isolation, and proposal → validation → explicit confirmation → execution → persisted readback for business writes.
 - License review is path-aware: LibreChat and Niv AI repositories declare MIT; Libre WebUI declares Apache-2.0; WrenAI is multi-licensed (core/sdk/skills/examples Apache-2.0, docs CC BY 4.0, and other paths may be AGPL-3.0). Any future source reuse requires checking the exact file and retaining notices; architecture-only inspiration is preferred.
-- These repositories do not replace or satisfy the missing original 2,000 Q&A corpus.
+- These repositories are not substitutes for the original corpus; the owner has waived that corpus requirement, so no substitute is needed.
 
 
 ## Additional runtime reliability fix — 2026-12-11
