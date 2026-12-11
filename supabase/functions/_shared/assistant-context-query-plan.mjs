@@ -23,18 +23,20 @@ export function getLiveContextQueryPlan(userText = "") {
   const profileIntent = matches(text, /\b(business profile|company profile|business details|gstin|tax registration|my business|workspace settings|country|currency)\b|व्यवसाय प्रोफाइल|जीएसटीआईएन/);
   const invoiceCreateIntent = matches(text, /\b(create|make|new|draft|prepare|bana|banao|banana)\b.*\b(invoice|bill|quotation|quote)\b|\b(invoice|bill|quotation|quote)\b.*\b(create|make|new|draft|prepare)\b/);
 
-  const operationsReview = isOperationsReviewRequest(text);
+  const operationsReview = isOperationsReviewRequest(text) || /\\b(?:business intelligence|analyse|analyze|review|audit|assess)\\b[\\s\\S]{0,100}\\b(?:business|workspace|company|operations)\\b/i.test(text);
   const inventory = inventoryIntent || purchasingIntent || operationsReview;
   return {
     invoices: invoiceIntent || finance || invoiceCreateIntent || operationsReview,
     clients: clientIntent || (invoiceCreateIntent && matches(text, /\b(client|customer|grahak)\b|ग्राहक/)),
     stock: inventory || invoiceCreateIntent,
     expenses: expenseIntent || finance || operationsReview,
-    quotations: quotationIntent || invoiceCreateIntent,
-    leads: leadIntent,
+    quotations: quotationIntent || invoiceCreateIntent || operationsReview,
+    leads: leadIntent || operationsReview,
     services: serviceIntent || invoiceCreateIntent,
     businessProfile: profileIntent || finance || invoiceIntent || expenseIntent || invoiceCreateIntent,
     purchasing: purchasingIntent || operationsReview,
     inventory,
+    bankStatements: finance || operationsReview,
+    operationsReview,
   };
 }
