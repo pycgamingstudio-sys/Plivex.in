@@ -11,9 +11,22 @@ function captureField(source, pattern) {
   return text(match?.[1], 160).replace(/[.,;:]+$/, "").trim();
 }
 
+function taskScopedUserTurns(history, commandPattern) {
+  const turns = history
+    .filter((item) => item?.role !== "assistant")
+    .map((item) => text(item?.content, 1200))
+    .filter(Boolean);
+  let commandIndex = -1;
+  for (let index = 0; index < turns.length; index += 1) {
+    commandPattern.lastIndex = 0;
+    if (commandPattern.test(turns[index])) commandIndex = index;
+  }
+  return commandIndex >= 0 ? turns.slice(commandIndex) : turns;
+}
+
 export function parseClientConversation(incoming) {
   const history = incoming.slice(-16);
-  const userTurns = history.filter((item) => item?.role !== "assistant").map((item) => text(item?.content, 1200)).filter(Boolean);
+  const userTurns = taskScopedUserTurns(history, /(?:\b(?:add|create|save|record|jod(?:o|na)?|bana(?:o|na)?|darj)\b[\s\S]{0,60}\b(?:client|customer|grahak)\b|\b(?:client|customer|grahak)\b[\s\S]{0,60}\b(?:add|create|save|record|jod(?:o|na)?|bana(?:o|na)?|darj)\b|ग्राहक[\s\S]{0,40}(?:जोड़ो|बनाओ|दर्ज करो))/i);
   const latest = userTurns[userTurns.length - 1] || "";
   const assistantTurns = history.filter((item) => item?.role === "assistant").map((item) => text(item?.content, 1200));
   const lastAssistant = assistantTurns[assistantTurns.length - 1] || "";
@@ -30,7 +43,7 @@ export function parseClientConversation(incoming) {
       const genericName = latest.match(/\b(?:naam|name)\s+(?:hai|is)\s+([A-Za-z][A-Za-z .'-]{0,100}?)(?=\s+(?:and|aur|expense|kharcha|invoice|bill)\b|[,;\n]|$)/i);
       const hasExpenseRequest = /(?:expense|kharcha|kharch|खर्च)/i.test(latest);
       if (genericName && hasExpenseRequest) {
-        return { pending: true, reply: genericName[1].trim() + " kis ka naam hai—client ka ya expense vendor/payee ka? Main galat record nahi banaunga." };
+        return { pending: true, missingFields: ["name_role"] };
       }
       if (genericName) name = text(genericName[1], 120);
     }
@@ -38,14 +51,14 @@ export function parseClientConversation(incoming) {
   if (!name && awaitingName) name = text(latest, 120);
   name = name.replace(/^(?:naam|name)\s+(?:hai|is)\s+/i, "").replace(/[.,;:]+$/, "").trim();
   if (!name || name.length > 120 || /^(?:haan|yes|ok|okay|nahi|no)$/i.test(name)) {
-    return { pending: true, reply: "Client ka poora naam bata dijiye." };
+    return { pending: true, missingFields: ["client_name"] };
   }
   return { pending: false, action: { type: "create_client", payload: { name } }, reply: "Client draft ready: " + name + ". Review and confirm to save." };
 }
 
 export function parseInvoiceConversation(incoming, businessProfile = null) {
   const history = incoming.slice(-16);
-  const userTurns = history.filter((item) => item?.role !== "assistant").map((item) => text(item?.content, 1200)).filter(Boolean);
+  const userTurns = taskScopedUserTurns(history, /(?:\b(?:create|make|generate|prepare|bnao|banao|banana|banado)\b[\s\S]{0,80}\b(?:invoice|bill|billing)\b|\b(?:invoice|bill|billing)\b[\s\S]{0,80}\b(?:create|make|generate|prepare|bnao|banao|banana|banado)\b|(?:इनवॉइस|बिल)[\s\S]{0,40}(?:बनाओ|बना दो))/i);
   const combined = userTurns.join("\n");
   if (!/(?:invoice|inv[o]?ice|bill|billing|इ invoice|इनवॉइस|बिल)/i.test(combined) ||
       !/(?:bnao|banao|banana|banado|create|make|generate|prepare|बनाओ|बना दो)/i.test(combined)) return null;
@@ -75,8 +88,7 @@ export function parseInvoiceConversation(incoming, businessProfile = null) {
   if (!(quantity > 0)) missing.push(item ? `${item} ki quantity` : "quantity");
   if (!(Number.isFinite(price) && price >= 0)) missing.push("item price/rate");
   if (missing.length) {
-    const ask = missing.length === 1 ? missing[0] : missing.join(", ");
-    return { pending: true, reply: `Invoice ke liye ab sirf ${ask} chahiye. Baaki details maine yaad rakhi hain.` };
+    return { pending: true, missingFields: missing };
   }
   const profile = businessProfile && typeof businessProfile === "object" ? businessProfile : {};
   const invoiceBusiness = {
@@ -125,7 +137,7 @@ export function parseInvoiceConversation(incoming, businessProfile = null) {
 
 export function parseExpenseConversation(incoming) {
   const history = incoming.slice(-16);
-  const userTurns = history.filter((item) => item?.role !== "assistant").map((item) => text(item?.content, 1200)).filter(Boolean);
+  const userTurns = taskScopedUserTurns(history, /(?:\b(?:add|create|save|record)\b[\s\S]{0,60}\b(?:expense|expenses)\b|\b(?:expense|expenses)\b[\s\S]{0,60}\b(?:add|create|save|record)\b|(?:kharcha|kharch|खर्च)[\s\S]{0,50}(?:jod|add|bana|record|save|जोड़|बनाओ|दर्ज)|(?:jod|add|bana|record|save|जोड़|बनाओ|दर्ज)[\s\S]{0,50}(?:kharcha|kharch|खर्च))/i);
   const combined = userTurns.join("\n");
   if (!/(?:expense|kharcha|kharch|खर्च)/i.test(combined) ||
       !/(?:add|create|save|record|jod(?:o|na)?|bnao|banao|बनाओ|जोड़ो)/i.test(combined)) return null;
@@ -174,7 +186,7 @@ export function parseExpenseConversation(incoming) {
     : /software|subscription|hosting/i.test(categorySource) ? "Software"
     : /ad|advertis|marketing/i.test(categorySource) ? "Marketing"
     : allowedCategories.find((value) => value.toLowerCase() === categoryText) || "Other";
-  if (!(amount > 0)) return { pending: true, reply: "Expense ke liye ab sirf total amount batao. Naam aur description maine yaad rakhe hain." };
+  if (!(amount > 0)) return { pending: true, missingFields: ["amount"] };
   const action = { type: "create_expense", payload: { vendor: effectiveVendor, amount, category, notes: effectiveNotes } };
   return { pending: false, action, reply: "Expense draft ready: " + (effectiveVendor ? effectiveVendor + " · " : "") + "₹" + amount.toLocaleString("en-IN") + " · " + category + (effectiveNotes ? " · " + effectiveNotes : "") + ". Review and confirm to save." };
 }
