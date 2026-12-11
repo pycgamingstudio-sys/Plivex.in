@@ -100,3 +100,9 @@ A pillar is complete only when code, integration, focused tests and required ope
 - The owner explicitly waived the original 2,000 Q&A corpus requirement. It is no longer a blocker or acceptance criterion. Existing Plivex data, knowledge, document retrieval and 25 pillars remain in scope and must be reused.
 - The owner asked to continue with testing and then apply useful patterns from the four selected repositories in the same PR, adapting them to Plivex rather than copying entire applications.
 - Implemented the first WrenAI-inspired improvement: assistant-business-analytics now returns machine-readable definitions for its existing six business metrics (source, formula and interpretation). This makes metric meaning explicit to Nova without adding a new pillar, database, dependency or model call. Focused regression coverage was added.
+
+
+## Persisted learning lifecycle integration test — 2026-12-11
+
+- Expanded the disposable PostgreSQL Phase 6 integration test to execute two anonymized retrieval candidates through persisted proposal, offline evaluation, explicit approval, 100% baseline activation, 10% staging, rollout adjustment to 25%, rollback and audit-event readback. It asserts that rollback restores the prior active configuration and marks the staged candidate/config rolled back.
+- Updated pillar 24 evidence to include the SQL integration test. It remains `partial`: CI now proves the database lifecycle and rollback, but no authenticated owner session has yet exercised the complete Edge Function path against a real signed-in owner account. No production data was used.
