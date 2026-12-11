@@ -124,7 +124,7 @@ export default function AssistantWidget() {
     const sentAttachment = attachment;
     const sentAttachmentName = attachmentName;
     const sentAttachmentMimeType = attachmentMimeType;
-    const next = [...messages, { role: "user", content: content || (sentAttachment ? "Please inspect this attached file or image, describe what it shows, and extract any relevant business details. Do not create a record unless I ask." : ""), imageDataUrl: sentAttachment || null, attachmentName: sentAttachmentName, attachmentMimeType: sentAttachmentMimeType }];
+    const next = [...messages.filter((message) => !message.interrupted), { role: "user", content: content || (sentAttachment ? "Please inspect this attached file or image, describe what it shows, and extract any relevant business details. Do not create a record unless I ask." : ""), imageDataUrl: sentAttachment || null, attachmentName: sentAttachmentName, attachmentMimeType: sentAttachmentMimeType }];
     setMessages([...next, { role: "assistant", content: "", isStreaming: true }]);
     setAttachment(null);
     setAttachmentName("");
@@ -135,7 +135,7 @@ export default function AssistantWidget() {
     setBusy(true);
     try {
       const controller = new AbortController();
-      const timeout = window.setTimeout(() => controller.abort(), 60000);
+      const timeout = window.setTimeout(() => controller.abort(), 55000);
       let data;
       try {
         const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
@@ -181,9 +181,17 @@ export default function AssistantWidget() {
         return [...current, completed];
       });
     } catch (err) {
+      const partialReply = String(err?.partialReply || "").trim();
       setMessages((current) => {
         const index = current.length - 1;
-        if (index >= 0 && current[index]?.role === "assistant" && current[index]?.isStreaming) return current.slice(0, index);
+        if (index >= 0 && current[index]?.role === "assistant" && current[index]?.isStreaming) {
+          if (partialReply) {
+            const updated = [...current];
+            updated[index] = { ...updated[index], content: partialReply, isStreaming: false, interrupted: true };
+            return updated;
+          }
+          return current.slice(0, index);
+        }
         return current;
       });
       // Keep the user's request (and attachment) available after provider/network
@@ -417,7 +425,8 @@ export default function AssistantWidget() {
               </div>
             </div>)}
             {busy && <p className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Nova is reading your request…</p>}
-            {error && <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error} <button onClick={() => retryAction ? confirmAction(retryAction.actions, retryAction.idempotencyKey, retryAction.messageIndex) : send(messages[messages.length - 1]?.content)} className="ml-1 font-bold underline">Retry</button></div>}
+            {m.interrupted && <p role="status" className="mt-2 text-[11px] text-amber-700">This reply was interrupted. The partial text is preserved; retry to request a complete answer.</p>}
+            {error && <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error} <button onClick={() => retryAction ? confirmAction(retryAction.actions, retryAction.idempotencyKey, retryAction.messageIndex) : send([...messages].reverse().find((message) => message.role === "user")?.content || "")} className="ml-1 font-bold underline">Retry</button></div>}
             <div ref={bottomRef} />
           </div>
           <form onSubmit={(e) => { e.preventDefault(); send(); }} className="border-t border-slate-200 bg-white p-3">
