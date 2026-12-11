@@ -591,3 +591,12 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Candidate evaluation runs the existing bounded retrieval fixture benchmark and records quality, grounding, adversarial and workspace-isolation results. The response explicitly labels this as an offline fixture benchmark, not a live customer-data benchmark. Proposals cannot affect runtime until evaluation passes, the owner explicitly approves, and the owner stages a rollout.
 - Connected staged retrieval configuration to the actual vector query by using the selected threshold and top-K rather than hard-coded values. This makes the approved retrieval config affect the runtime path it is intended to govern.
 - No prompt/model-weight changes, automatic learning release, production deployment or customer-data export are performed.
+
+
+## Owner scope and reference-pattern implementation — 2026-12-11
+
+- Owner explicitly waived the original 2,000 Q&A corpus requirement. It is removed from mission acceptance and will not block completion. Existing Plivex workspace data, document retrieval, memory and all 25 pillars remain the knowledge foundation; no replacement Q&A is being fabricated.
+- Re-ran exact-head checks before the latest code change: Cloudflare PR preview, migration validation, Global Foundation CI, CodeQL and main CI all passed. After the next code changes, these checks must be rerun against the new exact head.
+- Read-only production Supabase verification: project healthy; 90 Nova request-metric rows existed at inspection time; the existing nova_learning_evidence table had zero rows. No production data or migrations were changed. Zero evidence means the live feedback collector has no current sample to demonstrate; it is not a successful owner lifecycle run.
+- Studied the four user-selected public repositories directly from their READMEs: LibreChat, Chanakya AI (Niv AI), WrenAI and Libre WebUI. Kept their applicable ideas mapped to existing Plivex pillars and rejected wholesale framework/backend/UI replacement.
+- First code-level WrenAI-inspired integration: existing business analytics now emits six explicit metric definitions (source, formula and interpretation) for invoice totals, recorded expenses, open/overdue invoice counts, low stock and overdue purchase orders. This reuses current calculations, adds no model call/dependency/database or new pillar, and has focused regression tests.
