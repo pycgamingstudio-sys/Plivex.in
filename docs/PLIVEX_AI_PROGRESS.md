@@ -527,3 +527,13 @@ This section supersedes older in-progress/open-PR status notes above where later
 - PR #402 merged as `2c62dbe0ab8b08e07e5b8ff555ce0a0ef3a67a45`. The Cloudflare production Worker deployment workflow `48705162000` completed successfully.
 - Supabase `assistant-chat` was deployed as version 125 with JWT verification still enabled. A post-deployment source comparison confirmed the deployed entrypoint and all five updated/new runtime files exactly match `main`. No database migration or schema change was required.
 - The authenticated Main Workspace conversation has not been replayed using the user's session from this environment. The exact failed prompt should be rerun in Plivex to validate the live user path. Cash-flow prediction correctly abstains until six consecutive completed months of imported bank statement transactions are available; it must not fabricate a forecast when that history is missing.
+
+## Nova Intelligence Benchmark — v1
+
+- **Status:** Implemented on `feat/nova-intelligence-benchmark`; awaiting CI and PR review. No production code, database, provider settings or customer data changed.
+- Added `scripts/nova-intelligence-benchmark.mjs` with 15 synthetic deterministic scenarios across intent routing, context planning, reasoning policy, grounded forecasting, causal abstention and action safety.
+- Added `scripts/nova-intelligence-benchmark.test.mjs` to verify unique scenario IDs, traceability, all golden scenarios passing and an explicit limitation statement.
+- Added `npm run benchmark:nova` and `npm run test:nova-benchmark`; the benchmark test is also part of `npm run test:assistant`.
+- Added `docs/PLIVEX_NOVA_INTELLIGENCE_BENCHMARK.md` describing the score, release blockers, privacy-safe fixtures and the next LLM-quality, multi-turn, tool-lifecycle, tenant-security, operations and audio evaluation layers.
+- **Important measurement boundary:** v1 is a deterministic regression benchmark, not a live-model quality score and not evidence that Nova matches ChatGPT. It does not invoke the model or use customer records. Live answer quality and authenticated workspace task success remain separate gates.
+
