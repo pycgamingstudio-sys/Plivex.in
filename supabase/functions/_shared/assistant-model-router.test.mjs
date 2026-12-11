@@ -493,3 +493,77 @@ test("Nova retries a brief Gemini outage once after the other routes fail", asyn
   assert.equal(result.ok, true);
   assert.deepEqual([...counts.values()], [2, 1, 1]);
 });
+
+
+test("streaming MAX_TOKENS discards the incomplete turn and recovers on the next Gemini model", async () => {
+  const calls = [];
+  const sse = (payload) => new Response(`data: ${JSON.stringify(payload)}\n\n`, {
+    status: 200,
+    headers: { "Content-Type": "text/event-stream" },
+  });
+  const fetchImpl = async (url) => {
+    const model = url.match(/models\/([^:]+):/)?.[1];
+    calls.push(model);
+    if (model === DEFAULT_GEMINI_MODELS[0]) {
+      const partial = { candidates: [{ content: { parts: [{ text: '{"reply":"partial' }] } }] };
+      const truncated = { candidates: [{ finishReason: "MAX_TOKENS" }] };
+      return new Response(
+        `data: ${JSON.stringify(partial)}\n\ndata: ${JSON.stringify(truncated)}\n\n`,
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      );
+    }
+    return sse({ candidates: [{ content: { parts: [{ text: '{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}' }] }, finishReason: "STOP" }] });
+  };
+  const chunks = [];
+  let resets = 0;
+  const result = await generateWithFallback({
+    requestOptions,
+    geminiKey: "test",
+    fetchImpl,
+    totalTimeoutMs: 10000,
+    onTextChunk: (chunk) => chunks.push(chunk),
+    onStreamReset: () => { resets += 1; chunks.length = 0; },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.equal(resets, 1);
+  assert.deepEqual(chunks, ['{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}']);
+});
+
+test("stream interruption after partial output discards the incomplete turn before Gemini fallback", async () => {
+  const calls = [];
+  const sse = (payload) => new Response(`data: ${JSON.stringify(payload)}\n\n`, {
+    status: 200,
+    headers: { "Content-Type": "text/event-stream" },
+  });
+  const fetchImpl = async (url) => {
+    const model = url.match(/models\/([^:]+):/)?.[1];
+    calls.push(model);
+    if (model === DEFAULT_GEMINI_MODELS[0]) {
+      const encoder = new TextEncoder();
+      let sent = false;
+      return new Response(new ReadableStream({
+        pull(controller) {
+          if (!sent) { sent = true; controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"incomplete' }] } }] })}\n\n`));
+          } else controller.error(new DOMException("stream interrupted", "AbortError"));
+        },
+      }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
+    }
+    return sse({ candidates: [{ content: { parts: [{ text: '{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}' }] }, finishReason: "STOP" }] });
+  };
+  const chunks = [];
+  let resets = 0;
+  const result = await generateWithFallback({
+    requestOptions,
+    geminiKey: "test",
+    fetchImpl,
+    totalTimeoutMs: 10000,
+    onTextChunk: (chunk) => chunks.push(chunk),
+    onStreamReset: () => { resets += 1; chunks.length = 0; },
+  });
+  assert.equal(result.ok, true);
+  assert.equal(result.model, DEFAULT_GEMINI_MODELS[1]);
+  assert.equal(resets, 1);
+  assert.deepEqual(chunks, ['{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}']);
+  assert.deepEqual(calls, DEFAULT_GEMINI_MODELS.slice(0, 2));
+});

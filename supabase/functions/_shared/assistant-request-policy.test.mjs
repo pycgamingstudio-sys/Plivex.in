@@ -90,7 +90,7 @@ test("compound intents are routed to the multi-step reasoning profile", () => {
   assert.equal(policy.requestClass, "multi_step");
   assert.equal(policy.multiStepTurn, true);
   assert.equal(policy.thinkingLevel, "high");
-  assert.equal(policy.maxOutputTokens, 2600);
+  assert.equal(policy.maxOutputTokens, 4096);
 });
 
 test("analytics requests receive the expanded multi-step reasoning profile without write intents", () => {
@@ -99,13 +99,13 @@ test("analytics requests receive the expanded multi-step reasoning profile witho
   assert.equal(policy.multiStepTurn, true);
   assert.equal(policy.simpleConversationalTurn, false);
   assert.equal(policy.thinkingLevel, "high");
-  assert.equal(policy.maxOutputTokens, 2600);
+  assert.equal(policy.maxOutputTokens, 4096);
 });
 
 test("multi-step purchasing workflows receive the expanded reasoning profile", () => {
   const policy = getAssistantRequestPolicy({ needsPurchasingContext: true, hasWriteIntent: true, intentCount: 1 });
   assert.equal(policy.requestClass, "multi_step");
-  assert.equal(policy.maxOutputTokens, 2600);
+  assert.equal(policy.maxOutputTokens, 4096);
 });
 
 test("loads Global context for procurement-only analytics requests", () => {
@@ -120,6 +120,13 @@ test("an operations review loads Main Workspace analytics without requiring an a
   assert.equal(current.loadGlobalContext, true);
   assert.equal(current.requestClass, "multi_step");
   assert.equal(current.thinkingLevel, "high");
-  assert.equal(current.maxOutputTokens, 2600);
+  assert.equal(current.maxOutputTokens, 4096);
   assert.equal(getAssistantRequestPolicy({ needsAnalytics: true }).loadGlobalContext, false);
+});
+
+test("complex analytics and compound turns have enough bounded output budget for structured results", () => {
+  const policy = getAssistantRequestPolicy({ needsAnalytics: true, intentCount: 3, hasWriteIntent: true });
+  assert.equal(policy.requestClass, "multi_step");
+  assert.equal(policy.thinkingLevel, "high");
+  assert.equal(policy.maxOutputTokens, 4096);
 });

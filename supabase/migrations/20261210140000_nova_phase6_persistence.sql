@@ -522,7 +522,7 @@ begin
   if p_actor_id is null or p_rollout_percent not in (10,25,50,100) then raise exception 'INVALID_LEARNING_ROLLOUT'; end if;
   select * into v_candidate from public.nova_learning_candidates where id = p_candidate_id and status = 'staged' and scope = 'global_anonymized' and workspace_id is null and anonymized = true for update;
   if not found then raise exception 'LEARNING_CANDIDATE_NOT_STAGED'; end if;
-  select * into v_config from public.nova_learning_runtime_config where candidate_id = p_candidate_id and status = 'staged' for update;
+  select * into v_config from public.nova_learning_runtime_config as runtime_config where runtime_config.candidate_id = p_candidate_id and runtime_config.status = 'staged' for update;
   if not found then raise exception 'LEARNING_RUNTIME_CONFIG_NOT_FOUND'; end if;
   v_status := case when p_rollout_percent = 100 then 'active' else 'staged' end;
   update public.nova_learning_runtime_config set rollout_percent = p_rollout_percent, status = v_status, updated_at = now()
@@ -561,7 +561,7 @@ begin
     and scope = 'global_anonymized' and workspace_id is null and anonymized = true
   for update;
   if not found then raise exception 'LEARNING_CANDIDATE_NOT_ROLLBACKABLE'; end if;
-  select * into v_config from public.nova_learning_runtime_config where candidate_id = p_candidate_id for update;
+  select * into v_config from public.nova_learning_runtime_config as runtime_config where runtime_config.candidate_id = p_candidate_id for update;
   if not found then raise exception 'LEARNING_RUNTIME_CONFIG_NOT_FOUND'; end if;
   select version into v_restored from public.nova_learning_runtime_config where id = v_config.previous_version_id;
   update public.nova_learning_runtime_config set status = 'rolled_back', rollout_percent = 0, updated_at = now() where id = v_config.id;

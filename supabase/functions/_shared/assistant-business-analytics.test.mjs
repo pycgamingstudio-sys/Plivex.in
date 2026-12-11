@@ -236,3 +236,22 @@ test("respects boolean low-stock flags without treating booleans as numeric thre
   assert.deepEqual(result.inventory.lowStockItems.map((item) => item.name), ["Flagged", "Default threshold"]);
   assert.deepEqual(result.inventory.lowStockItems.map((item) => item.threshold), [5, 5]);
 });
+
+test("publishes governed business metric definitions with source, formula and interpretation", () => {
+  const result = buildAssistantBusinessAnalytics({ asOfDate: "2026-11-19" });
+  assert.deepEqual(Object.keys(result.metricDefinitions), [
+    "monthlyInvoiceTotals",
+    "monthlyRecordedExpenses",
+    "openInvoiceCount",
+    "overdueInvoiceCount",
+    "lowStockCount",
+    "overdueExpectedOrderCount",
+  ]);
+  for (const definition of Object.values(result.metricDefinitions)) {
+    assert.ok(definition.source.length > 0);
+    assert.ok(definition.formula.length > 0);
+    assert.ok(definition.meaning.length > 0);
+  }
+  assert.match(result.metricDefinitions.monthlyInvoiceTotals.meaning, /not collected cash/);
+  assert.match(result.metricDefinitions.lowStockCount.formula, /default to 5/);
+});

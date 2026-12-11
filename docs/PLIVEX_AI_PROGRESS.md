@@ -546,3 +546,76 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added `npm run benchmark:nova-answer-quality` and `npm run test:nova-answer-quality`; included its tests in `npm run test:assistant`.
 - **Measurement boundary:** this evaluates fixed candidate answers, not live model generations. Matching is string-based and does not prove semantic entailment or broad reasoning ability. Live authenticated Nova answer capture, safe synthetic workspace execution and human-reviewed paraphrase scoring remain future evaluation work.
 
+## Nova Ultimate completion — runtime evidence and reliability repair — 2026-12-11
+
+- Reconciled the Phase 5 capability ledger against the merged/deployed Phase 6 implementation. Durable bounded specialist workflows, hybrid semantic/lexical document retrieval, audio input, experimental bank-statement forecasting, Gemini embeddings, assumption-bounded difference-in-differences analysis, and owner-governed retrieval learning now have corresponding focused evidence files and explicit limitations. Updated ledger regression assertions; no claim of unrestricted autonomous agents, model-weight training, or video support.
+- Searched the user's Library for the original 2,000 Q&A source. The only relevant artifact found was the architecture/handoff blueprint, which describes the desired knowledge-retrieval system but is not the Q&A corpus. Read-only production schema inspection found no Q&A corpus table; Storage has only the existing `logos` and `nova-attachments` buckets, both with zero objects. The 2,000 Q&A source remains blocked pending its actual source.
+- Read-only production telemetry review: `nova_request_metrics` contained 90 rows at inspection time. Recent records include Gemini business requests returning 503 after model fallback attempts; one observed sequence hit `gemini_stream_MAX_TOKENS`, then 10-second timeouts on Gemini 3.8 and 3.6. Separate 500s were traced to incomplete request bodies throwing from `req.json()` in assistant-chat v125. A 160-second 503 was also present in edge metrics; its detailed root cause is not yet established.
+- Added a pure request-body parser helper and regression tests. Both assistant-chat source and deploy entrypoint now convert malformed/incomplete JSON request bodies into a bounded 400 response rather than reporting an internal 500. Added the tests to `npm run test:assistant`. This is feature-branch only; no production deployment or migration was performed.
+- Next gates: run focused and full CI on the exact branch head; investigate the Gemini MAX_TOKENS/timeout path and long-duration 503; exercise authenticated live Main Workspace flows and audio; treat the 2,000 Q&A requirement as waived by the owner.
+
+
+## Reference repository study — 2026-12-11
+
+- Reviewed the four user-selected repositories and their READMEs/license declarations: LibreChat (MIT), Chanakya AI / Niv AI (MIT), WrenAI (path-specific multi-license), and Libre WebUI (Apache-2.0).
+- Created `docs/NOVA_REFERENCE_REPOSITORY_AUDIT.md` mapping relevant patterns to existing pillars: orchestration/approval/recovery; Hindi-English business tool chaining and voice; governed semantic business context and SQL; hybrid retrieval/citations; task lifecycle, artifacts, evaluations and observability.
+- Deliberately rejected wholesale code import or a second backend/UI/agent framework. Frappe/ERPNext-specific Niv AI code and other stack-specific infrastructure are not drop-in components for Plivex. WrenAI requires per-path license review before any code reuse.
+- No production or customer data changed. PR #406 remains a feature-branch-only draft. At head `f05598867d90d0c97ab99a9e9986a732c97dd21a`, the latest observed Cloudflare preview, migration validation, Global Foundation CI, CodeQL and main CI workflows all completed successfully; this does not establish live-model or authenticated customer-workspace acceptance.
+- Continue by tracing mapped gaps against Plivex code/tests and fixing proven issues; the original 2,000 Q&A corpus requirement has been waived by the owner.
+
+
+## Complex-turn response budget hardening — 2026-12-11
+
+- Read-only production telemetry from the mission audit showed at least one `gemini_stream_MAX_TOKENS` failure, alongside provider timeouts. Tracing the active shared request policy showed that multi-step/analytics turns were capped at 2,600 output tokens while simple/business turns had smaller bounded profiles.
+- Raised only the multi-step/analytics profile to 4,096 output tokens; simple (1,200) and standard business (1,800) profiles remain unchanged. This gives complex structured business answers more room without globally increasing every request's token use.
+- Added/updated policy regression assertions for compound intents and analytics. This is a bounded mitigation for output truncation, not proof that all MAX_TOKENS events or latency failures are solved. Exact-head CI and authenticated live-model checks are still required.
+
+
+## Runtime-wiring audit correction — 2026-12-11
+
+- A deeper source trace found that several Phase 6 building blocks had been overstated in the 25-pillar ledger. The workflow state machine is pure/in-memory; although the Phase 6 migration defines durable workflow tables and RPCs, the active assistant-chat entrypoint does not call that lifecycle. Likewise, vector chunk helpers/schema/RPC exist but the assistant-chat request path does not invoke embedding generation or hybrid vector retrieval. Learning governance helpers/schema exist, but the end-to-end live feedback-to-candidate lifecycle is not wired.
+- Corrected pillars 2, 4, 13 and 24 from `integrated` to `partial` with explicit runtime boundaries and regression assertions. This intentionally removes unsupported completion claims before implementation.
+- Lexical OCR-document retrieval remains wired; the original 2,000 Q&A corpus requirement was subsequently waived by the owner. This correction is not the completion of those pillars; their runtime integration remains a mission blocker.
+
+
+## Runtime wiring verification and learning evidence collection — 2026-12-11
+
+- Re-audited the actual `workspace-platform` edge runtime rather than only `assistant-chat`. Confirmed persisted specialist workflow creation/list/run/approval/resume/cancel via RPCs, allow-listed server-side specialist steps, Gemini embedding calls for OCR document indexing and query retrieval, workspace/creator-filtered vector matching, lexical+semantic merge and lazy indexing. Corrected pillars 2, 4 and 13 back to integrated with explicit boundaries; added regression coverage that pins these runtime call paths.
+- Long-term learning still lacked the bridge from persisted interaction feedback to the anonymized evidence table. Added an owner-only, explicitly invoked collection action and a service-role-only SQL RPC that retains only grouped feedback/reason counts when each group has at least five samples. The bounded collection window is at most seven days and within the last 90 days; message text, IDs and workspace IDs are not exported. No automatic prompt/model changes are made.
+- Added focused endpoint/migration contract tests. This closes the feedback aggregation entry point, but learning remains governed: candidate creation/evaluation/release still requires verified evidence, passing evaluation and explicit owner approval. It is not online model training.
+
+
+## Governed learning lifecycle wired — 2026-12-11
+
+- Added owner-only workspace-platform actions for evidence collection, candidate proposal, evaluation, review, staged rollout and rollback. All transitions call existing service-role-only database RPCs; the owner check uses the configured owner auth ID plus admin workspace membership.
+- Candidate evaluation runs the existing bounded retrieval fixture benchmark and records quality, grounding, adversarial and workspace-isolation results. The response explicitly labels this as an offline fixture benchmark, not a live customer-data benchmark. Proposals cannot affect runtime until evaluation passes, the owner explicitly approves, and the owner stages a rollout.
+- Connected staged retrieval configuration to the actual vector query by using the selected threshold and top-K rather than hard-coded values. This makes the approved retrieval config affect the runtime path it is intended to govern.
+- No prompt/model-weight changes, automatic learning release, production deployment or customer-data export are performed.
+
+
+## Owner scope and reference-pattern implementation — 2026-12-11
+
+- Owner explicitly waived the original 2,000 Q&A corpus requirement. It is removed from mission acceptance and will not block completion. Existing Plivex workspace data, document retrieval, memory and all 25 pillars remain the knowledge foundation; no replacement Q&A is being fabricated.
+- Re-ran exact-head checks before the latest code change: Cloudflare PR preview, migration validation, Global Foundation CI, CodeQL and main CI all passed. After the next code changes, these checks must be rerun against the new exact head.
+- Read-only production Supabase verification: project healthy; 90 Nova request-metric rows existed at inspection time; the existing nova_learning_evidence table had zero rows. No production data or migrations were changed. Zero evidence means the live feedback collector has no current sample to demonstrate; it is not a successful owner lifecycle run.
+- Studied the four user-selected public repositories directly from their READMEs: LibreChat, Chanakya AI (Niv AI), WrenAI and Libre WebUI. Kept their applicable ideas mapped to existing Plivex pillars and rejected wholesale framework/backend/UI replacement.
+- First code-level WrenAI-inspired integration: existing business analytics now emits six explicit metric definitions (source, formula and interpretation) for invoice totals, recorded expenses, open/overdue invoice counts, low stock and overdue purchase orders. This reuses current calculations, adds no model call/dependency/database or new pillar, and has focused regression tests.
+
+- Second code-level reference integration from Chanakya AI: assistant speech-language selection now detects common Roman Hindi/Hinglish phrases even when the browser locale is English, while preserving the existing Devanagari and locale fallback behavior. Regression tests cover Hindi phrases and ordinary English false positives. No new speech provider or paid API was added.
+
+- Applied WrenAI-inspired metric governance to the Nova system prompt: the model is explicitly required to use the metricDefinitions source/formula/meaning already included in the loaded businessAnalytics context and preserve caveats (invoice totals vs collected cash, expenses vs paid cash, counts vs balances, reorder flags vs valuation, late POs vs confirmed supplier breach).
+- Investigated a CI regression on head `a7aa3e7`: 675/676 global tests passed; the only failure was the expected source-snapshot equality test because assistant-chat/index.ts had changed but assistant-chat/source/index.ts had not been synced. Updated the source snapshot to match the entrypoint exactly. Latest branch head now includes the sync; acceptance is pending checks for the latest head.
+- Reference audit updated with the actual repo identities, existing Plivex capabilities reused, changes made, and no-duplication boundaries. No third-party application code, backend, desktop shell or paid model/provider was transplanted.
+
+
+## Persisted learning lifecycle integration test — 2026-12-11
+
+- Expanded the disposable PostgreSQL Phase 6 integration test to execute two anonymized retrieval candidates through persisted proposal, offline evaluation, explicit approval, 100% baseline activation, 10% staging, rollout adjustment to 25%, rollback and audit-event readback. It asserts that rollback restores the prior active configuration and marks the staged candidate/config rolled back.
+- Updated pillar 24 evidence to include the SQL integration test. It remains `partial`: CI now proves the database lifecycle and rollback, but no authenticated owner session has yet exercised the complete Edge Function path against a real signed-in owner account. No production data was used.
+
+
+## Learning rollout SQL ambiguity fix — 2026-12-11
+
+- Inspected the exact failed Global Foundation CI job log (`149919744683`). The disposable PostgreSQL lifecycle test failed inside `nova_set_learning_rollout`: PL/pgSQL output parameter `candidate_id` shadowed the unqualified `candidate_id` table column in the staged runtime-config lookup.
+- Qualified the lookup with the `runtime_config` table alias in `supabase/migrations/20261210140000_nova_phase6_persistence.sql`. This is a feature-branch-only migration edit; no production migration was applied.
+- Fix commit: `ec2a8de75fa4738bcbcd18eddadadac158cb745a`. Exact-head CI rerun is still pending; do not mark the learning lifecycle test passed until the new Global Foundation disposable replay succeeds.
