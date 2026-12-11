@@ -56,7 +56,9 @@ const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
 const CustomerPortalPage = lazy(() => import("./pages/CustomerPortalPage"));
 const PublicContractSignature = lazy(() => import("./pages/PublicContractSignature"));
+const MarketingUnsubscribe = lazy(() => import("./pages/MarketingUnsubscribe"));
 const PublicLeadForm = lazy(() => import("./pages/PublicLeadForm"));
+const WorkspaceCampaigns = lazy(() => import("./components/workspace/WorkspaceCampaigns"));
 const WorkspacePipelines = lazy(() => import("./components/workspace/WorkspacePipelines"));
 const WorkspaceContracts = lazy(() => import("./components/workspace/WorkspaceContracts"));
 const WorkspaceSupport = lazy(() => import("./components/workspace/WorkspaceSupport"));
@@ -71,6 +73,7 @@ const AuthenticatedApp = () => {
 
   // Payment callbacks must remain visible even if the customer session expires during checkout.
   // Keep hooks unconditional so navigating to/from this public callback never changes hook order.
+  if (window.location.pathname.startsWith("/unsubscribe/")) return <Routes><Route path="/unsubscribe/:token" element={<MarketingUnsubscribe />} /></Routes>;
   if (window.location.pathname.startsWith("/lead-form/")) {
     return <Routes><Route path="/lead-form/:token" element={<PublicLeadForm />} /></Routes>;
   }
@@ -184,6 +187,7 @@ const AuthenticatedApp = () => {
           <Route path="/account-activity" element={<GlobalFeatureGate feature="Account activity"><WorkspaceFeatureGate feature="reports"><AccountActivity /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/service-catalog" element={<GlobalFeatureGate feature="Service catalog"><ServiceCatalog /></GlobalFeatureGate>} />
           <Route path="/team-management" element={<GlobalFeatureGate feature="Team management"><WorkspaceFeatureGate feature="team"><ProTeamRoute /></WorkspaceFeatureGate></GlobalFeatureGate>} />
+          <Route path="/workspace/campaigns" element={<WorkspaceCampaigns />} />
           <Route path="/workspace/pipelines" element={<WorkspacePipelines />} />
           <Route path="/workspace/contracts" element={<WorkspaceContracts />} />
           <Route path="/workspace/support" element={<WorkspaceSupport />} />

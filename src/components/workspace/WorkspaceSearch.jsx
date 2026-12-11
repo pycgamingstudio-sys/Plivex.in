@@ -5,6 +5,7 @@ import { supabase } from "@/api/backendClient";
 import { Dialog, DialogContent, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 
 const sources = [
+  { table: "workspace_marketing_campaigns", column: "name", param: "campaign", route: "/workspace/campaigns", label: "Campaign" },
   { table: "workspace_sales_pipelines", column: "name", param: "pipeline", route: "/workspace/pipelines", label: "Pipeline" },
   { table: "workspace_contracts", column: "title", param: "contract", route: "/workspace/contracts", label: "Contract" },
   { table: "workspace_support_tickets", column: "subject", param: "ticket", route: "/workspace/support", label: "Ticket" },

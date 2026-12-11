@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 207,
+  "local_migration_files": 208,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -540,7 +540,8 @@
     "20261206093328_business_os_projects_tasks.sql",
     "20261206094643_business_os_helpdesk.sql",
     "20261206111919_business_os_contracts.sql",
-    "20261206113004_business_os_sales_pipelines.sql"
+    "20261206113004_business_os_sales_pipelines.sql",
+    "20261211075349_business_os_marketing.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",

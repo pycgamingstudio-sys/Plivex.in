@@ -1,3 +1,4 @@
+import { CampaignCard } from "@/components/workspace/WorkspaceCampaigns";
 import { ForecastCard } from "@/components/workspace/WorkspacePipelines";
 import { ContractsCard } from "@/components/workspace/WorkspaceContracts";
 import { SupportCard } from "@/components/workspace/WorkspaceSupport";
@@ -142,6 +143,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
       <PlanStatusCard />
       <MyTasksCard key={user?.workspace_id} />
       <SupportCard key={"support-" + user?.workspace_id} />
+      <CampaignCard key={"campaigns-"+user?.workspace_id} />
       <ForecastCard key={"forecast-"+user?.workspace_id} />
       <ContractsCard key={"contracts-" + user?.workspace_id} />
       <WorkspaceOperationalInsights />

@@ -1,3 +1,4 @@
+import {dispatchMarketing,unsubscribeMarketing} from "./marketing.ts";
 import { releaseContract, contractSigning } from "./contracts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
@@ -410,6 +411,10 @@ Deno.serve(async (req: Request) => {
       return json({jsonrpc:"2.0",id,error:{code:invalid?-32600:-32601,message:invalid?"Invalid Request":"Method not found"}},200,origin);
     }
     if (mcpRoute.kind === "mcp") body = { id:body.id, params:body.params, action:mcpRoute.action };
+    if (body.action === "marketing.unsubscribe") {
+      const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      return json(await unsubscribeMarketing(admin,body.token),200,origin);
+    }
     if (body.action === "lead.capture") {
       const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       const {data,error} = await admin.rpc("main_workspace_capture_lead", {
@@ -432,7 +437,8 @@ Deno.serve(async (req: Request) => {
     }
     const ctx = await setup(req);
     let result: any;
-    if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
+    if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
+    else if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
     else if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
       if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
