@@ -21,6 +21,7 @@ test("the ledger keeps unsupported capabilities explicitly deferred rather than 
   assert.equal(learning.status, "partial");
   assert.match(causal.boundary, /not proof of causation/);
   assert.match(learning.boundary, /No online model-weight training/);
+  assert.ok(existsSync(new URL("../supabase/tests/nova-phase6-persistence.integration.sql", import.meta.url)), "Persisted learning lifecycle integration test is required");
 });
 
 test("runtime-incomplete capabilities are not marked integrated merely because helpers or migrations exist", () => {
