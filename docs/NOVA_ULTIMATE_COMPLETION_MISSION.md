@@ -8,7 +8,7 @@
 
 ## Mission objective
 
-Complete and evidence-verify Plivex Nova as a multilingual business intelligence and business management assistant by integrating existing capabilities rather than duplicating them. Scope includes all 25 pillars, the original 2,000 Q&A corpus if it can be located, full Main Workspace business context, real tool lifecycle, controlled learning, audio-first multimodal support, and runtime evaluation.
+Complete and evidence-verify Plivex Nova as a multilingual business intelligence and business management assistant by integrating existing capabilities rather than duplicating them. Scope includes all 25 pillars, full Main Workspace business context, real tool lifecycle, controlled learning, audio-first multimodal support, and runtime evaluation.
 
 ## Verified baseline at mission start
 
@@ -31,11 +31,9 @@ Complete and evidence-verify Plivex Nova as a multilingual business intelligence
    - Finish partial/deferred pillars only where a safe, measurable implementation is justified.
    - No arbitrary tool execution, silent memory writes, self-deployment or bypass of `assistant-confirm`.
 
-3. **2,000 Q&A knowledge corpus**
-   - Locate the exact source in repository, project assets or user-provided files.
-   - Validate count, duplicates, correctness, language coverage, versioning and provenance.
-   - Index through the existing consented knowledge pipeline and verify retrieval from actual Nova requests.
-   - If the source is absent, keep this item blocked rather than inventing replacement Q&A or claiming completion.
+3. **Original 2,000 Q&A corpus — waived by owner**
+   - The owner has explicitly removed locating or integrating the original corpus from this mission's acceptance criteria.
+   - Do not fabricate replacement Q&A or block the mission on this source. Continue using Plivex's existing approved workspace data, document retrieval, memory and 25-pillar implementation.
 
 4. **Reasoning, agents and business actions**
    - Test bounded planning and durable checkpoint/replay behavior.
@@ -59,7 +57,7 @@ Complete and evidence-verify Plivex Nova as a multilingual business intelligence
 
 ## Mission completion rule
 
-A pillar is complete only when code, integration, focused tests and required operational evidence all exist. CI success alone is not live-model or customer-workspace acceptance. The mission remains open while any required workstream is blocked, partial, unverified or awaiting an external source/credential/approval. Maintain this document and `docs/PLIVEX_AI_PROGRESS.md` as work proceeds.
+A pillar is complete only when code, integration, focused tests and required operational evidence all exist. CI success alone is not live-model or customer-workspace acceptance. The mission remains open while any required workstream is blocked, partial, unverified or awaiting required credentials/approval. Maintain this document and `docs/PLIVEX_AI_PROGRESS.md` as work proceeds.
 
 
 ## User-selected reference repositories — 2026-12-11
@@ -95,3 +93,10 @@ A pillar is complete only when code, integration, focused tests and required ope
 - Candidate evaluation uses the existing bounded fixture benchmark; its result is labeled offline and is not represented as a live-customer benchmark. A proposal cannot alter runtime until passing evaluation, explicit owner approval and explicit staging.
 - Fixed runtime consumption of the selected learning config: vector retrieval now uses the selected threshold and top-K, rather than fixed constants. This connects the reviewed configuration to actual semantic retrieval behavior.
 - Pillar 24 remains partial until a real authenticated runtime run verifies the end-to-end feedback → evidence → candidate → evaluation → approval → staged retrieval → rollback lifecycle. No self-modifying model weights/prompts or automatic release.
+
+
+## Owner scope decision — 2026-12-11
+
+- The owner explicitly waived the original 2,000 Q&A corpus requirement. It is no longer a blocker or acceptance criterion. Existing Plivex data, knowledge, document retrieval and 25 pillars remain in scope and must be reused.
+- The owner asked to continue with testing and then apply useful patterns from the four selected repositories in the same PR, adapting them to Plivex rather than copying entire applications.
+- Implemented the first WrenAI-inspired improvement: assistant-business-analytics now returns machine-readable definitions for its existing six business metrics (source, formula and interpretation). This makes metric meaning explicit to Nova without adding a new pillar, database, dependency or model call. Focused regression coverage was added.
