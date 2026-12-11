@@ -58,6 +58,10 @@ begin
 end;
 $$;
 reset role;
+-- Mirror the service client used by workspace-platform. Its JWT has no end-user subject.
+select set_config('request.jwt.claim.role','service_role',true);
+select set_config('request.jwt.claim.sub','',true);
+select set_config('request.jwt.claims','{"role":"service_role"}',true);
 set local role service_role;
 do $$
 declare cap uuid:=current_setting('test.pipeline_capture_key')::uuid; evt uuid:=gen_random_uuid();
