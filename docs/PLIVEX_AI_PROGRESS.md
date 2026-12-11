@@ -537,3 +537,12 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Added `docs/PLIVEX_NOVA_INTELLIGENCE_BENCHMARK.md` describing the score, release blockers, privacy-safe fixtures and the next LLM-quality, multi-turn, tool-lifecycle, tenant-security, operations and audio evaluation layers.
 - **Important measurement boundary:** v1 is a deterministic regression benchmark, not a live-model quality score and not evidence that Nova matches ChatGPT. It does not invoke the model or use customer records. Live answer quality and authenticated workspace task success remain separate gates.
 
+## Nova answer-quality evaluation — v1
+
+- **Status:** Implemented on `feat/nova-answer-quality-evaluation`; awaiting CI and PR review. No production runtime, database, secrets, provider settings or customer data changed.
+- Added a deterministic evidence-grounded evaluator for candidate answers: expected fact coverage, whether each expected fact exists in supplied evidence, citation precision/recall, required terms, forbidden claims and correct abstention when evidence is insufficient.
+- Added four privacy-safe synthetic cases: revenue/invoice summary, inventory reorder risk, cash-flow forecast with insufficient history, and causal inference without a control group.
+- Added negative tests for unsupported facts, unknown/missing citations, false certainty and causal overclaim.
+- Added `npm run benchmark:nova-answer-quality` and `npm run test:nova-answer-quality`; included its tests in `npm run test:assistant`.
+- **Measurement boundary:** this evaluates fixed candidate answers, not live model generations. Matching is string-based and does not prove semantic entailment or broad reasoning ability. Live authenticated Nova answer capture, safe synthetic workspace execution and human-reviewed paraphrase scoring remain future evaluation work.
+
