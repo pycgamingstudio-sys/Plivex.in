@@ -41,7 +41,7 @@ test("surfaces stream errors without pretending a response succeeded", async () 
   }), /Provider unavailable/);
 });
 
-test("a reset event clears partial text before a replacement provider replies", async () => {
+test("a reset event preserves the visible partial while a replacement provider replies", async () => {
   const events = [
     ["delta", { text: '{"reply":"Interrupted' }],
     ["reset", {}],
