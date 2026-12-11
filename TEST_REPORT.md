@@ -107,3 +107,21 @@ The sales pipelines migration adds workspace_sales_pipelines, workspace_sales_de
 - [ ] Set a 200 INR deal to 50% and check that its weighted forecast is 100 INR.
 - [ ] Close a deal as lost and confirm its reason appears and its value leaves the open forecast.
 - [ ] Submit a sample enquiry from the embedded form and check that a retry creates only one lead.
+
+## Phase 5 — Marketing
+
+Under Customers, staff can record consent, segment an audience by company, preview a message, schedule a campaign and request independent approval. Approval covers the exact message and recipient list. Dispatch checks consent again, limits the send rate and records a provider receipt. Customers can unsubscribe through a private link. A sent message can be linked to a matching issued invoice, and results keep currencies separate.
+
+The migration adds workspace marketing audiences, templates, consents, campaigns, messages and events. Main files are WorkspaceCampaigns, MarketingUnsubscribe, the workspace-platform marketing handler and Nova's marketing tools. The scheduler uses environment-specific Vault settings. The initial cap is 100 messages per workspace per day and 10 per minute.
+
+- The disposable database test covered a customer without consent, independent approval, cross-workspace denial, duplicate queue attempts, receipts and unsubscribe. The local regression run passed 975 global, 290 assistant, 13 membership, 3 workspace, 7 invoice, 7 architecture and 3 Nova validation tests.
+- All 53 browser tests passed, including unsubscribe recovery. Lint, typecheck, build, repository checks and the Edge handler type checks passed.
+- Live mail and WhatsApp delivery, provider-approved WhatsApp templates and country-specific legal review are **UNVERIFIED**. Sending requires verified sender configuration for the workspace and channel. An ambiguous provider receipt needs reconciliation before another attempt.
+- The scheduler uses the original campaign creator's current permissions. Forecast and revenue reports use the existing invoice access rules.
+
+### Owner checklist
+
+- [ ] Preview an audience containing one opted-in customer and one customer without consent. Only the first should count.
+- [ ] Review the exact message, recipient count and schedule as a separate approver.
+- [ ] Unsubscribe a sample recipient and check that pending messages are suppressed.
+- [ ] Link a sample issued invoice to a matching sent message and check the amount and currency.
