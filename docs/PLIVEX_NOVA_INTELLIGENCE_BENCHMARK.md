@@ -50,3 +50,17 @@ Each new scenario must identify the capability, synthetic fixture, expected evid
 ## Release gate
 
 A benchmark score alone cannot authorize a production deployment. Require code review, all repository CI/security/migration checks, workspace isolation tests, explicit approval for production changes and post-deployment verification.
+
+## Answer-quality evaluation — v1
+
+Run:
+
+- `npm run benchmark:nova-answer-quality` — evaluates four synthetic candidate answers and emits a JSON report.
+- `npm run test:nova-answer-quality` — tests evidence grounding, expected-fact coverage, citation precision/recall, required terms, forbidden claims and missing-data abstention.
+- The evaluator test is also included in `npm run test:assistant`.
+
+The evaluator accepts a candidate answer, a bounded evidence set, expected facts with their supporting evidence IDs, expected citations, required terms, forbidden claims and an explicit abstention expectation. It returns a score, dimension breakdown, per-fact checks and a critical-failure flag. Unsupported facts, forbidden claims and incorrect abstention are release-blocking within this rubric.
+
+Four synthetic scenarios cover revenue/invoice summary, inventory reorder risk, insufficient-history forecasting and causal claims without a control group. They use no production workspace data or provider credentials.
+
+**Important boundary:** v1 evaluates supplied candidate answers; it does not call or observe the live Gemini/model response. Matching is deterministic and string-based, so paraphrases and semantic entailment are not reliably understood. A 100% fixture score proves only that the known fixtures satisfy the rubric. It is not a live Nova quality score or a ChatGPT comparison.
