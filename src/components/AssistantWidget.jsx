@@ -422,10 +422,10 @@ export default function AssistantWidget() {
                 {m.actionStatus === "done" && <p className="mt-2 flex items-center gap-1 text-[11px] text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" /> Saved and verified in Plivex</p>}
                 {m.actionStatus === "unverified" && <p role="status" className="mt-2 text-[11px] text-amber-700">Save was accepted, but verification is incomplete. Check the relevant Plivex module before retrying.</p>}
                 {m.actionStatus === "cancelled" && <p className="mt-2 text-[11px] text-slate-500">Addition cancelled; nothing was saved.</p>}
+                {m.interrupted && <p role="status" className="mt-2 text-[11px] text-amber-700">This reply was interrupted. The partial text is preserved; retry to request a complete answer.</p>}
               </div>
             </div>)}
             {busy && <p className="flex items-center gap-2 text-xs text-slate-500"><Loader2 className="h-3.5 w-3.5 animate-spin" /> Nova is reading your request…</p>}
-            {m.interrupted && <p role="status" className="mt-2 text-[11px] text-amber-700">This reply was interrupted. The partial text is preserved; retry to request a complete answer.</p>}
             {error && <div className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error} <button onClick={() => retryAction ? confirmAction(retryAction.actions, retryAction.idempotencyKey, retryAction.messageIndex) : send([...messages].reverse().find((message) => message.role === "user")?.content || "")} className="ml-1 font-bold underline">Retry</button></div>}
             <div ref={bottomRef} />
           </div>
