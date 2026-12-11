@@ -497,7 +497,6 @@ test("Nova retries a brief Gemini outage once after the other routes fail", asyn
 
 test("streaming MAX_TOKENS discards the incomplete turn and recovers on the next Gemini model", async () => {
   const calls = [];
-  const encoder = new TextEncoder();
   const sse = (payload) => new Response(`data: ${JSON.stringify(payload)}\n\n`, {
     status: 200,
     headers: { "Content-Type": "text/event-stream" },
