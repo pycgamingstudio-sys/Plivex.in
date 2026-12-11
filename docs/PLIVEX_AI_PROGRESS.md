@@ -562,3 +562,10 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Deliberately rejected wholesale code import or a second backend/UI/agent framework. Frappe/ERPNext-specific Niv AI code and other stack-specific infrastructure are not drop-in components for Plivex. WrenAI requires per-path license review before any code reuse.
 - No production or customer data changed. PR #406 remains a feature-branch-only draft. At head `f05598867d90d0c97ab99a9e9986a732c97dd21a`, the latest observed Cloudflare preview, migration validation, Global Foundation CI, CodeQL and main CI workflows all completed successfully; this does not establish live-model or authenticated customer-workspace acceptance.
 - Continue by tracing mapped gaps against Plivex code/tests and fixing proven issues; the original 2,000 Q&A corpus remains blocked until its actual source is found.
+
+
+## Complex-turn response budget hardening — 2026-12-11
+
+- Read-only production telemetry from the mission audit showed at least one `gemini_stream_MAX_TOKENS` failure, alongside provider timeouts. Tracing the active shared request policy showed that multi-step/analytics turns were capped at 2,600 output tokens while simple/business turns had smaller bounded profiles.
+- Raised only the multi-step/analytics profile to 4,096 output tokens; simple (1,200) and standard business (1,800) profiles remain unchanged. This gives complex structured business answers more room without globally increasing every request's token use.
+- Added/updated policy regression assertions for compound intents and analytics. This is a bounded mitigation for output truncation, not proof that all MAX_TOKENS events or latency failures are solved. Exact-head CI and authenticated live-model checks are still required.
