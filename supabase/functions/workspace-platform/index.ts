@@ -389,7 +389,7 @@ async function manageNovaLearning(ctx: any, body: any) {
       p_window_start: new Date(start).toISOString(), p_window_end: new Date(end).toISOString(),
     });
     if (error) throw new Error("LEARNING_EVIDENCE_COLLECTION_FAILED");
-    return { ok: true, aggregatedGroups: Array.isArray(data) ? data.length : 0, evidence: Array.isArray(data) ? data.map((row: any) => ({ id: row.evidence_id, feedback: row.feedback, reasonCode: row.reason_code, sampleCount: row.sample_count })) : [], windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString(), privacy: "Only thresholded feedback/reason counts are retained; message text, message IDs and workspace identifiers are not exported." };
+    return { ok: true, aggregatedGroups: Array.isArray(data) ? data.length : 0, evidence: Array.isArray(data) ? data.map((row: any) => ({ id: row.evidence_id, feedback: row.evidence_feedback, reasonCode: row.evidence_reason_code, sampleCount: row.evidence_sample_count })) : [], windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString(), privacy: "Only thresholded feedback/reason counts are retained; message text, message IDs and workspace identifiers are not exported." };
   }
   if (action === "nova.learning.propose") {
     const evidenceIds = Array.isArray(body.evidenceIds) ? [...new Set(body.evidenceIds.filter(validUuid))].slice(0, 40) : [];
