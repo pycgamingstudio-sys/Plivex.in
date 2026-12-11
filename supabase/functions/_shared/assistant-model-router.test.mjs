@@ -508,7 +508,7 @@ test("streaming MAX_TOKENS discards the incomplete turn and recovers on the next
       const partial = { candidates: [{ content: { parts: [{ text: '{"reply":"partial' }] } }] };
       const truncated = { candidates: [{ finishReason: "MAX_TOKENS" }] };
       return new Response(
-        `data: ${JSON.stringify(partial)}\\n\\ndata: ${JSON.stringify(truncated)}\\n\\n`,
+        `data: ${JSON.stringify(partial)}\n\ndata: ${JSON.stringify(truncated)}\n\n`,
         { status: 200, headers: { "Content-Type": "text/event-stream" } },
       );
     }
