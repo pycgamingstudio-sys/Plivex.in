@@ -248,4 +248,22 @@ begin
 end; $$;
 revoke all on function public.main_workspace_hr_command(text,text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_command(text,text,uuid,jsonb) to authenticated;
+
+create function business_access.guard_final_payroll() returns trigger language plpgsql set search_path=pg_catalog,public as $$
+declare parent_id uuid;
+begin
+ if tg_table_name='workspace_hr_payroll_runs' then
+  if old.status='finalized' then raise exception 'finalized_payroll_is_immutable'; end if;
+ else
+  parent_id:=case when tg_op='INSERT' then new.run_id else old.run_id end;
+  if exists(select 1 from public.workspace_hr_payroll_runs where id=parent_id and status='finalized')
+    or (tg_op='UPDATE' and new.run_id is distinct from old.run_id) then raise exception 'finalized_payroll_is_immutable'; end if;
+ end if;
+ if tg_op='DELETE' then return old; end if;
+ return new;
+end; $$;
+revoke all on function business_access.guard_final_payroll() from public,anon,authenticated;
+create trigger hr_locked_run before update or delete on public.workspace_hr_payroll_runs for each row execute function business_access.guard_final_payroll();
+create trigger hr_locked_payslip before insert or update or delete on public.workspace_hr_payslips for each row execute function business_access.guard_final_payroll();
+create trigger hr_locked_adjustment before insert or update or delete on public.workspace_hr_payroll_adjustments for each row execute function business_access.guard_final_payroll();
 commit;

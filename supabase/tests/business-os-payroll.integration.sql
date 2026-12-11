@@ -5,6 +5,7 @@ set local session_replication_role=replica;
 insert into auth.users(id,email) values
  ('eeeeeeee-0000-4000-8000-000000000001','business-task-owner@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000002','business-task-staff@example.test'),
+ ('eeeeeeee-0000-4000-8000-000000000006','hr-colleague@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000004','hr-accountant@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000005','hr-staff@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000003','business-task-outsider@example.test')
@@ -14,6 +15,7 @@ select set_config('request.jwt.claim.role','service_role',true);
 insert into public.profiles(id,role,workspace_id,email,full_name) values
  ('eeeeeeee-0000-4000-8000-000000000001','admin','qa-contracts','business-task-owner@example.test','Task owner'),
  ('eeeeeeee-0000-4000-8000-000000000002','admin','qa-contracts','business-task-staff@example.test','Task staff'),
+ ('eeeeeeee-0000-4000-8000-000000000006','employee','qa-contracts','hr-colleague@example.test','Other employee'),
  ('eeeeeeee-0000-4000-8000-000000000004','accountant','qa-contracts','hr-accountant@example.test','QA Accountant'),
  ('eeeeeeee-0000-4000-8000-000000000005','employee','qa-contracts','hr-staff@example.test','QA Employee'),
  ('eeeeeeee-0000-4000-8000-000000000003','admin','qa-contract-other','business-task-outsider@example.test','Outside owner');
@@ -79,8 +81,16 @@ begin
  if not exists(select id from public.workspace_hr_payroll_runs where id=rid and status='finalized' and journal_id is not null) then raise exception 'journal missing';end if;
  perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000005',true);
  if not exists(select id from public.workspace_hr_payslips where run_id=rid and net=996) then raise exception 'employee payslip missing';end if;
+ perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000006',true);
+ if exists(select net from public.workspace_hr_payslips where run_id=rid) or exists(select monthly_gross from public.workspace_hr_salary_structures where workspace_id=w) then raise exception 'colleague saw salary';end if;
  perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000003',true);
  if exists(select id from public.workspace_hr_payslips where run_id=rid) then raise exception 'outside workspace salary exposed';end if;
 end; $$;
 reset role;
+do $$begin
+ begin
+  update public.workspace_hr_payslips set net=0 where run_id=current_setting('test.payroll_run')::uuid;
+  raise exception 'final payslip was editable';
+ exception when raise_exception then if sqlerrm<>'finalized_payroll_is_immutable' then raise;end if;end;
+end; $$;
 rollback;
