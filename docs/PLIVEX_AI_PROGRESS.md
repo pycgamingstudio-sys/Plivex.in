@@ -612,3 +612,10 @@ This section supersedes older in-progress/open-PR status notes above where later
 
 - Expanded the disposable PostgreSQL Phase 6 integration test to execute two anonymized retrieval candidates through persisted proposal, offline evaluation, explicit approval, 100% baseline activation, 10% staging, rollout adjustment to 25%, rollback and audit-event readback. It asserts that rollback restores the prior active configuration and marks the staged candidate/config rolled back.
 - Updated pillar 24 evidence to include the SQL integration test. It remains `partial`: CI now proves the database lifecycle and rollback, but no authenticated owner session has yet exercised the complete Edge Function path against a real signed-in owner account. No production data was used.
+
+
+## Learning rollout SQL ambiguity fix — 2026-12-11
+
+- Inspected the exact failed Global Foundation CI job log (`149919744683`). The disposable PostgreSQL lifecycle test failed inside `nova_set_learning_rollout`: PL/pgSQL output parameter `candidate_id` shadowed the unqualified `candidate_id` table column in the staged runtime-config lookup.
+- Qualified the lookup with the `runtime_config` table alias in `supabase/migrations/20261210140000_nova_phase6_persistence.sql`. This is a feature-branch-only migration edit; no production migration was applied.
+- Fix commit: `ec2a8de75fa4738bcbcd18eddadadac158cb745a`. Exact-head CI rerun is still pending; do not mark the learning lifecycle test passed until the new Global Foundation disposable replay succeeds.
