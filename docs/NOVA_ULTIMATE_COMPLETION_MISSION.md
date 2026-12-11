@@ -73,3 +73,10 @@ A pillar is complete only when code, integration, focused tests and required ope
 ## Additional runtime reliability fix — 2026-12-11
 
 - Production telemetry had identified a Gemini `MAX_TOKENS` stream termination. The active shared request policy gave multi-step and analytics requests 2,600 output tokens. The branch now raises only that complex-turn cap to 4,096, leaving simple/business caps unchanged, with regression coverage. This reduces a known truncation risk but does not establish that provider timeouts or all token-limit failures are resolved; authenticated live-model verification remains outstanding.
+
+
+## Runtime-wiring gaps confirmed — 2026-12-11
+
+- A direct import/call-site audit found no assistant-chat invocation of the persisted agent workflow RPC lifecycle, no embedding API invocation or vector-match call, and no end-to-end live feedback aggregation/candidate lifecycle. The migration and pure helper presence alone are not runtime integration evidence.
+- To keep the acceptance ledger truthful, pillars 2 (agent orchestration), 4 (RAG), 13 (specialized models) and 24 (long-term learning) are now marked `partial`, not `integrated`. Focused tests enforce these boundaries until runtime wiring and authenticated evidence are added.
+- Lexical OCR retrieval and other already-wired capabilities remain intact. The 2,000 Q&A source remains blocked and must not be fabricated.
