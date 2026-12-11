@@ -68,3 +68,8 @@ A pillar is complete only when code, integration, focused tests and required ope
 - The review explicitly preserves Plivex's current React/Vite + Supabase/PostgreSQL + Cloudflare + Gemini architecture, Main Workspace isolation, and proposal → validation → explicit confirmation → execution → persisted readback for business writes.
 - License review is path-aware: LibreChat and Niv AI repositories declare MIT; Libre WebUI declares Apache-2.0; WrenAI is multi-licensed (core/sdk/skills/examples Apache-2.0, docs CC BY 4.0, and other paths may be AGPL-3.0). Any future source reuse requires checking the exact file and retaining notices; architecture-only inspiration is preferred.
 - These repositories do not replace or satisfy the missing original 2,000 Q&A corpus.
+
+
+## Additional runtime reliability fix — 2026-12-11
+
+- Production telemetry had identified a Gemini `MAX_TOKENS` stream termination. The active shared request policy gave multi-step and analytics requests 2,600 output tokens. The branch now raises only that complex-turn cap to 4,096, leaving simple/business caps unchanged, with regression coverage. This reduces a known truncation risk but does not establish that provider timeouts or all token-limit failures are resolved; authenticated live-model verification remains outstanding.
