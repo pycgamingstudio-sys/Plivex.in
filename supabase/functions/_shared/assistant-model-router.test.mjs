@@ -532,18 +532,18 @@ test("streaming MAX_TOKENS discards the incomplete turn and recovers on the next
 
 test("stream interruption after partial output discards the incomplete turn before Gemini fallback", async () => {
   const calls = [];
-  const sse = (payload) => new Response(`data: ${JSON.stringify(payload)}\\n\\n`, {
+  const sse = (payload) => new Response(`data: ${JSON.stringify(payload)}\n\n`, {
     status: 200,
     headers: { "Content-Type": "text/event-stream" },
   });
   const fetchImpl = async (url) => {
-    const model = url.match(/models\\/([^:]+):/)?.[1];
+    const model = url.match(/models\/([^:]+):/)?.[1];
     calls.push(model);
     if (model === DEFAULT_GEMINI_MODELS[0]) {
       const encoder = new TextEncoder();
       return new Response(new ReadableStream({
         start(controller) {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"incomplete' }] } }] })}\\n\\n`));
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"incomplete' }] } }] })}\n\n`));
           controller.error(new DOMException("stream interrupted", "AbortError"));
         },
       }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
