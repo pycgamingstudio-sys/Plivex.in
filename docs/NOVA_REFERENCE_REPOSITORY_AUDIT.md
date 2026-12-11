@@ -36,4 +36,18 @@ License observations are repository-level starting points only, not blanket perm
 
 ## Next engineering action
 
-Use this map while completing the current mission: inspect existing implementations and tests for the mapped capabilities, record concrete gaps, and implement only the gaps that are demonstrably missing or failing. The original 2,000 Q&A corpus remains blocked until its actual source is located; these four repositories are not substitutes for that corpus.
+Use this map while completing the current mission: inspect existing implementations and tests for the mapped capabilities, record concrete gaps, and implement only the gaps that are demonstrably missing or failing. The owner explicitly waived the original 2,000 Q&A corpus requirement on 2026-12-11. Do not recreate or search for a substitute corpus; continue using Plivex's existing approved data, memory, document retrieval and 25 pillars.
+
+
+## Implemented reference-inspired changes
+
+| Reference pattern | Existing Plivex capability reused | Change in this mission | Verification |
+|---|---|---|---|
+| WrenAI governed semantic definitions | `assistant-business-analytics.mjs` | Added explicit source, formula and interpretation for six existing metrics; assistant system guidance now requires those definitions and their caveats. No new database or query engine. | Focused analytics tests; exact-head CI pending after final source snapshot sync. |
+| Chanakya AI Hindi/English voice workflow | `assistant-speech.mjs` | Added Roman Hindi/Hinglish detection even when browser locale is English; Devanagari and ordinary English behavior remain covered. | Focused speech-language regression tests; exact-head CI pending after final source snapshot sync. |
+| LibreChat recoverable streaming and approval | PR #405 stream recovery, existing action confirmation and agent workflow modules | Reused existing implementation; no second stream or agent framework added. Further changes only if audit reveals a concrete missing behavior. | PR #405 had its own merged/deployed verification; current PR checks are separate. |
+| Libre WebUI private document retrieval and citations | Existing opted-in document search, workspace RLS, bounded snippets and source references | Reused existing retrieval and provenance path; no new knowledge store or desktop/shell execution imported. | Existing document knowledge tests; current PR CI reruns. |
+
+### Exact-head check note
+
+A CI failure was found on commit `a7aa3e7`: the deployment-source snapshot test detected that `assistant-chat/source/index.ts` did not match the edited Edge Function entrypoint. The source snapshot has now been synchronized to the exact current `assistant-chat/index.ts`. The failing CI run is superseded; final acceptance must use checks from the latest branch head only.
