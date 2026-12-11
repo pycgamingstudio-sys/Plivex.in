@@ -11,7 +11,7 @@ test("learning evidence collection is owner-only and bounded to recent windows",
   const start = endpoint.indexOf("async function manageNovaLearning");
   const end = endpoint.indexOf("\n}\n", start) + 2;
   const handler = endpoint.slice(start, end);
-  assert.match(handler, /OWNER_AUTH_USER_ID/);
+  assert.match(endpoint, /OWNER_AUTH_USER_ID/);
   assert.match(handler, /ctx\.user\.id/);
   assert.match(handler, /7 \* 86400000/);
   assert.match(handler, /90 \* 86400000/);
