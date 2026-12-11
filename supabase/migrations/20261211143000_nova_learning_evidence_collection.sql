@@ -5,7 +5,7 @@ create or replace function public.nova_collect_learning_evidence(
   p_window_start timestamptz,
   p_window_end timestamptz
 )
-returns table(evidence_id uuid, feedback text, reason_code text, sample_count integer)
+returns table(evidence_id uuid, evidence_feedback text, evidence_reason_code text, evidence_sample_count integer)
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
