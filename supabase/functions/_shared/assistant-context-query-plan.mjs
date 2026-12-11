@@ -11,7 +11,7 @@ export function isOperationsReviewRequest(userText = "") {
 
 export function getLiveContextQueryPlan(userText = "") {
   const text = String(userText || "").slice(0, 5000);
-  const finance = matches(text, /\b(sales|revenue|profit|loss|cash flow|financial|finance|income|turnover|performance|business report|business performance|growth|p&l)\b|बिक्री|मुनाफा|लाभ|नुकसान|कमाई|आमदनी|व्यापार की स्थिति/);
+  const finance = matches(text, /\b(sales|revenue|profit|loss|cash[\s-]?flow|cashflow|financial|finance|income|turnover|performance|business report|business performance|growth|p&l|forecast|financial position|business intelligence|payment risk)\b|बिक्री|मुनाफा|लाभ|नुकसान|कमाई|आमदनी|व्यापार की स्थिति|नकदी प्रवाह|पूर्वानुमान/);
   const invoiceIntent = matches(text, /\b(invoice|invoices|bill|billing|payment|paid|pending|overdue|receivable|outstanding|reminder|reminders)\b|इनवॉइस|बिल|भुगतान|बकाया/);
   const clientIntent = matches(text, /\b(client|clients|customer|customers|grahak|contact)\b|ग्राहक/);
   const inventoryIntent = matches(text, /\b(stock|inventory|product|products|item|items|warehouse|godown|batch|transfer|low stock)\b|स्टॉक|माल|गोदाम|भंडार/);
@@ -23,7 +23,7 @@ export function getLiveContextQueryPlan(userText = "") {
   const profileIntent = matches(text, /\b(business profile|company profile|business details|gstin|tax registration|my business|workspace settings|country|currency)\b|व्यवसाय प्रोफाइल|जीएसटीआईएन/);
   const invoiceCreateIntent = matches(text, /\b(create|make|new|draft|prepare|bana|banao|banana)\b.*\b(invoice|bill|quotation|quote)\b|\b(invoice|bill|quotation|quote)\b.*\b(create|make|new|draft|prepare)\b/);
 
-  const operationsReview = isOperationsReviewRequest(text) || /\\b(?:business intelligence|analyse|analyze|review|audit|assess)\\b[\\s\\S]{0,100}\\b(?:business|workspace|company|operations)\\b/i.test(text);
+  const operationsReview = isOperationsReviewRequest(text) || /\b(?:business intelligence|analyse|analyze|review|audit|assess)\b[\s\S]{0,100}\b(?:business|workspace|company|operations)\b/i.test(text) || /\b(?:my|our|this|mere|mera|hamara|hamare)\s+(?:business|workspace|company|vyapar|karobar)\b[\s\S]{0,100}\b(?:analyse|analyze|review|audit|assess|improve|sudhar|behtar)\b/i.test(text);
   const inventory = inventoryIntent || purchasingIntent || operationsReview;
   return {
     invoices: invoiceIntent || finance || invoiceCreateIntent || operationsReview,
