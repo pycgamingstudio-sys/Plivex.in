@@ -84,6 +84,13 @@ test("comprehensive business intelligence prompts load every relevant read-only 
   }
 });
 
+test("Roman Hinglish reverse-order business review phrasing loads analytics", () => {
+  const plan = getLiveContextQueryPlan("Mere business ko ek intelligent business analyst ki tarah analyse karo. Available invoices, payments, expenses, clients aur leads ko connect karo.");
+  for (const key of ["invoices", "clients", "expenses", "leads", "stock", "inventory", "purchasing", "bankStatements", "operationsReview"]) {
+    assert.equal(plan[key], true, key);
+  }
+});
+
 test("hyphenated cash-flow forecast loads bank statement history", () => {
   const plan = getLiveContextQueryPlan("Prepare a cash-flow forecast for the next 30 days.");
   assert.equal(plan.bankStatements, true);
