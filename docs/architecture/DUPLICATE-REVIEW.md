@@ -22,7 +22,7 @@
 
 ## Nova assistant shared-module copies
 
-These groups include canonical root `supabase/functions/_shared/` files and function-local copies. The active entrypoints currently import the root `../_shared/` modules, while nested `source/index.ts` snapshots may import local copies. Do not remove a local copy until its snapshot/deployment consumer is proven unused.
+These groups include canonical root `supabase/functions/_shared/` files and function-local copies. The deployed entrypoint imports root shared modules via `../_shared/`; the nested source parity snapshot must use `../../_shared/` to resolve the same root modules from its deeper directory. The parity test normalizes this one path difference before comparing source content. Do not remove a local copy until its snapshot/deployment consumer is proven unused.
 
 | Exact-content group | Classification | Safe handling |
 | --- | --- | --- |
