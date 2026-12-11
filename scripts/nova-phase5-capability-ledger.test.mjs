@@ -30,3 +30,12 @@ test("runtime-incomplete capabilities are not marked integrated merely because h
   assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 4).boundary, /not wired into assistant-chat/);
   assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 2).boundary, /does not yet invoke/);
 });
+
+test("workspace-platform is the actual runtime entrypoint for durable agents and hybrid semantic retrieval", async () => {
+  const endpoint = await readFile(new URL("../supabase/functions/workspace-platform/index.ts", import.meta.url), "utf8");
+  for (const contract of [
+    "nova_create_agent_workflow", "nova_transition_agent_workflow", "executeNovaSpecialistStep",
+    "requestNovaGeminiEmbeddings", "nova_match_document_chunks", "indexNovaSemanticDocument",
+    "searchNovaSemanticDocuments", "mergeNovaSemanticAndLexicalResults",
+  ]) assert.ok(endpoint.includes(contract), contract + " must remain wired in the runtime");
+});
