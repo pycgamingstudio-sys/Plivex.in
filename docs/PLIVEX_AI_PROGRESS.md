@@ -552,7 +552,7 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Searched the user's Library for the original 2,000 Q&A source. The only relevant artifact found was the architecture/handoff blueprint, which describes the desired knowledge-retrieval system but is not the Q&A corpus. Read-only production schema inspection found no Q&A corpus table; Storage has only the existing `logos` and `nova-attachments` buckets, both with zero objects. The 2,000 Q&A source remains blocked pending its actual source.
 - Read-only production telemetry review: `nova_request_metrics` contained 90 rows at inspection time. Recent records include Gemini business requests returning 503 after model fallback attempts; one observed sequence hit `gemini_stream_MAX_TOKENS`, then 10-second timeouts on Gemini 3.8 and 3.6. Separate 500s were traced to incomplete request bodies throwing from `req.json()` in assistant-chat v125. A 160-second 503 was also present in edge metrics; its detailed root cause is not yet established.
 - Added a pure request-body parser helper and regression tests. Both assistant-chat source and deploy entrypoint now convert malformed/incomplete JSON request bodies into a bounded 400 response rather than reporting an internal 500. Added the tests to `npm run test:assistant`. This is feature-branch only; no production deployment or migration was performed.
-- Next gates: run focused and full CI on the exact branch head; investigate the Gemini MAX_TOKENS/timeout path and long-duration 503; exercise authenticated live Main Workspace flows and audio; preserve the 2,000 Q&A blocker until the source is supplied/found.
+- Next gates: run focused and full CI on the exact branch head; investigate the Gemini MAX_TOKENS/timeout path and long-duration 503; exercise authenticated live Main Workspace flows and audio; treat the 2,000 Q&A requirement as waived by the owner.
 
 
 ## Reference repository study — 2026-12-11
@@ -561,7 +561,7 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Created `docs/NOVA_REFERENCE_REPOSITORY_AUDIT.md` mapping relevant patterns to existing pillars: orchestration/approval/recovery; Hindi-English business tool chaining and voice; governed semantic business context and SQL; hybrid retrieval/citations; task lifecycle, artifacts, evaluations and observability.
 - Deliberately rejected wholesale code import or a second backend/UI/agent framework. Frappe/ERPNext-specific Niv AI code and other stack-specific infrastructure are not drop-in components for Plivex. WrenAI requires per-path license review before any code reuse.
 - No production or customer data changed. PR #406 remains a feature-branch-only draft. At head `f05598867d90d0c97ab99a9e9986a732c97dd21a`, the latest observed Cloudflare preview, migration validation, Global Foundation CI, CodeQL and main CI workflows all completed successfully; this does not establish live-model or authenticated customer-workspace acceptance.
-- Continue by tracing mapped gaps against Plivex code/tests and fixing proven issues; the original 2,000 Q&A corpus remains blocked until its actual source is found.
+- Continue by tracing mapped gaps against Plivex code/tests and fixing proven issues; the original 2,000 Q&A corpus requirement has been waived by the owner.
 
 
 ## Complex-turn response budget hardening — 2026-12-11
@@ -575,7 +575,7 @@ This section supersedes older in-progress/open-PR status notes above where later
 
 - A deeper source trace found that several Phase 6 building blocks had been overstated in the 25-pillar ledger. The workflow state machine is pure/in-memory; although the Phase 6 migration defines durable workflow tables and RPCs, the active assistant-chat entrypoint does not call that lifecycle. Likewise, vector chunk helpers/schema/RPC exist but the assistant-chat request path does not invoke embedding generation or hybrid vector retrieval. Learning governance helpers/schema exist, but the end-to-end live feedback-to-candidate lifecycle is not wired.
 - Corrected pillars 2, 4, 13 and 24 from `integrated` to `partial` with explicit runtime boundaries and regression assertions. This intentionally removes unsupported completion claims before implementation.
-- Lexical OCR-document retrieval remains wired; the original 2,000 Q&A corpus remains absent. This correction is not the completion of those pillars; their runtime integration remains a mission blocker.
+- Lexical OCR-document retrieval remains wired; the original 2,000 Q&A corpus requirement was subsequently waived by the owner. This correction is not the completion of those pillars; their runtime integration remains a mission blocker.
 
 
 ## Runtime wiring verification and learning evidence collection — 2026-12-11
