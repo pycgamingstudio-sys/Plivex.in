@@ -86,6 +86,11 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     wantsMembers,
   } = detectSupplementaryContextNeeds(userText);
   const plan = getLiveContextQueryPlan(userText);
+  const asOfDate = indiaToday();
+  const forecastStart = new Date(asOfDate + "T00:00:00.000Z");
+  forecastStart.setUTCDate(1);
+  forecastStart.setUTCMonth(forecastStart.getUTCMonth() - 7);
+  const forecastStartDate = forecastStart.toISOString().slice(0, 10);
   const emptyRows = () => Promise.resolve({ data: [], error: null });
   const emptySingle = () => Promise.resolve({ data: null, error: null });
   const query = (enabled: boolean, builder: () => any) => enabled ? builder() : emptyRows();
@@ -115,8 +120,9 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     wantsAccounting ? supabase.from("accounting_accounts").select("id,code,name,account_type,normal_balance,is_system,is_active").eq("workspace_id", workspaceId).eq("is_active", true).limit(150) : emptyRows(),
     wantsWorkspaceSettings ? supabase.from("workspace_settings").select("country_code,locale_code,currency_code,workspace_type,optional_features,settings_version,onboarding_version,onboarding_completed_at,legacy_review_required").eq("workspace_id", workspaceId).maybeSingle() : emptySingle(),
     wantsMembers ? supabase.from("workspace_members").select("id,name,role,status,invited_at,accepted_at,activated_at,removed_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100) : emptyRows(),
+    query(plan.bankStatements, () => supabase.from("bank_statement_transactions").select("transaction_date,amount,direction,currency_code,status").eq("workspace_id", workspaceId).gte("transaction_date", forecastStartDate).order("transaction_date", { ascending: false }).limit(2500)),
   ]);
-  const names = ["invoices", "clients", "stock", "expenses", "quotations", "leads", "services", "business_profile", "warehouses", "purchase_orders", "purchase_order_items", "purchase_receipts", "stock_movements", "inventory_batches", "stock_transfers", "stock_transfer_items", "lead_activities", "purchase_receipt_items", "invoice_reminder_events", "invoice_stock_allocations", "accounting_accounts", "workspace_settings", "workspace_members"];
+  const names = ["invoices", "clients", "stock", "expenses", "quotations", "leads", "services", "business_profile", "warehouses", "purchase_orders", "purchase_order_items", "purchase_receipts", "stock_movements", "inventory_batches", "stock_transfers", "stock_transfer_items", "lead_activities", "purchase_receipt_items", "invoice_reminder_events", "invoice_stock_allocations", "accounting_accounts", "workspace_settings", "workspace_members", "bank_statement_transactions"];
   const rows: Record<string, any> = Object.fromEntries(names.map((name, i) => [name, results[i].data ?? (name === "business_profile" ? null : [])]));
   const errors = names.filter((name, i) => results[i].error).map((name) => name);
   const invoices = rows.invoices || [];
@@ -145,6 +151,7 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
   const accountingAccounts = rows.accounting_accounts || [];
   const workspaceSettings = rows.workspace_settings || null;
   const workspaceMembers = rows.workspace_members || [];
+  const bankStatementTransactions = rows.bank_statement_transactions || [];
   const stockById = new Map<string, any>(stock.map((item: any) => [item.id, item]));
   const warehouseById = new Map<string, any>(warehouses.map((item: any) => [item.id, item]));
   const batchesWithNames = inventoryBatches.map((batch: any) => ({ ...batch, stock_name: stockById.get(batch.stock_id)?.name || null, warehouse_name: warehouseById.get(batch.warehouse_id)?.name || null }));
@@ -182,8 +189,26 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     pendingValueByCurrency: currencyTotals(pendingInvoices, "total", "currency").byGroup,
   };
   const stockQuantityTotals = groupNumericTotals(stock, "quantity", "unit");
+  const cashMovementGroups = new Map<string, { month: string; currency: string; net_movement: number; transaction_count: number; unmatched_count: number }>();
+  for (const transaction of bankStatementTransactions) {
+    const month = String(transaction.transaction_date || "").slice(0, 7);
+    const currency = String(transaction.currency_code || "").trim().toUpperCase();
+    const amount = number(transaction.amount, NaN);
+    if (!/^\d{4}-\d{2}$/.test(month) || !/^[A-Z]{3}$/.test(currency) || !Number.isFinite(amount) || amount <= 0) continue;
+    const key = month + "|" + currency;
+    const current = cashMovementGroups.get(key) || { month, currency, net_movement: 0, transaction_count: 0, unmatched_count: 0 };
+    current.net_movement += String(transaction.direction).toLowerCase() === "credit" ? amount : -amount;
+    current.transaction_count += 1;
+    if (!["matched", "excluded"].includes(String(transaction.status || "").toLowerCase())) current.unmatched_count += 1;
+    cashMovementGroups.set(key, current);
+  }
+  const statisticalCashflowForecast = plan.bankStatements
+    ? buildNovaStatisticalCashflowForecast({ movements: [...cashMovementGroups.values()], asOfDate, horizon: 3 })
+    : null;
   const businessAnalytics = {
-    ...buildAssistantBusinessAnalytics({ invoices, expenses, stock, stockMovements, purchaseOrders, inventoryBatches, asOfDate: indiaToday() }),
+    ...buildAssistantBusinessAnalytics({ invoices, expenses, stock, stockMovements, purchaseOrders, inventoryBatches, asOfDate }),
+    statisticalCashflowForecast,
+    bankStatementTransactionsLoaded: bankStatementTransactions.length,
     dataCoverage: buildNovaAnalyticsDataCoverage({
       plan,
       errors,
@@ -192,6 +217,7 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
         stock_movements: stockMovements.length, inventory_batches: inventoryBatches.length,
         purchase_orders: purchaseOrders.length, purchase_order_items: purchaseOrderItems.length,
         purchase_receipts: purchaseReceipts.length,
+        bank_statement_transactions: bankStatementTransactions.length,
       },
     }),
   };
@@ -219,6 +245,7 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
       accountingAccounts: { activeCount: accountingAccounts.length, byType: accountingAccounts.reduce((counts: Record<string, number>, item: any) => { const key = String(item.account_type || "other"); counts[key] = (counts[key] || 0) + 1; return counts; }, {}) },
       workspaceSettings: workspaceSettings ? { country_code: workspaceSettings.country_code, locale_code: workspaceSettings.locale_code, currency_code: workspaceSettings.currency_code, workspace_type: workspaceSettings.workspace_type, optional_features: workspaceSettings.optional_features, onboarding_completed_at: workspaceSettings.onboarding_completed_at, legacy_review_required: workspaceSettings.legacy_review_required } : null,
       workspaceMembers: { visibleToCurrentUser: workspaceMembers.length },
+      bankStatements: { loadedTransactions: bankStatementTransactions.length, forecastStatus: statisticalCashflowForecast?.status || "not_requested" },
       warehouses: { activeCount: warehouses.length, defaultWarehouse: warehouses.find((item: any) => item.is_default)?.name || null },
       purchasing: {
         loadedOrders: purchaseOrders.length,
@@ -254,6 +281,7 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
       accounting_accounts: accountingAccounts.slice(0, 100),
       workspace_settings: workspaceSettings,
       workspace_members_visible_to_current_user: workspaceMembers.slice(0, 100),
+      bank_statement_transactions: bankStatementTransactions.slice(0, 250),
     },
     limitNote: "Workspace data is read through the signed-in user's existing Row Level Security and role permissions. Per-module records are capped and lists are recent samples; invoice items are scoped only to invoices already loaded from this workspace. Workspace members are limited by the current user's membership policy. Subscription, payment gateway, authentication secrets, invite codes and private system configuration are intentionally excluded.",
   };
