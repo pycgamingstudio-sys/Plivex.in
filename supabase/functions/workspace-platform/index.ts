@@ -7,7 +7,7 @@ import { normalizeNovaInteractionFeedback } from "../_shared/assistant-interacti
 import { analyzeNovaCausalEvidence } from "../_shared/assistant-causal-analysis.mjs";
 import { NOVA_RETRIEVAL_DEFAULTS, selectNovaRetrievalRuntimeConfig } from "../_shared/assistant-learning-runtime.mjs";
 import { evaluateNovaRetrievalCandidate } from "../_shared/assistant-learning-evaluator.mjs";
-import { assertNovaLearningOwner } from "../_shared/assistant-learning-owner.mjs";
+import { assertNovaLearningOwner as assertConfiguredNovaLearningOwner } from "../_shared/assistant-learning-owner.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -370,8 +370,8 @@ async function submitNovaFeedback(ctx: any, body: any) {
 }
 
 
-function assertConfiguredNovaLearningOwner(ctx: any) {
-  assertNovaLearningOwner(ctx, Deno.env.get("OWNER_AUTH_USER_ID") || "");
+function assertNovaLearningOwner(ctx: any) {
+  assertConfiguredNovaLearningOwner(ctx, Deno.env.get("OWNER_AUTH_USER_ID") || "");
 }
 
 async function manageNovaLearning(ctx: any, body: any) {
