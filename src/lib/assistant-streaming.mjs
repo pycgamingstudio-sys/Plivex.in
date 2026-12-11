@@ -59,6 +59,7 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
   let buffer = "";
   let rawModelText = "";
   let lastPartial = "";
+  let lastVisiblePartial = "";
   let result = null;
   const consume = (block) => {
     const parsed = parseAssistantSseBlock(block);
@@ -68,11 +69,11 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
       if (typeof payload?.text === "string") {
         rawModelText += payload.text;
         const partial = extractPartialJsonStringField(rawModelText, "reply");
-        if (partial !== lastPartial) { lastPartial = partial; if (typeof onPartial === "function") onPartial(partial); }
+        if (partial !== lastPartial) { lastPartial = partial; lastVisiblePartial = partial; if (typeof onPartial === "function") onPartial(partial); }
       }
     } else if (parsed.event === "reset") {
+      // Keep the last visible partial answer on screen while the fallback model starts.
       rawModelText = "";
-      if (lastPartial) onPartial?.("");
       lastPartial = "";
     } else if (parsed.event === "complete") {
       result = JSON.parse(parsed.data);
@@ -92,11 +93,26 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
     }
     buffer += decoder.decode();
     if (buffer.trim()) consume(buffer);
+  } catch (error) {
+    if (error && typeof error === "object") error.partialReply = lastVisiblePartial;
+    throw error;
   } finally {
     try { reader.releaseLock(); } catch { /* stream already released */ }
   }
-  if (!result) throw new Error("Assistant stream ended before a final response was received.");
-  if (result.error) throw new Error(String(result.error));
-  if (typeof result.reply !== "string" || !result.reply.trim()) throw new Error("AI returned an empty response. Please try again.");
+  if (!result) {
+    const error = new Error("Assistant stream ended before a final response was received.");
+    error.partialReply = lastVisiblePartial;
+    throw error;
+  }
+  if (result.error) {
+    const error = new Error(String(result.error));
+    error.partialReply = lastVisiblePartial;
+    throw error;
+  }
+  if (typeof result.reply !== "string" || !result.reply.trim()) {
+    const error = new Error("AI returned an empty response. Please try again.");
+    error.partialReply = lastVisiblePartial;
+    throw error;
+  }
   return result;
 }
