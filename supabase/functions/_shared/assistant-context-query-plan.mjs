@@ -23,11 +23,11 @@ export function getLiveContextQueryPlan(userText = "") {
   const profileIntent = matches(text, /\b(business profile|company profile|business details|gstin|tax registration|my business|workspace settings|country|currency)\b|व्यवसाय प्रोफाइल|जीएसटीआईएन/);
   const invoiceCreateIntent = matches(text, /\b(create|make|new|draft|prepare|bana|banao|banana)\b.*\b(invoice|bill|quotation|quote)\b|\b(invoice|bill|quotation|quote)\b.*\b(create|make|new|draft|prepare)\b/);
 
-  const operationsReview = isOperationsReviewRequest(text) || /\b(?:business intelligence|analyse|analyze|review|audit|assess)\b[\s\S]{0,100}\b(?:business|workspace|company|operations)\b/i.test(text) || /\b(?:my|our|this|mere|mera|hamara|hamare)\s+(?:business|workspace|company|vyapar|karobar)\b[\s\S]{0,100}\b(?:analyse|analyze|review|audit|assess|improve|sudhar|behtar)\b/i.test(text);
+  const operationsReview = isOperationsReviewRequest(text) || /\b(?:business intelligence|analyse|analyze)\b[\s\S]{0,100}\b(?:business|workspace|company|operations)\b/i.test(text) || /\b(?:my|our|this|mere|mera|hamara|hamare)\s+(?:business|workspace|company|vyapar|karobar)\b[\s\S]{0,100}\b(?:analyse|analyze|review|audit|assess|improve|sudhar|behtar)\b/i.test(text);
   const inventory = inventoryIntent || purchasingIntent || operationsReview;
   return {
     invoices: invoiceIntent || finance || invoiceCreateIntent || operationsReview,
-    clients: clientIntent || (invoiceCreateIntent && matches(text, /\b(client|customer|grahak)\b|ग्राहक/)),
+    clients: clientIntent || operationsReview || (invoiceCreateIntent && matches(text, /\b(client|customer|grahak)\b|ग्राहक/)),
     stock: inventory || invoiceCreateIntent,
     expenses: expenseIntent || finance || operationsReview,
     quotations: quotationIntent || invoiceCreateIntent || operationsReview,
