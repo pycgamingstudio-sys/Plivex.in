@@ -88,7 +88,6 @@ export function parseInvoiceConversation(incoming, businessProfile = null) {
   if (!(quantity > 0)) missing.push(item ? `${item} ki quantity` : "quantity");
   if (!(Number.isFinite(price) && price >= 0)) missing.push("item price/rate");
   if (missing.length) {
-    const ask = missing.length === 1 ? missing[0] : missing.join(", ");
     return { pending: true, missingFields: missing };
   }
   const profile = businessProfile && typeof businessProfile === "object" ? businessProfile : {};
