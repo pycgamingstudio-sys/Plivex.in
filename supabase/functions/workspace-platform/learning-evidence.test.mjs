@@ -32,7 +32,7 @@ test("learning evidence aggregation never selects message content or workspace i
 
 test("learning candidate actions are owner-gated and evaluation uses the persisted proposal", () => {
   assert.match(endpoint, /function assertNovaLearningOwner/);
-  assert.match(endpoint, /ctx\.user\.id !== ownerId/);
+  assert.match(endpoint, /assertConfiguredNovaLearningOwner\(ctx, Deno\.env\.get\("OWNER_AUTH_USER_ID"\)/);
   assert.match(endpoint, /nova\.learning\.propose/);
   assert.match(endpoint, /nova\.learning\.evaluate/);
   assert.match(endpoint, /nova\.learning\.review/);
