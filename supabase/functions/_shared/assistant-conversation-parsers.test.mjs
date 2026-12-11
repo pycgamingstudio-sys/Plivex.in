@@ -59,3 +59,22 @@ test("retains an expense draft for an explicit add confirmation follow-up", () =
   assert.equal(result.action.payload.vendor, "Yash");
   assert.equal(result.action.payload.amount, 50000);
 });
+
+
+test("a new expense command does not inherit details from an earlier completed expense task", () => {
+  const result = parseExpenseConversation([
+    { role: "user", content: "Add expense vendor is Ramesh amount 1200 purpose is travel" },
+    { role: "assistant", content: "Expense draft ready: Ramesh · ₹1,200 · Travel. Review and confirm to save." },
+    { role: "user", content: "add expense" },
+  ]);
+  assert.equal(result.pending, true);
+  assert.deepEqual(result.missingFields, ["amount"]);
+  assert.equal(result.reply, undefined);
+});
+
+test("expense clarification is represented as missing data, not a canned sentence", () => {
+  const result = parseExpenseConversation([{ role: "user", content: "add expense" }]);
+  assert.equal(result.pending, true);
+  assert.deepEqual(result.missingFields, ["amount"]);
+  assert.equal(result.reply, undefined);
+});
