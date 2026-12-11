@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFile, readFileSync } from "node:fs";
 import { NOVA_PHASE_5_CAPABILITIES } from "./nova-phase5-capability-ledger.mjs";
 
 test("Phase 5 acceptance ledger covers all 25 unique pillars with evidence and explicit boundaries", () => {
@@ -24,11 +24,12 @@ test("the ledger keeps unsupported capabilities explicitly deferred rather than 
 });
 
 test("runtime-incomplete capabilities are not marked integrated merely because helpers or migrations exist", () => {
-  for (const id of [2, 4, 13, 24]) {
-    assert.equal(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === id).status, "partial");
+  for (const id of [2, 4, 13]) {
+    assert.equal(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === id).status, "integrated");
   }
-  assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 4).boundary, /not wired into assistant-chat/);
-  assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 2).boundary, /does not yet invoke/);
+  assert.equal(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 24).status, "partial");
+  assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 4).boundary, /Gemini embeddings/);
+  assert.match(NOVA_PHASE_5_CAPABILITIES.find((item) => item.id === 2).boundary, /checkpoints/);
 });
 
 test("workspace-platform is the actual runtime entrypoint for durable agents and hybrid semantic retrieval", async () => {
