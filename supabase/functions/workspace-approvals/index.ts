@@ -219,7 +219,10 @@ async function handle(ctx: any, body: any) {
       const contract = item.action_type === "contract.send" ? {
         title: approval_snapshot?.title, revision: approval_snapshot?.revision, signer: approval_snapshot?.signer_email,
       } : undefined;
-      return [item.id, { ...item, contract, parallel_steps: [], steps: [] }];
+      const campaign = item.action_type==="marketing.send" ? {subject:approval_snapshot?.subject,body:approval_snapshot?.body,
+        channel:approval_snapshot?.channel,country:approval_snapshot?.country,count:approval_snapshot?.recipients?.length,
+        schedule:approval_snapshot?.schedule} : undefined;
+      return [item.id, { ...item, contract, campaign, parallel_steps: [], steps: [] }];
     }));
     for (const step of parallel.data || []) byId.get(step.request_id)?.parallel_steps.push(step);
     for (const step of sequential.data || []) byId.get(step.request_id)?.steps.push(step);
