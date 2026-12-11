@@ -49,6 +49,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let submission;
     let quotation;
     const tasks = [];
+    const marketingCampaigns=[];
     const staffTickets = [];
     const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
     const portalTickets = [];
@@ -80,6 +81,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if (path === "/rest/v1/workspace_marketing_campaigns") return respond(marketingCampaigns);
+      if (path === "/rest/v1/workspace_marketing_audiences") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000001",name:"Retail"}]);
+      if (path === "/rest/v1/workspace_marketing_templates") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000002",name:"Launch template"}]);
+      if (path === "/rest/v1/rpc/main_workspace_campaign_command") {
+        const {cmd,k,v}=request.postDataJSON();
+        if(cmd==="draft")marketingCampaigns.push({id:k,name:v.name,status:"draft"});
+        if(cmd==="preview")return respond({ok:true,count:1,subject:"Launch",body:"New collection"});
+        if(cmd==="request")marketingCampaigns[0].status="awaiting_approval";
+        return respond({ok:true,id:k});
+      }
       if (path === "/rest/v1/workspace_sales_pipelines") return respond(pipelines);
       if (path === "/rest/v1/leads" && countryCode==="SG") return respond([{id:"eeeeeeee-1111-4111-8111-111111111111",name:"Sample lead"}]);
       if (path === "/rest/v1/rpc/main_workspace_configure_pipeline") {
@@ -229,6 +240,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
       await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
+    }
+    if (countryCode === "US") {
+      await page.goto("/workspace/campaigns");
+      await page.getByLabel("Campaign name").fill("Retail launch");
+      await page.getByLabel("Scheduled time").fill("2027-01-01T10:00");
+      await page.getByRole("button",{name:"Save draft"}).click();
+      await page.getByRole("button",{name:"Preview audience and message"}).click();
+      await expect(page.getByText("1 consenting recipients")).toBeVisible();
+      await page.getByRole("button",{name:"Request send approval"}).click();
+      await expect(page.getByRole("button",{name:"Queue approved campaign"})).toBeVisible();
     }
     if (countryCode === "SG") {
       await page.goto("/workspace/pipelines");await page.getByText("New pipeline",{exact:true}).click();

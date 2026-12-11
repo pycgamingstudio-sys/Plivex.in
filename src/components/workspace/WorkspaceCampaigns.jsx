@@ -71,6 +71,8 @@ export default function WorkspaceCampaigns(){
       {!data.campaigns.length?<p>No campaigns yet.</p>:data.campaigns.map(c=><p key={c.id}><button className="text-violet-700 underline" onClick={()=>{setPreview(null);setParams({campaign:c.id});}}>{c.name}</button> · {c.status}</p>)}
       {current && <section className={section}><h2>{current.name}</h2><Button disabled={busy} onClick={()=>run("preview",{campaign:selected})}>Preview audience and message</Button>
         <Button disabled={busy} onClick={async()=>{const r=await supabase.rpc("main_workspace_campaign_result",{w:ws,p_campaign:selected});if(r.error)setError("Could not load results.");else setResults({...r.data,id:selected});}}>View campaign results</Button>
+        {["queued","finished"].includes(current.status) && <details><summary>Attribute an issued invoice</summary><form onSubmit={submit("attribute")}>
+          <label>Sent message ID<input name="message" required className={field}/></label><label>Invoice ID<input name="invoice" required className={field}/></label><Button disabled={busy}>Link invoice</Button></form></details>}
         {results?.id===selected && <div><p>Messages: {Object.entries(results.messages).map(([k,v])=>k+" "+v).join(", ")||"None"}</p><p>Attributed invoice revenue: {Object.entries(results.attributed_revenue).map(([k,v])=>k+" "+v).join(", ")||"None"}</p></div>}
         {preview && <div><p>{preview.count} consenting recipients</p><strong>{preview.subject}</strong><p>{preview.body}</p></div>}
         {current.status==="draft" && <Button disabled={busy} onClick={()=>run("request",{campaign:selected})}>Request send approval</Button>}
