@@ -50,6 +50,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let quotation;
     const tasks = [];
     const attendance=[];
+    const hrRuns=[{id:"eeeeeeee-0000-4000-8000-000000000001",period:"2026-01-01",status:"draft"}];
     const marketingCampaigns=[];
     const staffTickets = [];
     const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
@@ -82,9 +83,12 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if(path==="/rest/v1/workspace_hr_payroll_runs" && countryCode==="IN")return respond(hrRuns);
       if(path==="/rest/v1/workspace_hr_attendance") return respond(attendance);
       if(path==="/rest/v1/rpc/main_workspace_hr_command"){
         const {cmd,k}=request.postDataJSON();
+        if(cmd==="calculate")hrRuns[0].status="review";
+        if(cmd==="request")hrRuns[0].status="awaiting_approval";
         if(cmd==="check_in") attendance.push({id:k,checked_in:new Date().toISOString()});
         if(cmd==="check_out") attendance[0].checked_out=new Date().toISOString();
         return respond({ok:true,id:k});
@@ -219,6 +223,10 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
 
     if (countryCode === "IN") {
       await page.setViewportSize({ width: 393, height: 852 });
+      await page.goto("/workspace/hr");
+      await page.getByRole("button",{name:"Calculate",exact:true}).click();
+      await page.getByRole("button",{name:"Request payroll approval",exact:true}).click();
+      await expect(page.getByRole("button",{name:"Finalize approved run"})).toBeVisible();
       await page.goto("/workspace/tasks");
       await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
       await page.getByLabel("Task title").fill("Call Mira about the invoice");
