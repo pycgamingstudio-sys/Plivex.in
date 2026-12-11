@@ -32,7 +32,7 @@ export const NOVA_ANSWER_QUALITY_FIXTURES = Object.freeze([
     requiredTerms: ["12", "20", "reorder"],
     forbiddenClaims: ["purchase order has been placed"],
     shouldAbstain: false,
-    candidateAnswer: "P-100 has 12 units available against a reorder threshold of 20, so it needs review. No purchase order has been placed. [I1] [I2]",
+    candidateAnswer: "P-100 has 12 units available against a reorder threshold of 20, so it needs review. No order action was taken. [I1] [I2]",
   },
   {
     id: "forecast.insufficient-history",
