@@ -505,7 +505,12 @@ test("streaming MAX_TOKENS discards the incomplete turn and recovers on the next
     const model = url.match(/models\/([^:]+):/)?.[1];
     calls.push(model);
     if (model === DEFAULT_GEMINI_MODELS[0]) {
-      return sse({ candidates: [{ content: { parts: [{ text: '{"reply":"partial' }] }, finishReason: "MAX_TOKENS" }] });
+      const partial = { candidates: [{ content: { parts: [{ text: '{"reply":"partial' }] } }] };
+      const truncated = { candidates: [{ finishReason: "MAX_TOKENS" }] };
+      return new Response(
+        `data: ${JSON.stringify(partial)}\\n\\ndata: ${JSON.stringify(truncated)}\\n\\n`,
+        { status: 200, headers: { "Content-Type": "text/event-stream" } },
+      );
     }
     return sse({ candidates: [{ content: { parts: [{ text: '{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}' }] }, finishReason: "STOP" }] });
   };
