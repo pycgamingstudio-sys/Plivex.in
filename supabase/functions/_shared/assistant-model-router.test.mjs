@@ -541,10 +541,11 @@ test("stream interruption after partial output discards the incomplete turn befo
     calls.push(model);
     if (model === DEFAULT_GEMINI_MODELS[0]) {
       const encoder = new TextEncoder();
+      let sent = false;
       return new Response(new ReadableStream({
-        start(controller) {
-          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"incomplete' }] } }] })}\n\n`));
-          controller.error(new DOMException("stream interrupted", "AbortError"));
+        pull(controller) {
+          if (!sent) { sent = true; controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"incomplete' }] } }] })}\n\n`));
+          } else controller.error(new DOMException("stream interrupted", "AbortError"));
         },
       }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
     }
