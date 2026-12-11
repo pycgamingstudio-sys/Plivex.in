@@ -27,7 +27,8 @@ test("invoice conversation parser creates a country-aware draft", () => {
 test("invoice parser requests missing details rather than making an incomplete draft", () => {
   const result = parseInvoiceConversation([{ role: "user", content: "Create an invoice for Asha" }], { country_code: "IN" });
   assert.equal(result.pending, true);
-  assert.match(result.reply, /item name/);
+  assert.deepEqual(result.missingFields, ["item name", "quantity", "item price/rate"]);
+  assert.equal(result.reply, undefined);
 });
 
 test("expense parser preserves vendor, amount and purpose in the draft", () => {
