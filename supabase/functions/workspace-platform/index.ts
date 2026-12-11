@@ -6,6 +6,7 @@ import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApprova
 import { normalizeNovaInteractionFeedback } from "../_shared/assistant-interaction-feedback.mjs";
 import { analyzeNovaCausalEvidence } from "../_shared/assistant-causal-analysis.mjs";
 import { NOVA_RETRIEVAL_DEFAULTS, selectNovaRetrievalRuntimeConfig } from "../_shared/assistant-learning-runtime.mjs";
+import { evaluateNovaRetrievalCandidate } from "../_shared/assistant-learning-evaluator.mjs";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
@@ -251,8 +252,8 @@ async function searchNovaSemanticDocuments(ctx: any, query: string, retrievalCon
     p_embedding_model: NOVA_EMBEDDING_MODEL,
     p_workspace_id: ctx.workspaceId,
     p_created_by: ctx.user.id,
-    p_match_threshold: 0.35,
-    p_match_count: 8,
+    p_match_threshold: retrievalConfig.threshold,
+    p_match_count: retrievalConfig.topK,
   });
   if (error) throw new Error("SEMANTIC_DOCUMENT_SEARCH_FAILED");
   return Array.isArray(data) ? data : [];
@@ -367,6 +368,85 @@ async function submitNovaFeedback(ctx: any, body: any) {
   return { ok: true, feedback: data };
 }
 
+
+function assertNovaLearningOwner(ctx: any) {
+  const ownerId = Deno.env.get("OWNER_AUTH_USER_ID") || "";
+  if (!ownerId || ctx.user.id !== ownerId || ctx.role !== "admin") throw new Error("ACCESS_DENIED");
+}
+
+async function manageNovaLearning(ctx: any, body: any) {
+  assertNovaLearningOwner(ctx);
+  const action = String(body.action || "");
+  if (action === "nova.learning.collect") {
+    const start = Date.parse(String(body.windowStart || ""));
+    const end = Date.parse(String(body.windowEnd || ""));
+    const now = Date.now();
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start
+      || end > now || start < now - 90 * 86400000 || end - start > 7 * 86400000) {
+      throw new Error("INVALID_LEARNING_EVIDENCE_WINDOW");
+    }
+    const { data, error } = await ctx.admin.rpc("nova_collect_learning_evidence", {
+      p_window_start: new Date(start).toISOString(), p_window_end: new Date(end).toISOString(),
+    });
+    if (error) throw new Error("LEARNING_EVIDENCE_COLLECTION_FAILED");
+    return { ok: true, aggregatedGroups: Number(data) || 0, windowStart: new Date(start).toISOString(), windowEnd: new Date(end).toISOString(), privacy: "Only thresholded feedback/reason counts are retained; message text, IDs and workspace identifiers are not exported." };
+  }
+  if (action === "nova.learning.propose") {
+    const evidenceIds = Array.isArray(body.evidenceIds) ? [...new Set(body.evidenceIds.filter(validUuid))].slice(0, 40) : [];
+    if (!evidenceIds.length) throw new Error("VERIFIED_EVIDENCE_REQUIRED");
+    const candidateId = crypto.randomUUID();
+    const summary = clean(body.changeSummary, 500);
+    const proposal = body.proposal;
+    const { data, error } = await ctx.admin.rpc("nova_create_learning_candidate", {
+      p_candidate_id: candidateId, p_actor_id: ctx.user.id, p_evidence_ids: evidenceIds,
+      p_change_summary: summary, p_proposal: proposal,
+    });
+    if (error || !data?.[0]) throw new Error("LEARNING_CANDIDATE_CREATE_FAILED");
+    return { ok: true, candidate: data[0], note: "Proposed only. No retrieval settings changed; evaluation and explicit owner approval are required." };
+  }
+  if (action === "nova.learning.evaluate") {
+    const candidateId = clean(body.candidateId, 36);
+    if (!validUuid(candidateId)) throw new Error("INVALID_CANDIDATE_ID");
+    const evaluation = evaluateNovaRetrievalCandidate(body.proposal || {});
+    if (!evaluation.ok) throw new Error(evaluation.error);
+    const { data, error } = await ctx.admin.rpc("nova_evaluate_learning_candidate", {
+      p_candidate_id: candidateId, p_actor_id: ctx.user.id,
+      p_evaluation: { caseCount: evaluation.caseCount, baseline: evaluation.baseline, proposed: evaluation.proposed, adversarialPassed: evaluation.adversarialPassed, workspaceIsolationPassed: evaluation.workspaceIsolationPassed },
+    });
+    if (error || !data?.[0]) throw new Error("LEARNING_CANDIDATE_EVALUATION_FAILED");
+    return { ok: true, evaluation: evaluation, candidate: data[0], evaluationSource: "bounded offline retrieval fixture benchmark; not a live customer-data benchmark" };
+  }
+  if (action === "nova.learning.review") {
+    const candidateId = clean(body.candidateId, 36);
+    if (!validUuid(candidateId) || !["approve", "reject"].includes(body.decision)) throw new Error("INVALID_LEARNING_REVIEW");
+    const { data, error } = await ctx.admin.rpc("nova_review_learning_candidate", {
+      p_candidate_id: candidateId, p_actor_id: ctx.user.id, p_decision: body.decision,
+    });
+    if (error || !data?.[0]) throw new Error("LEARNING_CANDIDATE_REVIEW_FAILED");
+    return { ok: true, candidate: data[0] };
+  }
+  if (action === "nova.learning.stage") {
+    const candidateId = clean(body.candidateId, 36);
+    const rollout = Number(body.rolloutPercent ?? 10);
+    if (!validUuid(candidateId) || ![10, 25, 50, 100].includes(rollout)) throw new Error("INVALID_LEARNING_STAGE");
+    const { data, error } = await ctx.admin.rpc("nova_stage_learning_candidate", {
+      p_candidate_id: candidateId, p_actor_id: ctx.user.id, p_rollout_percent: rollout,
+    });
+    if (error || !data?.[0]) throw new Error("LEARNING_CANDIDATE_STAGE_FAILED");
+    return { ok: true, stage: data[0], note: "Retrieval-only configuration staged; no model weights, prompts, permissions or business data were modified." };
+  }
+  if (action === "nova.learning.rollback") {
+    const candidateId = clean(body.candidateId, 36);
+    const reason = clean(body.reason, 240);
+    if (!validUuid(candidateId) || reason.length < 8) throw new Error("INVALID_ROLLBACK_REASON");
+    const { data, error } = await ctx.admin.rpc("nova_rollback_learning_candidate", {
+      p_candidate_id: candidateId, p_actor_id: ctx.user.id, p_reason: reason,
+    });
+    if (error || !data?.[0]) throw new Error("LEARNING_CANDIDATE_ROLLBACK_FAILED");
+    return { ok: true, rollback: data[0] };
+  }
+  throw new Error("UNKNOWN_LEARNING_ACTION");
+}
 
 const NOVA_SPECIALIST_STEP_TYPES = new Set(["workspace_summary", "document_search", "inventory_alerts"]);
 
@@ -694,7 +774,7 @@ Deno.serve(async (req: Request) => {
     }
     else if (body.action === "nova.causal.analyze") result = await analyzeNovaCausalEvidenceRequest(ctx,body);
     else if (body.action === "nova.feedback.submit") result = await submitNovaFeedback(ctx,body);
-    else if (body.action === "nova.learning.collect") result = await collectNovaLearningEvidence(ctx,body);
+    else if (typeof body.action === "string" && body.action.startsWith("nova.learning.")) result = await manageNovaLearning(ctx,body);
     else if (typeof body.action === "string" && body.action.startsWith("nova.workflow.")) result = await novaAgentWorkflow(ctx,body);
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
     else if (body.action === "ocr.search") result = await searchOcrKnowledge(ctx,body);
