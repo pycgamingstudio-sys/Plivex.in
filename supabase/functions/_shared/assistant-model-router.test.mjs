@@ -530,7 +530,7 @@ test("streaming MAX_TOKENS discards the incomplete turn and recovers on the next
   assert.deepEqual(chunks, ['{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}']);
 });
 
-test("stream timeout after partial output discards the incomplete turn before Gemini fallback", async () => {
+test("stream interruption after partial output discards the incomplete turn before Gemini fallback", async () => {
   const calls = [];
   const sse = (payload) => new Response(`data: ${JSON.stringify(payload)}\\n\\n`, {
     status: 200,
@@ -540,10 +540,13 @@ test("stream timeout after partial output discards the incomplete turn before Ge
     const model = url.match(/models\\/([^:]+):/)?.[1];
     calls.push(model);
     if (model === DEFAULT_GEMINI_MODELS[0]) {
-      return new Response(
-        `data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"incomplete' }] } }] })}\\n\\n`,
-        { status: 200, headers: { "Content-Type": "text/event-stream" } },
-      );
+      const encoder = new TextEncoder();
+      return new Response(new ReadableStream({
+        start(controller) {
+          controller.enqueue(encoder.encode(`data: ${JSON.stringify({ candidates: [{ content: { parts: [{ text: '{"reply":"incomplete' }] } }] })}\\n\\n`));
+          controller.error(new DOMException("stream interrupted", "AbortError"));
+        },
+      }), { status: 200, headers: { "Content-Type": "text/event-stream" } });
     }
     return sse({ candidates: [{ content: { parts: [{ text: '{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}' }] }, finishReason: "STOP" }] });
   };
