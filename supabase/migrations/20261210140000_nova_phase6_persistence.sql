@@ -561,7 +561,7 @@ begin
     and scope = 'global_anonymized' and workspace_id is null and anonymized = true
   for update;
   if not found then raise exception 'LEARNING_CANDIDATE_NOT_ROLLBACKABLE'; end if;
-  select * into v_config from public.nova_learning_runtime_config where candidate_id = p_candidate_id for update;
+  select * into v_config from public.nova_learning_runtime_config as runtime_config where runtime_config.candidate_id = p_candidate_id for update;
   if not found then raise exception 'LEARNING_RUNTIME_CONFIG_NOT_FOUND'; end if;
   select version into v_restored from public.nova_learning_runtime_config where id = v_config.previous_version_id;
   update public.nova_learning_runtime_config set status = 'rolled_back', rollout_percent = 0, updated_at = now() where id = v_config.id;
