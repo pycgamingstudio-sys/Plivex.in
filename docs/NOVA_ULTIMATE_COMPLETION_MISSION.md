@@ -80,3 +80,10 @@ A pillar is complete only when code, integration, focused tests and required ope
 - A direct import/call-site audit found no assistant-chat invocation of the persisted agent workflow RPC lifecycle, no embedding API invocation or vector-match call, and no end-to-end live feedback aggregation/candidate lifecycle. The migration and pure helper presence alone are not runtime integration evidence.
 - To keep the acceptance ledger truthful, pillars 2 (agent orchestration), 4 (RAG), 13 (specialized models) and 24 (long-term learning) are now marked `partial`, not `integrated`. Focused tests enforce these boundaries until runtime wiring and authenticated evidence are added.
 - Lexical OCR retrieval and other already-wired capabilities remain intact. The 2,000 Q&A source remains blocked and must not be fabricated.
+
+
+## Runtime wiring and learning feedback aggregation — 2026-12-11
+
+- Corrected a false negative in the earlier audit: durable specialist workflows and semantic hybrid RAG are wired through `workspace-platform`, not directly through `assistant-chat`. The actual runtime calls `nova_create_agent_workflow`/`nova_transition_agent_workflow`, executes only allow-listed specialist steps, indexes opted-in OCR documents using Gemini embeddings, calls `nova_match_document_chunks`, merges semantic and lexical results, and lazily backfills the top lexical match. Pillars 2, 4 and 13 are therefore restored to integrated, with call-path regression assertions.
+- Added owner-only `nova.learning.collect` and service-role-only `nova_collect_learning_evidence`. It aggregates only feedback/reason counts with a minimum group size of five, over a caller-selected window no longer than seven days and within the previous 90 days. It stores no message content, message identifiers or workspace identifiers. The action is explicit/manual and does not mutate model weights or live prompts.
+- Pillar 24 remains partial until the evidence-to-candidate evaluation/review/release lifecycle is exercised with verified evidence and operational runtime proof. Candidate release remains gated by evaluation and explicit owner approval.
