@@ -693,7 +693,8 @@ Deno.serve(async (req: Request) => {
       result={ok:true};
     }
     else if (body.action === "nova.causal.analyze") result = await analyzeNovaCausalEvidenceRequest(ctx,body);
-    else if (body.action === "nova.feedback.submit") result = await submitNovaFeedback(ctx,body);\n    else if (body.action === "nova.learning.collect") result = await collectNovaLearningEvidence(ctx,body);
+    else if (body.action === "nova.feedback.submit") result = await submitNovaFeedback(ctx,body);
+    else if (body.action === "nova.learning.collect") result = await collectNovaLearningEvidence(ctx,body);
     else if (typeof body.action === "string" && body.action.startsWith("nova.workflow.")) result = await novaAgentWorkflow(ctx,body);
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
     else if (body.action === "ocr.search") result = await searchOcrKnowledge(ctx,body);
