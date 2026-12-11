@@ -30,7 +30,6 @@ test("invoice parser requests missing details rather than making an incomplete d
   assert.ok(result.missingFields.includes("item name"));
   assert.ok(result.missingFields.includes("client name"));
   assert.equal(result.reply, undefined);
-  assert.equal(result.reply, undefined);
 });
 
 test("expense parser preserves vendor, amount and purpose in the draft", () => {
