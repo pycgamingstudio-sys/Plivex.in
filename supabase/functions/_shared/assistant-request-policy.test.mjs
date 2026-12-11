@@ -93,11 +93,13 @@ test("compound intents are routed to the multi-step reasoning profile", () => {
   assert.equal(policy.maxOutputTokens, 2600);
 });
 
-test("analytics requests receive business context reasoning even without write intents", () => {
+test("analytics requests receive the expanded multi-step reasoning profile without write intents", () => {
   const policy = getAssistantRequestPolicy({ needsAnalytics: true });
-  assert.equal(policy.requestClass, "business");
+  assert.equal(policy.requestClass, "multi_step");
+  assert.equal(policy.multiStepTurn, true);
   assert.equal(policy.simpleConversationalTurn, false);
-  assert.equal(policy.thinkingLevel, "medium");
+  assert.equal(policy.thinkingLevel, "high");
+  assert.equal(policy.maxOutputTokens, 2600);
 });
 
 test("multi-step purchasing workflows receive the expanded reasoning profile", () => {
