@@ -253,4 +253,15 @@ begin
 end; $$;
 revoke all on function public.main_workspace_campaign_result(text,uuid) from public,anon,authenticated;
 grant execute on function public.main_workspace_campaign_result(text,uuid) to authenticated;
+
+-- Configure a dedicated bearer secret and Edge origin in Vault for the target environment.
+-- Until both exist, this schedule makes no outbound request.
+select cron.schedule('plivex-marketing-approved-due','* * * * *',$job$
+ select net.http_post(url:=rtrim(u.decrypted_secret,'/')||'/functions/v1/workspace-platform',
+  headers:=jsonb_build_object('Content-Type','application/json','x-marketing-scheduler',k.decrypted_secret),
+  body:='{"action":"marketing.sweep"}'::jsonb,timeout_milliseconds:=30000)
+ from vault.decrypted_secrets u cross join vault.decrypted_secrets k where u.name='marketing_edge_origin'
+ and k.name='marketing_scheduler_secret' and u.decrypted_secret ~ '^https://[a-z0-9]+[.]supabase[.]co/?$'
+ and length(k.decrypted_secret)>=32 and exists(select 1 from public.workspace_marketing_campaigns where status='queued' and schedule_at<=now() and deleted_at is null)
+$job$);
 commit;

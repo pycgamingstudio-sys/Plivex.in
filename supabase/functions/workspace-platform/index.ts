@@ -411,6 +411,20 @@ Deno.serve(async (req: Request) => {
       return json({jsonrpc:"2.0",id,error:{code:invalid?-32600:-32601,message:invalid?"Invalid Request":"Method not found"}},200,origin);
     }
     if (mcpRoute.kind === "mcp") body = { id:body.id, params:body.params, action:mcpRoute.action };
+    if (body.action === "marketing.sweep") {
+      const secret=Deno.env.get("MARKETING_SCHEDULER_SECRET"), workspace=Deno.env.get("MARKETING_SENDER_WORKSPACE");
+      if (!secret || secret.length<32 || req.headers.get("x-marketing-scheduler")!==secret || !workspace) return json({error:"ACCESS_DENIED"},403,origin);
+      const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const due=await admin.from("workspace_marketing_campaigns").select("id,created_by").eq("workspace_id",workspace)
+        .eq("status","queued").is("deleted_at",null).lte("schedule_at",new Date().toISOString()).order("schedule_at").limit(10);
+      if(due.error)throw new Error("QUEUE_UNAVAILABLE");
+      const outcomes=[];
+      for(const campaign of due.data || []) {
+        try{outcomes.push(await dispatchMarketing({admin,workspaceId:workspace,user:{id:campaign.created_by}},campaign.id));}
+        catch{outcomes.push({ok:false,status:"Delivery needs review"});}
+      }
+      return json({ok:true,outcomes},200,origin);
+    }
     if (body.action === "marketing.unsubscribe") {
       const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
       return json(await unsubscribeMarketing(admin,body.token),200,origin);
