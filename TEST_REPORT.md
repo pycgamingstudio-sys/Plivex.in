@@ -99,7 +99,7 @@ The sales pipelines migration adds workspace_sales_pipelines, workspace_sales_de
 
 - All 52 browser tests passed on the public intake fix, including the Singapore sales pipeline and the public form retry. The application regression run recorded 973 global and 290 assistant tests passing.
 - A database test had retained the previous user's identity while switching to the service account. Commit 58c21f43 corrected the test identity. The local disposable migration replay then passed for tasks, support, contracts and CRM, including assignment retries, weighted forecast totals and cross-workspace denial.
-- Hosted lead capture on an external website remains UNVERIFIED. The final GitHub database run for the corrected test is pending verification.
+- Hosted lead capture on an external website remains UNVERIFIED. The [final GitHub run](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48739932163) passed both the database replay and the application checks.
 
 ### Owner checklist
 
