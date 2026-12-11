@@ -62,7 +62,9 @@ test("operations reviews load authorized invoice, expense, inventory and purchas
   ]) {
     const plan = getLiveContextQueryPlan(prompt);
     for (const key of ["invoices", "expenses", "stock", "inventory", "purchasing"]) assert.equal(plan[key], true, prompt);
-    assert.equal(plan.clients, false, prompt);
+    assert.equal(plan.clients, true, prompt);
+    assert.equal(plan.leads, true, prompt);
+    assert.equal(plan.bankStatements, true, prompt);
   }
 });
 
@@ -72,4 +74,19 @@ test("general improvement advice does not pull workspace analytics", () => {
     assert.equal(plan.invoices, false, prompt);
     assert.equal(plan.inventory, false, prompt);
   }
+});
+
+
+test("comprehensive business intelligence prompts load every relevant read-only module", () => {
+  const plan = getLiveContextQueryPlan("Analyse my business and connect invoices, payments, expenses, clients, leads, stock and cash-flow forecast.");
+  for (const key of ["invoices", "clients", "expenses", "leads", "quotations", "stock", "inventory", "purchasing", "businessProfile", "bankStatements", "operationsReview"]) {
+    assert.equal(plan[key], true, key);
+  }
+});
+
+test("hyphenated cash-flow forecast loads bank statement history", () => {
+  const plan = getLiveContextQueryPlan("Prepare a cash-flow forecast for the next 30 days.");
+  assert.equal(plan.bankStatements, true);
+  assert.equal(plan.invoices, true);
+  assert.equal(plan.expenses, true);
 });
