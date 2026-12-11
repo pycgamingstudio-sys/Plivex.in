@@ -5,13 +5,11 @@ create or replace function public.nova_collect_learning_evidence(
   p_window_start timestamptz,
   p_window_end timestamptz
 )
-returns integer
+returns table(evidence_id uuid, feedback text, reason_code text, sample_count integer)
 language plpgsql
 security definer
 set search_path = pg_catalog, public, pg_temp
 as $function$
-declare
-  v_rows integer := 0;
 begin
   if p_window_start is null or p_window_end is null
     or p_window_end <= p_window_start
@@ -21,7 +19,7 @@ begin
     raise exception 'INVALID_LEARNING_EVIDENCE_WINDOW';
   end if;
 
-  insert into public.nova_learning_evidence(
+  return query insert into public.nova_learning_evidence(
     signal_type, feedback, reason_code, sample_count, window_start, window_end
   )
   select
@@ -37,10 +35,8 @@ begin
   group by f.feedback, coalesce(f.reason_code, 'none')
   having count(*) >= 5
   on conflict (signal_type, feedback, reason_code, window_start, window_end)
-  do update set sample_count = excluded.sample_count;
-
-  get diagnostics v_rows = row_count;
-  return v_rows;
+  do update set sample_count = excluded.sample_count
+  returning id, nova_learning_evidence.feedback, nova_learning_evidence.reason_code, nova_learning_evidence.sample_count;
 end;
 $function$;
 
