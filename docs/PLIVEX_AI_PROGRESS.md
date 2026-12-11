@@ -553,3 +553,12 @@ This section supersedes older in-progress/open-PR status notes above where later
 - Read-only production telemetry review: `nova_request_metrics` contained 90 rows at inspection time. Recent records include Gemini business requests returning 503 after model fallback attempts; one observed sequence hit `gemini_stream_MAX_TOKENS`, then 10-second timeouts on Gemini 3.8 and 3.6. Separate 500s were traced to incomplete request bodies throwing from `req.json()` in assistant-chat v125. A 160-second 503 was also present in edge metrics; its detailed root cause is not yet established.
 - Added a pure request-body parser helper and regression tests. Both assistant-chat source and deploy entrypoint now convert malformed/incomplete JSON request bodies into a bounded 400 response rather than reporting an internal 500. Added the tests to `npm run test:assistant`. This is feature-branch only; no production deployment or migration was performed.
 - Next gates: run focused and full CI on the exact branch head; investigate the Gemini MAX_TOKENS/timeout path and long-duration 503; exercise authenticated live Main Workspace flows and audio; preserve the 2,000 Q&A blocker until the source is supplied/found.
+
+
+## Reference repository study — 2026-12-11
+
+- Reviewed the four user-selected repositories and their READMEs/license declarations: LibreChat (MIT), Chanakya AI / Niv AI (MIT), WrenAI (path-specific multi-license), and Libre WebUI (Apache-2.0).
+- Created `docs/NOVA_REFERENCE_REPOSITORY_AUDIT.md` mapping relevant patterns to existing pillars: orchestration/approval/recovery; Hindi-English business tool chaining and voice; governed semantic business context and SQL; hybrid retrieval/citations; task lifecycle, artifacts, evaluations and observability.
+- Deliberately rejected wholesale code import or a second backend/UI/agent framework. Frappe/ERPNext-specific Niv AI code and other stack-specific infrastructure are not drop-in components for Plivex. WrenAI requires per-path license review before any code reuse.
+- No production or customer data changed. PR #406 remains a feature-branch-only draft. At head `f05598867d90d0c97ab99a9e9986a732c97dd21a`, the latest observed Cloudflare preview, migration validation, Global Foundation CI, CodeQL and main CI workflows all completed successfully; this does not establish live-model or authenticated customer-workspace acceptance.
+- Continue by tracing mapped gaps against Plivex code/tests and fixing proven issues; the original 2,000 Q&A corpus remains blocked until its actual source is found.
