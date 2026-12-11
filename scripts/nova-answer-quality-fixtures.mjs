@@ -68,7 +68,7 @@ export const NOVA_ANSWER_QUALITY_FIXTURES = Object.freeze([
 export function runNovaAnswerQualityFixtures() {
   const results = NOVA_ANSWER_QUALITY_FIXTURES.map((fixture) => ({
     id: fixture.id,
-    ...evaluateNovaAnswerQuality(fixture),
+    ...evaluateNovaAnswerQuality({ ...fixture, answer: fixture.candidateAnswer }),
   }));
   const passed = results.filter((item) => item.passed).length;
   return {
