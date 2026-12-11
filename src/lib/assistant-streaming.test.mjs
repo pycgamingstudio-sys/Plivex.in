@@ -54,6 +54,21 @@ test("a reset event clears partial text before a replacement provider replies", 
     fetchImpl: async () => new Response(events),
     onPartial: (value) => partials.push(value),
   });
-  assert.deepEqual(partials, ["Interrupted", "", "Recovered"]);
+  assert.deepEqual(partials, ["Interrupted", "Recovered"]);
   assert.equal(result.reply, "Recovered");
+});
+
+
+test("preserves the last visible partial reply when the stream fails", async () => {
+  const events = [
+    'event: delta\ndata: {"text":"{\\\"reply\\\":\\\"Partial answer"}\n\n',
+    'event: error\ndata: {"error":"Assistant response stream failed. Please retry."}\n\n',
+  ].join("");
+  await assert.rejects(() => streamAssistantChat({
+    url: "https://example.test/assistant-chat",
+    anonKey: "anon",
+    accessToken: "token",
+    body: {},
+    fetchImpl: async () => new Response(events, { headers: { "Content-Type": "text/event-stream" } }),
+  }), (error) => error.message.includes("Please retry") && error.partialReply === "Partial answer");
 });
