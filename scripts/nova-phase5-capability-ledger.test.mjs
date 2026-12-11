@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readFile, readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { NOVA_PHASE_5_CAPABILITIES } from "./nova-phase5-capability-ledger.mjs";
 
 test("Phase 5 acceptance ledger covers all 25 unique pillars with evidence and explicit boundaries", () => {
@@ -20,7 +20,7 @@ test("the ledger keeps unsupported capabilities explicitly deferred rather than 
   assert.equal(causal.status, "integrated");
   assert.equal(learning.status, "partial");
   assert.match(causal.boundary, /not proof of causation/);
-  assert.match(learning.boundary, /no online model-weight training/);
+  assert.match(learning.boundary, /No online model-weight training/);
 });
 
 test("runtime-incomplete capabilities are not marked integrated merely because helpers or migrations exist", () => {
@@ -33,7 +33,7 @@ test("runtime-incomplete capabilities are not marked integrated merely because h
 });
 
 test("workspace-platform is the actual runtime entrypoint for durable agents and hybrid semantic retrieval", async () => {
-  const endpoint = await readFile(new URL("../supabase/functions/workspace-platform/index.ts", import.meta.url), "utf8");
+  const endpoint = readFileSync(new URL("../supabase/functions/workspace-platform/index.ts", import.meta.url), "utf8");
   for (const contract of [
     "nova_create_agent_workflow", "nova_transition_agent_workflow", "executeNovaSpecialistStep",
     "requestNovaGeminiEmbeddings", "nova_match_document_chunks", "indexNovaSemanticDocument",
