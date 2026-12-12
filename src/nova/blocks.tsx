@@ -15,7 +15,7 @@ function Chart({b}:{b:Extract<Block,{type:'chart'}>}) {
   return <figure className="nv-card nv-chart-card">
     <figcaption><b>{b.title}</b><span>{data.values.length} data points</span></figcaption>
     {data.values.length ? <svg className="nv-chart-svg" viewBox={'0 0 ' + W + ' ' + H} role="img" aria-label={b.title + '. ' + accessibleSummary}>
-      <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#6D28D9"/><stop offset="100%" stopColor="#8B5CF6"/></linearGradient></defs>
+      <defs><linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="var(--nv-chart-start)"/><stop offset="100%" stopColor="var(--nv-chart-end)"/></linearGradient></defs>
       {ticks.map((fraction, i) => {
         const value = scaleMax * fraction;
         const yy = y(value);
