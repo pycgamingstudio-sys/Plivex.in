@@ -37,6 +37,12 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
   record_global_invoice_payment: { module: "payments", approval: "user_confirmation", required: ["invoice_id", "amount", "currency_code", "payment_date"] },
 });
 
+export const WHATSAPP_DRAFT_TOOLS = Object.freeze({
+  create_lead: ASSISTANT_WRITE_TOOLS.create_lead,
+  create_global_expense: ASSISTANT_WRITE_TOOLS.create_global_expense,
+  add_lead_note: { module: "leads", approval: "user_confirmation", required: ["lead", "body"] },
+});
+
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
   business_review: { readContext: true, writeTools: [], readTools: ["preview_business_review","run_business_review"] },
   financial_intelligence: { readContext: true, writeTools: [], readTools: ["read_monthly_budget_report"] },

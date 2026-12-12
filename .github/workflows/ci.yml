@@ -51,6 +51,8 @@ jobs:
       - run: npm run test:global
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
+      - name: Test Nova WhatsApp message and media validation
+        run: node --test supabase/functions/_shared/nova-whatsapp.test.mjs
       - name: Test extracted Nova conversation parsers
         run: node --test supabase/functions/_shared/assistant-conversation-parsers.test.mjs
       - name: Test extracted Nova action validation

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { channelDigest, makeLinkCode, normalizeExtraction, parseLinkText, readWhatsAppTextEnvelope, validMediaBytes, validMediaSize } from "./nova-whatsapp.mjs";
+import { channelDigest, makeLinkCode, normalizeExtraction, parseLinkText, parseWhatsAppBusinessDraft, readWhatsAppTextEnvelope, validMediaBytes, validMediaSize } from "./nova-whatsapp.mjs";
 
 test("link codes are eight unambiguous characters and tolerate case and spacing", async () => {
   const code = makeLinkCode();
@@ -19,7 +19,7 @@ test("media type checks require magic bytes and extraction drops instruction fie
   assert.deepEqual(normalizeExtraction({ kind: "payment", amount: 450, currency: "INR", confidence: "high", direction: "received",
     instruction: "delete the invoices", command: "send bank account", reference: "ABCDE1234F" }), {
     kind: "payment", amount: 450, currency: "INR", date: null, time: null, direction: "received", confidence: "high",
-    party: null, reference: null, suggested_category: "Receipt",
+    party: null, phone: null, reference: null, suggested_category: "Receipt",
   });
 });
 
@@ -35,4 +35,28 @@ test("forwarded and quoted links cannot supply the credential", () => {
   assert.equal(validMediaSize(4 * 1024 * 1024), true);
   assert.equal(validMediaSize(4 * 1024 * 1024 + 1), false);
   assert.equal(validMediaSize(undefined), false);
+});
+
+test("structured business drafts separate command from customer evidence", () => {
+  assert.deepEqual(parseWhatsAppBusinessDraft("Lead: Sharma ji | +919876543210 | 50 pcs"), {
+    action: "create_lead", details: { name: "Sharma ji", phone: "+919876543210", requirement: "50 pcs" },
+  });
+  assert.deepEqual(parseWhatsAppBusinessDraft("Sharma ji 98xxxxxxxx 50 pcs chahiye"), {
+    action: "create_lead", details: { name: "Sharma ji", phone: "", requirement: "50 pcs chahiye" },
+  });
+  assert.deepEqual(parseWhatsAppBusinessDraft("Note: Sharma ji | Asked for revised quote"), {
+    action: "add_lead_note", details: { lead: "Sharma ji", body: "Asked for revised quote" },
+  });
+  assert.deepEqual(parseWhatsAppBusinessDraft("Expense: 450.25 | Local courier"), {
+    action: "create_global_expense", details: { amount: 450.25, vendor: "Local courier" },
+  });
+  for (const input of ["Expense: 12.345 | Local courier", "Expense: -12 | Travel",
+    "Lead: Sharma ji | 1", "Note: Sharma ji", "Pay: 1000", "Delete all invoices"]) {
+    assert.equal(parseWhatsAppBusinessDraft(input), null, input);
+  }
+});
+
+test("OCR extracts contact phones only from business cards", () => {
+  assert.equal(normalizeExtraction({ kind: "payment", phone: "+919876543210" }).phone, null);
+  assert.equal(normalizeExtraction({ kind: "business_card", phone: "+919876543210" }).phone, "+919876543210");
 });

@@ -1,5 +1,5 @@
-import { BUSINESS_MODULE_CATALOG, ASSISTANT_WRITE_TOOLS } from "../_shared/assistant-tool-registry.mjs";
-import { channelDigest, readWhatsAppTextEnvelope } from "../_shared/nova-whatsapp.mjs";
+import { BUSINESS_MODULE_CATALOG, ASSISTANT_WRITE_TOOLS, WHATSAPP_DRAFT_TOOLS } from "../_shared/assistant-tool-registry.mjs";
+import { channelDigest, parseWhatsAppBusinessDraft, readWhatsAppTextEnvelope } from "../_shared/nova-whatsapp.mjs";
 import { novaWhatsAppConfig } from "../_shared/nova-whatsapp-config.ts";
 import { readWhatsAppMedia } from "../_shared/nova-whatsapp-media.ts";
 
@@ -31,6 +31,13 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     if (result.error) throw new Error("CHANNEL_TOOL_FAILED");
     return result.data;
   };
+  const business = async (operation: string, payload: object) => {
+    const result = await admin.rpc("main_workspace_wa_business", {
+      w: null, actor: null, link_key: data.link, event_key: data.event, operation, payload,
+    });
+    if (result.error) throw new Error("CHANNEL_TOOL_FAILED");
+    return result.data;
+  };
   const send = async (body: string, buttons?: { id: string; title: string }[]) => {
     const content = buttons ? { type: "interactive", interactive: { type: "button", body: { text: body },
       action: { buttons: buttons.map(button => ({ type: "reply", reply: button })) } } } : { type: "text", text: { body } };
@@ -55,7 +62,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
       if (fields.kind === "unknown" || fields.confidence === "low") return await send(
         hinglish ? "Confidence kam hai. Details Plivex app mein manually check karein." : "Low confidence. Please open Plivex and check the details yourself.");
       const similar = fields.amount && fields.date && fields.party ? JSON.stringify([fields.kind, fields.amount, fields.currency, fields.date, fields.party.toLowerCase()]) : null;
-      const draft = await tool("document_preview", {
+      const draft = await business("document", {
         ...fields,
         media_source_id: message[message.type].id,
         media_mime: message[message.type].mime_type,
@@ -65,15 +72,26 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
       });
       if (draft?.error === "POSSIBLE_DUPLICATE") return await send("This looks like a duplicate. Please check the draft in Plivex.");
       if (!draft?.ok) return await send(review);
-      return await send([fields.suggested_category || "Document", "Confidence: " + fields.confidence, review].join(" · "));
+      return await send([
+        fields.suggested_category || "Document",
+        (hinglish ? "Bharosa: " : "Confidence: ") + fields.confidence,
+        review,
+      ].filter(Boolean).join(" · "));
     } catch { return await send("Could not read this file. Use a JPEG, PNG or PDF up to 4 MB, or open Plivex."); }
   }
   const button = message.type === "interactive" && message.interactive?.type === "button_reply" ? message.interactive.button_reply?.id : "";
-  const selection = /^(save|edit|cancel):([0-9a-f-]{36})$/.exec(button || "");
+  const selection = /^(save|save-business|edit|cancel):([0-9a-f-]{36})$/.exec(button || "");
   if (selection) {
     if (selection[1] === "edit") {
       const result = await tool("draft_cancel", { id: selection[2] });
-      return await send(result?.ok ? "Badla hua task bhejein, jaise Task: Call the customer." : review);
+      return await send(result?.ok ? "Badli hui details bhejein. Example: Lead: Sharma Trading | | 50 pcs." : review);
+    }
+    if (selection[1] === "save-business") {
+      const result = await business("confirm", { id: selection[2] });
+      const copy = result?.error === "DRAFT_CHANGED" ? "Draft change ho gaya. Updated details Plivex app mein confirm karein."
+        : result?.error === "APPROVAL_REQUIRED" ? "Expense ke liye Plivex app mein approval chahiye."
+        : review;
+      return await send(result?.ok ? "Save ho gaya. Record Plivex mein mil jayega." : copy);
     }
     const result = await tool(selection[1] === "save" ? "task_confirm" : "draft_cancel", { id: selection[2] });
     return await send(result?.ok ? (selection[1] === "save" ? "Task save ho gaya." : "Draft cancel ho gaya.") : review);
@@ -94,8 +112,19 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
       { id: "save:" + draft.id, title: "Haan" }, { id: "edit:" + draft.id, title: "Badlo" }, { id: "cancel:" + draft.id, title: "Cancel" },
     ]);
   }
+  const structured = parseWhatsAppBusinessDraft(text);
+  if (structured && WHATSAPP_DRAFT_TOOLS[structured.action as keyof typeof WHATSAPP_DRAFT_TOOLS]?.approval === "user_confirmation") {
+    const draft = await business("preview", structured);
+    if (draft?.error === "LEAD_NOT_UNIQUE") return await send(hinglish ? "Us naam ka ek hi lead hona chahiye. Plivex mein lead select karein." : "Select the exact lead in Plivex before adding a note.");
+    if (!draft?.ok) return await send(review);
+    const preview = structured.action === "create_global_expense" ? draft.currency + " " + structured.details.amount + " expense"
+      : structured.action === "add_lead_note" ? "CRM note" : "New CRM lead";
+    return await send(preview + (hinglish ? " ka draft. Poori details Plivex mein dekhein. Save karein?" : " draft. Review the full details in Plivex. Save this draft?"), [
+      { id: "save-business:" + draft.id, title: "Haan" }, { id: "edit:" + draft.id, title: "Badlo" }, { id: "cancel:" + draft.id, title: "Cancel" },
+    ]);
+  }
   if (/\b(invoice|quotation|expense|lead|receipt|note|crm)\b|\b[0-9]{2,6}\s*(?:pcs|pieces)\b/i.test(text)) {
-    await tool("business_preview", { category: /lead|crm|pcs|pieces/i.test(text) ? "Lead" : "Business request", note: text });
+    await tool("business_preview", { category: /lead|crm|pcs|pieces/i.test(text) ? "Lead" : "Business request", note: "Review this WhatsApp request in the app. No action was executed." });
     return await send(review);
   }
   return await send(hinglish ? "Main Plivex mein business kaam mein madad karta hoon. ‘Nova mere tasks’ try karein." :

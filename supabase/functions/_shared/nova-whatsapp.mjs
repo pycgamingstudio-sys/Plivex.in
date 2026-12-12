@@ -52,7 +52,32 @@ export function normalizeExtraction(value) {
     direction: ["paid", "received"].includes(value?.direction) ? value.direction : null,
     confidence: ["high", "medium", "low"].includes(value?.confidence) ? value.confidence : "low",
     party: typeof value?.party === "string" ? value.party.replace(/[0-9]/g, "").replace(/[\r\n]/g, " ").trim().slice(0, 120) : null,
+    phone: category === "business_card" && /^\+?[1-9][0-9]{7,14}$/.test(value?.phone || "") ? value.phone : null,
     reference: typeof value?.reference === "string" && /^[A-Z0-9-]{6,50}$/i.test(value.reference) && !/^[A-Z]{5}[0-9]{4}[A-Z]$/i.test(value.reference) ? value.reference.toUpperCase() : null,
     suggested_category: category === "supplier_bill" ? "Supplier bill" : category === "business_card" ? "Lead" : value?.direction === "received" ? "Receipt" : category === "payment" ? "Expense" : null,
   };
+}
+
+export function parseWhatsAppBusinessDraft(text) {
+  const command = text.match(/^(?:nova\s+)?(?:add\s+|create\s+)?(lead|note|expense)(?:\s+banao)?\s*:\s*(.+)$/iu);
+  if (!command) {
+    const enquiry = text.match(/^([\p{L}. ]{2,80})\s+(\+?[1-9][\dXx]{7,14})\s+(.{2,250}\b(?:pcs|pieces|chahiye)\b.*)$/iu);
+    if (!enquiry) return null;
+    return { action: "create_lead", details: { name: enquiry[1].trim(),
+      phone: /x/i.test(enquiry[2]) ? "" : enquiry[2], requirement: enquiry[3] } };
+  }
+  const kind = command[1].toLowerCase();
+  const fields = command[2].split("|").map(part => part.trim());
+  if (kind === "lead" && fields.length <= 3 && fields[0]?.length >= 2 && fields[0].length <= 120 &&
+      (!fields[1] || /^\+?[1-9]\d{7,14}$/.test(fields[1])) && (fields[2]?.length || 0) <= 500) {
+    return { action: "create_lead", details: { name: fields[0], phone: fields[1] || "", requirement: fields[2] || "" } };
+  }
+  if (kind === "note" && fields.length === 2 && /^[\p{L}\p{N}. &'’-]{2,120}$/u.test(fields[0]) && /^[^\r\n]{2,500}$/.test(fields[1])) {
+    return { action: "add_lead_note", details: { lead: fields[0], body: fields[1] } };
+  }
+  if (kind === "expense" && fields.length === 2 && /^\d{1,8}(?:\.\d{1,2})?$/.test(fields[0]) &&
+      Number(fields[0]) > 0 && fields[1]?.length >= 2 && fields[1].length <= 120) {
+    return { action: "create_global_expense", details: { amount: Number(fields[0]), vendor: fields[1] } };
+  }
+  return null;
 }

@@ -310,6 +310,22 @@ No consented real samples were supplied for accuracy scoring. Synthetic parsing 
 ### Remaining risk
 
 - A signed Meta request and Gemini extraction still need an isolated hosted smoke test with the owner’s configured provider accounts. The live media URL and raw private-object upload are UNVERIFIED.
-- Structured evidence and its corrections stay in the app. The WhatsApp preview uses fixed text so a document cannot make Nova echo bank, PAN, Aadhaar, payroll or secret data.
-- Duplicate detection currently covers WhatsApp review drafts. Matching already-posted ledger entries, converting media reviews into module records and the full WhatsApp action catalogue are open.
+- The WhatsApp media preview displays the document category and confidence. Extracted details stay in the app. The image or PDF cannot supply a command.
+- Duplicate checks compare uploaded evidence and existing expenses or invoice payments. There can still be legitimate matches with identical amounts and dates. The reviewer can investigate in the app. The WhatsApp tool list covers the specific flows in the matrix. Other high-impact requests remain review drafts.
 - A provider timeout after a send is claimed can require manual reconciliation. The same approval cannot send a second time.
+
+
+### WhatsApp confirmation and accounting follow-up
+
+Added a forward migration for typed draft actions. It extends the existing private drafts table and adds a service-only command with a fixed search path. No new tables, production database changes or pricing changes were needed. The Nova dialogue now offers in-app confirmation of corrected drafts. The webhook creates structured previews and keeps sensitive fields in Plivex. GitHub Actions includes the WhatsApp parser checks and applies the later Business OS migrations before database integration tests.
+
+| Check | Result |
+| --- | --- |
+| WhatsApp parser and shared tool registry | 16 passing fixtures across both files. Includes typed lead, CRM note, expense and business-card data checks. |
+| CRM and staff permissions | Isolated DB passed. No lead before consent. Duplicate confirmation, another actor and role downgrade blocked. An old button could not save an edited note. A business card became one reviewed lead. |
+| Expenses and receipt approval | Isolated DB passed. Reviewed screenshot created and verified one expense and one ledger source. Matching already-recorded expense blocked. Received payment required a matching invoice and created one pending approval with no invoice payment. |
+| Supplier bill | Isolated DB passed. Required confirmed totals and a matching product. Saved one same-currency draft with no purchase journal. Multi-product and foreign-currency bills use Purchases. |
+| Security and regression | Isolated migration replay and restore passed. Changed Deno entrypoints type-checked. Global regression passed with 980 checks and membership with 13. The unified build passed. |
+| Hosted providers | UNVERIFIED. The real-media accuracy table above remains pending consented examples and an isolated Meta/Gemini connection. |
+
+The branch-only database fixture covers the actual backend commands. The browser fixture covers editing and requesting receipt approval with an isolated test account. It does not exercise Meta delivery.

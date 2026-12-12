@@ -57,6 +57,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     const portalTickets = [];
     const portalMessages = [];
     let novaWhatsAppState = "unlinked";
+    const whatsappDraftId = "dddddddd-1234-4ddd-8ddd-000000000011";
+    let whatsappDraft = { id: whatsappDraftId, kind: "document", action: "request_receipt_approval",
+      details: { suggested_category: "Receipt", amount: 300, currency: "INR", invoice_number: null } };
     const vendorId = "dddddddd-1234-4ddd-8ddd-000000000008";
     const apiKeyId = "dddddddd-1234-4ddd-8ddd-000000000009";
     const apiKeys = [{ id: apiKeyId, label: "Fixture reader", key_prefix: "plx_abcdef",
@@ -113,7 +116,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/functions/v1/workspace-platform" && request.method() === "POST") {
         const body = request.postDataJSON();
         if (body?.action === "nova.whatsapp.status") return respond({
-          ok: true, enabled: true, messages: 1, media: 0, message_limit: 60, media_limit: 8, drafts: [],
+          ok: true, enabled: true, messages: 1, media: 0, message_limit: 60, media_limit: 8, drafts: novaWhatsAppState === "linked" && whatsappDraft ? [whatsappDraft] : [],
           connection: novaWhatsAppState === "unlinked" ? null : { state: novaWhatsAppState, number: "+••••1234", workspace_id: workspaceId,
             expires_at: "2099-01-01T00:00:00Z", id: "dddddddd-1234-4ddd-8ddd-000000000010" },
         });
@@ -124,6 +127,14 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         if (body?.action === "nova.whatsapp.confirm") {
           novaWhatsAppState = "linked";
           return respond({ ok: true });
+        }
+        if (body?.action === "nova.whatsapp.edit_draft" && body.linkId === whatsappDraftId && whatsappDraft) {
+          whatsappDraft = { ...whatsappDraft, details: body.changes };
+          return respond({ ok: true });
+        }
+        if (body?.action === "nova.whatsapp.confirm_draft" && body.linkId === whatsappDraftId && whatsappDraft?.details.invoice_number === "WA-INV-007") {
+          whatsappDraft = null;
+          return respond({ ok: true, action: "request_receipt_approval" });
         }
         if (body?.action === "api-key.list") return respond({ ok: true, keys: apiKeys });
         if (body?.action === "api-key.rotate" && body.keyId === apiKeyId) {
@@ -301,6 +312,12 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await settings.getByRole("button", { name: "Confirm number" }).click();
       await expect(settings.getByText(/Connected to/)).toBeVisible();
       await page.setViewportSize({ width: 393, height: 852 });
+      await expect(settings.getByRole("button", { name: "Request receipt approval" })).toBeDisabled();
+      await settings.getByRole("button", { name: "Correct draft" }).click();
+      await settings.getByLabel("invoice number", { exact: false }).fill("WA-INV-007");
+      await settings.getByRole("button", { name: "Save corrections" }).click();
+      await settings.getByRole("button", { name: "Request receipt approval" }).click();
+      await expect(settings.getByText("Receipt approval requested. No payment has been recorded.")).toBeVisible();
       await page.goto("/workspace/hr");
       await page.getByRole("button",{name:"Calculate",exact:true}).click();
       await page.getByRole("button",{name:"Request payroll approval",exact:true}).click();

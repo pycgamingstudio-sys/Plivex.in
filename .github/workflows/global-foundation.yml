@@ -258,6 +258,18 @@ jobs:
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-entity-and-automation.integration.sql
 
+      - name: Apply Business OS and WhatsApp migrations after the replay manifest
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          set -euo pipefail
+          for migration in supabase/migrations/2026121210*.sql supabase/migrations/20261212113*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f "$migration"
+          done
+
       - name: Verify Business OS task isolation, queue and audit events
         env:
           PGHOST: 127.0.0.1

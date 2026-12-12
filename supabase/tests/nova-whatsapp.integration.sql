@@ -10,6 +10,8 @@ declare
  link_key uuid; event_key uuid; draft_id uuid; approval_id uuid; second_link uuid;
  txn_key constant uuid := '12113000-0000-4000-8000-000000000003';
  txn_details constant jsonb := '{"phone":"+919999999999","name":"invoice_reminder","language":"en","consent":"Explicit sandbox opt-in"}';
+ expense_workspace constant uuid := '12113000-0000-4000-8000-000000000004';
+ crm_lead_key uuid; pending_lead uuid;
  response jsonb;
 begin
  perform set_config('session_replication_role','replica',true);
@@ -28,7 +30,14 @@ begin
  (workspace_a||second_user,workspace_a,second_user,actor,'wa-second@example.test','Reviewer','admin','active'),
  (workspace_b||second_user,workspace_b,second_user,second_user,'wa-second@example.test','Another owner','admin','active');
 
- if has_function_privilege('authenticated','public.main_workspace_wa_receive(text,text,text,text,text,boolean)','execute')
+ insert into global.workspaces(id,name,country_code,locale_code,currency_code,created_by)
+ values(expense_workspace,'WA accounting fixture','IN','en-IN','INR',actor);
+ insert into global.workspace_members(workspace_id,user_id,role,status) values(expense_workspace,actor,'owner','active');
+ update public.workspace_settings set legacy_global_workspace_id=expense_workspace where workspace_id=workspace_a;
+
+ if has_function_privilege('authenticated','public.main_workspace_wa_business(text,uuid,uuid,uuid,text,jsonb)','execute')
+ or has_function_privilege('anon','public.main_workspace_wa_business(text,uuid,uuid,uuid,text,jsonb)','execute')
+ or has_function_privilege('authenticated','public.main_workspace_wa_receive(text,text,text,text,text,boolean)','execute')
  or has_table_privilege('authenticated','public.nova_wa_drafts','select') then raise exception 'Privileged routing is exposed'; end if;
  if public.main_workspace_wa_app(workspace_b,actor,'start',repeat('a',64))->>'error' is distinct from 'ACCESS_DENIED' then
   raise exception 'Inactive workspace switch allowed';
@@ -85,6 +94,96 @@ begin
  if public.main_workspace_wa_tool(link_key,event_key,'document_preview','{"file_fingerprint":"hashed-fixture","amount":450}')->>'error'
    is distinct from 'POSSIBLE_DUPLICATE' then raise exception 'Duplicate document draft accepted'; end if;
 
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'preview',
+  '{"action":"create_lead","details":{"name":"Sharma Trading","phone":"+919876543210","requirement":"50 pieces"}}');
+ draft_id:=(response->>'id')::uuid;
+ if draft_id is null or exists(select 1 from public.leads where workspace_id=workspace_a and name='Sharma Trading')
+ then raise exception 'Lead written before confirmation: %',response; end if;
+ if public.main_workspace_wa_business(workspace_a,second_user,null,null,'confirm',jsonb_build_object('id',draft_id))->>'ok'
+  is distinct from 'false' then raise exception 'Foreign actor confirmed draft'; end if;
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'confirm',jsonb_build_object('id',draft_id));
+ select id into crm_lead_key from public.leads where workspace_id=workspace_a and owner_id=actor and name='Sharma Trading' and currency_code='INR';
+ if response->>'ok' is distinct from 'true' or crm_lead_key is null then raise exception 'Lead not verified: %',response; end if;
+ if public.main_workspace_wa_business(null,null,link_key,event_key,'confirm',jsonb_build_object('id',draft_id))->>'ok'
+  is distinct from 'false' then raise exception 'Lead confirmation replayed'; end if;
+
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'preview',
+  '{"action":"add_lead_note","details":{"lead":"Sharma Trading","body":"Asked for a revised quote"}}');
+ draft_id:=(response->>'id')::uuid;
+ if draft_id is null then raise exception 'CRM note not drafted: %',response; end if;
+ perform public.main_workspace_wa_app(workspace_a,actor,'edit_draft',null,draft_id,
+  '{"lead":"Sharma Trading","body":"Asked for a call tomorrow"}');
+ if public.main_workspace_wa_business(null,null,link_key,event_key,'confirm',jsonb_build_object('id',draft_id))->>'error'
+  is distinct from 'DRAFT_CHANGED' then raise exception 'Old button approved changed note'; end if;
+ response:=public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id));
+ if response->>'ok' is distinct from 'true' or not exists(select 1 from public.lead_activities a
+  where a.workspace_id=workspace_a and a.lead_id=crm_lead_key and a.body='Asked for a call tomorrow' and a.created_by=actor)
+ then raise exception 'Corrected CRM note did not save: %',response; end if;
+
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'document',
+  '{"kind":"business_card","party":"Kumar Studio","phone":"+919876543213","confidence":"high"}');
+ draft_id:=(response->>'id')::uuid;
+ response:=public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id));
+ if response->>'ok' is distinct from 'true' or not exists(select 1 from public.leads l
+  where l.workspace_id=workspace_a and l.owner_id=actor and l.name='Kumar Studio' and l.phone='+919876543213')
+ then raise exception 'Reviewed business card not saved: %',response; end if;
+
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'document',
+  '{"kind":"payment","direction":"paid","party":"Local courier","amount":450.25,"currency":"INR","date":"2026-11-04","reference":"UPI-014677","confidence":"high"}');
+ draft_id:=(response->>'id')::uuid;
+ if draft_id is null then raise exception 'Expense draft missing: %',response; end if;
+ if public.main_workspace_wa_business(null,null,link_key,event_key,'confirm',jsonb_build_object('id',draft_id))->>'error'
+  is distinct from 'OPEN_IN_APP' then raise exception 'Media confirmation bypassed app review'; end if;
+ response:=public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id));
+ if response->>'ok' is distinct from 'true' then raise exception 'Reviewed expense not recorded: %',response; end if;
+ if (select count(*) from global.expenses e where e.workspace_id=expense_workspace and e.amount_minor=45025 and e.reference='UPI-014677')<>1
+ or not exists(select 1 from global.journal_entries j where j.workspace_id=expense_workspace and j.source_type='expense')
+ then raise exception 'Expense not recorded in the canonical ledger'; end if;
+
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'document',
+  '{"kind":"payment","direction":"paid","party":"Local courier","amount":450.25,"currency":"INR","date":"2026-11-04","reference":"UPI-014677","confidence":"high"}');
+ draft_id:=(response->>'id')::uuid;
+ if public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id))->>'error'
+  is distinct from 'POSSIBLE_DUPLICATE' then raise exception 'Duplicate reached ledger'; end if;
+
+ insert into global.products(workspace_id,name,sku,unit,sale_price_minor,purchase_cost_minor,currency_code,created_by)
+ values(expense_workspace,'WhatsApp fixture product','WA-SKU','pcs',15000,10000,'INR',actor);
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'document',
+  '{"kind":"supplier_bill","party":"Test Supplier","amount":210,"currency":"INR","date":"2026-11-04","confidence":"high"}');
+ draft_id:=(response->>'id')::uuid;
+ if draft_id is null then raise exception 'Supplier bill draft missing: %',response; end if;
+ if public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id))->>'error'
+  is distinct from 'INVALID_DETAILS' then raise exception 'Unreviewed tax and quantities accepted'; end if;
+ perform public.main_workspace_wa_app(workspace_a,actor,'edit_draft',null,draft_id,
+  '{"party":"Test Supplier","amount":"210","currency":"INR","date":"2026-11-04","supplier_invoice_number":"BILL-204","product_sku":"WA-SKU","quantity":"2","subtotal":"200","tax":"10","recoverable_tax":"0"}');
+ response:=public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id));
+ if response->>'ok' is distinct from 'true' or not exists(select 1 from global.purchase_bills b
+  where b.workspace_id=expense_workspace and b.supplier_invoice_number='BILL-204' and b.status='draft' and b.total_minor=21000)
+  or exists(select 1 from global.journal_entries j where j.workspace_id=expense_workspace and j.source_type='purchase')
+ then raise exception 'Supplier bill was not saved as an unposted draft: %',response; end if;
+
+ insert into global.invoices(workspace_id,invoice_number,status,currency_code,issue_date,subtotal_minor,total_minor,created_by)
+ values(expense_workspace,'WA-INV-001','issued','INR','2026-11-01',80000,80000,actor);
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'document',
+  '{"kind":"payment","direction":"received","amount":800,"currency":"INR","date":"2026-11-04","reference":"UPI-887766","confidence":"high"}');
+ draft_id:=(response->>'id')::uuid;
+ if draft_id is null then raise exception 'Receipt draft missing: %',response; end if;
+ if public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id))->>'error'
+  is distinct from 'INVOICE_MISMATCH' then raise exception 'Receipt request without a matched invoice allowed'; end if;
+ perform public.main_workspace_wa_app(workspace_a,actor,'edit_draft',null,draft_id,
+  '{"amount":"800","currency":"INR","date":"2026-11-04","reference":"UPI-887766","invoice_number":"WA-INV-001"}');
+ response:=public.main_workspace_wa_business(workspace_a,actor,null,null,'confirm',jsonb_build_object('id',draft_id));
+ if response->>'ok' is distinct from 'true' or not exists(select 1 from global.approval_requests r
+  where r.workspace_id=expense_workspace and r.action_type='invoice.payment.record' and r.status='pending'
+   and r.payload->>'reference'='UPI-887766')
+  or exists(select 1 from global.invoice_payments p where p.workspace_id=expense_workspace)
+ then raise exception 'Receipt should request approval without posting a payment: %',response; end if;
+
+ response:=public.main_workspace_wa_business(null,null,link_key,event_key,'preview',
+  '{"action":"create_lead","details":{"name":"Draft with role change"}}');
+ pending_lead:=(response->>'id')::uuid;
+ if pending_lead is null then raise exception 'Role downgrade fixture missing: %',response; end if;
+
  perform public.main_workspace_wa_app(workspace_b,second_user,'start',repeat('c',64));
  perform public.main_workspace_wa_receive(sender,repeat('7',64),'link',repeat('c',64),'+••••1234',false);
  second_link:=(public.main_workspace_wa_app(workspace_b,second_user,'status')#>>'{connection,id}')::uuid;
@@ -114,6 +213,8 @@ begin
  insert into public.nova_wa_events(workspace_id,created_by,sender_hash,event_hash,kind,counted)
  values(workspace_a,second_user,repeat('a',64),repeat('8',63)||'a','accepted',true);
  update public.workspace_members set role='storekeeper' where workspace_id=workspace_a and user_id=actor;
+ if public.main_workspace_wa_business(null,null,link_key,event_key,'confirm',jsonb_build_object('id',pending_lead))->>'error'
+  is distinct from 'ACCESS_DENIED' then raise exception 'Held confirmation bypassed current role'; end if;
  if public.main_workspace_wa_app(workspace_a,actor,'status')->>'messages' is distinct from '1' then
   raise exception 'Staff usage exposed another user''s message';
  end if;
