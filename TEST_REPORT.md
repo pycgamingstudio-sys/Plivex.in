@@ -197,7 +197,7 @@ Home now has a dated Owner Brief for workspace-wide decision makers. It summariz
 
 The new owner brief RPC reads existing ledgers and module records. It applies Team permissions and returns unavailable categories without substituting a zero. OwnerBrief.jsx displays the result. Invoice History and Expenses accept scoped record links.
 
-The disposable SQL replay passed and denied cross-workspace access. The global suite passed 979 tests. Build, lint and type checks passed.
+The disposable SQL replay passed and denied cross-workspace access. The global suite passed 979 tests. All 53 browser tests passed, including navigating from the Owner Brief to tasks. Build, lint and type checks passed.
 
 Daily email and WhatsApp brief delivery remain pending. Unusual-expense thresholds use the existing analytics rules. Hosted data and alerts are UNVERIFIED.
 
