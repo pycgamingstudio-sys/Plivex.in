@@ -83,6 +83,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if(path==="/rest/v1/rpc/main_workspace_profitability")return respond({eligible:1,examined:2,source_journals:[],rows:[{group_id:"product-fixture",label:"Fixture hardware",currency_code:currency,revenue_minor:10000,cogs_minor:4000,margin_minor:6000}]});
       if(path==="/rest/v1/rpc/main_workspace_budget_report")return respond({currency,accounts:[{id:"budget-fixture",name:"Software",budget:200,actual:125,variance:-75,missing_fx:0,line_count:1,entries:[{entry_id:"fixture",entry_number:"JE-1",entry_date:"2026-12-01",amount:125}]}]});
       if(path==="/rest/v1/rpc/main_workspace_owner_brief")return respond({day:"2026-12-12",cash:null,tasks:2,tickets:{open:1,late:1},payroll:null,stock:null,alerts:[]});
       if(path==="/rest/v1/rpc/main_workspace_nova_budget"){
@@ -286,6 +287,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.goto("/workspace/financial-intelligence");
       await page.getByText(/Software · Budget/).click();
       await expect(page.getByText(/JE-1/)).toBeVisible();
+      await expect(page.getByText(/Fixture hardware · Revenue/)).toBeVisible();
     }
     if(countryCode==="CA"){
       await page.goto("/platform/security/enterprise-controls");

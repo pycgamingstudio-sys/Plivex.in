@@ -37,6 +37,31 @@ insert into public.accounting_accounts(id,workspace_id,legacy_global_workspace_i
 insert into public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active) values
  ('44444444-0000-4000-8000-000000000004','qa-contracts',gen_random_uuid(),'9850','Equipment','asset','debit',true),
  ('44444444-0000-4000-8000-000000000005','qa-contracts',gen_random_uuid(),'9851','Accumulated depreciation','asset','credit',true);
+set local session_replication_role=replica;
+do $$
+declare ws uuid:=gen_random_uuid(); actor uuid:='eeeeeeee-0000-4000-8000-000000000001'; invoice uuid:=gen_random_uuid();
+ item uuid:=gen_random_uuid(); product uuid:=gen_random_uuid(); buyer uuid:=gen_random_uuid(); income uuid:=gen_random_uuid(); cost uuid:=gen_random_uuid();
+ sold uuid:=gen_random_uuid(); valued uuid:=gen_random_uuid();
+begin
+ insert into global.workspaces(id,name,country_code,locale_code,currency_code,created_by) values(ws,'Margin fixture','IN','en-IN','INR',actor);
+ update public.workspace_settings set legacy_global_workspace_id=ws where workspace_id='qa-contracts';
+ insert into global.clients(id,workspace_id,name,created_by) values(buyer,ws,'Margin customer',actor);
+ insert into global.products(id,workspace_id,name,currency_code,created_by) values(product,ws,'Margin product','INR',actor);
+ insert into global.invoices(id,workspace_id,client_id,invoice_number,status,currency_code,issue_date,subtotal_minor,total_minor,created_by)
+ values(invoice,ws,buyer,'MARGIN-1','issued','INR','2026-01-10',1000,1000,actor);
+ insert into global.invoice_items(id,workspace_id,invoice_id,product_id,description,quantity,unit_price_minor,line_total_minor)
+ values(item,ws,invoice,product,'Margin product',2,500,1000);
+ insert into global.invoice_stock_allocations(workspace_id,invoice_id,invoice_item_id,product_id,warehouse_id,batch_id,quantity,currency_code,unit_cost_minor,extended_cost_minor,valuation_status)
+ values(ws,invoice,item,product,gen_random_uuid(),gen_random_uuid(),2,'INR',200,400,'valued');
+ insert into global.accounting_accounts(id,workspace_id,code,name,account_type,normal_balance)
+ values(income,ws,'QA-R','Sales','revenue','credit'),(cost,ws,'QA-C','COGS','expense','debit');
+ insert into global.journal_entries(id,workspace_id,entry_date,currency_code,memo,source_type,source_id,idempotency_key,request_fingerprint,posted_by)
+ values(sold,ws,'2026-01-10','INR','Margin sale','invoice_issued',invoice,gen_random_uuid(),md5('sale'),actor),
+ (valued,ws,'2026-01-10','INR','Margin true cost','inventory_cogs',invoice,gen_random_uuid(),md5('cogs'),actor);
+ insert into global.journal_entry_lines(workspace_id,journal_entry_id,account_id,debit_minor,credit_minor)
+ values(ws,sold,income,0,1000),(ws,valued,cost,400,0);
+end; $$;
+set local session_replication_role=origin;
 select set_config('request.jwt.claim.role','authenticated',true);
 select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
 set local role authenticated;
@@ -44,6 +69,11 @@ do $$
 declare w text:='qa-contracts'; expense uuid:='44444444-0000-4000-8000-000000000001';
  wages uuid:='44444444-0000-4000-8000-000000000002'; journal jsonb; totals jsonb; row jsonb; acquired jsonb; depreciation jsonb; repeated jsonb; asset uuid:=gen_random_uuid(); claim uuid:=gen_random_uuid(); claim_input jsonb;
 begin
+ totals:=public.main_workspace_profitability(w,'2026-01-01','product');
+ if totals->>'eligible' is distinct from '1' or totals#>>'{rows,0,margin_minor}' is distinct from '600' then raise exception 'product margin mismatch: %',totals;end if;
+ totals:=public.main_workspace_profitability(w,'2026-01-01','customer');
+ if totals#>>'{rows,0,label}' is distinct from 'Margin customer' or jsonb_array_length(totals#>'{source_journals,0,entries}')<>2
+ then raise exception 'customer journals missing: %',totals;end if;
  perform public.main_workspace_save_budget(w,'2026-01-01',expense,200);
  journal:=public.main_workspace_create_journal_entry(w,'2026-01-15','Budget fixture','INR',
  jsonb_build_array(jsonb_build_object('account_id',expense,'debit',125),jsonb_build_object('account_id',wages,'credit',125)),gen_random_uuid());

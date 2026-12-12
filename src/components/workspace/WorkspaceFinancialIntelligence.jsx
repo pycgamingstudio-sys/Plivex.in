@@ -1,3 +1,4 @@
+import WorkspaceProfitability from "./WorkspaceProfitability";
 import WorkspaceExpenseClaims from "./WorkspaceExpenseClaims";
 import WorkspaceFixedAssets from "./WorkspaceFixedAssets";
 import { useCallback, useEffect, useState } from "react";
@@ -67,6 +68,7 @@ export default function WorkspaceFinancialIntelligence() {
         </details>)}
       </>}
     </section>
+    <WorkspaceProfitability workspaceId={workspaceId} month={month} />
     <WorkspaceExpenseClaims workspaceId={workspaceId} userId={user?.id} />
     <WorkspaceFixedAssets workspaceId={workspaceId} month={month} />
   </main>;

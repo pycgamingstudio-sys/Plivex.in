@@ -198,4 +198,68 @@ begin
 end; $$;
 revoke all on function public.main_workspace_expense_claim(text,text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_expense_claim(text,text,uuid,jsonb) to authenticated;
+
+create function public.main_workspace_profitability(w text,p_period date,p_group text)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public as $$
+declare gw uuid; result jsonb;
+begin
+ if auth.uid() is null or not business_access.finance_workspace_access(w)
+ or not public.main_workspace_user_has_permission(w,auth.uid(),'invoice.read')
+ then raise exception using errcode='42501',message='profitability_access_denied';end if;
+ if p_period is null or extract(day from p_period)<>1 or p_group is null or p_group not in ('product','customer') then raise exception 'invalid_profitability_filter';end if;
+ select legacy_global_workspace_id into strict gw from public.workspace_settings where workspace_id=w;
+ if gw is null then return jsonb_build_object('rows','[]'::jsonb,'eligible',0,'examined',0,'source_journals','[]'::jsonb);end if;
+ with invoices as (
+   select i.id,i.client_id,i.currency_code from global.invoices i where i.workspace_id=gw
+    and i.issue_date>=p_period and i.issue_date<p_period+interval '1 month' and i.status not in ('draft','cancelled')
+ ), journal as (
+   select j.source_id,j.currency_code,count(distinct j.id) filter(where j.source_type='invoice_issued') issued_entries,
+   count(distinct j.id) filter(where j.source_type='inventory_cogs') cogs_entries,
+   sum(l.credit_minor-l.debit_minor) filter(where j.source_type='invoice_issued' and a.account_type='revenue') revenue,
+   sum(l.debit_minor-l.credit_minor) filter(where j.source_type='inventory_cogs' and a.account_type='expense') cogs,
+   array_agg(distinct j.id) entries
+   from invoices i join global.journal_entries j on j.workspace_id=gw and j.source_id=i.id and j.currency_code=i.currency_code
+   join global.journal_entry_lines l on l.workspace_id=gw and l.journal_entry_id=j.id
+   join global.accounting_accounts a on a.workspace_id=gw and a.id=l.account_id
+   where j.status='posted' and j.source_type in ('invoice_issued','inventory_cogs')
+   group by j.source_id,j.currency_code
+ ), line_values as (
+   select l.invoice_id,l.product_id,sum(l.line_total_minor-l.tax_minor) revenue,sum(l.quantity) quantity
+   from global.invoice_items l join invoices i on i.id=l.invoice_id
+   where l.workspace_id=gw group by l.invoice_id,l.product_id
+ ), cost_values as (
+   select a.invoice_id,a.product_id,sum(a.quantity) quantity,sum(a.extended_cost_minor) cogs,
+   bool_and(a.valuation_status='valued' and a.extended_cost_minor is not null and a.currency_code=i.currency_code) matched_currency
+   from global.invoice_stock_allocations a join invoices i on i.id=a.invoice_id
+   where a.workspace_id=gw group by a.invoice_id,a.product_id
+ ), compared as (
+   select coalesce(l.invoice_id,c.invoice_id) invoice_id,coalesce(l.product_id,c.product_id) product_id,
+   l.revenue,c.cogs,(l.product_id is not null and c.product_id is not null and l.quantity=c.quantity and c.matched_currency) covered
+   from line_values l full join cost_values c on c.invoice_id=l.invoice_id and c.product_id=l.product_id
+ ), matched as (
+   select p.invoice_id from compared p join journal j on j.source_id=p.invoice_id
+   where j.issued_entries=1 and j.cogs_entries=1
+   group by p.invoice_id,j.revenue,j.cogs
+   having bool_and(coalesce(p.covered,false)) and sum(p.revenue)=j.revenue and sum(p.cogs)=j.cogs
+ ), represented as (
+   select case p_group when 'product' then coalesce(prod.name,'Product') else coalesce(client.name,'Unassigned customer') end label,
+   case p_group when 'product' then v.product_id else i.client_id end group_id,
+   i.currency_code,v.revenue,v.cogs,i.id invoice_id,j.entries
+   from matched ok join invoices i on i.id=ok.invoice_id join compared v on v.invoice_id=i.id
+   join journal j on j.source_id=i.id
+   left join global.products prod on prod.workspace_id=gw and prod.id=v.product_id
+   left join global.clients client on client.workspace_id=gw and client.id=i.client_id
+ ), groups as (
+   select group_id,label,currency_code,sum(revenue) revenue_minor,sum(cogs) cogs_minor,sum(revenue-cogs) margin_minor,count(distinct invoice_id) invoices,
+   to_jsonb((array_agg(distinct invoice_id))[1:10]) sample_invoice_ids
+   from represented group by group_id,label,currency_code order by label limit 100
+ )
+ select jsonb_build_object('rows',coalesce((select jsonb_agg(to_jsonb(g)) from groups g),'[]'),
+  'eligible',(select count(*) from matched),'examined',(select count(*) from invoices),
+  'source_journals',coalesce((select jsonb_agg(to_jsonb(e)) from
+   (select j.source_id invoice_id,j.entries from journal j join matched m on m.invoice_id=j.source_id limit 30) e),'[]')) into result;
+ return result;
+end; $$;
+revoke all on function public.main_workspace_profitability(text,date,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_profitability(text,date,text) to authenticated;
 commit;
