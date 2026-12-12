@@ -35,14 +35,14 @@ function Chart({b}:{b:Extract<Block,{type:'chart'}>}) {
           {data.values.length <= 8 && <text className="nv-chart-value" x={x(i)} y={Math.max(top+12,yy-9)} textAnchor="middle">{formatNovaChartValue(value)}</text>}
           <title>{data.labels[i]}: {formatNovaChartValue(value)}</title>
         </g>;
-      }) : <>
+      }) : !extraSeries.length ? <>
         <polyline className="nv-chart-line" points={data.values.map((value:number,i:number)=>x(i)+','+y(value)).join(' ')}/>
         {data.values.map((value:number,i:number)=><g key={i}>
           <circle className="nv-chart-point" cx={x(i)} cy={y(value)} r="5"/>
           {data.values.length <= 8 && <text className="nv-chart-value" x={x(i)} y={Math.max(top+12,y(value)-12)} textAnchor="middle">{formatNovaChartValue(value)}</text>}
           <title>{data.labels[i]}: {formatNovaChartValue(value)}</title>
         </g>)}
-      </>}
+      </> : <></>}
       {extraSeries.map((series, seriesIndex) => <g key={series.name}>
         <polyline className="nv-chart-line" points={series.values.map((value:number,i:number)=>x(i)+','+y(value)).join(' ')} stroke={series.color || (seriesIndex ? 'var(--nv-chart-start)' : 'var(--nv-ok)')} />
         {series.values.map((value:number,i:number)=><circle key={i} className="nv-chart-point" cx={x(i)} cy={y(value)} r="5" stroke={series.color || (seriesIndex ? 'var(--nv-chart-start)' : 'var(--nv-ok)')}><title>{series.name} · {data.labels[i]}: {formatNovaChartValue(value)}</title></circle>)}
