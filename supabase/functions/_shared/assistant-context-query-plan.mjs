@@ -11,7 +11,7 @@ export function isOperationsReviewRequest(userText = "") {
 
 export function getLiveContextQueryPlan(userText = "") {
   const text = String(userText || "").slice(0, 5000);
-  const workspaceOverview = matches(text, /\\b(?:workspace|work space|business|company)\\b.{0,40}\\b(?:data|records|overview|summary|snapshot|details)\\b|\\b(?:my|our)\\s+(?:workspace|business|company)\\b|\\b(?:mera|meri|mere|hamara|hamari|hamare)\\s+(?:workspace|business|company|data)\\b|\\b(?:workspace|business|company)\\s+(?:ka|ki|ke)\\s+(?:data|records|details)\\b|\\b(?:workspace|business)\\s+data\\b/);
+  const workspaceOverview = matches(text, /\b(?:workspace|work space|business|company)\b.{0,40}\b(?:data|records|overview|summary|snapshot|details)\b|\b(?:my|our)\s+(?:workspace|business|company)\b|\b(?:mera|meri|mere|hamara|hamari|hamare)\s+(?:workspace|business|company|data)\b|\b(?:workspace|business|company)\s+(?:ka|ki|ke)\s+(?:data|records|details)\b|\b(?:workspace|business)\s+data\b/);
   const finance = matches(text, /\b(sales|revenue|profit|loss|cash[\s-]?flow|cashflow|financial|finance|income|turnover|performance|business report|business performance|growth|p&l|forecast|financial position|business intelligence|payment risk)\b|बिक्री|मुनाफा|लाभ|नुकसान|कमाई|आमदनी|व्यापार की स्थिति|नकदी प्रवाह|पूर्वानुमान/);
   const invoiceIntent = matches(text, /\b(invoice|invoices|bill|billing|payment|paid|pending|overdue|receivable|outstanding|reminder|reminders)\b|इनवॉइस|बिल|भुगतान|बकाया/);
   const clientIntent = matches(text, /\b(client|clients|customer|customers|grahak|contact)\b|ग्राहक/);
