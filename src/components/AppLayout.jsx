@@ -184,7 +184,7 @@ export default function AppLayout({ children }) {
         </nav>
       </header>}
       <div className={`mx-auto flex ${isNovaRoute ? "nova-route-content min-h-0 w-full max-w-none flex-1 items-stretch" : "max-w-[1600px] items-start"}`}>
-        {!isGlobal && !isNovaRoute && <aside aria-label="Primary workspace navigation" className="sticky top-[76px] hidden h-[calc(100dvh-76px)] w-64 shrink-0 flex-col overflow-y-auto border-r border-[#E8E7EF] bg-white px-3 py-5 xl:flex">
+        {!isGlobal && !isNovaRoute && <aside aria-label="Primary workspace navigation" className="sticky top-[76px] z-10 hidden h-[calc(100dvh-76px)] min-h-0 w-64 shrink-0 self-start flex-col overflow-y-auto overscroll-contain border-r border-[#E8E7EF] bg-white px-3 py-5 xl:flex">
           <p className="px-3 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-400">Workspace</p>
           <nav className="mt-2 space-y-1">
             {items.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-10 items-center gap-3 rounded-xl px-3 py-2 text-[12px] font-semibold transition-colors " + (isActive ? "bg-blue-50 text-blue-800" : "text-slate-600 hover:bg-slate-50 hover:text-slate-950")}>
