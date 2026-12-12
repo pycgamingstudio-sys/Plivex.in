@@ -388,3 +388,10 @@
 @media(prefers-reduced-motion:reduce){
  .nv-page .nv-card,.nv-page .nv-btn,.nv-side li button,.nv-nav button{transition:none}
 }
+
+/* Restored multi-series cashflow chart from the supplied Nova dashboard concept. */
+.nv-chart-legend{display:flex;flex-wrap:wrap;gap:14px;padding:0 4px 4px;color:var(--nv-muted);font-size:12px;font-weight:600}
+.nv-chart-legend span{display:inline-flex;align-items:center;gap:7px}
+.nv-chart-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
+.nv-chart-line{stroke:var(--nv-chart-start)}
+.nv-chart-point{stroke:var(--nv-chart-start)}
