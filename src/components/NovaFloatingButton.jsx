@@ -1,4 +1,5 @@
 import { Link, useLocation } from "react-router-dom";
+import { createPortal } from "react-dom";
 import { Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -6,7 +7,7 @@ export default function NovaFloatingButton() {
   const { isAuthenticated, isLoadingAuth } = useAuth();
   const { pathname } = useLocation();
   if (!isAuthenticated || isLoadingAuth || pathname === "/nova") return null;
-  return (
+  return createPortal(
     <Link
       to="/nova"
       aria-label="Open Plivex Nova AI Business Manager"
@@ -15,6 +16,7 @@ export default function NovaFloatingButton() {
     >
       <Sparkles className="h-6 w-6" />
       <span className="sr-only">Open Nova</span>
-    </Link>
+    </Link>,
+    document.body
   );
 }
