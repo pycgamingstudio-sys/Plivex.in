@@ -3,7 +3,7 @@ export type Block =
   | {type:'kpis';items:{label:string;value:string;delta?:string;tone?:'up'|'down';prompt?:string}[]}
   | {type:'insights';items:{title:string;summary:string;severity?:string;prompt?:string}[]}
   | {type:'actions';items:{label:string;prompt:string}[]}
-  | {type:'chart';kind:'bar'|'line';title:string;labels:string[];values:number[]}
+  | {type:'chart';kind:'bar'|'line';title:string;labels:string[];values:number[];series?:{name:string;values:number[];color?:string}[]}
   | {type:'table';title?:string;columns:string[];rows:string[][]}
   | {type:'confirm';id:string;title:string;summary:[string,string][];sensitive?:boolean;actions?:unknown[];idempotencyKey?:string|null}
   | {type:'status';ok:boolean;text:string}
