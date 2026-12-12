@@ -83,6 +83,10 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if(path==="/rest/v1/rpc/main_workspace_nova_budget"){
+        const body=request.postDataJSON();
+        return respond({daily_tokens:body.save?body.daily_tokens:null,reserved:body.save?500:0});
+      }
       if(path==="/functions/v1/workspace-stage3"){
         const body=request.postDataJSON();
         if(body.action==="automation.list")return respond({ok:true,rules:[],tasks:[],runs:[],failedEvents:[],notifications:[]});
@@ -269,6 +273,12 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.locator("select").filter({has:page.getByRole("option",{name:"Contract signed",exact:true})}).selectOption("business.contract_signed");
       await page.getByRole("button",{name:"Dry-run preview"}).click();
       await expect(page.getByText(/Dry-run only/)).toBeVisible();
+    }
+    if(countryCode==="CA"){
+      await page.goto("/platform/security/enterprise-controls");
+      await page.getByLabel("Daily estimated tokens").fill("30000");
+      await page.getByRole("button",{name:"Save Nova budget"}).click();
+      await expect(page.getByText("500 estimated tokens reserved today.")).toBeVisible();
     }
     if(countryCode==="AE"){
       await page.goto("/workspace/import");

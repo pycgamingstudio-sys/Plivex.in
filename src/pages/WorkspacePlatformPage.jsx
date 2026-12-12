@@ -1,3 +1,4 @@
+import NovaBudget from "@/components/workspace/NovaBudget";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -274,7 +275,7 @@ export default function WorkspacePlatformPage() {
        {activeGroup==="finance"&&<div className="space-y-4">{toolParam==="gst-compliance"&&<WorkspaceGSTCompliance/>}{toolParam==="bank-accounting"&&<WorkspaceBankAccounting/>}{toolParam==="analytics"&&<WorkspaceAnalyticsPanel/>}</div>}
        {activeGroup==="inventory"&&<div className="space-y-4">{toolParam==="serial-traceability"&&<WorkspaceSerialTraceability/>}</div>}
        {activeGroup==="operations"&&<div className="space-y-4">{toolParam==="supplier-portal"&&<WorkspaceSupplierPortal/>}{toolParam==="sales-documents"&&<WorkspaceSalesDocuments/>}{toolParam==="recurring-invoices"&&<WorkspaceRecurringInvoices/>}</div>}
-       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<WorkspaceEnterpriseControls/>}</div>}
+       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}</div>}
      </section>}
    </div>;
 }

@@ -28,7 +28,27 @@ Deno.serve(async(req:Request)=>{
   let body:any;try{body=JSON.parse(raw);}catch{return json({error:"Invalid JSON"},400);}
   const admin=createClient(supabaseUrl,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const updates:any[]=[];
+  const novaWorkspace=Deno.env.get("NOVA_WHATSAPP_WORKSPACE");
+  const phoneNumberId=Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
+  const accessToken=Deno.env.get("WHATSAPP_ACCESS_TOKEN");
   for(const entry of body?.entry||[]) for(const change of entry?.changes||[]) {
+    const value=change?.value;
+    if(novaWorkspace && phoneNumberId && accessToken && value?.metadata?.phone_number_id===phoneNumberId && Array.isArray(value?.messages)){
+      for(const message of value.messages.slice(0,20)){
+        const command=typeof message?.text?.body==="string"?message.text.body.trim().toLowerCase():"";
+        if (message.type!=="text" || !["nova my tasks","nova mere tasks"].includes(command) || !/^[1-9][0-9]{7,14}$/.test(message.from || ""))continue;
+        const {data,error}=await admin.rpc("main_workspace_nova_whatsapp_tasks",{w:novaWorkspace,sender:message.from,message_key:message.id});
+        if(error) return json({error:"Nova could not check tasks"},500);
+        if(!Number.isInteger(data)) continue;
+        const reply=command==="nova mere tasks"?`Aapke ${data} open personal tasks hain. Linked tasks ke liye Plivex kholo.`:
+          `You have ${data} open personal tasks. Open Plivex to review linked tasks.`;
+        try{
+          const response=await fetch("https://graph.facebook.com/"+(Deno.env.get("WHATSAPP_GRAPH_VERSION")||"v22.0")+"/"+encodeURIComponent(phoneNumberId)+"/messages",
+            {method:"POST",headers:{Authorization:"Bearer "+accessToken,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:message.from,type:"text",text:{body:reply}})});
+          if(!response.ok)console.warn("Nova WhatsApp provider rejected a task summary",[response.status]);
+        }catch{console.warn("Nova WhatsApp task reply delivery could not be confirmed");}
+      }
+    }
     const statuses=change?.value?.statuses||[];
     for(const item of statuses) {
       const id=String(item?.id||"");const status=String(item?.status||"");

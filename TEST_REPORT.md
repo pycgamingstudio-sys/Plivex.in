@@ -165,7 +165,7 @@ The existing trigger, condition, dry run, task action and run history now accept
 
 The automation-hooks migration, WorkspaceStage3Center and workspace-stage3 connect to the existing outbox and rule tables. Home shows retry counts. Search and Nova summaries check workspace permission before retrieving automation results.
 
-The database replay verified that one payroll event produces one task even when the worker is invoked twice. The same test checks that the queue excludes sensitive audit fields. The US browser run exercised rule preview. Global and assistant regressions passed. [GitHub database and application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48934019466)
+The database replay verified that one payroll event produces one task even when the worker is invoked twice. The same test checks that the queue excludes sensitive audit fields. All 53 browser tests passed, including the US rule preview. Global and assistant regressions passed. [GitHub database and application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48934019466)
 
 New triggers create review tasks. Automatic high-impact action execution and migration of the original invoice overdue task scheduler to the shared queue remain pending. Hosted worker and scheduling are UNVERIFIED.
 

@@ -1,3 +1,4 @@
+import { businessReviewIntent, businessReview } from "../../_shared/assistant-business-review.mjs";
 import { hrIntent, hrReply } from "../../_shared/assistant-hr-tools.mjs";
 import { marketingIntent, marketingReply } from "../../_shared/assistant-marketing-tools.mjs";
 import { pipelineIntent, pipelineReply } from "../../_shared/assistant-pipeline-tools.mjs";
@@ -381,6 +382,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    const review=businessReviewIntent(latestUserText);
+    if(review)return json({reply:await businessReview(supabase,profileResult.data?.workspace_id,user.id,review)});
     if (/^summarize automation runs[.!?]?$/i.test(latestUserText.trim())) {
       const report=await supabase.rpc("main_workspace_automation_summary",{w:profileResult.data?.workspace_id});
       return json({reply:report.error || !report.data?"Automation is unavailable to your account.":
@@ -785,7 +788,22 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         });
       }
     }
+    let budgetStopped=false;
+    const workspaceForBudget=profileResult.data?.workspace_id;
+    const budgetedFetch: typeof fetch = async (input,options)=>{
+      if(workspaceForBudget) {
+        const estimate=new TextEncoder().encode(String(options?.body || requestOptions.body)).byteLength
+          + requestPolicy.maxOutputTokens * 2;
+        const reservation=await quotaAdmin.rpc("main_workspace_nova_reserve",{w:workspaceForBudget,actor:user.id,estimate});
+        if(reservation.error || reservation.data!==true){
+          budgetStopped=true;
+          throw new Error("NOVA_WORKSPACE_BUDGET_UNAVAILABLE");
+        }
+      }
+      return fetch(input, options);
+    };
     const routed = await generateWithFallback({
+      fetchImpl: budgetedFetch,
       requestOptions,
       geminiKey,
       groqKey,
@@ -800,6 +818,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         onTextChunk(chunk);
       } : null,
     });
+    if (budgetStopped && !routed.result) return json({reply:"The workspace’s Nova budget is reached or unavailable. You can still run the read-only business review."},429);
     const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
     metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
     metricContext.model = routed.model || lastProviderFailure?.model || "unknown";

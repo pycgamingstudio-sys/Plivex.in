@@ -273,6 +273,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-payroll.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-import.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-automation.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-nova.integration.sql
 
       - name: Verify private bank PDF evidence and balance validation
         env:
