@@ -316,6 +316,7 @@ export async function generateWithFallback({
             });
           }
         } catch (error) {
+          if (error?.message === "NOVA_WORKSPACE_BUDGET_UNAVAILABLE") throw error;
           lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
           retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
           providerFailures.push({ provider: "gemini", model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
