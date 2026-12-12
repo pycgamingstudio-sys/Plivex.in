@@ -142,3 +142,19 @@ Real payroll rates, employee-specific TDS assessments and hosted posting are UNV
 - [ ] Check that an employee can see only their own published payslip.
 - [ ] Have an accountant verify the sample payroll inputs and another admin approve the run.
 - [ ] Compare the finalized payslips with the entry in Books and retry the same finalization.
+
+## Phase 7 — Data import
+
+Settings links to a guided import for customers and products. The wizard maps CSV, TSV and first-sheet XLSX columns, previews rows and checks duplicates on the server before inserting. The batch history records imports and supports independently approved rollback of unchanged, unreferenced records. Nova can read recent import status.
+
+The migration adds workspace_import_batches with Team permissions, country scope and audit events. Main changes are WorkspaceImport.jsx, file.mjs and the Nova registry.
+
+The disposable database replay passed for dry run, duplicate detection, repeated apply, independent rollback and cross-workspace isolation. The mapping unit test and 977 global tests passed. Lint, typecheck and build passed. The UAE browser flow passed after fixing a file-input readiness race. [GitHub database and application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48933642194)
+
+Salesforce, Zoho and Tally support uses mapped exports. Native provider connections and compatibility with real customer exports are UNVERIFIED. The wizard inserts new records and stops on duplicates. An overwrite workflow remains pending.
+
+### Owner checklist
+
+- [ ] Dry-run a CSV or Excel file and confirm no records appear before import.
+- [ ] Import the batch, retry it and confirm there is only one set of records.
+- [ ] Ask another admin to approve rollback and check that an edited or referenced record blocks it.

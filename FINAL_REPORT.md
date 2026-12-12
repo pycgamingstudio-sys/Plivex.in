@@ -10,7 +10,7 @@ This is the working status of `feature/business-os`, based on PR #260. Only disp
 | 4. Deep CRM | Pipelines, stages, scores, assignment, forecasts, lead capture and Nova sales questions | Browser suite and local database replay passed. Final GitHub database checks passed. Hosted capture is UNVERIFIED. |
 | 5. Marketing | Consent, segmentation, templates, preview, scheduling, independent send approval, rate limits, unsubscribe and invoice attribution | Local database and regression checks passed. Live delivery and country review are UNVERIFIED. |
 | 6. HR and payroll | Attendance, leave, India monthly payroll, independent approval, Books posting and published payslips | Branch tests passed. Real statutory assessments and hosted payroll are UNVERIFIED. |
-| 7. Data import | Pending | UNVERIFIED |
+| 7. Data import | CSV and Excel mapping, preview, duplicate detection, insert, batch history and approved rollback | Database and browser import flows passed. Real provider exports are UNVERIFIED. Overwrites pending. |
 | 8. Automation builder | Pending | UNVERIFIED |
 | 9. Nova upgrade | Pending | UNVERIFIED |
 | 10. Owner brief and alerts | Pending | UNVERIFIED |
