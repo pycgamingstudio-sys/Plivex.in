@@ -316,3 +316,75 @@
  .nvh .nv-kpis .nv-card{min-height:92px;padding:10px}
  .nvh .nv-kpis .nv-card b{font-size:19px}
 }
+
+
+/* Full Nova workspace polish: carry the supplied dashboard language through
+   every existing React screen without replacing its live adapters or routes. */
+.nv-side{gap:11px;padding:14px}
+.nv-side>.nv-link{min-height:38px;text-align:left;border-radius:10px;padding:8px 10px}
+.nv-side>.nv-link:hover{background:var(--nv-bg)}
+.nv-side .nv-in{width:100%;min-height:42px;background:var(--nv-bg);border-color:var(--nv-line)}
+.nv-side ul{gap:4px}
+.nv-side li button{min-height:40px;border:1px solid transparent;font-size:13px}
+.nv-side li button.on{background:#EAF0FF;border-color:#DCE7FF;color:#1749D8;font-weight:650}
+.nv-nav{gap:4px}
+.nv-nav button{min-height:40px;border:1px solid transparent;font-size:13px;font-weight:550}
+.nv-nav button:hover{background:var(--nv-bg)}
+.nv-nav button.on{background:#EAF0FF;border-color:#DCE7FF;color:#1749D8}
+.nv-panel{gap:13px;padding:16px}
+.nv-panel>.nv-card{background:var(--nv-surface);border-color:var(--nv-line);border-radius:16px}
+.nv-panel .nv-kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.nv-panel .nv-kpis .nv-card{min-height:82px;padding:11px;border-radius:14px}
+.nv-panel .nv-kpis b{font-size:19px}
+.nv-panel .nv-chart-card{padding:12px 10px 8px}
+.nv-page{width:100%;max-width:760px;margin:0 auto;padding:20px 18px 28px;gap:13px}
+.nv-page>h3,.nv-page .nv-row>h3{font-size:19px;letter-spacing:-.025em;color:var(--nv-text)}
+.nv-page>.nv-muted{font-size:13px;line-height:1.55}
+.nv-page>.nv-card,.nv-page .nv-card{background:var(--nv-surface);border:1px solid var(--nv-line);border-radius:17px;box-shadow:0 2px 10px rgba(14,26,59,.035)}
+.nv-page .nv-in,.nv-page select.nv-in,.nv-page textarea.nv-in{width:100%;min-height:43px;background:var(--nv-bg);border:1px solid var(--nv-line);border-radius:12px;color:var(--nv-text);padding:10px 12px;font:inherit}
+.nv-page textarea.nv-in{resize:vertical}
+.nv-page .nv-btn{min-height:40px;border-radius:12px;background:var(--nv-primary);color:#fff;padding:9px 14px}
+.nv-page .nv-btn.ghost{background:var(--nv-surface);color:var(--nv-primary);border:1px solid var(--nv-line)}
+.nv-page .nv-link{color:var(--nv-primary);font-weight:650}
+.nv-page .nv-task{display:grid;gap:9px;padding:15px}
+.nv-page .nv-task>b{font-size:15px}
+.nv-page .nv-task>span{color:var(--nv-muted);font-size:13px;line-height:1.5}
+.nv-page .nv-task.high{border-left:4px solid var(--nv-bad)}
+.nv-page .nv-task.normal{border-left:4px solid var(--nv-primary)}
+.nv-page .nv-tl{margin:4px 0 0 7px;padding:0 0 0 19px;border-left:2px solid var(--nv-line);list-style:none;display:grid;gap:16px}
+.nv-page .nv-tl li{position:relative;display:grid;gap:3px;padding:0 0 2px}
+.nv-page .nv-tl li:before{content:"";position:absolute;left:-26px;top:5px;width:11px;height:11px;border-radius:50%;background:var(--nv-primary);box-shadow:0 0 0 4px var(--nv-bg)}
+.nv-page .nv-tl li.reminder:before{background:#D97706}
+.nv-page .nv-tl li.expense:before{background:var(--nv-ok)}
+.nv-page .nv-tl li b{font-size:14px}
+.nv-page .nv-tl li span{font-size:13px;line-height:1.45}
+.nv-page .nv-tl li time{font-size:11px}
+.nv-page .nv-setup{padding:15px}
+.nv-confirm{border-color:#DCE7FF;background:var(--nv-surface)}
+.nv-confirm dl div{gap:14px}
+.nv-confirm dd{text-align:right;overflow-wrap:anywhere}
+.nv-search-results{display:grid;gap:7px}
+.nv-search-results .nv-card{width:100%;text-align:left}
+.nv-status{border-radius:12px}
+.nv-box:focus-within{border-color:color-mix(in srgb,var(--nv-primary) 55%,var(--nv-line));box-shadow:0 0 0 3px color-mix(in srgb,var(--nv-primary) 10%,transparent),0 5px 22px rgba(23,73,216,.08)}
+.nv-message-actions button{border-radius:10px}
+.nv-context-menu{border-radius:16px;border-color:var(--nv-line)}
+.nv-demo{background:#FFF5D9;color:#75510A;border-bottom:1px solid #F0DDA8}
+@media(prefers-color-scheme:dark){
+ .nv-side li button.on,.nv-nav button.on{background:#1B2A4B;border-color:#2A3D66;color:#C8D8FF}
+ .nv-side li button:hover,.nv-nav button:hover,.nv-side>.nv-link:hover{background:#17233D}
+ .nv-panel .nv-card,.nv-page>.nv-card,.nv-page .nv-card{background:var(--nv-surface);border-color:var(--nv-line);box-shadow:none}
+ .nv-page .nv-in,.nv-page select.nv-in,.nv-page textarea.nv-in{background:#0F192D;border-color:var(--nv-line);color:var(--nv-text)}
+ .nv-page .nv-btn.ghost{background:var(--nv-surface);border-color:var(--nv-line);color:#AFC6FF}
+ .nv-page .nv-task.high{border-left-color:var(--nv-bad)}
+ .nv-page .nv-task.normal{border-left-color:var(--nv-primary)}
+ .nv-demo{background:#392E16;color:#F4D88D;border-color:#5B4720}
+}
+@media(max-width:767px){
+ .nv-page{padding:16px 14px 24px}
+ .nv-panel{padding:12px}
+ .nv-panel .nv-kpis .nv-card{min-height:76px;padding:9px}
+}
+@media(prefers-reduced-motion:reduce){
+ .nv-page .nv-card,.nv-page .nv-btn,.nv-side li button,.nv-nav button{transition:none}
+}
