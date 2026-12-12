@@ -53,3 +53,10 @@ test("Plivex Nova branding is applied without removing OCR review safeguards", (
   assert.match(tools, /Document OCR & AI extraction · Plivex Nova/);
   assert.match(tools, /no accounting records are posted automatically/);
 });
+
+
+test("the Dashboard More menu includes tabs absent from its visible bottom bar and workspace shortcuts", () => {
+  assert.match(dashboard, /const secondaryTabs = visibleTabs\.filter\(\(\{ id \}\) => !\["dashboard", "sales", "books"\]\.includes\(id\)\)/);
+  assert.match(dashboard, /const mobilePages = \[\.\.\.morePages, \.\.\.pages\.filter/);
+  assert.match(dashboard, /mobilePages\.map\(\(p\) => p\.to === "\/tax-summary"/);
+});
