@@ -382,6 +382,15 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    const budgetPeriod=typeof latestUserText==="string" ? /^budget report (\d{4}-(?:0[1-9]|1[0-2]))[.!?]?$/i.exec(latestUserText.trim())?.[1] : null;
+    if (budgetPeriod) {
+      const {data,error}=await supabase.rpc("main_workspace_budget_report",{w:profileResult.data?.workspace_id,p_period:budgetPeriod+"-01"});
+      if (error || !data) return json({reply:"The budget report is unavailable to your account."});
+      const accounts=(data.accounts || []).filter((account:{budget:number|null})=>account.budget!==null).slice(0,12);
+      const summary=accounts.map((account:{name:string;budget:number;actual:number;missing_fx:number})=>
+        account.name+" · "+data.currency+" budget "+account.budget+" · posted actual "+account.actual+(account.missing_fx?" (partial)":"")).join("\n");
+      return json({reply:summary || "No budgets saved for that month."});
+    }
     const review=businessReviewIntent(latestUserText);
     if(review)return json({reply:await businessReview(supabase,profileResult.data?.workspace_id,user.id,review)});
     if (/^summarize automation runs[.!?]?$/i.test(latestUserText.trim())) {

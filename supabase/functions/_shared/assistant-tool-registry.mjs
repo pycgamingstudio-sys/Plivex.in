@@ -39,6 +39,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
   business_review: { readContext: true, writeTools: [], readTools: ["preview_business_review","run_business_review"] },
+  financial_intelligence: { readContext: true, writeTools: [], readTools: ["read_monthly_budget_report"] },
   automation_runs: { readContext: true, writeTools: [], readTools: ["summarize_automation_runs"] },
   imports: { readContext: true, writeTools: [], readTools: ["list_recent_imports"] },
   hr: { readContext: true, writeTools: [], readTools: ["summarize_leave","list_my_payslips"] },

@@ -1,3 +1,4 @@
+import { Link } from "react-router-dom";
 import { useCallback,useEffect,useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
@@ -73,6 +74,7 @@ export default function WorkspaceAnalyticsPanel(){
  return <section className="rounded-2xl border bg-white p-4 sm:p-5">
   <div className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Business intelligence & cash-flow analytics</h2></div>
   <p className="mt-1 text-xs text-slate-500">Build saved reports from Workspace invoices, expenses, leads and stock. Amounts stay grouped by currency; no FX totals are mixed.</p>
+  <Link className="text-[#123BB0] underline" to="/workspace/financial-intelligence">Financial Intelligence and budgets</Link>
   <WorkspaceOperationalInsights/>
   <div className="mt-4 rounded-xl border border-violet-200 bg-violet-50/40 p-3">
    <div className="flex flex-wrap items-center justify-between gap-2">

@@ -58,6 +58,7 @@ const CustomerPortalPage = lazy(() => import("./pages/CustomerPortalPage"));
 const PublicContractSignature = lazy(() => import("./pages/PublicContractSignature"));
 const MarketingUnsubscribe = lazy(() => import("./pages/MarketingUnsubscribe"));
 const PublicLeadForm = lazy(() => import("./pages/PublicLeadForm"));
+const WorkspaceFinancialIntelligence = lazy(() => import("./components/workspace/WorkspaceFinancialIntelligence"));
 const WorkspaceImport = lazy(() => import("./components/workspace/imports/WorkspaceImport"));
 const WorkspaceHR = lazy(() => import("./components/workspace/WorkspaceHR"));
 const WorkspaceCampaigns = lazy(() => import("./components/workspace/WorkspaceCampaigns"));
@@ -189,6 +190,7 @@ const AuthenticatedApp = () => {
           <Route path="/account-activity" element={<GlobalFeatureGate feature="Account activity"><WorkspaceFeatureGate feature="reports"><AccountActivity /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/service-catalog" element={<GlobalFeatureGate feature="Service catalog"><ServiceCatalog /></GlobalFeatureGate>} />
           <Route path="/team-management" element={<GlobalFeatureGate feature="Team management"><WorkspaceFeatureGate feature="team"><ProTeamRoute /></WorkspaceFeatureGate></GlobalFeatureGate>} />
+          <Route path="/workspace/financial-intelligence" element={<WorkspaceFinancialIntelligence />} />
           <Route path="/workspace/import" element={<WorkspaceImport />} />
           <Route path="/workspace/hr" element={<WorkspaceHR />} />
           <Route path="/workspace/campaigns" element={<WorkspaceCampaigns />} />
