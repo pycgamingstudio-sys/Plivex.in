@@ -395,3 +395,12 @@
 .nv-chart-legend i{width:9px;height:9px;border-radius:50%;display:inline-block;flex:none}
 .nv-chart-line{stroke:var(--nv-chart-start)}
 .nv-chart-point{stroke:var(--nv-chart-start)}
+
+
+/* Improve dashboard chart label contrast without changing the chart palette. */
+.nv .nv-chart-axis{fill:#475569;font-weight:650}
+.nv .nv-chart-legend{color:#475569;font-weight:650}
+@media(prefers-color-scheme:dark){
+ .nv .nv-chart-axis{fill:#C1CADB}
+ .nv .nv-chart-legend{color:#C1CADB}
+}
