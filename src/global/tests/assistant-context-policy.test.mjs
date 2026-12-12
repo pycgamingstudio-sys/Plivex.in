@@ -40,3 +40,14 @@ test("business data requests opt into the minimum required global context", () =
   assert.equal(policy.needsGlobalContext, true);
   assert.equal(policy.simpleConversationalTurn, false);
 });
+
+
+test("workspace overview requests load the bounded Main Workspace business snapshot", () => {
+  for (const prompt of ["Show my workspace data", "Mere workspace ka data dikhao", "Hamare business ke records batao"]) {
+    const plan = getLiveContextQueryPlan(prompt);
+    assert.equal(plan.workspaceOverview, true, prompt);
+    for (const moduleName of ["invoices", "clients", "stock", "expenses", "quotations", "leads", "services", "businessProfile", "purchasing", "inventory"]) {
+      assert.equal(plan[moduleName], true, prompt + " should load " + moduleName);
+    }
+  }
+});
