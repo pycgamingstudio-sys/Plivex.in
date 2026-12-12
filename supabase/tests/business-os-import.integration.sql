@@ -39,7 +39,23 @@ begin
   perform public.main_workspace_import(w,'preview',gen_random_uuid(),'duplicate.csv','clients','[{"name":"New","email":"import@example.test"}]');
   raise exception 'duplicate accepted';
  exception when raise_exception then if sqlerrm not like 'duplicate_row:%' then raise;end if;end;
+ perform public.main_workspace_import(w,'request_rollback',k);
+ perform set_config('test.import_batch',k::text,true);
  perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000003',true);
  if exists(select 1 from public.workspace_import_batches where id=k) then raise exception 'batch visible across workspaces';end if;
+end; $$;
+reset role;
+do $$
+declare approval uuid;
+begin
+ select approval_id into strict approval from public.workspace_import_batches where id=current_setting('test.import_batch')::uuid;
+ if public.main_workspace_decide_approval_v2('qa-contracts','eeeeeeee-0000-4000-8000-000000000002',approval,'approve','Verified import reversal')->>'ok' is distinct from 'true' then raise exception 'rollback approval failed';end if;
+end; $$;
+select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
+set local role authenticated;
+do $$ begin
+ perform public.main_workspace_import('qa-contracts','rollback',current_setting('test.import_batch')::uuid);
+ perform public.main_workspace_import('qa-contracts','rollback',current_setting('test.import_batch')::uuid);
+ if exists(select 1 from public.clients where workspace_id='qa-contracts' and email='import@example.test') then raise exception 'rollback retained the imported row';end if;
 end; $$;
 rollback;

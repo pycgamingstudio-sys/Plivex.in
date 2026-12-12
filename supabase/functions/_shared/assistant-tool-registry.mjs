@@ -38,6 +38,7 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 });
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
+  imports: { readContext: true, writeTools: [], readTools: ["list_recent_imports"] },
   hr: { readContext: true, writeTools: [], readTools: ["summarize_leave","list_my_payslips"] },
   marketing: { readContext: true, writeTools: [], readTools: ["suggest_segment","draft_campaign","report_campaign_result"] },
   pipelines: { readContext: true, writeTools: [], readTools: ["which_deals_likely_to_close","suggest_next_action","summarize_pipeline"] },

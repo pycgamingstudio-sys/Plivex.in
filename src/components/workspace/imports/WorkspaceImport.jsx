@@ -44,7 +44,7 @@ export default function WorkspaceImport(){
       }
       const {data,error}=await supabase.rpc("main_workspace_import",input);
       if(error || !data?.ok)throw new Error(error?.message||"Could not save the import.");
-      setBatch(cmd==="preview"?id:null);refresh(n=>n+1);setNotice(cmd==="preview"?data.count+" rows passed the dry run.":cmd==="apply"?data.count+" rows imported.":"Preview discarded.");
+      setBatch(cmd==="preview"?id:null);refresh(n=>n+1);setNotice(cmd==="preview"?data.count+" rows passed the dry run.":cmd==="apply"?data.count+" rows imported.":cmd==="request_rollback"?"Rollback sent for independent approval.":cmd==="rollback"?"Batch rolled back.":"Preview discarded.");
     }catch(e){setError(e.message);}finally{setPending(false);}
   }
   return <main className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Import data</h1>
@@ -59,6 +59,8 @@ export default function WorkspaceImport(){
     {batch&&<Button className="ml-2" disabled={pending} onClick={()=>run("apply",batch)}>Import new records</Button>}</>}
     </section>
     <section className={box}><h2>Import history</h2>{!batches?<p>Loading…</p>:!batches.length?<p>No batches yet.</p>:batches.filter(item=>!selected||item.id===selected).map(item=><p key={item.id}>{item.name} · {item.status}
+      {item.status==="applied"&&<Button disabled={pending} variant="outline" onClick={()=>run("request_rollback",item.id)}>Request rollback approval</Button>}
+      {item.status==="rollback_pending"&&<Button disabled={pending} variant="outline" onClick={()=>run("rollback",item.id)}>Apply approved rollback</Button>}
       {item.status==="preview"&&<Button className="ml-2" disabled={pending} variant="outline" onClick={()=>run("discard",item.id)}>Discard preview</Button>}</p>)}</section>
   </main>;
 }

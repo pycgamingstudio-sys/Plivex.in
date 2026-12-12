@@ -381,6 +381,12 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    if (/^list recent imports[.!?]?$/i.test(latestUserText.trim())) {
+      const report=await supabase.from("workspace_import_batches").select("name,status")
+        .eq("workspace_id",profileResult.data?.workspace_id).order("created_at",{ascending:false}).limit(10);
+      return json({reply:report.error?"Import history is unavailable.":report.data?.length?
+        report.data.map((batch:{name:string;status:string})=>batch.name+" · "+batch.status).join("\n"):"No import batches available."});
+    }
     const hr=hrIntent(latestUserText);
     if(hr)return json({reply:await hrReply(supabase,profileResult.data?.workspace_id,user.id,hr)});
     const marketing=marketingIntent(latestUserText);
