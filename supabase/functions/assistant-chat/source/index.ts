@@ -788,7 +788,6 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         });
       }
     }
-    let budgetStopped=false;
     const workspaceForBudget=profileResult.data?.workspace_id;
     const budgetedFetch: typeof fetch = async (input,options)=>{
       if(workspaceForBudget) {
@@ -796,7 +795,6 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
           + requestPolicy.maxOutputTokens * 2;
         const reservation=await quotaAdmin.rpc("main_workspace_nova_reserve",{w:workspaceForBudget,actor:user.id,estimate});
         if(reservation.error || reservation.data!==true){
-          budgetStopped=true;
           throw new Error("NOVA_WORKSPACE_BUDGET_UNAVAILABLE");
         }
       }
@@ -818,7 +816,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         onTextChunk(chunk);
       } : null,
     });
-    if (budgetStopped && !routed.result) return json({reply:"The workspace’s Nova budget is reached or unavailable. You can still run the read-only business review."},429);
+    if (!routed.ok && routed.failureCode==="WORKSPACE_BUDGET") return json({reply:"The workspace’s Nova budget is reached or unavailable. You can still run the read-only business review."},429);
     const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
     metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
     metricContext.model = routed.model || lastProviderFailure?.model || "unknown";

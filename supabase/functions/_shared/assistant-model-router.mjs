@@ -357,6 +357,9 @@ export async function generateWithFallback({
       recordProviderSuccess(attempt.provider, attempt.model);
       return { ok: true, provider: attempt.provider, model: attempt.model, result };
     } catch (error) {
+      if (error?.message === "NOVA_WORKSPACE_BUDGET_UNAVAILABLE") {
+        return { ok:false, status:429, failureCode:"WORKSPACE_BUDGET", providerFailures, retryAfterSeconds:null };
+      }
       lastStatus = Number(error?.status) || (error?.name === "TimeoutError" || error?.name === "AbortError" ? 504 : 503);
       retryAfterSeconds = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : retryAfterSeconds;
       providerFailures.push({ provider: attempt.provider, model: attempt.model, status: lastStatus, reason: String(error?.message || "network_error").slice(0, 160) });
