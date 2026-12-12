@@ -51,7 +51,7 @@ export default function WorkspaceImport(){
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <section className={box}><label className="block">Import into <select className={field} value={target} onChange={e=>{setTarget(e.target.value);setMap(suggestMapping(headers,fields[e.target.value]));setBatch(null);}}>
       <option value="clients">Customers</option><option value="stock">Products</option></select></label>
-    <label className="block">CSV or Excel file <input type="file" accept=".csv,.tsv,.xlsx" onChange={e=>load(e.target.files[0])}/></label>
+    <label className="block">CSV or Excel file <input type="file" disabled={pending || !batches} accept=".csv,.tsv,.xlsx" onChange={e=>{const file=e.currentTarget.files?.[0];e.currentTarget.value="";void load(file);}}/></label>
     {headers.length>0&&<><h2>Map columns</h2>{headers.map((h,i)=><label key={i} className="flex items-center justify-between gap-3">{h} <select className={field} value={map[i]||""} onChange={e=>{setBatch(null);setMap({...map,[i]:e.target.value});}}>
       <option value="">Skip</option>{fields[target].map(f=><option key={f}>{f}</option>)}</select></label>)}
     <p>Preview of {rows.length} rows</p><div className="overflow-auto"><table><tbody>{rows.slice(0,5).map((row,i)=><tr key={i}>{headers.map((_,j)=><td className="p-1" key={j}>{row[j]}</td>)}</tr>)}</tbody></table></div>

@@ -260,7 +260,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }
     if(countryCode==="AE"){
       await page.goto("/workspace/import");
-      await page.getByLabel("CSV or Excel file").setInputFiles({name:"zoho.csv",mimeType:"text/csv",buffer:Buffer.from("Contact Name,Email Address\nAmina,amina@example.test")});
+      await expect(page.getByLabel("CSV or Excel file")).toBeEnabled();
+      await page.locator('input[type="file"]').setInputFiles({name:"zoho.csv",mimeType:"text/csv",buffer:Buffer.from("Contact Name,Email Address\nAmina,amina@example.test")});
       await page.getByRole("button",{name:"Run dry run"}).click();
       await expect(page.getByText(/passed the dry run/)).toBeVisible();
       await page.getByRole("button",{name:"Import new records"}).click();
