@@ -134,12 +134,19 @@ declare
   workspace_key constant uuid := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
   owner_id constant uuid := '66666666-6666-4666-8666-666666666666';
   supplier_user constant uuid := '00000000-0000-4000-8000-000000000988';
+  workspace_main constant text := 'test-supplier-documents';
+  main_owner constant uuid := '00000000-0000-4000-8000-000000000989';
+  shared_doc uuid;
+  native_doc uuid;
+  native_vendor uuid;
+  private_doc uuid;
   vendor uuid;
   other_vendor uuid;
   result jsonb;
 begin
   perform set_config('session_replication_role','replica',true);
-  insert into auth.users(id,aud,role,email) values(supplier_user,'authenticated','authenticated','approved-vendor@example.test');
+  insert into auth.users(id,aud,role,email) values(supplier_user,'authenticated','authenticated','approved-vendor@example.test'),
+    (main_owner,'authenticated','authenticated','doc-owner@example.test');
   perform set_config('session_replication_role','origin',true);
   insert into global.suppliers(workspace_id,name,email,created_by)
   values(workspace_key,'Approved vendor','approved-vendor@example.test',owner_id) returning id into vendor;
@@ -159,7 +166,71 @@ begin
   if jsonb_array_length(result)<>1 or result#>>'{0,supplier_reference}' is distinct from 'visible-order' then
     raise exception 'Supplier order scope failed: %',result;
   end if;
+  if has_function_privilege('authenticated','public.main_workspace_set_supplier_document_share(text,uuid,uuid,boolean)','execute')
+   or has_function_privilege('authenticated','public.main_workspace_supplier_portal_document_download(uuid,uuid)','execute') then
+   raise exception 'Portal supplier has direct access to a privileged function';
+  end if;
+  perform set_config('request.jwt.claim.sub',main_owner::text,true);
+  perform set_config('request.jwt.claim.role','service_role',true);
+  insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by,legacy_global_workspace_id)
+  values(workspace_main,'IN','en-IN','INR',main_owner,workspace_key);
+  insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+  values(workspace_main||main_owner,workspace_main,main_owner,main_owner,'doc-owner@example.test','Doc owner','admin','active');
+  insert into public.workspace_documents(workspace_id,storage_path,file_name,mime_type,size_bytes,sha256,created_by,scope_type,scope_id)
+  values(workspace_main,workspace_main||'/buy.pdf','buy.pdf','application/pdf',123,repeat('a',64),main_owner,'supplier',vendor::text) returning id into shared_doc;
+  insert into public.workspace_documents(workspace_id,storage_path,file_name,mime_type,size_bytes,sha256,created_by,scope_type,scope_id)
+  values(workspace_main,workspace_main||'/private.pdf','private.pdf','application/pdf',123,repeat('b',64),main_owner,'supplier',vendor::text) returning id into private_doc;
+  if exists(select 1 from public.main_workspace_supplier_portal_document_download(supplier_user,shared_doc)) then
+    raise exception 'Unshared document downloaded';
+  end if;
+  begin
+    perform public.main_workspace_set_supplier_document_share(workspace_main,shared_doc,supplier_user,true);
+    raise exception 'Supplier was able to share the file';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.main_workspace_set_supplier_document_share('other-main-workspace',shared_doc,main_owner,true);
+    raise exception 'Cross-workspace document share succeeded';
+  exception when insufficient_privilege then null;
+  end;
+  perform public.main_workspace_set_supplier_document_share(workspace_main,shared_doc,main_owner,true);
+  perform public.main_workspace_set_supplier_document_share(workspace_main,shared_doc,main_owner,true);
+  if (select count(*) from public.workspace_audit_events where workspace_id=workspace_main and action='document.supplier_shared')<>1 then
+    raise exception 'Idempotent share was audited more than once';
+  end if;
+  if not exists(select 1 from public.main_workspace_supplier_portal_document_download(supplier_user,shared_doc) d where d.file_name='buy.pdf')
+   or exists(select 1 from public.main_workspace_supplier_portal_document_download(main_owner,shared_doc)) then
+    raise exception 'Supplier document download recipient isolation failed';
+  end if;
+  perform set_config('request.jwt.claim.sub',supplier_user::text,true);
+  if (select count(*) from public.main_workspace_supplier_portal_documents())<>1
+   or exists(select 1 from public.main_workspace_supplier_portal_documents() where id=private_doc) then
+    raise exception 'Supplier listing revealed an unshared file';
+  end if;
+  update public.workspace_documents set malware_scan_status='infected' where id=shared_doc;
+  if exists(select 1 from public.main_workspace_supplier_portal_document_download(supplier_user,shared_doc)) then
+    raise exception 'Quarantined file could still be signed';
+  end if;
+  update public.workspace_documents set malware_scan_status='clean' where id=shared_doc;
+  perform public.main_workspace_set_supplier_document_share(workspace_main,shared_doc,main_owner,false);
+  if exists(select 1 from public.main_workspace_supplier_portal_documents()) then raise exception 'Revoked document still listed'; end if;
+  perform public.main_workspace_set_supplier_document_share(workspace_main,shared_doc,main_owner,true);
   update global.supplier_onboarding_profiles set status='rejected' where workspace_id=workspace_key and supplier_id=vendor;
+  if exists(select 1 from public.main_workspace_supplier_portal_document_download(supplier_user,shared_doc)) then
+    raise exception 'Supplier approval revocation did not block downloads';
+  end if;
+  insert into public.suppliers(workspace_id,supplier_name,contact_email,status,created_by)
+  values(workspace_main,'Native vendor','approved-vendor@example.test','approved',main_owner) returning id into native_vendor;
+  insert into public.workspace_documents(workspace_id,storage_path,file_name,mime_type,size_bytes,sha256,created_by,scope_type,scope_id)
+  values(workspace_main,workspace_main||'/native.pdf','native.pdf','application/pdf',123,repeat('c',64),main_owner,'supplier',native_vendor::text) returning id into native_doc;
+  perform public.main_workspace_set_supplier_document_share(workspace_main,native_doc,main_owner,true);
+  if (select count(*) from public.main_workspace_supplier_portal_documents() where id=native_doc)<>1 then
+    raise exception 'Main Workspace approved supplier could not receive its document';
+  end if;
+  update public.suppliers set status='archived' where id=native_vendor;
+  if exists(select 1 from public.main_workspace_supplier_portal_document_download(supplier_user,native_doc)) then
+    raise exception 'Archived Main Workspace supplier retained download access';
+  end if;
   if public.main_workspace_supplier_portal_orders() is distinct from '[]'::jsonb then raise exception 'Revoked supplier could read orders'; end if;
 end $$;
 

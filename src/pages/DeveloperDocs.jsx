@@ -40,9 +40,9 @@ export default function DeveloperDocs() {
     <section className={card}>
       <h2 className="text-lg font-semibold">Rotate an API key</h2>
       <ol className="list-decimal space-y-1 pl-5">
-        <li>Create a replacement key with the scopes your integration needs.</li>
+        <li>Select Rotate next to an active key. The replacement keeps the same permissions.</li>
         <li>Copy the secret into your server configuration and verify a request.</li>
-        <li>Revoke the original key after the replacement works.</li>
+        <li>Revoke the original key after the replacement works. It expires within 24 hours of rotation.</li>
       </ol>
       <Link className="font-semibold text-[#123BB0] underline" to="/platform/integrations/public-api">Manage API keys</Link>
     </section>

@@ -268,3 +268,18 @@ The margin view covers posted eligible invoices before returns and operating cos
 - All 54 Playwright checks passed with synthetic accounts and mocked providers. The run included all seven countries, portal tickets and supplier orders, developer docs, entity reports, audit viewer, shared mobile navigation and offline recovery.
 - The isolated SQL replay included the Business OS phases, customer and supplier access, entity/FX cases, audit isolation and a restore of the test database. The resulting public and global schemas had no RLS-enabled table without a policy, and the 344 security-definer routines in those schemas all had an explicit search path and denied anonymous execution.
 - Hosted Supabase settings, provider delivery and device-specific install behavior remain UNVERIFIED.
+
+## Phase 12 follow-up — Private supplier documents
+
+- Approved suppliers can receive selected file versions from the private Document Vault. Staff open the vault from the existing supplier record and choose which file to share. The Tools route uses the destination category immediately when the user follows that link. Uploading a file or adding a new version never grants portal access automatically.
+- One additive migration adds an explicit recipient reference to the existing document table. The existing Edge Function validates the signed-in supplier and requests a one-minute private download link. Share, revoke and download authorization are written to the workspace audit log. No new tables.
+- The isolated SQL suite passed for Main Workspace and linked supplier records, unshared documents, repeated shares, other workspaces, approval revocation, quarantine and removal of file access. Hosted storage and customer payment collection remain UNVERIFIED.
+- Owner check. Share one version from a test supplier, sign in with that supplier and save the file. Sign in with a second supplier to verify it is hidden. Remove access and verify the first supplier cannot generate a fresh link. A URL that was already issued can remain usable until its one-minute expiry.
+
+## Phase 13 follow-up — API key rotation
+
+- Connected apps → Public API & MCP includes Rotate. The server creates one active replacement with the original scopes and the old key expires within 24 hours. The replacement secret is displayed once. The server stores its hash and records rotation in the workspace audit log in the same transaction.
+- One additive migration extends the existing key table. SQL tests passed for workspace isolation, restricted roles, preserved scopes, the transition period, and repeated requests. Both updated Edge Functions type-checked and ten API/webhook contract tests passed. Hosted provider adapters and delivery remain UNVERIFIED.
+- Owner check. Rotate a test key, verify a read with its replacement, switch the test integration and revoke the previous key.
+
+Follow-up regression run passed all 54 Playwright checks, including staff sharing a file from a supplier record, the supplier obtaining a download link, and an owner rotating an API key. It also passed all 980 global checks, the focused navigation tests, lint, type checking, version checks, and the isolated database replay and restore. Browser tests use fixture accounts and providers.

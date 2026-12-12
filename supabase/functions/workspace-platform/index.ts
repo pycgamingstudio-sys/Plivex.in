@@ -219,7 +219,7 @@ async function apiManagement(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
   await requirePermission(ctx, "api.manage");
   if (body.action === "api-key.list") {
-    const { data, error } = await ctx.admin.from("public_api_keys").select("id,label,key_prefix,scopes,last_used_at,expires_at,revoked_at,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false});
+    const { data, error } = await ctx.admin.from("public_api_keys").select("id,label,key_prefix,scopes,last_used_at,expires_at,revoked_at,created_at,rotated_from").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false});
     if (error) throw new Error("API_KEY_LIST_FAILED");
     return { ok:true, keys:data || [] };
   }
@@ -228,6 +228,21 @@ async function apiManagement(ctx: any, body: any) {
     if (error || !data) throw new Error("API_KEY_REVOKE_FAILED");
     return { ok:true };
   }
+  if (body.action === "api-key.rotate") {
+    if (typeof body.keyId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.keyId)) {
+      throw new Error("INVALID_API_KEY");
+    }
+    const prefix = "plx_" + crypto.randomUUID().replaceAll("-", "").slice(0, 6);
+    const secret = prefix + "_" + token(32);
+    const { data, error } = await ctx.admin.rpc("main_workspace_rotate_api_key", {
+      p_workspace: ctx.workspaceId, p_actor: ctx.user.id, p_previous: body.keyId,
+      p_prefix: prefix, p_hash: await sha256(secret),
+    });
+    if (error || !data) throw new Error("API_KEY_ROTATE_FAILED");
+    if (!data.ok) throw new Error(data.error);
+    return { ...data, secret };
+  }
+  if (body.action !== "api-key.create") throw new Error("UNKNOWN_ACTION");
   const label = clean(body.label,80);
   const scopeValues: unknown[] = Array.isArray(body.scopes) ? body.scopes as unknown[] : [];
   const scopes: string[] = [...new Set<string>(scopeValues.filter((scope): scope is string => typeof scope === "string"))];
@@ -482,6 +497,7 @@ Deno.serve(async (req: Request) => {
       return json(apiError.body, apiError.status, origin);
     }
     const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" || code === "API_SCOPE_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
+      : code === "API_KEY_REPLACEMENT_ALREADY_ACTIVE" || code === "API_KEY_NOT_ACTIVE" ? 409
       : code === "IDEMPOTENCY_KEY_REUSED" || code === "IDEMPOTENCY_IN_PROGRESS" ? 409
       : code.includes("NOT_FOUND") ? 404 : code.includes("INVALID") || code.includes("REQUIRED") ? 400
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503 : 500;

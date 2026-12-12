@@ -56,6 +56,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
     const portalTickets = [];
     const portalMessages = [];
+    const vendorId = "dddddddd-1234-4ddd-8ddd-000000000008";
+    const apiKeyId = "dddddddd-1234-4ddd-8ddd-000000000009";
+    const apiKeys = [{ id: apiKeyId, label: "Fixture reader", key_prefix: "plx_abcdef",
+      scopes: ["invoices.read"], expires_at: "2099-01-01T00:00:00Z" }];
+    const supplierDocument = { id: "dddddddd-1234-4ddd-8ddd-000000000007", file_name: "shared-order.pdf",
+      scope_type: "supplier", scope_id: vendorId, size_bytes: 1000, version_number: 1,
+      created_at: "2026-01-01", supplier_portal_shared: false };
     const comments = [];
     let watcher = false;
     let role = "admin";
@@ -83,6 +90,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if (path === "/rest/v1/rpc/main_workspace_supplier_portal_documents") return respond(supplierDocument.supplier_portal_shared ? [{
+        id: "dddddddd-1234-4ddd-8ddd-000000000007", workspace_name: "Fixture buyer", file_name: "shared-order.pdf", version_number: 1,
+      }] : []);
       if (path === "/rest/v1/rpc/main_workspace_supplier_portal_orders") return respond([{
         id: "supplier-order-fixture", workspace_name: "Fixture buyer", supplier_name: "Fixture supplier",
         supplier_reference: "PO-FIXTURE", order_date: "2026-01-01", status: "received", currency_code: currency, subtotal_minor: "10000", receipts: 1,
@@ -99,8 +109,29 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         const body=request.postDataJSON();
         return respond({daily_tokens:body.save?body.daily_tokens:null,reserved:body.save?500:0});
       }
+      if (path === "/functions/v1/workspace-platform" && request.method() === "POST") {
+        const body = request.postDataJSON();
+        if (body?.action === "api-key.list") return respond({ ok: true, keys: apiKeys });
+        if (body?.action === "api-key.rotate" && body.keyId === apiKeyId) {
+          apiKeys[0].expires_at = new Date(Date.now() + 86_400_000).toISOString();
+          apiKeys.push({ ...apiKeys[0], id: "fixture-replacement", key_prefix: "plx_ghijkl", rotated_from: apiKeyId });
+          return respond({ ok: true, secret: "plx_fixture_replacement", previous_expires_at: apiKeys[0].expires_at });
+        }
+      }
+      if(path==="/functions/v1/workspace-supplier-portal" && request.postDataJSON()?.action === "invite.list"){
+        return respond({ok:true,suppliers:[{id:vendorId,supplier_name:"Fixture supplier",contact_email:"vendor@example.invalid",status:"approved"}]});
+      }
       if(path==="/functions/v1/workspace-stage3"){
         const body=request.postDataJSON();
+        if(body.action==="supplier.document.download" && body.documentId==="dddddddd-1234-4ddd-8ddd-000000000007"){
+          return respond({ok:true,signedUrl:"https://plivex-fixture.invalid/storage/test-share"});
+        }
+        if(body.action==="vault.list") return respond({ok:true,documents:[supplierDocument]});
+        if(body.action==="vault.cleanup.list") return respond({ok:true,pending:[]});
+        if(body.action==="vault.supplier-share" && body.documentId===supplierDocument.id){
+          supplierDocument.supplier_portal_shared = body.shared;
+          return respond({ok:true,shared:body.shared});
+        }
         if(body.action==="automation.list")return respond({ok:true,rules:[],tasks:[],runs:[],failedEvents:[],notifications:[]});
         if(body.action==="automation.preview")return respond({ok:true,triggerType:"event",taskPreview:{title:body.actionConfig.title}});
       }
@@ -293,6 +324,12 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("link", { name: /Provider setup/ }).click();
       await expect(page.getByRole("heading", { name: "IndiaMART" })).toBeVisible();
       await expect(page.getByText(/PENDING CREDENTIALS/)).toHaveCount(6);
+      await page.goto("/platform/integrations/public-api");
+      await expect(page.getByText(/Fixture reader · plx_abcdef/)).toBeVisible();
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByRole("button", { name: "Rotate", exact: true }).click();
+      await expect(page.getByText("plx_fixture_replacement", { exact: true })).toBeVisible();
+      await expect(page.getByText(/Fixture reader · plx_ghijkl/)).toBeVisible();
       await page.goto("/platform/integrations/automation-rules");
       await page.getByPlaceholder("Rule name").fill("Review signed contract");
       await page.locator("select").filter({has:page.getByRole("option",{name:"Contract signed",exact:true})}).selectOption("business.contract_signed");
@@ -410,9 +447,20 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByLabel("Your reply").fill("I can share the delivery reference.");
       await page.getByRole("button", { name: "Send reply" }).click();
       await expect(page.getByText("I can share the delivery reference.")).toBeVisible();
+      await page.goto("/platform/operations/supplier-portal");
+      await page.getByRole("link", { name: "Share documents" }).click();
+      await expect(page.getByPlaceholder("supplier record ID")).toHaveValue(vendorId);
+      await expect(page.getByRole("button", { name: "Share with supplier" })).toBeVisible();
+      page.once("dialog", dialog => dialog.accept());
+      await page.getByRole("button", { name: "Share with supplier" }).click();
+      await expect(page.getByText("File shared with the supplier.")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Remove supplier access" })).toBeVisible();
       await page.goto("/supplier-portal");
       await expect(page.getByText(/PO-FIXTURE/)).toBeVisible();
       await expect(page.getByText("1 goods receipt(s) recorded")).toBeVisible();
+      await expect(page.getByText("shared-order.pdf")).toBeVisible();
+      await page.getByRole("button", { name: "Prepare download" }).click();
+      await expect(page.getByRole("link", { name: "Save file" })).toHaveAttribute("href", "https://plivex-fixture.invalid/storage/test-share");
     }
     for (const restrictedRole of restrictedRoles) {
       role = restrictedRole;

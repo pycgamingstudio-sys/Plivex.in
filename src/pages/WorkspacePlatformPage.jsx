@@ -56,7 +56,8 @@ export default function WorkspacePlatformPage() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
-  const [activeGroup,setActiveGroup] = useState(groupMap[groupParam] || "integrations");
+  const [directoryGroup,setActiveGroup] = useState("integrations");
+  const activeGroup = groupMap[groupParam] || directoryGroup;
   const [search,setSearch] = useState("");
   useEffect(() => {
     if (groupParam && !groupMap[groupParam]) { navigate("/platform", { replace: true }); return; }
@@ -145,6 +146,19 @@ export default function WorkspacePlatformPage() {
   const createKey = (e) => {
     e.preventDefault();
     return run(async()=>{const result=await invoke({action:"api-key.create",label:apiLabel,scopes:apiScopes,expiryDays:90});setNewSecret(result.secret);setApiLabel("");return result;},"API key created. Copy and store the secret now; it will not be shown again.");
+  };
+  const rotateKey = key => {
+    if (!window.confirm("Create a replacement with the same permissions? The old key will work for up to 24 hours.")) return;
+    setNewSecret("");
+    return run(async () => {
+      const result = await invoke({ action: "api-key.rotate", keyId: key.id }).catch(problem => {
+        if (problem.message === "API_KEY_REPLACEMENT_ALREADY_ACTIVE") throw new Error("A replacement already exists for this key. Refresh to see it.");
+        if (problem.message === "API_KEY_NOT_ACTIVE") throw new Error("This API key has expired or been revoked.");
+        throw problem;
+      });
+      setNewSecret(result.secret);
+      setNotice("Replacement created. Update your integration before " + new Date(result.previous_expires_at).toLocaleString() + ".");
+    });
   };
   const toggleScope = (scope) => setApiScopes(current=>current.includes(scope)?current.filter(x=>x!==scope):[...current,scope]);
   const scopes=["workspace.read","invoices.read","clients.read","expenses.read","leads.read","leads.write","inventory.read","suppliers.read","mcp.read"];
@@ -290,7 +304,11 @@ export default function WorkspacePlatformPage() {
       <p className="mt-1 text-xs text-slate-500">Scoped, hashed, revocable and expiring keys. The secret is displayed once; keep it on a trusted server, never in browser code.</p>
       <form onSubmit={createKey} className="mt-4 space-y-3"><input className={field} required minLength={2} maxLength={80} placeholder="API key label" value={apiLabel} onChange={e=>setApiLabel(e.target.value)}/><div className="flex flex-wrap gap-3 text-xs">{scopes.map(s=><label key={s} className="flex items-center gap-1"><input type="checkbox" checked={apiScopes.includes(s)} onChange={()=>toggleScope(s)}/>{s}</label>)}</div><button className={primary} disabled={busy||!apiScopes.length}>Create API key</button></form>
       {newSecret&&<div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-semibold">Copy this secret now</p><code className="mt-1 block break-all text-xs">{newSecret}</code><button className={secondary+" mt-2"} type="button" onClick={()=>navigator.clipboard.writeText(newSecret)}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy secret</button></div>}
-      <div className="mt-4 space-y-2">{apiKeys.map(k=><div key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{k.label} · {k.key_prefix} · expires {new Date(k.expires_at).toLocaleDateString()}</span>{k.revoked_at?<span className="text-slate-500">Revoked</span>:<button type="button" className={secondary} disabled={busy} onClick={()=>run(()=>invoke({action:"api-key.revoke",keyId:k.id}),"API key revoked.")}>Revoke</button>}</div>)}</div>
+      <div className="mt-4 space-y-2">{apiKeys.map(k=><div key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{k.label} · {k.key_prefix} · expires {new Date(k.expires_at).toLocaleDateString()}</span>{k.revoked_at ? <span className="text-slate-500">Revoked</span> : <div className="flex flex-wrap gap-2">
+        <button type="button" className={secondary} disabled={busy || Date.parse(k.expires_at) <= Date.now() || apiKeys.some(candidate => candidate.rotated_from === k.id && !candidate.revoked_at && Date.parse(candidate.expires_at) > Date.now())}
+          onClick={() => rotateKey(k)}>Rotate</button>
+        <button type="button" className={secondary} disabled={busy} onClick={() => run(() => invoke({ action: "api-key.revoke", keyId: k.id }), "API key revoked.")}>Revoke</button>
+      </div>}</div>)}</div>
       <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs"><p className="font-semibold"><ShieldCheck className="mr-1 inline h-3.5 w-3.5"/>MCP endpoint</p><code className="mt-1 block break-all">{mcpUrl}</code><p className="mt-2">Send x-plivex-api-version: v1 and x-plivex-key. Read endpoints support cursor pagination (limit 1–100). The leads.write scope enables POST-style leads.create with an Idempotency-Key; other business writes are not exposed.</p></div>
     </section>}{["integration-registry","automation-rules","document-vault"].includes(toolParam) && <WorkspaceStage3Center section={toolParam}/>}</div>}
        {activeGroup==="finance"&&<div className="space-y-4">{toolParam==="gst-compliance"&&<WorkspaceGSTCompliance/>}{toolParam==="bank-accounting"&&<WorkspaceBankAccounting/>}{toolParam==="analytics"&&<WorkspaceAnalyticsPanel/>}</div>}

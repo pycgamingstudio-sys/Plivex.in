@@ -35,7 +35,7 @@ const fromBase64 = (value: string) => {
 };
 const safeFileName = (value: string) => clean(value, 255).replace(/[\/\\]/g, "_").replace(/[\u0000-\u001f]/g, "_").replace(/^\.+$/, "document") || "document";
 
-async function setup(req: Request) {
+async function authenticate(req: Request) {
   const url = Deno.env.get("SUPABASE_URL");
   const anon = Deno.env.get("SUPABASE_ANON_KEY");
   const service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -46,6 +46,11 @@ async function setup(req: Request) {
   const { data: { user }, error } = await authClient.auth.getUser();
   if (error || !user) throw new Error("AUTH_REQUIRED");
   const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+  return { user, admin };
+}
+
+async function setup(req: Request) {
+  const { user, admin } = await authenticate(req);
   const { data: profile, error: profileError } = await admin.from("profiles").select("workspace_id").eq("id", user.id).maybeSingle();
   if (profileError || !profile?.workspace_id) throw new Error("WORKSPACE_NOT_FOUND");
   const { data: membership, error: membershipError } = await admin.from("workspace_members").select("id,role,status,scope_mode").eq("workspace_id", profile.workspace_id).eq("user_id", user.id).eq("status", "active").maybeSingle();
@@ -235,15 +240,26 @@ async function handleVault(ctx: any, body: any) {
       : body.action === "vault.legal_hold" ? "document.retention_manage"
         : body.action === "vault.cleanup.retry" ? "document.delete" : "document.read";
   await requirePermission(ctx, permission);
+  if (body.action === "vault.supplier-share") {
+    if (!canManage(ctx.role) || typeof body.shared !== "boolean") throw new Error("ACCESS_DENIED");
+    const { data, error } = await ctx.admin.rpc("main_workspace_set_supplier_document_share", {
+      p_workspace: ctx.workspaceId, p_document: body.documentId, p_actor: ctx.user.id, p_share: body.shared,
+    });
+    if (error?.code === "42501") throw new Error("ACCESS_DENIED");
+    if (error) throw new Error(error.code === "22023" ? error.message : "SUPPLIER_SHARE_FAILED");
+    return { ok: true, shared: Boolean(data) };
+  }
   const bucket = await ensureVaultBucket(ctx.admin);
   if (body.action === "vault.list") {
     const { data, error } = await ctx.admin.from("workspace_documents")
-      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,legal_hold,legal_hold_reason,legal_hold_set_at,scope_type,scope_id,version_group_id,version_number,previous_version_id,malware_scan_status,malware_scan_provider,malware_scanned_at,archived_at,created_at,created_by")
+      .select("id,file_name,mime_type,size_bytes,sha256,category,retention_until,legal_hold,legal_hold_reason,legal_hold_set_at,scope_type,scope_id,version_group_id,version_number,previous_version_id,malware_scan_status,malware_scan_provider,malware_scanned_at,archived_at,created_at,created_by,supplier_portal_recipient_id")
       .eq("workspace_id", ctx.workspaceId).order("created_at", { ascending: false }).limit(100);
     if (error) throw new Error("VAULT_LIST_FAILED");
     const grants = await scopeGrants(ctx);
     const visible = (data || []).filter((document: any) => hasScopeAccess(grants, document.scope_type || "workspace", document.scope_id));
-    return { ok: true, documents: visible };
+    return { ok: true, documents: visible.map(({ supplier_portal_recipient_id, ...document }: any) => ({
+      ...document, supplier_portal_shared: Boolean(supplier_portal_recipient_id),
+    })) };
   }
   if (body.action === "vault.upload") {
     const fileName = safeFileName(body.fileName);
@@ -402,7 +418,6 @@ Deno.serve(async (req: Request) => {
   if (req.method !== "POST") return json({ ok: false, error: "METHOD_NOT_ALLOWED" }, 405, origin);
 
   try {
-    const ctx = await setup(req);
     const declaredLength = Number(req.headers.get("content-length") || 0);
     if (declaredLength > MAX_REQUEST_BYTES) return json({ ok: false, error: "REQUEST_TOO_LARGE" }, 413, origin);
     const rawBody = await req.text();
@@ -411,6 +426,27 @@ Deno.serve(async (req: Request) => {
     try { body = JSON.parse(rawBody); } catch { return json({ ok: false, error: "INVALID_JSON" }, 400, origin); }
     if (!isObject(body) || typeof body.action !== "string") return json({ ok: false, error: "INVALID_REQUEST" }, 400, origin);
 
+    if (body.action === "supplier.document.download") {
+      const { user, admin } = await authenticate(req);
+      if (typeof body.documentId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.documentId)) {
+        return json({ ok: false, error: "INVALID_DOCUMENT_ID" }, 400, origin);
+      }
+      const { data: document, error } = await admin.rpc("main_workspace_supplier_portal_document_download", {
+        p_actor: user.id, p_document: body.documentId,
+      }).maybeSingle();
+      if (error || !isObject(document) || typeof document.storage_path !== "string" || typeof document.file_name !== "string" || typeof document.workspace_id !== "string") {
+        return json({ ok: false, error: "DOCUMENT_NOT_AVAILABLE" }, 404, origin);
+      }
+      const bucket = await ensureVaultBucket(admin);
+      const { data: link, error: linkError } = await admin.storage.from(bucket)
+        .createSignedUrl(document.storage_path, 60, { download: document.file_name });
+      if (linkError || !link?.signedUrl) throw new Error("DOCUMENT_DOWNLOAD_FAILED");
+      await writeAudit({ admin, user, workspaceId: document.workspace_id, correlationId: crypto.randomUUID() },
+        "document.supplier_download_authorized", "workspace_document", body.documentId, { expires_in_seconds: 60 });
+      return json({ ok: true, signedUrl: link.signedUrl }, 200, origin);
+    }
+
+    const ctx = await setup(req);
     if (body.action.startsWith("automation.")) {
       const grants=await scopeGrants(ctx);
       if (!hasScopeAccess(grants,"workspace","*")) throw new Error("ACCESS_DENIED");

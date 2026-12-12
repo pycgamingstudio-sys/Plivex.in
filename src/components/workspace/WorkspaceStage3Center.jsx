@@ -93,8 +93,10 @@ export default function WorkspaceStage3Center({ section }) {
   const [dueHours, setDueHours] = useState("24");
   const [category, setCategory] = useState("general");
   const [retentionUntil, setRetentionUntil] = useState("");
-  const [scopeType, setScopeType] = useState("workspace");
-  const [scopeId, setScopeId] = useState("");
+  const supplierScope = params.get("supplier");
+  const initialSupplier = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(supplierScope || "") ? supplierScope : "";
+  const [scopeType, setScopeType] = useState(initialSupplier ? "supplier" : "workspace");
+  const [scopeId, setScopeId] = useState(initialSupplier);
   const [versionOfDocumentId, setVersionOfDocumentId] = useState("");
   const [legalHoldReason, setLegalHoldReason] = useState("");
   const [file, setFile] = useState(null);
@@ -224,6 +226,12 @@ export default function WorkspaceStage3Center({ section }) {
     setNotice(result.failed
       ? `Storage cleanup: ${result.completed} completed, ${result.failed} still pending.`
       : `Storage cleanup completed for ${result.completed} queued file(s).`);
+  });
+  const setSupplierShare = (document) => run(async () => {
+    const shared = !document.supplier_portal_shared;
+    if (shared && !window.confirm("Share this file version with the approved supplier’s verified account?")) return;
+    const result = await invoke({ action: "vault.supplier-share", documentId: document.id, shared });
+    setNotice(result.shared ? "File shared with the supplier." : "Supplier access removed.");
   });
   const setDocumentHold = (document, legalHold) => run(async () => {
     if (legalHold && legalHoldReason.trim().length < 3) throw new Error("Enter a reason of at least 3 characters for the legal hold.");
@@ -385,7 +393,7 @@ export default function WorkspaceStage3Center({ section }) {
       </div>}
       <div className="mt-4 space-y-2">{documents.map((document) => <article key={document.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
         <div className="min-w-0"><p className="break-all text-sm font-semibold">{document.file_name}</p><p className="text-xs text-slate-500">{document.category} · {(document.size_bytes/1024).toFixed(1)} KB · {new Date(document.created_at).toLocaleDateString()} · {document.scope_type || "workspace"}{document.scope_id ? ": "+document.scope_id : ""} · v{document.version_number || 1} · scan: {document.malware_scan_status || "not_available"} · {document.retention_until ? "Retain until "+new Date(document.retention_until+"T00:00:00").toLocaleDateString() : "No retention date set"}{document.legal_hold ? " · LEGAL HOLD: "+document.legal_hold_reason : ""}{document.archived_at ? " · Archived "+new Date(document.archived_at).toLocaleDateString() : ""}</p></div>
-        <div className="flex flex-wrap gap-2"><button className={secondary} disabled={busy || ["infected","pending","error"].includes(document.malware_scan_status)} onClick={() => downloadDocument(document.id)}>Open</button>{["admin","manager"].includes(user?.role) && <><button className={secondary} disabled={busy} onClick={() => setDocumentHold(document,!document.legal_hold)}>{document.legal_hold?"Release hold":"Set hold"}</button><button className={secondary} disabled={busy} onClick={() => removeDocument(document.id)} aria-label={"Delete "+document.file_name}><Trash2 className="h-3.5 w-3.5"/></button></>}</div>
+        <div className="flex flex-wrap gap-2"><button className={secondary} disabled={busy || ["infected","pending","error"].includes(document.malware_scan_status)} onClick={() => downloadDocument(document.id)}>Open</button>{["admin","manager"].includes(user?.role) && <>{document.scope_type === "supplier" && (!document.archived_at || document.supplier_portal_shared) && <button className={secondary} disabled={busy} onClick={() => setSupplierShare(document)}>{document.supplier_portal_shared ? "Remove supplier access" : "Share with supplier"}</button>}<button className={secondary} disabled={busy} onClick={() => setDocumentHold(document,!document.legal_hold)}>{document.legal_hold?"Release hold":"Set hold"}</button><button className={secondary} disabled={busy} onClick={() => removeDocument(document.id)} aria-label={"Delete "+document.file_name}><Trash2 className="h-3.5 w-3.5"/></button></>}</div>
       </article>)}{!documents.length && <p className="py-3 text-xs text-slate-500">No documents stored yet.</p>}</div>
     </section>}
   </div>;
