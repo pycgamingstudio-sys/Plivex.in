@@ -32,15 +32,12 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
   const patch=(id:string,f:(m:Msg)=>Msg)=>setCur(c=>({...c,messages:c.messages.map(m=>m.id===id?f(m):m)}));
   const persist=(c:Chat)=>{adapter.saveChat(c).then(()=>adapter.listChats().then(setChats)).catch(()=>{});};
   const markBlockConfirmed=(blockId:string)=>{
-    setCur(current=>{
-      let changed=false;
-      const messages=current.messages.map(message=>{
-        const blocks=message.blocks?.map(block=>block.type==='confirm'&&block.id===blockId&&!block.confirmed?(changed=true,{...block,confirmed:true}):block;
-        return blocks?{...message,blocks}:message;
-      });
-      if(!changed)return current;
-      const updated={...current,messages};persist(updated);return updated;
+    let changed=false;
+    const messages=cur.messages.map(message=>{
+      const blocks=message.blocks?.map(block=>block.type==='confirm'&&block.id===blockId&&!block.confirmed?(changed=true,{...block,confirmed:true}):block);
+      return blocks?{...message,blocks}:message;
     });
+    if(changed){const updated={...cur,messages};setCur(updated);persist(updated);}
     setOverview(current=>current?.map(block=>block.type==='confirm'&&block.id===blockId?{...block,confirmed:true}:block)??null);
   };
   async function run(base:Chat,fs:File[]){
