@@ -190,3 +190,19 @@ The business review uses a fixed read-only plan. General multi-step execution be
 - [ ] Type “Business review dikhao” and review the steps. Type “Business review chalao” and compare the counts to the app.
 - [ ] Save a small model budget in a test workspace and check that a blocked model request cannot run through another provider.
 - [ ] Try the WhatsApp command from a verified number in a test workspace, then from a second number. Only the verified member should receive a task count.
+
+## Phase 10 — Owner Brief and Smart Alerts
+
+Home now has a dated Owner Brief for workspace-wide decision makers. It summarizes cash from Books, overdue receivables, overdue tasks, late tickets, low stock, the weighted sales pipeline and pending payroll. It shows why a duplicate expense or missing invoice due date was flagged and links to the record. The existing unusual-expense feed stays available on Home.
+
+The new owner brief RPC reads existing ledgers and module records. It applies Team permissions and returns unavailable categories without substituting a zero. OwnerBrief.jsx displays the result. Invoice History and Expenses accept scoped record links.
+
+The disposable SQL replay passed and denied cross-workspace access. The global suite passed 979 tests. Build, lint and type checks passed.
+
+Daily email and WhatsApp brief delivery remain pending. Unusual-expense thresholds use the existing analytics rules. Hosted data and alerts are UNVERIFIED.
+
+### Owner checklist
+
+- [ ] Compare the Home cash balance and overdue amount with the Books reports for the same date.
+- [ ] Open a sample duplicate expense or missing-date invoice from its alert.
+- [ ] Compare ticket, task and payroll counts to their work screens.
