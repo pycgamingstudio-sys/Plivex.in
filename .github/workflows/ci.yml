@@ -53,7 +53,6 @@ jobs:
       - name: Test invoice document utility extraction
         run: npm run test:invoice-utils
       - run: npm run test:global
-      - run: npm run test:assistant
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
       - name: Test Nova WhatsApp message and media validation
@@ -73,10 +72,18 @@ jobs:
         run: |
           npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.61.0
           npx playwright install --with-deps chromium
+      - name: Build isolated browser fixture
+        env:
+          VITE_APP_EDITION: unified
+          VITE_SUPABASE_URL: https://plivex-fixture.invalid
+          VITE_SUPABASE_ANON_KEY: browser-fixture
+        run: npm run build
       - name: Verify public and mocked authenticated workflows
         env:
           CI: "true"
           VITE_APP_EDITION: unified
+          VITE_SUPABASE_URL: https://plivex-fixture.invalid
+          VITE_SUPABASE_ANON_KEY: browser-fixture
         run: npx playwright test tests/e2e/website-smoke.spec.mjs tests/e2e/plan-branding.spec.mjs
 
   owner-controls-migration:

@@ -37,7 +37,7 @@ const ROLE_CARD_ACCESS = {
   storekeeper: ["stock", "inventoryWorkspace"],
 };
 
-export default function DashboardTab({ onNavigate, onCreateInvoice, role }) {
+export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUnlocked }) {
   const isAdmin = role === "admin";
   const { user } = useAuth();
   const { features, updateFeatures, saving: savingFeatures, error: featureError } = useWorkspaceFeatures(user?.workspace_id);

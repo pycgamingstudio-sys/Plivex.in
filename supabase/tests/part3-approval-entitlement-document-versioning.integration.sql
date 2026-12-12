@@ -187,7 +187,8 @@ begin
   select internal_plan_key, feature_key, enabled from public.workspace_plan_entitlement_map where plan_version=1
  ) or exists (
   select internal_plan_key, feature_key, enabled from public.workspace_plan_entitlement_map
-  where plan_version=1 and internal_plan_key in ('free','basic','pro')
+  -- Channel-specific entitlements only exist in the versioned registry.
+  where plan_version=1 and internal_plan_key in ('free','basic','pro') and feature_key <> 'nova.whatsapp'
   except
   select plan, feature, allowed from public.plan_features
  ) then

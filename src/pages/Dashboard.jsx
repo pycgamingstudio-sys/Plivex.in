@@ -216,11 +216,12 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
             <Logo className="h-6 w-6" /><span aria-hidden="true" className="shrink-0 text-base">{getCountryFlag(user?.country_code) || "🌐"}</span>
             <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700">{user?.workspace_name || "Workspace"}</span>
             <span className="shrink-0 text-[10px] text-slate-500">{getCountryByCode(user?.country_code)?.name || "Country not set"}{user?.currency_code ? ` · ${user.currency_code}` : ""}</span>
+            <button type="button" onClick={() => openPaywall()} aria-label="Manage plan" className="min-h-11 shrink-0 rounded-lg border px-2 text-xs font-semibold text-[#123BB0]">{planName || "Free"}</button>
           </div>
         </header>
         <main className="plivex-dashboard-main p-4 pb-24 sm:p-6 md:pb-6">
           {workspacePage ? <>{user?.workspace_id && <div className="mb-3 flex justify-end"><WorkspaceSearch workspaceId={user.workspace_id} /></div>}{workspacePage}</> : <>
-          {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={canAccess("team_management")} />}
+          {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={teamUnlocked} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}
           {tab === "books" && <BooksTab />}

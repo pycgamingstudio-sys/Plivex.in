@@ -63,7 +63,7 @@ async function mockWorkspace(page, { invoices = [], quotations = [], workspaceSe
 }
 
 const refocus = (page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
-const shellMark = (page) => page.locator("header img[data-branding-plan]:visible").first();
+const shellMark = (page) => page.locator("header img[data-branding-plan]:visible, aside img[data-branding-plan]:visible").first();
 
 test("verified workspace branding and entitlement badges follow a plan change and expiry", async ({ page }) => {
   const backend = await mockWorkspace(page);

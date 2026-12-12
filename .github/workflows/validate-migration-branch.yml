@@ -66,5 +66,9 @@ jobs:
           ln -sfn "$PLAYWRIGHT_DIR/node_modules/playwright-core" node_modules/playwright-core
           "$PLAYWRIGHT_DIR/node_modules/.bin/playwright" install --with-deps chromium
       - name: Run desktop and mobile browser smoke tests
+        env:
+          VITE_APP_EDITION: unified
+          VITE_SUPABASE_URL: https://plivex-fixture.invalid
+          VITE_SUPABASE_ANON_KEY: browser-fixture
         shell: bash
         run: "${RUNNER_TEMP}/plivex-playwright/node_modules/.bin/playwright test --config=playwright.config.mjs"
