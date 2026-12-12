@@ -44,7 +44,14 @@ async function loadGlobalOverview(globalWorkspaceId) {
   });
   const currencies = [...new Set(sales.map((row) => row.currency))];
   if (sales.length && currencies.length === 1) {
-    blocks.push({ type: "chart", kind: "bar", title: "Invoice sales · last 6 months (" + currencies[0] + ")", labels: sales.slice(-7).map((row) => String(row.month).slice(0,7)), values: sales.slice(-7).map((row) => major(row.sales_minor)) });
+    const monthKeys = Array.from({ length: 6 }, (_, index) => {
+      const date = new Date();
+      date.setDate(1);
+      date.setMonth(date.getMonth() - 5 + index);
+      return String(date.getFullYear()) + "-" + String(date.getMonth() + 1).padStart(2, "0");
+    });
+    const byMonth = new Map(sales.map((row) => [String(row.month).slice(0, 7), major(row.sales_minor)]));
+    blocks.push({ type: "chart", kind: "bar", title: "Invoice sales · last 6 months (" + currencies[0] + ")", labels: monthKeys, values: monthKeys.map((month) => byMonth.get(month) ?? 0) });
   } else if (sales.length) {
     blocks.push({ type: "table", title: "Invoice sales · last 6 months by currency", columns: ["Month","Currency","Sales","Invoices"], rows: sales.slice(-18).map((row) => [String(row.month).slice(0,7),String(row.currency),formatMoney(major(row.sales_minor),row.currency),String(row.invoice_count)]) });
   }
