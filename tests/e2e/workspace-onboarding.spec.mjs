@@ -89,6 +89,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         }
         if (payload.action === "list" && payload.table === "quotations") return respond({ records: quotation ? [quotation] : [] });
       }
+      if (path === "/rest/v1/rpc/main_workspace_list_automation_lead_proposals") {
+        return respond({ ok: true, proposals: [{ task_id: "fixture-approval", lead_name: "Test lead", status: "pending", requested_by: "another-user" }] });
+      }
       if (path === "/rest/v1/rpc/main_workspace_list_gst_compliance") {
         return respond({ gstr1_drafts: [], gstr2b_imports: [], gstr2b_lines: [], gstr3b_worksheets: [], calendar: [] });
       }
@@ -155,6 +158,11 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("button", { name: "Import reviewed file" }).click();
       await expect.poll(() => gstImport?.p_rows.map(row => row.invoice_number)).toEqual(["FIXTURE-INVOICE"]);
       await expect(page.getByRole("button", { name: "Download full GSTR-2B review CSV" })).toBeVisible();
+      await page.goto("/platform/security");
+      await page.getByRole("link", { name: /Automation approvals/ }).click();
+      await page.getByRole("button", { name: "Load review queue" }).click();
+      await expect(page.getByText("Test lead", { exact: true })).toBeVisible();
+      await expect(page.getByRole("button", { name: "Approve qualification" })).toBeVisible();
     }
 
     if (countryCode === "GB") {

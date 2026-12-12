@@ -8,7 +8,7 @@ The exception CSV remains available after the eligible rows are imported, until 
 
 ## Automation approvals and security
 
-The database rechecks the automation rule and the rule author's current workspace membership, role, scope and request permission before creating a lead qualification proposal and again when an administrator approves it. Previously queued proposals become stale if their authority has changed. Rejection, independent approval, retry handling and the audit trail use the existing CRM approval records.
+Open Team & approvals → Automation approvals to review proposed CRM changes. The database rechecks the automation rule and the rule author's current workspace membership, role, scope and request permission before creating a lead qualification proposal and again when an administrator approves it. Previously queued proposals become stale if their authority has changed. Rejection, independent approval, retry handling and the audit trail use the existing CRM approval records.
 
 Supabase Auth leaked-password protection remains a hosted release gate. It requires Supabase Pro or higher. When the project has that service plan, use the project's Auth settings to enable leaked-password protection. Verify with a disposable email/password test account in staging, then recheck the Security Advisor for the intended deployment. The branch does not change organization billing, hosted Auth settings or customer passwords.
 

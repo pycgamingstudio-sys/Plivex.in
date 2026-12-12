@@ -368,7 +368,7 @@ export default function WorkspaceStage3Center({ section }) {
 }
 
 
-function LeadApprovalQueue({ workspaceId, role, userId }) {
+export function LeadApprovalQueue({ workspaceId, role, userId }) {
   const [rows, setRows] = useState([]);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
@@ -381,7 +381,7 @@ function LeadApprovalQueue({ workspaceId, role, userId }) {
           p_workspace_id: workspaceId, p_task_id: taskId, p_decision: decision,
         });
         if (error || !data?.ok) throw new Error(error?.message || data?.reason);
-        setMessage(data.status === "stale" ? "Proposal expired or the source changed." : "Decision saved.");
+        setMessage(data.status === "stale" ? "Proposal expired or its lead, rule, stage or access changed." : "Decision saved.");
       }
       const { data, error } = await supabase.rpc("main_workspace_list_automation_lead_proposals", { p_workspace_id: workspaceId });
       if (error || !data?.ok) throw new Error(error?.message || data?.reason);
