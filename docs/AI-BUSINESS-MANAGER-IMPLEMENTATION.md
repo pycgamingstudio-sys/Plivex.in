@@ -76,3 +76,8 @@ The assistant live context now includes bounded workspace-scoped reads for activ
 
 ## Assistant identity
 The user-facing AI assistant is named **Plivex Nova** (short name: **Nova**). Use this name consistently in the assistant UI and system identity. Nova is an assistant within Plivex Intelligence; its capability claims must remain limited to connected, tested modules.
+
+
+## Scheduled reporting — Phase 3 addition
+
+Nova's scheduled report allowlist includes a due-date-based `overdue_invoices` report. It computes aging in the task timezone, excludes draft and terminal invoice statuses, validates date-only values, and returns counts plus a bounded invoice reference list. It deliberately does not show gross invoice totals as outstanding receivables because partial receipts and reconciliation must be accounted for before an amount can be called outstanding. The runner remains read-only, workspace-scoped, role-gated and idempotent; unsupported prompts and approval-required tasks are paused rather than executed.

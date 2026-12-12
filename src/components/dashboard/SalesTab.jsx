@@ -1,10 +1,15 @@
+import PdfActionButton from "@/components/PdfActionButton";
+import PdfShareDialog from "@/components/PdfShareDialog";
+import usePdfShare from "@/lib/usePdfShare";
+import { downloadPdfFile } from "@/lib/pdfFileActions";
+import { useToast } from "@/components/ui/use-toast";
 import { useAuth } from "@/lib/AuthContext";
 import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 import { backend as db } from '@/api/backendClient';
 
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Plus, Eye, Trash2, MessageCircle, ArrowRight, X, Search, ChevronDown, ChevronRight, FileText, CheckCircle2, Clock, Receipt as ReceiptIcon, RotateCcw, Bell, Download, Share2, Printer } from "lucide-react";
+import { Plus, Eye, Trash2, ArrowRight, X, Search, ChevronDown, ChevronRight, FileText, CheckCircle2, Clock, Receipt as ReceiptIcon, RotateCcw, Bell, Printer } from "lucide-react";
 import { persistedRecordId, KEYS, loadList, saveList, removeItem, loadState, saveState } from "@/lib/stores";
 import { inputCls } from "@/lib/ui";
 import { money2, dateLabel, btnAccent, subPill, statusBadge } from "@/lib/dashboardData";
@@ -40,6 +45,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
+  const [downloadingId, setDownloadingId] = useState(null);
+  const sharing = usePdfShare();
+  const { toast } = useToast();
   const navigate = useNavigate();
 
   useEffect(() => { if (intent === "new-quotation") { setSub("quotations"); setQOpen(true); onConsumeIntent(); } }, [intent]);
@@ -85,26 +93,6 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       alert("Reminder failed: " + msg);
     }
   };
-  const share = async (it) => {
-    if (!requireFeature("whatsapp_share", "Invoice sharing requires the Pro plan.")) return;
-    if (!/^[A-Z]{3}$/.test(recordedCurrency(it))) { alert("This invoice has no recorded currency. Review it before sharing."); return; }
-    const message = `Hello ${it.clientName || "there"}, your invoice ${it.number || ""} for ${invoiceAmount(it)} from Plivex is ready.`;
-    try {
-      const blob = await createInvoicePdfBlob(it, currencyCode);
-      const file = new File([blob], getInvoicePdfFilename(it), { type: "application/pdf" });
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `Invoice ${it.number || ""}`, text: message });
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url; link.download = getInvoicePdfFilename(it); link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      window.open(`https://wa.me/?text=${encodeURIComponent(message + " — The invoice PDF is downloaded; please attach it to this message.")}`, "_blank", "noopener,noreferrer");
-    } catch (error) {
-      if (error?.name !== "AbortError") alert(error?.message || "Could not prepare the invoice for sharing.");
-    }
-  };
   const convert = (qt) => { if (!requestAction()) return; const draft = loadState(KEYS.draft, {}); saveState(KEYS.draft, { ...draft, client: { ...draft.client, name: qt.clientName }, number: qt.number, items: qt.items || draft.items, taxRate: qt.taxRate ?? draft.taxRate }); navigate("/invoice-builder"); };
 
   const quotationPdfFilename = (qt) => `Plivex_${String(qt.number || "QUOTATION").replace(/[^a-zA-Z0-9]+/g, "-")}.pdf`;
@@ -113,6 +101,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     const draft = loadState(KEYS.draft, {}) || {};
     return createQuotationPdfBlob({
       ...qt,
+      currency: recordedCurrency(qt) || undefined,
       business: {
         name: profile.name || user?.business_name || user?.full_name || "Your business",
         email: profile.email || user?.email || "",
@@ -126,34 +115,60 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       locale: user?.locale_code || "en",
     });
   };
-  const downloadQuotation = async (qt) => {
+  const pdfError = (error, fallback) => toast({
+    title: fallback, description: error?.message || "Please try again.", variant: "destructive",
+  });
+
+  async function downloadDocument(record, isInvoice) {
+    if (downloadingId || sharing.busyKey) return;
+    setDownloadingId(record.id);
     try {
-      const blob = await getQuotationPdf(qt);
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url; link.download = quotationPdfFilename(qt); link.rel = "noopener";
-      document.body.appendChild(link); link.click(); link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-    } catch (error) { alert(error?.message || "Could not prepare the quotation PDF."); }
-  };
-  const shareQuotation = async (qt) => {
-    try {
-      const blob = await getQuotationPdf(qt);
-      const file = new File([blob], quotationPdfFilename(qt), { type: "application/pdf" });
-      const message = `Quotation ${qt.number || ""} from ${qt.business?.name || user?.full_name || "our business"} · ${amountInRecordedCurrency(qt.total, recordedCurrency(qt))}`;
-      if (navigator.share && navigator.canShare?.({ files: [file] })) {
-        await navigator.share({ files: [file], title: `Quotation ${qt.number || ""}`, text: message });
-        return;
-      }
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement("a");
-      link.href = url; link.download = quotationPdfFilename(qt); link.click();
-      window.setTimeout(() => URL.revokeObjectURL(url), 60000);
-      window.open(`https://wa.me/?text=${encodeURIComponent(message + " — I have downloaded the PDF and will attach it here.")}`, "_blank", "noopener,noreferrer");
+      const blob = isInvoice ? await createInvoicePdfBlob(record, currencyCode) : await getQuotationPdf(record);
+      downloadPdfFile(blob, isInvoice ? getInvoicePdfFilename(record) : quotationPdfFilename(record));
     } catch (error) {
-      if (error?.name !== "AbortError") alert(error?.message || "Could not share the quotation.");
+      pdfError(error, "Could not download the PDF");
+    } finally {
+      setDownloadingId(null);
     }
-  };
+  }
+
+  async function shareDocument(record, isInvoice) {
+    if (downloadingId || sharing.busyKey) return;
+    if (isInvoice && !requireFeature("whatsapp_share", "Invoice sharing requires the Pro plan.")) return;
+    if (isInvoice && !/^[A-Z]{3}$/.test(recordedCurrency(record))) {
+      pdfError(new Error("Review the saved invoice currency before sharing."), "Invoice currency unavailable");
+      return;
+    }
+    const title = `${isInvoice ? "Invoice" : "Quotation"} ${record.number || ""}`.trim();
+    const business = record.business?.name || record.businessName || user?.full_name || "our business";
+    const text = `${title} from ${business} · ${invoiceAmount(record)}`;
+    try {
+      await sharing.start(record.id, async () => {
+        const blob = isInvoice ? await createInvoicePdfBlob(record, currencyCode) : await getQuotationPdf(record);
+        const filename = isInvoice ? getInvoicePdfFilename(record) : quotationPdfFilename(record);
+        return { file: new File([blob], filename, { type: "application/pdf" }), title, text, whatsAppText: text };
+      });
+    } catch (error) {
+      pdfError(error, "Could not prepare the PDF for sharing");
+    }
+  }
+
+  function documentActions(record, mobile = false) {
+    const isInvoice = sub === "invoices";
+    const kind = isInvoice ? "invoice" : "quotation";
+    const disabled = Boolean(downloadingId || sharing.busyKey);
+    const base = mobile ? "min-h-10 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold"
+      : "min-h-9 justify-center rounded-lg border border-slate-200 px-2";
+    return <>
+      <PdfActionButton action="download" onClick={() => downloadDocument(record, isInvoice)}
+        aria-label={`Download ${kind} PDF`} title={`Download ${kind} PDF`}
+        className={`${base} text-slate-700 hover:bg-slate-50`} busy={downloadingId === record.id} disabled={disabled}>{mobile && "PDF"}</PdfActionButton>
+      <PdfActionButton action="share" onClick={() => shareDocument(record, isInvoice)}
+        aria-label={`Share ${kind} PDF`} title={`Share ${kind} PDF`}
+        className={`${base} text-emerald-700 hover:bg-emerald-50`} busy={sharing.busyKey === record.id} disabled={disabled}>{mobile && "Share"}</PdfActionButton>
+    </>;
+  }
+
   const printQuotation = async (qt) => {
     const printWindow = window.open("", "_blank");
     if (!printWindow) { alert("Allow pop-ups to open the quotation PDF for printing."); return; }
@@ -223,10 +238,10 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         {[
           { key: "invoices", label: "Invoices this cycle", used: Number(usage.invoices_monthly ?? usage.invoices ?? invoices.length), limit: Number(limits.invoices_monthly ?? limits.invoices ?? 30) },
           { key: "quotations", label: "Quotations this cycle", used: Number(usage.quotations_monthly ?? usage.quotations ?? quotations.length), limit: Number(limits.quotations_monthly ?? limits.quotations ?? 10) },
-        ].map((item) => { const pct = item.limit > 0 ? Math.min(100, item.used / item.limit * 100) : 100; return <div key={item.key} className="rounded-xl border border-[#E5E7EB] bg-white p-3"><div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-700">{item.label}</span><span className="font-bold text-slate-600">{item.used}/{item.limit}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${pct >= 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-[#6D28D9]"}`} style={{ width: `${pct}%` }} /></div>{pct >= 80 && <p className={`mt-1.5 text-[11px] ${pct >= 100 ? "text-rose-600" : "text-amber-600"}`}>{pct >= 100 ? "Plan limit reached" : "Usage limit warning"}</p>}{pct >= 100 && <button onClick={() => openPaywall(`${item.label} limit reached for your current plan.`)} className="mt-2 rounded-lg bg-[#6D28D9] px-3 py-1.5 text-xs font-bold text-white">Upgrade</button>}</div>; })}
+        ].map((item) => { const pct = item.limit > 0 ? Math.min(100, item.used / item.limit * 100) : 100; return <div key={item.key} className="rounded-xl border border-[#E5E7EB] bg-white p-3"><div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-700">{item.label}</span><span className="font-bold text-slate-600">{item.used}/{item.limit}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${pct >= 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-[#1749D8]"}`} style={{ width: `${pct}%` }} /></div>{pct >= 80 && <p className={`mt-1.5 text-[11px] ${pct >= 100 ? "text-rose-600" : "text-amber-600"}`}>{pct >= 100 ? "Plan limit reached" : "Usage limit warning"}</p>}{pct >= 100 && <button onClick={() => openPaywall(`${item.label} limit reached for your current plan.`)} className="mt-2 rounded-lg bg-[#1749D8] px-3 py-1.5 text-xs font-bold text-white">Upgrade</button>}</div>; })}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <SummaryCard label="Total Invoiced" value={totalInvoiced} gradient="bg-gradient-to-br from-[#6D28D9] to-[#7C3AED]" icon={ReceiptIcon} badge={`${invoices.length} inv`} />
+        <SummaryCard label="Total Invoiced" value={totalInvoiced} gradient="bg-gradient-to-br from-[#1749D8] to-[#123BB0]" icon={ReceiptIcon} badge={`${invoices.length} inv`} />
         <SummaryCard label="Paid" value={totalPaid} gradient="bg-gradient-to-br from-[#059669] to-[#10B981]" icon={CheckCircle2} badge={`${paidCount} paid`} />
         <SummaryCard label="Pending" value={totalPending} gradient="bg-gradient-to-br from-[#D97706] to-[#F59E0B]" icon={Clock} badge={`${pendingCount} due`} />
         <SummaryCard label="Quotations" value={String(totalQuotes)} gradient="bg-gradient-to-br from-[#2563EB] to-[#3B82F6]" icon={FileText} badge="quotes" />
@@ -266,9 +281,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
           </div>
         </div>
 
-        {activeFilterCount > 0 && <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2.5"><span className="text-[11px] font-semibold text-slate-600">Active filters · {activeFilterCount}</span>{q.trim() && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">Search: {q.trim()}</span>}{from && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">From {dateLabel(from)}</span>}{to && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">To {dateLabel(to)}</span>}{statusFilter !== "all" && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">{statusFilter}</span>}<button onClick={resetFilters} className="ml-auto text-[11px] font-semibold text-[#6D28D9] hover:underline">Clear filters</button></div>}
+        {activeFilterCount > 0 && <div className="flex flex-wrap items-center gap-2 border-b border-slate-100 px-4 py-2.5"><span className="text-[11px] font-semibold text-slate-600">Active filters · {activeFilterCount}</span>{q.trim() && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">Search: {q.trim()}</span>}{from && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">From {dateLabel(from)}</span>}{to && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">To {dateLabel(to)}</span>}{statusFilter !== "all" && <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-medium text-slate-700">{statusFilter}</span>}<button onClick={resetFilters} className="ml-auto text-[11px] font-semibold text-[#1749D8] hover:underline">Clear filters</button></div>}
         {list.length === 0 ? (
-          <div className="flex flex-col items-center px-5 py-10 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-violet-50 text-[#6D28D9]"><ReceiptIcon className="h-5 w-5" /></span><h3 className="mt-3 text-[14px] font-bold text-slate-900">{activeFilterCount ? "No matching records" : sub === "invoices" ? "No invoices yet" : "No quotations yet"}</h3><p className="mt-1 max-w-sm text-[12px] leading-relaxed text-slate-600">{activeFilterCount ? "Try adjusting your search or filters to find the record you need." : sub === "invoices" ? "Create your first invoice to start tracking sales and payments." : "Create a quotation to share an estimate with your client."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{activeFilterCount > 0 && <button onClick={resetFilters} className="min-h-9 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Clear filters</button>}{!activeFilterCount && (sub === "invoices" ? !isAccountant && <button onClick={() => navigate("/invoice-builder")} className={btnAccent}><Plus className="h-3.5 w-3.5" />Create invoice</button> : <button onClick={() => setQOpen(true)} className={btnAccent}><Plus className="h-3.5 w-3.5" />Create quotation</button>)}</div></div>
+          <div className="flex flex-col items-center px-5 py-10 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#1749D8]"><ReceiptIcon className="h-5 w-5" /></span><h3 className="mt-3 text-[14px] font-bold text-slate-900">{activeFilterCount ? "No matching records" : sub === "invoices" ? "No invoices yet" : "No quotations yet"}</h3><p className="mt-1 max-w-sm text-[12px] leading-relaxed text-slate-600">{activeFilterCount ? "Try adjusting your search or filters to find the record you need." : sub === "invoices" ? "Create your first invoice to start tracking sales and payments." : "Create a quotation to share an estimate with your client."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{activeFilterCount > 0 && <button onClick={resetFilters} className="min-h-9 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Clear filters</button>}{!activeFilterCount && (sub === "invoices" ? !isAccountant && <button onClick={() => navigate("/invoice-builder")} className={btnAccent}><Plus className="h-3.5 w-3.5" />Create invoice</button> : <button onClick={() => setQOpen(true)} className={btnAccent}><Plus className="h-3.5 w-3.5" />Create quotation</button>)}</div></div>
         ) : (
           <div className="hidden overflow-x-auto md:block">
             <table className="w-full min-w-[640px] text-left text-[12px]">
@@ -305,15 +320,14 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
                             {sub === "invoices" ? (
                               <>
                                 <button onClick={() => setView(it)} title="View invoice" className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="View invoice"><Eye className="h-3.5 w-3.5" /></button>
-                                <button onClick={() => share(it)} title="Share invoice" className="rounded-lg border border-[#E5E7EB] p-1.5 text-[#25D366] hover:bg-slate-50" aria-label="Share invoice"><MessageCircle className="h-3.5 w-3.5" /></button>
-                              {statusOf(it) === "Pending" && <button onClick={() => sendReminder(it)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-[#6D28D9] hover:bg-slate-50" aria-label="Send payment reminder"><Bell className="h-3.5 w-3.5" /></button>}
+                                {documentActions(it)}
+                              {statusOf(it) === "Pending" && <button onClick={() => sendReminder(it)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-[#1749D8] hover:bg-slate-50" aria-label="Send payment reminder"><Bell className="h-3.5 w-3.5" /></button>}
                               </>
                             ) : (
                               <>
-                                <button onClick={() => downloadQuotation(it)} title="Download quotation PDF" aria-label="Download quotation PDF" className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-600 hover:bg-violet-50"><Download className="h-3.5 w-3.5" /></button>
-                                <button onClick={() => shareQuotation(it)} title="Share quotation PDF" aria-label="Share quotation PDF" className="rounded-lg border border-[#E5E7EB] p-1.5 text-emerald-700 hover:bg-emerald-50"><Share2 className="h-3.5 w-3.5" /></button>
+                                {documentActions(it)}
                                 <button onClick={() => printQuotation(it)} title="Print quotation PDF" aria-label="Print quotation PDF" className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-600 hover:bg-slate-50"><Printer className="h-3.5 w-3.5" /></button>
-                                <button onClick={() => convert(it)} className="inline-flex items-center gap-1 rounded-lg bg-[#6D28D9] px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-[#7C3AED]"><ArrowRight className="h-3 w-3" />Convert</button>
+                                <button onClick={() => convert(it)} className="inline-flex items-center gap-1 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-[#123BB0]"><ArrowRight className="h-3 w-3" />Convert</button>
                               </>
                             )}
                             <button onClick={() => (sub === "invoices" ? delInv(it.id) : delQuo(it.id))} title={sub === "invoices" ? "Delete invoice" : "Delete quotation"} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label={sub === "invoices" ? "Delete invoice" : "Delete quotation"}><Trash2 className="h-3.5 w-3.5" /></button>
@@ -364,7 +378,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
           </div>
         )}
 
-        {list.length > 0 && <div className="space-y-2.5 p-3 md:hidden">{rows.map((it) => { const open = expanded === it.id; const logs = paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date)}</span><button onClick={() => toggleStatus(it)} title="Change status" className={statusBadge(status) + " cursor-pointer"}>{status}</button></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button><button onClick={() => share(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700"><MessageCircle className="h-3.5 w-3.5" />Share</button>{status === "Pending" && <button onClick={() => sendReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-violet-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <><button onClick={() => downloadQuotation(it)} aria-label="Download quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Download className="h-3.5 w-3.5" />PDF</button><button onClick={() => shareQuotation(it)} aria-label="Share quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700"><Share2 className="h-3.5 w-3.5" />Share</button><button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#6D28D9] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? delInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="text-slate-700">{dateLabel(log.date)} · {log.method || "—"}</span><span className={statusBadge(log.status === "paid" ? "Paid" : "Pending")}>{log.status}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#6D28D9]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
+        {list.length > 0 && <div className="space-y-2.5 p-3 md:hidden">{rows.map((it) => { const open = expanded === it.id; const logs = paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date)}</span><button onClick={() => toggleStatus(it)} title="Change status" className={statusBadge(status) + " cursor-pointer"}>{status}</button></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status === "Pending" && <button onClick={() => sendReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? delInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="text-slate-700">{dateLabel(log.date)} · {log.method || "—"}</span><span className={statusBadge(log.status === "paid" ? "Paid" : "Pending")}>{log.status}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
 
         <div className="flex items-center justify-between border-t border-[#E5E7EB] px-4 py-3 text-[11px] text-slate-500">
           <span>{list.length} record{list.length !== 1 ? "s" : ""}</span>
@@ -379,7 +393,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       {view && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={() => setView(null)}>
           <div className="w-full max-w-[420px] rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-start justify-between"><div><p className="font-mono-ui text-[10px] uppercase tracking-wider text-[#6D28D9]">{view.number || "INV-000"}</p><h3 className="mt-1 text-lg font-bold text-slate-900">{view.clientName || "Client"}</h3></div><button onClick={() => setView(null)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+            <div className="flex items-start justify-between"><div><p className="font-mono-ui text-[10px] uppercase tracking-wider text-[#1749D8]">{view.number || "INV-000"}</p><h3 className="mt-1 text-lg font-bold text-slate-900">{view.clientName || "Client"}</h3></div><button onClick={() => setView(null)} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
             <div className="mt-4 grid grid-cols-2 gap-3 text-[12px]">
               <div><p className="text-slate-400">Business</p><p className="font-semibold text-slate-700">{view.businessName || "—"}</p></div>
               <div><p className="text-slate-400">Issue date</p><p className="font-semibold text-slate-700">{dateLabel(view.issueDate)}</p></div>
@@ -388,13 +402,14 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
               <div><p className="text-slate-400">CGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.cgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">SGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.sgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">IGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.igst, recordedCurrency(view))}</p></div>
-              <div><p className="text-slate-400">Total</p><p className="font-bold text-[#6D28D9]">{invoiceAmount(view)}</p></div>
+              <div><p className="text-slate-400">Total</p><p className="font-bold text-[#1749D8]">{invoiceAmount(view)}</p></div>
             </div>
-            <button onClick={() => { setView(null); navigate("/invoice-builder"); }} className="mt-4 w-full rounded-xl bg-[#6D28D9] py-2.5 text-[12px] font-bold text-white hover:bg-[#7C3AED]">Open invoice builder</button>
+            <button onClick={() => { setView(null); navigate("/invoice-builder"); }} className="mt-4 w-full rounded-xl bg-[#1749D8] py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]">Open invoice builder</button>
           </div>
         </div>
       )}
 
+      <PdfShareDialog sharing={sharing} />
       {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
     </div>
   );

@@ -84,7 +84,7 @@ function EmailSettingsCard() {
   return (
     <div className="space-y-4 rounded-xl border bg-card p-5">
       <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#6D28D9]/10 text-[#6D28D9]"><Bell className="h-4 w-4" /></span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1749D8]/10 text-[#1749D8]"><Bell className="h-4 w-4" /></span>
         <div>
           <h2 className="text-[15px] font-bold text-foreground">Auto-Reminder & Email Settings</h2>
           <p className="text-[11px] text-muted-foreground">Send transactional payment reminders using the configured Brevo or Resend provider.</p>
@@ -107,7 +107,7 @@ function EmailSettingsCard() {
         <p className="mt-0.5 text-[11px] text-muted-foreground">Verify the configured Brevo or Resend provider by sending a test reminder email.</p>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input type="email" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} placeholder="recipient@example.com" className={inputCls} />
-          <button onClick={sendTest} disabled={testing} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#6D28D9] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#7C3AED] disabled:opacity-70 sm:self-start">
+          <button onClick={sendTest} disabled={testing} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0] disabled:opacity-70 sm:self-start">
             {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Send test
           </button>
         </div>

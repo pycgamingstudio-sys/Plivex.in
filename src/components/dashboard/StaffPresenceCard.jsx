@@ -15,7 +15,7 @@ export default function StaffPresenceCard({ staff = [], loading, error }) {
   return (
     <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#6D28D9]/10 text-[#6D28D9]"><Radio className="h-4 w-4" /></span><h3 className="text-[14px] font-bold text-slate-900">Live Staff Presence</h3></div>
+        <div className="flex items-center gap-2"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#1749D8]/10 text-[#1749D8]"><Radio className="h-4 w-4" /></span><h3 className="text-[14px] font-bold text-slate-900">Live Staff Presence</h3></div>
         <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Real-time</span>
       </div>
       {error ? (
@@ -30,7 +30,7 @@ export default function StaffPresenceCard({ staff = [], loading, error }) {
               <div className="flex min-w-0 items-center gap-2.5">
                 <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${dot(s.status)}`} />
                 <div className="min-w-0">
-                  <p className="truncate text-[12px] font-bold text-slate-900">{s.name}{s.role === "admin" && <span className="ml-1.5 rounded bg-[#6D28D9]/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#6D28D9]">Owner</span>}</p>
+                  <p className="truncate text-[12px] font-bold text-slate-900">{s.name}{s.role === "admin" && <span className="ml-1.5 rounded bg-[#1749D8]/10 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#1749D8]">Owner</span>}</p>
                   <p className="truncate text-[11px] text-slate-500">{s.current_page || "—"}</p>
                 </div>
               </div>

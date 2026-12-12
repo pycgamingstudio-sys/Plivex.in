@@ -10,10 +10,10 @@
     --card-foreground: 235 31% 17%;
     --popover: 0 0% 100%;
     --popover-foreground: 235 31% 17%;
-    --primary: 264 69% 50%;
+    --primary: 223 81% 47%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 244 33% 93%;
-    --secondary-foreground: 247 43% 31%;
+    --secondary: 220 35% 94%;
+    --secondary-foreground: 223 45% 30%;
     --muted: 238 20% 93%;
     --muted-foreground: 232 13% 48%;
     --accent: 35 87% 58%;
@@ -22,7 +22,7 @@
     --destructive-foreground: 0 0% 100%;
     --border: 231 20% 88%;
     --input: 231 20% 83%;
-    --ring: 264 69% 50%;
+    --ring: 223 81% 47%;
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
@@ -33,49 +33,49 @@
     --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Instrument Serif', Georgia, serif;
     --font-mono: 'DM Mono', ui-monospace, monospace;
-    --sidebar-background: 246 43% 19%;
+    --sidebar-background: 223 48% 18%;
     --sidebar-foreground: 244 33% 93%;
     --sidebar-primary: 35 87% 58%;
     --sidebar-primary-foreground: 235 31% 17%;
-    --sidebar-accent: 246 37% 26%;
+    --sidebar-accent: 223 42% 26%;
     --sidebar-accent-foreground: 0 0% 100%;
-    --sidebar-border: 245 28% 29%;
-    --sidebar-ring: 249 58% 55%;
+    --sidebar-border: 223 28% 29%;
+    --sidebar-ring: 223 81% 62%;
   }
 
   .dark {
-    --background: 245 25% 10%;
-    --foreground: 241 29% 92%;
-    --card: 245 22% 14%;
-    --card-foreground: 241 29% 92%;
-    --popover: 245 22% 15%;
-    --popover-foreground: 241 29% 92%;
-    --primary: 249 75% 73%;
-    --primary-foreground: 247 43% 17%;
+    --background: 222 47% 11%;
+    --foreground: 210 40% 98%;
+    --card: 217 33% 17%;
+    --card-foreground: 210 40% 98%;
+    --popover: 217 33% 17%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 221 100% 72%;
+    --primary-foreground: 222 47% 11%;
     --secondary: 246 25% 22%;
     --secondary-foreground: 242 31% 90%;
-    --muted: 244 20% 19%;
-    --muted-foreground: 242 15% 67%;
+    --muted: 217 33% 17%;
+    --muted-foreground: 215 20% 65%;
     --accent: 35 90% 62%;
     --accent-foreground: 245 25% 10%;
     --destructive: 3 72% 62%;
     --destructive-foreground: 245 25% 10%;
-    --border: 243 18% 22%;
-    --input: 243 20% 28%;
-    --ring: 249 70% 68%;
+    --border: 215 25% 27%;
+    --input: 215 25% 27%;
+    --ring: 221 100% 72%;
     --chart-1: 220 70% 50%;
     --chart-2: 160 60% 45%;
     --chart-3: 30 80% 55%;
     --chart-4: 280 65% 60%;
     --chart-5: 340 75% 55%;
-    --sidebar-background: 245 31% 8%;
+    --sidebar-background: 222 47% 8%;
     --sidebar-foreground: 241 29% 92%;
     --sidebar-primary: 35 90% 62%;
     --sidebar-primary-foreground: 245 25% 10%;
-    --sidebar-accent: 247 25% 15%;
+    --sidebar-accent: 222 35% 15%;
     --sidebar-accent-foreground: 241 29% 92%;
-    --sidebar-border: 243 18% 19%;
-    --sidebar-ring: 249 70% 68%;
+    --sidebar-border: 222 25% 19%;
+    --sidebar-ring: 221 100% 72%;
   }
 }
 
@@ -268,8 +268,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 
 /* Unified Plivex finish: consistent surfaces and readable secondary content without flattening feature colors. */
 :root {
-  --plivex-brand: #6D28D9;
-  --plivex-brand-hover: #5B21B6;
+  --plivex-brand: #1749D8;
+  --plivex-brand-hover: #123BB0;
   --plivex-ink: #171717;
   --plivex-muted: #596273;
   --plivex-border: #E5E7EB;
@@ -283,8 +283,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 /* Phase 3 — Plivex visual system. Scoped tokens keep existing module colour identities intact. */
 :root {
   --plivex-surface: #ffffff;
-  --plivex-surface-soft: #faf9ff;
-  --plivex-border-soft: #e8e7ef;
+  --plivex-surface-soft: #f5f8ff;
+  --plivex-border-soft: #e5eaf3;
   --plivex-shadow-card: 0 1px 2px rgb(24 24 40 / 0.035), 0 8px 24px rgb(24 24 40 / 0.035);
   --plivex-shadow-hover: 0 10px 28px rgb(46 32 86 / 0.09);
 }
@@ -330,12 +330,12 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 }
 .plivex-auth-shell {
   background:
-    radial-gradient(ellipse at 12% 8%, rgb(109 40 217 / .09), transparent 34rem),
+    radial-gradient(ellipse at 12% 8%, rgb(23 73 216 / .09), transparent 34rem),
     radial-gradient(ellipse at 92% 88%, rgb(59 130 246 / .07), transparent 30rem),
     hsl(var(--background));
 }
 .plivex-auth-card {
-  box-shadow: 0 16px 48px rgb(36 24 72 / .07), 0 2px 8px rgb(36 24 72 / .035);
+  box-shadow: 0 16px 48px rgb(23 73 216 / .07), 0 2px 8px rgb(23 73 216 / .035);
 }
 .plivex-public-section {
   scroll-margin-top: 5rem;
@@ -354,11 +354,11 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-dashboard-tab :where(table) { border-collapse: separate; border-spacing: 0; }
 .plivex-dashboard-tab :where(thead th) { background: #faf9fc; color: #647084; font-size: 10px; font-weight: 700; letter-spacing: .045em; }
 .plivex-dashboard-tab :where(tbody tr) { transition: background-color 140ms ease; }
-.plivex-dashboard-tab :where(tbody tr:hover) { background-color: #fbfaff; }
+.plivex-dashboard-tab :where(tbody tr:hover) { background-color: #f7faff; }
 .plivex-dashboard-tab :where(tbody td) { border-color: #efedf4; }
 .plivex-dashboard-tab :where(.rounded-xl.border, .rounded-2xl.border) { box-shadow: 0 1px 2px rgb(24 24 40 / .025); }
 .plivex-onboarding-card :where(input, select, textarea) { border-radius: .75rem; }
-.plivex-onboarding :where(button:focus-visible, input:focus-visible, select:focus-visible) { outline: 2px solid #6D28D9; outline-offset: 2px; }
+.plivex-onboarding :where(button:focus-visible, input:focus-visible, select:focus-visible) { outline: 2px solid #1749D8; outline-offset: 2px; }
 
 /* Shared responsive table treatment: keep wide data inside its own scroll region. */
 .app-shell :where(table),
@@ -378,7 +378,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .app-shell :where(tbody tr),
 .plivex-dashboard :where(tbody tr) { transition: background-color 140ms ease; }
 .app-shell :where(tbody tr:hover),
-.plivex-dashboard :where(tbody tr:hover) { background-color: #fbfaff; }
+.plivex-dashboard :where(tbody tr:hover) { background-color: #f7faff; }
 .app-shell :where(tbody td),
 .plivex-dashboard :where(tbody td) { border-color: #efedf4; }
 .app-shell :where(.table-responsive, [data-table-scroll]),
@@ -419,8 +419,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-dashboard.dark [class~="border-[#E5E7EB]"],
 .plivex-dashboard.dark [class~="border-slate-100"],
 .plivex-dashboard.dark [class~="border-slate-200"] { border-color: #374151 !important; }
-.plivex-dashboard.dark [class~="bg-violet-50"] { background-color: #312e45 !important; }
-.plivex-dashboard.dark [class~="text-violet-800"] { color: #ddd6fe !important; }
+.plivex-dashboard.dark [class~="bg-blue-50"] { background-color: #312e45 !important; }
+.plivex-dashboard.dark [class~="text-blue-800"] { color: #dbeafe !important; }
 .plivex-dashboard.dark [class~="bg-emerald-50"] { background-color: #12352d !important; }
 .plivex-dashboard.dark [class~="bg-amber-50"] { background-color: #3b2f16 !important; }
 .plivex-dashboard.dark [class~="bg-rose-50"],
@@ -470,8 +470,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-main-layout.dark [class~="border-[#E8E7EF]"],
 .plivex-main-layout.dark [class~="border-slate-100"],
 .plivex-main-layout.dark [class~="border-slate-200"] { border-color: #374151 !important; }
-.plivex-main-layout.dark [class~="bg-violet-50"] { background-color: #312e45 !important; }
-.plivex-main-layout.dark [class~="text-violet-800"] { color: #ddd6fe !important; }
+.plivex-main-layout.dark [class~="bg-blue-50"] { background-color: #312e45 !important; }
+.plivex-main-layout.dark [class~="text-blue-800"] { color: #dbeafe !important; }
 .plivex-main-layout.dark :where(input, select, textarea) {
   color-scheme: dark;
   background-color: #1f2937;
@@ -485,7 +485,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 
 /* Plivex Ultra-Premium Business Tools Center */
 .plivex-tools-center { color: #171717; }
-.plivex-tools-center section.rounded-2xl { border-color: #e8e7ef; box-shadow: 0 2px 10px rgba(34, 24, 60, .035); }
+.plivex-tools-center section.rounded-2xl { border-color: #e5eaf3; box-shadow: 0 2px 10px rgba(23, 73, 216, .035); }
 .plivex-tools-center input:not([type="checkbox"]):not([type="file"]),
 .plivex-tools-center select,
 .plivex-tools-center textarea {
@@ -500,8 +500,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-tools-center select:focus,
 .plivex-tools-center textarea:focus {
   outline: none;
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(109, 40, 217, .10);
+  border-color: #1749D8;
+  box-shadow: 0 0 0 3px rgba(23, 73, 216, .10);
 }
 .plivex-tools-center button { touch-action: manipulation; }
 .plivex-tools-center pre { max-width: 100%; overflow-wrap: anywhere; white-space: pre-wrap; }
@@ -530,8 +530,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-crm select:focus,
 .plivex-crm textarea:focus {
   outline: none;
-  border-color: #8b5cf6;
-  box-shadow: 0 0 0 3px rgba(109, 40, 217, .10);
+  border-color: #1749D8;
+  box-shadow: 0 0 0 3px rgba(23, 73, 216, .10);
 }
 .plivex-crm section { min-width: 0; }
 .plivex-crm article { min-width: 0; overflow-wrap: anywhere; }
@@ -540,10 +540,10 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 
 
 /* Minimal Plivex loading state: real logo, subtle shine, white/lavender backdrop. */
-.plivex-loading-screen { position:fixed; inset:0; z-index:9999; display:grid; min-height:100dvh; overflow:hidden; place-items:center; background:radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.105), transparent 48%), #fff; color:#171329; }
+.plivex-loading-screen { position:fixed; inset:0; z-index:9999; display:grid; min-height:100dvh; overflow:hidden; place-items:center; background:radial-gradient(ellipse at 50% 8%, rgba(23,73,216,.09), transparent 48%), #fff; color:#171329; }
 .plivex-loading-brand { display:flex; flex-direction:column; align-items:center; gap:18px; animation:plivex-brand-arrive .38s ease-out both; }
-.plivex-loading-logo { position:relative; display:grid; width:88px; height:88px; place-items:center; overflow:hidden; border-radius:22px; }
-.plivex-loading-logo::after { position:absolute; inset:-45% -85%; background:linear-gradient(108deg, transparent 39%, rgba(255,255,255,.12) 45%, rgba(255,255,255,.98) 50%, rgba(255,255,255,.12) 55%, transparent 61%); content:""; transform:translateX(-90%); animation:plivex-logo-shine 1.45s ease-in-out infinite; pointer-events:none; }
+.plivex-loading-logo { position:relative; display:grid; width:clamp(76px, 20vw, 88px); height:clamp(76px, 20vw, 88px); place-items:center; overflow:hidden; border-radius:22px; }
+.plivex-loading-logo::after { position:absolute; inset:-45% -85%; background:linear-gradient(108deg, transparent 39%, var(--plivex-shine-edge, rgba(255,255,255,.12)) 45%, var(--plivex-shine-core, rgba(255,255,255,.98)) 50%, var(--plivex-shine-edge, rgba(255,255,255,.12)) 55%, transparent 61%); content:""; transform:translateX(-90%); animation:plivex-logo-shine 1.45s ease-in-out infinite; pointer-events:none; }
 .plivex-loading-caption { margin:0; color:#777187; font-size:13px; font-weight:600; letter-spacing:.01em; }
 @keyframes plivex-logo-shine { 0%,15% { transform:translateX(-90%); } 72%,100% { transform:translateX(90%); } }
 @keyframes plivex-brand-arrive { from { opacity:0; transform:translateY(6px) scale(.99); } to { opacity:1; transform:translateY(0) scale(1); } }
@@ -553,8 +553,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 /* Compact, consistent logo-only loading indicator for all non-skeleton states. */
 .plivex-logo-loader {
   display: inline-grid;
-  width: var(--plivex-loader-size, 34px);
-  height: var(--plivex-loader-size, 34px);
+  width: var(--plivex-loader-size, 44px);
+  height: var(--plivex-loader-size, 44px);
   flex: 0 0 auto;
   place-items: center;
   vertical-align: middle;
@@ -562,8 +562,8 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-logo-loader-mark {
   position: relative;
   display: block;
-  width: var(--plivex-loader-size, 34px);
-  height: var(--plivex-loader-size, 34px);
+  width: var(--plivex-loader-size, 44px);
+  height: var(--plivex-loader-size, 44px);
   overflow: hidden;
   border-radius: 10px;
   isolation: isolate;
@@ -574,7 +574,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   z-index: 1;
   content: "";
   pointer-events: none;
-  background: linear-gradient(108deg, transparent 40%, rgba(255,255,255,.18) 46%, rgba(255,255,255,.92) 50%, rgba(255,255,255,.18) 54%, transparent 60%);
+  background: linear-gradient(108deg, transparent 40%, var(--plivex-shine-edge, rgba(255,255,255,.18)) 46%, var(--plivex-shine-core, rgba(255,255,255,.92)) 50%, var(--plivex-shine-edge, rgba(255,255,255,.18)) 54%, transparent 60%);
   transform: translateX(-90%);
   animation: plivex-logo-shimmer 1.8s ease-in-out infinite;
 }
@@ -585,13 +585,18 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   display: grid;
   min-height: 100dvh;
   place-items: center;
-  background: radial-gradient(ellipse at 50% 8%, rgba(139,92,246,.075), transparent 48%), #fff;
+  background: radial-gradient(ellipse at 50% 8%, rgba(23,73,216,.07), transparent 48%), #fff;
 }
 .plivex-logo-loader-screen .plivex-logo-loader-mark {
-  --plivex-loader-size: 42px;
-  width: 42px;
-  height: 42px;
   border-radius: 11px;
+}
+[data-loader-plan="basic"] {
+  --plivex-shine-edge: rgba(34, 211, 238, .22);
+  --plivex-shine-core: #e8faff;
+}
+[data-loader-plan="pro"] {
+  --plivex-shine-edge: rgba(245, 158, 11, .25);
+  --plivex-shine-core: #ffe29c;
 }
 @keyframes plivex-logo-shimmer {
   0%, 18% { transform: translateX(-90%); }

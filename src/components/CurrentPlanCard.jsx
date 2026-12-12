@@ -10,7 +10,7 @@ function formatDate(value, fallbackLabel) {
 // Shown on pricing surfaces for the current plan, dates, and included benefits.
 export default function CurrentPlanCard({ planName, benefits = [], startedAt, expiresAt }) {
   return (
-    <div className="mb-4 rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/[.07] via-white to-violet-50/60 p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)] sm:p-5">
+    <div className="mb-4 rounded-2xl border border-primary/25 bg-gradient-to-br from-primary/[.07] via-white to-blue-50/60 p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)] sm:p-5">
       <div className="flex items-center gap-2">
         <span className="flex h-5 w-5 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><BadgeCheck className="h-3.5 w-3.5" /></span>
         <p className="font-mono-ui text-[10px] font-bold uppercase tracking-[0.16em] text-primary">Your current plan</p>

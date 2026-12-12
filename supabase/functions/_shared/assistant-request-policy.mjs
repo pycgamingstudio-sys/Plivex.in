@@ -41,6 +41,7 @@ export function getAssistantRequestPolicy({
   needsAnalytics = false,
 } = {}) {
   const needsGlobalContext = Boolean(
+    (isGlobalWorkspace && needsAnalytics) ||
     needsGlobalFinanceContext ||
     needsGlobalClientContext ||
     needsGlobalExpenseContext ||
@@ -57,7 +58,7 @@ export function getAssistantRequestPolicy({
     needsWorkspaceContext || needsPurchasingContext || needsGlobalContext || hasImage || needsAnalytics
   );
   const safeIntentCount = Number.isInteger(intentCount) && intentCount > 0 ? intentCount : 0;
-  const multiStepTurn = safeIntentCount > 1 || (needsPurchasingContext && hasWriteIntent);
+  const multiStepTurn = safeIntentCount > 1 || (needsPurchasingContext && hasWriteIntent) || needsAnalytics;
   const simpleConversationalTurn = !hasBusinessContext && safeIntentCount === 0 && !hasWriteIntent;
   const requestClass = simpleConversationalTurn ? "simple" : multiStepTurn ? "multi_step" : "business";
   return {
@@ -67,6 +68,6 @@ export function getAssistantRequestPolicy({
     multiStepTurn,
     requestClass,
     thinkingLevel: simpleConversationalTurn ? "low" : multiStepTurn ? "high" : "medium",
-    maxOutputTokens: simpleConversationalTurn ? 1200 : multiStepTurn ? 2600 : 1800,
+    maxOutputTokens: simpleConversationalTurn ? 1200 : multiStepTurn ? 4096 : 1800,
   };
 }

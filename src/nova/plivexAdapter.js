@@ -2,6 +2,7 @@ import { createNovaAdapter } from "@/lib/novaAdapter";
 import { loadPlivexOverview } from "./plivexOverview";
 import { loadTasks, searchAll, loadActivity, loadSetup } from "./plivexPhase2";
 import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../shared/nova-schedule-utils.mjs";
+import { normalizeNovaConfirmationResult } from "./confirmation-result.mjs";
 
 export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) {
   const backend = createNovaAdapter({ workspaceId, userId });
@@ -67,10 +68,17 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
       });
     },
     deleteSchedule: backend.deleteSchedule,
+    submitFeedback: backend.submitFeedback,
+    listAgentWorkflows: backend.listAgentWorkflows,
+    createAgentWorkflow: backend.createAgentWorkflow,
+    getAgentWorkflow: backend.getAgentWorkflow,
+    runAgentWorkflow: backend.runAgentWorkflow,
+    cancelAgentWorkflow: backend.cancelAgentWorkflow,
+    approveAgentWorkflow: backend.approveAgentWorkflow,
     async *stream(chatId, messages, files, signal, projectId) {
       if (!chatId) throw new Error("A Nova conversation is required.");
       if (files.length > 1) {
-        throw new Error("Please attach one image or PDF at a time.");
+        throw new Error("Please attach one image, PDF or audio file at a time.");
       }
       const queue = [];
       let wake = null;
@@ -102,8 +110,8 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
           if (delta) yield { type: "text", delta };
           sent = partial;
         } else if (partial !== sent) {
-          yield { type: "text", delta: partial };
-          sent += partial;
+          yield { type: "replace", text: partial };
+          sent = partial;
         }
       }
       await task;
@@ -114,7 +122,7 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
         const delta = finalText.slice(sent.length);
         if (delta) yield { type: "text", delta };
       } else if (finalText && finalText !== sent) {
-        yield { type: "text", delta: finalText };
+        yield { type: "replace", text: finalText };
       }
       // WIRE-4: render only blocks produced by assistant-chat from verified workspace queries.
       for (const block of Array.isArray(result?.blocks) ? result.blocks : []) yield { type: "block", block };
@@ -150,14 +158,15 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
         }
       }
       if (!proposal) return { ok: false, text: "This confirmation has expired. Please send the request again." };
-      pending.delete(blockId);
-      if (!approve) return { ok: true, text: "Cancelled. No changes were made." };
+      if (!approve) {
+        pending.delete(blockId);
+        return { ok: true, text: "Cancelled. No changes were made." };
+      }
       if (!proposal.idempotencyKey) return { ok: false, text: "The server did not provide a confirmation key. Nothing was changed." };
       const result = await backend.confirm(proposal.actions, proposal.idempotencyKey);
-      return {
-        ok: Boolean(result?.ok),
-        text: result?.message || result?.text || result?.reply || result?.error || "Plivex did not return a verified result.",
-      };
+      const normalized = normalizeNovaConfirmationResult(result);
+      if (normalized.ok) pending.delete(blockId);
+      return normalized;
     },
   };
 }

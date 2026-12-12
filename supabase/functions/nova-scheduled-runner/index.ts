@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt } from "./nova-scheduled-tasks.mjs";
+import { buildNovaScheduledReport, classifyNovaScheduledPrompt, nextNovaRunAt, novaDateOnlyInTimezone } from "./nova-scheduled-tasks.mjs";
 
 const safeEqual = (left: string, right: string) => {
   if (left.length !== right.length) return false;
@@ -15,7 +15,7 @@ const EMPTY = { data: [], error: null };
 const roleCanRun = (mode: string, role: string) => {
   if (mode === "low_stock") return ["admin", "manager", "storekeeper"].includes(role);
   if (mode === "expenses") return ["admin", "manager", "accountant"].includes(role);
-  if (mode === "sales" || mode === "pending_invoices" || mode === "overview") return ["admin", "manager", "accountant"].includes(role);
+  if (mode === "sales" || mode === "pending_invoices" || mode === "overdue_invoices" || mode === "overview") return ["admin", "manager", "accountant"].includes(role);
   return false;
 };
 
@@ -38,12 +38,12 @@ async function executeTask(admin: any, task: any) {
   }
 
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
-  const needsInvoices = ["sales", "pending_invoices", "overview"].includes(mode);
+  const needsInvoices = ["sales", "pending_invoices", "overdue_invoices", "overview"].includes(mode);
   const needsExpenses = ["expenses", "overview"].includes(mode);
   const needsStock = ["low_stock", "overview"].includes(mode);
   const [invoiceResult, expenseResult, stockResult] = await Promise.all([
     needsInvoices
-      ? (() => { const query = admin.from("invoices").select("number,total,status,issue_date,currency,is_draft").eq("workspace_id", task.workspace_id).limit(500); return mode === "pending_invoices" ? query : query.gte("issue_date", since); })()
+      ? (() => { const query = admin.from("invoices").select("number,total,status,issue_date,due_date,currency,is_draft").eq("workspace_id", task.workspace_id).limit(500); if (mode === "pending_invoices") return query; if (mode === "overdue_invoices") return query.order("due_date", { ascending: true, nullsFirst: false }); return query.gte("issue_date", since); })()
       : Promise.resolve(EMPTY),
     needsExpenses
       ? admin.from("expenses").select("vendor,category,amount,currency_code,date,status").eq("workspace_id", task.workspace_id).gte("date", since).limit(500)
@@ -59,10 +59,11 @@ async function executeTask(admin: any, task: any) {
     invoices: invoiceResult.data || [],
     expenses: expenseResult.data || [],
     stock: stockResult.data || [],
+    asOfDate: novaDateOnlyInTimezone(new Date(), task.timezone || "UTC"),
   });
   return {
     status: "succeeded",
-    result: { ...report, generated_at: new Date().toISOString(), window_days: mode === "pending_invoices" || mode === "low_stock" ? null : 7, limited_snapshot: (invoiceResult.data || []).length >= 500 || (expenseResult.data || []).length >= 500 || (stockResult.data || []).length >= 500 },
+    result: { ...report, generated_at: new Date().toISOString(), window_days: mode === "pending_invoices" || mode === "overdue_invoices" || mode === "low_stock" ? null : 7, limited_snapshot: (invoiceResult.data || []).length >= 500 || (expenseResult.data || []).length >= 500 || (stockResult.data || []).length >= 500 },
     disable: false,
     idempotencyKey,
   };

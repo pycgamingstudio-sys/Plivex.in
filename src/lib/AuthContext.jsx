@@ -96,16 +96,35 @@ export const AuthProvider = ({ children }) => {
   const [appPublicSettings, setAppPublicSettings] = useState(null); // Contains only { id, public_settings }
 
   const signedInRef = useRef(false);
-  const checkingRef = useRef(false);
+  const checkingRef = useRef(null);
+  const sessionUserRef = useRef(null);
+  const authEpoch = useRef(0);
 
   useEffect(() => {
     checkAppState();
     // Picks up the session created when a user clicks the email confirmation link.
-    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
-      if (event === 'SIGNED_IN' && !signedInRef.current) checkUserAuth();
-      if (event === 'SIGNED_OUT') { signedInRef.current = false; }
+    let authCheckTimer;
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
+      const sessionUserId = session?.user?.id || null;
+      if (event === "SIGNED_OUT" || (sessionUserRef.current && sessionUserId !== sessionUserRef.current)) {
+        clearTimeout(authCheckTimer);
+        authEpoch.current += 1;
+        signedInRef.current = false;
+        setUser(null);
+        setIsAuthenticated(false);
+        setIsLoadingAuth(false);
+      }
+      sessionUserRef.current = sessionUserId;
+      if (event === "SIGNED_IN" && !signedInRef.current) {
+        clearTimeout(authCheckTimer);
+        // Supabase dispatches auth callbacks while holding its session lock.
+        authCheckTimer = setTimeout(() => void checkUserAuth(), 0);
+      }
     });
-    return () => listener?.subscription?.unsubscribe();
+    return () => {
+      clearTimeout(authCheckTimer);
+      listener?.subscription?.unsubscribe();
+    };
   }, []);
 
   // Never let a stalled network/auth request leave the app stuck on a blank loading screen.
@@ -156,12 +175,17 @@ export const AuthProvider = ({ children }) => {
   };
 
   const checkUserAuth = async () => {
-    if (checkingRef.current) return;
-    checkingRef.current = true;
-    try { await runCheckUserAuth(); } finally { checkingRef.current = false; }
+    const epoch = authEpoch.current;
+    if (checkingRef.current === epoch) return;
+    checkingRef.current = epoch;
+    try {
+      await runCheckUserAuth(epoch);
+    } finally {
+      if (checkingRef.current === epoch) checkingRef.current = null;
+    }
   };
 
-  const runCheckUserAuth = async () => {
+  const runCheckUserAuth = async (epoch) => {
     try {
       setIsLoadingAuth(true);
       if (isUnifiedBuild) setRuntimeEdition('india');
@@ -169,6 +193,8 @@ export const AuthProvider = ({ children }) => {
       if (isUnifiedBuild || APP_EDITION === "global" || (currentUser?.country_code && String(currentUser.country_code).trim().toUpperCase() !== "IN")) {
         currentUser = await resolveSignedInEdition(currentUser);
       }
+
+      if (epoch !== authEpoch.current) return;
 
       // Unified signup is authenticated first; provisioning waits for completed onboarding.
       if (isUnifiedBuild && !currentUser?.workspace_id && !getPendingInviteCode()) {
@@ -196,6 +222,7 @@ export const AuthProvider = ({ children }) => {
         resetWorkspaceCache();
         // Global workspace hydration is routed through the isolated Global records adapter.
         if (currentUser?.workspace_id) await hydrateWorkspaceData();
+        if (epoch !== authEpoch.current) return;
         setUser(currentUser);
         signedInRef.current = true;
         setIsAuthenticated(true);
@@ -238,9 +265,11 @@ export const AuthProvider = ({ children }) => {
         }
       }
 
+      if (epoch !== authEpoch.current) return;
       setTenantId(currentUser?.id);
       // Load this workspace's invoices, clients, stock etc. from the server before any screen opens.
       if (currentUser?.workspace_id) { await hydrateWorkspaceData(); }
+      if (epoch !== authEpoch.current) return;
       setUser(currentUser);
       signedInRef.current = true;
       setIsAuthenticated(true);
@@ -248,6 +277,7 @@ export const AuthProvider = ({ children }) => {
       setIsLoadingAuth(false);
       setAuthChecked(true);
     } catch (error) {
+      if (epoch !== authEpoch.current) return;
       console.error('User auth check failed:', error);
       setIsLoadingAuth(false);
       setIsAuthenticated(false);
@@ -262,6 +292,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = (shouldRedirect = true) => {
+    authEpoch.current += 1;
     const wasGlobalWorkspace = APP_EDITION === 'global';
     if (isUnifiedBuild) setRuntimeEdition('india');
     clearSessionCache();

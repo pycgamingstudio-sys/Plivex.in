@@ -4,7 +4,7 @@ import GlobalGstr2bPanel from "@/components/global/GlobalGstr2bPanel";
 import GlobalGstr3bPanel from "@/components/global/GlobalGstr3bPanel";
 
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button="rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
+const button="rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
 const secondary="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 disabled:opacity-50";
 const localDate=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`;};
 const digits=(currency)=>{try{return new Intl.NumberFormat("en",{style:"currency",currency}).resolvedOptions().maximumFractionDigits;}catch{return 2;}};
@@ -107,7 +107,7 @@ export default function GlobalAccountingPanel({account,invoke}) {
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     <div className="flex flex-wrap gap-2">
-      {[["trial_balance","Trial Balance"],["general_ledger","General Ledger"],["financial_statements","Financial Statements"],["gstr2b","GSTR-2B / ITC"],["gstr3b","GSTR-3B / Calendar"]].map(([id,label])=><button key={id} onClick={()=>setView(id)} className={view===id?"rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white":secondary}>{label}</button>)}
+      {[["trial_balance","Trial Balance"],["general_ledger","General Ledger"],["financial_statements","Financial Statements"],["gstr2b","GSTR-2B / ITC"],["gstr3b","GSTR-3B / Calendar"]].map(([id,label])=><button key={id} onClick={()=>setView(id)} className={view===id?"rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white":secondary}>{label}</button>)}
     </div>
     {view!=="gstr2b" && view!=="gstr3b"&&<div className="flex flex-wrap items-end gap-3 rounded-xl border border-slate-200 bg-white p-4">
       <label className="text-xs font-semibold text-slate-600">From<input type="date" className={field+" mt-1"} value={from} onChange={(e)=>setFrom(e.target.value)}/></label>

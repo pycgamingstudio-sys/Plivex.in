@@ -27,7 +27,9 @@ test("invoice conversation parser creates a country-aware draft", () => {
 test("invoice parser requests missing details rather than making an incomplete draft", () => {
   const result = parseInvoiceConversation([{ role: "user", content: "Create an invoice for Asha" }], { country_code: "IN" });
   assert.equal(result.pending, true);
-  assert.match(result.reply, /item name/);
+  assert.ok(result.missingFields.includes("item name"));
+  assert.ok(result.missingFields.includes("client name"));
+  assert.equal(result.reply, undefined);
 });
 
 test("expense parser preserves vendor, amount and purpose in the draft", () => {
@@ -58,4 +60,23 @@ test("retains an expense draft for an explicit add confirmation follow-up", () =
   assert.equal(result.pending, false);
   assert.equal(result.action.payload.vendor, "Yash");
   assert.equal(result.action.payload.amount, 50000);
+});
+
+
+test("a new expense command does not inherit details from an earlier completed expense task", () => {
+  const result = parseExpenseConversation([
+    { role: "user", content: "Add expense vendor is Ramesh amount 1200 purpose is travel" },
+    { role: "assistant", content: "Expense draft ready: Ramesh · ₹1,200 · Travel. Review and confirm to save." },
+    { role: "user", content: "add expense" },
+  ]);
+  assert.equal(result.pending, true);
+  assert.deepEqual(result.missingFields, ["amount"]);
+  assert.equal(result.reply, undefined);
+});
+
+test("expense clarification is represented as missing data, not a canned sentence", () => {
+  const result = parseExpenseConversation([{ role: "user", content: "add expense" }]);
+  assert.equal(result.pending, true);
+  assert.deepEqual(result.missingFields, ["amount"]);
+  assert.equal(result.reply, undefined);
 });

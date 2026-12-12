@@ -5,6 +5,21 @@ export function getAssistantSpeechLanguage(value, fallbackLanguage = "en-IN") {
     return codePoint >= 0x0900 && codePoint <= 0x097f;
   });
   if (hasDevanagari) return "hi-IN";
+  const tokens = text.toLowerCase().match(/[a-z]+/g) || [];
+  const romanHindi = new Set([
+    "aap", "aapka", "aapki", "aapke", "apna", "apni", "apne",
+    "mera", "meri", "mere", "hamara", "hamari", "hamare", "mujhe", "humein",
+    "hai", "hain", "tha", "thi", "the", "kya", "kaise", "kyun", "kab",
+    "dikhao", "batao", "samjhao", "banao", "kar", "karo", "karna", "kardo",
+    "chahiye", "kitna", "kitne", "kitni", "abhi", "kal", "aaj", "nahi", "nahin",
+    "accha", "achha", "thik", "theek", "kripya", "dhanyavaad",
+  ]);
+  const strongRomanHindi = new Set([
+    "mujhe", "humein", "dikhao", "batao", "samjhao", "banao", "karo", "karna",
+    "chahiye", "hamara", "hamari", "hamare", "mera", "meri", "mere",
+  ]);
+  const hindiMatches = tokens.filter((token) => romanHindi.has(token));
+  if (hindiMatches.some((token) => strongRomanHindi.has(token)) || hindiMatches.length >= 2) return "hi-IN";
   const fallback = String(fallbackLanguage || "en-IN").trim();
   if (fallback.toLowerCase().startsWith("hi")) return "hi-IN";
   if (fallback.toLowerCase().startsWith("en")) return "en-IN";

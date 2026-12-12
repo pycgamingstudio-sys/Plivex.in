@@ -5,6 +5,7 @@ import { classifyNovaScheduledPrompt, nextNovaRunAt } from "./nova-schedule-util
 test("frontend schedule guard accepts reports but rejects write actions", () => {
   assert.equal(classifyNovaScheduledPrompt("Show me yesterday sales summary"), "sales");
   assert.equal(classifyNovaScheduledPrompt("Pending invoices report"), "pending_invoices");
+  assert.equal(classifyNovaScheduledPrompt("Overdue invoices report"), "overdue_invoices");
   assert.equal(classifyNovaScheduledPrompt("Add expense for Yash"), null);
   assert.equal(classifyNovaScheduledPrompt("Create an invoice and show sales"), null);
 });

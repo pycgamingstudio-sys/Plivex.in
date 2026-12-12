@@ -22,7 +22,7 @@
 
 ## Nova assistant shared-module copies
 
-These groups include canonical root `supabase/functions/_shared/` files and function-local copies. The active entrypoints currently import the root `../_shared/` modules, while nested `source/index.ts` snapshots may import local copies. Do not remove a local copy until its snapshot/deployment consumer is proven unused.
+These groups include canonical root `supabase/functions/_shared/` files and function-local copies. The deployed entrypoint imports root shared modules via `../_shared/`; the nested source parity snapshot must use `../../_shared/` to resolve the same root modules from its deeper directory. The parity test normalizes this one path difference before comparing source content. Do not remove a local copy until its snapshot/deployment consumer is proven unused.
 
 | Exact-content group | Classification | Safe handling |
 | --- | --- | --- |
@@ -54,6 +54,14 @@ These groups include canonical root `supabase/functions/_shared/` files and func
 | `supabase/functions/dynamic-api/index.ts`, `supabase/functions/smart-function/index.ts` | Separate deployable endpoint aliases | Both are distinct function names and may have independent external callers. Keep both until invocation and external caller audits prove one can retire. |
 | `supabase/migrations/20261115072000_global_workspace_country_change.sql`, `supabase/migrations/20261115131630_global_workspace_country_change_part7.sql` | Historical migration duplicate | Applied migration history is immutable. Never delete/rename/rewrite either as cleanup. |
 | `supabase/migrations/202611170002_part9_manager_expense_accounting.sql`, `supabase/recovered_remote_migrations/20261117140651_ready_plivex_manager_expense_accounting.sql` | Migration / recovered remote copy | Preserve both as source history and remote recovery evidence. |
+
+| `supabase/migrations/20261207142850_owner_controls_scheduled_diagnostics.sql`, `supabase/migrations/20261207144749_owner_controls_scheduled_diagnostics.sql`, `supabase/migrations/20261207200000_owner_controls_scheduled_diagnostics_forward.sql` | Historical / production-version / forward migration copies | The first two filenames match the two already-applied production migration versions. The final forward migration deliberately reapplies the same OIDC-only scheduled diagnostic RPC definitions after the later actor-enforcing migrations on a clean replay. Preserve all three; do not consolidate or remove any. |
+
+## Loading artwork
+
+| Exact-content group | Classification | Safe handling |
+| --- | --- | --- |
+| `Thelogo`, `public/plivex-loading-logo.png` | Original artwork / runtime asset | Preserve the owner-uploaded original; public copy serves only branded loading components. Keep byte-identical. Do not use for favicon. |
 
 ## Future policy
 

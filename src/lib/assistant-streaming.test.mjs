@@ -40,3 +40,35 @@ test("surfaces stream errors without pretending a response succeeded", async () 
     fetchImpl: async () => new Response(events, { headers: { "Content-Type": "text/event-stream" } }),
   }), /Provider unavailable/);
 });
+
+test("a reset event preserves the visible partial while a replacement provider replies", async () => {
+  const events = [
+    ["delta", { text: '{"reply":"Interrupted' }],
+    ["reset", {}],
+    ["delta", { text: '{"reply":"Recovered"}' }],
+    ["complete", { reply: "Recovered" }],
+  ].map(([event, data]) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`).join("");
+  const partials = [];
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => new Response(events),
+    onPartial: (value) => partials.push(value),
+  });
+  assert.deepEqual(partials, ["Interrupted", "Recovered"]);
+  assert.equal(result.reply, "Recovered");
+});
+
+
+test("preserves the last visible partial reply when the stream fails", async () => {
+  const events = [
+    'event: delta\ndata: {"text":"{\\\"reply\\\":\\\"Partial answer"}\n\n',
+    'event: error\ndata: {"error":"Assistant response stream failed. Please retry."}\n\n',
+  ].join("");
+  await assert.rejects(() => streamAssistantChat({
+    url: "https://example.test/assistant-chat",
+    anonKey: "anon",
+    accessToken: "token",
+    body: {},
+    fetchImpl: async () => new Response(events, { headers: { "Content-Type": "text/event-stream" } }),
+  }), (error) => error.message.includes("Please retry") && error.partialReply === "Partial answer");
+});

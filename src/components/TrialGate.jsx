@@ -24,7 +24,7 @@ export default function TrialGate({ children }) {
             <button
               type="button"
               onClick={() => openPaywall("Your workspace has exceeded its plan limits. Upgrade for more capacity, or return to the plan limits.")}
-              className="shrink-0 rounded-lg bg-[#6D28D9] px-3 py-2 text-xs font-bold text-white"
+              className="shrink-0 rounded-lg bg-[#1749D8] px-3 py-2 text-xs font-bold text-white"
             >
               View plans
             </button>

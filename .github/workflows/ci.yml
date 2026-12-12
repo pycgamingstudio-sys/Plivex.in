@@ -22,6 +22,8 @@ jobs:
           node-version: 20
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Test private Controls authorization and public health scanner
+        run: node --test scripts/owner-health-scan.test.mjs src/lib/owner/publicAvailability.test.mjs supabase/functions/_shared/owner-controls-security.test.mjs supabase/functions/_shared/owner-controls-github.test.mjs supabase/functions/_shared/owner-controls-diagnostics.test.mjs supabase/functions/_shared/owner-controls-operations.test.mjs supabase/functions/_shared/owner-controls-root-cause.test.mjs scripts/owner-controls-scheduled-diagnostics.test.mjs supabase/functions/_shared/owner-controls-evidence.test.mjs supabase/functions/_shared/agti-source-watch-auth.test.mjs scripts/agti-source-analysis.test.mjs scripts/agti-owner-context.test.mjs tests/owner/verification-registry.test.mjs scripts/owner-controls-module-registry.test.mjs scripts/owner-controls-api-diagnostics.test.mjs scripts/owner-controls-security-diagnostics.test.mjs scripts/owner-controls-browser-scan.test.mjs supabase/functions/_shared/owner-controls-browser-evidence.test.mjs scripts/owner-controls-incident-operations.test.mjs scripts/owner-controls-nova-monitoring.test.mjs scripts/owner-controls-revenue-intelligence.test.mjs scripts/owner-country-operations-scan.test.mjs supabase/functions/_shared/owner-country-operations.test.mjs scripts/owner-controls-browser-incident-sync.test.mjs
       - name: Test isolated API transport and auth boundaries
         run: node --test src/api/transport.test.mjs src/api/auth-adapter.test.mjs
       - name: Enforce application architecture boundaries
@@ -42,6 +44,8 @@ jobs:
         run: bash -n scripts/verify-production-baseline-replay.sh
       - name: Verify Nova 21-item acceptance ledger
         run: npm run verify:nova-ledger
+      - name: Verify Nova Phase 5 25-pillar evidence ledger
+        run: npm run verify:nova-phase5
       - run: node --test scripts/verify-nova-acceptance-ledger.test.mjs
       - run: npm run test:membership
       - name: Test secure workspace identifiers and invite parsing
@@ -49,6 +53,7 @@ jobs:
       - name: Test invoice document utility extraction
         run: npm run test:invoice-utils
       - run: npm run test:global
+      - run: npm run test:assistant
       - name: Test Plivex AI tool registry
         run: npm run test:assistant
       - name: Test Nova WhatsApp message and media validation
@@ -64,3 +69,36 @@ jobs:
         run: VITE_APP_EDITION=unified npm run build
       - name: Verify unified build configuration
         run: VITE_APP_EDITION=unified npm run verify:build-env
+      - name: Install disposable Playwright browser test runtime
+        run: |
+          npm install --no-save --package-lock=false --no-audit --no-fund @playwright/test@1.61.0
+          npx playwright install --with-deps chromium
+      - name: Verify public and mocked authenticated workflows
+        env:
+          CI: "true"
+          VITE_APP_EDITION: unified
+        run: npx playwright test tests/e2e/website-smoke.spec.mjs tests/e2e/plan-branding.spec.mjs
+
+  owner-controls-migration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Apply Controls migration and verify permissions, RLS, ingestion and incidents
+        env:
+          PGPASSWORD: postgres
+        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/owner-controls-migration-test.sql

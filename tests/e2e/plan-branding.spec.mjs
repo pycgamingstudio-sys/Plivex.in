@@ -1,0 +1,198 @@
+import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
+
+const workerConfig = JSON.parse(readFileSync(new URL("../../wrangler.jsonc", import.meta.url), "utf8"));
+const origin = new URL(process.env.VITE_SUPABASE_URL || workerConfig.vars.VITE_SUPABASE_URL).origin;
+const sessionKey = `sb-${new URL(origin).hostname.split(".")[0]}-auth-token`;
+const user = { id: "9ab0db80-8eb7-467a-98b1-46dca82985f3", email: "branding-test@example.test", user_metadata: {}, app_metadata: {} };
+const catalog = ["free", "basic", "pro"].flatMap((plan) => [
+  { plan, feature: "lead_pipeline", allowed: plan !== "free" },
+  { plan, feature: "team", allowed: plan === "pro" },
+  { plan, feature: "premium_designs", allowed: plan === "pro" },
+  { plan, feature: "whatsapp_share", allowed: plan === "pro" },
+]);
+const settings = {
+  country_code: "IN", currency_code: "INR", locale_code: "en-IN", workspace_type: "business",
+  optional_features: ["crm", "leads", "team", "reports"], onboarding_version: 1,
+};
+
+async function mockWorkspace(page, { invoices = [], quotations = [], workspaceSettings = settings } = {}) {
+  let plan = "basic";
+  let verificationAvailable = true;
+  let expiresAt = new Date(Date.now() + 86_400_000).toISOString();
+  await page.addInitScript(({ sessionKey, user }) => {
+    if (!sessionStorage.getItem("test-auth-initialized")) {
+      localStorage.setItem(sessionKey, JSON.stringify({
+        user, access_token: "test-access-token", refresh_token: "test-refresh-token",
+        token_type: "bearer", expires_at: Math.floor(Date.now() / 1_000) + 3_600,
+      }));
+      sessionStorage.setItem("test-auth-initialized", "1");
+    }
+    localStorage.setItem("plivex:lang", "en");
+    localStorage.setItem(`plivex:welcomeSeen:${user.id}`, "1");
+    localStorage.setItem("plivex:plan", "pro");
+  }, { sessionKey, user });
+
+  await page.route(`${origin}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    const json = (value) => route.fulfill({ json: value });
+    if (path === "/rest/v1/rpc/get_access_status") {
+      if (!verificationAvailable) return route.fulfill({ status: 503, json: { message: "Unavailable" } });
+      return json({
+        plan, expiresAt, startedAt: "2026-01-01T00:00:00Z",
+        features: Object.fromEntries(catalog.filter((row) => row.plan === plan).map((row) => [row.feature, row.allowed])),
+        limits: {}, usage: {},
+      });
+    }
+    if (path === "/rest/v1/plan_features") return json(catalog);
+    if (path === "/rest/v1/profiles") return json([{ workspace_id: "branding-test-workspace", role: "admin", full_name: "Branding test" }]);
+    if (path === "/rest/v1/workspace_settings") return json([workspaceSettings]);
+    if (path === "/functions/v1/list-invoices") return json({ invoices });
+    if (path === "/functions/v1/workspace-records" && route.request().postDataJSON()?.table === "quotations") {
+      return json({ records: quotations });
+    }
+    if (path === "/auth/v1/logout") return route.fulfill({ status: 204 });
+    if (path === "/auth/v1/user") return json(user);
+    if (path.startsWith("/functions/v1/")) return json({ ok: true, items: [], records: [], data: [] });
+    return json([]);
+  });
+  return {
+    setPlan(value, expiry = expiresAt) { plan = value; expiresAt = expiry; },
+    failVerification() { verificationAvailable = false; },
+  };
+}
+
+const refocus = (page) => page.evaluate(() => window.dispatchEvent(new Event("focus")));
+const shellMark = (page) => page.locator("header img[data-branding-plan]:visible").first();
+
+test("verified workspace branding and entitlement badges follow a plan change and expiry", async ({ page }) => {
+  const backend = await mockWorkspace(page);
+  await page.goto("/platform/security");
+  await expect(shellMark(page)).toHaveAttribute("src", /basic-transparent-192\.webp$/);
+  const team = page.getByRole("link", { name: /Team management/ });
+  await expect(team.locator("[data-feature-plan]")).toHaveAttribute("data-feature-plan", "pro");
+  await expect(team.locator("[data-feature-plan]")).toHaveAttribute("data-feature-locked", "true");
+
+  backend.setPlan("pro");
+  await refocus(page);
+  await expect(shellMark(page)).toHaveAttribute("src", /pro-transparent-192\.webp$/);
+  await expect(team.locator("[data-feature-plan]")).toHaveAttribute("data-feature-locked", "false");
+
+  const expiringAt = new Date(Date.now() + 2_000).toISOString();
+  backend.setPlan("basic", expiringAt);
+  await refocus(page);
+  await expect(shellMark(page)).toHaveAttribute("data-branding-plan", "basic");
+  backend.failVerification();
+  await expect(shellMark(page)).toHaveAttribute("data-branding-plan", "free", { timeout: 7_000 });
+});
+
+test("public pricing uses plan card logos and the normal site mark during a paid session", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.goto("/pricing");
+  await expect(shellMark(page)).toHaveAttribute("data-branding-plan", "free");
+  for (const plan of ["basic", "pro"]) {
+    const logo = page.locator(`img[src="/plan-branding/${plan}-white-192.webp"]`);
+    await expect(logo).toBeVisible();
+    await expect.poll(() => logo.evaluate((image) => image.naturalWidth)).toBeGreaterThan(0);
+  }
+});
+
+test("main workspace pricing renders both white-background plan marks on mobile", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockWorkspace(page);
+  await page.goto("/dashboard");
+  await expect(page.getByTestId("mobile-workspace-identity").getByRole("img", { name: "Plivex Basic" })).toBeVisible();
+  await page.getByRole("button", { name: "Manage plan", exact: true }).first().click();
+  for (const plan of ["basic", "pro"]) {
+    await expect(page.locator(`img[src="/plan-branding/${plan}-white-192.webp"]`)).toBeVisible();
+  }
+});
+
+test("workspace route loading uses verified shine and respects reduced motion", async ({ page }) => {
+  const backend = await mockWorkspace(page);
+  backend.setPlan("pro");
+  await page.goto("/platform/security");
+  await expect(shellMark(page)).toHaveAttribute("data-branding-plan", "pro");
+  let releaseChunk;
+  const chunkGate = new Promise((resolve) => { releaseChunk = resolve; });
+  await page.route("**/assets/TeamManagement-*.js", async (route) => {
+    await chunkGate;
+    await route.continue();
+  });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  try {
+    await page.getByRole("link", { name: /Team management/ }).click();
+    const loader = page.locator('[data-loader-plan="pro"]');
+    await expect(loader).toBeVisible();
+    await expect(loader.locator("img")).toHaveAttribute("src", /pro-transparent-192\.webp$/);
+    const animation = await loader.evaluate((mark) => getComputedStyle(mark, "::after").animationName);
+    expect(animation).toBe("none");
+  } finally {
+    releaseChunk();
+  }
+  await expect(page).toHaveURL(/\/team-management$/);
+});
+
+test("mobile Sales shares prepared invoice and quotation PDFs after the first tap expires", async ({ page }) => {
+  const invoice = { id: "invoice-test", number: "INV-001", client_name: "Test client", business_name: "Test shop", currency: "GBP", total: 20, issue_date: "2026-11-20", items: [{ description: "Service", quantity: 1, rate: 20 }] };
+  const quotation = { id: "quotation-test", number: "QT-001", client_name: "Test client", currency_code: "GBP", total: 20, date: "2026-11-20", items: invoice.items };
+  await page.setViewportSize({ width: 390, height: 844 });
+  const backend = await mockWorkspace(page, { invoices: [invoice], quotations: [quotation] });
+  backend.setPlan("pro");
+  await page.addInitScript(() => {
+    let lastPressed;
+    window.__sharedFiles = [];
+    window.__pdfBusy = new Set();
+    new MutationObserver(() => {
+      for (const button of document.querySelectorAll('button[aria-busy="true"]')) {
+        if (button.getBoundingClientRect().width > 0) window.__pdfBusy.add(button.getAttribute("aria-label"));
+      }
+    }).observe(document, { subtree: true, childList: true, attributes: true, attributeFilter: ["aria-busy"] });
+    window.addEventListener("pointerdown", (event) => { lastPressed = event.target; }, true);
+    Object.defineProperty(navigator, "userActivation", { configurable: true, value: {
+      get isActive() { return Boolean(lastPressed?.closest('[role="dialog"]')); },
+    } });
+    Object.defineProperty(navigator, "canShare", { configurable: true, value: ({ files }) => files[0]?.type === "application/pdf" });
+    Object.defineProperty(navigator, "share", { configurable: true, value: async ({ files }) => {
+      if (!navigator.userActivation.isActive) throw new DOMException("Expired tap", "NotAllowedError");
+      window.__sharedFiles.push({ name: files[0].name, size: files[0].size });
+    } });
+  });
+
+  await page.goto("/workspace/sales");
+  for (const [kind, filename] of [["invoice", "Plivex_INV-001.pdf"], ["quotation", "Plivex_QT-001.pdf"]]) {
+    if (kind === "quotation") await page.getByRole("button", { name: "Quotations", exact: true }).click();
+    await page.evaluate(() => window.__pdfBusy.clear());
+    const share = page.getByRole("button", { name: `Share ${kind} PDF`, exact: true });
+    await expect(share).toBeVisible();
+    await share.click();
+    const shareDialog = page.getByRole("dialog", { name: /PDF is ready/ });
+    await expect(shareDialog).toBeVisible();
+    expect(await page.evaluate(() => window.__pdfBusy.has("Sharing…"))).toBe(true);
+    await shareDialog.getByRole("button", { name: "Share PDF", exact: true }).click();
+    await expect(shareDialog).toBeHidden();
+    const shared = await page.evaluate(() => window.__sharedFiles.at(-1));
+    expect(shared.name).toBe(filename);
+    expect(shared.size).toBeGreaterThan(0);
+
+    const download = page.waitForEvent("download");
+    await page.getByRole("button", { name: `Download ${kind} PDF`, exact: true }).click();
+    expect((await download).suggestedFilename()).toBe(filename);
+    expect(await page.evaluate(() => window.__pdfBusy.has("Downloading…"))).toBe(true);
+  }
+});
+
+test("commercial invoice confirmation has a full-size checkbox and a tappable label", async ({ page }) => {
+  test.skip(process.env.VITE_APP_EDITION !== "unified", "International Main Workspace requires the unified build");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockWorkspace(page, { workspaceSettings: { ...settings, country_code: "GB", currency_code: "GBP", locale_code: "en-GB" } });
+  await page.goto("/invoice-builder");
+  await page.getByTestId("global-tax-mode").selectOption("no_tax");
+  const checkbox = page.getByTestId("global-no-tax-confirm");
+  const box = await checkbox.boundingBox();
+  expect(box?.width).toBeGreaterThanOrEqual(24);
+  expect(box?.height).toBeGreaterThanOrEqual(24);
+  await page.getByText("I confirm that I have checked the rules", { exact: false }).click();
+  await expect(checkbox).toBeChecked();
+  await expect(page.getByTestId("button-native-share-topbar").locator("[data-feature-plan]")).toHaveCount(0);
+});

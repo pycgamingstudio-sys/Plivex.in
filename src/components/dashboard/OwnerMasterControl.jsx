@@ -30,7 +30,7 @@ export default function OwnerMasterControl() {
   return (
     <div className="space-y-3 fade-up">
       <div className="flex items-center gap-2.5">
-        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#6D28D9] to-[#7C3AED] text-white shadow-sm"><Crown className="h-4 w-4" /></span>
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-[#1749D8] to-[#123BB0] text-white shadow-sm"><Crown className="h-4 w-4" /></span>
         <div>
           <h2 className="text-[15px] font-bold text-slate-900">Owner Master Control</h2>
           <p className="text-[11px] text-slate-400">Live business command center — exclusive to the Business Owner.</p>
@@ -38,7 +38,7 @@ export default function OwnerMasterControl() {
       </div>
       <div className={`grid gap-4 ${hasTeammates ? "lg:grid-cols-2" : ""}`}>
         <div className="flex flex-col overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm transition-transform hover:-translate-y-0.5">
-          <div className="relative flex h-28 items-center justify-center bg-gradient-to-br from-[#6D28D9] to-[#7C3AED]">
+          <div className="relative flex h-28 items-center justify-center bg-gradient-to-br from-[#1749D8] to-[#123BB0]">
             <div className="text-center text-white">
               <PiggyBank className="mx-auto h-7 w-7 opacity-90" />
               <p className="mt-1 text-[14px] font-bold">Business Profitability &amp; Net Cashflow</p>
@@ -47,7 +47,7 @@ export default function OwnerMasterControl() {
           <div className="grid grid-cols-2 gap-3 p-4">
             {statBlock("Net Profit", money2(netProfit), netProfit >= 0 ? "text-emerald-600" : "text-rose-600")}
             {statBlock("Net Cashflow", money2(netCashflow), netCashflow >= 0 ? "text-emerald-600" : "text-rose-600")}
-            {statBlock("Paid Revenue", money2(paidRevenue), "text-[#6D28D9]")}
+            {statBlock("Paid Revenue", money2(paidRevenue), "text-[#1749D8]")}
             {statBlock("Total Expenses", money2(totalExpenses))}
           </div>
         </div>
@@ -59,7 +59,7 @@ export default function OwnerMasterControl() {
             </div>
           </div>
           <div className="grid grid-cols-2 gap-3 p-4">
-            {statBlock("Total Sales", money2(totalSales), "text-[#6D28D9]")}
+            {statBlock("Total Sales", money2(totalSales), "text-[#1749D8]")}
             {statBlock("Pending Collection", money2(pendingTotal), "text-amber-600")}
             {statBlock("Open Quotations", String(quotations.length))}
             {statBlock("Team Members", teamError ? `Unavailable (${teamError.operation === 'response validation' ? 'response format' : teamError.status ? `HTTP ${teamError.status}` : 'network error'})` : team ? String(team.totalMembers) : "Loading…")}

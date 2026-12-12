@@ -10,13 +10,13 @@ export default function SubscriptionLockScreen() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-gradient-to-br from-[#F5F3FF] to-slate-50 p-4">
       <div className="w-full max-w-[520px] rounded-3xl border border-[#E5E7EB] bg-white p-6 text-center shadow-xl sm:p-8">
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#6D28D9] to-[#7C3AED] text-white"><Lock className="h-6 w-6" /></div>
+        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-[#1749D8] to-[#123BB0] text-white"><Lock className="h-6 w-6" /></div>
         <h1 className="mt-4 text-[22px] font-bold text-slate-900">Your workspace is on the Free plan</h1>
         <p className="mt-2 text-[13px] leading-relaxed text-slate-500">
           Your saved data stays safe on the Free plan. Upgrade for higher limits and premium features, or continue using Plivex for free.
         </p>
 
-        <button onClick={openPaywall} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#6D28D9] to-[#7C3AED] px-4 py-3 text-[13px] font-bold text-white transition-opacity hover:opacity-95">
+        <button onClick={openPaywall} className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-br from-[#1749D8] to-[#123BB0] px-4 py-3 text-[13px] font-bold text-white transition-opacity hover:opacity-95">
           <Sparkles className="h-4 w-4" />View plans
         </button>
 
@@ -30,8 +30,8 @@ export default function SubscriptionLockScreen() {
               <p className="flex items-center gap-1.5"><XIcon className="h-3 w-3 text-rose-400" />No GSTR-1/3B or Tally export</p>
             </div>
           </div>
-          <div className="rounded-xl border border-[#6D28D9] bg-[#6D28D9]/5 p-3">
-            <p className="text-[11px] font-bold uppercase tracking-wider text-[#6D28D9]">Premium plan</p>
+          <div className="rounded-xl border border-[#1749D8] bg-[#1749D8]/5 p-3">
+            <p className="text-[11px] font-bold uppercase tracking-wider text-[#1749D8]">Premium plan</p>
             <div className="mt-1.5 space-y-1 text-[11px] text-slate-600">
               <p className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" />Advanced accounting &amp; multi-staff roles</p>
               <p className="flex items-center gap-1.5"><Check className="h-3 w-3 text-emerald-500" />Automated bulk imports</p>
@@ -41,11 +41,11 @@ export default function SubscriptionLockScreen() {
         </div>
 
         <div className="mt-5 flex flex-wrap items-center justify-center gap-x-4 gap-y-2 border-t border-[#E5E7EB] pt-4 text-[11px] font-medium text-slate-500">
-          <Link to="/terms-and-conditions" className="hover:text-[#6D28D9]">Terms</Link>
-          <Link to="/privacy-policy" className="hover:text-[#6D28D9]">Privacy</Link>
-          <Link to="/refund-and-cancellation" className="hover:text-[#6D28D9]">Refund</Link>
-          <Link to="/contact-us" className="hover:text-[#6D28D9]">Contact</Link>
-          <button onClick={() => db.auth.logout()} className="inline-flex items-center gap-1 hover:text-[#6D28D9]"><LogOut className="h-3 w-3" />Sign out</button>
+          <Link to="/terms-and-conditions" className="hover:text-[#1749D8]">Terms</Link>
+          <Link to="/privacy-policy" className="hover:text-[#1749D8]">Privacy</Link>
+          <Link to="/refund-and-cancellation" className="hover:text-[#1749D8]">Refund</Link>
+          <Link to="/contact-us" className="hover:text-[#1749D8]">Contact</Link>
+          <button onClick={() => db.auth.logout()} className="inline-flex items-center gap-1 hover:text-[#1749D8]"><LogOut className="h-3 w-3" />Sign out</button>
         </div>
       </div>
     </div>

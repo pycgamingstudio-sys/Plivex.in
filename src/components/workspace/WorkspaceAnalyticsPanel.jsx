@@ -6,7 +6,7 @@ import { buildBusinessHealthScore,buildInvoiceAuditFindings,buildExpenseDuplicat
 import { BarChart3,RefreshCw,Save,Trash2 } from "lucide-react";
 import WorkspaceOperationalInsights from "@/components/workspace/WorkspaceOperationalInsights";
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
+const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const METRICS=[["invoice_count","Invoice count"],["invoice_total","Invoice total"],["expense_total","Expense total"],["lead_count","Lead count"],["lead_value","Lead value"],["low_stock_count","Low-stock items"]];
 const startDate=days=>{const d=new Date();d.setDate(d.getDate()-days);return d.toISOString().slice(0,10);};
@@ -72,7 +72,7 @@ export default function WorkspaceAnalyticsPanel(){
  };
  if(!["admin","manager","accountant"].includes(user?.role))return null;
  return <section className="rounded-2xl border bg-white p-4 sm:p-5">
-  <div className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Business intelligence & cash-flow analytics</h2></div>
+  <div className="flex items-center gap-2"><BarChart3 className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Business intelligence & cash-flow analytics</h2></div>
   <p className="mt-1 text-xs text-slate-500">Build saved reports from Workspace invoices, expenses, leads and stock. Amounts stay grouped by currency; no FX totals are mixed.</p>
   <Link className="text-[#123BB0] underline" to="/workspace/financial-intelligence">Financial Intelligence and budgets</Link>
   <WorkspaceOperationalInsights/>

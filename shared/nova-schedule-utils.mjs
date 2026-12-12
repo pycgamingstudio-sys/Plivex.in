@@ -6,7 +6,8 @@ export function classifyNovaScheduledPrompt(prompt = "") {
   const value = String(prompt || "").trim().toLowerCase();
   if (!value || WRITE_INTENT.test(value) || !REPORT_INTENT.test(value)) return null;
   if (/low[ -]?stock|stock alert|inventory alert|kam stock|कम स्टॉक/.test(value)) return "low_stock";
-  if (/pending invoice|overdue invoice|outstanding invoice|baki invoice|बकाया इनवॉइस/.test(value)) return "pending_invoices";
+  if (/overdue invoice|past due invoice|late invoice|मियाद पार/.test(value)) return "overdue_invoices";
+  if (/pending invoice|outstanding invoice|baki invoice|बकाया इनवॉइस/.test(value)) return "pending_invoices";
   if (/expense|expenses|kharcha|spending|खर्च/.test(value)) return "expenses";
   if (/sales|revenue|bikri|विक्रय|बिक्री/.test(value)) return "sales";
   if (/business overview|business summary|overall summary|daily summary|workspace overview/.test(value)) return "overview";

@@ -30,3 +30,20 @@ export function validateAssistantAttachment(value) {
   }
   return { ok: true, mimeType, data };
 }
+
+const SUPPORTED_AUDIO_MIME_TYPES = new Set([
+  "audio/mpeg", "audio/mp3", "audio/wav", "audio/x-wav", "audio/mp4",
+  "audio/m4a", "audio/ogg", "audio/webm", "audio/flac", "audio/aac",
+]);
+
+export function validateAssistantAudioAttachment(value) {
+  const mimeType = String(value?.mimeType || "").trim().toLowerCase();
+  const data = typeof value?.data === "string" ? value.data : "";
+  if (!SUPPORTED_AUDIO_MIME_TYPES.has(mimeType)) {
+    return { ok: false, error: "Please attach an MP3, WAV, M4A, OGG, WebM, FLAC or AAC audio file." };
+  }
+  if (!data || !/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length > 5_600_000) {
+    return { ok: false, error: "The audio attachment is invalid or larger than 4 MB. Please choose a smaller file." };
+  }
+  return { ok: true, mimeType, data };
+}

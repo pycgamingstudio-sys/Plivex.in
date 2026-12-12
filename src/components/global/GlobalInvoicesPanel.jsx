@@ -25,7 +25,7 @@ const money = (amount, currency) => {
   return new Intl.NumberFormat(locale, { style:"currency", currency }).format(Number(amount || 0) / (10 ** digits(currency)));
 };
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
-const button = "rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
+const button = "rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 disabled:opacity-50";
 const newId = () => crypto.randomUUID();
 
@@ -642,7 +642,7 @@ export default function GlobalInvoicesPanel({ account, invoke, onRefresh }) {
             <label className="text-xs font-semibold text-slate-600">Description<input required maxLength={500} className={field+" mt-1"} value={form.description} onChange={(e)=>setForm((v)=>({...v,description:e.target.value}))}/></label>
             <label className="text-xs font-semibold text-slate-600">Quantity<input required min="0.0001" step="0.0001" type="number" className={field+" mt-1"} value={form.quantity} onChange={(e)=>setForm((v)=>({...v,quantity:e.target.value}))}/></label>
             <label className="text-xs font-semibold text-slate-600">Unit price
-              <span className="mt-1 flex min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-violet-500 focus-within:ring-2 focus-within:ring-violet-100" data-testid="global-invoice-unit-price">
+              <span className="mt-1 flex min-w-0 overflow-hidden rounded-lg border border-slate-300 bg-white focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100" data-testid="global-invoice-unit-price">
                 <span className="flex shrink-0 items-center border-r border-slate-200 bg-slate-50 px-3 text-xs font-bold text-slate-600">{currency || "Currency"}</span>
                 <input required min="0" step="0.01" type="number" className="min-w-0 flex-1 bg-transparent px-3 py-2.5 text-sm outline-none" value={form.unitPrice} onChange={(e)=>setForm((v)=>({...v,unitPrice:e.target.value}))}/>
               </span>
@@ -667,7 +667,7 @@ export default function GlobalInvoicesPanel({ account, invoke, onRefresh }) {
       <div className="grid gap-4 lg:grid-cols-[1.2fr_1fr]">
         <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
           <div className="border-b border-slate-100 px-4 py-3 font-semibold">Invoices</div>
-          {invoices.length===0 ? <p className="p-8 text-center text-sm text-slate-500">No Global invoices yet. Create a final invoice to issue its server-generated number and download the official PDF.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3">Invoice</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Total</th></tr></thead><tbody className="divide-y divide-slate-100">{invoices.map((invoice)=><tr key={invoice.id} className={selectedId===invoice.id?"bg-violet-50":""}><td className="px-3 py-3"><button className="font-semibold text-violet-700" onClick={()=>setSelectedId(invoice.id)}>{invoice.invoice_number}</button><div className="text-xs text-slate-500">{invoice.issue_date}</div></td><td className="px-3 py-3">{invoice.status}</td><td className="px-3 py-3">{money(invoice.total_minor,invoice.currency_code)}</td></tr>)}</tbody></table></div>}
+          {invoices.length===0 ? <p className="p-8 text-center text-sm text-slate-500">No Global invoices yet. Create a final invoice to issue its server-generated number and download the official PDF.</p> : <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead className="bg-slate-50 text-slate-500"><tr><th className="px-3 py-3">Invoice</th><th className="px-3 py-3">Status</th><th className="px-3 py-3">Total</th></tr></thead><tbody className="divide-y divide-slate-100">{invoices.map((invoice)=><tr key={invoice.id} className={selectedId===invoice.id?"bg-blue-50":""}><td className="px-3 py-3"><button className="font-semibold text-blue-700" onClick={()=>setSelectedId(invoice.id)}>{invoice.invoice_number}</button><div className="text-xs text-slate-500">{invoice.issue_date}</div></td><td className="px-3 py-3">{invoice.status}</td><td className="px-3 py-3">{money(invoice.total_minor,invoice.currency_code)}</td></tr>)}</tbody></table></div>}
         </div>
         <div className="space-y-4">
           {selected ? <>

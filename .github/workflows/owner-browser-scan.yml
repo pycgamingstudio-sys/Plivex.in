@@ -1,0 +1,75 @@
+name: Owner browser rendering scan
+on:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/owner-browser-scan.yml"
+      - "scripts/owner-controls-browser-scan.mjs"
+      - "supabase/functions/owner-controls-ingest/**"
+      - "supabase/functions/_shared/owner-controls-evidence.mjs"
+      - "supabase/functions/_shared/owner-controls-oidc.mjs"
+  workflow_dispatch:
+  schedule:
+    # Browser checks are intentionally hourly; the lightweight HTTP monitor runs every five minutes.
+    - cron: "17 * * * *"
+permissions:
+  contents: read
+concurrency:
+  group: owner-browser-scan
+  cancel-in-progress: false
+jobs:
+  public-browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install browser test runtime
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --no-save --no-audit --no-fund playwright
+          npx playwright install --with-deps chromium
+      - name: Test browser scanner contract
+        run: node --test scripts/owner-controls-browser-scan.test.mjs scripts/owner-controls-oidc.test.mjs
+      - name: Run desktop and mobile public-page rendering checks
+        id: browser_scan
+        continue-on-error: true
+        run: node scripts/owner-controls-browser-scan.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: owner-browser-health-report
+          path: health-reports/browser.json
+          retention-days: 7
+      - name: Persist browser evidence using GitHub OIDC
+        if: always() && hashFiles('health-reports/browser.json') != ''
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFile } from "node:fs/promises";
+          const audience = "https://plivex.in/owner-controls-ingest";
+          const tokenUrl = new URL(process.env.ACTIONS_ID_TOKEN_REQUEST_URL);
+          tokenUrl.searchParams.set("audience", audience);
+          const tokenResponse = await fetch(tokenUrl, {
+            headers: { Authorization: `Bearer ${process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN}` }
+          });
+          if (!tokenResponse.ok) throw new Error(`GitHub OIDC token request failed: HTTP ${tokenResponse.status}`);
+          const { value: token } = await tokenResponse.json();
+          if (!token) throw new Error("GitHub OIDC token response was empty.");
+          const report = await readFile("health-reports/browser.json", "utf8");
+          const response = await fetch("https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/owner-controls-ingest", {
+            method: "POST",
+            headers: { "content-type": "application/json", authorization: `Bearer ${token}` },
+            body: report
+          });
+          if (!response.ok) throw new Error(`Browser evidence ingestion failed: HTTP ${response.status}: ${(await response.text()).slice(0, 300)}`);
+          const result = await response.json();
+          console.log(JSON.stringify({ accepted: result.accepted, runId: result.runId, resultCount: result.resultCount, failedCount: result.failedCount }));
+          NODE
+      - name: Fail workflow when a browser check failed
+        if: steps.browser_scan.outcome == 'failure'
+        run: exit 1

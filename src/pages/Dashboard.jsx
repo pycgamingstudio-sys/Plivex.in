@@ -1,5 +1,6 @@
 import WorkspaceSearch from "@/components/workspace/WorkspaceSearch";
 import "@/components/dashboard/dashboard-review.css";
+import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { useState, useEffect } from "react";
 import { useNavigate, NavLink } from "react-router-dom";
 import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, LayoutGrid, X, RefreshCw, FileText, ScrollText, Lock, Moon, Sun, BookOpen } from "lucide-react";
@@ -38,7 +39,7 @@ const TABS = [
   { id: "reports", label: "Reports", icon: BarChart3 },
   { id: "crm", label: "Client CRM", icon: Users },
   { id: "stock", label: "Stock", icon: Package },
-  { id: "team", label: "Team", icon: UsersRound },
+  { id: "team", label: "Team", icon: UsersRound, planFeature: "team_management" },
   { id: "warehouses", label: "Warehouse", icon: Boxes },
   { id: "reconciliation", label: "Reconcile", icon: RefreshCw },
 ];
@@ -139,7 +140,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
         </div>
         <nav className="mt-2 space-y-1 px-3">
           {visibleTabs.map((t) => (
-            <button key={t.id} onClick={() => go(t.id)} className={`flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? "bg-[#123BB0] text-white" : "text-slate-600 hover:bg-slate-100"}`}><t.icon className="h-4 w-4" />{t.label}</button>
+            <button key={t.id} onClick={() => go(t.id)} className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? "bg-[#123BB0] text-white" : "text-slate-600 hover:bg-slate-100"}`}><t.icon className="h-4 w-4" />{t.label}{t.planFeature && <PlanFeatureIcon feature={t.planFeature} />}</button>
           ))}
         </nav>
         <div className="mt-4 px-3">
@@ -212,7 +213,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
             </div>
           </div>
           <div data-testid="mobile-workspace-identity" className="flex min-w-0 items-center gap-2 border-t border-slate-100 px-3 py-2 sm:px-6 md:hidden">
-            <span aria-hidden="true" className="shrink-0 text-base">{getCountryFlag(user?.country_code) || "🌐"}</span>
+            <Logo className="h-6 w-6" /><span aria-hidden="true" className="shrink-0 text-base">{getCountryFlag(user?.country_code) || "🌐"}</span>
             <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700">{user?.workspace_name || "Workspace"}</span>
             <span className="shrink-0 text-[10px] text-slate-500">{getCountryByCode(user?.country_code)?.name || "Country not set"}{user?.currency_code ? ` · ${user.currency_code}` : ""}</span>
           </div>
