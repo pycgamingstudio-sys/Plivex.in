@@ -5,7 +5,7 @@ export type Block =
   | {type:'actions';items:{label:string;prompt:string}[]}
   | {type:'chart';kind:'bar'|'line';title:string;labels:string[];values:number[];series?:{name:string;values:number[];color?:string}[]}
   | {type:'table';title?:string;columns:string[];rows:string[][]}
-  | {type:'confirm';id:string;title:string;summary:[string,string][];sensitive?:boolean;actions?:unknown[];idempotencyKey?:string|null}
+  | {type:'confirm';id:string;title:string;summary:[string,string][];sensitive?:boolean;actions?:unknown[];idempotencyKey?:string|null;confirmed?:boolean}
   | {type:'status';ok:boolean;text:string}
   | {type:'artifact';id:string;title:string;kind:'report'|'invoice'|'text';content:string};
 export type Msg={id:string;role:'user'|'nova';text:string;blocks?:Block[];files?:string[];pending?:boolean;error?:string};
