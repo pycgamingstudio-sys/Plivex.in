@@ -181,7 +181,7 @@ Nova previews a four-step business review and reads workspace-scoped task, suppo
 
 The Nova migration adds daily model usage, budget settings and the verified sender lookup. NovaBudget.jsx, assistant-business-review.mjs, assistant-chat, the model router and workspace-whatsapp-webhook connect the app and channel.
 
-Local SQL replay passed for budget caps, exact thresholds, verified sender, replay and cross-workspace denial. Both new review tests passed. The assistant suite passed 291 tests, including provider fallback denial. The global suite passed 979 tests. Deno checks passed for both assistant-chat entry points and the WhatsApp handler. The Canada browser flow saved a budget.
+Local SQL replay passed for budget caps, exact thresholds, verified sender, replay and cross-workspace denial. Both new review tests passed. The assistant suite passed 291 tests, including provider fallback denial. The global suite passed 979 tests. Deno checks passed for both assistant-chat entry points and the WhatsApp handler. All 53 browser tests passed, including Canada saving a budget. GitHub initially failed because its disposable Auth table lacked phone verification columns. The test bootstrap now supplies them.
 
 The business review uses a fixed read-only plan. General multi-step execution beyond existing Nova confirmation flows remains pending. The budget is an estimate and uses midnight UTC. Hosted model requests and WhatsApp delivery are UNVERIFIED. WhatsApp requires the existing signed webhook credentials and a sender workspace configured in NOVA_WHATSAPP_WORKSPACE.
 
