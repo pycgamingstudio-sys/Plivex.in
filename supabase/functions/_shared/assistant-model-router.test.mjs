@@ -441,3 +441,21 @@ test("OpenRouter ZDR endpoint mismatch is not misreported as rate limiting", asy
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "NO_PRIVACY_COMPATIBLE_BACKUP");
 });
+
+test("workspace budget exhaustion stops before trying fallback providers", async () => {
+  let attempts = 0;
+  const result = await generateWithFallback({
+    requestOptions,
+    geminiKey: "test",
+    openRouterKey: "test",
+    enableOpenRouterZdrCompatible: true,
+    fetchImpl: async () => {
+      attempts++;
+      throw new Error("NOVA_WORKSPACE_BUDGET_UNAVAILABLE");
+    },
+  });
+  assert.equal(attempts, 1);
+  assert.equal(result.status, 429);
+  assert.equal(result.failureCode, "WORKSPACE_BUDGET");
+  assert.deepEqual(result.providerFailures, []);
+});
