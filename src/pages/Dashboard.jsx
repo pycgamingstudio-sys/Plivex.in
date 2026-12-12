@@ -1,7 +1,7 @@
 import WorkspaceSearch from "@/components/workspace/WorkspaceSearch";
 import "@/components/dashboard/dashboard-review.css";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
-import { useState, useEffect } from "react";
+import { lazy, useState, useEffect } from "react";
 import { useNavigate, NavLink } from "react-router-dom";
 import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, LayoutGrid, X, RefreshCw, FileText, ScrollText, Lock, Moon, Sun, BookOpen } from "lucide-react";
 import DashboardTab from "@/components/dashboard/DashboardTab";
@@ -13,7 +13,6 @@ import BooksTab from "@/components/dashboard/BooksTab";
 import CrmTab from "@/components/dashboard/CrmTab";
 import StockTab from "@/components/dashboard/StockTab";
 import IndiaPart4Tab from "@/components/dashboard/IndiaPart4Tab";
-import TeamManagement from "@/pages/TeamManagement";
 import ChatWidget from "@/components/dashboard/ChatWidget";
 import ReconciliationTab from "@/components/dashboard/ReconciliationTab";
 import WelcomePopup from "@/components/WelcomePopup";
@@ -29,6 +28,8 @@ import { processDueReminders } from "@/lib/reminders";
 import { APP_EDITION } from "@/api/backendClient";
 import { getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
+
+const TeamManagement = lazy(() => import("./TeamManagement"));
 
 const TABS = [
   { id: "dashboard", label: "Dashboard", icon: LayoutDashboard },

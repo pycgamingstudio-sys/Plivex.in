@@ -5,7 +5,7 @@ import { getCountryExperience } from "@/global/countries/country-experience.js";
 import { InvoiceDesign } from "@/components/invoice/designs";
 import { dateLabel } from "@/lib/invoice-document-utils.js";
 
-const INVOICE_WIDTH = 794;
+export const INVOICE_WIDTH = 794;
 
 function ScaledPreview({ children }) {
   const wrapRef = useRef(null);

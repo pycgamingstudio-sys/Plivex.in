@@ -5,7 +5,7 @@ import { downloadPdfFile, sharePreparedPdf } from "@/lib/pdfFileActions";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, dateLabel, computeTotal, normalizePhone } from "@/lib/invoice-document-utils.js";
-import { InvoicePreview } from "@/components/invoice/InvoicePreview.jsx";
+import { INVOICE_WIDTH, InvoicePreview } from "@/components/invoice/InvoicePreview.jsx";
 export { InvoicePreview } from "@/components/invoice/InvoicePreview.jsx";
 import { SignatureModal, Toast, WhatsAppNumberModal } from "@/components/invoice/InvoiceDialogs.jsx";
 import { InvoiceEditor } from "@/components/invoice/InvoiceEditor.jsx";
@@ -76,6 +76,7 @@ function useStored(key, fallback, resetMarker) {
 }
 
 function Sidebar({ onNew, onPricing }) {
+  const navigate = useNavigate();
   const { user } = useAuth();
   const regionalBilling = getBillingForCountry(user?.country_code);
   const regionalLocale = getCountryByCode(user?.country_code)?.locales?.[0] || "en";
@@ -724,7 +725,7 @@ export default function Home() {
       const clientName = invoice.client.name || "there";
       const totalAmt = money(computeTotal(invoiceForPreview), invoiceForPreview.currency);
       const due = invoice.dueDate ? dateLabel(invoice.dueDate, workspaceTaxProfile?.localeCode || "en-IN") : "—";
-      const upi = (invoice.upiId || "").trim();
+      const upi = invoice.shareUpiPayment === true ? (invoice.upiId || "").trim() : "";
       const bizName = invoice.business.name || "Plivex";
       const paymentLine = upi ? `Payment Details / UPI: ${upi}` : "Please contact us for payment details.";
       const body = channel === "email"
