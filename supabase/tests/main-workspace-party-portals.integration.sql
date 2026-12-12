@@ -58,6 +58,10 @@ declare
   customer_user uuid := '00000000-0000-4000-8000-000000000987';
   customer_id uuid;
   access_id uuid;
+  other_customer uuid;
+  second_customer uuid;
+  second_quote uuid;
+  other_quote uuid;
   result jsonb;
 begin
   insert into auth.users(id, aud, role, email)
@@ -83,12 +87,80 @@ begin
   result := public.global_customer_portal_list('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
   if result->>'reason' is distinct from 'customer_access_not_granted' then raise exception 'Portal grant exceeded workspace scope: %', result; end if;
 
+  -- The same verified login can hold two grants. Each card must receive its own
+  -- documents, and a quote update must match the quote's actual granted client.
+  insert into global.clients(workspace_id,name,email,created_by)
+  values(workspace_key,'Second customer record','portal-customer@example.test',workspace_owner) returning id into second_customer;
+  insert into global.clients(workspace_id,name,email,created_by)
+  values(workspace_key,'Unrelated customer','unrelated@example.test',workspace_owner) returning id into other_customer;
+  insert into global.quotations(workspace_id,client_id,quotation_number,status,currency_code,issue_date,created_by)
+  values(workspace_key,second_customer,'PORTAL-SECOND','sent','INR',current_date,workspace_owner) returning id into second_quote;
+  insert into global.quotations(workspace_id,client_id,quotation_number,status,currency_code,issue_date,created_by)
+  values(workspace_key,other_customer,'PORTAL-PRIVATE','sent','INR',current_date,workspace_owner) returning id into other_quote;
+  perform set_config('request.jwt.claim.sub', workspace_owner::text, true);
+  result := public.global_customer_portal_grant(workspace_key,second_customer,customer_user);
+  if result->>'ok' is distinct from 'true' then raise exception 'Second portal grant failed: %',result; end if;
+  perform set_config('request.jwt.claim.sub',customer_user::text,true);
+  result := public.global_customer_portal_list_all();
+  if jsonb_array_length(result->'workspaces')<>2
+    or not exists (select 1 from jsonb_array_elements(result->'workspaces') a
+      where a->>'client_id'=customer_id::text and a#>'{documents,quotations}'='[]'::jsonb)
+    or not exists (select 1 from jsonb_array_elements(result->'workspaces') a
+      where a->>'client_id'=second_customer::text and a#>>'{documents,quotations,0,id}'=second_quote::text)
+    or result::text like '%PORTAL-PRIVATE%' then
+    raise exception 'Portal documents mixed across client grants: %',result;
+  end if;
+  result := public.global_customer_portal_respond_to_quotation(workspace_key,other_quote,'accept');
+  if result->>'ok' is distinct from 'false' then raise exception 'Unrelated response succeeded'; end if;
+  result := public.global_customer_portal_respond_to_quotation(workspace_key,second_quote,null);
+  if result->>'reason' is distinct from 'invalid_response' then raise exception 'Null response was accepted'; end if;
+  result := public.global_customer_portal_respond_to_quotation(workspace_key,second_quote,'accept');
+  if result->>'ok' is distinct from 'true' then raise exception 'Authorized response failed: %',result; end if;
+  update global.clients set email='changed@example.test' where id=second_customer;
+  result := public.global_customer_portal_list_all();
+  if jsonb_array_length(result->'workspaces')<>1 then raise exception 'Old email kept access: %',result; end if;
+
   perform set_config('request.jwt.claim.sub', workspace_owner::text, true);
   result := public.global_customer_portal_revoke(workspace_key, access_id);
   if result->>'ok' is distinct from 'true' then raise exception 'Customer revocation failed: %', result; end if;
   perform set_config('request.jwt.claim.sub', customer_user::text, true);
   result := public.global_customer_portal_list(workspace_key);
   if result->>'reason' is distinct from 'customer_access_not_granted' then raise exception 'Revoked customer grant retained access: %', result; end if;
+end $$;
+
+
+do $$
+declare
+  workspace_key constant uuid := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  owner_id constant uuid := '66666666-6666-4666-8666-666666666666';
+  supplier_user constant uuid := '00000000-0000-4000-8000-000000000988';
+  vendor uuid;
+  other_vendor uuid;
+  result jsonb;
+begin
+  perform set_config('session_replication_role','replica',true);
+  insert into auth.users(id,aud,role,email) values(supplier_user,'authenticated','authenticated','approved-vendor@example.test');
+  perform set_config('session_replication_role','origin',true);
+  insert into global.suppliers(workspace_id,name,email,created_by)
+  values(workspace_key,'Approved vendor','approved-vendor@example.test',owner_id) returning id into vendor;
+  insert into global.suppliers(workspace_id,name,email,created_by)
+  values(workspace_key,'Private vendor','private-vendor@example.test',owner_id) returning id into other_vendor;
+  insert into global.supplier_onboarding_profiles(workspace_id,supplier_id,legal_name,contact_name,email,status)
+  values (workspace_key,vendor,'Approved vendor','Contact','approved-vendor@example.test','approved'),
+         (workspace_key,other_vendor,'Private vendor','Contact','private-vendor@example.test','approved');
+  insert into global.purchase_orders(workspace_id,supplier_id,supplier_name,supplier_reference,status,currency_code,created_by)
+  values (workspace_key,vendor,'Approved vendor','visible-order','ordered','INR',owner_id),
+         (workspace_key,vendor,'Approved vendor','hidden-draft','draft','INR',owner_id),
+         (workspace_key,other_vendor,'Private vendor','hidden-vendor','ordered','INR',owner_id);
+  perform set_config('request.jwt.claim.sub',supplier_user::text,true);
+  if public.main_workspace_supplier_portal_orders() is distinct from '[]'::jsonb then raise exception 'Unverified supplier could read orders'; end if;
+  update auth.users set email_confirmed_at=now() where id=supplier_user;
+  result := public.main_workspace_supplier_portal_orders();
+  if jsonb_array_length(result)<>1 or result#>>'{0,supplier_reference}' is distinct from 'visible-order' then
+    raise exception 'Supplier order scope failed: %',result;
+  end if;
+  update global.supplier_onboarding_profiles set status='rejected' where workspace_id=workspace_key and supplier_id=vendor;
+  if public.main_workspace_supplier_portal_orders() is distinct from '[]'::jsonb then raise exception 'Revoked supplier could read orders'; end if;
 end $$;
 
 rollback;

@@ -1,9 +1,11 @@
+import AccountSecurity from "@/components/workspace/AccountSecurity";
+import WorkspaceAuditViewer from "@/components/workspace/WorkspaceAuditViewer";
 import NovaBudget from "@/components/workspace/NovaBudget";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
-import { Copy, FileSignature, KeyRound, MessageCircle, ScanText, RefreshCw, ShieldCheck, Search, Landmark, Boxes, Workflow, Users, ArrowRight, BarChart3, Truck, CalendarClock, FileText, Activity } from "lucide-react";
+import { Copy, Link2, FileSignature, KeyRound, MessageCircle, ScanText, RefreshCw, ShieldCheck, Search, Landmark, Boxes, Workflow, Users, ArrowRight, BarChart3, Truck, CalendarClock, FileText, Activity } from "lucide-react";
 import WorkspaceEnterpriseControls from "@/components/workspace/WorkspaceEnterpriseControls";
 import WorkspaceRecurringInvoices from "@/components/workspace/WorkspaceRecurringInvoices";
 import WorkspaceSalesDocuments from "@/components/workspace/WorkspaceSalesDocuments";
@@ -148,11 +150,11 @@ export default function WorkspacePlatformPage() {
   const scopes=["workspace.read","invoices.read","clients.read","expenses.read","leads.read","leads.write","inventory.read","suppliers.read","mcp.read"];
   const isAdmin = ["admin","manager"].includes(user?.role);
   const toolDirectory = {
-    integrations: [{ slug: "signature-audit", title: "Electronic signatures", description: "Create and manage secure, expiring signature requests.", Icon: FileSignature }, { slug: "document-ocr", title: "Document OCR & AI", description: "Extract review-ready information from business documents.", Icon: ScanText }, { slug: "whatsapp-cloud", title: "WhatsApp Cloud", description: "Manage customer messaging with consent and delivery tracking.", Icon: MessageCircle }, { slug: "public-api", title: "Public API & MCP", description: "Create scoped API keys and connect approved integrations.", Icon: KeyRound }, { slug: "integration-registry", title: "Integration registry", description: "Track provider setup and evidence-based connection status.", Icon: ShieldCheck }, { slug: "automation-rules", title: "Business automations", description: "Create event-driven review tasks with an auditable run history.", Icon: Workflow }, { slug: "document-vault", title: "Private document vault", description: "Organise business files in private workspace storage.", Icon: FileText }],
-    finance: [{ slug: "gst-compliance", title: "GST compliance", description: "Work with tax compliance and return preparation tools.", Icon: Landmark }, { slug: "bank-accounting", title: "Bank & accounting", description: "Reconcile bank activity and manage accounting workflows.", Icon: RefreshCw }, { slug: "analytics", title: "Business analytics", description: "Explore business performance and financial insights.", Icon: BarChart3 }],
+    integrations: [{ slug: "provider-setup", title: "Provider setup", description: "Check what you need for Shopify, marketplaces, Meta and payments.", Icon: Link2 }, { slug: "developer-docs", path: "/developers", title: "Developer Docs", description: "API examples, permissions, key rotation and webhook setup.", Icon: FileText }, { slug: "signature-audit", title: "Electronic signatures", description: "Create and manage secure, expiring signature requests.", Icon: FileSignature }, { slug: "document-ocr", title: "Document OCR & AI", description: "Extract review-ready information from business documents.", Icon: ScanText }, { slug: "whatsapp-cloud", title: "WhatsApp Cloud", description: "Manage customer messaging with consent and delivery tracking.", Icon: MessageCircle }, { slug: "public-api", title: "Public API & MCP", description: "Create scoped API keys and connect approved integrations.", Icon: KeyRound }, { slug: "integration-registry", title: "Integration registry", description: "Track provider setup and evidence-based connection status.", Icon: ShieldCheck }, { slug: "automation-rules", title: "Business automations", description: "Create event-driven review tasks with an auditable run history.", Icon: Workflow }, { slug: "document-vault", title: "Private document vault", description: "Organise business files in private workspace storage.", Icon: FileText }],
+    finance: [{ slug: "financial-intelligence", path: "/workspace/financial-intelligence", title: "Financial Intelligence", description: "Cash forecast, budgets, profitability and source entries.", Icon: BarChart3 }, { slug: "gst-compliance", title: "GST compliance", description: "Work with tax compliance and return preparation tools.", Icon: Landmark }, { slug: "bank-accounting", title: "Bank & accounting", description: "Reconcile bank activity and manage accounting workflows.", Icon: RefreshCw }, { slug: "analytics", title: "Business analytics", description: "Explore business performance and financial insights.", Icon: BarChart3 }],
     inventory: [{ slug: "serial-traceability", title: "Serial traceability", description: "Track serialised items and their movement history.", Icon: Boxes }],
     operations: [{ slug: "supplier-portal", title: "Supplier portal", description: "Coordinate supplier onboarding and collaboration.", Icon: Truck }, { slug: "sales-documents", title: "Sales documents", description: "Prepare sales orders and supporting business documents.", Icon: FileText }, { slug: "recurring-invoices", title: "Recurring invoices", description: "Manage repeat billing schedules and invoice runs.", Icon: CalendarClock }],
-    security: [{ slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity }],
+    security: [{ slug: "account-security", title: "Account security & audit", description: "Manage your authenticator, sign out other sessions and review the workspace audit log.", Icon: ShieldCheck }, { slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity }],
   };
   const selectedTool = (toolDirectory[activeGroup] || []).find((item) => item.slug === toolParam);
   const selectedGroupTitle = { integrations: "Connected apps", finance: "Finance & tax", inventory: "Inventory traceability", operations: "Sales & suppliers", security: "Team & approvals" }[activeGroup];
@@ -228,12 +230,31 @@ export default function WorkspacePlatformPage() {
        "Sales & suppliers Sales orders, delivery challans, credit/debit notes, recurring invoices and supplier onboarding.",
        "Team & approvals Approval policies, approval requests and time-bound delegated permissions."
      ].some(label=>label.toLowerCase().includes(search.trim().toLowerCase()))&&<p className="rounded-xl border border-dashed border-slate-300 bg-white p-6 text-center text-sm text-slate-500">No matching category. Try a shorter search.</p>}
-     {groupParam && !toolParam && <section aria-label="Tools in this category" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(toolDirectory[activeGroup] || []).map((tool) => <Link key={tool.slug} to={"/platform/"+groupParam+"/"+tool.slug} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"><span className={"flex h-10 w-10 items-center justify-center rounded-xl "+groupToneClasses[activeGroup].icon}><tool.Icon className="h-5 w-5"/></span><h2 className="mt-4 text-sm font-bold text-slate-900">{tool.title}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700">Open workspace <ArrowRight className="h-3.5 w-3.5"/></span></Link>)}</section>}
+     {groupParam && !toolParam && <section aria-label="Tools in this category" className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">{(toolDirectory[activeGroup] || []).map((tool) => <Link key={tool.slug} to={tool.path || "/platform/"+groupParam+"/"+tool.slug} className="group rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition-all hover:-translate-y-0.5 hover:border-slate-300 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500"><span className={"flex h-10 w-10 items-center justify-center rounded-xl "+groupToneClasses[activeGroup].icon}><tool.Icon className="h-5 w-5"/></span><h2 className="mt-4 text-sm font-bold text-slate-900">{tool.title}</h2><p className="mt-1 text-xs leading-5 text-slate-600">{tool.description}</p><span className="mt-4 inline-flex items-center gap-1 text-xs font-semibold text-violet-700">Open workspace <ArrowRight className="h-3.5 w-3.5"/></span></Link>)}</section>}
      {toolParam && <section className="space-y-4">
        <div className="flex flex-wrap items-end justify-between gap-2">
          <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">Selected workspace</p><h2 className="mt-1 text-lg font-bold text-slate-950">{({integrations:"Connected apps",finance:"Finance & tax",inventory:"Inventory traceability",operations:"Sales & suppliers",security:"Team & approvals"})[activeGroup]}</h2></div>
          <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold text-slate-500">Changes are saved to this workspace</span>
        </div>
+       {toolParam === "account-security" && <div className="space-y-4">
+         <AccountSecurity key={user.id} />
+         <WorkspaceAuditViewer key={workspaceId} workspaceId={workspaceId} />
+       </div>}
+       {toolParam === "provider-setup" && <section className="grid gap-3 sm:grid-cols-2">
+         {[
+           ["Shopify", "Create a Shopify app and configure its signing secret. Use Integration registry to verify an inbound test event.", "/platform/integrations/integration-registry"],
+           ["IndiaMART", "Request CRM lead API access for your seller account. Provider format still needs verification.", "/developers"],
+           ["TradeIndia", "Confirm which lead export or API access your seller plan includes. Provider format still needs verification.", "/developers"],
+           ["Meta Lead Ads", "Confirm that your Meta app and Page can access lead forms. Provider format still needs verification.", "/developers"],
+           ["Cashfree", "Use a sandbox merchant account to check the existing India payment flow.", "/platform/integrations/integration-registry"],
+           ["Paddle", "Use a sandbox seller account to check the existing international subscription flow.", "/platform/integrations/integration-registry"],
+         ].map(([provider, instructions, path]) => <article key={provider} className="space-y-2 rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
+           <h3 className="font-semibold">{provider}</h3>
+           <p className="text-xs font-semibold text-amber-900">PENDING CREDENTIALS · Provider setup</p>
+           <p className="text-sm">{instructions}</p>
+           <Link className="inline-flex min-h-11 items-center font-semibold text-[#123BB0] underline" to={path}>{path === "/developers" ? "API guide" : "Integration registry"}</Link>
+         </article>)}
+       </section>}
        {activeGroup==="integrations"&&<div className="space-y-4">{toolParam==="signature-audit"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><FileSignature className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Electronic signature audit</h2></div>
       <p className="mt-1 text-xs text-slate-500">Creates a one-time, expiring signing link and immutable consent/audit record. This is not a qualified eIDAS, Aadhaar eSign or government-certified signature.</p>

@@ -206,3 +206,65 @@ Daily email and WhatsApp brief delivery remain pending. Unusual-expense threshol
 - [ ] Compare the Home cash balance and overdue amount with the Books reports for the same date.
 - [ ] Open a sample duplicate expense or missing-date invoice from its alert.
 - [ ] Compare ticket, task and payroll counts to their work screens.
+
+## Phase 11 — Financial Intelligence
+
+The Financial Intelligence page links to the existing cash forecast and business health tools. It adds monthly budgets versus posted ledger actuals, independently reviewed expense claims, and fixed asset depreciation drafts. Gross margin groups reconciled invoices by product or customer and shows the source journal IDs and coverage. Amounts stay grouped by currency. Entries with missing FX data flag partial budget actuals.
+
+The finance migration adds scoped budgets, fixed assets and claims. The SQL fixtures verified draft exclusion, posted actuals, variance, source journal IDs, depreciation retries, independent claim decisions and cross-workspace denial. The reconciled product and customer fixture returned the expected gross margin with two journal sources. The local global regression run passed 980 tests and the assistant run passed 291.
+
+The margin view covers posted eligible invoices before returns and operating costs. Fixed asset drafts use straight-line depreciation. Expense claim approval records a decision and leaves reimbursement to existing Books workflows. Hosted finance is UNVERIFIED.
+
+### Owner checklist
+
+- [ ] Compare a monthly budget and its variance with sample posted journal entries in Books.
+- [ ] Verify a reconciled product and customer margin against invoice and COGS journals.
+- [ ] Ask another team member to approve a sample expense claim.
+- [ ] Generate the same monthly depreciation draft twice and check that Books shows one entry.
+
+
+## Approved Workspace pages
+
+- Kept the existing page layouts and forms. Added the approved shared navigation, blue buttons, soft cards and public link styling. Added the missing Developer Docs route and entry points within the existing sections.
+- Changed the route and shell files, Sales, CRM, Team, Settings and Tools links, and Business OS page styles. The Workspaces maintain the existing record checks and currency settings.
+- Owner check. Open Tasks from Home, Contracts from Sales, Pipelines/Campaigns/Support from CRM, HR & Payroll from Team, Data Import from Settings, and Finance/Developer Docs from Tools on a phone.
+
+## Phase 12 — Portals
+
+- Updated verified customer grants so each client record lists its own documents. Quotation acceptance uses the exact record on the grant. Added paid amounts and status for linked contract requests, and added approved supplier purchase-order and goods-receipt views.
+- Changed the party-portal migration, customer and supplier screens and SQL tests. No new tables. Tests cover an identity with two customer grants, an unrelated quotation, revoked grants, a changed email, unverified suppliers, and supplier draft separation.
+- Open. The supplier view displays the 100 most recent shared orders. Customer payment collection, private supplier documents and access on a hosted test project are UNVERIFIED.
+- Owner check. Sign in as two customers and two suppliers. Each should see only records shared for their own account.
+
+## Phase 13 — Integrations
+
+- Added the Developer Docs and provider setup pages under Connected apps. Reused scoped API keys, rotation by replacement and revocation, signed webhook subscriptions, and the webhook worker retry history.
+- Changed route, tools directory and browser fixture. No new tables. IndiaMART, TradeIndia, and Meta Lead Ads still need live adapters. Provider credentials and hosted delivery remain UNVERIFIED.
+- Owner check. Read an invoice with a restricted test key, verify the replacement key, then revoke the old one. Send a signed test webhook from a sandbox account.
+
+## Phase 14 — Multi-entity consolidation
+
+- Added an entry point to existing entity and branch balances, same-transaction eliminations, management FX translation and supplier FX reconciliation within Financial Intelligence.
+- Changed the route, Finance links and browser fixture. No new tables. The SQL regression tests cover cross-branch scope, eliminations and missing FX rates. Posting intercompany transactions from this screen is open. Hosted statutory consolidation is UNVERIFIED.
+- Owner check. Compare two entities and the group balances for a known month, then review the exact journals in each elimination.
+
+## Phase 15 — Enterprise security
+
+- Added a workspace audit viewer and SQL access checks using the existing Team audit permission and workspace scope. Added optional authenticator registration, sign-out of other sessions and opt-in company sign-in. Added explicit deny policies to existing server-only tables identified in the migration replay.
+- Changed audit migration, account security UI, login, environment example, SQL tests and database CI test list. No new tables. Restored the disposable database in a separate runtime and verified marker data and audit permissions.
+- Open. Hosted SSO configuration, mandatory MFA enforcement, leaked-password protection, and the production backup schedule and restore remain UNVERIFIED.
+- Owner check. Verify the authenticator and other-device sign-out in a test account. Ask a staff account to open the audit viewer.
+
+## Phase 16 — Mobile and industry templates
+
+- Added the install start URL and a network-only Service Worker that can serve a generic offline notice. A disconnected task save leaves the draft in the open form so the user can reconnect and retry through the existing idempotent task write. Existing industry choices still use the main onboarding wizard.
+- Changed the manifest, worker, offline screen, Tasks form and browser tests. No new tables or stored offline workspace data. Offline attendance queues, persistent task sync, automatic industry accounting/product/automation seeding, and physical phone install remain UNVERIFIED.
+- Owner check. Try installing on a phone, open the app without a connection, reconnect and start an invoice from a sample industry workspace.
+
+## Combined verification for the approved pages and Phases 12–16
+
+- Unified Vite build, ESLint, TypeScript, repository hygiene, migration version checks and architecture checks passed.
+- 980 global unit and contract checks, 291 Nova checks, 13 membership checks, 3 workspace checks, 7 invoice utility checks, 7 architecture checks and 10 API/webhook checks passed.
+- All 54 Playwright checks passed with synthetic accounts and mocked providers. The run included all seven countries, portal tickets and supplier orders, developer docs, entity reports, audit viewer, shared mobile navigation and offline recovery.
+- The isolated SQL replay included the Business OS phases, customer and supplier access, entity/FX cases, audit isolation and a restore of the test database. The resulting public and global schemas had no RLS-enabled table without a policy, and the 344 security-definer routines in those schemas all had an explicit search path and denied anonymous execution.
+- Hosted Supabase settings, provider delivery and device-specific install behavior remain UNVERIFIED.

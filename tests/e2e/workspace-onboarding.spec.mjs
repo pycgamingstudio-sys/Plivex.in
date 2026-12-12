@@ -83,6 +83,15 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if (path === "/rest/v1/rpc/main_workspace_supplier_portal_orders") return respond([{
+        id: "supplier-order-fixture", workspace_name: "Fixture buyer", supplier_name: "Fixture supplier",
+        supplier_reference: "PO-FIXTURE", order_date: "2026-01-01", status: "received", currency_code: currency, subtotal_minor: "10000", receipts: 1,
+      }]);
+      if (path === "/rest/v1/rpc/main_workspace_entity_trial_balance") return respond({ ok: true, available: false });
+      if (path === "/rest/v1/rpc/main_workspace_read_audit") return respond([{
+        id: "audit-fixture", action: "task.created", entity_id: "task-fixture", entity_type: "task", metadata: {}, occurred_at: "2026-01-01T00:00:00Z",
+      }]);
+      if (path === "/auth/v1/factors") return respond([]);
       if(path==="/rest/v1/rpc/main_workspace_profitability")return respond({eligible:1,examined:2,source_journals:[],rows:[{group_id:"product-fixture",label:"Fixture hardware",currency_code:currency,revenue_minor:10000,cogs_minor:4000,margin_minor:6000}]});
       if(path==="/rest/v1/rpc/main_workspace_budget_report")return respond({currency,accounts:[{id:"budget-fixture",name:"Software",budget:200,actual:125,variance:-75,missing_fx:0,line_count:1,entries:[{entry_id:"fixture",entry_number:"JE-1",entry_date:"2026-12-01",amount:125}]}]});
       if(path==="/rest/v1/rpc/main_workspace_owner_brief")return respond({day:"2026-12-12",cash:null,tasks:2,tickets:{open:1,late:1},payroll:null,stock:null,alerts:[]});
@@ -240,8 +249,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("button",{name:"Calculate",exact:true}).click();
       await page.getByRole("button",{name:"Request payroll approval",exact:true}).click();
       await expect(page.getByRole("button",{name:"Finalize approved run"})).toBeVisible();
-      await page.goto("/workspace/tasks");
+      await page.goto("/workspace/dashboard");
+      await page.getByRole("link", { name: "View my tasks" }).click();
+      await expect(page).toHaveURL(/workspace\/tasks\?mine=1/);
       await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
+      const homeMenu = page.getByRole("navigation", { name: "Main workspace navigation" });
+      await expect(homeMenu.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Books", "More"]);
       await page.getByLabel("Task title").fill("Call Mira about the invoice");
       await page.getByLabel("Due date", { exact: true }).fill("2026-01-15");
       await page.getByRole("button", { name: "Create task", exact: true }).click();
@@ -271,6 +285,14 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.setViewportSize({ width: 1365, height: 900 });
     }
     if(countryCode==="US"){
+      await page.goto("/platform/integrations");
+      await page.getByRole("link", { name: /Developer Docs/ }).click();
+      await expect(page).toHaveURL("/developers");
+      await expect(page.getByRole("heading", { name: "Rotate an API key" })).toBeVisible();
+      await page.getByRole("link", { name: "← Connected apps" }).click();
+      await page.getByRole("link", { name: /Provider setup/ }).click();
+      await expect(page.getByRole("heading", { name: "IndiaMART" })).toBeVisible();
+      await expect(page.getByText(/PENDING CREDENTIALS/)).toHaveCount(6);
       await page.goto("/platform/integrations/automation-rules");
       await page.getByPlaceholder("Rule name").fill("Review signed contract");
       await page.locator("select").filter({has:page.getByRole("option",{name:"Contract signed",exact:true})}).selectOption("business.contract_signed");
@@ -288,6 +310,15 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByText(/Software · Budget/).click();
       await expect(page.getByText(/JE-1/)).toBeVisible();
       await expect(page.getByText(/Fixture hardware · Revenue/)).toBeVisible();
+      await page.getByRole("link", { name: "Entity consolidation" }).click();
+      await page.getByLabel("From", { exact: true }).fill("2026-01-01");
+      await page.getByLabel("Through", { exact: true }).fill("2026-01-31");
+      await page.getByRole("button", { name: "Run report" }).click();
+      await expect(page.getByText("This workspace has no linked entity ledger.")).toBeVisible();
+      await page.goto("/platform/security/account-security");
+      await expect(page.getByText("task · created")).toBeVisible();
+      await page.getByText("task · created").click();
+      await expect(page.getByText("task · task-fixture")).toBeVisible();
     }
     if(countryCode==="CA"){
       await page.goto("/platform/security/enterprise-controls");
@@ -379,6 +410,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByLabel("Your reply").fill("I can share the delivery reference.");
       await page.getByRole("button", { name: "Send reply" }).click();
       await expect(page.getByText("I can share the delivery reference.")).toBeVisible();
+      await page.goto("/supplier-portal");
+      await expect(page.getByText(/PO-FIXTURE/)).toBeVisible();
+      await expect(page.getByText("1 goods receipt(s) recorded")).toBeVisible();
     }
     for (const restrictedRole of restrictedRoles) {
       role = restrictedRole;

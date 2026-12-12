@@ -1,3 +1,4 @@
+import SupplierOrders from "@/components/workspace/SupplierOrders";
 import { useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
 
@@ -14,6 +15,10 @@ const countries = [
 
 export default function SupplierPortalPage() {
   const token = new URLSearchParams(window.location.search).get("token") || "";
+  return token ? <SupplierInvitation token={token} /> : <SupplierOrders />;
+}
+
+function SupplierInvitation({ token }) {
   const [form, setForm] = useState(initialForm);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);

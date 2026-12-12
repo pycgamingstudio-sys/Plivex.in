@@ -1,3 +1,4 @@
+import WorkspaceSearch from "@/components/workspace/WorkspaceSearch";
 import "@/components/dashboard/dashboard-review.css";
 import { useState, useEffect } from "react";
 import { useNavigate, NavLink } from "react-router-dom";
@@ -42,7 +43,7 @@ const TABS = [
   { id: "reconciliation", label: "Reconcile", icon: RefreshCw },
 ];
 
-export default function Dashboard({ initialTab, initialSub, initialIntent, openMoreOnMount = false }) {
+export default function Dashboard({ initialTab, initialSub, initialIntent, workspacePage, workspaceTitle, openMoreOnMount = false }) {
   const [tab, setTab] = useState(initialTab || "dashboard");
   useEffect(() => {
     if (initialTab) setTab(initialTab);
@@ -63,7 +64,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
   const { isPremium, openPaywall, planName, plan, planLoading, canAccess } = usePaywall();
   const { user } = useAuth();
   const { features: workspaceFeatures, ready: workspaceFeaturesReady } = useWorkspaceFeatures(user?.workspace_id);
-  const { role, isAccountant } = useRole();
+  const { role, isAccountant, canAccessRoute } = useRole();
   useEffect(() => {
     seedDashboard();
     // Best-effort daily reminder sweep — true server-side cron requires scheduled workflows on a paid plan.
@@ -71,10 +72,17 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
     const sweep = setInterval(processDueReminders, 30 * 60 * 1000);
     return () => clearInterval(sweep);
   }, []);
-  const go = (t, i = null) => { setTab(t); setIntent(i); window.scrollTo({ top: 0 }); };
+  const go = (t, i = null) => {
+    if (workspacePage) {
+      navigate("/dashboard", { state: { initialTab: t, initialIntent: i } });
+      return;
+    }
+    setTab(t); setIntent(i); window.scrollTo({ top: 0 });
+  };
   const createInvoice = () => navigate("/invoice-builder", { state: { newInvoice: true } });
   const consume = () => setIntent(null);
   const visibleTabs = TABS.filter((t) => {
+    if (t.id === "team" && user?.workspace_id && !canAccessRoute("/team-management")) return true;
     if (!canAccessTab(role, t.id)) return false;
     if (t.id === "stock") return user?.workspace_type === "business" || workspaceFeatures.includes("stock");
     if (t.id === "team") return user?.workspace_type === "business" || workspaceFeatures.includes("team");
@@ -120,6 +128,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
   );
   const mobilePages = [...morePages, ...pages.filter((page) => !morePages.some(({ to }) => to === page.to))];
   const teamUnlocked = canAccess("team_management");
+  const PageTitle = workspacePage ? "div" : "h1";
 
   return (
     <div className={`plivex-dashboard min-h-screen bg-slate-50 text-slate-900 ${isDark ? "dark" : ""}`} data-theme={isDark ? "dark" : "light"}>
@@ -189,7 +198,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
       <div className="md:pl-64">
         <header className="plivex-review-header sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/90 backdrop-blur-xl">
           <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-3 sm:px-6">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><active.icon className="h-5 w-5 shrink-0 text-[#123BB0]" /><h1 className="min-w-0 max-w-full break-words text-[15px] font-bold leading-tight tracking-[-0.03em] sm:text-[17px]">{active.label}</h1></div>
+            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><active.icon className="h-5 w-5 shrink-0 text-[#123BB0]" /><PageTitle className="min-w-0 max-w-full break-words text-[15px] font-bold leading-tight tracking-[-0.03em] sm:text-[17px]">{workspaceTitle || active.label}</PageTitle></div>
             <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
               <span className="hidden rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 sm:inline">{`● ${planName || "Free"}`}</span>
               <span data-testid="active-workspace-edition" className="hidden rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-900 sm:inline-flex">Workspace · {getCountryByCode(user?.country_code)?.name || "Choose country"}</span>
@@ -209,6 +218,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
           </div>
         </header>
         <main className="plivex-dashboard-main p-4 pb-24 sm:p-6 md:pb-6">
+          {workspacePage ? <>{user?.workspace_id && <div className="mb-3 flex justify-end"><WorkspaceSearch workspaceId={user.workspace_id} /></div>}{workspacePage}</> : <>
           {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={canAccess("team_management")} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}
@@ -218,8 +228,13 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, openM
           {tab === "crm" && <CrmTab intent={intent} onConsumeIntent={consume} />}
           {tab === "stock" && <StockTab />}
           {tab === "warehouses" && <IndiaPart4Tab user={user} />}
-          {tab === "team" && (teamUnlocked ? <TeamManagement /> : <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm"><Lock className="mx-auto h-8 w-8 text-[#6D28D9]" /><h2 className="mt-3 text-lg font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to add and manage workspace members.</p><button onClick={openPaywall} className="mt-5 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-sm font-bold text-white">Upgrade to Pro</button></div>)}
+          {tab === "team" && !canAccessRoute("/team-management") && <section className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
+            <h2 className="font-semibold">Team</h2>
+            <NavLink to="/workspace/hr" className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-[#123BB0] px-3 text-sm font-semibold text-white">HR &amp; Payroll</NavLink>
+          </section>}
+          {tab === "team" && canAccessRoute("/team-management") && (teamUnlocked ? <TeamManagement /> : <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm"><Lock className="mx-auto h-8 w-8 text-[#6D28D9]" /><h2 className="mt-3 text-lg font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to add and manage workspace members.</p><NavLink to="/workspace/hr" className="mt-3 block text-sm font-semibold text-[#123BB0] underline">HR &amp; Payroll</NavLink><button onClick={openPaywall} className="mt-5 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-sm font-bold text-white">Upgrade to Pro</button></div>)}
           {tab === "reconciliation" && <ReconciliationTab />}
+          </>}
         </main>
       </div>
 

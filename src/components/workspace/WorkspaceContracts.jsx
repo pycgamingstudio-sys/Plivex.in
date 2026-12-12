@@ -98,7 +98,7 @@ export default function WorkspaceContracts() {
       setLink(data.signUrl); refresh(n=>n+1);
     } catch (issue) { setError(issue.message); } finally { setBusy(false); }
   };
-  return <main className="mx-auto max-w-4xl space-y-4 p-4">
+  return <div className="mx-auto max-w-4xl space-y-4 p-4">
     <h1 className="text-2xl font-bold">Contracts</h1><p>Electronic signatures need legal review for your country and document type.</p>
     {error && <p role="alert">{error} <button onClick={()=>{setError("");refresh(n=>n+1);}}>Retry</button></p>}
     {notice && <p role="status">{notice}</p>}
@@ -126,5 +126,5 @@ export default function WorkspaceContracts() {
         {r.status!=="signed" && <Button disabled={busy} onClick={()=>getLink(r.id)}>Get approved signing link</Button>}</div>)}
       {link && <label>Signing link<input readOnly value={link} className={field} onFocus={e=>e.target.select()}/></label>}
     </section>}
-  </main>;
+  </div>;
 }

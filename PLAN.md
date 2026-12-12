@@ -22,3 +22,8 @@ Work starts from PR #260 commit `75f62137` on `feature/business-os`. The Main Wo
 | 16. Mobile and templates | Existing mobile layouts, onboarding and industry presets. Add offline work for approved low-risk records. | Test device reconnect, conflicts, draft isolation and time to first invoice. |
 
 Phase gates include unit, database and browser coverage, a full regression run, and a report entry. Approval snapshots bind actions to the data reviewed. Retry keys prevent duplicate effects. New tables have workspace policies and retained history. When an integration, rule set, or hosted path cannot be exercised, record it as UNVERIFIED. Stop the sequence if a phase cannot pass its required gates.
+
+
+## Approved navigation and later phase decisions
+
+Use the Dashboard menu for the new Workspace screens, with Sales and CRM section links, HR under Team, imports under Settings, and Finance and Connected Apps under Tools. Public recipient links keep their direct routes. Reuse the party portal identities, permission-checked APIs and ledger readers. Supplier orders require an approved onboarding profile plus a currently verified email. Audit readers require both Team audit permission and full-workspace scope. The offline worker stores a generic reconnect page and lets the server handle retries after reconnect. No historical table or record conversion is required.

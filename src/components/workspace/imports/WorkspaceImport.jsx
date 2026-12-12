@@ -47,7 +47,7 @@ export default function WorkspaceImport(){
       setBatch(cmd==="preview"?id:null);refresh(n=>n+1);setNotice(cmd==="preview"?data.count+" rows passed the dry run.":cmd==="apply"?data.count+" rows imported.":cmd==="request_rollback"?"Rollback sent for independent approval.":cmd==="rollback"?"Batch rolled back.":"Preview discarded.");
     }catch(e){setError(e.message);}finally{setPending(false);}
   }
-  return <main className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Import data</h1>
+  return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Import data</h1>
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <section className={box}><label className="block">Import into <select className={field} value={target} onChange={e=>{setTarget(e.target.value);setMap(suggestMapping(headers,fields[e.target.value]));setBatch(null);}}>
       <option value="clients">Customers</option><option value="stock">Products</option></select></label>
@@ -62,5 +62,5 @@ export default function WorkspaceImport(){
       {item.status==="applied"&&<Button disabled={pending} variant="outline" onClick={()=>run("request_rollback",item.id)}>Request rollback approval</Button>}
       {item.status==="rollback_pending"&&<Button disabled={pending} variant="outline" onClick={()=>run("rollback",item.id)}>Apply approved rollback</Button>}
       {item.status==="preview"&&<Button className="ml-2" disabled={pending} variant="outline" onClick={()=>run("discard",item.id)}>Discard preview</Button>}</p>)}</section>
-  </main>;
+  </div>;
 }

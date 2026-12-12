@@ -101,7 +101,7 @@ export default function DataImportExport() {
   return (
     <div className="space-y-4 rounded-xl border bg-card p-5">
       <div className="flex items-center gap-2"><FileUp className="h-4 w-4 text-primary" /><h3 className="text-[14px] font-bold">Data Import / Export</h3></div>
-      <a className="text-sm text-violet-700 underline" href="/workspace/import">Open guided import and dry run</a>
+      <a className="inline-flex min-h-11 items-center rounded-xl border border-blue-100 bg-blue-50 px-3 text-sm font-semibold text-[#123BB0]" href="/workspace/import">Data Import</a>
       <p className="text-[12px] text-muted-foreground">Import clients or stock from CSV exported by Zoho, Refrens or Vyapar, or back up all your workspace data. Invoices are created from the invoice builder.</p>
 
       <div className="flex flex-wrap gap-2">

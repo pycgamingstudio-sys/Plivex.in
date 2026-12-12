@@ -75,7 +75,7 @@ export default function WorkspacePipelines() {
   const pipeline=state.pipelines?.find(p=>p.id===selected), members=state.members||[],report=state.report||{};
   const owner=id=>members.find(m=>m.user_id===id)?.name || "Unassigned";
   const embeddable=pipeline?.capture_key && window.location.origin+"/lead-form/"+pipeline.capture_key;
-  return <main className="mx-auto max-w-4xl space-y-4 p-4"><h1 className="text-2xl font-bold">Sales pipelines</h1>
+  return <div className="mx-auto max-w-4xl space-y-4 p-4"><h1 className="text-2xl font-bold">Sales pipelines</h1>
     {error && <p role="alert">{error} <button onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}{notice && <p role="status">{notice}</p>}
     {state.loading?<p role="status">Loading pipelines…</p>:<>
       <label>View pipeline<select className={field} value={selected||""} onChange={e=>setParams(e.target.value?{pipeline:e.target.value}:{})}><option value="">All pipelines</option>{state.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -97,5 +97,5 @@ export default function WorkspacePipelines() {
       <section className={panel}><h2>Forecast by salesperson</h2>{!report.owners?.length?<p>No assigned deals.</p>:report.owners.map(r=><p key={String(r.owner_id)+r.currency_code}>{owner(r.owner_id)} · {money(r.weighted,r.currency_code)} · {r.deals} deals</p>)}</section>
       {pipeline && <section className={panel}><h2>Funnel conversion</h2>{state.funnel.map(r=><p key={r.stage}>{r.stage} · {r.entered} of {r.total} deals reached this stage ({r.total?Math.round(r.entered*100/r.total):0}%)</p>)}</section>}
       <section className={panel}><h2>Lost reasons</h2>{!report.losses?.length?<p>No lost deals.</p>:report.losses.map(r=><p key={r.lost_reason}>{r.lost_reason} · {r.deals}</p>)}</section>
-    </>}</main>;
+    </>}</div>;
 }

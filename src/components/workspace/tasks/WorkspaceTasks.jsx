@@ -1,3 +1,4 @@
+import "./workspace-tasks.css";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/api/backendClient";
@@ -6,7 +7,7 @@ import { Button } from "@/components/ui/button";
 import { overdueTasks, taskStatuses, todayForWorkspace } from "./taskModel.mjs";
 
 const field = "block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm";
-const taskColumns = "id,title,description,status,priority,due_date,assignee,project_id";
+const taskColumns = "id,title,description,status,priority,due_date,assignee,project_id,linked_entity_type,linked_entity_id";
 const recordTypes = new Set(["invoice", "customer", "lead", "ticket"]);
 
 export function RecordTasks({ type, id }) {
@@ -39,7 +40,7 @@ export function MyTasksCard() {
     <p aria-live="polite" className="my-2 text-sm text-slate-600">
       {!result ? "Checking tasks…" : result.error ? "Could not check overdue tasks." : `${result.count || 0} overdue`}
     </p>
-    <Link className="text-sm font-semibold text-violet-700 underline" to="/workspace/tasks?mine=1">View my tasks</Link>
+    <Link className="text-sm font-semibold text-[#123BB0] underline" to="/workspace/tasks?mine=1">View my tasks</Link>
   </section>;
 }
 
@@ -64,6 +65,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
   const [detailsError, setDetailsError] = useState("");
   const [version, setVersion] = useState(0);
   const retries = useRef(new Map());
@@ -133,6 +135,12 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
   const command = async (action, values) => {
     setBusy(true);
     setError("");
+    setNotice("");
+    if (!navigator.onLine) {
+      setError("You’re offline. Reconnect and try again. Keep this tab open to keep any text you wrote.");
+      setBusy(false);
+      return false;
+    }
     const key = JSON.stringify([workspaceId, action, values]);
     if (!retries.current.has(key)) retries.current.set(key, crypto.randomUUID());
     try {
@@ -141,6 +149,10 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       });
       if (problem || !data?.ok) throw new Error(data?.reason || "Could not save. Try again.");
       retries.current.delete(key);
+      setNotice({
+        create_task: "Task created.", create_project: "Project created.", set_status: "Status updated.",
+        comment: "Comment added.", watch: "Watching task.", unwatch: "Task unwatched.", set_invoice_followups: "Follow-up preference saved.",
+      }[action] || "Saved.");
       setVersion(current => current + 1);
       return true;
     } catch (problem) {
@@ -156,24 +168,30 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
     if (linked) Object.assign(values, { linked_entity_type: type, linked_entity_id: recordId });
     if (await command("create_task", values)) form.reset();
   };
-  const taskCard = task => <article key={task.id} className="space-y-2 rounded-xl border bg-white p-3">
+  const taskCard = task => <article key={task.id} className="task-record space-y-2 rounded-xl border bg-white p-3">
     <button type="button" className="text-left font-semibold text-violet-700" onClick={() => {
       setComments([]); setWatching(false); setSelected(task.id);
     }}>{task.title}</button>
     {task.description && <p className="whitespace-pre-wrap text-sm">{task.description}</p>}
-    {overdueTasks([task], todayForWorkspace(user?.country_code)).length > 0 && <p className="text-xs font-semibold text-red-700">Overdue</p>}
+    {overdueTasks([task], todayForWorkspace(user?.country_code)).length > 0 && <p className="task-overdue text-xs font-semibold text-red-700">Overdue</p>}
     <p className="text-xs text-slate-600">{task.priority} priority{task.due_date && " · Due " + task.due_date}</p>
+    {!linkedRecordId && <p className="text-xs text-slate-600">
+      {task.assignee === user?.id ? "Assigned to me" : members.find(member => member.user_id === task.assignee)?.name || "Assigned"}
+      {task.project_id && projects.find(project => project.id === task.project_id) && " · " + projects.find(project => project.id === task.project_id).name}
+    </p>}
+    {!linked && recordTypes.has(task.linked_entity_type) && <Link className="text-xs underline"
+      to={"/workspace/tasks?type=" + task.linked_entity_type + "&record=" + encodeURIComponent(task.linked_entity_id)}>Tasks linked to this {task.linked_entity_type}</Link>}
     <select aria-label={"Status for " + task.title} className={field} value={task.status} disabled={busy}
       onChange={e => command("set_status", { task_id: task.id, status: e.target.value, previous_status: task.status })}>
       {Object.entries(taskStatuses).map(([key, label]) => <option key={key} value={key}>{label}</option>)}
     </select>
   </article>;
 
-  return <div className="space-y-4">
+  return <div className={(linkedRecordId ? "" : "plivex-tasks-page ") + "space-y-4"}>
     {!linkedRecordId && <header><h1 className="text-xl font-bold">{linked ? `Tasks for this ${type}` : "Projects and tasks"}</h1>
       {(linked || targetTask) && <Link to="/workspace/tasks" className="text-sm text-violet-700 underline">All tasks</Link>}
     </header>}
-    <form onSubmit={create} className="grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
+    <form onSubmit={create} className="task-surface task-create grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
       <label>Task title<input name="title" className={field} maxLength={160} required /></label>
       <label>Due date<input name="due_date" className={field} type="date" /></label>
       <label>Details<textarea name="description" className={field} maxLength={4000} /></label>
@@ -188,7 +206,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       </select></label>}
       <Button type="submit" disabled={busy || !workspaceId}>Create task</Button>
     </form>
-    {canAssign && !linked && <details className="rounded-xl border p-3">
+    {canAssign && !linked && <details className="task-surface task-project rounded-xl border p-3">
       <summary className="cursor-pointer font-semibold">New project</summary>
       <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async event => {
         event.preventDefault();
@@ -205,7 +223,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
         }} />
       Create a task when an invoice is unpaid for three days past its due date
     </label>}
-    <div className="flex flex-wrap items-end gap-2">
+    <div className="task-toolbar flex flex-wrap items-end gap-2">
       <label>Search tasks<input type="search" maxLength={160} value={search} className={field} onChange={e => setSearch(e.target.value)} /></label>
       <label>Show<select className={field} value={filter} onChange={e => setFilter(e.target.value)}>
         <option value="all">Visible tasks</option><option value="mine">My tasks</option><option value="overdue">My overdue tasks</option>
@@ -214,14 +232,15 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       <Button variant="outline" aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
       <Button variant="outline" onClick={() => setVersion(current => current + 1)}>Refresh</Button>
     </div>
-    {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    {loading ? <p role="status">Loading tasks…</p> : tasks.length === 0 ? <p>No tasks to show.</p> :
+    {notice && <p role="status" className="task-state task-success text-sm">{notice}</p>}
+    {error && <p role="alert" className="task-state task-error text-sm text-red-700">{error}</p>}
+    {loading ? <p role="status" className="task-state task-loading">Loading tasks…</p> : tasks.length === 0 ? <p className="task-state task-empty">No tasks to show.</p> :
       view === "list" ? <div className="space-y-2">{tasks.map(taskCard)}</div> :
       <div className="grid gap-3 sm:grid-cols-3">{Object.entries(taskStatuses).map(([key,label]) =>
-        <section key={key} className="space-y-2 rounded-xl bg-slate-50 p-2">
+        <section key={key} data-task-column={key} className="task-surface space-y-2 rounded-xl bg-slate-50 p-2">
           <h2 className="font-semibold">{label}</h2>{tasks.filter(task => task.status === key).map(taskCard)}
         </section>)}</div>}
-    {tasks.some(task => task.id === selected) && <section className="space-y-2 rounded-xl border p-3" aria-label="Task discussion">
+    {tasks.some(task => task.id === selected) && <section className="task-surface task-discussion space-y-2 rounded-xl border p-3" aria-label="Task discussion">
       <h2 className="font-semibold">Comments and watching</h2>
       {detailsError && <p role="alert">{detailsError}</p>}
       {comments.length === 0 && <p className="text-sm">No comments yet.</p>}

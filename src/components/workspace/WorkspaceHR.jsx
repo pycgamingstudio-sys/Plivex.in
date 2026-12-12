@@ -58,7 +58,7 @@ export default function WorkspaceHR(){
      <option value="">Select</option>{data[type].map(o=><option key={o.id} value={o.id}>{o.name||o.period||o.id}</option>)}</select>:
      <input name={key} className={field} type={type||"text"} step={type==="number"?"any":undefined} required={!optional}/>}</label>)}
    <Button disabled={busy}>Save {label.toLowerCase()}</Button></form></details>;};
- return <main className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Team HR and payroll</h1>
+ return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Team HR and payroll</h1>
   {error&&<p role="alert">{error} <button onClick={()=>refresh(x=>x+1)}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
   {!data?<p>Loading HR records…</p>:<>
    <section className={panel}><h2>Attendance</h2><Button disabled={busy} onClick={()=>run("check_in")}>Check in</Button> <Button disabled={busy} onClick={()=>run("check_out")}>Check out</Button>
@@ -75,5 +75,5 @@ export default function WorkspaceHR(){
    <section className={panel}><h2>Run payroll</h2>{!data.runs.length&&<p>No payroll runs.</p>}{data.runs.filter(r=>!params.get("run")||r.id===params.get("run")).map(r=><div key={r.id}><p>{r.period} · {r.status} {r.journal_id&&"· Posted to Books"}</p>
     <p>Gross {data.slips.filter(s=>s.run_id===r.id).reduce((n,s)=>n+Number(s.gross),0).toFixed(2)} · net {data.slips.filter(s=>s.run_id===r.id).reduce((n,s)=>n+Number(s.net),0).toFixed(2)} (loaded payslips)</p>
     {r.status!=="finalized"&&<Button disabled={busy} onClick={()=>run(({draft:"calculate",review:"request",awaiting_approval:"finalize"})[r.status],{run:r.id})}>{({draft:"Calculate",review:"Request payroll approval",awaiting_approval:"Finalize approved run"})[r.status]}</Button>}</div>)}</section>
-  </>}</main>;
+  </>}</div>;
 }

@@ -54,7 +54,7 @@ export default function WorkspaceCampaigns(){
   const options=(list)=>list.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
   const channel=<label>Channel<select name="channel" className={field}><option value="email">Email</option><option value="whatsapp">WhatsApp</option></select></label>;
   const current=data?.campaigns.find(r=>r.id===selected);
-  return <main className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Campaigns</h1>
+  return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Campaigns</h1>
     {error && <p role="alert">{error} <button onClick={()=>refresh(x=>x+1)}>Retry</button></p>}
     {notice && <p role="status">{notice}</p>}{!data?<p>Loading campaigns…</p>:<>
       <details className={section}><summary>Customer consent</summary><form onSubmit={submit("consent")}><label>Customer<select name="customer" required className={field}>{options(data.customers)}</select></label>{channel}
@@ -83,5 +83,5 @@ export default function WorkspaceCampaigns(){
         }catch(e){setError(e.message);}finally{setBusy(false);}}}>Send due messages</Button>}
         {current.status==="awaiting_approval" && <Button disabled={busy} onClick={()=>run("queue",{campaign:selected})}>Queue approved campaign</Button>}</section>}
       <p>Live delivery requires a configured provider and country review.</p>
-    </>}</main>;
+    </>}</div>;
 }

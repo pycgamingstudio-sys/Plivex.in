@@ -1,3 +1,4 @@
+import { useRole } from "@/lib/roles";
 import { Link } from "react-router-dom";
 import { RecordTasks } from "./tasks/WorkspaceTasks";
 import { useCallback,useEffect,useMemo,useState } from "react";
@@ -21,6 +22,7 @@ const emptyClient={name:"",company:"",email:"",phone:"",gstin:"",address:""};
 const emptyLead={name:"",phone:"",email:"",company:"",source:"",requirement:"",value:"",nextFollowUpAt:"",clientId:""};
 const money=(amount,currency)=>new Intl.NumberFormat(undefined,{style:"currency",currency:currency||"INR",maximumFractionDigits:2}).format(Number(amount||0));
 export default function WorkspaceCRMPanel({initialTab="leads"}){
+ const { canAccessRoute } = useRole();
  const {user}=useAuth();const workspaceId=user?.workspace_id;const currency=user?.currency_code||"INR";
  const [tab,setTab]=useState(initialTab);const [clients,setClients]=useState([]);const [leads,setLeads]=useState([]);const [activities,setActivities]=useState([]);const [stages,setStages]=useState(DEFAULT_STAGES);const [stageRecords,setStageRecords]=useState([]);const [newStage,setNewStage]=useState("");
  const [leadContactReview,setLeadContactReview]=useState(null);
@@ -113,8 +115,10 @@ export default function WorkspaceCRMPanel({initialTab="leads"}){
  const selected=leads.find(l=>l.id===selectedLead);const selectedActivities=activities.filter(a=>a.lead_id===selectedLead);
  if(!workspaceId)return null;
  return <div className="plivex-crm space-y-5">
-  <Link className="mr-3 text-sm font-semibold text-violet-700 underline" to="/workspace/campaigns">Campaigns</Link>
-  <Link className="text-sm font-semibold text-violet-700 underline" to="/workspace/pipelines">Sales pipelines and forecast</Link>
+  <nav className="flex flex-wrap gap-2" aria-label="CRM sections">
+    {[["pipelines", "Pipelines"], ["campaigns", "Campaigns"], ["support", "Support"]].filter(([path]) => canAccessRoute("/workspace/" + path)).map(([path, label]) =>
+      <Link key={path} className="inline-flex min-h-11 items-center rounded-xl border border-blue-100 bg-blue-50 px-3 text-sm font-semibold text-[#123BB0]" to={"/workspace/" + path}>{label}</Link>)}
+  </nav>
   <header className="rounded-2xl border border-violet-100 bg-gradient-to-br from-white to-violet-50/70 p-4 shadow-[0_8px_28px_rgba(54,31,92,.05)] sm:p-5"><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-violet-700">Customer relationships</p><h1 className="mt-1 text-xl font-bold tracking-tight text-slate-950 sm:text-2xl">CRM & leads</h1><p className="mt-1 text-xs leading-5 text-slate-600 sm:text-sm">Keep client details, opportunities and follow-ups together in one workspace.</p></header>
    <div className="grid gap-3 sm:grid-cols-3"><div className="rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_2px_10px_rgba(34,24,60,.035)]"><p className="flex items-center gap-2 text-xs text-slate-500"><Users className="h-4 w-4"/>Clients</p><p className="mt-1 text-2xl font-bold">{clients.length}</p></div><div className="rounded-xl border bg-white p-4"><p className="flex items-center gap-2 text-xs text-slate-500"><Target className="h-4 w-4"/>Active leads</p><p className="mt-1 text-2xl font-bold">{activeLeads.length}</p></div><div className="rounded-xl border bg-white p-4"><p className="flex items-center gap-2 text-xs text-slate-500"><Wallet className="h-4 w-4"/>Pipeline value</p><p className="mt-1 break-words text-lg font-bold">{pipelineValue}</p></div></div>
   <div className="flex flex-wrap items-center justify-between gap-3"><div className="flex flex-wrap gap-1 rounded-xl border border-[#E8E7EF] bg-white p-1 shadow-sm"><button className={tab==="leads"?primary:secondary} onClick={()=>setTab("leads")}>Lead pipeline</button><button className={tab==="clients"?primary:secondary} onClick={()=>setTab("clients")}>Clients</button><button className={tab==="followups"?primary:secondary} onClick={()=>setTab("followups")}>Follow-ups</button></div><div className="flex flex-wrap gap-2"><input className={field+" min-w-0 max-w-xs"} placeholder="Search CRM…" value={query} onChange={e=>setQuery(e.target.value)}/>{tab==="leads"&&["admin","manager"].includes(user?.role)&&<><input className={field+" w-36"} aria-label="New CRM stage" placeholder="New stage…" value={newStage} onChange={e=>setNewStage(e.target.value)} maxLength={48}/><button type="button" className={secondary} disabled={busy} onClick={addStage}>Add stage</button></> }{tab==="clients"?<button className={primary} onClick={()=>setClientForm({...emptyClient})}><Plus className="mr-1 inline h-3.5 w-3.5"/>Add client</button>:tab==="leads"?<button className={primary} onClick={()=>setLeadForm({...emptyLead,stage:"New Lead"})}><Plus className="mr-1 inline h-3.5 w-3.5"/>Add lead</button>:null}</div></div>

@@ -1,3 +1,4 @@
+import PublicWorkspaceAction from "@/components/workspace/PublicWorkspaceAction";
 import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/api/backendClient";
@@ -14,7 +15,7 @@ export default function PublicContractSignature() {
       if (!active) return;
       if (problem || !data?.ok) setError("This link is unavailable or has expired.");
       else {setDoc(data);setSaved(data.status==="signed");}
-    });
+    }).catch(() => { if (active) setError("Could not load this contract. Check your connection and try again."); });
     return ()=>{active=false;};
   },[token]);
   const point=e=>{
@@ -33,11 +34,10 @@ export default function PublicContractSignature() {
       setSaved(true);
     } catch (issue) {setError(issue.message);} finally {setBusy(false);}
   };
-  return <main className="mx-auto max-w-2xl space-y-4 p-5">
-    <h1 className="text-2xl font-bold">{saved ? "Signed copy saved" : "Review and sign"}</h1>
+  return <PublicWorkspaceAction title={saved ? "Signed copy saved" : "Review and sign"} wide>
     {error && <p role="alert">{error}</p>}
     {!doc && !error && <p role="status">Loading contract…</p>}
-    {saved ? <p>The sender can open the signed PDF and its certificate in Document Vault.</p> : doc && <>
+    {saved ? <p role="status">The sender can open the signed PDF and its certificate in Document Vault.</p> : doc && <>
       <h2 className="text-xl font-semibold">{doc.title}</h2><p>Version {doc.revision} · For {doc.signerName}</p>
       <article className="whitespace-pre-wrap rounded-lg border p-4">{doc.body}</article>
       <p className="break-all text-xs">Document hash {doc.documentHash}</p>
@@ -54,5 +54,5 @@ export default function PublicContractSignature() {
         <button className="rounded bg-violet-700 px-4 py-2 text-white" disabled={busy}>{busy?"Saving signed copy…":"Sign contract"}</button>
       </form>
     </>}
-  </main>;
+  </PublicWorkspaceAction>;
 }

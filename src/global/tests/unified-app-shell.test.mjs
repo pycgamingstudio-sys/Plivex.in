@@ -18,7 +18,10 @@ test("unified app mounts one Main Workspace route tree for every supported count
 test("payment callback routing preserves unconditional hook order", () => {
   const app = read("../../App.jsx");
   const component = app.slice(app.indexOf("const AuthenticatedApp ="), app.indexOf("// Shows a message"));
-  assert.ok(component.indexOf("const { isLoadingAuth") < component.indexOf('if (window.location.pathname === "/payment-result")'));
+  const callback = component.indexOf('if (pathname === "/payment-result")');
+  assert.ok(callback > 0);
+  assert.ok(component.indexOf("const { isLoadingAuth") < callback);
+  assert.ok(component.indexOf("const { pathname } = useLocation()") < callback);
 });
 
 test("unified authentication resolves the workspace country without activating a legacy Global workspace", () => {

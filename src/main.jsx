@@ -4,6 +4,14 @@ import App from '@/App.jsx'
 import Logo from '@/components/Logo'
 import '@/index.css'
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/workspace-sw.js").catch(() => {
+      // The workspace stays available when the browser disables offline support.
+    });
+  }, { once: true });
+}
+
 const CHUNK_RETRY_KEY = 'plivex:chunk-retry-at'
 const CHUNK_RETRY_WINDOW_MS = 90_000
 

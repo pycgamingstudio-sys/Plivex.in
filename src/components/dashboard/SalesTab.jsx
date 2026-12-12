@@ -3,7 +3,7 @@ import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 import { backend as db } from '@/api/backendClient';
 
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus, Eye, Trash2, MessageCircle, ArrowRight, X, Search, ChevronDown, ChevronRight, FileText, CheckCircle2, Clock, Receipt as ReceiptIcon, RotateCcw, Bell, Download, Share2, Printer } from "lucide-react";
 import { persistedRecordId, KEYS, loadList, saveList, removeItem, loadState, saveState } from "@/lib/stores";
 import { inputCls } from "@/lib/ui";
@@ -27,7 +27,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     ? money2(amount, String(currency).trim().toUpperCase())
     : "Currency not recorded";
   const invoiceAmount = (record) => amountInRecordedCurrency(record?.total, recordedCurrency(record));
-  const { isAccountant } = useRole();
+  const { isAccountant, canAccessRoute } = useRole();
   const [sub, setSub] = useState(initialSub === "quotations" ? "quotations" : "invoices");
   const [invoices, setInvoices] = useState(() => loadList(KEYS.history, { includeCancelled: true }));
   const [quotations, setQuotations] = useState(() => loadList(KEYS.quotations));
@@ -232,9 +232,10 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         <SummaryCard label="Quotations" value={String(totalQuotes)} gradient="bg-gradient-to-br from-[#2563EB] to-[#3B82F6]" icon={FileText} badge="quotes" />
       </div>
 
-      <div className="flex gap-1.5 rounded-xl border border-[#E5E7EB] bg-white p-1.5">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E5E7EB] bg-white p-1.5">
         <button onClick={() => { setSub("invoices"); setPage(1); setExpanded(null); }} className={subPill(sub, "invoices")}>All Invoices</button>
         <button onClick={() => { setSub("quotations"); setPage(1); setExpanded(null); }} className={subPill(sub, "quotations")}>Quotations</button>
+        {canAccessRoute("/workspace/contracts") && <Link className="inline-flex items-center rounded-xl px-3 py-2 text-xs font-semibold text-[#123BB0] hover:bg-blue-50" to="/workspace/contracts">Contracts</Link>}
       </div>
 
       <div className="plivex-hover-lift overflow-hidden rounded-2xl border border-[#E8E7EF] bg-white shadow-[0_1px_2px_rgba(24,24,40,.03),0_8px_24px_rgba(24,24,40,.035)]">

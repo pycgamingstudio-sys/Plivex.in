@@ -265,6 +265,7 @@ jobs:
           PGPASSWORD: postgres
           PGPORT: "5434"
         run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-workspace-audit.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-tasks.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-support.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-contracts.integration.sql

@@ -42,9 +42,12 @@ export default function WorkspaceFinancialIntelligence() {
     } catch {setError("Could not save the budget.");}
     finally {setSaving(false);}
   }
-  return <main className="mx-auto max-w-4xl space-y-4 p-4">
+  return <div className="mx-auto max-w-4xl space-y-4 p-4">
     <h1 className="text-2xl font-bold">Financial Intelligence</h1>
-    <Link className="text-[#123BB0] underline" to="/platform/finance/analytics">Cash forecast and business health</Link>
+    <div className="flex flex-wrap gap-3">
+      <Link className="text-[#123BB0] underline" to="/platform/finance/analytics">Cash forecast and business health</Link>
+      <Link className="text-[#123BB0] underline" to="/workspace/financial-intelligence/entities">Entity consolidation</Link>
+    </div>
     <section className="space-y-3 rounded-2xl border bg-blue-50/50 p-4 shadow-sm">
       <h2 className="font-semibold">Budget vs actual</h2>
       <label>Report month <input className="rounded-xl border bg-white p-2" type="month" value={month} disabled={saving} onChange={event=>{if(event.target.value)setMonth(event.target.value);}}/></label>
@@ -71,5 +74,5 @@ export default function WorkspaceFinancialIntelligence() {
     <WorkspaceProfitability workspaceId={workspaceId} month={month} />
     <WorkspaceExpenseClaims workspaceId={workspaceId} userId={user?.id} />
     <WorkspaceFixedAssets workspaceId={workspaceId} month={month} />
-  </main>;
+  </div>;
 }

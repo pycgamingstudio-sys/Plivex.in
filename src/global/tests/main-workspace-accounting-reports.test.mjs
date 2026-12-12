@@ -7,7 +7,7 @@ const books = readFileSync(new URL("../../components/dashboard/BooksTab.jsx", im
 const dashboard = readFileSync(new URL("../../pages/Dashboard.jsx", import.meta.url), "utf8");
 const roles = readFileSync(new URL("../../lib/roles.js", import.meta.url), "utf8");
 const app = readFileSync(new URL("../../App.jsx", import.meta.url), "utf8");
-const homeGate = readFileSync(new URL("../../components/HomeGate.jsx", import.meta.url), "utf8");
+const mobileMenu = readFileSync(new URL("../../components/MobileWorkspaceNav.jsx", import.meta.url), "utf8");
 
 test("Main Workspace accounting reports are authenticated, role-scoped and read posted entries only", () => {
   assert.match(migration, /create or replace function public\.main_workspace_accounting_summary/);
@@ -48,7 +48,7 @@ test("Books and AI have stable Main Workspace routes while the mobile primary ba
   assert.match(app, /path="\/workspace\/more"/);
   assert.match(app, /path="\/accounting" element=\{<Navigate to="\/workspace\/books"/);
   for (const label of ["Home", "Sales", "Books", "More"]) {
-    assert.match(homeGate, new RegExp('label: "' + label + '"'));
+    assert.match(mobileMenu, new RegExp('label: "' + label + '"'));
   }
-  assert.doesNotMatch(homeGate, /label: "AI"/);
+  assert.doesNotMatch(mobileMenu, /label: "AI"/);
 });

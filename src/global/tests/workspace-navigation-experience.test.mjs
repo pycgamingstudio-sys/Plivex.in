@@ -35,9 +35,12 @@ test("Business Tools is a primary destination with category and individual tool 
 test("workspace shell has responsive desktop sidebar and a dedicated mobile primary bar", () => {
   assert.match(dashboard, /fixed inset-y-0 left-0[\s\S]*md:flex/);
   assert.match(appLayout, /aria-label="Primary workspace navigation"/);
-  assert.match(appLayout, /aria-label="Main workspace navigation"/);
-  assert.doesNotMatch(homeGate, /label: "AI"/);
-  for (const label of ["Home", "Sales", "Books", "More"]) assert.match(homeGate, new RegExp('label: "' + label + '"'));
+  assert.match(appLayout, /<MobileWorkspaceNav /);
+  const menu = read("../../components/MobileWorkspaceNav.jsx");
+  assert.match(menu, /aria-label="Main workspace navigation"/);
+  assert.match(homeGate, /<MobileWorkspaceNav /);
+  assert.doesNotMatch(menu, /label: "AI"/);
+  for (const label of ["Home", "Sales", "Books", "More"]) assert.match(menu, new RegExp('label: "' + label + '"'));
 });
 
 test("individual tool pages mount only their selected feature and load only its own data", () => {

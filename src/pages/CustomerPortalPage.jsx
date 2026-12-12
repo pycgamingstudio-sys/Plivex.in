@@ -1,19 +1,28 @@
+import { Link } from "react-router-dom";
 import CustomerSupportPortal from "@/components/workspace/CustomerSupportPortal";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 
-const money = (minor, currency) => {
-  try { return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(Number(minor || 0) / 100); }
-  catch { return String(Number(minor || 0) / 100) + " " + currency; }
+import { formatMinorCurrency } from "@/global/money/format-minor-currency.js";
+
+const money = (minor, currencyCode) => {
+  try { return formatMinorCurrency(typeof minor === "string" ? BigInt(minor) : (minor ?? 0), { currencyCode, locale: navigator.language || "en" }); }
+  catch { return String(minor ?? 0) + " " + currencyCode + " (minor units)"; }
+};
+const statusColor = {
+  paid: "bg-emerald-100 text-emerald-800",
+  overdue: "bg-red-100 text-red-800",
+  issued: "bg-amber-100 text-amber-800",
+  partially_paid: "bg-amber-100 text-amber-800",
 };
 const date = (value) => value ? new Date(value + "T00:00:00").toLocaleDateString() : "—";
 const panel = "rounded-2xl border border-slate-200 bg-white p-5 shadow-sm";
-const button = "rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
-const outline = "rounded-lg border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
+const button = "min-h-11 rounded-xl bg-[#123BB0] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
+const outline = "min-h-11 rounded-xl border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 
 export default function CustomerPortalPage() {
-  const { user, logout } = useAuth();
+  const { user, isAuthenticated, logout } = useAuth();
   const [workspaces, setWorkspaces] = useState([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState("");
@@ -29,11 +38,12 @@ export default function CustomerPortalPage() {
   }, []);
 
   useEffect(() => {
+    if (!isAuthenticated) return;
     let active = true;
     load().catch((e) => { if (active) setError(e.message || "Could not load your documents."); })
       .finally(() => { if (active) setLoading(false); });
     return () => { active = false; };
-  }, [load]);
+  }, [load, isAuthenticated]);
 
   const respond = async (workspaceId, quotationId, response) => {
     setBusy(quotationId); setError(""); setNotice("");
@@ -50,20 +60,20 @@ export default function CustomerPortalPage() {
   };
 
   return (
-    <main className="min-h-screen bg-[#F7F5FC] px-4 py-8 text-slate-900 sm:px-6">
+    <main className="min-h-screen bg-[#f4f7fd] px-4 py-8 text-slate-900 sm:px-6">
       <div className="mx-auto max-w-5xl">
         <header className="mb-8 flex flex-wrap items-center justify-between gap-4">
           <div>
-            <div className="text-xs font-bold uppercase tracking-[0.18em] text-violet-700">Plivex customer portal</div>
+            <div className="text-xs font-bold uppercase tracking-[0.18em] text-[#123BB0]">Plivex customer portal</div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Your business documents</h1>
-            <p className="mt-1 text-sm text-slate-500">Signed in as {user?.email || "verified customer"}</p>
+            {isAuthenticated && <p className="mt-1 text-sm text-slate-500">Signed in as {user?.email || "verified customer"}</p>}
           </div>
-          <button type="button" onClick={() => logout?.()} className={outline}>Sign out</button>
+          {isAuthenticated && <button type="button" onClick={() => logout?.()} className={outline}>Sign out</button>}
         </header>
 
         {error && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
         {notice && <div role="status" className="mb-4 rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</div>}
-        {loading ? <div className={panel}>Loading your documents…</div> :
+        {!isAuthenticated ? <div className={panel}><Link className="font-semibold text-[#123BB0] underline" to="/login?returnTo=%2Fcustomer-portal">Sign in with your verified customer email</Link></div> : loading ? <div role="status" className={panel}>Loading your documents…</div> :
           workspaces.length === 0 ? <div className={panel}>
             <h2 className="font-semibold">No customer portal access</h2>
             <p className="mt-2 text-sm text-slate-500">No business has granted document access to this verified account yet. Ask the business to connect your verified email to its customer record.</p>
@@ -80,14 +90,24 @@ export default function CustomerPortalPage() {
                   <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Invoices</h3><span className="text-xs text-slate-500">{invoices.length} records</span></div>
                   {invoices.length === 0 ? <p className="text-sm text-slate-500">No issued invoices yet.</p> :
                     <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
-                      <thead className="text-xs text-slate-500"><tr><th className="pb-2">Invoice</th><th className="pb-2">Issue date</th><th className="pb-2">Due date</th><th className="pb-2">Status</th><th className="pb-2 text-right">Total</th></tr></thead>
+                      <thead className="text-xs text-slate-500"><tr><th className="pb-2">Invoice</th><th className="pb-2">Issue date</th><th className="pb-2">Due date</th><th className="pb-2">Status</th><th className="pb-2 text-right">Total</th><th className="pb-2 text-right">Paid</th></tr></thead>
                       <tbody>{invoices.map((invoice) => <tr key={invoice.id} className="border-t border-slate-100">
                         <td className="py-3 font-semibold">{invoice.invoice_number}</td><td>{date(invoice.issue_date)}</td><td>{date(invoice.due_date)}</td>
-                        <td><span className="rounded-full bg-slate-100 px-2 py-1 text-xs">{invoice.status}</span></td>
+                        <td><span className={"rounded-full px-2 py-1 text-xs " + (statusColor[invoice.status] || "bg-slate-100")}>{invoice.status.replaceAll("_", " ")}</span></td>
                         <td className="text-right font-semibold tabular-nums">{money(invoice.total_minor, invoice.currency_code)}</td>
+                        <td className="text-right tabular-nums">{money(invoice.amount_paid_minor, invoice.currency_code)}</td>
                       </tr>)}</tbody>
                     </table></div>}
                 </div>
+                {Boolean(docs.contracts?.length) && <div className={panel}>
+                  <h3 className="font-semibold">Contracts</h3>
+                  <ul className="mt-2 space-y-2">
+                    {docs.contracts.map(contract => <li className="rounded-xl bg-blue-50 p-3 text-sm" key={contract.id}>
+                      <strong>{contract.title}</strong> · Version {contract.revision} · {contract.status}
+                      {contract.status === "pending" && <p>Use the signing link from the business before {new Date(contract.expires_at).toLocaleString()}.</p>}
+                    </li>)}
+                  </ul>
+                </div>}
                 <div className={panel}>
                   <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Quotations</h3><span className="text-xs text-slate-500">{quotations.length} records</span></div>
                   {quotations.length === 0 ? <p className="text-sm text-slate-500">No shared quotations yet.</p> :
