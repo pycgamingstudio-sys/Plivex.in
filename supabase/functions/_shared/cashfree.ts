@@ -28,7 +28,7 @@ export const safePath=(p:unknown)=>typeof p==="string"&&p.startsWith("/")&&!p.st
 export const origins=new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app"]);
 export const allowedOrigin=(v:unknown,fallback="https://plivex.in")=>typeof v==="string"&&origins.has(v)?v:fallback;
 export const config=()=>{
- const appId=Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");
+ const appId=Deno.env.get("CASHFREE_CLIENT_ID")||Deno.env.get("CASHFREE_APP_ID"),secret=Deno.env.get("CASHFREE_SECRET_KEY");
  const environment=Deno.env.get("CASHFREE_ENV")==="production"?"production":"sandbox";
  if(!appId||!secret)throw new Error("Cashfree credentials are not configured.");
  return {appId,secret,environment,apiBase:environment==="production"?"https://api.cashfree.com/pg":"https://sandbox.cashfree.com/pg",appBase:(Deno.env.get("APP_BASE_URL")||"https://plivex.in").replace(/\/$/,"")};

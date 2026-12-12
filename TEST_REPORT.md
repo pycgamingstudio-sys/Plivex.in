@@ -283,3 +283,33 @@ The margin view covers posted eligible invoices before returns and operating cos
 - Owner check. Rotate a test key, verify a read with its replacement, switch the test integration and revoke the previous key.
 
 Follow-up regression run passed all 54 Playwright checks, including staff sharing a file from a supplier record, the supplier obtaining a download link, and an owner rotating an API key. It also passed all 980 global checks, the focused navigation tests, lint, type checking, version checks, and the isolated database replay and restore. Browser tests use fixture accounts and providers.
+
+## Secure links, Nova on WhatsApp and media understanding
+
+The complete secret-name comparison and environment inventory are in [Secret name inventory](docs/whatsapp-secret-inventory.md). Hosted settings and credentials are UNVERIFIED. No production environment was used.
+
+| Test group | Result and evidence |
+| --- | --- |
+| Valid and invalid secure links | Passed browser fixtures for the public page, an actual PDF download, and expired, wrong and revoked access, including revocation before download. |
+| Cut, partial, wrong, expired, reused and forwarded codes | Passed parser and isolated database fixtures. Forwarded and quoted messages cannot supply a code. Real handset forwarding indicators are UNVERIFIED. |
+| Unknown sender, confirmation and duplicate webhook | Isolated SQL passed for the fixed unknown state, app confirmation, account collision and replay of the same provider event. Browser fixtures exercised consent and masked-number confirmation. |
+| Role downgrade, removed member, plan lapse and workspace isolation | Isolated SQL passed for role changes, inactive membership, lost entitlement, active workspace switch and denied access to another workspace or document. |
+| Off-topic, unsafe content and file validation | Unit fixtures checked wrong-type and size boundaries and that extracted instruction fields are discarded. A real injected image or PDF sent through Meta/Gemini is UNVERIFIED. |
+| Duplicate evidence and approved utility sends | Isolated SQL passed for repeated evidence, one-time Vault registration, independent send approval, a changed recipient and consumption replay. Live provider approval metadata and actual delivery are UNVERIFIED. |
+| Automated regressions | 55 browser checks, 980 global checks and 291 Nova checks passed. The isolated migration replay, invoice-share database tests and restore passed. The changed Edge Functions type-checked. |
+
+### Real-media accuracy
+
+| Sample | Requested | Evaluated through Meta and Gemini | Field accuracy |
+| --- | ---: | ---: | --- |
+| PhonePe/GPay payment screenshots | 20 | 0 | UNVERIFIED |
+| Real supplier bills | 10 | 0 | UNVERIFIED |
+
+No consented real samples were supplied for accuracy scoring. Synthetic parsing and storage fixtures establish behavior for their inputs. The phone-friendly checklist of 15 checks is in [Final report](FINAL_REPORT.md).
+
+### Remaining risk
+
+- A signed Meta request and Gemini extraction still need an isolated hosted smoke test with the owner’s configured provider accounts. The live media URL and raw private-object upload are UNVERIFIED.
+- Structured evidence and its corrections stay in the app. The WhatsApp preview uses fixed text so a document cannot make Nova echo bank, PAN, Aadhaar, payroll or secret data.
+- Duplicate detection currently covers WhatsApp review drafts. Matching already-posted ledger entries, converting media reviews into module records and the full WhatsApp action catalogue are open.
+- A provider timeout after a send is claimed can require manual reconciliation. The same approval cannot send a second time.

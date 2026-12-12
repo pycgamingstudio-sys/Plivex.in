@@ -9,8 +9,8 @@ import NovaHome from './NovaHome';
 import './nova.css';
 const uid=()=>crypto.randomUUID();
 const BrandMark=()=>{const [ok,setOk]=useState(true);return ok?<img className="nv-logo" src="/favicon.svg" alt="Plivex" onError={()=>setOk(false)}/>:<span className="nv-logo nv-logo-fb" aria-label="Plivex">P</span>;};
-type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void;userName?:string;workspaceChip?:string};
-export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,workspaceChip}:Props){
+type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void;onWhatsApp?:()=>void;userName?:string;workspaceChip?:string};
+export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,userName,workspaceChip}:Props){
   const [chats,setChats]=useState<Chat[]>([]);const [cur,setCur]=useState<Chat>(()=>({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[]}));
   const [q,setQ]=useState('');const [remoteResults,setRemoteResults]=useState<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>([]);const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
   const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);
@@ -61,6 +61,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
       <button className="nv-ic nv-menu-btn" onClick={()=>{setMenu(true);setPanel(false);}} aria-label="Open workspace navigation">☰</button>
       <BrandMark/><div className="nv-title"><b>Plivex Nova</b><small>Business intelligence &amp; operations</small></div>
       <button className="nv-btn ghost nv-ov-btn" onClick={()=>{setPanel(true);setMenu(false);}}>Overview</button>
+      {onWhatsApp&&<button className="nv-btn ghost" onClick={onWhatsApp}>Nova on WhatsApp</button>}
       <button className="nv-btn" onClick={onInvoiceDesk}>Open dashboard</button>
     </header>
     {adapter.isDemo&&<div className="nv-demo">Demo data. Not connected to Plivex yet.</div>}

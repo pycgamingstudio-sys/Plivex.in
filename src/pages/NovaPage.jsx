@@ -1,3 +1,4 @@
+import NovaWhatsAppDialog from "@/components/workspace/NovaWhatsAppDialog";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { supabase } from "@/api/backendClient";
@@ -8,6 +9,7 @@ import { createPlivexNovaUiAdapter } from "@/nova/plivexAdapter";
 export default function NovaPage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [whatsAppOpen, setWhatsAppOpen] = useState(false);
   const [currencyCode, setCurrencyCode] = useState("");
   const adapter = useMemo(
     () => createPlivexNovaUiAdapter({ workspaceId: user?.workspace_id, userId: user?.id, countryCode: user?.country_code }),
@@ -37,9 +39,11 @@ export default function NovaPage() {
         adapter={adapter}
         userName={userName}
         workspaceChip={workspaceChip}
+        onWhatsApp={() => setWhatsAppOpen(true)}
         onInvoiceDesk={() => navigate("/workspace/dashboard")}
         onBack={() => navigate("/workspace/dashboard")}
       />
+      {user?.workspace_id && <NovaWhatsAppDialog key={user.workspace_id} open={whatsAppOpen} onOpenChange={setWhatsAppOpen} workspaceId={user.workspace_id} />}
     </div>
   );
 }

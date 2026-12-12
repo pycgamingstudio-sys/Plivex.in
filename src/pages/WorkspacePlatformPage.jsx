@@ -41,14 +41,13 @@ export default function WorkspacePlatformPage() {
   const [files,setFiles] = useState([]);
   const [ocrResults,setOcrResults] = useState([]);
   const [phone,setPhone] = useState("");
-  const [messageType,setMessageType] = useState("template");
   const [templateName,setTemplateName] = useState("");
   const [templateLanguage,setTemplateLanguage] = useState("en");
-  const [message,setMessage] = useState("");
-  const [customerInitiatedAt,setCustomerInitiatedAt] = useState("");
   const [consentStatement,setConsentStatement] = useState("");
   const [consent,setConsent] = useState(false);
   const [whatsappLogs,setWhatsappLogs] = useState([]);
+  const [whatsappRequests,setWhatsappRequests] = useState([]);
+  const [whatsappReference,setWhatsappReference] = useState(() => crypto.randomUUID());
   const [apiLabel,setApiLabel] = useState("");
   const [apiScopes,setApiScopes] = useState(["workspace.read","invoices.read","clients.read","mcp.read"]);
   const [apiKeys,setApiKeys] = useState([]);
@@ -87,7 +86,7 @@ export default function WorkspacePlatformPage() {
       setApiKeys(result.keys || []);
     }
     if (toolParam === "whatsapp-cloud") {
-      try { const result = await invoke({ action: "whatsapp.list" }); setWhatsappLogs(result.messages || []); }
+      try { const result = await invoke({ action: "whatsapp.list" }); setWhatsappLogs(result.messages || []); setWhatsappRequests(result.requests || []); }
       catch { setWhatsappLogs([]); }
     }
   }, [workspaceId, invoke, toolParam]);
@@ -139,9 +138,17 @@ export default function WorkspacePlatformPage() {
     }
     setOcrResults(results);return results;
   },"OCR extraction complete. Review every field before using it.");
-  const sendWhatsapp = (e) => {
-    e.preventDefault();
-    return run(async()=>invoke({action:"whatsapp.send",recipientPhone:phone,messageType,templateName,templateLanguage,message,customerInitiatedAt,consentConfirmed:consent,consentStatement}),"WhatsApp request submitted. Check delivery status for the final result.");
+  const requestWhatsApp = event => {
+    event.preventDefault();
+    return run(async () => {
+      await invoke({ action: "whatsapp.request", reference: whatsappReference, recipientPhone: phone,
+        templateName, templateLanguage, consentConfirmed: consent, consentStatement });
+      setWhatsappReference(crypto.randomUUID());
+    }, "Approval requested. Another administrator must approve it in Team & approvals.");
+  };
+  const sendWhatsapp = requestId => {
+    if (!window.confirm("Send the approved transactional message?")) return;
+    return run(() => invoke({ action: "whatsapp.send", reference: requestId }), "Submitted to WhatsApp. Check delivery status.");
   };
   const createKey = (e) => {
     e.preventDefault();
@@ -288,15 +295,22 @@ export default function WorkspacePlatformPage() {
     </section>}
     {toolParam==="whatsapp-cloud"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">WhatsApp Cloud messaging</h2></div>
-      <p className="mt-1 text-xs text-slate-500">Requires Meta WhatsApp Cloud credentials in Supabase secrets, an approved template outside the 24-hour customer-service window, and recorded opt-in evidence.</p>
-      <form onSubmit={sendWhatsapp} className="mt-4 grid gap-2 sm:grid-cols-2">
+      <p className="mt-1 text-xs text-slate-500">Use an approved Meta utility template for a reminder or receipt. Another administrator must approve the send. Daily workspace limit is 25.</p>
+      <form onSubmit={requestWhatsApp} className="mt-4 grid gap-2 sm:grid-cols-2">
         <input className={field} required placeholder="Recipient phone (+country code)" value={phone} onChange={e=>setPhone(e.target.value)}/>
-        <select className={field} value={messageType} onChange={e=>setMessageType(e.target.value)}><option value="template">Approved template</option><option value="text">Free-form (24-hour window)</option></select>
-        {messageType==="template"?<><input className={field} required placeholder="Approved Meta template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><input className={field} placeholder="Template language (en)" value={templateLanguage} onChange={e=>setTemplateLanguage(e.target.value)}/></>:<><textarea className={field} required maxLength={4000} placeholder="Message" value={message} onChange={e=>setMessage(e.target.value)}/><input className={field} required type="datetime-local" value={customerInitiatedAt} onChange={e=>setCustomerInitiatedAt(e.target.value)}/></>}
+        <input className={field} required placeholder="Approved Meta template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/>
+        <input className={field} placeholder="Template language (en)" value={templateLanguage} onChange={e=>setTemplateLanguage(e.target.value)}/>
         <input className={field+" sm:col-span-2"} required minLength={10} maxLength={500} placeholder="Customer opt-in evidence" value={consentStatement} onChange={e=>setConsentStatement(e.target.value)}/>
         <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/>Customer has explicitly opted in to receive WhatsApp messages.</label>
-        <button className={primary+" sm:col-span-2"} disabled={busy||!consent}>Send WhatsApp message</button>
+        <button className={primary+" sm:col-span-2"} disabled={busy||!consent}>Request send approval</button>
       </form>
+      <div className="mt-4 space-y-2"><h3 className="text-sm font-semibold">My send requests</h3>
+        <Link className="text-sm font-semibold text-[#123BB0] underline" to="/platform/security/enterprise-controls">Open Team &amp; approvals</Link>
+        {whatsappRequests.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm">
+          <span>{item.template} · {item.consumed_at ? "Submitted for delivery" : item.status}</span>
+          {item.status === "approved" && !item.consumed_at && <button type="button" className={primary} disabled={busy} onClick={() => sendWhatsapp(item.id)}>Send approved message</button>}
+        </div>)}
+      </div>
       <div className="mt-4"><h3 className="text-sm font-semibold">Recent delivery statuses</h3>{whatsappLogs.length?whatsappLogs.map(x=><p key={x.id} className="border-t py-2 text-xs">{x.recipient_phone} · {x.message_type} · {x.status} · {new Date(x.created_at).toLocaleString()}</p>):<p className="mt-2 text-xs text-slate-500">No messages recorded yet.</p>}</div>
     </section>}
     {toolParam==="public-api"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">

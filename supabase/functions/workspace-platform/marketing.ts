@@ -21,10 +21,10 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
   // Deployment credentials may belong to one business. Bind the sender and country review to that workspace.
   const country=c.data.country_code,channel=t.data.channel;
   const sender=Deno.env.get("MAIL_FROM"), address=Deno.env.get("MARKETING_SENDER_ADDRESS"),mailKey=Deno.env.get("RESEND_API_KEY");
-  const waKey=Deno.env.get("WHATSAPP_ACCESS_TOKEN"),phoneId=Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
-  if(Deno.env.get("MARKETING_SENDER_WORKSPACE")!==w || !address ||
-    !(Deno.env.get("MARKETING_REVIEWED_CHANNELS") || "").split(",").map(x=>x.trim()).includes(country+"/"+channel) ||
-    (channel==="email"?(!sender || !mailKey):(!waKey || !phoneId)))return {ok:true,accepted:0,status:"PENDING CREDENTIALS / COUNTRY REVIEW"};
+  if (channel !== "email") return {ok:true,accepted:0,status:"WHATSAPP MARKETING DISABLED"};
+  if(Deno.env.get("MARKETING_SENDER_WORKSPACE")!==w || !address || !sender || !mailKey ||
+    !(Deno.env.get("MARKETING_REVIEWED_CHANNELS") || "").split(",").map(x=>x.trim()).includes(country+"/email"))
+    return {ok:true,accepted:0,status:"PENDING CREDENTIALS / COUNTRY REVIEW"};
   const batch=await ctx.admin.from("workspace_marketing_messages").select("id").eq("workspace_id",w).eq("campaign_id",campaignId).eq("status","queued").order("created_at").limit(10);
   if(batch.error)throw new Error("QUEUE_UNAVAILABLE");
   let accepted=0;
@@ -34,13 +34,10 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
     if(claim.error)throw new Error("CLAIM_FAILED");
     if(!claim.data?.ok)continue;
     const msg=claim.data,link=(Deno.env.get("PLIVEX_APP_URL") || "https://plivex.in").replace(/\/$/,"")+"/unsubscribe/"+token;
-    const response=channel==="email"?await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+mailKey,"Content-Type":"application/json","Idempotency-Key":row.id},
-      body:JSON.stringify({from:sender,to:[msg.to],subject:msg.subject,text:msg.body+"\n\n"+address+"\nUnsubscribe: "+link})}):
-      await fetch("https://graph.facebook.com/"+(Deno.env.get("WHATSAPP_GRAPH_VERSION")||"v22.0")+"/"+encodeURIComponent(phoneId!)+"/messages",
-        {method:"POST",headers:{Authorization:"Bearer "+waKey,"Content-Type":"application/json"},body:JSON.stringify({messaging_product:"whatsapp",to:msg.to.replace(/^\+/,""),type:"template",
-          template:{name:msg.template,language:{code:"en"},components:[{type:"button",sub_type:"url",index:"0",parameters:[{type:"text",text:token}]}]}})});
+    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+mailKey,"Content-Type":"application/json","Idempotency-Key":row.id},
+      body:JSON.stringify({from:sender,to:[msg.to],subject:msg.subject,text:msg.body+"\n\n"+address+"\nUnsubscribe: "+link})});
     const receipt=await response.json().catch(()=>({}));
-    const providerId=channel==="email"?receipt.id:receipt.messages?.[0]?.id;
+    const providerId=receipt.id;
     if(!response.ok || !providerId)throw new Error("PROVIDER_RECEIPT_REQUIRES_REVIEW");
     const verified=await ctx.admin.rpc("main_workspace_marketing_receipt",{w,p_message:row.id,p_provider:providerId});
     if(verified.error || verified.data!==true)throw new Error("PROVIDER_RECEIPT_REQUIRES_REVIEW");

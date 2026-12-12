@@ -60,10 +60,12 @@ test("OCR uses Gemini extraction with bounded retries and mandatory human review
 });
 
 test("WhatsApp sends require opt-in and webhook verifies Meta HMAC",()=>{
-  assert.match(platform,/WHATSAPP_ACCESS_TOKEN/);
-  assert.match(platform,/WHATSAPP_PHONE_NUMBER_ID/);
-  assert.match(platform,/WHATSAPP_24_HOUR_WINDOW_REQUIRED/);
-  assert.match(platform,/consent_confirmed: true/);
+  const config=readFileSync(new URL("../../../supabase/functions/_shared/nova-whatsapp-config.ts",import.meta.url),"utf8");
+  const send=readFileSync(new URL("../../../supabase/functions/workspace-platform/whatsapp-transaction.ts",import.meta.url),"utf8");
+  assert.match(config,/WHATSAPP_ACCESS_TOKEN/);
+  assert.match(config,/WHATSAPP_PHONE_NUMBER_ID/);
+  assert.match(send,/main_workspace_wa_transaction/);
+  assert.match(send,/consent_confirmed: true/);
   assert.match(webhook,/x-hub-signature-256/);
   assert.match(webhook,/WHATSAPP_APP_SECRET/);
   assert.match(webhook,/WHATSAPP_VERIFY_TOKEN/);

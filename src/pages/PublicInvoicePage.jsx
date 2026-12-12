@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { downloadPublicInvoicePdf } from "@/lib/publicInvoicePdf";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/api/backendClient";
 import { getCurrencyLocale, formatMoney } from "@/lib/currency";
@@ -78,6 +79,8 @@ function GlobalPublicInvoice({ snapshot }) {
 
 export default function PublicInvoicePage(){
  const {token=""}=useParams();
+ const invoiceArticle=useRef(null);
+ const [downloadStatus,setDownloadStatus]=useState("idle");
  const [invoice,setInvoice]=useState(null);
  const [globalSnapshot,setGlobalSnapshot]=useState(null);
  const [error,setError]=useState("");
@@ -132,12 +135,21 @@ export default function PublicInvoicePage(){
  const upiValid=countryCode==="IN"&&String(invoice?.currency||"").toUpperCase()==="INR"&&/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-_]{1,64}$/.test(upiId)&&total>0&&!isDraft&&String(invoice?.status||"").toLowerCase()!=="paid";
  const upiUri=upiValid?`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(business.name||invoice?.business_name||"Business")}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Invoice ${invoice?.number||""}`)}`:"";
  const upiQrUrl=upiValid?`https://quickchart.io/qr?size=360&margin=2&ecLevel=Q&text=${encodeURIComponent(upiUri)}`:"";
- const download=async()=>{await supabase.functions.invoke("invoice-share",{body:{action:"track",event:"download",token}});window.print()};
+ const download=async()=>{
+  setDownloadStatus("busy");
+  try {
+   const {data,error:issue}=await supabase.functions.invoke("invoice-share",{body:{action:"track",event:"download",token}});
+   if(issue || !data?.ok) throw new Error("Link unavailable");
+   await downloadPublicInvoicePdf(invoiceArticle.current);
+   setDownloadStatus("idle");
+  } catch { setDownloadStatus("error"); }
+ };
  if(error||!invoice)return <main className="min-h-screen grid place-items-center bg-slate-50 p-5"><section className="max-w-md rounded-2xl border bg-white p-8 text-center shadow-sm"><AlertCircle className="mx-auto mb-3 h-10 w-10 text-amber-600"/><h1 className="text-xl font-bold text-slate-900">Invoice unavailable</h1><p className="mt-2 text-sm text-slate-600">{error||"This invoice link is invalid."}</p><p className="mt-5 text-xs text-slate-400">If you need a fresh copy, contact the business that sent this invoice.</p></section></main>;
  return <main className="min-h-screen bg-slate-50 px-3 py-6 text-slate-900 sm:px-6">
   <div className="mx-auto max-w-3xl">
-   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden"><div className="flex items-center gap-2 text-sm text-slate-600"><ShieldCheck className="h-4 w-4 text-emerald-600"/> Secure invoice link <span className="text-slate-300">•</span> Powered by Plivex</div><div className="flex gap-2"><button onClick={()=>window.print()} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold"><Printer className="mr-1 inline h-4 w-4"/> Print</button><button onClick={download} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white"><FileDown className="mr-1 inline h-4 w-4"/> Save as PDF</button></div></div>
-   <article className="rounded-xl border bg-white p-5 shadow-sm sm:p-9 print:border-0 print:shadow-none">
+   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden"><div className="flex items-center gap-2 text-sm text-slate-600"><ShieldCheck className="h-4 w-4 text-emerald-600"/> Secure invoice link <span className="text-slate-300">•</span> Powered by Plivex</div><div className="flex gap-2"><button onClick={()=>window.print()} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold"><Printer className="mr-1 inline h-4 w-4"/> Print</button><button onClick={download} disabled={downloadStatus==="busy"} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white"><FileDown className="mr-1 inline h-4 w-4"/> {downloadStatus==="busy" ? "Preparing PDF…" : "Download PDF"}</button></div></div>
+   {downloadStatus==="error" && <p role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-red-800">Could not download the invoice. Check that the link is active and try again.</p>}
+   <article ref={invoiceArticle} className="rounded-xl border bg-white p-5 shadow-sm sm:p-9 print:border-0 print:shadow-none">
     {isDraft&&<div className="mb-5 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-bold tracking-wide text-amber-800">DRAFT — NOT ISSUED · NOT A TAX INVOICE</div>}
     {taxProfile.countryCode&&taxProfile.countryCode!=="IN"&&<section className="mb-5 border-b pb-4 text-sm text-slate-700" data-testid="public-global-tax-profile"><h2 className="font-semibold">Tax registration details (business supplied)</h2><p>{taxProfile.registrationType||"Tax registration"}: {taxProfile.registrationNumber||"Not provided"}</p><p>Status: {taxProfile.registrationStatus||"Not provided"} · Effective from: {taxProfile.registrationEffectiveFrom||"—"}</p><p>Registered jurisdiction: {taxProfile.registeredJurisdiction||"—"}</p><p>Place of supply: {globalTax.placeOfSupply||"—"} · Treatment: {globalTax.taxCategory||"—"}</p></section>}
     <header className="flex flex-wrap justify-between gap-5 border-b pb-6"><div><div className="text-xs font-bold uppercase tracking-widest text-violet-700">{business.name||seller.legal_name||seller.legalName||invoice.business_name||"Invoice"}</div><h1 className="mt-2 text-3xl font-bold">{isDraft?"DRAFT INVOICE":documentTitle}</h1><p className="mt-1 text-sm text-slate-500">#{invoice.number}</p></div><div className="text-right text-sm"><div className="font-semibold">{business.name||seller.legal_name||seller.legalName||invoice.business_name}</div><div className="whitespace-pre-line text-slate-500">{business.address||seller.address||""}</div>{(business.gstin||seller.tax_registration_number||seller.taxRegistrationNumber)&&<div className="mt-1">{registrationLabel}: {business.gstin||seller.tax_registration_number||seller.taxRegistrationNumber}</div>}</div></header>

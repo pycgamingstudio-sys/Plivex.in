@@ -26,19 +26,19 @@ Deno.serve(async (req:Request) => {
     p_action:action,
     p_max_requests:action==="track"?30:60,
    });
-   if(limitError){console.error("invoice share rate limit unavailable",limitError);return json({error:"Invoice link is temporarily unavailable. Please try again shortly."},503,origin);}
+   if(limitError){console.error("invoice share rate limit unavailable");return json({error:"Invoice link is temporarily unavailable. Please try again shortly."},503,origin);}
    if(!allowedRequest)return json({error:"Too many requests for this invoice link. Please try again in a minute."},429,origin);
    if(action==="track") {
     const event=body.event==="download"?"download":"view";
     const rpc=event==="download"?"increment_invoice_share_download":"record_invoice_share_view";
     const {error}=await admin.rpc(rpc,{share_link_id:link.id});
-    if(error){console.error("invoice share tracking failed",error);return json({error:"Could not record invoice activity."},503,origin);}
+    if(error){console.error("invoice share tracking failed");return json({error:"Could not record invoice activity."},503,origin);}
     return json({ok:true},200,origin);
    }
    const {data:invoice,error:invoiceError}=await admin.from("invoices").select("number,client_name,business_name,issue_date,due_date,currency,status,is_draft,subtotal,discount,tax_value,cgst,sgst,igst,total,invoice_snapshot,invoice_items(id,description,quantity,rate)").eq("id",link.invoice_id).eq("workspace_id",link.workspace_id).maybeSingle();
    if(invoiceError||!invoice) return json({error:"Invoice is no longer available."},404,origin);
    const {error:viewError}=await admin.rpc("record_invoice_share_view",{share_link_id:link.id});
-   if(viewError){console.error("invoice share view tracking failed",viewError);return json({error:"Could not load invoice activity."},503,origin);}
+   if(viewError){console.error("invoice share view tracking failed");return json({error:"Could not load invoice activity."},503,origin);}
    return json({invoice:sanitizePublicInvoice(invoice)},200,origin);
   }
   const authorization=req.headers.get("Authorization");
@@ -52,12 +52,12 @@ Deno.serve(async (req:Request) => {
    if(error||!invoice) return json({error:"Invoice not found or access denied."},404,origin);
    const raw=token(), hash=await sha256(raw);
    const {error:insertError}=await admin.from("invoice_share_links").insert({invoice_id:invoice.id,workspace_id:invoice.workspace_id,created_by:user.id,token_hash:hash});
-   if(insertError) { console.error("share link insert failed",insertError); return json({error:"Could not create invoice link."},500,origin); }
+   if(insertError) { console.error("share link insert failed"); return json({error:"Could not create invoice link."},500,origin); }
    return json({url:"https://plivex.in/i/"+raw,expiresInDays:30},200,origin);
   }
   if(action==="list") {
    const {data:links,error}=await admin.from("invoice_share_links").select("id,invoice_id,created_at,expires_at,revoked_at,last_viewed_at,view_count,download_count,invoices(number,client_name,total,currency)").eq("created_by",user.id).order("created_at",{ascending:false}).limit(100);
-   if(error) { console.error("share link list failed",error); return json({error:"Could not load shared invoices."},500,origin); }
+   if(error) { console.error("share link list failed"); return json({error:"Could not load shared invoices."},500,origin); }
    return json({links:links||[]},200,origin);
   }
   if(action==="revoke") {
@@ -69,5 +69,5 @@ Deno.serve(async (req:Request) => {
    return json({ok:true},200,origin);
   }
   return json({error:"Unsupported action."},400,origin);
- } catch(error) { console.error("invoice-share error",error); return json({error:"Invoice sharing failed. Please try again."},500,origin); }
+ } catch { console.error("invoice-share request failed"); return json({error:"Invoice sharing failed. Please try again."},500,origin); }
 });

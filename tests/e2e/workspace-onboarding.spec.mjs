@@ -31,7 +31,7 @@ const restrictedRoles = ["employee", "manager", "accountant", "storekeeper"];
 
 for (const [countryCode, countryName, currency, localeCode] of countries) {
   test(`Main Workspace onboarding submits ${countryCode} and displays ${currency}`, async ({ page }) => {
-    test.setTimeout(60_000);
+    test.setTimeout(90_000);
     const expiresAt = Math.floor(Date.now() / 1000) + 3600;
     const tokenPart = data => Buffer.from(JSON.stringify(data)).toString("base64url");
     const session = {
@@ -56,6 +56,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
     const portalTickets = [];
     const portalMessages = [];
+    let novaWhatsAppState = "unlinked";
     const vendorId = "dddddddd-1234-4ddd-8ddd-000000000008";
     const apiKeyId = "dddddddd-1234-4ddd-8ddd-000000000009";
     const apiKeys = [{ id: apiKeyId, label: "Fixture reader", key_prefix: "plx_abcdef",
@@ -111,6 +112,19 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       }
       if (path === "/functions/v1/workspace-platform" && request.method() === "POST") {
         const body = request.postDataJSON();
+        if (body?.action === "nova.whatsapp.status") return respond({
+          ok: true, enabled: true, messages: 1, media: 0, message_limit: 60, media_limit: 8, drafts: [],
+          connection: novaWhatsAppState === "unlinked" ? null : { state: novaWhatsAppState, number: "+••••1234", workspace_id: workspaceId,
+            expires_at: "2099-01-01T00:00:00Z", id: "dddddddd-1234-4ddd-8ddd-000000000010" },
+        });
+        if (body?.action === "nova.whatsapp.start" && body.consent === true) {
+          novaWhatsAppState = "review";
+          return respond({ ok: true, url: "https://wa.me/919999999999?text=Hello%20LINK%20ABCD2345" });
+        }
+        if (body?.action === "nova.whatsapp.confirm") {
+          novaWhatsAppState = "linked";
+          return respond({ ok: true });
+        }
         if (body?.action === "api-key.list") return respond({ ok: true, keys: apiKeys });
         if (body?.action === "api-key.rotate" && body.keyId === apiKeyId) {
           apiKeys[0].expires_at = new Date(Date.now() + 86_400_000).toISOString();
@@ -271,10 +285,21 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     if (template) expect(submission.optionalFeatures).toEqual(template[1]);
     else expect(submission.optionalFeatures).toContain("inventoryWorkspace");
     expect((await hydrated).ok()).toBe(true);
+    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible({ timeout: 15_000 });
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
     if (countryCode === "IN") {
+      await page.goto("/nova");
+      await page.evaluate(() => { window.open = () => null; });
+      await page.getByRole("button", { name: "Nova on WhatsApp" }).click();
+      const settings = page.getByRole("dialog", { name: "Nova on WhatsApp" });
+      await expect(settings.getByRole("button", { name: "Connect WhatsApp" })).toBeDisabled();
+      await settings.getByRole("checkbox").check();
+      await settings.getByRole("button", { name: "Connect WhatsApp" }).click();
+      await expect(settings.getByText("Connect +••••1234?")).toBeVisible();
+      await settings.getByRole("button", { name: "Confirm number" }).click();
+      await expect(settings.getByText(/Connected to/)).toBeVisible();
       await page.setViewportSize({ width: 393, height: 852 });
       await page.goto("/workspace/hr");
       await page.getByRole("button",{name:"Calculate",exact:true}).click();

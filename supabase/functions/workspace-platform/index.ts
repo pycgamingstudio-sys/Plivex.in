@@ -1,3 +1,5 @@
+import { transactionalWhatsApp } from "./whatsapp-transaction.ts";
+import { handleNovaWhatsAppApp } from "./nova-whatsapp.ts";
 import {dispatchMarketing,unsubscribeMarketing} from "./marketing.ts";
 import { releaseContract, contractSigning } from "./contracts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
@@ -182,38 +184,7 @@ async function processOcr(ctx: any, body: any) {
 async function whatsappSend(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
   await requirePermission(ctx, "message.send");
-  const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN"), phoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
-  if (!accessToken || !phoneId) throw new Error("WHATSAPP_PROVIDER_NOT_CONFIGURED");
-  const phone = clean(body.recipientPhone, 20);
-  if (!/^\+[1-9]\d{7,14}$/.test(phone) || body.consentConfirmed !== true || clean(body.consentStatement,500).length < 10) throw new Error("WHATSAPP_OPT_IN_REQUIRED");
-  const type = body.messageType === "text" ? "text" : "template";
-  const payload: any = { messaging_product: "whatsapp", recipient_type: "individual", to: phone.replace("+",""), type };
-  if (type === "template") {
-    const templateName = clean(body.templateName, 120);
-    if (!templateName) throw new Error("WHATSAPP_TEMPLATE_REQUIRED");
-    payload.template = { name: templateName, language: { code: clean(body.templateLanguage,12) || "en" }, ...(isObject(body.templateComponents) ? { components: body.templateComponents } : {}) };
-  } else {
-    const startedAt = Date.parse(body.customerInitiatedAt || "");
-    if (!Number.isFinite(startedAt) || startedAt > Date.now() || Date.now() - startedAt > 24 * 60 * 60 * 1000) throw new Error("WHATSAPP_24_HOUR_WINDOW_REQUIRED");
-    const text = clean(body.message, 4000); if (!text) throw new Error("WHATSAPP_MESSAGE_REQUIRED");
-    payload.text = { body: text };
-  }
-  const version = clean(Deno.env.get("WHATSAPP_GRAPH_VERSION") || "v22.0", 20);
-  const response = await fetch("https://graph.facebook.com/" + version + "/" + encodeURIComponent(phoneId) + "/messages", {
-    method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }, body: JSON.stringify(payload),
-  });
-  const result = await response.json().catch(() => ({}));
-  const providerId = result?.messages?.[0]?.id || null;
-  const status = response.ok ? "accepted" : "failed";
-  const { data, error } = await ctx.admin.from("whatsapp_delivery_logs").insert({
-    workspace_id: ctx.workspaceId, created_by: ctx.user.id, recipient_phone: phone, message_type: type,
-    template_name: type === "template" ? clean(body.templateName,120) : null, provider_message_id: providerId,
-    status, consent_confirmed: true, consent_statement: clean(body.consentStatement,500),
-    error_code: response.ok ? null : clean(result?.error?.code || "META_SEND_FAILED",80),
-  }).select("id,status,provider_message_id").single();
-  if (error) throw new Error("WHATSAPP_LOG_FAILED");
-  if (!response.ok) throw new Error("WHATSAPP_SEND_FAILED");
-  return { ok: true, message: data };
+  return await transactionalWhatsApp(ctx, body);
 }
 async function apiManagement(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
@@ -466,7 +437,8 @@ Deno.serve(async (req: Request) => {
     }
     const ctx = await setup(req);
     let result: any;
-    if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
+    if (body.action?.startsWith("nova.whatsapp.")) result = await handleNovaWhatsAppApp(ctx,body);
+    else if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
     else if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
     else if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
@@ -478,12 +450,15 @@ Deno.serve(async (req: Request) => {
       result={ok:true};
     }
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
-    else if (body.action === "whatsapp.send") result = await whatsappSend(ctx,body);
+    else if (body.action === "whatsapp.send" || body.action === "whatsapp.request") result = await whatsappSend(ctx,body);
     else if (body.action === "whatsapp.list") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
       await requirePermission(ctx, "message.send");
       const {data,error}=await ctx.admin.from("whatsapp_delivery_logs").select("id,recipient_phone,message_type,template_name,status,error_code,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(50);
-      if(error) throw new Error("WHATSAPP_LIST_FAILED"); result={ok:true,messages:data||[]};
+      const { data: requests, error: requestsError } = await ctx.admin.from("workspace_approval_requests").select("id,status,consumed_at,approval_snapshot")
+        .eq("workspace_id",ctx.workspaceId).eq("requested_by",ctx.user.id).eq("action_type","whatsapp.transactional.send").order("created_at",{ascending:false}).limit(30);
+      if(error || requestsError) throw new Error("WHATSAPP_LIST_FAILED");
+      result={ok:true,messages:data||[],requests:(requests||[]).map(row=>({id:row.id,status:row.status,consumed_at:row.consumed_at,template:row.approval_snapshot?.name}))};
     } else if (body.action?.startsWith("api-key.")) result = await apiManagement(ctx,body);
     else throw new Error("UNKNOWN_ACTION");
     return json(result,200,origin);

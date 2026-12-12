@@ -1,0 +1,143 @@
+begin;
+
+do $$
+declare
+ actor constant uuid := '12113000-0000-4000-8000-000000000001';
+ second_user constant uuid := '12113000-0000-4000-8000-000000000002';
+ workspace_a constant text := 'fixture-wa-main';
+ workspace_b constant text := 'fixture-wa-other';
+ sender constant text := repeat('1',64);
+ link_key uuid; event_key uuid; draft_id uuid; approval_id uuid; second_link uuid;
+ txn_key constant uuid := '12113000-0000-4000-8000-000000000003';
+ txn_details constant jsonb := '{"phone":"+919999999999","name":"invoice_reminder","language":"en","consent":"Explicit sandbox opt-in"}';
+ response jsonb;
+begin
+ perform set_config('session_replication_role','replica',true);
+ insert into auth.users(id,email) values(actor,'wa-owner@example.test'),(second_user,'wa-second@example.test');
+ perform set_config('session_replication_role','origin',true);
+ perform set_config('request.jwt.claim.role','service_role',true);
+ insert into public.profiles(id,role,workspace_id,email,full_name)
+ values(actor,'admin',workspace_a,'wa-owner@example.test','Owner'),(second_user,'admin',workspace_b,'wa-second@example.test','Reviewer');
+ insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+ values(workspace_a,'IN','en-IN','INR',actor),(workspace_b,'SG','en-SG','SGD',second_user);
+ insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,status,started_at,expires_at)
+ values(actor,'wa-owner@example.test',workspace_a,'pro','pro','active',now()-interval '1 day',now()+interval '1 year'),
+ (second_user,'wa-second@example.test',workspace_b,'pro','pro','active',now()-interval '1 day',now()+interval '1 year');
+ insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+ values(workspace_a||actor,workspace_a,actor,actor,'wa-owner@example.test','Owner','admin','active'),
+ (workspace_a||second_user,workspace_a,second_user,actor,'wa-second@example.test','Reviewer','admin','active'),
+ (workspace_b||second_user,workspace_b,second_user,second_user,'wa-second@example.test','Another owner','admin','active');
+
+ if has_function_privilege('authenticated','public.main_workspace_wa_receive(text,text,text,text,text,boolean)','execute')
+ or has_table_privilege('authenticated','public.nova_wa_drafts','select') then raise exception 'Privileged routing is exposed'; end if;
+ if public.main_workspace_wa_app(workspace_b,actor,'start',repeat('a',64))->>'error' is distinct from 'ACCESS_DENIED' then
+  raise exception 'Inactive workspace switch allowed';
+ end if;
+ if public.main_workspace_wa_app(workspace_a,actor,'start',repeat('a',64))->>'ok' is distinct from 'true' then raise exception 'Start rejected'; end if;
+ update public.nova_wa_links set expires_at=now()-interval '1 minute' where created_by=actor;
+ if public.main_workspace_wa_receive(sender,repeat('2',64),'link',repeat('a',64),'+••••1234',false)->>'kind' is distinct from 'invalid_link' then
+  raise exception 'Expired code accepted';
+ end if;
+ perform public.main_workspace_wa_app(workspace_a,actor,'start',repeat('b',64));
+ if public.main_workspace_wa_receive(sender,repeat('3',64),'link',repeat('b',64),'+••••1234',false)->>'kind' is distinct from 'confirm_in_app' then
+  raise exception 'Valid code not staged';
+ end if;
+ if public.main_workspace_wa_receive(sender,repeat('4',64),'link',repeat('b',64),'+••••1234',false)->>'kind' is distinct from 'invalid_link' then
+  raise exception 'Code reused';
+ end if;
+ if public.main_workspace_wa_receive(sender,repeat('5',64),'message',null,null,false)->>'kind' is distinct from 'unknown' then
+  raise exception 'Connection becomes usable without app confirmation';
+ end if;
+ link_key := (public.main_workspace_wa_app(workspace_a,actor,'status')#>>'{connection,id}')::uuid;
+ if public.main_workspace_wa_app(workspace_a,actor,'confirm',null,link_key)->>'ok' is distinct from 'true' then
+  raise exception 'Confirmation did not link account';
+ end if;
+ response:=public.main_workspace_wa_receive(sender,repeat('6',64),'message',null,null,false);
+ if response->>'kind' is distinct from 'linked' then raise exception 'Linked user not verified'; end if;
+ event_key:=(response->>'event')::uuid;
+ if public.main_workspace_wa_receive(sender,repeat('6',64),'message',null,null,false) is not null then raise exception 'Duplicate delivered'; end if;
+ response:=public.main_workspace_wa_tool(link_key,event_key,'task_preview','{"title":"Call the customer"}');
+ draft_id:=(response->>'id')::uuid;
+ if draft_id is null then raise exception 'Task draft unavailable: %',response; end if;
+ if exists(select 1 from public.workspace_tasks where workspace_id=workspace_a and request_key=draft_id) then raise exception 'Draft executed before consent'; end if;
+ response:=public.main_workspace_wa_tool(link_key,event_key,'task_confirm',jsonb_build_object('id',draft_id));
+ if response->>'ok' is distinct from 'true' then raise exception 'Task command failed: %',response; end if;
+ if (select count(*) from public.workspace_tasks where workspace_id=workspace_a and request_key=draft_id and assignee=actor)<>1 then
+  raise exception 'Canonical task command did not produce one personal record';
+ end if;
+ if public.main_workspace_wa_tool(link_key,event_key,'task_confirm',jsonb_build_object('id',draft_id))->>'ok' is distinct from 'false' then
+  raise exception 'Task confirmation repeated';
+ end if;
+ response:=public.main_workspace_wa_tool(link_key,event_key,'document_preview','{"file_fingerprint":"hashed-fixture","media_source_id":"123456789","media_mime":"application/pdf","amount":450,"date":"2026-11-04"}');
+ if response->>'ok' is distinct from 'true' then raise exception 'Fixture draft failed'; end if;
+ draft_id:=(response->>'id')::uuid;
+ if public.main_workspace_wa_vault(workspace_b,second_user,draft_id)->>'ok' is distinct from 'false' then
+  raise exception 'Foreign workspace obtained media source';
+ end if;
+ if public.main_workspace_wa_vault(workspace_a,actor,draft_id)->>'media_id' is distinct from '123456789' then
+  raise exception 'Original is unavailable for the confirmed Vault save';
+ end if;
+ if public.main_workspace_wa_vault(workspace_a,actor,draft_id,workspace_a||'/nova-wa/fixture',40,repeat('d',64))->>'created' is distinct from 'true'
+   or public.main_workspace_wa_vault(workspace_a,actor,draft_id,workspace_a||'/nova-wa/duplicate',40,repeat('d',64))->>'created' is distinct from 'false' then
+  raise exception 'Explicit Vault save did not persist exactly once';
+ end if;
+
+ if public.main_workspace_wa_tool(link_key,event_key,'document_preview','{"file_fingerprint":"hashed-fixture","amount":450}')->>'error'
+   is distinct from 'POSSIBLE_DUPLICATE' then raise exception 'Duplicate document draft accepted'; end if;
+
+ perform public.main_workspace_wa_app(workspace_b,second_user,'start',repeat('c',64));
+ perform public.main_workspace_wa_receive(sender,repeat('7',64),'link',repeat('c',64),'+••••1234',false);
+ second_link:=(public.main_workspace_wa_app(workspace_b,second_user,'status')#>>'{connection,id}')::uuid;
+ if public.main_workspace_wa_app(workspace_b,second_user,'confirm',null,second_link)->>'error' is distinct from 'NUMBER_ALREADY_LINKED' then
+  raise exception 'Second user took the number';
+ end if;
+ response:=public.main_workspace_wa_transaction(workspace_a,actor,'request',txn_key,txn_details);
+ approval_id:=(response->>'request_id')::uuid;
+ if approval_id is null then raise exception 'Transaction approval was not created: %',response; end if;
+ if public.main_workspace_wa_transaction(workspace_a,actor,'claim',approval_id,txn_details)->>'error' is distinct from 'APPROVED_TRANSACTION_REQUIRED' then
+  raise exception 'Unapproved send allowed';
+ end if;
+ if public.main_workspace_decide_approval_v2(workspace_a,actor,approval_id,'approve')->>'reason' is distinct from 'self_approval_blocked' then
+  raise exception 'Self-approval succeeded';
+ end if;
+ response:=public.main_workspace_decide_approval_v2(workspace_a,second_user,approval_id,'approve','Test consent verified');
+ if response->>'ok' is distinct from 'true' then raise exception 'Independent approval failed: %',response; end if;
+ if public.main_workspace_wa_transaction(workspace_a,actor,'claim',approval_id,txn_details||'{"phone":"+911111111111"}')->>'error'
+  is distinct from 'APPROVED_TRANSACTION_REQUIRED' then raise exception 'Changed recipient passed approval'; end if;
+ if public.main_workspace_wa_transaction(workspace_a,actor,'claim',approval_id,txn_details)->>'ok' is distinct from 'true' then
+  raise exception 'Approved transaction could not be claimed';
+ end if;
+ if public.main_workspace_wa_transaction(workspace_a,actor,'claim',approval_id,txn_details)->>'ok' is distinct from 'false' then
+  raise exception 'Approved send replayed';
+ end if;
+
+ insert into public.nova_wa_events(workspace_id,created_by,sender_hash,event_hash,kind,counted)
+ values(workspace_a,second_user,repeat('a',64),repeat('8',63)||'a','accepted',true);
+ update public.workspace_members set role='storekeeper' where workspace_id=workspace_a and user_id=actor;
+ if public.main_workspace_wa_app(workspace_a,actor,'status')->>'messages' is distinct from '1' then
+  raise exception 'Staff usage exposed another user''s message';
+ end if;
+ insert into public.workspace_permission_overrides(workspace_id,role,permission_key,effect,set_by)
+ values(workspace_a,'storekeeper','tasks.write','deny',second_user);
+ if public.main_workspace_wa_tool(link_key,event_key,'task_preview','{"title":"Blocked"}')->>'error' is distinct from 'ACCESS_DENIED' then
+  raise exception 'Role downgrade retained write access';
+ end if;
+ update public.workspace_members set status='removed' where workspace_id=workspace_a and user_id=actor;
+ perform public.main_workspace_wa_receive(sender,repeat('8',64),'message',null,null,false);
+ if exists(select 1 from public.nova_wa_links where id=link_key and state='linked') then raise exception 'Removed member retained link'; end if;
+ if public.main_workspace_wa_app(workspace_b,second_user,'confirm',null,second_link)->>'ok' is distinct from 'true' then
+  raise exception 'New owner could not link after automatic revocation';
+ end if;
+ perform public.main_workspace_wa_app(workspace_a,second_user,'start',repeat('d',64));
+ perform public.main_workspace_wa_receive(sender,repeat('9',64),'link',repeat('d',64),'+••••1234',false);
+ link_key:=(public.main_workspace_wa_app(workspace_a,second_user,'status')#>>'{connection,id}')::uuid;
+ if public.main_workspace_wa_app(workspace_a,second_user,'confirm',null,link_key)->>'ok' is distinct from 'true' then
+  raise exception 'Active workspace switch failed';
+ end if;
+ update public.subscriptions set expires_at=now()-interval '1 hour',grace_until=null where workspace_id=workspace_a;
+ perform public.main_workspace_wa_receive(sender,repeat('f',64),'message',null,null,false);
+ if exists(select 1 from public.nova_wa_links where id=link_key and state='linked') then raise exception 'Lapsed plan retained link'; end if;
+
+end $$;
+
+rollback;

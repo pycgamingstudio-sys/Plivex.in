@@ -64,3 +64,34 @@ Use a test workspace and sample data. Check items only once their phases are del
 - [ ] 18. Reconcile a group report to its entities and inspect FX and elimination entries.
 - [ ] 19. Verify sign-in, session revocation and a restore in an isolated environment.
 - [ ] 20. Onboard on a phone and test offline changes before making the first invoice.
+
+## Secure links and Nova on WhatsApp
+
+| Feature | Implemented on the feature branch | Open or UNVERIFIED |
+| --- | --- | --- |
+| Secure invoice links | Invoice Desk → three-dot menu → Copy secure link. Reuses the expiring, revocable invoice token and adds an actual PDF download that rechecks the link. Existing WhatsApp and SMS prefills use the token URL. | Hosted URL resolution, browser and WhatsApp behavior on physical phones are UNVERIFIED. The existing link contract is for invoices. |
+| Link a staff number | Nova shows Meta consent, creates a single-use code, opens WhatsApp and asks for masked-number confirmation inside Plivex. The channel supports unlink, re-confirmation and selecting an active workspace. The server checks membership, plan and current permissions again before tools run. | Live Meta handshake, permanent-token configuration, handset experience and delivery are UNVERIFIED. Expiry or membership changes block the next request and retire the link when it is checked. |
+| Nova business actions | Personal task count, task preview and confirmation through the existing Task command. Other supported business requests become private review drafts. Sensitive details stay in the app. | Full parity with in-app Nova, WhatsApp confirmation for expense/lead/note creates, and resource-specific approval conversion for general high-impact drafts are open. Tasks use the same active-workspace rule as the in-app Task command. |
+| Media | Bounded JPEG, PNG and PDF download, Gemini extraction, confidence filter, editable private review and duplicate-draft checks. A user may explicitly fetch the original again and save it to the Vault while Meta still holds it. | Real extraction accuracy and live Vault storage are UNVERIFIED. Ledger-level duplicate reconciliation and posting reviewed media into expense, receipt, purchase or CRM records are open. |
+| Transactional sends | WhatsApp Cloud checks Meta-approved utility reminder or receipt templates, records opt-in, requires another administrator’s approval, consumes approval once and caps sends at 25 a day. Email campaign sending remains available. | Live approved templates, provider permission and delivery are UNVERIFIED. The sender currently supports utility templates without placeholders. |
+| Channel limits | Pro entitlement, up to 60 inbound messages and 8 media items daily per workspace, with a daily OCR reservation cap of 65,536 tokens. The Nova dialog shows usage. The global flag defaults to paused. | Provider billing, throughput and recovery from an uncertain Graph response are UNVERIFIED. |
+
+The complete code-to-configuration name comparison is in [Secret name inventory](docs/whatsapp-secret-inventory.md). No hosted secret was confirmed missing. Both reported WABA aliases work in code. Cashfree reads `CASHFREE_CLIENT_ID` with its existing alias as a fallback. Enable the channel in an isolated Meta/Supabase setup with `NOVA_WHATSAPP_ENABLED=true`.
+
+### Phone-friendly checklist before merging
+
+- [ ] 1. Copy an invoice’s secure link from the three-dot menu. Verify that the URL uses an opaque token.
+- [ ] 2. Open the link without signing in and download the PDF. Compare the number, currency and total with the source invoice.
+- [ ] 3. Open expired, revoked and incorrect links. Try downloading after revoking an already open link.
+- [ ] 4. Try WhatsApp, SMS, email, share and download independently from Invoice Desk.
+- [ ] 5. Open Nova on WhatsApp, review consent, then connect and check the masked number before confirming.
+- [ ] 6. Send a cut, partial, expired, reused and forwarded link message. Verify the guidance and hourly cap.
+- [ ] 7. Try an unlinked number, a group message and a second user attempting to claim a linked number.
+- [ ] 8. Downgrade or remove the linked staff member. Try an expired or lapsed connection and re-confirm it.
+- [ ] 9. Switch to another active workspace, then attempt to access a workspace where the user has no membership.
+- [ ] 10. Ask for personal tasks. Confirm one new task with Haan and try Badlo and Cancel on separate drafts.
+- [ ] 11. Try an off-topic question, a quoted instruction, a sensitive-data request and a high-impact action.
+- [ ] 12. Send a JPEG, PNG, PDF, oversized file and mislabeled file. Verify file handling and confidence.
+- [ ] 13. Test 20 consented payment screenshots and 10 real bills. Include duplicate UTRs, different crops and text that tries to give Nova instructions.
+- [ ] 14. Correct a private media draft. Compare an explicitly saved Vault file with a draft whose original was left unsaved.
+- [ ] 15. Request a transactional send, approve it using another account, try to send it twice and check the daily limits, audit log and kill switch.
