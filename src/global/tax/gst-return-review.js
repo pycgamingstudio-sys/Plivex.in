@@ -9,9 +9,13 @@ function csvCell(value) {
   return '"' + safe.replaceAll('"', '""') + '"';
 }
 
-export function gstr1ReviewCsv(snapshot) {
-  return [GSTR1_COLUMNS, ...(snapshot?.invoices ?? []).map(row => GSTR1_COLUMNS.map(key => row[key]))]
+export function gstReviewCsv(columns, rows) {
+  return [columns, ...rows.map(row => columns.map(key => row[key]))]
     .map(row => row.map(csvCell).join(",")).join("\r\n");
+}
+
+export function gstr1ReviewCsv(snapshot) {
+  return gstReviewCsv(GSTR1_COLUMNS, snapshot?.invoices ?? []);
 }
 
 function decimalUnits(value) {

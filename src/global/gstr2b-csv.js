@@ -1,4 +1,5 @@
 import { isValidIsoDate } from "./date-validation.js";
+import { gstReviewCsv } from "./tax/gst-return-review.js";
 
 const GSTIN_PATTERN = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 const AMOUNT_PATTERN = /^\d{1,14}(?:\.\d{1,4})?$/;
@@ -131,6 +132,41 @@ function invoiceAmounts(invoice) {
   }));
 }
 
+const manualSections = {
+  b2ba: "Amended supplier invoice", cdnr: "Credit or debit note", cdnra: "Amended credit or debit note",
+  isd: "Input Service Distributor", isda: "Amended Input Service Distributor",
+  impg: "Import of goods", impga: "Amended import of goods",
+  impgsez: "SEZ import", impgseza: "Amended SEZ import",
+  ecom: "E-commerce operator", ecoma: "Amended e-commerce operator",
+};
+const reviewColumns = ["recipient_gstin", "portal_period", "section", "supplier_gstin", "document_number", "document_date", "reason"];
+
+export function gstr2bExceptionCsv({ recipient, period, reviewRows }) {
+  return gstReviewCsv(reviewColumns, reviewRows.map(row => ({ recipient_gstin: recipient, portal_period: period, ...row })));
+}
+
+function addSpecialSection(rows, section, entry, inheritedGstin = "", depth = 0) {
+  if (depth > 6 || !entry || typeof entry !== "object") return;
+  if (Array.isArray(entry)) {
+    for (const item of entry) addSpecialSection(rows, section, item, inheritedGstin, depth + 1);
+    return;
+  }
+  const candidate = String(entry.ctin ?? entry.gstin ?? inheritedGstin).toUpperCase();
+  const supplierGstin = GSTIN_PATTERN.test(candidate) ? candidate : "";
+  const number = String(entry.inum ?? entry.ntnum ?? entry.docNum ?? entry.boeNum ?? "").trim().slice(0, 100);
+  if (number) {
+    const date = String(entry.dt ?? entry.ntdt ?? entry.docDt ?? entry.boeDt ?? "")
+      .replace(/^(\d{2})-(\d{2})-(\d{4})$/, "$3-$2-$1");
+    if (rows.length >= 5000) throw new Error("GSTR-2B has more than 5,000 manual review entries.");
+    rows.push({ section, supplier_gstin: supplierGstin, document_number: number,
+      document_date: isValidIsoDate(date) ? date : "", reason: manualSections[section] });
+    return;
+  }
+  for (const key of ["items", "inv", "nt", "docs"]) {
+    if (entry[key]) addSpecialSection(rows, section, entry[key], supplierGstin, depth + 1);
+  }
+}
+
 // The reconciliation ledger accepts regular B2B invoices. Retain a count of
 // all sections/flags needing a separate review without claiming their credit.
 export function parseGstr2bPortalJson(text, periodStart, periodEnd) {
@@ -157,6 +193,7 @@ export function parseGstr2bPortalJson(text, periodStart, periodEnd) {
   const excludedSections = Object.keys(sections).filter(key => key !== "b2b" &&
     sections[key] != null && (!Array.isArray(sections[key]) || sections[key].length > 0));
   const rows = [];
+  const reviewRows = [];
   let excludedInvoices = 0;
   let invoiceCount = 0;
   for (const supplier of suppliers ?? []) {
@@ -173,16 +210,21 @@ export function parseGstr2bPortalJson(text, periodStart, periodEnd) {
       if (!number || number.length > 100 || !isValidIsoDate(normalizedDate) || normalizedDate > periodEnd) {
         throw new Error("GSTR-2B contains an invalid invoice number or date.");
       }
-      if (invoice.itcavl !== "Y" || invoice.rev !== "N" ||
-          ["R", "REJECTED", "P", "PENDING"].includes(String(invoice.imsStatus ?? "").toUpperCase())) {
+      const imsStatus = String(invoice.imsStatus ?? "").toUpperCase();
+      const reasons = [
+        invoice.itcavl !== "Y" && "ITC unavailable or unconfirmed",
+        invoice.rev !== "N" && "Reverse charge or unconfirmed treatment",
+        ["R", "REJECTED", "P", "PENDING"].includes(imsStatus) && "IMS pending or rejected",
+      ].filter(Boolean);
+      const totals = reasons.length ? null : invoiceAmounts(invoice);
+      if (totals && totals.cess !== "0.0000") reasons.push("Cess needs review");
+      if (reasons.length) {
         excludedInvoices += 1;
+        reviewRows.push({ section: "b2b", supplier_gstin: gstin, document_number: number,
+          document_date: normalizedDate, reason: reasons.join("; ") });
         continue;
       }
-      const { cess, ...amounts } = invoiceAmounts(invoice);
-      if (cess !== "0.0000") {
-        excludedInvoices += 1;
-        continue;
-      }
+      const { cess: _cess, ...amounts } = totals;
       rows.push({
         supplier_gstin: gstin,
         invoice_number: number,
@@ -194,5 +236,13 @@ export function parseGstr2bPortalJson(text, periodStart, periodEnd) {
     }
   }
   rejectDuplicateInvoices(rows);
-  return { rows, excludedInvoices, excludedSections };
+  for (const section of excludedSections) {
+    const before = reviewRows.length;
+    if (Object.hasOwn(manualSections, section)) addSpecialSection(reviewRows, section, sections[section]);
+    if (reviewRows.length === before) {
+      if (reviewRows.length >= 5000) throw new Error("GSTR-2B has more than 5,000 manual review entries.");
+      reviewRows.push({ section, reason: manualSections[section] ?? "Review this section on the GST Portal" });
+    }
+  }
+  return { rows, excludedInvoices, excludedSections, reviewRows, recipient, period };
 }

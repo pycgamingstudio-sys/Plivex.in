@@ -48,6 +48,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
 
     let submission;
     let quotation;
+    let gstImport;
     let role = "admin";
     const workspaceId = `WS-${user.id.toUpperCase()}`;
     await page.route(`${apiOrigin}/**`, async route => {
@@ -88,6 +89,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         }
         if (payload.action === "list" && payload.table === "quotations") return respond({ records: quotation ? [quotation] : [] });
       }
+      if (path === "/rest/v1/rpc/main_workspace_list_gst_compliance") {
+        return respond({ gstr1_drafts: [], gstr2b_imports: [], gstr2b_lines: [], gstr3b_worksheets: [], calendar: [] });
+      }
+      if (path === "/rest/v1/rpc/main_workspace_import_gstr2b") {
+        gstImport = request.postDataJSON();
+        return respond({ ok: true });
+      }
       if (path === "/functions/v1/ensure-owner-role") {
         submission = request.postDataJSON();
         return respond({ ok: true, workspaceId, role: "admin" });
@@ -125,6 +133,29 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     expect((await hydrated).ok()).toBe(true);
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+
+    if (countryCode === "IN") {
+      await page.goto("/platform/finance/gst-compliance");
+      await page.getByLabel("Period start").fill("2026-04-01");
+      await page.getByLabel("Period end").fill("2026-04-30");
+      await page.getByLabel("GSTR-2B statement file").setInputFiles({
+        name: "gstr2b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({
+          gstin: "09ABCDE1234F1Z5", rtnprd: "042026",
+          docdata: {
+            b2b: [{ ctin: "27ABCDE1234F1Z5", inv: [
+              { inum: "FIXTURE-INVOICE", dt: "15-04-2026", itcavl: "Y", rev: "N", txval: "200", iamt: "36" },
+            ] }],
+            cdnr: [{ ctin: "27ABCDE1234F1Z5", nt: [{ ntnum: "FIXTURE-CREDIT", ntdt: "16-04-2026" }] }],
+          },
+        })),
+      });
+      await page.getByRole("button", { name: "Preview statement" }).click();
+      await page.getByText("Review 1 excluded entries", { exact: true }).click();
+      await expect(page.getByText(/FIXTURE-CREDIT/)).toBeVisible();
+      await page.getByRole("button", { name: "Import reviewed file" }).click();
+      await expect.poll(() => gstImport?.p_rows.map(row => row.invoice_number)).toEqual(["FIXTURE-INVOICE"]);
+      await expect(page.getByRole("button", { name: "Download full GSTR-2B review CSV" })).toBeVisible();
+    }
 
     if (countryCode === "GB") {
       await page.goto("/quotations", { waitUntil: "domcontentloaded" });

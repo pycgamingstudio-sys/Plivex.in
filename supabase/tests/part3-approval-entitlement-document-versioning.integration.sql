@@ -214,6 +214,26 @@ begin
  insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
  values(v_paddle_workspace,'US','en-US','USD',v_user) on conflict(workspace_id) do nothing;
 
+ if public.main_workspace_has_entitlement(v_paddle_workspace,'enterprise.consolidation') is not false
+  or exists(select 1 from public.workspace_provider_price_objects where internal_plan_key='enterprise_contract') then
+  raise exception 'Enterprise inherited a self-serve mapping or granted access without a contract';
+ end if;
+ insert into public.workspace_grandfathered_contracts(workspace_id,internal_plan_key,plan_version,contract_version,
+  starts_at,ends_at,currency_code,preserved_price_minor,approved_by,reason)
+ values(v_paddle_workspace,'enterprise_contract',1,'enterprise-fixture',now()-interval '1 day',now()+interval '1 day',
+  'USD',10000,v_user,'Disposable Enterprise contract') returning id into v_contract;
+ if public.main_workspace_has_entitlement(v_paddle_workspace,'enterprise.consolidation') is not true
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'enterprise.approvals') is not true
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'enterprise.audit_export') is not true
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'enterprise.security_setup') is not true
+  or public.main_workspace_has_entitlement(v_paddle_workspace,'team') is not true then
+  raise exception 'Signed Enterprise contract did not grant its versioned feature set';
+ end if;
+ update public.workspace_grandfathered_contracts set ends_at=now()-interval '1 hour' where id=v_contract;
+ if public.main_workspace_has_entitlement(v_paddle_workspace,'enterprise.consolidation') is not false then
+  raise exception 'Expired Enterprise contract retained access';
+ end if;
+
  -- Simulate an independently configured Enterprise contract without seeding any customer plan.
  insert into public.workspace_plan_catalogue(internal_plan_key,plan_version,display_name,lifecycle_status)
  values('enterprise_fixture',1,'Enterprise fixture','retired'),('enterprise_fixture',2,'Enterprise fixture','active');

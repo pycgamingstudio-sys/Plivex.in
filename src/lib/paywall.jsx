@@ -1,3 +1,4 @@
+import EnterprisePlanOffer from "@/components/EnterprisePlanOffer";
 import { backend as db, supabase, APP_EDITION, isUnifiedBuild } from '@/api/backendClient';
 import { useAuth } from '@/lib/AuthContext';
 import { startCashfreeCheckout } from "@/lib/cashfree";
@@ -587,6 +588,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
             ))}
           </div>
 
+          {billingConfig && <EnterprisePlanOffer countryCode={billingCountryCode} locale={billingLocale} />}
           {notice && <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-700" role="alert">{notice}</p>}
         </div>
 
