@@ -35,7 +35,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,userName,wor
     setCur(current=>{
       let changed=false;
       const messages=current.messages.map(message=>{
-        const blocks=message.blocks?.map(block=>block.type==='confirm'&&block.id===blockId&&!block.confirmed?(changed=true,{...block,confirmed:true}:block);
+        const blocks=message.blocks?.map(block=>block.type==='confirm'&&block.id===blockId&&!block.confirmed?(changed=true,{...block,confirmed:true}):block;
         return blocks?{...message,blocks}:message;
       });
       if(!changed)return current;
