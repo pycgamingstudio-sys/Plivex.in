@@ -276,6 +276,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }
     if(countryCode==="CA"){
       await page.goto("/platform/security/enterprise-controls");
+      await expect(page.getByText("0 estimated tokens reserved today.")).toBeVisible();
       await page.getByLabel("Daily estimated tokens").fill("30000");
       await page.getByRole("button",{name:"Save Nova budget"}).click();
       await expect(page.getByText("500 estimated tokens reserved today.")).toBeVisible();
