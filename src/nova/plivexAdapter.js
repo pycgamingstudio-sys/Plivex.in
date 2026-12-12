@@ -2,6 +2,7 @@ import { createNovaAdapter } from "@/lib/novaAdapter";
 import { loadPlivexOverview } from "./plivexOverview";
 import { loadTasks, searchAll, loadActivity, loadSetup } from "./plivexPhase2";
 import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../shared/nova-schedule-utils.mjs";
+import { normalizeNovaConfirmationResult } from "./confirmation-result.mjs";
 
 export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) {
   const backend = createNovaAdapter({ workspaceId, userId });
@@ -157,14 +158,15 @@ export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) 
         }
       }
       if (!proposal) return { ok: false, text: "This confirmation has expired. Please send the request again." };
-      pending.delete(blockId);
-      if (!approve) return { ok: true, text: "Cancelled. No changes were made." };
+      if (!approve) {
+        pending.delete(blockId);
+        return { ok: true, text: "Cancelled. No changes were made." };
+      }
       if (!proposal.idempotencyKey) return { ok: false, text: "The server did not provide a confirmation key. Nothing was changed." };
       const result = await backend.confirm(proposal.actions, proposal.idempotencyKey);
-      return {
-        ok: Boolean(result?.ok),
-        text: result?.message || result?.text || result?.error || "Plivex did not return a verified result.",
-      };
+      const normalized = normalizeNovaConfirmationResult(result);
+      if (normalized.ok) pending.delete(blockId);
+      return normalized;
     },
   };
 }
