@@ -174,3 +174,19 @@ New triggers create review tasks. Automatic high-impact action execution and mig
 - [ ] Preview a contract-signed rule and check that no task appears until the event actually occurs.
 - [ ] Trigger an event in a test workspace and inspect the task and run history.
 - [ ] Replay an eligible failed event and check the original action is not duplicated.
+
+## Phase 9 — Nova upgrade
+
+Nova previews a four-step business review and reads workspace-scoped task, support, renewal and import counts when requested. English and Hinglish commands are available. Existing write confirmations still route through the existing validation and permission checks. Workspace admins can set a daily model budget using estimated tokens. Budget denial stops model fallback. WhatsApp reads an unlinked personal task count only for a confirmed number with current workspace membership and task access.
+
+The Nova migration adds daily model usage, budget settings and the verified sender lookup. NovaBudget.jsx, assistant-business-review.mjs, assistant-chat, the model router and workspace-whatsapp-webhook connect the app and channel.
+
+Local SQL replay passed for budget caps, exact thresholds, verified sender, replay and cross-workspace denial. Both new review tests passed. The assistant suite passed 291 tests, including provider fallback denial. The global suite passed 979 tests. Deno checks passed for both assistant-chat entry points and the WhatsApp handler. The Canada browser flow saved a budget.
+
+The business review uses a fixed read-only plan. General multi-step execution beyond existing Nova confirmation flows remains pending. The budget is an estimate and uses midnight UTC. Hosted model requests and WhatsApp delivery are UNVERIFIED. WhatsApp requires the existing signed webhook credentials and a sender workspace configured in NOVA_WHATSAPP_WORKSPACE.
+
+### Owner checklist
+
+- [ ] Type “Business review dikhao” and review the steps. Type “Business review chalao” and compare the counts to the app.
+- [ ] Save a small model budget in a test workspace and check that a blocked model request cannot run through another provider.
+- [ ] Try the WhatsApp command from a verified number in a test workspace, then from a second number. Only the verified member should receive a task count.
