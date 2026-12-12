@@ -83,6 +83,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if(path==="/rest/v1/rpc/main_workspace_import")return respond({ok:true,count:1});
       if(path==="/rest/v1/workspace_hr_payroll_runs" && countryCode==="IN")return respond(hrRuns);
       if(path==="/rest/v1/workspace_hr_attendance") return respond(attendance);
       if(path==="/rest/v1/rpc/main_workspace_hr_command"){
@@ -256,6 +257,14 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
       await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
+    }
+    if(countryCode==="AE"){
+      await page.goto("/workspace/import");
+      await page.getByLabel("CSV or Excel file").setInputFiles({name:"zoho.csv",mimeType:"text/csv",buffer:Buffer.from("Contact Name,Email Address\nAmina,amina@example.test")});
+      await page.getByRole("button",{name:"Run dry run"}).click();
+      await expect(page.getByText(/passed the dry run/)).toBeVisible();
+      await page.getByRole("button",{name:"Import new records"}).click();
+      await expect(page.getByText(/rows imported/)).toBeVisible();
     }
     if(countryCode==="AU"){
       await page.setViewportSize({width:393,height:852});await page.goto("/workspace/hr");
