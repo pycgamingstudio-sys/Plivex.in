@@ -49,8 +49,21 @@ async function loadGlobalOverview(globalWorkspaceId) {
     blocks.push({ type: "table", title: "Invoice sales · last 6 months by currency", columns: ["Month","Currency","Sales","Invoices"], rows: sales.slice(-18).map((row) => [String(row.month).slice(0,7),String(row.currency),formatMoney(major(row.sales_minor),row.currency),String(row.invoice_count)]) });
   }
   const forecast = Array.isArray(data.cashflow_forecast) ? data.cashflow_forecast : [];
+  for (const currencyCode of [...new Set(forecast.map((row) => String(row.currency)))]) {
+    const rows = forecast.filter((row) => String(row.currency) === currencyCode).slice(0, 6);
+    const expenseSeriesAvailable = rows.length > 0 && rows.every((row) => row.projected_expenses_minor != null);
+    if (rows.length) blocks.push({
+      type: "chart", kind: "line", title: "Cashflow outlook · next 3 months (" + currencyCode + ")",
+      labels: rows.map((row) => String(row.month).slice(0, 7)),
+      values: rows.map((row) => major(row.expected_receivables_minor)),
+      series: [
+        { name: "Expected receipts", values: rows.map((row) => major(row.expected_receivables_minor)), color: "var(--nv-ok)" },
+        ...(expenseSeriesAvailable ? [{ name: "Projected expenses", values: rows.map((row) => major(row.projected_expenses_minor)), color: "var(--nv-chart-start)" }] : []),
+      ],
+    });
+  }
   if (forecast.length) blocks.push({
-    type: "table", title: "Cashflow outlook · next 3 months (separate currencies)",
+    type: "table", title: "Cashflow details · next 3 months (separate currencies)",
     columns: ["Month", "Currency", "Expected receipts", "Projected expenses", "Projected net"],
     rows: forecast.slice(0, 18).map((row) => [
       String(row.month).slice(0, 7), String(row.currency),
@@ -164,14 +177,33 @@ export async function loadPlivexOverview({ workspaceId, countryCode }) {
   if (salesRows.length) {
     const currencies = [...new Set(salesRows.map((row) => String(row.currency || currency)))];
     if (currencies.length === 1) {
-      const series = salesRows.slice(-7);
-      blocks.push({ type: "chart", kind: "bar", title: "Monthly sales · last 6 months (" + currencies[0] + ")", labels: series.map((row) => String(row.month).slice(0, 7)), values: series.map((row) => Number(row.sales_total) || 0) });
+      const monthKeys = Array.from({ length: 6 }, (_, index) => {
+        const date = new Date();
+        date.setDate(1);
+        date.setMonth(date.getMonth() - 5 + index);
+        return String(date.getFullYear()) + "-" + String(date.getMonth() + 1).padStart(2, "0");
+      });
+      const byMonth = new Map(salesRows.map((row) => [String(row.month).slice(0, 7), Number(row.sales_total) || 0]));
+      blocks.push({ type: "chart", kind: "bar", title: "Invoice sales · last 6 months (" + currencies[0] + ")", labels: monthKeys, values: monthKeys.map((month) => byMonth.get(month) ?? 0) });
     } else {
       blocks.push({ type: "table", title: "Monthly sales by currency", columns: ["Month", "Currency", "Sales", "Invoices"], rows: salesRows.slice(-18).map((row) => [String(row.month).slice(0, 7), String(row.currency), formatMoney(row.sales_total, row.currency || currency), String(row.invoice_count ?? 0)]) });
     }
   }
+  for (const currencyCode of [...new Set(cashflowRows.map((row) => String(row.currency)))]) {
+    const rows = cashflowRows.filter((row) => String(row.currency) === currencyCode).slice(0, 6);
+    const expenseSeriesAvailable = rows.length > 0 && rows.every((row) => row.projected_expenses != null);
+    if (rows.length) blocks.push({
+      type: "chart", kind: "line", title: "Cashflow outlook · next 3 months (" + currencyCode + ")",
+      labels: rows.map((row) => String(row.month_start).slice(0, 7)),
+      values: rows.map((row) => Number(row.expected_receivables) || 0),
+      series: [
+        { name: "Expected receipts", values: rows.map((row) => Number(row.expected_receivables) || 0), color: "var(--nv-ok)" },
+        ...(expenseSeriesAvailable ? [{ name: "Projected expenses", values: rows.map((row) => Number(row.projected_expenses) || 0), color: "var(--nv-chart-start)" }] : []),
+      ],
+    });
+  }
   if (cashflowRows.length) blocks.push({
-    type: "table", title: "Cashflow outlook · next 3 months",
+    type: "table", title: "Cashflow details · next 3 months",
     columns: ["Month", "Currency", "Expected receipts", "Projected expenses", "Projected net"],
     rows: cashflowRows.slice(0, 18).map((row) => [String(row.month_start).slice(0, 7), String(row.currency), formatMoney(row.expected_receivables, row.currency), formatMoney(row.projected_expenses, row.currency), formatMoney(row.projected_net, row.currency)]),
   });
