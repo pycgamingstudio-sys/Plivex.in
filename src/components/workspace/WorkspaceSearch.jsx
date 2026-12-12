@@ -31,6 +31,10 @@ export default function WorkspaceSearch({ workspaceId }) {
           .eq("workspace_id", workspaceId).ilike(source.column, pattern).order(source.column).limit(8);
         return { rows: (data || []).map(record => ({ id: record.id, title: record[source.column], source })), error };
       }));
+      const automation=await supabase.rpc("main_workspace_automation_summary",{w:workspaceId,term:term.trim()});
+      if (!automation.error && Array.isArray(automation.data?.rules)) responses.push({error:null,rows:automation.data.rules.map(rule=>({
+        id:rule.id,title:rule.name,source:{table:"automation",route:"/platform/integrations/automation-rules",param:"rule",label:"Automation"},
+      }))});
       if (active) setResult({ rows: responses.flatMap(item => item.rows), busy: false, error: responses.some(item => item.error) });
     }, 220);
     return () => { active = false; window.clearTimeout(timer); };

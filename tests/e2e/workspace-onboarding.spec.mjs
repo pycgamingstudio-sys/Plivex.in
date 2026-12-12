@@ -83,6 +83,11 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if(path==="/functions/v1/workspace-stage3"){
+        const body=request.postDataJSON();
+        if(body.action==="automation.list")return respond({ok:true,rules:[],tasks:[],runs:[],failedEvents:[],notifications:[]});
+        if(body.action==="automation.preview")return respond({ok:true,triggerType:"event",taskPreview:{title:body.actionConfig.title}});
+      }
       if(path==="/rest/v1/rpc/main_workspace_import")return respond({ok:true,count:1});
       if(path==="/rest/v1/workspace_hr_payroll_runs" && countryCode==="IN")return respond(hrRuns);
       if(path==="/rest/v1/workspace_hr_attendance") return respond(attendance);
@@ -257,6 +262,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => staffTickets[0]?.status).toBe("resolved");
       await expect(page.getByText("Past SLA", { exact: true })).toHaveCount(0);
       await page.setViewportSize({ width: 1365, height: 900 });
+    }
+    if(countryCode==="US"){
+      await page.goto("/platform/integrations/automation-rules");
+      await page.getByPlaceholder("Rule name").fill("Review signed contract");
+      await page.locator("select").filter({has:page.getByRole("option",{name:"Contract signed",exact:true})}).selectOption("business.contract_signed");
+      await page.getByRole("button",{name:"Dry-run preview"}).click();
+      await expect(page.getByText(/Dry-run only/)).toBeVisible();
     }
     if(countryCode==="AE"){
       await page.goto("/workspace/import");

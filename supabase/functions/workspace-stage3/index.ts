@@ -4,7 +4,7 @@ import { isAllowedWebhookEvent, verifyCustomWebhookSignature, verifyShopifyWebho
 import { isValidRetentionDate, validateDocumentBytes } from "../_shared/document-security.ts";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
-const EVENT_TYPES = new Set(["invoice.created","invoice.status_changed","lead.created","lead.stage_changed","expense.created","stock.low_stock","integration.webhook_received"]);
+const EVENT_TYPES = new Set(["invoice.created","invoice.status_changed","lead.created","lead.stage_changed","expense.created","stock.low_stock","integration.webhook_received","business.task_created","business.ticket_created","business.contract_signed","business.deal_updated","business.campaign_queued","business.payroll_finalized","business.import_applied"]);
 const MIME_TYPES = new Set(["application/pdf","image/jpeg","image/png","image/webp","text/csv"]);
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
 const MAX_REQUEST_BYTES = 14 * 1024 * 1024;
@@ -411,6 +411,10 @@ Deno.serve(async (req: Request) => {
     try { body = JSON.parse(rawBody); } catch { return json({ ok: false, error: "INVALID_JSON" }, 400, origin); }
     if (!isObject(body) || typeof body.action !== "string") return json({ ok: false, error: "INVALID_REQUEST" }, 400, origin);
 
+    if (body.action.startsWith("automation.")) {
+      const grants=await scopeGrants(ctx);
+      if (!hasScopeAccess(grants,"workspace","*")) throw new Error("ACCESS_DENIED");
+    }
     if (body.action === "webhooks.list") {
       await requirePermission(ctx, "integration.configure");
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");

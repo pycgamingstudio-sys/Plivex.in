@@ -381,6 +381,11 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    if (/^summarize automation runs[.!?]?$/i.test(latestUserText.trim())) {
+      const report=await supabase.rpc("main_workspace_automation_summary",{w:profileResult.data?.workspace_id});
+      return json({reply:report.error || !report.data?"Automation is unavailable to your account.":
+        report.data.retrying+" events retrying. "+report.data.needs_review+" events need review."});
+    }
     if (/^list recent imports[.!?]?$/i.test(latestUserText.trim())) {
       const report=await supabase.from("workspace_import_batches").select("name,status")
         .eq("workspace_id",profileResult.data?.workspace_id).order("created_at",{ascending:false}).limit(10);

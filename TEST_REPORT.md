@@ -149,7 +149,7 @@ Settings links to a guided import for customers and products. The wizard maps CS
 
 The migration adds workspace_import_batches with Team permissions, country scope and audit events. Main changes are WorkspaceImport.jsx, file.mjs and the Nova registry.
 
-The disposable database replay passed for dry run, duplicate detection, repeated apply, independent rollback and cross-workspace isolation. The mapping unit test and 977 global tests passed. Lint, typecheck and build passed. The UAE browser flow passed after fixing a file-input readiness race. [GitHub database and application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48933642194)
+The disposable database replay passed for dry run, duplicate detection, repeated apply, independent rollback and cross-workspace isolation. The mapping unit test and 977 global tests passed. Lint, typecheck and build passed. All 53 browser tests passed. The UAE import flow passed after fixing a file-input readiness race. [GitHub database and application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48933642194)
 
 Salesforce, Zoho and Tally support uses mapped exports. Native provider connections and compatibility with real customer exports are UNVERIFIED. The wizard inserts new records and stops on duplicates. An overwrite workflow remains pending.
 

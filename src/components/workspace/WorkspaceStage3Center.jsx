@@ -1,3 +1,4 @@
+import { Link, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
@@ -7,6 +8,13 @@ const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 te
 const primary = "rounded-lg bg-violet-700 px-3 py-2.5 text-xs font-semibold text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const EVENT_TYPES = [
+  ["business.task_created", "Task created"],
+  ["business.ticket_created", "Support ticket created"],
+  ["business.contract_signed", "Contract signed"],
+  ["business.deal_updated", "Deal updated"],
+  ["business.campaign_queued", "Campaign queued"],
+  ["business.payroll_finalized", "Payroll finalized"],
+  ["business.import_applied", "Import applied"],
   ["invoice.created", "Invoice created"],
   ["invoice.status_changed", "Invoice status changed"],
   ["lead.created", "Lead created"],
@@ -16,7 +24,7 @@ const EVENT_TYPES = [
   ["integration.webhook_received", "Signed webhook received"],
 ];
 const SHOPIFY_EVENTS = [["orders/create","Order created"],["orders/updated","Order updated"],["products/create","Product created"],["products/update","Product updated"],["inventory_levels/update","Inventory level updated"]];
-const CUSTOM_EVENTS = EVENT_TYPES.filter(([value]) => value !== "integration.webhook_received");
+const CUSTOM_EVENTS = EVENT_TYPES.filter(([value]) => value !== "integration.webhook_received" && !value.startsWith("business."));
 const STATUS_LABELS = {
   available: "Available",
   setup_required: "Setup required",
@@ -35,7 +43,23 @@ const encodeFile = async (file) => {
   return btoa(binary);
 };
 
+export function AutomationCard(){
+  const {user}=useAuth();
+  const [status,setStatus]=useState(null);
+  useEffect(()=>{
+    let live=true;
+    if(user?.workspace_id && ["admin","manager"].includes(user.role))
+      supabase.rpc("main_workspace_automation_summary",{w:user.workspace_id}).then(r=>{if(live)setStatus(r);});
+    return()=>{live=false;};
+  },[user?.workspace_id,user?.role]);
+  if(!status?.data)return null;
+  return <section className="rounded-xl border bg-white p-4"><h2>Automation</h2>
+    <p>{status.data.retrying} retrying · {status.data.needs_review} need review</p>
+    <Link className="text-violet-700 underline" to="/platform/integrations/automation-rules">Open rules and run history</Link></section>;
+}
+
 export default function WorkspaceStage3Center({ section }) {
+  const [params]=useSearchParams();
   const { user } = useAuth();
   const [integrations, setIntegrations] = useState([]);
   const [rules, setRules] = useState([]);
@@ -299,7 +323,7 @@ export default function WorkspaceStage3Center({ section }) {
           <div className="flex gap-2 self-end"><button type="button" className={secondary} disabled={busy || (triggerType === "schedule" && scheduleFrequency === "weekly" && scheduleDays.length === 0)} onClick={previewRule}>Dry-run preview</button><button className={primary} disabled={busy || (triggerType === "schedule" && scheduleFrequency === "weekly" && scheduleDays.length === 0)}>Create rule</button></div>
         </form>
         {preview && <div className="mt-3 rounded-lg border border-violet-200 bg-violet-50 p-3 text-xs text-slate-700"><p className="font-semibold">Dry-run only — no data was changed.</p><p className="mt-1">Trigger: {preview.triggerType}{preview.nextRunAt ? " · Next run "+new Date(preview.nextRunAt).toLocaleString() : ""}</p><p>Task: {preview.taskPreview?.title}{preview.taskPreview?.due_at ? " · Due "+new Date(preview.taskPreview.due_at).toLocaleString() : ""}</p>{preview.requiresApproval && <p>An admin must approve before the lead moves to Qualified.</p>}<p>External messages: No · Financial writes: No</p></div>}
-        <div className="mt-4 space-y-2">{rules.map((rule) => <article key={rule.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
+        <div className="mt-4 space-y-2">{rules.filter(rule=>!params.get("rule") || rule.id===params.get("rule")).map((rule) => <article key={rule.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-3">
           <div><p className="text-sm font-semibold">{rule.name}</p><p className="text-xs text-slate-500">{rule.trigger_type === "schedule" ? rule.schedule_frequency+" at "+String(rule.schedule_time_local).slice(0,5)+" ("+rule.timezone+")" : rule.event_type} · {rule.action_type} · {rule.is_active ? "Active" : "Paused"}</p>{rule.next_run_at && <p className="text-xs text-slate-500">Next run {new Date(rule.next_run_at).toLocaleString()}</p>}</div>
           <button className={secondary} disabled={busy} onClick={() => run(() => invoke({ action: "automation.pause", ruleId: rule.id, isActive: !rule.is_active }), rule.is_active ? "Rule paused." : "Rule enabled.")}>{rule.is_active ? <><Pause className="mr-1 inline h-3.5 w-3.5"/>Pause</> : <><Play className="mr-1 inline h-3.5 w-3.5"/>Enable</>}</button>
         </article>)}</div>

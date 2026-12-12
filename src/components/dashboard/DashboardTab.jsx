@@ -1,3 +1,4 @@
+import { AutomationCard } from "@/components/workspace/WorkspaceStage3Center";
 import { ImportCard } from "@/components/workspace/imports/WorkspaceImport";
 import { PayrollCard } from "@/components/workspace/WorkspaceHR";
 import { CampaignCard } from "@/components/workspace/WorkspaceCampaigns";
@@ -146,6 +147,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
       <MyTasksCard key={user?.workspace_id} />
       <SupportCard key={"support-" + user?.workspace_id} />
       <ImportCard />
+      <AutomationCard key={"automation-"+user?.workspace_id} />
       <PayrollCard key={"payroll-"+user?.workspace_id} />
       <CampaignCard key={"campaigns-"+user?.workspace_id} />
       <ForecastCard key={"forecast-"+user?.workspace_id} />
