@@ -158,3 +158,19 @@ Salesforce, Zoho and Tally support uses mapped exports. Native provider connecti
 - [ ] Dry-run a CSV or Excel file and confirm no records appear before import.
 - [ ] Import the batch, retry it and confirm there is only one set of records.
 - [ ] Ask another admin to approve rollback and check that an edited or referenced record blocks it.
+
+## Phase 8 — Automation builder
+
+The existing trigger, condition, dry run, task action and run history now accept Business OS events from tasks, tickets, signed contracts, deals, campaigns, payroll and imports. Rules create review tasks. The outbox deduplicates audit events and the worker retries through the existing queue. Only named source actions produce events, so the worker does not trigger itself. New business rules have a limit of 25 active rules and 100 pending or recently received events per workspace.
+
+The automation-hooks migration, WorkspaceStage3Center and workspace-stage3 connect to the existing outbox and rule tables. Home shows retry counts. Search and Nova summaries check workspace permission before retrieving automation results.
+
+The database replay verified that one payroll event produces one task even when the worker is invoked twice. The same test checks that the queue excludes sensitive audit fields. The US browser run exercised rule preview. Global and assistant regressions passed. [GitHub database and application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48934019466)
+
+New triggers create review tasks. Automatic high-impact action execution and migration of the original invoice overdue task scheduler to the shared queue remain pending. Hosted worker and scheduling are UNVERIFIED.
+
+### Owner checklist
+
+- [ ] Preview a contract-signed rule and check that no task appears until the event actually occurs.
+- [ ] Trigger an event in a test workspace and inspect the task and run history.
+- [ ] Replay an eligible failed event and check the original action is not duplicated.

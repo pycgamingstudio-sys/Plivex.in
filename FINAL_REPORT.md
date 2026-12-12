@@ -11,7 +11,7 @@ This is the working status of `feature/business-os`, based on PR #260. Only disp
 | 5. Marketing | Consent, segmentation, templates, preview, scheduling, independent send approval, rate limits, unsubscribe and invoice attribution | Local database and regression checks passed. Live delivery and country review are UNVERIFIED. |
 | 6. HR and payroll | Attendance, leave, India monthly payroll, independent approval, Books posting and published payslips | Branch tests passed. Real statutory assessments and hosted payroll are UNVERIFIED. |
 | 7. Data import | CSV and Excel mapping, preview, duplicate detection, insert, batch history and approved rollback | Database and browser import flows passed. Real provider exports are UNVERIFIED. Overwrites pending. |
-| 8. Automation builder | Pending | UNVERIFIED |
+| 8. Automation builder | Seven Business OS events connected to rule preview, review tasks, retry history and Home | Local and GitHub database checks passed. Scheduled hosted worker UNVERIFIED. High-impact execution and overdue scheduler migration pending. |
 | 9. Nova upgrade | Pending | UNVERIFIED |
 | 10. Owner brief and alerts | Pending | UNVERIFIED |
 | 11. Financial intelligence | Pending | UNVERIFIED |
