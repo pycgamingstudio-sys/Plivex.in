@@ -9,7 +9,7 @@ This is the working status of `feature/business-os`, based on PR #260. Only disp
 | 3. Contracts and e-sign | Templates, versions, source links, signer approval, typed/drawn signing, signed PDF with audit certificate, Vault, Home, search and Nova | Disposable database, phone signing and PDF retry tests passed. Country legal validity and hosted storage are UNVERIFIED. Signing text is limited by the PDF font. |
 | 4. Deep CRM | Pipelines, stages, scores, assignment, forecasts, lead capture and Nova sales questions | Browser suite and local database replay passed. Final GitHub database checks passed. Hosted capture is UNVERIFIED. |
 | 5. Marketing | Consent, segmentation, templates, preview, scheduling, independent send approval, rate limits, unsubscribe and invoice attribution | Local database and regression checks passed. Live delivery and country review are UNVERIFIED. |
-| 6. HR and payroll | Pending | UNVERIFIED |
+| 6. HR and payroll | Attendance, leave, India monthly payroll, independent approval, Books posting and published payslips | Branch tests passed. Real statutory assessments and hosted payroll are UNVERIFIED. |
 | 7. Data import | Pending | UNVERIFIED |
 | 8. Automation builder | Pending | UNVERIFIED |
 | 9. Nova upgrade | Pending | UNVERIFIED |

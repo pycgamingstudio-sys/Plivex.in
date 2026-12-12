@@ -125,3 +125,20 @@ The migration adds workspace marketing audiences, templates, consents, campaigns
 - [ ] Review the exact message, recipient count and schedule as a separate approver.
 - [ ] Unsubscribe a sample recipient and check that pending messages are suppressed.
 - [ ] Link a sample issued invoice to a matching sent message and check the amount and currency.
+
+## Phase 6 — HR and payroll
+
+Team members can check in and out, request leave and read their published payslips. HR can maintain employment records and review payroll. An accountant verifies dated India rule inputs. A separate admin approves a run before it posts to Books. The database locks finalized runs, payslips and adjustments.
+
+The HR migration adds employees, contracts, attendance, leave types and requests, holidays, salary structures, statutory rule inputs, payroll runs, adjustments and payslips. App entry points are Team and Home. Nova's HR tools read the caller's own leave and published payslips.
+
+All 53 browser tests, 976 global tests and 290 assistant tests passed. Membership, workspace, invoice, architecture, lint, type and build checks passed. The disposable SQL tests covered separate approval, missing rules, posting, retry, immutability and employee, accountant and cross-workspace salary access. [GitHub database and application checks](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/48742173126)
+
+Real payroll rates, employee-specific TDS assessments and hosted posting are UNVERIFIED. Payroll calculation supports full India months and rejects partial employment periods and mid-month salary changes. Countries outside India can use the HR records and have payroll calculation inactive.
+
+### Owner checklist
+
+- [ ] Check in and out on a phone, then request leave.
+- [ ] Check that an employee can see only their own published payslip.
+- [ ] Have an accountant verify the sample payroll inputs and another admin approve the run.
+- [ ] Compare the finalized payslips with the entry in Books and retry the same finalization.
