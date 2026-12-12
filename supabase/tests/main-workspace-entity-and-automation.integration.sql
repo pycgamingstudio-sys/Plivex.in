@@ -22,6 +22,9 @@ declare
   v_second_lead uuid;
   v_task uuid;
   v_second_task uuid;
+  v_revoked_lead uuid;
+  v_revoked_task uuid;
+  v_new_lead uuid;
 begin
   perform set_config('request.jwt.claim.role','service_role',true);
   insert into public.profiles(id,email,full_name,role,workspace_id) values
@@ -142,10 +145,12 @@ begin
     values(v_workspace,'New Lead',0,v_owner),(v_workspace,'Qualified',1,v_owner);
   insert into public.leads(workspace_id,name,stage) values(v_workspace,'Qualify fixture','New Lead') returning id into v_lead;
   insert into public.leads(workspace_id,name,stage) values(v_workspace,'Stale fixture','new') returning id into v_second_lead;
+  insert into public.leads(workspace_id,name,stage) values(v_workspace,'Revoked requester fixture','new') returning id into v_revoked_lead;
   update public.workspace_event_outbox set next_attempt_at=now()+interval '1 day'
     where workspace_id<>v_workspace and processing_status in ('pending','retrying');
   perform public.process_main_workspace_automation_events(200);
   select task_id into strict v_task from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_lead;
+  select task_id into strict v_revoked_task from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_revoked_lead;
   select task_id into strict v_second_task from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_second_lead;
   if (select stage from public.leads where id=v_lead) is distinct from 'New Lead'
     or public.main_workspace_decide_automation_lead_proposal(v_workspace,v_task,'approve')->>'reason' is distinct from 'self_approval_blocked' then
@@ -172,6 +177,17 @@ begin
   if v_result->>'status' is distinct from 'stale'
     or (select stage from public.leads where id=v_second_lead) is distinct from 'new' then
     raise exception 'Changed lead snapshot must stale the proposal: %',v_result;
+  end if;
+  update public.workspace_members set status='removed' where workspace_id=v_workspace and user_id=v_owner;
+  v_result:=public.main_workspace_decide_automation_lead_proposal(v_workspace,v_revoked_task,'approve');
+  if v_result->>'status' is distinct from 'stale'
+    or (select stage from public.leads where id=v_revoked_lead) is distinct from 'new' then
+    raise exception 'Removed rule author retained authority: %',v_result;
+  end if;
+  insert into public.leads(workspace_id,name,stage) values(v_workspace,'No proposal after author removal','new') returning id into v_new_lead;
+  perform public.process_main_workspace_automation_events(200);
+  if exists(select 1 from public.workspace_automation_lead_proposals where workspace_id=v_workspace and lead_id=v_new_lead) then
+    raise exception 'Automation proposed a qualified lead after the rule author was removed';
   end if;
 end;
 $$;

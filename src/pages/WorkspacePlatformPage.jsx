@@ -14,7 +14,7 @@ import WorkspaceSerialTraceability from "@/components/workspace/WorkspaceSerialT
 import WorkspaceAnalyticsPanel from "@/components/workspace/WorkspaceAnalyticsPanel";
 import WorkspaceBankAccounting from "@/components/workspace/WorkspaceBankAccounting";
 import WorkspaceGSTCompliance from "@/components/workspace/WorkspaceGSTCompliance";
-import WorkspaceStage3Center from "@/components/workspace/WorkspaceStage3Center";
+import WorkspaceStage3Center, { LeadApprovalQueue } from "@/components/workspace/WorkspaceStage3Center";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const primary = "rounded-lg bg-violet-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
@@ -175,7 +175,7 @@ export default function WorkspacePlatformPage() {
     finance: [{ slug: "financial-intelligence", path: "/workspace/financial-intelligence", title: "Financial Intelligence", description: "Cash forecast, budgets, profitability and source entries.", Icon: BarChart3 }, { slug: "gst-compliance", title: "GST compliance", description: "Work with tax compliance and return preparation tools.", Icon: Landmark }, { slug: "bank-accounting", title: "Bank & accounting", description: "Reconcile bank activity and manage accounting workflows.", Icon: RefreshCw }, { slug: "analytics", title: "Business analytics", description: "Explore business performance and financial insights.", Icon: BarChart3 }],
     inventory: [{ slug: "serial-traceability", title: "Serial traceability", description: "Track serialised items and their movement history.", Icon: Boxes }],
     operations: [{ slug: "supplier-portal", title: "Supplier portal", description: "Coordinate supplier onboarding and collaboration.", Icon: Truck }, { slug: "sales-documents", title: "Sales documents", description: "Prepare sales orders and supporting business documents.", Icon: FileText }, { slug: "recurring-invoices", title: "Recurring invoices", description: "Manage repeat billing schedules and invoice runs.", Icon: CalendarClock }],
-    security: [{ slug: "account-security", title: "Account security & audit", description: "Manage your authenticator, sign out other sessions and review the workspace audit log.", Icon: ShieldCheck }, { slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity }],
+    security: [{ slug: "account-security", title: "Account security & audit", description: "Manage your authenticator, sign out other sessions and review the workspace audit log.", Icon: ShieldCheck }, { slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity }, { slug: "automation-approvals", title: "Automation approvals", description: "Review proposed CRM changes before they take effect.", Icon: Workflow }],
   };
   const selectedTool = (toolDirectory[activeGroup] || []).find((item) => item.slug === toolParam);
   const selectedGroupTitle = { integrations: "Connected apps", finance: "Finance & tax", inventory: "Inventory traceability", operations: "Sales & suppliers", security: "Team & approvals" }[activeGroup];
@@ -328,7 +328,11 @@ export default function WorkspacePlatformPage() {
        {activeGroup==="finance"&&<div className="space-y-4">{toolParam==="gst-compliance"&&<WorkspaceGSTCompliance/>}{toolParam==="bank-accounting"&&<WorkspaceBankAccounting/>}{toolParam==="analytics"&&<WorkspaceAnalyticsPanel/>}</div>}
        {activeGroup==="inventory"&&<div className="space-y-4">{toolParam==="serial-traceability"&&<WorkspaceSerialTraceability/>}</div>}
        {activeGroup==="operations"&&<div className="space-y-4">{toolParam==="supplier-portal"&&<WorkspaceSupplierPortal/>}{toolParam==="sales-documents"&&<WorkspaceSalesDocuments/>}{toolParam==="recurring-invoices"&&<WorkspaceRecurringInvoices/>}</div>}
-       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}</div>}
+       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}
+        {toolParam==="automation-approvals"&&(isAdmin
+          ? <LeadApprovalQueue key={workspaceId} workspaceId={workspaceId} role={user.role} userId={user.id}/>
+          : <p role="status" className="rounded-xl border bg-white p-4 text-sm text-slate-700">Ask a workspace admin or manager to open automation approvals.</p>)}
+       </div>}
      </section>}
    </div>;
 }

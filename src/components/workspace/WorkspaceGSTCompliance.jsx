@@ -3,7 +3,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 import WorkspaceIndiaComplianceRecords from "@/components/workspace/WorkspaceIndiaComplianceRecords";
 import { FileSpreadsheet,Download,CalendarDays,RefreshCw,Scale } from "lucide-react";
-import { parseGstr2bCsv, parseGstr2bPortalJson } from "@/global/gstr2b-csv.js";
+import { gstr2bExceptionCsv, parseGstr2bCsv, parseGstr2bPortalJson } from "@/global/gstr2b-csv.js";
 import { buildQrmpCalendar, qrmpCalendarCsv } from "@/global/tax/gst-qrmp-calendar.js";
 import { estimateGstr3bCreditUse, gstReviewDifference, gstr1ReviewCsv } from "@/global/tax/gst-return-review.js";
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
@@ -67,8 +67,7 @@ export default function WorkspaceGSTCompliance(){
     p_workspace_id:workspaceId,p_period_start:start,p_period_end:end,p_file_name:file.name,
     p_rows:activePreview.rows,p_import_key:activePreview.key,
    });
-   setFile(null);
-   setGstr2bPreview(null);
+   setGstr2bPreview(current=>current?.key===activePreview.key?{...current,imported:true}:current);
    return result;
   },result=>result.duplicate
    ?"This statement is already imported. Existing review decisions were preserved."
@@ -105,13 +104,22 @@ export default function WorkspaceGSTCompliance(){
    <input aria-label="GSTR-2B statement file" className={field+" mt-2"} type="file" accept=".csv,.json,text/csv,application/json" disabled={busy} onChange={e=>{setFile(e.target.files?.[0]||null);setGstr2bPreview(null);}}/>
    <div className="mt-2 flex flex-wrap gap-2">
     <button type="button" className={outline} disabled={busy||!file} onClick={preview2b}>Preview statement</button>
-    <button className={button} disabled={busy||!activePreview?.rows.length}>Import reviewed file</button>
+    <button className={button} disabled={busy||!activePreview?.rows.length||activePreview.imported}>Import reviewed file</button>
    </div>
    {activePreview&&<div role="status" className="mt-2 space-y-1 text-xs text-slate-700">
-    <p>{activePreview.rows.length} invoice(s) ready for review.</p>
+    <p>{activePreview.rows.length} invoice(s) {activePreview.imported?"sent to ITC review":"ready for review"}.</p>
     {activePreview.excludedInvoices>0&&<p>{activePreview.excludedInvoices} invoice(s) with unavailable or unconfirmed ITC, reverse charge or cess need separate portal review.</p>}
     {activePreview.excludedSections.length>0&&<p>Review these sections separately in the portal: {activePreview.excludedSections.join(", ")}.</p>}
    </div>}
+   {activePreview?.reviewRows?.length>0&&<details className="mt-3 rounded-lg border p-3 text-xs">
+    <summary className="cursor-pointer font-semibold">Review {activePreview.reviewRows.length} excluded entries</summary>
+    <p className="mt-2 text-slate-600">These entries stay out of the ITC worksheet. Use the review file to check them with your accountant.</p>
+    <ul className="divide-y">{activePreview.reviewRows.slice(0,25).map((row,index)=><li key={index} className="py-2">
+      {[row.section.toUpperCase(),row.supplier_gstin,row.document_number,row.document_date,row.reason].filter(Boolean).join(" · ")}
+    </li>)}</ul>
+    <button type="button" className={outline} onClick={()=>download("Plivex-GSTR2B-review-"+activePreview.period+".csv",
+      gstr2bExceptionCsv(activePreview),"text/csv;charset=utf-8")}>Download full GSTR-2B review CSV</button>
+   </details>}
   </form>
   <div className="mt-4 border-t pt-3">
    <h3 className="text-sm font-semibold">GSTR-1 drafts</h3>

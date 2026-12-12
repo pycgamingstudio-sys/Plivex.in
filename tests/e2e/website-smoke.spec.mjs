@@ -99,3 +99,17 @@ for (const route of ["/", "/login", "/register", "/pricing", "/features"]) {
     expect(issues.imagesWithoutAlt, "Images must expose alt text or an explicit empty alt").toEqual([]);
   });
 }
+
+test("Enterprise pricing offers local quotes and preserves Pro checkout", async ({ page }) => {
+  await page.goto("/pricing");
+  const country = page.getByLabel("Select country to see pricing");
+  await country.selectOption("IN");
+  const offer = page.getByRole("complementary", { name: "Enterprise plan" });
+  await expect(offer.getByText(/19,999.*per month/)).toBeVisible();
+  await expect(offer.getByRole("link", { name: "Request Enterprise quote" })).toHaveAttribute("href", /^mailto:support@plivex\.in\?/);
+  await page.getByRole("button", { name: "Yearly", exact: true }).click();
+  await expect(page.getByRole("link", { name: "Get Pro", exact: true })).toHaveAttribute("href", /plan=enterprise_yearly/);
+  await country.selectOption("US");
+  await expect(offer.getByText("Request a quote for your workspace country.")).toBeVisible();
+  await expect(offer.getByText(/19,999/)).toHaveCount(0);
+});

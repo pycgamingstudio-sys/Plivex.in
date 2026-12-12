@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseGstr2bCsv, parseGstr2bPortalJson } from "../gstr2b-csv.js";
+import { gstr2bExceptionCsv, parseGstr2bCsv, parseGstr2bPortalJson } from "../gstr2b-csv.js";
 
 const header="supplier_gstin,invoice_number,invoice_date,taxable_value,cgst,sgst,igst";
 const valid="27ABCDE1234F1Z5,INV-001,2026-04-15,1000.00,90,90,0";
@@ -67,4 +67,26 @@ test("GST Portal JSON binds the recipient and return month, retaining earlier el
   assert.throws(()=>parseGstr2bPortalJson(input,"2026-05-01","2026-05-31"),/reporting period/);
   data.docdata.b2b[0].inv[0].items[0].txval=-1;
   assert.throws(()=>parseGstr2bPortalJson(JSON.stringify({data}),"2026-04-01","2026-04-30"),/invalid or imprecise/);
+});
+
+test("GSTR-2B exports manual reviews without moving them into ITC", () => {
+  const text = JSON.stringify({ gstin: "09ABCDE1234F1Z5", rtnprd: "042026", docdata: {
+    b2b: [{ ctin: "27ABCDE1234F1Z5", inv: [
+      { inum: "REVERSE", dt: "15-04-2026", itcavl: "Y", rev: "Y" },
+      { inum: "PENDING", dt: "16-04-2026", itcavl: "Y", rev: "N", imsStatus: "P" },
+      { inum: "OK", dt: "16-04-2026", itcavl: "Y", rev: "N", txval: "200", iamt: "36" },
+    ] }],
+    cdnr: { items: [{ ctin: "27ABCDE1234F1Z5", nt: [{ ntnum: "=SUM(1)", ntdt: "17-04-2026" }] }] },
+    impg: [{ boeNum: "812345", boeDt: "2026-04-18" }],
+    new_section: { details: true },
+  } });
+  const preview = parseGstr2bPortalJson(text, "2026-04-01", "2026-04-30");
+  assert.deepEqual(preview.rows.map(row => row.invoice_number), ["OK"]);
+  assert.deepEqual(preview.reviewRows.map(row => row.reason), [
+    "Reverse charge or unconfirmed treatment", "IMS pending or rejected",
+    "Credit or debit note", "Import of goods", "Review this section on the GST Portal",
+  ]);
+  const output = gstr2bExceptionCsv(preview);
+  assert.match(output, /"09ABCDE1234F1Z5","042026","cdnr","27ABCDE1234F1Z5","'=SUM\(1\)","2026-04-17"/);
+  assert.doesNotMatch(output, /"OK"/);
 });
