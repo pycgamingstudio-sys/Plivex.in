@@ -1,3 +1,4 @@
+import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { Plus, Trash2, X, Search, ChevronDown, ChevronRight, RotateCcw, Wallet, TrendingUp, PiggyBank } from "lucide-react";
@@ -29,7 +30,10 @@ export default function PurchaseTab({ intent, onConsumeIntent }) {
   const [cat, setCat] = useState("all");
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
-  const [expanded, setExpanded] = useState(null);
+  const [params]=useSearchParams();
+  const focusedExpense=params.get("expense");
+  const [expanded, setExpanded] = useState(focusedExpense);
+  useEffect(()=>{if(focusedExpense){setExpanded(focusedExpense);setPage(1);}},[focusedExpense]);
   useEffect(() => { if (intent === "new-expense") { setOpen(true); onConsumeIntent(); } }, [intent]);
 
   const now = new Date();
@@ -71,6 +75,7 @@ export default function PurchaseTab({ intent, onConsumeIntent }) {
   };
 
   const filtered = useMemo(() => expenses.filter((e) => {
+    if (focusedExpense && e.id!==focusedExpense) return false;
     const hay = `${e.vendor} ${e.category} ${e.notes}`.toLowerCase();
     if (q && !hay.includes(q.toLowerCase())) return false;
     if (from && String(e.date || "").slice(0, 10) < from) return false;
@@ -79,7 +84,7 @@ export default function PurchaseTab({ intent, onConsumeIntent }) {
     if (statusFilter !== "all" && expenseStatus(e) !== statusFilter) return false;
     return true;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }), [expenses, q, from, to, cat, statusFilter]);
+  }), [expenses, q, from, to, cat, statusFilter, focusedExpense]);
 
   const rows = paginate(filtered, page);
   const pages = totalPages(filtered);
@@ -111,6 +116,7 @@ export default function PurchaseTab({ intent, onConsumeIntent }) {
 
   return (
     <div className="space-y-5">
+      {focusedExpense && <Link to="/workspace/purchase" className="text-sm text-violet-700 underline">Show all expenses</Link>}
       {(() => { const used = Number(usage.expenses_monthly ?? usage.expenses ?? expenses.length); const limit = Number(limits.expenses_monthly ?? limits.expenses ?? 30); const pct = limit > 0 ? Math.min(100, used / limit * 100) : 100; return <div className="rounded-xl border border-[#E5E7EB] bg-white p-3"><div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-700">Expenses this cycle</span><span className="font-bold text-slate-600">{used}/{limit}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${pct >= 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-[#6D28D9]"}`} style={{ width: `${pct}%` }} /></div>{pct >= 80 && <p className={`mt-1.5 text-[11px] ${pct >= 100 ? "text-rose-600" : "text-amber-600"}`}>{pct >= 100 ? "Plan limit reached" : "Usage limit warning"}</p>}{pct >= 100 && <button onClick={() => openPaywall("Expense limit reached for your current plan.")} className="mt-2 rounded-lg bg-[#6D28D9] px-3 py-1.5 text-xs font-bold text-white">Upgrade</button>}</div>; })()}
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <SummaryCard label="Monthly Expense" value={monthExp} gradient="bg-gradient-to-br from-[#E11D48] to-[#F43F5E]" icon={Wallet} badge="this month" />

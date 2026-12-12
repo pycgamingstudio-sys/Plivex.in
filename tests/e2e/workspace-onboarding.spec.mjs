@@ -83,6 +83,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/clients") return respond([{
         id: "cccccccc-1234-4ccc-8ccc-111111111111", name: "CRM Fixture Customer", company: "Fixture Co", email: "",
       }]);
+      if(path==="/rest/v1/rpc/main_workspace_owner_brief")return respond({day:"2026-12-12",cash:null,tasks:2,tickets:{open:1,late:1},payroll:null,stock:null,alerts:[]});
       if(path==="/rest/v1/rpc/main_workspace_nova_budget"){
         const body=request.postDataJSON();
         return respond({daily_tokens:body.save?body.daily_tokens:null,reserved:body.save?500:0});
@@ -273,6 +274,12 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.locator("select").filter({has:page.getByRole("option",{name:"Contract signed",exact:true})}).selectOption("business.contract_signed");
       await page.getByRole("button",{name:"Dry-run preview"}).click();
       await expect(page.getByText(/Dry-run only/)).toBeVisible();
+    }
+    if(countryCode==="AE"){
+      await page.goto("/dashboard");
+      await expect(page.getByRole("heading",{name:/Owner brief/})).toBeVisible();
+      await page.getByRole("link",{name:"2 tasks past their due date"}).click();
+      await expect(page).toHaveURL(/workspace\/tasks/);
     }
     if(countryCode==="CA"){
       await page.goto("/platform/security/enterprise-controls");

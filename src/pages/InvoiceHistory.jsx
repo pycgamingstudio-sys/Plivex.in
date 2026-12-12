@@ -2,7 +2,7 @@ import { RecordTasks } from "@/components/workspace/tasks/WorkspaceTasks";
 import { formatMoney } from "@/lib/currency";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { createRoot } from "react-dom/client";
 import { InvoicePreview } from "./Home";
 import { History, Trash2, Eye, Download, Share2 } from "lucide-react";
@@ -31,6 +31,13 @@ export default function InvoiceHistory() {
   }, [user?.workspace_id]);
   const noGlobalRefresh = useCallback(() => {}, []);
   const [items, setItems] = useState(() => loadList(KEYS.history, { includeCancelled: true }));
+  const [locationParams]=useSearchParams();
+  const focusedInvoice=locationParams.get("invoice");
+  useEffect(()=>{
+    if (!focusedInvoice) return;
+    const record=items.find(item=>item.id===focusedInvoice);
+    if (record) setView(record);
+  },[focusedInvoice,items]);
   const [view, setView] = useState(null);
   const viewDialogRef = useDialogA11y(Boolean(view), () => setView(null));
   const [filter, setFilter] = useState("all");

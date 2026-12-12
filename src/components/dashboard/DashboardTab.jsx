@@ -1,3 +1,4 @@
+import OwnerBrief from "@/components/workspace/OwnerBrief";
 import { AutomationCard } from "@/components/workspace/WorkspaceStage3Center";
 import { ImportCard } from "@/components/workspace/imports/WorkspaceImport";
 import { PayrollCard } from "@/components/workspace/WorkspaceHR";
@@ -152,6 +153,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
       <CampaignCard key={"campaigns-"+user?.workspace_id} />
       <ForecastCard key={"forecast-"+user?.workspace_id} />
       <ContractsCard key={"contracts-" + user?.workspace_id} />
+      <OwnerBrief key={"brief-"+user?.workspace_id} />
       <WorkspaceOperationalInsights />
       {canConfirmReminders && (reminderItems.length > 0 || reminderLoading || reminderNotice) && (
         <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Payment reminder centre">
