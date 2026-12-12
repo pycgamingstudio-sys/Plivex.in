@@ -8,10 +8,10 @@ const QUICK=[
   {label:'Record expense',detail:'Track money going out',prompt:'Ek expense add karna hai',Icon:ReceiptText},
   {label:'Receive stock',detail:'Update inventory',prompt:'Stock receive karna hai',Icon:PackagePlus},
 ];
-type P={overview:Block[]|null;err:string;onRetry:()=>void;userName?:string;chip?:string;adapter:NovaAdapter;onAsk:(p:string)=>void;onResult:(b:Block)=>void;onOpen:(a:Extract<Block,{type:'artifact'}>)=>void;extra?:ReactNode};
+type P={overview:Block[]|null;err:string;onRetry:()=>void;userName?:string;chip?:string;adapter:NovaAdapter;onAsk:(p:string)=>void;onResult:(b:Block)=>void;onOpen:(a:Extract<Block,{type:'artifact'}>)=>void;onConfirmed?:(id:string)=>void;extra?:ReactNode};
 
 /** Manager-style workspace landing page. All business figures remain sourced by the overview adapter. */
-export default function NovaHome({overview,err,onRetry,userName,chip,adapter,onAsk,onResult,onOpen,extra}:P){
+export default function NovaHome({overview,err,onRetry,userName,chip,adapter,onAsk,onResult,onOpen,onConfirmed,extra}:P){
   const now=new Date();
   const h=now.getHours();
   const greet=h<12?'Good morning':h<17?'Good afternoon':'Good evening';
@@ -41,7 +41,7 @@ export default function NovaHome({overview,err,onRetry,userName,chip,adapter,onA
         : !overview
           ? <div className="nvh-skel" aria-label="Loading business overview"><i/><i/><i/><i/></div>
           : overview.length
-            ? <div className="nvh-blocks"><Blocks blocks={overview} adapter={adapter} onResult={onResult} onOpen={onOpen} onAsk={onAsk}/></div>
+            ? <div className="nvh-blocks"><Blocks blocks={overview} adapter={adapter} onResult={onResult} onOpen={onOpen} onAsk={onAsk} onConfirmed={onConfirmed}/></div>
             : <div className="nv-card nvh-empty"><b>Your workspace is ready for its first numbers.</b><p>Create your first invoice and Nova will start tracking sales, collections and business activity here.</p><button className="nv-btn" onClick={()=>onAsk('Help me create my first invoice')}>Create first invoice <ArrowUpRight size={16}/></button></div>}
     </section>
 
