@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { normalizeNovaConfirmationResult } from "../../src/nova/confirmation-result.mjs";
+import { normalizeNovaConfirmationResult } from "../../nova/confirmation-result.mjs";
 
 test("uses the server reply field and reports a verified save as success", () => {
   const result = normalizeNovaConfirmationResult({
