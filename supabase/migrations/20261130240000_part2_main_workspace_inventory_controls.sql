@@ -32,11 +32,10 @@ with orphan_workspaces as (
 )
 insert into public.workspace_settings (
   workspace_id,country_code,locale_code,currency_code,created_by,
-  optional_features,migration_status,onboarding_version,legacy_review_required,
-  business_os_tasks_enabled,task_invoice_followups
+  optional_features,migration_status,onboarding_version,legacy_review_required
 )
 select o.workspace_id,op.country_code,op.locale_code,ic.currency_code,op.created_by,
-       array['stock']::text[],'review_required',0,true,false,false
+       array['stock']::text[],'review_required',0,true
 from orphan_workspaces o
 join owner_profile op using(workspace_id)
 join invoice_currency ic using(workspace_id)
