@@ -68,7 +68,7 @@ begin
 end $$;
 
 -- Backfill mutable source documents first.
-do $
+do $$
 declare t text;
 begin
  foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','expenses'] loop
@@ -76,7 +76,7 @@ begin
    execute format('update global.%I d set legal_entity_id=le.id,country_code=le.country_code, functional_currency_code=le.base_currency_code, tax_jurisdiction_id=le.default_tax_jurisdiction_id from global.legal_entities le where le.workspace_id=d.workspace_id and le.is_default and d.legal_entity_id is null',t);
   end if;
  end loop;
-end $;
+end $$;
 
 -- Posted journal entries are immutable. Only the newly-added entity metadata is
 -- backfilled here; the guard trigger is disabled for this one statement only,
