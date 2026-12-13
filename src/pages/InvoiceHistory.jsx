@@ -7,7 +7,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { createRoot } from "react-dom/client";
 import { InvoicePreview } from "./Home";
-import { History, Trash2, Eye } from "lucide-react";
+import { History, Ban, Eye } from "lucide-react";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { Switch } from "@/components/ui/switch";
 import PageShell from "@/components/PageShell";
@@ -66,7 +66,13 @@ export default function InvoiceHistory() {
     return () => { active = false; };
   }, [view?.id, user?.country_code]);
   const visibleItems = items.filter((item) => filter === "all" || (filter === "drafts" ? item.isDraft : !item.isDraft));
-  const remove = (id) => { setItems(removeItem(KEYS.history, id)); if (view && view.id === id) setView(null); };
+  const cancelInvoice = (id) => {
+    const record = items.find((item) => item.id === id);
+    if (!record || !window.confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`)) return;
+    setItems(removeItem(KEYS.history, id));
+    if (view && view.id === id) setView(null);
+    setReminderMessage("Invoice marked as Cancelled. It remains in your records for tax and audit purposes.");
+  };
   const sendConfirmedReminder = async (event) => {
     if (!window.confirm("Please confirm: has the customer still NOT paid this invoice? The reminder email will be sent now.")) return;
     setSendingEventId(event.id); setReminderMessage("");
@@ -296,7 +302,7 @@ export default function InvoiceHistory() {
                 <PdfActionButton action="share" onClick={() => shareInvoicePdf(it)} busy={pdfSharing.busyKey === it.id}
                   disabled={Boolean(downloadingId || pdfSharing.busyKey)} className="min-h-10 min-w-10 justify-center rounded-lg border px-2 text-emerald-700 hover:bg-emerald-50"
                   aria-label="Share invoice PDF" title="Share PDF" />
-                <button onClick={() => remove(it.id)} className="rounded-lg border p-2 text-destructive hover:bg-destructive/10" aria-label="Delete invoice"><Trash2 className="h-4 w-4" /></button>
+                {it.status !== "Cancelled" && <button type="button" onClick={() => cancelInvoice(it.id)} className="rounded-lg border p-2 text-destructive hover:bg-destructive/10" aria-label="Cancel invoice" title="Mark invoice as cancelled"><Ban className="h-4 w-4" /></button>}
               </div>
             </div>
           ))}
