@@ -214,7 +214,7 @@ begin
    return jsonb_build_object('ok',false,'reason','duplicate_product_lines_not_supported');
  end if;
  for v_item in select value from jsonb_array_elements(p_items) loop
-   if coalesce(v_item->>'product_id','') !~* '^[0-9a-f-]{36}
+   if coalesce(v_item->>'product_id','') !~* '^[0-9a-f-]{36}$'
       or coalesce(v_item->>'quantity','') !~ '^\d+(\.\d{1,4})?$' then
      return jsonb_build_object('ok',false,'reason','invalid_transfer_item');
    end if;
