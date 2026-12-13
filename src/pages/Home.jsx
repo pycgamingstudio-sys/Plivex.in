@@ -77,6 +77,7 @@ function useStored(key, fallback, resetMarker) {
 
 function Sidebar({ onNew, onPricing }) {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const regionalBilling = getBillingForCountry(user?.country_code);
   const regionalLocale = getCountryByCode(user?.country_code)?.locales?.[0] || "en";
   const regionalPricingText = !user?.country_code
@@ -87,7 +88,7 @@ function Sidebar({ onNew, onPricing }) {
         : `Workspace currency ${user.currency_code || ""}. Pricing is unavailable until country and currency are verified.`
       : "Three polished PDF exports, then keep going for ₹249/month.";
   return (
-    <aside className="app-chrome hidden w-[228px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:flex">
+    <aside className="app-chrome hidden w-[228px] shrink-0 flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground md:sticky md:top-0 md:h-screen md:max-h-screen md:overflow-y-auto md:flex">
       <div className="flex items-center gap-2.5 px-5 py-6">
         <Logo className="h-8 w-8" />
         <div><p className="text-[15px] font-bold tracking-[-0.04em]">Plivex</p><p className="text-[10px] text-sidebar-foreground/55">Billing, without the drag.</p></div>
@@ -732,7 +733,7 @@ export default function Home() {
   };
   const activeDesign = !invoice.design || (isPremiumDesign(invoice.design) && !canAccess("premium_designs")) ? DEFAULT_DESIGN_ID : invoice.design;
   return (
-    <div className="app-shell flex bg-background">
+    <div className={`app-shell flex bg-background ${isDark ? "dark" : ""}`}>
       <Sidebar onNew={newInvoice} onPricing={() => openPaywall()} />
       <div className="min-w-0 flex-1">
         <Topbar isDark={isDark} isPremium={isPremium} onToggleTheme={() => setIsDark((value) => !value)} onDownload={download} onWhatsApp={handleWhatsApp} onEmail={() => shareViaEmailOrSms("email")} onSms={() => shareViaEmailOrSms("sms")} onNativeShare={handleNativeShare} onPricing={() => openPaywall()} onMenu={() => setMobileMenuOpen(true)} canDownload={canAccess("download_pdf") && (!Number.isFinite(remaining("invoices_monthly")) || remaining("invoices_monthly") > 0) && (!Number.isFinite(remaining("invoices")) || remaining("invoices") > 0)} planName={planName} whatsappSending={whatsappSending} manualShareBusy={manualShareBusy} pdfSharingBusy={Boolean(pdfSharing.busyKey)} pdfDownloading={pdfDownloading} />
