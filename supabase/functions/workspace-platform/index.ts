@@ -7,7 +7,7 @@ import { validateOcrExtraction } from "./ocr-validation.mjs";
 import { decodePublicApiCursor, encodePublicApiCursor, normalizeLeadSourceRecord, normalizePublicApiLead, parsePublicApiLimit, publicApiError, routeMcpRequest } from "../_shared/public-api-contract.ts";
 import { getNovaDocumentSearchTerms, rankNovaDocumentKnowledgeRows } from "../_shared/assistant-document-knowledge.mjs";
 import { buildNovaSemanticChunkRows, chunkNovaSemanticDocumentText, mergeNovaSemanticAndLexicalResults, normalizeNovaSemanticEmbedding } from "../_shared/assistant-semantic-document-knowledge.mjs";
-import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval } from "../_shared/assistant-agent-workflow.mjs";
+import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval, summarizeNovaLowStockInventory } from "../_shared/assistant-agent-workflow.mjs";
 import { normalizeNovaInteractionFeedback } from "../_shared/assistant-interaction-feedback.mjs";
 import { analyzeNovaCausalEvidence } from "../_shared/assistant-causal-analysis.mjs";
 import { NOVA_RETRIEVAL_DEFAULTS, selectNovaRetrievalRuntimeConfig } from "../_shared/assistant-learning-runtime.mjs";
@@ -240,11 +240,11 @@ async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Rec
     sourceName: String(extracted.source_name || ""), embeddingModel: NOVA_EMBEDDING_MODEL,
   });
   if (rows.length !== chunks.length) throw new Error("SEMANTIC_CHUNK_VALIDATION_FAILED");
-  const { error: deleteError } = await ctx.admin.from("nova_document_chunks").delete()
-    .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
-  if (deleteError) throw new Error("SEMANTIC_CHUNK_REPLACE_FAILED");
-  const { error } = await ctx.admin.from("nova_document_chunks").upsert(rows, { onConflict: "source_job_id,chunk_index" });
+  const { data, error } = await ctx.admin.rpc("nova_replace_document_chunks_if_opted_in", {
+    p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id, p_source_job_id: jobId, p_chunks: rows,
+  });
   if (error) throw new Error("SEMANTIC_CHUNK_SAVE_FAILED");
+  if (data !== rows.length) throw new Error("DOCUMENT_KNOWLEDGE_DISABLED");
 }
 async function getNovaRetrievalConfig(ctx: any): Promise<NovaRetrievalConfig> {
   try {
@@ -305,20 +305,21 @@ async function searchOcrKnowledge(ctx: any, body: any) {
     } catch {
       console.warn("Nova semantic document search unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id });
     }
-    const topSourceId = lexicalRows[0]?.source_id;
-    const sourceJob = topSourceId ? data.find((row) => row.id === topSourceId) : null;
-    if (sourceJob && Deno.env.get("GEMINI_API_KEY")) {
-      const { count, error: indexCheckError } = await ctx.admin.from("nova_document_chunks")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", topSourceId);
-      if (!indexCheckError && !count) {
-        try {
-          await indexNovaSemanticDocument(ctx, sourceJob.id, sourceJob.extracted_data, retrievalConfig);
-          semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
-          semanticAvailable = true;
-          semanticBackfillCount = 1;
-        } catch {
-          console.warn("Nova lazy semantic backfill unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id, sourceJobId: topSourceId });
+    if (semanticAvailable) {
+      const topSourceId = lexicalRows[0]?.source_id;
+      const sourceJob = topSourceId ? data.find((row) => row.id === topSourceId) : null;
+      if (sourceJob && Deno.env.get("GEMINI_API_KEY")) {
+        const { count, error: indexCheckError } = await ctx.admin.from("nova_document_chunks")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", topSourceId);
+        if (!indexCheckError && !count) {
+          try {
+            await indexNovaSemanticDocument(ctx, sourceJob.id, sourceJob.extracted_data, retrievalConfig);
+            semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
+            semanticBackfillCount = 1;
+          } catch {
+            console.warn("Nova lazy semantic backfill unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id, sourceJobId: topSourceId });
+          }
         }
       }
     }
@@ -334,26 +335,10 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
   if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
   const jobId = clean(body.jobId, 36);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) throw new Error("INVALID_DOCUMENT_ID");
-  const { data: job, error } = await ctx.admin.from("document_ocr_jobs")
-    .select("id,extracted_data")
-    .eq("id", jobId)
-    .eq("workspace_id", ctx.workspaceId)
-    .eq("created_by", ctx.user.id)
-    .eq("status", "completed")
-    .maybeSingle();
-  if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
-  const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
-  const { error: semanticDeleteError } = await ctx.admin.from("nova_document_chunks").delete()
-    .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
-  if (semanticDeleteError) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
-  const { data, error: updateError } = await ctx.admin.from("document_ocr_jobs")
-    .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null, source_name: null } })
-    .eq("id", jobId)
-    .eq("workspace_id", ctx.workspaceId)
-    .eq("created_by", ctx.user.id)
-    .select("id")
-    .maybeSingle();
-  if (updateError || !data) throw new Error("DOCUMENT_KNOWLEDGE_UPDATE_FAILED");
+  const { data, error } = await ctx.admin.rpc("nova_unindex_document_knowledge", {
+    p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id, p_source_job_id: jobId,
+  });
+  if (error || data !== true) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
   return { ok: true, jobId };
 }
 
@@ -490,14 +475,11 @@ async function executeNovaSpecialistStep(ctx: any, step: any) {
     }));
     return { summary: "Verified aggregate Main Workspace counts loaded.", evidenceRefs: [], metrics: Object.fromEntries(counts) };
   }
-  const { data, error } = await ctx.admin.from("stock")
-    .select("id,name,quantity,low_stock").eq("workspace_id", ctx.workspaceId).limit(500);
+  const { data, error, count } = await ctx.admin.from("stock")
+    .select("id,name,quantity,low_stock", { count: "exact" })
+    .eq("workspace_id", ctx.workspaceId).order("id", { ascending: true }).limit(500);
   if (error) throw new Error("SPECIALIST_SOURCE_UNAVAILABLE");
-  const lowStock = (data || []).filter((item: any) => item.low_stock !== null && item.low_stock !== undefined && Number(item.quantity) <= Number(item.low_stock));
-  return {
-    summary: String(lowStock.length) + " low-stock items found.",
-    evidenceRefs: lowStock.slice(0, 50).map((item: any) => ({ itemId: item.id, itemName: String(item.name || "").slice(0, 100) })),
-  };
+  return summarizeNovaLowStockInventory(data || [], count);
 }
 
 function validUuid(value: unknown) {
