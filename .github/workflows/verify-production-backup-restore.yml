@@ -22,6 +22,11 @@ on:
         required: false
         default: false
         type: boolean
+      apply_owner_pilot:
+        description: "Apply the explicitly approved, pinned owner pilot migration transaction after isolated replay"
+        required: false
+        default: false
+        type: boolean
   workflow_run:
     workflows: ["Manual production database backup"]
     types: [completed]
@@ -446,6 +451,8 @@ jobs:
         shell: bash
         env:
           OWNER_PILOT: ${{ inputs.rehearse_owner_pilot }}
+          APPLY_OWNER_PILOT: ${{ inputs.apply_owner_pilot }}
+          BACKUP_RUN_ID: ${{ inputs.backup_run_id }}
         run: |
           set -euo pipefail
           report=/tmp/plivex-migration-review.json
@@ -472,12 +479,45 @@ jobs:
             mv /tmp/plivex-owner-pilot-candidates.txt /tmp/plivex-rehearsal-candidates.txt
           fi
           test -s /tmp/plivex-rehearsal-candidates.txt
+          if [ "$APPLY_OWNER_PILOT" = true ]; then
+            test "$OWNER_PILOT" = true
+            test "$BACKUP_RUN_ID" = 49105711196
+            mapfile -t approved_files < /tmp/plivex-rehearsal-candidates.txt
+            test "${#approved_files[@]}" -eq 11
+            git fetch --no-tags origin 9bc0449b13eb40c989aaa483f1239e83746ba8f7
+            git diff --exit-code --quiet FETCH_HEAD -- "${approved_files[@]}"
+            python3 scripts/prepare-owner-pilot-transaction.py backup/migration-ledger.tsv \
+              /tmp/plivex-rehearsal-candidates.txt > /tmp/plivex-owner-pilot.sql
+          fi
           ambiguous="$(jq '[.candidates[] | select(.reason != "historical_version_missing" and .reason != "newer_than_ledger")] | length' "$report")"
           echo "Candidate files selected for isolated rehearsal: $(wc -l < /tmp/plivex-rehearsal-candidates.txt)"
           echo "Files deferred for migration identity review: $ambiguous"
           # Keep the database disconnected. SQL diagnostics can include customer data.
           test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' plivex-production-restore-test)" = none
           count=0
+          if [ "$APPLY_OWNER_PILOT" = true ]; then
+            cat > /tmp/plivex-rehearsal-ledger.sql <<'SQL'
+          CREATE SCHEMA IF NOT EXISTS supabase_migrations;
+          CREATE TABLE IF NOT EXISTS supabase_migrations.schema_migrations (
+            version text primary key, statements text[], name text
+          );
+          TRUNCATE TABLE supabase_migrations.schema_migrations;
+          COPY supabase_migrations.schema_migrations(version, name) FROM STDIN WITH (DELIMITER '|');
+          SQL
+            cat backup/migration-ledger.tsv >> /tmp/plivex-rehearsal-ledger.sql
+            printf '%s\n' '\.' >> /tmp/plivex-rehearsal-ledger.sql
+            if ! docker exec -i -u postgres plivex-production-restore-test \
+              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U supabase_admin -d postgres \
+              -f /dev/stdin < /tmp/plivex-rehearsal-ledger.sql > /tmp/plivex-release-sql.log 2>&1 ||
+              ! docker exec -i -u postgres plivex-production-restore-test \
+              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U supabase_admin -d postgres \
+              -f /dev/stdin < /tmp/plivex-owner-pilot.sql > /tmp/plivex-release-sql.log 2>&1; then
+              echo "::error::The exact production transaction failed on the isolated restore."
+              grep -E '^Applying [0-9]+$|^psql:[^:]+:[0-9]+: ERROR: +[A-Z0-9]{5}$' /tmp/plivex-release-sql.log || true
+              exit 1
+            fi
+            count=11
+          else
           while IFS= read -r migration; do
             test -s "$migration"
             if ! docker exec -i -u postgres plivex-production-restore-test \
@@ -489,6 +529,7 @@ jobs:
             fi
             count=$((count+1))
           done < /tmp/plivex-rehearsal-candidates.txt
+          fi
           echo "All $count selected files replayed in isolation. Deferred files still require classification."
           if [ "$OWNER_PILOT" = true ]; then
             if ! docker exec -i -u postgres plivex-production-restore-test \
@@ -500,6 +541,23 @@ jobs:
             fi
             echo "Owner pilot link, app confirmation and sender lookup passed in isolation."
           fi
+
+      - name: Apply approved owner pilot migrations to production
+        if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/business-os-pr260' && inputs.rehearse_owner_pilot && inputs.apply_owner_pilot && inputs.backup_run_id == '49105711196' }}
+        shell: bash
+        env:
+          SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+        run: |
+          set -euo pipefail
+          test -s /tmp/plivex-owner-pilot.sql
+          if ! psql "$SUPABASE_DB_URL" -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate \
+              -f /tmp/plivex-owner-pilot.sql >/tmp/plivex-owner-pilot-production.log 2>&1; then
+            echo "::error::Production migration command failed. Verify the recorded version count before retrying."
+            grep -E '^Applying [0-9]+$|^psql:[^:]+:[0-9]+: ERROR: +[A-Z0-9]{5}$' /tmp/plivex-owner-pilot-production.log || true
+            exit 1
+          fi
+          echo "The approved 11-migration production transaction committed."
+          grep -E '^Applying [0-9]+$' /tmp/plivex-owner-pilot-production.log
 
       - name: Always stop disposable database
         if: always()
