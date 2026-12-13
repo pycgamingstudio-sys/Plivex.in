@@ -38,7 +38,7 @@ begin
 
   if exists (
     select 1
-    from jsonb_array_elements(p_chunks) as item
+    from jsonb_array_elements(p_chunks) as chunk_rows(item)
     where item->>'workspace_id' is distinct from p_workspace_id
       or item->>'created_by' is distinct from p_created_by::text
       or item->>'source_job_id' is distinct from p_source_job_id::text
@@ -71,7 +71,7 @@ begin
     coalesce(nullif(item->>'source_name', ''), 'Uploaded document'),
     item->>'embedding_model',
     (item->'embedding')::text::extensions.vector(768)
-  from jsonb_array_elements(p_chunks) as item;
+  from jsonb_array_elements(p_chunks) as chunk_rows(item);
 
   get diagnostics v_saved = row_count;
   return v_saved;
