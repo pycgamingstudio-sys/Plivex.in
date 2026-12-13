@@ -194,6 +194,7 @@ declare
   v_config public.nova_learning_runtime_config%rowtype;
   v_reason text;
   v_restored integer;
+  v_previous_id uuid;
 begin
   v_reason := left(btrim(coalesce(p_reason, '')), 240);
   if p_actor_id is null or length(v_reason) < 8 then raise exception 'INVALID_ROLLBACK_REASON'; end if;
@@ -218,14 +219,21 @@ begin
   end if;
 
   if v_config.previous_version_id is not null then
-    select version into v_restored from public.nova_learning_runtime_config
+    select id, version into v_previous_id, v_restored
+    from public.nova_learning_runtime_config
     where id = v_config.previous_version_id for update;
   end if;
+  if v_previous_id is null then
+    select id, version into v_previous_id, v_restored
+    from public.nova_learning_runtime_config
+    where version < v_config.version
+    order by version desc limit 1 for update;
+  end if;
 
-  if v_config.status = 'active' and v_config.previous_version_id is not null then
+  if v_config.status = 'active' and v_previous_id is not null then
     update public.nova_learning_runtime_config
     set status = 'active', rollout_percent = 100, updated_at = now()
-    where id = v_config.previous_version_id;
+    where id = v_previous_id;
   end if;
 
   update public.nova_learning_runtime_config
