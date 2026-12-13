@@ -4,6 +4,56 @@
 -- be reconciled and promoted as the canonical projection without losing legacy writes.
 begin;
 
+-- Repair only legacy stock workspaces whose owner profile and invoice currency are unambiguous.
+-- The new settings row is deliberately marked for owner review; Business OS tasks stay disabled.
+with orphan_workspaces as (
+  select distinct s.workspace_id
+  from public.stock s
+  left join public.workspace_settings ws on ws.workspace_id=s.workspace_id
+  where ws.workspace_id is null
+), owner_profile as (
+  select o.workspace_id,
+         min(wm.owner_id::text)::uuid as created_by,
+         min(p.country_code) as country_code,
+         min(p.locale_code) as locale_code
+  from orphan_workspaces o
+  join public.workspace_members wm on wm.workspace_id=o.workspace_id
+  join public.profiles p on p.id=wm.owner_id
+  group by o.workspace_id
+  having count(distinct wm.owner_id)=1
+     and count(distinct p.country_code)=1
+     and count(distinct p.locale_code)=1
+), invoice_currency as (
+  select o.workspace_id,min(i.currency) as currency_code
+  from orphan_workspaces o
+  join public.invoices i on i.workspace_id=o.workspace_id
+  group by o.workspace_id
+  having count(distinct i.currency)=1
+)
+insert into public.workspace_settings (
+  workspace_id,country_code,locale_code,currency_code,created_by,
+  optional_features,migration_status,onboarding_version,legacy_review_required,
+  business_os_tasks_enabled,task_invoice_followups
+)
+select o.workspace_id,op.country_code,op.locale_code,ic.currency_code,op.created_by,
+       array['stock']::text[],'review_required',0,true,false,false
+from orphan_workspaces o
+join owner_profile op using(workspace_id)
+join invoice_currency ic using(workspace_id)
+on conflict (workspace_id) do nothing;
+
+do $repair$
+begin
+  if exists (
+    select 1
+    from public.stock s
+    left join public.workspace_settings ws on ws.workspace_id=s.workspace_id
+    where ws.workspace_id is null
+  ) then
+    raise exception 'Inventory ledger migration stopped: stock workspace settings could not be reconstructed from one owner profile and one invoice currency';
+  end if;
+end $repair$;
+
 alter table public.workspace_settings
   add column if not exists allow_negative_stock boolean not null default false;
 
