@@ -240,6 +240,13 @@ jobs:
               -f /dev/stdin < "$file" > "$log" 2>&1; then
               echo "::error::$label restore failed. Only SQLSTATE and dump line numbers are shown."
               sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5})$/dump line \1, SQLSTATE \2/p' "$log" | head -10
+              local failing_line
+              failing_line="$(sed -nE 's/^psql:[^:]+:([0-9]+): ERROR:.*$/\1/p' "$log" | head -1)"
+              if [[ "$failing_line" =~ ^[0-9]+$ ]]; then
+                awk -v line="$failing_line" 'NR > line { exit } /^-- Name: / {
+                  if (match($0, /; Type: [A-Z ]+;/)) kind=substr($0, RSTART+8, RLENGTH-9)
+                } END { if (kind != "") print "Failed dump statement type: " kind }' "$file"
+              fi
               return 1
             fi
           }
@@ -270,8 +277,8 @@ jobs:
           END
           $truncate_auth$;
           SQL
-          # Storage policies can call application permission functions. Restore
-          # Storage tables first and apply the original policies after application schema.
+          # Storage policies and triggers can call application functions. Restore
+          # Storage tables first and apply the deferred rules after application schema.
           python3 - <<'PYTHON'
           import re
           from pathlib import Path
@@ -280,7 +287,7 @@ jobs:
           sections = re.split(r'(?=^--\n-- (?:Name: |PostgreSQL database dump complete))', storage, flags=re.M)
           schema, policies = [], []
           for section in sections:
-              if re.match(r'^--\n-- Name: [^\n]+; Type: POLICY; Schema: storage; Owner:', section):
+              if re.match(r'^--\n-- Name: [^\n]+; Type: (?:POLICY|TRIGGER|RULE); Schema: storage; Owner:', section):
                   policies.append(section)
               else:
                   schema.append(section)
