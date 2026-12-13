@@ -571,6 +571,19 @@ jobs:
             echo "Owner pilot link, app confirmation and sender lookup passed in isolation."
           fi
 
+      - name: Upload migration rehearsal evidence
+        if: ${{ always() && (github.event_name == 'push' || inputs.rehearse_release || inputs.rehearse_owner_pilot) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: plivex-release-review-${{ github.run_id }}
+          path: |
+            /tmp/plivex-migration-review.json
+            /tmp/plivex-rehearsal-candidates.txt
+            /tmp/plivex-live-migration-digests.tsv
+            backup/migration-ledger.tsv
+          if-no-files-found: warn
+          retention-days: 7
+
       - name: Apply approved owner pilot migrations to production
         if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/business-os-pr260' && inputs.rehearse_owner_pilot && inputs.apply_owner_pilot && inputs.backup_run_id == '49105711196' }}
         shell: bash
