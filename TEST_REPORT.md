@@ -343,3 +343,9 @@ The branch-only database fixture covers the actual backend commands. The browser
 - `gstr1-offline-workbook.test.mjs` checks government V2.2 worksheet headers, valid XLSX encoding and refusal to export incomplete or unreconciled rows.
 - `nova-whatsapp.test.mjs` and `nova-whatsapp-media.test.ts` exercise typed Gemini response handling with synthetic files, payment/receipt classification, invalid dates and sensitive references. Actual Gemini/Meta and the owner sample are UNVERIFIED.
 - See [single release review](docs/PR-411-SINGLE-RELEASE.md) for scope, accountant acceptance and the owner phone checklist.
+
+## Single release preflight
+
+- `scripts/plan-release-migrations.test.mjs` verifies that exact metadata matches, ambiguous legacy aliases, duplicates and malformed input are distinguished. The planner only reads local migration files and exported metadata.
+- `supabase/tests/workspace-country-role-matrix.integration.sql` exercises Main Workspace settings RLS and canonical journal permissions across all seven countries and five roles. It verifies that classifying a user as an admin in one workspace does not let them create a journal in another.
+- Live ledger content, hosted security advisor settings, phone acceptance, and statutory samples still require their separately authorized verification.

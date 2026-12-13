@@ -35,7 +35,7 @@ Four of four simulated responses matched the fixture expectations. This is a con
 | #58 | Shared host, shell and routes; no separate Global destination | DONE in unified build and routing tests. Hosted redirects and obsolete Cloudflare bindings UNVERIFIED. |
 | #58 | Identity, membership and country behavior | DONE in browser onboarding across seven countries and disposable isolation tests. |
 | #58 | Preserve India sign-in, recovery, invoices and clients | Candidate regression tests passed. Hosted auth and preservation of real India data UNVERIFIED. |
-| #58 | International operations, policy enforcement and formatting | PARTIAL. Isolation and regional tests exist. Full role-by-country workflow and control-by-control acceptance remain open. |
+| #58 | International operations, policy enforcement and formatting | Candidate tests cover settings and accounting permissions across all seven countries and five roles, with a separate workspace used to check isolation. Full hosted workflow acceptance remains UNVERIFIED. |
 | #58 | Build, migrations, security and provider limits | Candidate evidence exists. Live advisor and provider checks UNVERIFIED. |
 | #146 | Base currency on all plans and an entitlement for extra currencies | DONE in canonical invoice and currency-policy tests. Hosted plan activation UNVERIFIED. |
 | #146 | Tax confirmation UX and collection safeguards | DONE in candidate invoice/browser and tax tests. Real statutory use UNVERIFIED. |

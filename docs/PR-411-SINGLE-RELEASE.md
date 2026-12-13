@@ -50,6 +50,18 @@ These five new migration files only add schema objects, service permissions and 
 
 The **older combined branch inventory** still needs an approved comparison against the hosted migration ledger. It contains historical constraint replacements (including `20261212050101_business_os_automation_hooks.sql` and `20261212113200_whatsapp_transactional_approval.sql`) and the documented duplicate version `20261129000100`. Therefore the full hosted migration gate is **UNVERIFIED**. Do not run a blanket migration push. [Historical migration audit](architecture/audits/2026-11-30-live-supabase-security-and-migration-baseline.md)
 
+### Offline migration reconciliation
+
+The existing encrypted backup workflow records `version|name` metadata in `backup/migration-ledger.tsv`. After the owner approves the backup, run this from the pinned release checkout against the private extracted metadata file:
+
+```bash
+node scripts/plan-release-migrations.mjs /private/backup/migration-ledger.tsv > /private/backup/migration-review.json
+```
+
+The script reads files locally and emits a review only. It reports exact version/name matches, historical archive aliases, version/name mismatches, and sources whose version is older or newer than the captured ledger. It marks both files of a duplicate version for review, even if one filename matches the ledger record. An exact identity match does not prove identical SQL or a complete schema. Confirm ambiguous source content in the isolated restore before proposing a production migration sequence. A restored backup older than the live ledger is insufficient for selecting migrations.
+
+For the known collision, compare `lead_activities_assistant_idempotency_uidx`, `main_workspace_schedule_lead_follow_up_idempotent` and `main_workspace_actual_cash_movements` against the restored schema and its migration records. The same version cannot represent both independent files in the Supabase ledger. If an exact source is already recorded, preserve its version. If the other source is missing, prepare a uniquely versioned forward migration only after its absence and dependencies are verified on the restored backup. If a version is absent but its schema changes are already present, review the generated SQL and the schema signatures before deciding what bookkeeping or forward change is needed. The tool never mutates history.
+
 ## Single release sequence
 
 1. **[NEEDS MY GO] Backup.** Confirm the project is `sqzpaiibmfsvarrkwkvb`. In **Database → Backups**, record the recovery time. Make a private encrypted export of the live schema, roles and data, and a separate export of Storage objects when needed. Save the deployed Edge Function bundles and verify that a disposable restore boots and can read the owner workspace.
