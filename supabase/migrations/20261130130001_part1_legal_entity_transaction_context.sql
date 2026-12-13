@@ -81,10 +81,10 @@ end $;
 -- Posted journal entries are immutable. Only the newly-added entity metadata is
 -- backfilled here; the guard trigger is disabled for this one statement only,
 -- then restored in the same transaction. Any failure rolls back the trigger state.
-do $
-declare trigger_state "char";
+do $$
+declare trigger_state text;
 begin
- select tgenabled into trigger_state
+ select tgenabled::text into trigger_state
  from pg_trigger
  where tgrelid='global.journal_entries'::regclass
    and tgname='global_journal_entries_immutable'
@@ -93,7 +93,7 @@ begin
   alter table global.journal_entries disable trigger global_journal_entries_immutable;
   perform set_config('plivex.legal_entity_backfill_trigger_disabled','true',true);
  end if;
-end $;
+end $$;
 
 update global.journal_entries d
 set legal_entity_id=le.id,
@@ -105,13 +105,12 @@ where le.workspace_id=d.workspace_id
   and le.is_default
   and d.legal_entity_id is null;
 
-do $
+do $$
 begin
  if current_setting('plivex.legal_entity_backfill_trigger_disabled',true)='true' then
   alter table global.journal_entries enable trigger global_journal_entries_immutable;
  end if;
-end $;
-
+end $$;
 -- Enforce the new invariants only after the backfill command has completed.
 do $$
 declare t text;
