@@ -285,12 +285,22 @@ create table if not exists public.workspace_audit_events (
 -- Extend the existing Main Workspace audit table additively; preserve its prior history.
 alter table public.workspace_audit_events
   add column if not exists correlation_id uuid;
-update public.workspace_audit_events
-set correlation_id = gen_random_uuid()
-where correlation_id is null;
+-- Historical events predate correlation tracking. Default and check apply to
+-- new writes without modifying those existing audit records.
 alter table public.workspace_audit_events
-  alter column correlation_id set default gen_random_uuid(),
-  alter column correlation_id set not null;
+  alter column correlation_id set default gen_random_uuid();
+do $$
+begin
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid = 'public.workspace_audit_events'::regclass
+      and conname = 'workspace_audit_events_correlation_required'
+  ) then
+    alter table public.workspace_audit_events
+      add constraint workspace_audit_events_correlation_required
+      check (correlation_id is not null) not valid;
+  end if;
+end $$;
 alter table public.workspace_audit_events
   add column if not exists outcome text not null default 'success';
 alter table public.workspace_audit_events
