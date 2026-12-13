@@ -1,6 +1,6 @@
 import { Link, useLocation } from "react-router-dom";
 import { createPortal } from "react-dom";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Sparkles } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 
@@ -13,6 +13,23 @@ export default function NovaFloatingButton() {
   const [position, setPosition] = useState(null);
   const dragStart = useRef(null);
   const dragged = useRef(false);
+
+  useEffect(() => {
+    if (!position) return undefined;
+    const keepButtonInViewport = () => {
+      setPosition((current) => {
+        if (!current) return current;
+        const maxLeft = Math.max(VIEWPORT_GAP, window.innerWidth - BUTTON_SIZE - VIEWPORT_GAP);
+        const maxTop = Math.max(VIEWPORT_GAP, window.innerHeight - BUTTON_SIZE - VIEWPORT_GAP);
+        return {
+          left: Math.min(maxLeft, Math.max(VIEWPORT_GAP, current.left)),
+          top: Math.min(maxTop, Math.max(VIEWPORT_GAP, current.top)),
+        };
+      });
+    };
+    window.addEventListener("resize", keepButtonInViewport);
+    return () => window.removeEventListener("resize", keepButtonInViewport);
+  }, [position]);
 
   if (!isAuthenticated || isLoadingAuth || pathname === "/nova") return null;
 
