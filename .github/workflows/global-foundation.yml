@@ -136,7 +136,6 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261210140000_nova_phase6_persistence.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261211143000_nova_learning_evidence_collection.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-phase6-persistence.integration.sql
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-phase6-persistence.rollback.sql
 
       - name: Verify Global trigger helper privileges in disposable candidate database
         env:
@@ -276,6 +275,16 @@ jobs:
           for migration in supabase/migrations/2026121210*.sql supabase/migrations/20261212113*.sql supabase/migrations/20261213083124_*.sql supabase/migrations/202612131*.sql; do
             psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f "$migration"
           done
+
+      - name: Verify Phase 6 post-merge release safety
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-phase6-release-safety.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-phase6-persistence.rollback.sql
 
       - name: Verify Business OS task isolation, queue and audit events
         env:
