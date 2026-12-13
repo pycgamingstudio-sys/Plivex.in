@@ -7,6 +7,11 @@ on:
         description: "Optional GitHub Actions run ID for an existing encrypted backup artifact"
         required: false
         type: string
+      verify_artifact_only:
+        description: "Check the backup in a network-isolated PostgreSQL container without replaying migrations"
+        required: false
+        default: false
+        type: boolean
   workflow_run:
     workflows: ["Manual production database backup"]
     types: [completed]
@@ -92,10 +97,6 @@ jobs:
           test -s ../backup/data.sql
           cd ..
           echo "Encrypted artifact checksum, decryption and archive structure verified."
-          echo "Schema dump custom-type declarations:"
-          grep -n -C 3 'app_role' backup/schema.sql | head -240 || true
-          echo "Schema dump statements affecting public schema:"
-          grep -n -E '^(DROP SCHEMA|CREATE SCHEMA|DROP TYPE|CREATE TYPE).*public|app_role' backup/schema.sql | head -160 || true
 
       - name: Compare archived migration ledger with current production
         shell: bash
@@ -106,23 +107,31 @@ jobs:
           psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -F '|' \
             -c "SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version" \
             > /tmp/plivex-live-migration-ledger.tsv
-          diff -u backup/migration-ledger.tsv /tmp/plivex-live-migration-ledger.tsv
+          if ! cmp -s backup/migration-ledger.tsv /tmp/plivex-live-migration-ledger.tsv; then
+            echo "::error::Migration metadata changed after backup. Capture a fresh backup before reconciling."
+            exit 1
+          fi
           echo "PASS: the encrypted backup's exact migration ledger matches production."
 
 
       - name: Start disposable Supabase PostgreSQL
         shell: bash
+        env:
+          VERIFY_ARTIFACT_ONLY: ${{ inputs.verify_artifact_only }}
         run: |
           set -euo pipefail
+          network_options=(--publish 127.0.0.1:5432:5432)
+          if [ "$VERIFY_ARTIFACT_ONLY" = true ]; then network_options=(--network none); fi
           docker run --detach --name plivex-production-restore-test \
-            --publish 5432:5432 \
+            "${network_options[@]}" \
             --env POSTGRES_USER=supabase_admin \
             --env POSTGRES_PASSWORD=restore-test-only \
             --env POSTGRES_DB=postgres \
             supabase/postgres:17.6.1.136 \
             postgres -c config_file=/etc/postgresql/postgresql.conf \
               -c shared_preload_libraries=pg_cron,pg_net \
-              -c cron.database_name=postgres
+              -c cron.database_name=postgres \
+              -c cron.launch_active_jobs=off
           ready=0
           for attempt in $(seq 1 90); do
             if docker exec -u postgres plivex-production-restore-test \
@@ -168,10 +177,11 @@ jobs:
           role_status=$?
           set -e
           if grep -E 'ERROR:' /tmp/plivex-restore-roles.log | grep -Ev 'already exists' >/tmp/plivex-unexpected-role-errors.log; then
-            cat /tmp/plivex-unexpected-role-errors.log
+            echo "::error::The roles dump could not be restored. Role SQL details were suppressed."
             exit 1
           fi
-          if [ "$role_status" -ne 0 ] && [ -s /tmp/plivex-unexpected-role-errors.log ]; then
+          if [ "$role_status" -ne 0 ]; then
+            echo "::error::The restore client could not read or apply the roles dump."
             exit "$role_status"
           fi
           # Auth schema triggers reference the public user hook. Install a no-op
@@ -221,11 +231,19 @@ jobs:
           # The disposable Supabase image can contain a stale/preloaded
           # app_role type. Recreate it from the production dump before restoring
           # dependent functions. This database is disposable and isolated.
-          echo "Extracted app_role SQL:"
-          cat /tmp/plivex-app-role.sql
-          docker exec -i -u postgres plivex-production-restore-test \
-            psql -X -a -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin \
-            < /tmp/plivex-app-role.sql
+          restore_sql() {
+            local label=$1 file=$2 replica=${3:-no} log
+            log="$(mktemp)"
+            if ! docker exec -i -u postgres plivex-production-restore-test \
+              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U supabase_admin -d postgres \
+              -c "SELECT set_config('session_replication_role', '$([ "$replica" = yes ] && printf replica || printf origin)', false);" \
+              -f /dev/stdin < "$file" > "$log" 2>&1; then
+              echo "::error::$label restore failed. Only SQLSTATE and dump line numbers are shown."
+              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5})$/dump line \1, SQLSTATE \2/p' "$log" | head -10
+              return 1
+            fi
+          }
+          restore_sql "Workspace role type" /tmp/plivex-app-role.sql
           echo "app_role immediately after bootstrap: $(docker exec -u postgres plivex-production-restore-test psql -X -U supabase_admin -d postgres -Atqc "SELECT COALESCE(to_regtype('public.app_role')::text, 'NULL')")"
           echo "Confirm app_role exists before Auth schema replay"
           test "$(docker exec -u postgres plivex-production-restore-test psql -X -U supabase_admin -d postgres -Atqc "SELECT COALESCE(to_regtype('public.app_role')::text, 'NULL')")" = "app_role"
@@ -238,9 +256,7 @@ jobs:
           RETURNS boolean LANGUAGE sql STABLE AS $fn$ SELECT false $fn$;
           SQL
           echo "RESTORE AUTH SCHEMA"
-          docker exec -i -u postgres plivex-production-restore-test \
-            psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin \
-            < backup/auth-schema.sql
+          restore_sql "Auth schema" backup/auth-schema.sql
           echo "Clear disposable Auth seed rows before restoring production Auth data"
           docker exec -i -u postgres plivex-production-restore-test \
             psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin <<'SQL'
@@ -255,9 +271,7 @@ jobs:
           $truncate_auth$;
           SQL
           echo "RESTORE STORAGE SCHEMA"
-          docker exec -i -u postgres plivex-production-restore-test \
-            psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin \
-            < backup/storage-schema.sql
+          restore_sql "Storage schema" backup/storage-schema.sql
           echo "Clear disposable Storage seed rows before restoring production Storage metadata"
           docker exec -i -u postgres plivex-production-restore-test \
             psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin <<'SQL'
@@ -273,19 +287,22 @@ jobs:
           SQL
           echo "RESTORE PUBLIC/GLOBAL SCHEMA"
           echo "Restore public/global schema without duplicate app_role declaration"
-          docker exec -i -u postgres plivex-production-restore-test \
-            psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin \
-            < /tmp/plivex-schema-without-app-role.sql
+          restore_sql "Application schema" /tmp/plivex-schema-without-app-role.sql
           echo "app_role after schema replay: $(docker exec -u postgres plivex-production-restore-test psql -X -U supabase_admin -d postgres -Atqc "SELECT COALESCE(to_regtype('public.app_role')::text, 'NULL')")"
           echo "Confirm app_role remains after public/global schema replay"
           test "$(docker exec -u postgres plivex-production-restore-test psql -X -U supabase_admin -d postgres -Atqc "SELECT COALESCE(to_regtype('public.app_role')::text, 'NULL')")" = "app_role"
           echo "RESTORE APPLICATION DATA"
-          docker exec -i -u postgres plivex-production-restore-test \
-            psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin \
-            < backup/data.sql
+          if grep -Eq '^COPY "(auth|storage)"[.]|^COPY (auth|storage)[.]' backup/data.sql; then
+            echo "::error::Application data overlaps the separate Auth or Storage dumps. A disjoint backup is required."
+            exit 1
+          fi
+          restore_sql "Auth data" backup/auth-data.sql yes
+          restore_sql "Storage metadata" backup/storage-data.sql yes
+          restore_sql "Application data" backup/data.sql yes
           echo "Roles, schema and data restore commands completed."
 
       - name: Replay pending Parts 1-8 against the restored production baseline
+        if: ${{ !inputs.verify_artifact_only }}
         shell: bash
         env:
           PGHOST: 127.0.0.1
@@ -365,6 +382,20 @@ jobs:
           UNION ALL SELECT 'global.expenses', count(*) FROM global.expenses
           ORDER BY table_name;
           SQL
+
+      - name: Summarize migration metadata for release review
+        if: ${{ inputs.verify_artifact_only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          node scripts/plan-release-migrations.mjs backup/migration-ledger.tsv > /tmp/plivex-migration-review.json
+          node - <<'JS'
+          const fs = require('node:fs');
+          const report = JSON.parse(fs.readFileSync('/tmp/plivex-migration-review.json', 'utf8'));
+          console.log(`Applied ledger entries captured and matched to the backup: ${report.ledgerCount}`);
+          console.log(`Local migration sources requiring review: ${report.candidateCount}`);
+          for (const c of report.collisions) console.log(`Collision ${c.version}: ${c.recordedName ? 'version recorded as ' + c.recordedName : 'version absent from captured ledger'}`);
+          JS
 
       - name: Always stop disposable database
         if: always()
