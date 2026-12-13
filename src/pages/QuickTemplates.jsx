@@ -18,7 +18,7 @@ export default function QuickTemplates() {
   const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
   const persist = (next) => { setTemplates(next); saveList(KEYS.templates, next); };
-  const remove = (id) => persist(templates.filter((t) => t.id !== id));
+  const remove = (id) => { const record = templates.find((template) => template.id === id); if (!record || !window.confirm(`Delete template “${record.name || "Untitled template"}”? This cannot be undone.`)) return; persist(templates.filter((template) => template.id !== id)); };
   const use = (tpl) => {
     const draft = loadState(KEYS.draft, {});
     saveState(KEYS.draft, { ...draft, taxRate: tpl.taxRate, currency: tpl.currency, notes: tpl.notes, terms: tpl.terms });
@@ -33,7 +33,7 @@ export default function QuickTemplates() {
         <div className="grid gap-3 sm:grid-cols-2">
           {templates.map((t) => (
             <div key={t.id} className="rounded-xl border bg-card p-4">
-              <div className="flex items-start justify-between gap-2"><div><p className="text-[14px] font-bold">{t.name || "Untitled template"}</p><p className="text-[11px] text-muted-foreground">{isIndiaWorkspace ? "GST" : "Tax"} {t.taxRate}% · {t.currency}</p></div><button onClick={() => remove(t.id)} className="rounded-md p-1.5 text-destructive hover:bg-destructive/10" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button></div>
+              <div className="flex items-start justify-between gap-2"><div><p className="text-[14px] font-bold">{t.name || "Untitled template"}</p><p className="text-[11px] text-muted-foreground">{isIndiaWorkspace ? "GST" : "Tax"} {t.taxRate}% · {t.currency}</p></div><button type="button" onClick={() => remove(t.id)} className="rounded-md p-1.5 text-destructive hover:bg-destructive/10" aria-label={`Delete template ${t.name || "Untitled template"}`} title="Delete template"><Trash2 className="h-3.5 w-3.5" /></button></div>
               {(t.notes || t.terms) && <div className="mt-2 space-y-1 text-[11px] text-muted-foreground"><p className="line-clamp-2"><span className="font-semibold">Note:</span> {t.notes || "—"}</p><p className="line-clamp-2"><span className="font-semibold">Terms:</span> {t.terms || "—"}</p></div>}
               <button onClick={() => use(t)} className="mt-3 flex w-full items-center justify-center gap-1.5 rounded-lg border py-2 text-[11px] font-bold text-primary hover:bg-secondary">Use template <ArrowRight className="h-3.5 w-3.5" /></button>
             </div>
