@@ -47,6 +47,7 @@ migrations=(
 ledger_file="backup/migration-ledger.tsv"
 test -s "$ledger_file" || fail "Archived Production migration ledger is missing."
 pending_migrations=()
+pending_count=0
 skipped_count=0
 
 for migration in "${migrations[@]}"; do
@@ -64,6 +65,7 @@ for migration in "${migrations[@]}"; do
     fail "Migration identity needs SQL-equivalence review before replay: $migration"
   else
     pending_migrations+=("$migration")
+    pending_count=$((pending_count+1))
   fi
 done
 
@@ -103,11 +105,13 @@ SELECT concat_ws('|',
 ")"
 
 applied_count=0
-for migration in "${pending_migrations[@]}"; do
-  echo "REPLAY unrecorded production-baseline candidate: $migration"
-  "${psql_cmd[@]}" -f "supabase/migrations/$migration"
-  applied_count=$((applied_count+1))
-done
+if [ "$pending_count" -gt 0 ]; then
+  for migration in "${pending_migrations[@]}"; do
+    echo "REPLAY unrecorded production-baseline candidate: $migration"
+    "${psql_cmd[@]}" -f "supabase/migrations/$migration"
+    applied_count=$((applied_count+1))
+  done
+fi
 
 after_india="$(query "
 SELECT concat_ws('|',
