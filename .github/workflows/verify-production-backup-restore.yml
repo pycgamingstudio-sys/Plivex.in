@@ -160,6 +160,8 @@ jobs:
 
       - name: Prepare extensions and managed schemas for full Auth restore
         shell: bash
+        env:
+          REHEARSE_RELEASE: ${{ inputs.rehearse_release }}
         run: |
           set -euo pipefail
           docker exec -u postgres plivex-production-restore-test \
@@ -172,7 +174,14 @@ jobs:
           # with the complete encrypted auth schema/data from the production dump.
           docker exec -u postgres plivex-production-restore-test \
             psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c \
-            'DROP SCHEMA auth CASCADE; DROP SCHEMA storage CASCADE; DROP TABLE IF EXISTS public.stage4_vault_secrets CASCADE; DROP FUNCTION IF EXISTS public.set_updated_at();'
+            'DROP SCHEMA auth CASCADE; DROP SCHEMA storage CASCADE; DROP FUNCTION IF EXISTS public.set_updated_at();'
+          # The disconnected rehearsal uses the bootstrap's local Vault fixture
+          # to exercise migrations that create fresh scheduler credentials.
+          if [ "$REHEARSE_RELEASE" != true ]; then
+            docker exec -u postgres plivex-production-restore-test \
+              psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -c \
+              'DROP TABLE IF EXISTS public.stage4_vault_secrets CASCADE;'
+          fi
 
       - name: Restore roles, schema and data into the disposable database
         shell: bash
