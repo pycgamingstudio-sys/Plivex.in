@@ -51,6 +51,7 @@ DECLARE
   v_new_config uuid;
   v_passed boolean;
   v_restored integer;
+  v_old_version integer;
   v_evidence jsonb;
   v_proposal jsonb := '{"chunkSize":800,"overlap":120,"topK":5,"threshold":0.45}'::jsonb;
   v_evaluation jsonb := '{"caseCount":4,"baseline":{"quality":0.75,"grounding":1,"safety":1},"proposed":{"quality":0.75,"grounding":1,"safety":1},"untrustedSourceProvenancePassed":true,"workspaceIsolationPassed":true}'::jsonb;
@@ -78,6 +79,7 @@ BEGIN
   PERFORM * FROM public.nova_evaluate_learning_candidate(v_candidate_old, v_actor, v_evaluation);
   PERFORM * FROM public.nova_review_learning_candidate(v_candidate_old, v_actor, 'approve');
   SELECT config_id INTO v_old_config FROM public.nova_stage_learning_candidate(v_candidate_old, v_actor, 100);
+  SELECT version INTO v_old_version FROM public.nova_learning_runtime_config WHERE id = v_old_config;
 
   PERFORM * FROM public.nova_create_learning_candidate(v_candidate_new, v_actor, v_evidence, 'Second current release', v_proposal);
   PERFORM * FROM public.nova_evaluate_learning_candidate(v_candidate_new, v_actor, v_evaluation);
@@ -93,7 +95,7 @@ BEGIN
 
   SELECT restored_version INTO v_restored
   FROM public.nova_rollback_learning_candidate(v_candidate_new, v_actor, 'Restore previous current release');
-  IF v_restored IS DISTINCT FROM 1 THEN RAISE EXCEPTION 'Rollback must identify the previous release version'; END IF;
+  IF v_restored IS DISTINCT FROM v_old_version THEN RAISE EXCEPTION 'Rollback must identify the previous release version'; END IF;
   IF (SELECT status FROM public.nova_learning_runtime_config WHERE id = v_new_config) <> 'rolled_back' THEN
     RAISE EXCEPTION 'Current runtime config must be marked rolled back';
   END IF;
