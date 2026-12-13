@@ -42,7 +42,7 @@ Deno.test("four synthetic WhatsApp images and PDFs exercise bounded downloads an
     await assertRejects(() => fetchWhatsAppFile({ ...file, mime_type: "text/html" }, graph, "access-fixture", "phone-fixture"), "INVALID_MEDIA");
     globalThis.fetch = () => Promise.resolve(Response.json({ mime_type: file.mime_type, file_size: 4 * 1024 * 1024 + 1 }));
     await assertRejects(() => fetchWhatsAppFile(file, graph, "access-fixture", "phone-fixture"), "INVALID_MEDIA");
-    globalThis.fetch = input => String(input).includes("graph.facebook.com") ?
+    globalThis.fetch = input => new URL(String(input)).hostname === "graph.facebook.com" ?
       Promise.resolve(Response.json({ mime_type: file.mime_type, file_size: 4, url: "https://lookaside.fbsbx.com/synthetic" })) :
       Promise.resolve(new Response("HTML"));
     await assertRejects(() => fetchWhatsAppFile(file, graph, "access-fixture", "phone-fixture"), "INVALID_MEDIA");
