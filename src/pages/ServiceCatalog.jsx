@@ -17,7 +17,7 @@ export default function ServiceCatalog() {
   const [services, setServices] = useState(() => loadList(KEYS.services));
   const [editing, setEditing] = useState(null);
   const persist = (next) => { setServices(next); saveList(KEYS.services, next); };
-  const remove = (id) => persist(services.filter((s) => s.id !== id));
+  const remove = (id) => { const record = services.find((service) => service.id === id); if (!record || !window.confirm(`Delete service “${record.name}”? This cannot be undone.`)) return; persist(services.filter((service) => service.id !== id)); };
   const save = (entry) => {
     if (!entry.name.trim()) return;
     const next = editing?.id ? services.map((s) => (s.id === editing.id ? { ...entry, id: editing.id } : s)) : [{ ...entry, id: genId("svc") }, ...services];
@@ -32,7 +32,7 @@ export default function ServiceCatalog() {
         <div className="grid gap-3 sm:grid-cols-2">
           {services.map((s) => (
             <div key={s.id} className="rounded-xl border bg-card p-4">
-              <div className="flex items-start justify-between gap-2"><div><p className="text-[14px] font-bold">{s.name}</p><p className="text-[11px] text-muted-foreground">{isIndiaWorkspace ? "GST" : "Tax"} {s.gstRate}%</p></div><div className="flex gap-1"><button onClick={() => setEditing({ ...s })} className="rounded-md p-1.5 hover:bg-secondary" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button><button onClick={() => remove(s.id)} className="rounded-md p-1.5 text-destructive hover:bg-destructive/10" aria-label="Delete"><Trash2 className="h-3.5 w-3.5" /></button></div></div>
+              <div className="flex items-start justify-between gap-2"><div><p className="text-[14px] font-bold">{s.name}</p><p className="text-[11px] text-muted-foreground">{isIndiaWorkspace ? "GST" : "Tax"} {s.gstRate}%</p></div><div className="flex gap-1"><button onClick={() => setEditing({ ...s })} className="rounded-md p-1.5 hover:bg-secondary" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button><button type="button" onClick={() => remove(s.id)} className="rounded-md p-1.5 text-destructive hover:bg-destructive/10" aria-label={`Delete service ${s.name}`} title="Delete service"><Trash2 className="h-3.5 w-3.5" /></button></div></div>
               <p className="mt-2 text-[16px] font-bold text-primary">{formatMoney(Number(s.rate || 0), currencyCode)}</p>
               {s.description && <p className="mt-1 text-[11px] text-muted-foreground">{s.description}</p>}
             </div>
