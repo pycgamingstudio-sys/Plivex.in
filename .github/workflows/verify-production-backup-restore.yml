@@ -359,15 +359,26 @@ jobs:
           echo "Roles, schema and data restore commands completed."
 
       - name: Replay pending Parts 1-8 against the restored production baseline
-        if: ${{ !inputs.verify_artifact_only && !inputs.rehearse_release && !inputs.rehearse_owner_pilot }}
+        if: ${{ !inputs.verify_artifact_only && !inputs.rehearse_release && !inputs.rehearse_owner_pilot || github.event_name == 'push' }}
         shell: bash
-        env:
-          PGHOST: 127.0.0.1
-          PGPORT: "5432"
-          PGUSER: supabase_admin
-          PGPASSWORD: restore-test-only
-          PGDATABASE: postgres
-        run: bash scripts/verify-production-baseline-replay.sh
+        run: |
+          set -euo pipefail
+          # The release rehearsal uses --network none. Run the baseline verifier
+          # inside that same disposable database container instead of relying on
+          # a host-published port that intentionally does not exist.
+          docker exec -u postgres plivex-production-restore-test \
+            mkdir -p /tmp/plivex-replay/scripts /tmp/plivex-replay/supabase /tmp/plivex-replay/backup
+          docker cp scripts/verify-production-baseline-replay.sh \
+            plivex-production-restore-test:/tmp/plivex-replay/scripts/
+          docker cp supabase/migrations \
+            plivex-production-restore-test:/tmp/plivex-replay/supabase/
+          docker cp backup/migration-ledger.tsv \
+            plivex-production-restore-test:/tmp/plivex-replay/backup/migration-ledger.tsv
+          docker exec -u postgres -w /tmp/plivex-replay \
+            -e PGHOST=127.0.0.1 -e PGPORT=5432 -e PGUSER=supabase_admin \
+            -e PGPASSWORD=restore-test-only -e PGDATABASE=postgres \
+            plivex-production-restore-test \
+            bash scripts/verify-production-baseline-replay.sh
 
       - name: Verify restored application schema, RLS and row counts
         shell: bash
@@ -559,6 +570,19 @@ jobs:
             fi
             echo "Owner pilot link, app confirmation and sender lookup passed in isolation."
           fi
+
+      - name: Upload migration rehearsal evidence
+        if: ${{ always() && (github.event_name == 'push' || inputs.rehearse_release || inputs.rehearse_owner_pilot) }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: plivex-release-review-${{ github.run_id }}
+          path: |
+            /tmp/plivex-migration-review.json
+            /tmp/plivex-rehearsal-candidates.txt
+            /tmp/plivex-live-migration-digests.tsv
+            backup/migration-ledger.tsv
+          if-no-files-found: warn
+          retention-days: 7
 
       - name: Apply approved owner pilot migrations to production
         if: ${{ github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/release/business-os-pr260' && inputs.rehearse_owner_pilot && inputs.apply_owner_pilot && inputs.backup_run_id == '49105711196' }}
