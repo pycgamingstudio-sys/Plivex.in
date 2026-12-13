@@ -50,8 +50,11 @@ begin
   if public.main_workspace_wa_app(workspace_b,actor,'start',repeat('8',64))->>'error' is distinct from 'ACCESS_DENIED' then
    raise exception 'Cross-workspace pilot access allowed';
   end if;
+  -- A second member can remain after a workspace downgrades from Pro.
+  update public.subscriptions set tier='pro', internal_plan_key='pro' where workspace_id=workspace_b;
   insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
   values(workspace_b||actor,workspace_b,actor,second_user,'wa-owner@example.test','Other admin','admin','active');
+  update public.subscriptions set tier='basic', internal_plan_key='basic' where workspace_id=workspace_b;
   if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Owner pilot shared with another member'; end if;
   delete from public.workspace_members where workspace_id=workspace_b and user_id=actor;
   update public.subscriptions set expires_at=now()-interval '1 second' where workspace_id=workspace_b;
