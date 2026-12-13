@@ -294,6 +294,9 @@ export async function generateWithFallback({
   const deadline = Date.now() + totalTimeoutMs;
   const attempts = [];
   const hasPdfAttachment = hasPdfAttachmentRequest(body);
+  const hasAudioAttachment = (Array.isArray(body?.contents) ? body.contents : []).some((item) =>
+    (Array.isArray(item?.parts) ? item.parts : []).some((part) => /^audio\//i.test(String(part?.inline_data?.mime_type || "")))
+  );
   if (geminiKey) {
     const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
     for (const model of orderedGeminiModels) {
@@ -302,11 +305,11 @@ export async function generateWithFallback({
   }
   // Groq's current GPT-OSS endpoints are metered. Keep them off unless the
   // project owner explicitly enables Groq usage after reviewing account billing.
-  if (!hasPdfAttachment && groqKey && enableGroq) {
+  if (!hasPdfAttachment && !hasAudioAttachment && groqKey && enableGroq) {
     for (const model of DEFAULT_GROQ_MODELS) attempts.push({ provider: "groq", model });
   }
   // Production logs show no OpenRouter free endpoint satisfies strict ZDR. Require an explicit verified compatible route.
-  if (!hasPdfAttachment && openRouterKey && enableOpenRouterZdrCompatible) {
+  if (!hasPdfAttachment && !hasAudioAttachment && openRouterKey && enableOpenRouterZdrCompatible) {
     for (const model of DEFAULT_OPENROUTER_MODELS) attempts.push({ provider: "openrouter", model });
   }
   const providerFailures = [];
