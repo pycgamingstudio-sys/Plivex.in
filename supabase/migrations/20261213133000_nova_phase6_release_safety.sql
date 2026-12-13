@@ -19,8 +19,10 @@ declare
   v_saved integer;
 begin
   if nullif(btrim(p_workspace_id), '') is null or p_created_by is null or p_source_job_id is null
-    or jsonb_typeof(p_chunks) is distinct from 'array'
-    or jsonb_array_length(p_chunks) < 1 or jsonb_array_length(p_chunks) > 20 then
+    or jsonb_typeof(p_chunks) is distinct from 'array' then
+    raise exception 'INVALID_SEMANTIC_CHUNK_BATCH';
+  end if;
+  if jsonb_array_length(p_chunks) < 1 or jsonb_array_length(p_chunks) > 20 then
     raise exception 'INVALID_SEMANTIC_CHUNK_BATCH';
   end if;
 
