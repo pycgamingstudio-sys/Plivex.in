@@ -42,7 +42,7 @@ join owner_profile op using(workspace_id)
 join invoice_currency ic using(workspace_id)
 on conflict (workspace_id) do nothing;
 
-do $
+do $repair$
 begin
   if exists (
     select 1
@@ -52,7 +52,7 @@ begin
   ) then
     raise exception 'Inventory ledger migration stopped: stock workspace settings could not be reconstructed from one owner profile and one invoice currency';
   end if;
-end $;
+$repair$;
 
 alter table public.workspace_settings
   add column if not exists allow_negative_stock boolean not null default false;
