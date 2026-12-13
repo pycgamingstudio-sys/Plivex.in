@@ -52,7 +52,7 @@ begin
   ) then
     raise exception 'Inventory ledger migration stopped: stock workspace settings could not be reconstructed from one owner profile and one invoice currency';
   end if;
-$repair$;
+end $repair$;
 
 alter table public.workspace_settings
   add column if not exists allow_negative_stock boolean not null default false;
