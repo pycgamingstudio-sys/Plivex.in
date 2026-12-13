@@ -585,3 +585,24 @@ test("stream interruption after partial output discards the incomplete turn befo
   assert.deepEqual(chunks, ['{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}']);
   assert.deepEqual(calls, DEFAULT_GEMINI_MODELS.slice(0, 2));
 });
+
+
+test("audio attachments are routed only to Gemini because OpenAI-compatible fallback maps inline data as images", async () => {
+  const audioBody = {
+    ...geminiBody,
+    contents: [{ role: "user", parts: [{ text: "Transcribe this audio" }, { inline_data: { mime_type: "audio/mpeg", data: "SUQz" } }] }],
+  };
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    return response(503, { error: { message: "Gemini unavailable" } });
+  };
+  const result = await generateWithFallback({
+    requestOptions: { ...requestOptions, body: JSON.stringify(audioBody) },
+    geminiKey: "test", groqKey: "test", openRouterKey: "test",
+    enableGroq: true, enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(calls.some((url) => url.includes("openrouter") || url.includes("groq")), false);
+  assert.equal(calls.length, DEFAULT_GEMINI_MODELS.length);
+});
