@@ -13,15 +13,18 @@ async function readBounded(response: Response) {
     while (true) {
       const { value, done } = await reader.read();
       if (done) break;
+      chunks.push(value);
       length += value.length;
       if (length > maxBytes) throw new Error("MEDIA_TOO_LARGE");
-      chunks.push(value);
     }
-  } finally { await reader.cancel().catch(() => undefined); }
-  const result = new Uint8Array(length);
-  let offset = 0;
-  for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.length; }
-  return result;
+    const result = new Uint8Array(length);
+    let offset = 0;
+    for (const chunk of chunks) { result.set(chunk, offset); offset += chunk.length; }
+    return result;
+  } finally {
+    for (const chunk of chunks) chunk.fill(0);
+    await reader.cancel().catch(() => undefined);
+  }
 }
 
 export async function fetchWhatsAppFile(item: any, graph: string, token: string, phoneId: string) {

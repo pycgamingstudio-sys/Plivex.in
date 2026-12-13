@@ -1,3 +1,4 @@
+import { copyQuotationShareLink } from "@/lib/invoiceShare";
 import PdfActionButton from "@/components/PdfActionButton";
 import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
@@ -153,6 +154,24 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     }
   }
 
+  async function copySecureQuotation(record) {
+    try {
+      const estimate = record.taxEstimate;
+      const subtotal = Number(record.items?.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0));
+      const shipping = Number(record.shipping || 0);
+      const discount = estimate ? estimate.discountMinor / 100 : Math.min(subtotal, subtotal * Number(record.pctDiscount || 0) / 100 + Number(record.flatDiscount || 0));
+      await copyQuotationShareLink({ quotation: {
+        number: record.number, date: record.date, validUntil: record.validUntil, currency: record.currency,
+        businessName: record.business?.name, clientName: record.clientName, items: record.items,
+        subtotal, discount, shipping, tax: estimate ? estimate.taxMinor / 100 : Math.max(0, subtotal - discount) * Number(record.taxRate || 0) / 100,
+        total: estimate ? estimate.totalMinor / 100 : Number(record.total), notes: record.notes, terms: record.terms,
+      } });
+      toast({ title: "Secure quotation link copied" });
+    } catch (error) {
+      toast({ title: error.message || "Could not copy the quotation link", variant: "destructive" });
+    }
+  }
+
   function documentActions(record, mobile = false) {
     const isInvoice = sub === "invoices";
     const kind = isInvoice ? "invoice" : "quotation";
@@ -166,6 +185,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       <PdfActionButton action="share" onClick={() => shareDocument(record, isInvoice)}
         aria-label={`Share ${kind} PDF`} title={`Share ${kind} PDF`}
         className={`${base} text-emerald-700 hover:bg-emerald-50`} busy={sharing.busyKey === record.id} disabled={disabled}>{mobile && "Share"}</PdfActionButton>
+      {!isInvoice && <button type="button" className={base} disabled={disabled}
+        onClick={() => copySecureQuotation(record)}>Copy secure link</button>}
     </>;
   }
 

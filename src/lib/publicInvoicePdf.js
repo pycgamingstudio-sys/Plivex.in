@@ -1,4 +1,4 @@
-export async function downloadPublicInvoicePdf(article) {
+export async function downloadPublicInvoicePdf(article, filename = "Plivex-invoice.pdf") {
   if (!article) throw new Error("Invoice is not available.");
   const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
   const canvas = await html2canvas(article, { scale: 1.5, useCORS: true, backgroundColor: "#fff", logging: false });
@@ -14,5 +14,5 @@ export async function downloadPublicInvoicePdf(article) {
     if (offset) pdf.addPage();
     pdf.addImage(sheet, "PNG", 10, 10, width, sheet.height * width / canvas.width);
   }
-  pdf.save("Plivex-invoice.pdf");
+  pdf.save(filename);
 }

@@ -95,3 +95,7 @@ The complete code-to-configuration name comparison is in [Secret name inventory]
 - [ ] 13. Test 20 consented payment screenshots and 10 real bills. Include duplicate UTRs, different crops and text that tries to give Nova instructions.
 - [ ] 14. Correct and review a business card, expense, supplier bill and receipt. Verify that the bill stays a draft and the receipt goes to Approvals before payment entry. Save one original to the Vault.
 - [ ] 15. Request a transactional send, approve it using another account, try to send it twice and check the daily limits, audit log and kill switch.
+
+## Combined PR 411 release review
+
+The current workstream matrix, WhatsApp test results, owner-only tests, and staged production checklist are in [PR 411 release review](docs/PR-411-RELEASE-REVIEW.md). The combined PR contains PR 260. Full release approval remains blocked by incomplete PR 260 financial and automation items and unverified hosted acceptance. No live changes were made.

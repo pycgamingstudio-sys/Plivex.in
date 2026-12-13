@@ -81,3 +81,54 @@ export function parseWhatsAppBusinessDraft(text) {
   }
   return null;
 }
+
+const editFields = {
+  task: { title: "Title" },
+  create_lead: { name: "Name", phone: "Phone", requirement: "Requirement" },
+  add_lead_note: { lead: "Lead", body: "Note" },
+  create_global_expense: { amount: "Amount", vendor: "Vendor", date: "Date" },
+};
+
+export function applyWhatsAppDraftEdit(action, details, text) {
+  const edit = /^badlo\s+([a-z]+)\s*:\s*(.{0,500})$/iu.exec(text);
+  const field = edit?.[1].toLowerCase();
+  if (!field || !Object.hasOwn(editFields[action] || {}, field)) return null;
+  const value = edit[2].trim();
+  if (field === "title" && (value.length < 2 || value.length > 120)) return null;
+  if (field === "date" && (!/^\d{4}-\d{2}-\d{2}$/.test(value) ||
+    new Date(value + "T00:00:00Z").toJSON()?.slice(0, 10) !== value)) return null;
+  if (field === "amount" && !/^\d{1,8}(?:\.\d{1,2})?$/.test(value)) return null;
+  const current = Object.fromEntries(Object.keys(editFields[action]).filter(key => details[key] != null).map(key => [key, details[key]]));
+  return { ...current, [field]: field === "amount" ? Number(value) : value };
+}
+
+export function whatsappEditPrompt(action) {
+  const names = Object.keys(editFields[action] || {});
+  return `Badlo ${names[0]}: new value likhkar bhejein. Fields: ${names.join(", ")}.`;
+}
+
+export function whatsappDraftPreview(action, fields, hinglish) {
+  const labels = { ...editFields[action], ...(action === "create_global_expense" ? { currency: "Currency" } : {}) };
+  const safe = value => String(value ?? "—").replace(/[\r\n]+/g, " ")
+    .replace(/\b[A-Z]{5}\d{4}[A-Z]\b/gi, "[private]")
+    .replace(/(?:\d[ -]?){12,19}/g, "[private]");
+  const title = { task: "Personal task", create_lead: "CRM lead", add_lead_note: "CRM note", create_global_expense: "Expense" }[action];
+  return [title, ...Object.entries(labels).map(([key, label]) => `${label}: ${safe(fields[key] || "—")}`),
+    hinglish ? "Save karein?" : "Save this draft?"].join("\n");
+}
+
+export function parseWhatsAppApprovalDraft(text) {
+  const commands = [
+    ["payment", /^(?:(?:make|record|send)(?: a)? payment|payment|pay|payment karo)\b/i],
+    ["delete", /^(?:delete|remove record)\b/i],
+    ["bulk_send", /^(?:bulk send|send bulk|send campaign)\b/i],
+    ["invoice_send", /^(?:send (?:an? )?invoice|invoice bhejo)\b/i],
+    ["role_change", /^(?:change (?:a )?role|role change|change permissions?|role badlo)\b/i],
+  ];
+  const command = text.replace(/^nova\s+/i, "");
+  for (const [action, expression] of commands) {
+    const match = expression.exec(command);
+    if (match) return { operation: action, reference: command.slice(match[0].length).replace(/^\s*[:–-]?\s*/, "").trim().slice(0, 240) };
+  }
+  return null;
+}

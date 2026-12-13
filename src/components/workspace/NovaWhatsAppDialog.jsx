@@ -63,6 +63,7 @@ export default function NovaWhatsAppDialog({ open, onOpenChange, workspaceId }) 
       if (["confirm", "unlink"].includes(operation)) setUrl("");
       if (["edit_draft", "cancel_draft", "confirm_draft"].includes(operation)) setEdit(null);
       if (operation === "confirm_draft") setSuccess(data.action === "request_receipt_approval" ? "Receipt approval requested. No payment has been recorded." : data.action === "create_purchase_bill_draft" ? "Purchase bill draft saved." : "Record saved and verified.");
+      if (operation === "request_review") setSuccess("Approval requested. Review it in Workspace Approvals. No action has run.");
       if (operation === "edit_draft") setSuccess("Corrections saved to the draft.");
     } catch (problem) {
       popup?.close();
@@ -112,12 +113,15 @@ export default function NovaWhatsAppDialog({ open, onOpenChange, workspaceId }) 
             <h4 className="text-sm font-semibold">{draft.details.suggested_category || draft.details.category || "Task"}</h4>
             {Object.entries(draft.details).filter(([key, value]) => (value != null || edit?.id === draft.id) && key !== "lead_id").map(([key, value]) => <label className="block break-words text-sm" key={key}>
               <span className="capitalize">{key.replaceAll("_", " ")} </span>
-              {edit?.id === draft.id ? <input className="block min-h-11 w-full rounded-xl border px-2" value={String(edit.details[key] ?? "")}
+              {edit?.id === draft.id && (!draft.details.operation || key === "reference") ? <input className="block min-h-11 w-full rounded-xl border px-2" value={String(edit.details[key] ?? "")}
                 onChange={event => setEdit(current => ({ ...current, details: { ...current.details, [key]: event.target.value } }))} /> : String(value)}
             </label>)}
             <div className="flex flex-wrap gap-2">
               {edit?.id === draft.id ? <button type="button" className={actionClass} disabled={busy} onClick={() => act("edit_draft", { linkId: draft.id, changes: edit.details })}>Save corrections</button>
                 : draft.kind !== "task" && <button type="button" className={actionClass} disabled={busy} onClick={() => setEdit({ id: draft.id, details: { ...draft.details } })}>Correct draft</button>}
+              {draft.details.operation && edit?.id !== draft.id && <button type="button" className={actionClass}
+                disabled={busy || !String(draft.details.reference || "").trim()}
+                onClick={() => act("request_review", { linkId: draft.id })}>Request approval in Plivex</button>}
               {draft.action === "request_receipt_approval" && !draft.details.invoice_number && edit?.id !== draft.id &&
                 <p className="w-full text-sm text-slate-600">Select Correct draft and enter the open invoice number to request approval.</p>}
               {draft.action === "create_purchase_bill_draft" && <p className="w-full text-sm text-slate-600">

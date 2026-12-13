@@ -27,7 +27,7 @@ begin
  end if;
  select m.role into member_role from public.workspace_members m
   where m.workspace_id=w and m.user_id=actor and m.status='active' for share;
- if member_role is null or not public.main_workspace_has_entitlement(w,'nova.whatsapp')
+ if member_role is null or not public.main_workspace_wa_entitled(w)
   or not public.main_workspace_user_can_access_scope(w,actor,'workspace','*')
   or not exists(select 1 from public.profiles p where p.id=actor and p.workspace_id=w)
  then return jsonb_build_object('ok',false,'error','ACCESS_DENIED'); end if;
@@ -52,7 +52,7 @@ begin
      'date',d.details->>'date','reference',d.details->>'reference','invoice_number',d.details->>'invoice_number');
    end if;
   elsif d.kind='business_request' then
-   if not from_app and d.preview_digest is distinct from md5(d.details::text) then
+   if not from_app and (d.preview_digest is distinct from md5(d.details::text) or d.whatsapp_edit_requested_at is not null) then
     return jsonb_build_object('ok',false,'error','DRAFT_CHANGED');
    end if;
    action:=d.action_type; fields:=d.details;
@@ -155,7 +155,7 @@ begin
    update public.nova_wa_drafts set action_type=action,preview_digest=md5(fields::text)
     where id=(outcome->>'id')::uuid and workspace_id=w and created_by=actor;
   end if;
-  return outcome||jsonb_build_object('currency',currency);
+  return outcome||jsonb_build_object('currency',currency,'fields',fields-'lead_id');
  end if;
 
  previous_claim:=current_setting('request.jwt.claim.sub',true);

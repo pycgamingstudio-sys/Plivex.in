@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration=readFileSync(new URL("../../../supabase/migrations/20261123025844_main_workspace_platform_capabilities.sql",import.meta.url),"utf8");
 const platform=readFileSync(new URL("../../../supabase/functions/workspace-platform/index.ts",import.meta.url),"utf8");
-const webhook=readFileSync(new URL("../../../supabase/functions/workspace-whatsapp-webhook/index.ts",import.meta.url),"utf8");
+const webhook=readFileSync(new URL("../../../supabase/functions/workspace-whatsapp-webhook/handler.ts",import.meta.url),"utf8");
 const page=readFileSync(new URL("../../pages/WorkspacePlatformPage.jsx",import.meta.url),"utf8");
 const signing=readFileSync(new URL("../../pages/PublicSignaturePage.jsx",import.meta.url),"utf8");
 const app=readFileSync(new URL("../../App.jsx",import.meta.url),"utf8");

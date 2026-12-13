@@ -7,7 +7,7 @@ const [migration, rateLimitMigration, endpoint, webhook] = await Promise.all([
   read("../../../supabase/migrations/20261123025844_main_workspace_platform_capabilities.sql"),
   read("../../../supabase/migrations/20261123030605_main_workspace_public_api_rate_limits.sql"),
   read("../../../supabase/functions/workspace-platform/index.ts"),
-  read("../../../supabase/functions/workspace-whatsapp-webhook/index.ts"),
+  read("../../../supabase/functions/workspace-whatsapp-webhook/handler.ts"),
 ]);
 
 test("electronic signature requests bind an issued invoice snapshot and store only token hashes", () => {

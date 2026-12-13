@@ -5,7 +5,7 @@ declare d public.nova_wa_drafts%rowtype; doc uuid; filename text;
 begin
  if not public.main_workspace_user_has_permission(w,actor,'document.upload')
  or not public.main_workspace_user_can_access_scope(w,actor,'workspace','*')
- or not public.main_workspace_has_entitlement(w,'nova.whatsapp') then
+ or not public.main_workspace_wa_entitled(w) then
    return jsonb_build_object('ok',false,'error','ACCESS_DENIED');
  end if;
  select * into d from public.nova_wa_drafts

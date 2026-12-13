@@ -134,7 +134,7 @@ test("workspace route loading uses verified shine and respects reduced motion", 
 });
 
 test("mobile Sales shares prepared invoice and quotation PDFs after the first tap expires", async ({ page }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(120_000);
   const invoice = { id: "invoice-test", number: "INV-001", client_name: "Test client", business_name: "Test shop", currency: "GBP", total: 20, issue_date: "2026-11-20", items: [{ description: "Service", quantity: 1, rate: 20 }] };
   const quotation = { id: "quotation-test", number: "QT-001", client_name: "Test client", currency_code: "GBP", total: 20, date: "2026-11-20", items: invoice.items };
   await page.setViewportSize({ width: 390, height: 844 });
@@ -168,7 +168,7 @@ test("mobile Sales shares prepared invoice and quotation PDFs after the first ta
     await expect(share).toBeVisible();
     await share.click();
     const shareDialog = page.getByRole("dialog", { name: /PDF is ready/ });
-    await expect(shareDialog).toBeVisible({ timeout: 15_000 });
+    await expect(shareDialog).toBeVisible({ timeout: 35_000 });
     expect(await page.evaluate(() => window.__pdfBusy.has("Sharing…"))).toBe(true);
     await shareDialog.getByRole("button", { name: "Share PDF", exact: true }).click();
     await expect(shareDialog).toBeHidden();

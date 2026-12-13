@@ -329,3 +329,10 @@ Added a forward migration for typed draft actions. It extends the existing priva
 | Hosted providers | UNVERIFIED. The real-media accuracy table above remains pending consented examples and an isolated Meta/Gemini connection. |
 
 The branch-only database fixture covers the actual backend commands. The browser fixture covers editing and requesting receipt approval with an isolated test account. It does not exercise Meta delivery.
+
+## PR 411 WhatsApp release follow-up
+
+- Signed Meta-style linking requests, reject replies, rate limits, retry after a failed send, current-role checks, immutable approval snapshots, and the three restrictive RLS policies were checked using targeted HTTP and disposable database tests.
+- Invoice and quotation links were checked with valid, expired, revoked and incorrect tokens; both open as read-only documents and reauthorize PDF access. The link host is `plivex.in`.
+- Two mock provider tests cover the receipt and reminder path with Nova paused and prove an unapproved or repeated send is blocked. Four synthetic media files pass the simulated response contract. Real phone and Gemini OCR accuracy remain UNVERIFIED.
+- The per-item verification, rollout blockers, test checklist and live approval steps are in [PR 411 release review](docs/PR-411-RELEASE-REVIEW.md).

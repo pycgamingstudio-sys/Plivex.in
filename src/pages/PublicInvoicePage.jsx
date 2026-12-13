@@ -76,11 +76,53 @@ function GlobalPublicInvoice({ snapshot }) {
  </main>;
 }
 
+function PublicQuotation({ quotation, token }) {
+ const article = useRef(null);
+ const [busy, setBusy] = useState(false);
+ const [error, setError] = useState("");
+ const money = value => formatMoney(value, quotation.currency, getCurrencyLocale(quotation.currency));
+ async function download() {
+  setBusy(true); setError("");
+  try {
+   const { data, error: issue } = await supabase.functions.invoke("invoice-share", { body: { action: "track", event: "download", token } });
+   if (issue || !data?.ok) throw new Error("This quotation link has expired or is unavailable.");
+   await downloadPublicInvoicePdf(article.current, "Plivex-quotation.pdf");
+  } catch (failure) { setError(failure.message); }
+  finally { setBusy(false); }
+ }
+ return <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900">
+  <div className="mx-auto max-w-2xl space-y-3">
+   <button type="button" disabled={busy} onClick={download} className="min-h-11 rounded-xl bg-[#123BB0] px-4 font-semibold text-white">
+    {busy ? "Preparing PDF…" : "Download PDF"}
+   </button>
+   {error && <p role="alert" className="text-red-700">{error}</p>}
+   <article ref={article} className="space-y-4 rounded-2xl bg-white p-4 shadow-sm sm:p-8">
+    <h1 className="text-xl font-bold text-[#123BB0]">Quotation {quotation.number}</h1>
+    <p>{quotation.businessName || "Plivex"} · Prepared for {quotation.clientName || "Customer"}</p>
+    <p>Issued {quotation.date}{quotation.validUntil ? ` · Valid until ${quotation.validUntil}` : ""}</p>
+    <ul className="divide-y border-y">{quotation.items.map((item, index) => <li key={index} className="flex justify-between gap-2 py-2">
+     <span className="break-words">{item.description} × {item.quantity}</span><span className="shrink-0">{money(item.rate)} per unit</span>
+    </li>)}</ul>
+    <dl className="space-y-1">{["subtotal", "discount", "tax", "shipping", "total"].filter(key => quotation[key] != null).map(key => <div key={key} className="flex justify-between">
+     <dt className="capitalize">{key === "tax" ? "Estimated tax" : key}</dt><dd>{money(quotation[key])}</dd>
+    </div>)}</dl>
+    {quotation.notes && <p className="whitespace-pre-wrap break-words">{quotation.notes}</p>}
+    {quotation.terms && <p className="whitespace-pre-wrap break-words">{quotation.terms}</p>}
+   </article>
+  </div>
+ </main>;
+}
+
 export default function PublicInvoicePage(){
  const {token=""}=useParams();
+ return <SharedDocument key={token} token={token}/>;
+}
+
+function SharedDocument({token}){
  const invoiceArticle=useRef(null);
  const [downloadStatus,setDownloadStatus]=useState("idle");
  const [invoice,setInvoice]=useState(null);
+ const [quotation,setQuotation]=useState(null);
  const [globalSnapshot,setGlobalSnapshot]=useState(null);
  const [error,setError]=useState("");
  const [loading,setLoading]=useState(true);
@@ -98,11 +140,12 @@ export default function PublicInvoicePage(){
    const {data,error:invokeError}=await supabase.functions.invoke("invoice-share",{body:{action:"public_view",token}});
    if(invokeError)throw new Error("This invoice link has expired or is unavailable.");
    if(data?.error)throw new Error(data.error);
-   if(live)setInvoice(data.invoice);
+   if(live){setInvoice(data.invoice);setQuotation(data.quotation || null);}
   }catch(e){if(live)setError(e.message||"Invoice unavailable.");}
   finally{if(live)setLoading(false);}
  })();return()=>{live=false}},[token]);
  if(loading)return <main className="min-h-screen grid place-items-center bg-slate-50 text-slate-600">Loading secure invoice…</main>;
+ if(quotation)return <PublicQuotation quotation={quotation} token={token}/>;
  if(globalSnapshot)return <GlobalPublicInvoice snapshot={globalSnapshot}/>;
  const snapshot=invoice?.invoice_snapshot||{};
  const items=Array.isArray(snapshot.items)?snapshot.items:(invoice?.invoice_items||[]);

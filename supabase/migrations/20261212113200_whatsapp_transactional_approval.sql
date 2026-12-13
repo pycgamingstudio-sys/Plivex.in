@@ -4,7 +4,7 @@ do $$ declare allowed text; begin
  select pg_get_expr(conbin,conrelid) into strict allowed from pg_constraint
   where conrelid='public.workspace_approval_policies'::regclass and conname='workspace_approval_policies_action_type_check';
  alter table public.workspace_approval_policies drop constraint workspace_approval_policies_action_type_check;
- execute 'alter table public.workspace_approval_policies add constraint workspace_approval_policies_action_type_check check ('||allowed||' or action_type=''whatsapp.transactional.send'')';
+ execute 'alter table public.workspace_approval_policies add constraint workspace_approval_policies_action_type_check check ('||allowed||' or action_type in (''whatsapp.transactional.send'',''nova.whatsapp.high_impact.review''))';
 end $$;
 
 create function public.main_workspace_wa_transaction(w text,actor uuid,operation text,reference uuid,details jsonb)

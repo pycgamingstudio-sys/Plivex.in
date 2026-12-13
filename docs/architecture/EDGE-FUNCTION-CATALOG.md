@@ -42,7 +42,7 @@ There are **66 top-level function entrypoints**. A folder name is an externally 
 | `global-supplier-portal` | Workspace & operations | false — handler verification required |
 | `global-update-profile` | Workspace & operations | platform default — no override |
 | `global-update-workspace-country` | Workspace & operations | platform default — no override |
-| `invoice-share` | Sales & documents | platform default — no override |
+| `invoice-share` | Sales & documents | `false` — public token resolution, in-handler user auth for management |
 | `list-invoices` | Sales & documents | platform default — no override |
 | `manage-cashfree-subscription` | Payments | true — explicit |
 | `manage-workspace-member` | Workspace & operations | platform default — no override |

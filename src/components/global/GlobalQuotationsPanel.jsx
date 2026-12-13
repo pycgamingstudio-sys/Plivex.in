@@ -1,3 +1,4 @@
+import { copyQuotationShareLink } from "@/lib/invoiceShare";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { FileText, Plus, Download, ArrowRight, CheckCircle2, XCircle, Send } from "lucide-react";
 import { jsPDF } from "jspdf";
@@ -76,6 +77,14 @@ export default function GlobalQuotationsPanel({ account }) {
 
   useEffect(() => { refresh().catch((loadError) => setError(loadError.message)); }, [refresh]);
 
+  async function copySecureLink(quotationId) {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await copyQuotationShareLink({ quotationId });
+      setNotice("Secure quotation link copied.");
+    } catch (problem) { setError(problem.message); }
+    finally { setBusy(false); }
+  }
   const selected = records.find((entry) => entry.quotation.id === selectedId) || null;
   const totals = useMemo(() => records.reduce((sum, entry) => ({
     all: sum.all + 1,
@@ -247,6 +256,8 @@ export default function GlobalQuotationsPanel({ account }) {
               {selected.quotation.tax_snapshot?.status === "draft_test" && <p className="text-[11px] text-amber-700">Draft-test tax rule · not published for production tax invoice issuance</p>}
               <div className="flex justify-between gap-3 font-bold"><span>Total including tax</span><span>{formatMoney(selected.quotation.total_including_tax_minor ?? selected.quotation.total_minor, selected.quotation.currency_code, locale)}</span></div>
             </div>
+            <button type="button" className={secondary} disabled={busy}
+              onClick={() => copySecureLink(selected.quotation.id)}>Copy secure link</button>
             {selected.quotation.notes && <p className="mt-3 text-xs leading-5 text-slate-600">{selected.quotation.notes}</p>}
             <button type="button" className={secondary + " mt-4 w-full"} disabled={downloadingQuotationId === selected.quotation.id} onClick={() => downloadPdf(selected)}><Download className={`h-4 w-4 ${downloadingQuotationId === selected.quotation.id ? "animate-pulse" : ""}`} /> {downloadingQuotationId === selected.quotation.id ? "Downloading…" : "Download PDF"}</button>
             {selected.quotation.status === "draft" && <button type="button" className={primary + " mt-2 w-full"} disabled={busy} onClick={() => changeStatus("sent")}><Send className="h-4 w-4" /> Mark as sent</button>}

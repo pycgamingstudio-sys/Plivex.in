@@ -83,3 +83,7 @@ verify_jwt = false
 # Daily AGTI source watch verifies the signed GitHub Actions OIDC workflow identity.
 [functions.agti-source-watch]
 verify_jwt = false
+
+# Public document resolution validates an opaque token; management validates the caller in the handler.
+[functions.invoice-share]
+verify_jwt = false

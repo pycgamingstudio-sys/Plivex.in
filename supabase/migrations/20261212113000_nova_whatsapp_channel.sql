@@ -7,6 +7,27 @@ select distinct internal_plan_key,plan_version,'nova.whatsapp',true,60
 from public.workspace_plan_entitlement_map where internal_plan_key='pro'
 on conflict do nothing;
 
+-- Only explicitly invited workspaces can use the pilot, and a lapsed paid plan
+-- still revokes the connection even when the pilot invitation has not expired.
+create function public.main_workspace_wa_entitled(w text)
+returns boolean language sql stable security invoker set search_path=pg_catalog,public as $$
+ select public.main_workspace_has_entitlement(w,'nova.whatsapp')
+ and exists(select 1 from public.workspace_entitlement_overrides o where o.workspace_id=w
+  and o.feature_key='nova.whatsapp' and o.enabled and o.starts_at<=now() and (o.expires_at is null or o.expires_at>now()))
+ and (
+  exists(select 1 from public.subscriptions s join public.workspace_plan_entitlement_map m
+   on m.internal_plan_key=coalesce(s.internal_plan_key,s.tier::text) and m.plan_version=s.plan_version
+   where s.workspace_id=w and m.feature_key='nova.whatsapp' and m.enabled and not s.provider_paused
+    and s.status::text in ('active','trial') and ((s.expires_at is null or s.expires_at>now()) or s.grace_until>now())
+    and (s.started_at is null or s.started_at<=now()))
+  or exists(select 1 from public.workspace_grandfathered_contracts g join public.workspace_plan_entitlement_map m
+   on m.internal_plan_key=g.internal_plan_key and m.plan_version=g.plan_version
+   where g.workspace_id=w and m.feature_key='nova.whatsapp' and m.enabled and g.starts_at<=now() and (g.ends_at is null or g.ends_at>now()))
+ );
+$$;
+revoke all on function public.main_workspace_wa_entitled(text) from public,anon,authenticated;
+grant execute on function public.main_workspace_wa_entitled(text) to service_role;
+
 create table public.nova_wa_links (
  id uuid primary key default gen_random_uuid(),
  workspace_id text not null references public.workspace_settings(workspace_id),
@@ -55,6 +76,7 @@ create table public.nova_wa_drafts (
  media_source_id text,
  media_mime text,
  vault_document_id uuid,
+ whatsapp_edit_requested_at timestamptz,
  state text not null default 'review' check(state in ('review','saved','cancelled')),
  expires_at timestamptz not null default now()+interval '30 days',
  created_at timestamptz not null default now(),
@@ -84,7 +106,7 @@ begin
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type) values(w,actor,'nova.whatsapp_unlinked','workspace');
   return jsonb_build_object('ok',true);
  end if;
- if not public.main_workspace_has_entitlement(w,'nova.whatsapp') then
+ if not public.main_workspace_wa_entitled(w) then
   update public.nova_wa_links set state='revoked',deleted_at=now(),updated_at=now() where created_by=actor and workspace_id=w and state<>'revoked';
   if operation<>'status' then return jsonb_build_object('ok',false,'error','PLAN_REQUIRED'); end if;
  end if;
@@ -101,7 +123,7 @@ begin
   update public.nova_wa_links set state='revoked',updated_at=now(),deleted_at=now()
    where sender_hash=row_link.sender_hash and state='linked' and (expires_at<=now()
     or not exists(select 1 from public.workspace_members m where m.workspace_id=nova_wa_links.workspace_id and m.user_id=nova_wa_links.created_by and m.status='active')
-    or not public.main_workspace_has_entitlement(workspace_id,'nova.whatsapp'));
+    or not public.main_workspace_wa_entitled(workspace_id));
   if exists(select 1 from public.nova_wa_links where sender_hash=row_link.sender_hash and state='linked' and created_by<>actor)
    then return jsonb_build_object('ok',false,'error','NUMBER_ALREADY_LINKED'); end if;
   update public.nova_wa_links set state='revoked',updated_at=now(),deleted_at=now() where created_by=actor and state='linked';
@@ -110,7 +132,9 @@ begin
   values(w,actor,'nova.whatsapp_linked','workspace',w);
   return jsonb_build_object('ok',true);
  elsif operation in ('edit_draft','cancel_draft') then
-  update public.nova_wa_drafts d set details=case when operation='edit_draft' then changes else d.details end,
+  update public.nova_wa_drafts d set details=case when operation='edit_draft' and d.details ? 'operation' then
+    d.details || jsonb_build_object('reference',left(coalesce(changes->>'reference',''),240))
+   when operation='edit_draft' then changes-'operation' else d.details end,
    state=case when operation='cancel_draft' then 'cancelled' else d.state end,
    deleted_at=case when operation='cancel_draft' then now() else null end,updated_at=now()
    where d.id=link and d.workspace_id=w and d.created_by=actor and d.state='review'
@@ -157,7 +181,7 @@ begin
    where code_hash=digest and l.state='waiting' and l.expires_at>now()
     and exists(select 1 from public.workspace_members m where m.workspace_id=l.workspace_id and m.user_id=l.created_by
      and m.status='active' and m.role=l.role_at_request)
-    and public.main_workspace_has_entitlement(l.workspace_id,'nova.whatsapp') returning * into row_link;
+    and public.main_workspace_wa_entitled(l.workspace_id) returning * into row_link;
   update public.nova_wa_events set kind=case when row_link.id is null then 'link_rejected' else 'link_review' end,
    workspace_id=row_link.workspace_id,created_by=row_link.created_by where id=id_event;
   return jsonb_build_object('kind',case when row_link.id is null then 'invalid_link' else 'confirm_in_app' end);
@@ -165,7 +189,7 @@ begin
  select * into row_link from public.nova_wa_links where sender_hash=sender and state='linked';
  if row_link.id is null or row_link.expires_at<=now()
  or not exists(select 1 from public.workspace_members m where m.workspace_id=row_link.workspace_id and m.user_id=row_link.created_by and m.status='active')
- or not public.main_workspace_has_entitlement(row_link.workspace_id,'nova.whatsapp') then
+ or not public.main_workspace_wa_entitled(row_link.workspace_id) then
   if row_link.id is not null then update public.nova_wa_links set state='revoked',updated_at=now(),deleted_at=now() where id=row_link.id; end if;
   if exists(select 1 from public.nova_wa_events where sender_hash=sender and kind='unknown_reply' and created_at>now()-interval '1 hour') then return null; end if;
   update public.nova_wa_events set kind='unknown_reply' where id=id_event;

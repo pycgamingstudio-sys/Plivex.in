@@ -50,6 +50,7 @@ export default function WorkspacePlatformPage() {
   const [phone,setPhone] = useState("");
   const [templateName,setTemplateName] = useState("");
   const [templateLanguage,setTemplateLanguage] = useState("en");
+  const [templateValues,setTemplateValues] = useState("");
   const [consentStatement,setConsentStatement] = useState("");
   const [consent,setConsent] = useState(false);
   const [whatsappLogs,setWhatsappLogs] = useState([]);
@@ -153,7 +154,7 @@ export default function WorkspacePlatformPage() {
     event.preventDefault();
     return run(async () => {
       await invoke({ action: "whatsapp.request", reference: whatsappReference, recipientPhone: phone,
-        templateName, templateLanguage, consentConfirmed: consent, consentStatement });
+        templateName, templateLanguage, templateBodyValues: templateValues.split("\n").map(value=>value.trim()).filter(Boolean), consentConfirmed: consent, consentStatement });
       setWhatsappReference(crypto.randomUUID());
     }, "Approval requested. Another administrator must approve it in Team & approvals.");
   };
@@ -318,6 +319,9 @@ export default function WorkspacePlatformPage() {
         <input className={field} required placeholder="Recipient phone (+country code)" value={phone} onChange={e=>setPhone(e.target.value)}/>
         <input className={field} required placeholder="Approved Meta template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/>
         <input className={field} placeholder="Template language (en)" value={templateLanguage} onChange={e=>setTemplateLanguage(e.target.value)}/>
+        <label className="text-sm sm:col-span-2">Template body values (optional, one per line)
+          <textarea className={field} maxLength={1500} value={templateValues} onChange={e=>setTemplateValues(e.target.value)} />
+        </label>
         <input className={field+" sm:col-span-2"} required minLength={10} maxLength={500} placeholder="Customer opt-in evidence" value={consentStatement} onChange={e=>setConsentStatement(e.target.value)}/>
         <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/>Customer has explicitly opted in to receive WhatsApp messages.</label>
         <button className={primary+" sm:col-span-2"} disabled={busy||!consent}>Request send approval</button>

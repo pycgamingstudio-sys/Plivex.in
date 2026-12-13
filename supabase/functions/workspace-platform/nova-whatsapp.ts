@@ -5,7 +5,7 @@ import { novaWhatsAppConfig } from "../_shared/nova-whatsapp-config.ts";
 export async function handleNovaWhatsAppApp(ctx: any, body: any) {
   const config = novaWhatsAppConfig();
   const operation = typeof body.action === "string" ? body.action.slice("nova.whatsapp.".length) : "";
-  if (!["status", "start", "confirm", "unlink", "edit_draft", "cancel_draft", "save_file", "confirm_draft"].includes(operation)) return { ok: false, error: "INVALID_REQUEST" };
+  if (!["status", "start", "confirm", "unlink", "edit_draft", "cancel_draft", "save_file", "confirm_draft", "request_review"].includes(operation)) return { ok: false, error: "INVALID_REQUEST" };
   if (!config.enabled && ["start", "confirm", "confirm_draft"].includes(operation)) return { ok: false, error: "CHANNEL_DISABLED" };
   const code = operation === "start" ? makeLinkCode() : null;
   let displayNumber: string | null = null;
@@ -20,11 +20,17 @@ export async function handleNovaWhatsAppApp(ctx: any, body: any) {
     displayNumber = String(phone.display_phone_number || "").replace(/[^0-9]/g, "");
     if (!/^[1-9][0-9]{7,14}$/.test(displayNumber)) return { ok: false, error: "CHANNEL_NOT_CONFIGURED" };
   }
-  if (["confirm", "edit_draft", "cancel_draft", "save_file", "confirm_draft"].includes(operation) && (typeof body.linkId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.linkId))) {
+  if (["confirm", "edit_draft", "cancel_draft", "save_file", "confirm_draft", "request_review"].includes(operation) && (typeof body.linkId !== "string" || !/^[0-9a-f-]{36}$/i.test(body.linkId))) {
     return { ok: false, error: "LINK_EXPIRED" };
   }
   const workspace = typeof body.workspaceId === "string" && body.workspaceId.length <= 120 ? body.workspaceId : ctx.workspaceId;
   if (operation === "save_file") return await saveWhatsAppFile(ctx, workspace, body.linkId, body.consent);
+  if (operation === "request_review") {
+    const { data, error } = await ctx.admin.rpc("main_workspace_wa_request_review", {
+      w: workspace, actor: ctx.user.id, draft_key: body.linkId,
+    });
+    return error || !data ? { ok: false, error: "CHANNEL_UNAVAILABLE" } : data;
+  }
   if (operation === "confirm_draft") {
     const { data, error } = await ctx.admin.rpc("main_workspace_wa_business", {
       w: workspace, actor: ctx.user.id, link_key: null, event_key: null, operation: "confirm", payload: { id: body.linkId },
@@ -34,7 +40,7 @@ export async function handleNovaWhatsAppApp(ctx: any, body: any) {
   const { data, error } = await ctx.admin.rpc("main_workspace_wa_app", {
     w: workspace, actor: ctx.user.id, operation,
     digest: code ? await channelDigest(config.secret!, "code", code) : null,
-    link: ["confirm", "edit_draft", "cancel_draft", "save_file", "confirm_draft"].includes(operation) ? body.linkId : null,
+    link: ["confirm", "edit_draft", "cancel_draft", "save_file", "confirm_draft", "request_review"].includes(operation) ? body.linkId : null,
     changes: operation === "edit_draft" ? body.changes : null,
   });
   if (error || !data) return { ok: false, error: "CHANNEL_UNAVAILABLE" };

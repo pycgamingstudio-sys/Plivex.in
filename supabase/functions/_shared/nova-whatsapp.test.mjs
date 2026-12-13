@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { channelDigest, makeLinkCode, normalizeExtraction, parseLinkText, parseWhatsAppBusinessDraft, readWhatsAppTextEnvelope, validMediaBytes, validMediaSize } from "./nova-whatsapp.mjs";
+import { applyWhatsAppDraftEdit, parseWhatsAppApprovalDraft, whatsappDraftPreview, channelDigest, makeLinkCode, normalizeExtraction, parseLinkText, parseWhatsAppBusinessDraft, readWhatsAppTextEnvelope, validMediaBytes, validMediaSize } from "./nova-whatsapp.mjs";
 
 test("link codes are eight unambiguous characters and tolerate case and spacing", async () => {
   const code = makeLinkCode();
@@ -59,4 +59,28 @@ test("structured business drafts separate command from customer evidence", () =>
 test("OCR extracts contact phones only from business cards", () => {
   assert.equal(normalizeExtraction({ kind: "payment", phone: "+919876543210" }).phone, null);
   assert.equal(normalizeExtraction({ kind: "business_card", phone: "+919876543210" }).phone, "+919876543210");
+});
+
+test("all four preview types display editable fields, and changing a field retains the rest", () => {
+  const fixtures = [
+    ["task", { title: "Check supplier" }, "Badlo title: Check stock", ["Title: Check stock"]],
+    ["create_lead", { name: "Sharma", phone: "919000012345", requirement: "50 pcs" }, "Badlo requirement: 80 pcs", ["Name: Sharma", "Requirement: 80 pcs"]],
+    ["add_lead_note", { lead: "Sharma", body: "Check availability" }, "Badlo body: Call on Friday", ["Lead: Sharma", "Note: Call on Friday"]],
+    ["create_global_expense", { amount: 150, vendor: "Shop", date: "2026-12-01" }, "Badlo amount: 175.50", ["Amount: 175.5", "Vendor: Shop", "Date: 2026-12-01", "Currency: INR"]],
+  ];
+  for (const [action, details, edit, expected] of fixtures) {
+    const updated = applyWhatsAppDraftEdit(action, details, edit);
+    assert.ok(updated);
+    const preview = whatsappDraftPreview(action, { ...updated, currency: "INR" }, true);
+    for (const line of expected) assert.ok(preview.includes(line));
+    assert.equal(applyWhatsAppDraftEdit(action, details, "Badlo role: admin"), null);
+  }
+  assert.equal(applyWhatsAppDraftEdit("create_global_expense", {}, "Badlo date: 2026-02-31"), null);
+  assert.ok(!whatsappDraftPreview("task", { title: "Bank account 1234 5678 9999" }, false).includes("1234"));
+});
+
+test("high-impact commands preserve a review reference for all five types", () => {
+  for (const [command, operation] of [["Payment", "payment"], ["Delete", "delete"], ["Bulk send", "bulk_send"], ["Send an invoice", "invoice_send"], ["Change role", "role_change"]]) {
+    assert.deepEqual(parseWhatsAppApprovalDraft(`${command}: Sample-17`), { operation, reference: "Sample-17" });
+  }
 });

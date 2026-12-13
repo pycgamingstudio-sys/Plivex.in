@@ -1,4 +1,12 @@
 begin;
+create function public.main_workspace_wa_review_permission(operation text)
+returns text language sql immutable security invoker set search_path=pg_catalog,public as $$
+ select case operation when 'payment' then 'bank.pay' when 'delete' then 'invoice.delete_deactivate'
+  when 'bulk_send' then 'message.send' when 'invoice_send' then 'message.send' when 'role_change' then 'team.manage' end;
+$$;
+revoke all on function public.main_workspace_wa_review_permission(text) from public,anon,authenticated;
+grant execute on function public.main_workspace_wa_review_permission(text) to service_role;
+
 create function public.main_workspace_wa_tool(link_key uuid,event_key uuid,command text,payload jsonb default '{}'::jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare
@@ -9,7 +17,7 @@ begin
   and exists(select 1 from public.nova_wa_events e where e.id=event_key and e.sender_hash=x.sender_hash
     and e.created_by=x.created_by and e.workspace_id=x.workspace_id and e.counted and e.created_at>now()-interval '5 minutes')
   and exists(select 1 from public.workspace_members m where m.workspace_id=x.workspace_id and m.user_id=x.created_by and m.status='active')
-  and public.main_workspace_has_entitlement(x.workspace_id,'nova.whatsapp') for share;
+  and public.main_workspace_wa_entitled(x.workspace_id) for share;
  if not found then return jsonb_build_object('ok',false,'error','ACCESS_DENIED'); end if;
  if not public.main_workspace_user_can_access_scope(l.workspace_id,l.created_by,'workspace','*') then
    return jsonb_build_object('ok',false,'error','ACCESS_DENIED');
@@ -31,6 +39,20 @@ begin
    update public.nova_wa_events set token_units=8192,updated_at=now() where id=event_key;
    result:=jsonb_build_object('ok',true);
   end if;
+ elsif command='approval_preview' then
+  if public.main_workspace_wa_review_permission(payload->>'operation') is null or
+    not public.main_workspace_user_has_permission(l.workspace_id,l.created_by,'approval.request') or
+    not public.main_workspace_user_has_permission(l.workspace_id,l.created_by,public.main_workspace_wa_review_permission(payload->>'operation')) or
+    (payload->>'operation'='invoice_send' and not public.main_workspace_user_has_permission(l.workspace_id,l.created_by,'invoice.read')) or
+    (payload->>'operation'='role_change' and not public.main_workspace_user_has_permission(l.workspace_id,l.created_by,'workspace.administer'))
+   then return jsonb_build_object('ok',false,'error','ACCESS_DENIED'); end if;
+  insert into public.nova_wa_drafts(workspace_id,created_by,link_id,kind,details)
+  values(l.workspace_id,l.created_by,l.id,'business_request',jsonb_build_object(
+   'operation',payload->>'operation','reference',left(coalesce(payload->>'reference',''),240),
+   'category',case payload->>'operation' when 'payment' then 'Payment review' when 'delete' then 'Invoice deletion review'
+    when 'bulk_send' then 'Bulk send review' when 'invoice_send' then 'Send invoice review' else 'Role change review' end))
+  returning id into draft_key;
+  result:=jsonb_build_object('ok',true,'id',draft_key);
  elsif command in ('task_preview','document_preview','business_preview') then
   kind:=case command when 'task_preview' then 'task' when 'document_preview' then 'document' else 'business_request' end;
   if kind='task' and not public.main_workspace_user_has_permission(l.workspace_id,l.created_by,'tasks.write') then
@@ -54,7 +76,7 @@ begin
   if command='draft_cancel' then
    update public.nova_wa_drafts set state='cancelled',deleted_at=now(),updated_at=now() where id=d.id;
    result:=jsonb_build_object('ok',true);
-  elsif d.kind='task' then
+  elsif d.kind='task' and d.whatsapp_edit_requested_at is null then
    previous_claim:=current_setting('request.jwt.claim.sub',true);
    perform set_config('request.jwt.claim.sub',l.created_by::text,true);
    result:=public.main_workspace_task_command(l.workspace_id,'create_task',jsonb_build_object('title',d.details->>'title'),d.id);

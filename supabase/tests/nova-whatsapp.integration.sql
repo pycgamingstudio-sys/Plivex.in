@@ -12,7 +12,7 @@ declare
  txn_details constant jsonb := '{"phone":"+919999999999","name":"invoice_reminder","language":"en","consent":"Explicit sandbox opt-in"}';
  expense_workspace constant uuid := '12113000-0000-4000-8000-000000000004';
  crm_lead_key uuid; pending_lead uuid;
- response jsonb;
+ response jsonb; reply_lease uuid; fixture_event uuid; sent_count int; review_action text; edited_draft uuid;
 begin
  perform set_config('session_replication_role','replica',true);
  insert into auth.users(id,email) values(actor,'wa-owner@example.test'),(second_user,'wa-second@example.test');
@@ -29,6 +29,10 @@ begin
  values(workspace_a||actor,workspace_a,actor,actor,'wa-owner@example.test','Owner','admin','active'),
  (workspace_a||second_user,workspace_a,second_user,actor,'wa-second@example.test','Reviewer','admin','active'),
  (workspace_b||second_user,workspace_b,second_user,second_user,'wa-second@example.test','Another owner','admin','active');
+
+ if public.main_workspace_wa_entitled(workspace_a) then raise exception 'Uninvited Pro workspace entered pilot'; end if;
+ insert into public.workspace_entitlement_overrides(workspace_id,feature_key,enabled,reason,approved_by)
+ values(workspace_a,'nova.whatsapp',true,'Sandbox pilot',actor),(workspace_b,'nova.whatsapp',true,'Sandbox pilot',second_user);
 
  insert into global.workspaces(id,name,country_code,locale_code,currency_code,created_by)
  values(expense_workspace,'WA accounting fixture','IN','en-IN','INR',actor);
@@ -65,6 +69,21 @@ begin
  if response->>'kind' is distinct from 'linked' then raise exception 'Linked user not verified'; end if;
  event_key:=(response->>'event')::uuid;
  if public.main_workspace_wa_receive(sender,repeat('6',64),'message',null,null,false) is not null then raise exception 'Duplicate delivered'; end if;
+ -- Failed sends can be reclaimed without consuming the inbound message again.
+ execute 'set local role service_role';
+ response:=public.main_workspace_wa_reply(sender,repeat('6',64),'stage','{"type":"text","text":{"body":"Fixture"}}');
+ reply_lease:=(response->>'lease')::uuid;
+ if reply_lease is null or public.main_workspace_wa_reply(sender,repeat('6',64),'claim')->>'busy' is distinct from 'true' then
+  raise exception 'Concurrent reply lease was not protected'; end if;
+ if public.main_workspace_wa_reply(sender,repeat('6',64),'release',null,reply_lease)->>'ok' is distinct from 'true' then
+  raise exception 'Reply lease could not be released'; end if;
+ response:=public.main_workspace_wa_reply(sender,repeat('6',64),'claim');
+ if response#>>'{content,text,body}' is distinct from 'Fixture' or (response->>'lease')::uuid=reply_lease then
+  raise exception 'Reply retry did not recover the staged content'; end if;
+ if public.main_workspace_wa_reply(sender,repeat('6',64),'finish',null,(response->>'lease')::uuid)->>'ok' is distinct from 'true'
+  or public.main_workspace_wa_reply(sender,repeat('6',64),'claim') is not null then raise exception 'Completed reply could be replayed'; end if;
+ execute 'reset role';
+
  response:=public.main_workspace_wa_tool(link_key,event_key,'task_preview','{"title":"Call the customer"}');
  draft_id:=(response->>'id')::uuid;
  if draft_id is null then raise exception 'Task draft unavailable: %',response; end if;
@@ -77,6 +96,40 @@ begin
  if public.main_workspace_wa_tool(link_key,event_key,'task_confirm',jsonb_build_object('id',draft_id))->>'ok' is distinct from 'false' then
   raise exception 'Task confirmation repeated';
  end if;
+ response:=public.main_workspace_wa_tool(link_key,event_key,'task_preview','{"title":"Old draft title"}');
+ draft_id:=(response->>'id')::uuid;
+ if public.main_workspace_wa_edit(link_key,event_key,'start',jsonb_build_object('id',draft_id))->>'ok' is distinct from 'true'
+  or public.main_workspace_wa_tool(link_key,event_key,'task_confirm',jsonb_build_object('id',draft_id))->>'ok' is distinct from 'false' then
+  raise exception 'Editing did not block the old confirmation'; end if;
+ response:=public.main_workspace_wa_edit(link_key,event_key,'apply',jsonb_build_object('id',draft_id,'details','{"title":"Corrected task"}'::jsonb));
+ edited_draft:=(response->>'id')::uuid;
+ if edited_draft is null or exists(select 1 from public.workspace_tasks where request_key=edited_draft)
+  or not exists(select 1 from public.nova_wa_drafts where id=edited_draft and details->>'title'='Corrected task' and state='review') then
+  raise exception 'Editing did not generate a corrected preview'; end if;
+ response:=public.main_workspace_wa_tool(link_key,event_key,'task_confirm',jsonb_build_object('id',edited_draft));
+ if response->>'ok' is distinct from 'true' or (select title from public.workspace_tasks where request_key=edited_draft) is distinct from 'Corrected task' then
+  raise exception 'Old task value survived the correction'; end if;
+
+ foreach review_action in array array['payment','delete','bulk_send','invoice_send','role_change'] loop
+  response:=public.main_workspace_wa_tool(link_key,event_key,'approval_preview',jsonb_build_object('operation',review_action,'reference','Fixture-17'));
+  draft_id:=(response->>'id')::uuid;
+  if draft_id is null or exists(select 1 from public.workspace_approval_requests where entity_id=draft_id::text) then
+   raise exception 'WhatsApp high impact created no draft or directly requested approval: % %',review_action,response; end if;
+  if public.main_workspace_wa_business(null,null,link_key,event_key,'confirm',jsonb_build_object('id',draft_id))->>'ok' is distinct from 'false'
+   or public.main_workspace_wa_request_review(workspace_b,second_user,draft_id)->>'ok' is distinct from 'false' then
+   raise exception 'Unauthorized high impact action accepted'; end if;
+  response:=public.main_workspace_wa_request_review(workspace_a,actor,draft_id);
+  approval_id:=(response->>'request_id')::uuid;
+  if approval_id is null or not exists(select 1 from public.workspace_approval_requests where id=approval_id
+    and status='pending' and approval_snapshot->>'operation'=review_action) then raise exception 'Approval request missing: %',response; end if;
+  if public.main_workspace_wa_request_review(workspace_a,actor,draft_id)->>'request_id' is distinct from approval_id::text then
+   raise exception 'Approval request replay duplicated'; end if;
+  if public.main_workspace_decide_approval_v2(workspace_a,actor,approval_id,'approve')->>'reason' is distinct from 'self_approval_blocked'
+   or public.main_workspace_decide_approval_v2(workspace_a,second_user,approval_id,'approve','Fixture review')->>'ok' is distinct from 'true'
+   or exists(select 1 from public.workspace_approval_requests where id=approval_id and consumed_at is not null) then
+   raise exception 'Approval decision executed or self approval succeeded'; end if;
+ end loop;
+
  response:=public.main_workspace_wa_tool(link_key,event_key,'document_preview','{"file_fingerprint":"hashed-fixture","media_source_id":"123456789","media_mime":"application/pdf","amount":450,"date":"2026-11-04"}');
  if response->>'ok' is distinct from 'true' then raise exception 'Fixture draft failed'; end if;
  draft_id:=(response->>'id')::uuid;
@@ -235,6 +288,39 @@ begin
  if public.main_workspace_wa_app(workspace_a,second_user,'confirm',null,link_key)->>'ok' is distinct from 'true' then
   raise exception 'Active workspace switch failed';
  end if;
+ -- Exercise limits with distinct event IDs and the real reservation RPC.
+ if public.main_workspace_wa_receive(repeat('a',64),md5('unknown-one')||md5('unknown-one'),'message',null,null,false)->>'kind' is distinct from 'unknown'
+  or public.main_workspace_wa_receive(repeat('a',64),md5('unknown-two')||md5('unknown-two'),'message',null,null,false) is not null then
+  raise exception 'Unknown sender hourly limit failed'; end if;
+ for i in 1..6 loop
+  response:=public.main_workspace_wa_receive(repeat('c',64),repeat(md5('cut-'||i),2),'link',null,'+••••1234',false);
+  if (i<=5 and response->>'kind' is distinct from 'invalid_link') or (i=6 and response is not null) then
+   raise exception 'Rejected linking hourly limit failed at %',i; end if;
+ end loop;
+ for i in 1..9 loop
+  response:=public.main_workspace_wa_receive(sender,repeat(md5('media-cap-'||i),2),'message',null,null,true);
+  if i<=8 then
+   fixture_event:=(response->>'event')::uuid;
+   if fixture_event is null or public.main_workspace_wa_tool(link_key,fixture_event,'reserve_media')->>'ok' is distinct from 'true' then
+    raise exception 'Media reservation failed before cap at %',i; end if;
+  elsif response is not null then raise exception 'Ninth media message was accepted'; end if;
+ end loop;
+ if (select sum(token_units) from public.nova_wa_events where workspace_id=workspace_a and counted)<>65536 then
+  raise exception 'Token reservations did not reach daily cap'; end if;
+ insert into public.nova_wa_events(workspace_id,created_by,sender_hash,event_hash,kind,counted,media)
+ values(workspace_a,second_user,sender,repeat(md5('token-cap-extra'),2),'accepted',true,true) returning id into fixture_event;
+ if public.main_workspace_wa_tool(link_key,fixture_event,'reserve_media')->>'ok' is distinct from 'false' then
+  raise exception 'OCR token cap was exceeded'; end if;
+ select count(*) into sent_count from public.nova_wa_events where workspace_id=workspace_a and counted;
+ for i in sent_count+1..61 loop
+  response:=public.main_workspace_wa_receive(sender,repeat(md5('message-cap-'||i),2),'message',null,null,false);
+  if (i<=60 and response->>'kind' is distinct from 'linked') or (i=61 and response is not null) then
+   raise exception 'Daily message cap failed at %',i; end if;
+ end loop;
+ if (select count(*) from pg_policies where schemaname='public' and policyname='workspace_service_only'
+   and tablename in ('invoice_share_links','invoice_share_rate_limits','whatsapp_delivery_logs') and permissive='RESTRICTIVE') <> 3 then
+  raise exception 'Missing explicit restrictive RLS policy'; end if;
+
  update public.subscriptions set expires_at=now()-interval '1 hour',grace_until=null where workspace_id=workspace_a;
  perform public.main_workspace_wa_receive(sender,repeat('f',64),'message',null,null,false);
  if exists(select 1 from public.nova_wa_links where id=link_key and state='linked') then raise exception 'Lapsed plan retained link'; end if;

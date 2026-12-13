@@ -222,7 +222,14 @@ async function handle(ctx: any, body: any) {
       const campaign = item.action_type==="marketing.send" ? {subject:approval_snapshot?.subject,body:approval_snapshot?.body,
         channel:approval_snapshot?.channel,country:approval_snapshot?.country,count:approval_snapshot?.recipients?.length,
         schedule:approval_snapshot?.schedule} : undefined;
-      return [item.id, { ...item, contract, campaign, parallel_steps: [], steps: [] }];
+      const whatsappDraft = item.action_type === "nova.whatsapp.high_impact.review" ? {
+        category: approval_snapshot?.category, reference: approval_snapshot?.reference,
+      } : undefined;
+      const whatsappTransaction = item.action_type === "whatsapp.transactional.send" ? {
+        name: approval_snapshot?.name, language: approval_snapshot?.language, phone: approval_snapshot?.phone,
+        values: approval_snapshot?.values, consent: approval_snapshot?.consent,
+      } : undefined;
+      return [item.id, { ...item, contract, campaign, whatsapp_draft: whatsappDraft, whatsapp_transaction: whatsappTransaction, parallel_steps: [], steps: [] }];
     }));
     for (const step of parallel.data || []) byId.get(step.request_id)?.parallel_steps.push(step);
     for (const step of sequential.data || []) byId.get(step.request_id)?.steps.push(step);
