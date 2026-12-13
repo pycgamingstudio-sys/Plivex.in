@@ -415,7 +415,7 @@ async function manageNovaLearning(ctx: any, body: any) {
     if (!evaluation.ok || !("baseline" in evaluation)) throw new Error("INVALID_RETRIEVAL_CANDIDATE_CONFIG");
     const { data, error } = await ctx.admin.rpc("nova_evaluate_learning_candidate", {
       p_candidate_id: candidateId, p_actor_id: ctx.user.id,
-      p_evaluation: { caseCount: evaluation.caseCount, baseline: evaluation.baseline, proposed: evaluation.proposed, adversarialPassed: evaluation.adversarialPassed, workspaceIsolationPassed: evaluation.workspaceIsolationPassed },
+      p_evaluation: { caseCount: evaluation.caseCount, baseline: evaluation.baseline, proposed: evaluation.proposed, untrustedSourceProvenancePassed: evaluation.untrustedSourceProvenancePassed, workspaceIsolationPassed: evaluation.workspaceIsolationPassed },
     });
     if (error || !data?.[0]) throw new Error("LEARNING_CANDIDATE_EVALUATION_FAILED");
     return { ok: true, evaluation: evaluation, candidate: data[0], evaluationSource: "bounded offline retrieval fixture benchmark; not a live customer-data benchmark" };
