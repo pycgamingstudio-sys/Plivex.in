@@ -871,7 +871,14 @@ Deno.serve(async (req: Request) => {
     }
     const ctx = await setup(req);
     let result: any;
-    if (body.action?.startsWith("nova.whatsapp.")) result = await handleNovaWhatsAppApp(ctx,body);
+    if (body.action === "finance.entity_allocation" || body.action === "finance.fx_asset") {
+      const procedure = body.action === "finance.entity_allocation" ? "main_workspace_entity_allocation" : "main_workspace_fx_asset";
+      if (!isObject(body.input) || typeof body.operation !== "string") throw new Error("INVALID_FINANCE_REQUEST");
+      const {data,error}=await ctx.admin.rpc(procedure,{w:ctx.workspaceId,actor:ctx.user.id,operation:body.operation,p:body.input});
+      if(error) throw new Error("FINANCE_REVIEW_UNAVAILABLE");
+      result=data;
+    }
+    else if (body.action?.startsWith("nova.whatsapp.")) result = await handleNovaWhatsAppApp(ctx,body);
     else if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
     else if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
     else if (body.action === "signature.create") result = await signatureCreate(ctx,body);

@@ -4,6 +4,12 @@ import { isAllowedWebhookEvent, verifyCustomWebhookSignature, verifyShopifyWebho
 import { isValidRetentionDate, validateDocumentBytes } from "../_shared/document-security.ts";
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
+const approvalReviewEvents: Record<string, string[]> = {
+  invoice_issue: ["business.contract_signed", "business.deal_updated"],
+  campaign_send: ["business.campaign_queued"],
+  file_export: ["business.import_applied"],
+};
+
 const EVENT_TYPES = new Set(["invoice.created","invoice.status_changed","lead.created","lead.stage_changed","expense.created","stock.low_stock","integration.webhook_received","business.task_created","business.ticket_created","business.contract_signed","business.deal_updated","business.campaign_queued","business.payroll_finalized","business.import_applied"]);
 const MIME_TYPES = new Set(["application/pdf","image/jpeg","image/png","image/webp","text/csv"]);
 const MAX_DOCUMENT_BYTES = 10 * 1024 * 1024;
@@ -538,10 +544,15 @@ Deno.serve(async (req: Request) => {
         ctx.admin.from("workspace_automation_notifications").select("id,task_id,notification_type,title,message,available_at,read_at,created_at").eq("workspace_id", ctx.workspaceId).lte("available_at", new Date().toISOString()).order("created_at", { ascending: false }).limit(50),
       ]);
       if (rulesResult.error || tasksResult.error || runsResult.error || eventsResult.error || prefsResult.error || notificationsResult.error) throw new Error("AUTOMATION_LIST_FAILED");
+      const taskIds=(tasksResult.data||[]).map((task:any)=>String(task.id));
+      const reviews=taskIds.length ? await ctx.admin.from("workspace_audit_events").select("entity_id,metadata")
+        .eq("workspace_id",ctx.workspaceId).eq("action","automation.approval_review").in("entity_id",taskIds) : {data:[],error:null};
+      if(reviews.error) throw new Error("AUTOMATION_REVIEW_LIST_FAILED");
+      const outcomes=new Map((reviews.data||[]).map((row:any)=>[row.entity_id,row.metadata?.result]));
       return json({
         ok: true,
         rules: rulesResult.data || [],
-        tasks: tasksResult.data || [],
+        tasks: (tasksResult.data || []).map((task:any)=>({...task,approval_review:outcomes.get(task.id)||null})),
         runs: runsResult.data || [],
         failedEvents: eventsResult.data || [],
         preferences: prefsResult.data || { timezone: "UTC", reminders_enabled: true, quiet_hours_start: "22:00:00", quiet_hours_end: "08:00:00", escalation_enabled: false, escalation_after_hours: 24 },
@@ -562,6 +573,10 @@ Deno.serve(async (req: Request) => {
       const eventType = triggerType === "schedule" ? "automation.schedule_due" : clean(body.eventType, 80);
       const conditions = isObject(body.conditions) ? body.conditions : {};
       const proposesQualification = config.propose_lead_qualification === true;
+      const approvalReview = clean(config.approval_review, 40);
+      if (approvalReview && (!Object.hasOwn(approvalReviewEvents, approvalReview) || triggerType !== "event" ||
+          !approvalReviewEvents[approvalReview].includes(eventType))) throw new Error("INVALID_AUTOMATION_APPROVAL_REVIEW");
+      if (approvalReview) await requirePermission(ctx,"approval.request");
       if (proposesQualification && (triggerType !== "event" || eventType !== "lead.created")) throw new Error("INVALID_AUTOMATION_ACTION");
       if ((triggerType === "event" && !EVENT_TYPES.has(eventType))
         || Object.keys(conditions).some((key) => !["status_equals","stage_equals","provider_key_equals","webhook_event_type_equals"].includes(key))
@@ -583,7 +598,7 @@ Deno.serve(async (req: Request) => {
         if (error || !data) throw new Error("INVALID_AUTOMATION_SCHEDULE");
         nextRunAt = data;
       }
-      return json({ ok: true, dryRun: true, triggerType, nextRunAt, taskPreview: { title, description, due_at: dueHours === null ? null : new Date(Date.now() + dueHours * 3600000).toISOString(), timezone }, sideEffects: ["create_task"], requiresApproval: proposesQualification, externalMessages: false, financialWrites: false }, 200, origin);
+      return json({ ok: true, dryRun: true, triggerType, nextRunAt, taskPreview: { title, description, due_at: dueHours === null ? null : new Date(Date.now() + dueHours * 3600000).toISOString(), timezone }, sideEffects: ["create_task"], requiresApproval: proposesQualification || Boolean(approvalReview), approvalReview, externalMessages: false, financialWrites: false }, 200, origin);
     }
     if (body.action === "automation.create") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
@@ -594,6 +609,10 @@ Deno.serve(async (req: Request) => {
       const triggerType = body.triggerType === "schedule" ? "schedule" : "event";
       const eventType = triggerType === "schedule" ? "automation.schedule_due" : clean(body.eventType, 80);
       const proposesQualification = config.propose_lead_qualification === true;
+      const approvalReview = clean(config.approval_review, 40);
+      if (approvalReview && (!Object.hasOwn(approvalReviewEvents, approvalReview) || triggerType !== "event" ||
+          !approvalReviewEvents[approvalReview].includes(eventType))) throw new Error("INVALID_AUTOMATION_APPROVAL_REVIEW");
+      if (approvalReview) await requirePermission(ctx,"approval.request");
       if (proposesQualification && (triggerType !== "event" || eventType !== "lead.created")) throw new Error("INVALID_AUTOMATION_ACTION");
       if (name.length < 2 || (triggerType === "event" && !EVENT_TYPES.has(eventType)) || body.actionType !== "create_task") throw new Error("INVALID_AUTOMATION");
       if (Object.keys(conditions).some((key) => !["status_equals","stage_equals","provider_key_equals","webhook_event_type_equals"].includes(key))
@@ -627,7 +646,7 @@ Deno.serve(async (req: Request) => {
 
       const { data, error } = await ctx.admin.from("workspace_automation_rules").insert({
         workspace_id: ctx.workspaceId, name, event_type: eventType, trigger_type: triggerType, conditions,
-        action_type: "create_task", action_config: { title, description, due_in_hours: dueHours, ...(proposesQualification ? { propose_lead_qualification: true } : {}) },
+        action_type: "create_task", action_config: { title, description, due_in_hours: dueHours, ...(proposesQualification ? { propose_lead_qualification: true } : {}), ...(approvalReview ? {approval_review:approvalReview} : {}) },
         timezone, schedule_frequency: scheduleFrequency, schedule_time_local: scheduleTimeLocal,
         schedule_days_of_week: scheduleDays, next_run_at: nextRunAt, created_by: ctx.user.id,
       }).select("id,name,event_type,trigger_type,conditions,action_type,action_config,timezone,schedule_frequency,schedule_time_local,schedule_days_of_week,next_run_at,is_active,created_at").single();

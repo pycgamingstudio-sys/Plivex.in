@@ -99,3 +99,7 @@ The complete code-to-configuration name comparison is in [Secret name inventory]
 ## Combined PR 411 release review
 
 The current workstream matrix, WhatsApp test results, owner-only tests, and staged production checklist are in [PR 411 release review](docs/PR-411-RELEASE-REVIEW.md). The combined PR contains PR 260. Full release approval remains blocked by incomplete PR 260 financial and automation items and unverified hosted acceptance. No live changes were made.
+
+## Single release follow-up
+
+The [single release review](docs/PR-411-SINGLE-RELEASE.md) covers the added PR 260 tax and finance workflows, accountant checklist and the full release sequence. The [52-workstream and issue matrix](docs/PR-411-RELEASE-REVIEW.md) retains the individual status and evidence. Hosted statutory formats, migration inventory and real WhatsApp acceptance remain UNVERIFIED.

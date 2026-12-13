@@ -273,7 +273,7 @@ jobs:
           PGPORT: "5434"
         run: |
           set -euo pipefail
-          for migration in supabase/migrations/2026121210*.sql supabase/migrations/20261212113*.sql supabase/migrations/20261213083124_*.sql; do
+          for migration in supabase/migrations/2026121210*.sql supabase/migrations/20261212113*.sql supabase/migrations/20261213083124_*.sql supabase/migrations/202612131*.sql; do
             psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f "$migration"
           done
 
@@ -287,6 +287,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-workspace-audit.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-api-key-rotation.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-whatsapp.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/pr411-single-release.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-tasks.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-support.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-contracts.integration.sql

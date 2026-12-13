@@ -229,7 +229,10 @@ async function handle(ctx: any, body: any) {
         name: approval_snapshot?.name, language: approval_snapshot?.language, phone: approval_snapshot?.phone,
         values: approval_snapshot?.values, consent: approval_snapshot?.consent,
       } : undefined;
-      return [item.id, { ...item, contract, campaign, whatsapp_draft: whatsappDraft, whatsapp_transaction: whatsappTransaction, parallel_steps: [], steps: [] }];
+      const automationReview = item.entity_type === "automation_review" ? {
+        title: approval_snapshot?.title, event: approval_snapshot?.event_type, sourceId: approval_snapshot?.entity_id,
+      } : undefined;
+      return [item.id, { ...item, contract, campaign, whatsapp_draft: whatsappDraft, whatsapp_transaction: whatsappTransaction, automation_review: automationReview, parallel_steps: [], steps: [] }];
     }));
     for (const step of parallel.data || []) byId.get(step.request_id)?.parallel_steps.push(step);
     for (const step of sequential.data || []) byId.get(step.request_id)?.steps.push(step);

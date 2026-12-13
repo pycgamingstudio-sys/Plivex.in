@@ -116,6 +116,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       }
       if (path === "/functions/v1/workspace-platform" && request.method() === "POST") {
         const body = request.postDataJSON();
+        if (body?.action === "finance.fx_asset") return respond({ok:true,base_currency:currency,positions:[],events:[],accounts:[]});
+        if (body?.action === "finance.entity_allocation") return respond({ok:true,complete:false,missing_allocations:1,missing_rates:1,
+          currency:body.input.presentation,formula:"Multiply by the dated closing rate.",journals:[{id:"fixture-cad-journal",entry_number:"FIXTURE-CAD-89",currency_code:"CAD"}],entities:[],accounts:[]});
         if (body?.action === "nova.whatsapp.status") return respond({
           ok: true, enabled: true, messages: 1, media: 0, message_limit: 60, media_limit: 8, drafts: novaWhatsAppState === "linked" && whatsappDraft ? [whatsappDraft] : [],
           connection: novaWhatsAppState === "unlinked" ? null : { state: novaWhatsAppState, number: "+••••1234", workspace_id: workspaceId,
@@ -265,6 +268,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       if (path === "/rest/v1/rpc/main_workspace_list_automation_lead_proposals") {
         return respond({ ok: true, proposals: [{ task_id: "fixture-approval", lead_name: "Test lead", status: "pending", requested_by: "another-user" }] });
       }
+      if (path === "/functions/v1/workspace-india-compliance") {
+        const body = request.postDataJSON();
+        if (body?.action === "tds_threshold") return respond({ok:true,rules:[],reviews:[]});
+        if (body?.action === "gstr1_portal_sources") return respond({ok:true,gstin:"27ABCDE1234F1Z5",documents:[{
+          id:"gst-fixture",number:"GST-FIXTURE",date:"2026-04-15",currency:"INR",sellerGstin:"27ABCDE1234F1Z5",buyerGstin:"29AAAAA0000A1Z5",
+          pos:"29",journalId:"posted-gst-fixture",totalMinor:23600,journalTaxMinor:3600,journalTotalMinor:23600,
+          lines:[{hsn:"610910",uqc:"PCS",description:"Sample",quantity:1,rate:18,taxableMinor:20000,igstMinor:3600,cgstMinor:0,sgstMinor:0,cessMinor:0}],
+        }]});
+        return respond({ok:true,tds_entries:[],einvoices:[],eway_bills:[],providers:[]});
+      }
       if (path === "/rest/v1/rpc/main_workspace_list_gst_compliance") {
         return respond({ gstr1_drafts: [], gstr2b_imports: [], gstr2b_lines: [], gstr3b_worksheets: [], calendar: [] });
       }
@@ -405,6 +418,11 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByLabel("Through", { exact: true }).fill("2026-01-31");
       await page.getByRole("button", { name: "Run report" }).click();
       await expect(page.getByText("This workspace has no linked entity ledger.")).toBeVisible();
+      await page.getByLabel("Presentation currency").selectOption("USD");
+      await page.getByRole("button", {name:"Run translation report"}).click();
+      await expect(page.getByText(/Totals withheld.*missing a rate/)).toBeVisible();
+      await page.getByText("Rates, source journals and allocations").click();
+      await expect(page.getByText(/FIXTURE-CAD-89.*CAD → USD.*Rate missing/)).toBeVisible();
       await page.goto("/platform/security/account-security");
       await expect(page.getByText("task · created")).toBeVisible();
       await page.getByText("task · created").click();
@@ -467,6 +485,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.goto("/platform/finance/gst-compliance");
       await page.getByLabel("Period start").fill("2026-04-01");
       await page.getByLabel("Period end").fill("2026-04-30");
+      const workbook = page.locator("details").filter({has:page.getByText("GST Returns Offline Tool workbook", {exact:true})}).first();
+      await workbook.getByText("GST Returns Offline Tool workbook", {exact:true}).click();
+      await workbook.getByLabel("B2C Large threshold (₹)").fill("100000");
+      await workbook.getByLabel("Official reference").fill("Synthetic accountant-reviewed fixture");
+      await workbook.getByLabel("Effective from", {exact:true}).fill("2026-04-01");
+      await workbook.getByLabel("Effective through",{exact:true}).fill("2026-04-30");
+      await workbook.getByLabel(/checked this effective classification rule/).check();
+      const workbookDownload = page.waitForEvent("download");
+      await workbook.getByRole("button",{name:"Validate and download Excel"}).click();
+      expect((await workbookDownload).suggestedFilename()).toBe("GSTR1-2026-04.xlsx");
       await page.getByLabel("GSTR-2B statement file").setInputFiles({
         name: "gstr2b.json", mimeType: "application/json", buffer: Buffer.from(JSON.stringify({
           gstin: "09ABCDE1234F1Z5", rtnprd: "042026",

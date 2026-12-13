@@ -1,4 +1,5 @@
 import { useCallback,useEffect,useState } from "react";
+import WorkspaceTdsThresholdReview from "./WorkspaceTdsThresholdReview";
 import { supabase } from "@/api/backendClient";
 
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
@@ -28,7 +29,10 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
 
  const call=useCallback(async(action,values={})=>{
   const {data,error}=await supabase.functions.invoke("workspace-india-compliance",{body:{action,workspace_id:workspaceId,...values}});
-  if(error)throw error;
+  if(error){
+   const detail=await error.context?.clone?.().json().catch(()=>null);
+   throw detail?.error ? new Error(detail.error) : error;
+  }
   if(!data?.ok)throw new Error(data?.error||"India compliance request failed.");
   return data;
  },[workspaceId]);
@@ -82,6 +86,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
   {error&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p>}
   {notice&&<p role="status" className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{notice}</p>}
 
+  <WorkspaceTdsThresholdReview call={call} />
   <div className="mt-5 grid gap-4 lg:grid-cols-2">
    <form onSubmit={addTds} className="rounded-xl border p-3">
     <h3 className="text-sm font-semibold">Create TDS deduction record</h3>

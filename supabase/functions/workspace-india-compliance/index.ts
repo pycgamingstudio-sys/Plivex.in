@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { isValidIsoDate } from "../_shared/date-validation.ts";
 import { tdsFilingDetails, tdsReviewCsv } from "../_shared/tax/india-tds-period.mjs";
+import { normalizeGstr1LedgerSource } from "../_shared/tax/gstr1-ledger-source.mjs";
 import { calculateIndiaInvoiceLines } from "../_shared/tax/india-invoice-math.mjs";
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
@@ -59,6 +60,24 @@ Deno.serve(async(req:Request)=>{
     if(settings.country_code!=="IN"||settings.currency_code!=="INR") return json({error:"India compliance records require an India Main Workspace with INR base currency."},409,origin);
     const action=String(body.action||"");
     if(action==="capabilities") return json({ok:true,country_code:"IN",currency_code:"INR",tds_records:true,e_invoice_records:true,eway_bill_records:true,provider_submission:false,filing_enabled:false},200,origin);
+    if(action==="gstr1_portal_sources") {
+      if(!isValidIsoDate(body.from)||!isValidIsoDate(body.to)||!isObject(body.policy)) return json({error:"Choose a complete month and a reviewed policy."},400,origin);
+      const policy={verified:body.policy.verified===true,from:body.policy.from,to:body.policy.to,
+        b2clThresholdMinor:body.policy.b2clThresholdMinor,source:clean(body.policy.source,500)};
+      if (!isValidIsoDate(policy.from)||!isValidIsoDate(policy.to)||!Number.isSafeInteger(policy.b2clThresholdMinor))
+        return json({error:"Enter the effective dates and verified B2C threshold in rupees."},400,origin);
+      const {data,error}=await admin.rpc("main_workspace_gstr1_portal_sources",{w:workspaceId,actor:user.id,start_date:body.from,end_date:body.to,policy});
+      if(error) throw new Error("GSTR1_SOURCES_UNAVAILABLE");
+      return data?.ok ? json({...data,documents:data.documents.map(normalizeGstr1LedgerSource)},200,origin) : json({error:String(data?.reason||"GSTR1_SOURCES_UNAVAILABLE").replaceAll("_"," ")},422,origin);
+    }
+    if(action==="tds_threshold") {
+      const operation=String(body.operation||"");
+      if (!canAccount(role) || !["list","draft","verify","preview","record"].includes(operation) || !isObject(body.input))
+        return json({error:"Invalid or unauthorized threshold request."},400,origin);
+      const {data,error}=await admin.rpc("main_workspace_tds_threshold",{w:workspaceId,actor:user.id,operation,p:body.input});
+      if(error) throw new Error("TDS_THRESHOLD_UNAVAILABLE");
+      return data?.ok ? json(data,200,origin) : json({error:String(data?.reason||"TDS_THRESHOLD_UNAVAILABLE").replaceAll("_"," ")},422,origin);
+    }
     if(action==="list") {
       if(!canAccount(role)) return json({error:"Accountant or workspace manager permission required."},403,origin);
       const [tds,eInvoices,eWay,providers]=await Promise.all([

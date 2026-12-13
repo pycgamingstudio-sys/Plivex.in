@@ -336,3 +336,10 @@ The branch-only database fixture covers the actual backend commands. The browser
 - Invoice and quotation links were checked with valid, expired, revoked and incorrect tokens; both open as read-only documents and reauthorize PDF access. The link host is `plivex.in`.
 - Two mock provider tests cover the receipt and reminder path with Nova paused and prove an unapproved or repeated send is blocked. Four synthetic media files pass the simulated response contract. Real phone and Gemini OCR accuracy remain UNVERIFIED.
 - The per-item verification, rollout blockers, test checklist and live approval steps are in [PR 411 release review](docs/PR-411-RELEASE-REVIEW.md).
+
+## Single PR 411 candidate tests
+
+- `pr411-single-release.integration.sql` covers TDS rule verification and annual thresholds, GST source-to-journal checks, scoped entity allocation and mixed-currency treatment, approval-only automation, and balanced cash/receivable FX calculations and posting.
+- `gstr1-offline-workbook.test.mjs` checks government V2.2 worksheet headers, valid XLSX encoding and refusal to export incomplete or unreconciled rows.
+- `nova-whatsapp.test.mjs` and `nova-whatsapp-media.test.ts` exercise typed Gemini response handling with synthetic files, payment/receipt classification, invalid dates and sensitive references. Actual Gemini/Meta and the owner sample are UNVERIFIED.
+- See [single release review](docs/PR-411-SINGLE-RELEASE.md) for scope, accountant acceptance and the owner phone checklist.

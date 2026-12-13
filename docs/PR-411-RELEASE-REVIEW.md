@@ -42,6 +42,10 @@ Four of four simulated responses matched the fixture expectations. This is a con
 | #146 | Final commercial issuance distinct from drafts and tax invoices | DONE in tested canonical issuance and saved-status paths. Hosted issuance UNVERIFIED. |
 | #146 | Test and release | Candidate checks apply to the combined PR. Live release is blocked. |
 
+## Single-release follow-up
+
+See the [accountant and owner review](PR-411-SINGLE-RELEASE.md) for the new finance workflows, validation boundaries, migration inventory, deployment sequence and statutory acceptance checklist. The table below retains each of the 52 workstreams.
+
 ## PR 260 workstream inventory
 
 DONE means candidate test evidence exists for the recorded scope. Provider and live-system acceptance remain UNVERIFIED. The [original tracker](PART-4-MASTER-DELIVERY-TRACKER.md) and [requirement crosswalk](PART-4-REQUIREMENT-CROSSWALK.md) retain the full reference history.
@@ -60,8 +64,8 @@ DONE means candidate test evidence exists for the recorded scope. Provider and l
 | 10 | Onboarding and discovery | DONE | Chromium drives the Main Workspace onboarding form for all seven countries with a synthetic authenticated provider, verifying currency review and the submitted country, locale and work profile. Live identity-provider acceptance remains pending. |
 | 11 | Tax rules registry | DONE | Live inspection on 4 December 2026 found 88 verified baseline rules across seven countries. Candidate Deno tests cover effective-date cutover, default treatment, destination and draft isolation. Disposable PostgreSQL covers controlled publication, rejection of overlap and issued-invoice tax. |
 | 12 | Seven-country localization | DONE | Seven-country browser tests cover country, currency and locale choices. Invoice sharing recognizes all seven national phone formats and invoice preview and historical downloads prefer the saved locale. Local-language coverage for every screen remains outside this test. |
-| 13 | GST and TDS | PARTIAL | Quarter review and date-specific forms exist. Threshold automation and official Protean output validation remain. |
-| 14 | GSTR-1 preparation | PARTIAL | Accountant CSV and draft JSON exist. Portal-upload format and official acceptance remain. |
+| 13 | GST and TDS | DONE for threshold review | Effective-dated draft and verified rules, posted-journal thresholds and alerts, deduction estimates and audit. Actual withholding and Protean acceptance UNVERIFIED. |
+| 14 | GSTR-1 preparation | DONE for offline workbook generation | Official V2.2 worksheet structure, ledger tie-out and regular B2B/B2C/note/HSN evidence. GST Offline Tool import and portal acceptance UNVERIFIED. |
 | 15 | GSTR-2B and ITC reconciliation | DONE for review | CSV and portal JSON fixtures cover reconciliation and exception review. Live portal variants and accountant acceptance UNVERIFIED. |
 | 16 | GSTR-3B and calendar | DONE | The ordinary outward-tax ITC preview and QRMP calendar have automated coverage for allocation order, both state groups, optional IFF, PMT-06, leap years and quarter rollover. GST Portal extensions and special balances still require review. |
 | 17 | E-invoice and e-way bill | NOT DONE — owner deferred | E-invoice and e-way bill work remains outside the approved scope. |
@@ -79,11 +83,11 @@ DONE means candidate test evidence exists for the recorded scope. Provider and l
 | 29 | Supplier portal | DONE | Management rejects inactive members and membership lookup failures. Passing disposable PostgreSQL checks cover token expiry, revocation, one-time use and its audit event. External email and hosted portal smoke tests remain. |
 | 30 | Sales fulfilment | DONE | Disposable PostgreSQL verifies split delivery, invoice linking and an atomic return linked to an issued credit note. It checks quantity limits, retry safety, stock movement and the balanced sales/tax credit. Historical inventory cost reversal and hosted reconciliation remain. |
 | 31 | Roles and permissions | DONE | RBAC, permission and branch-scope tests passed on candidate; complete action/resource/role matrix and production audit remain. |
-| 32 | Branches and entities | PARTIAL | Linked-entity trial balance is scoped. Main Workspace journals without entity context remain unallocated. |
+| 32 | Branches and entities | DONE for Main Workspace allocation | Posted journals can be assigned or corrected through a new audited revision. The source ledger remains intact. Hosted role and chart acceptance UNVERIFIED. |
 | 33 | Approval workflows | DONE | Approval, stale-state, expiry and delegation suites passed on candidate; all context-based approval rules remain. |
 | 34 | Delegation | DONE | Time-bound delegation and revocation foundations have passing candidate tests; full role/scope matrix remains. |
 | 35 | Audit and export | DONE | Disposable PostgreSQL tests cover manager export scope, authorization after permission revocation, immutable audit and controlled retention. Hosted export download and retention evidence remain. |
-| 36 | Automation engine | PARTIAL | Lead qualification is approval-gated. Additional business actions are open. |
+| 36 | Automation engine | DONE for tested approval review actions | Contract/deal invoice review, campaign and export intents enter the existing approvals queue. The existing worker handles matching, retry and idempotency. Authorization for final execution remains with the relevant app workflow. |
 | 37 | API and webhooks | DONE | API scope, idempotency, signature and replay-protection contract tests passed on candidate; provider-specific sandbox evidence remains. |
 | 38 | MCP/integration access boundary | DONE | MCP JSON-RPC dispatch uses declared read methods and preserves the separate scoped REST write surface. Deno covers method validation and mixed envelope rejection. Third-party connector smoke checks remain. |
 | 39 | Entitlement registry | DONE | Server-side entitlement and grace-period regression tests passed on candidate; full customer/provider reconciliation remains. |
@@ -93,8 +97,8 @@ DONE means candidate test evidence exists for the recorded scope. Provider and l
 | 43 | Enterprise plan mapping | DONE for quote mapping | Enterprise contract quote and entitlement mapping. Hosted activation UNVERIFIED. |
 | 44 | Grandfathering | DONE | Disposable SQL verifies historical plan versions, override precedence, expiry and the read-only reconciliation report's plan and price findings. Review against actual customer contracts remains. |
 | 45 | Commercial engine | DONE | All seven country price and checkout-currency configurations pass Node tests. Disposable PostgreSQL exercises Paddle activation, grace, pause, resume and refund. Real Paddle and Cashfree sandbox purchases remain. |
-| 46 | FX and multi-currency | PARTIAL | Supplier FX close and comparisons exist. Cash and receivable revaluation are open. |
-| 47 | Consolidated reporting | PARTIAL | Dated reporting and same-currency eliminations exist. Statutory and mixed-currency eliminations are open. |
+| 46 | FX and multi-currency | DONE for reviewed asset FX events | Cash and receivable positions use posted evidence. Close and settlement adjustments are balanced and approval-gated. Accountant valuation and hosted workflow UNVERIFIED. |
+| 47 | Consolidated reporting | DONE for management consolidation | Separate ledgers avoid double-counting; source journals, rates and line calculations are visible. The reviewed mixed-currency pair is applied only when its translated legs offset. Statutory presentation UNVERIFIED. |
 | 48 | Security remediation | PARTIAL | Candidate RLS and function checks pass. Hosted advisors and leaked-password protection UNVERIFIED. |
 | 49 | Reliability and monitoring | DONE | Disposable PostgreSQL covers webhook retries, dead-letter transitions, replay deduplication and operator queue-health reporting by configurable overdue cutoff. Hosted alert routing and on-call evidence remain. |
 | 50 | Backup and restore | DONE | CI runs a disposable PostgreSQL dump and restore and compares restored policy counts and India payment-log integrity. A signed hosted restore drill remains open. |

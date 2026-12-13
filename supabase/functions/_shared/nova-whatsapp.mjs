@@ -58,6 +58,34 @@ export function normalizeExtraction(value) {
   };
 }
 
+export function reviewWhatsAppExtraction(raw) {
+  const fields = normalizeExtraction(raw);
+  const date = fields.date && new Date(`${fields.date}T00:00:00Z`);
+  if (!date || date.toJSON()?.slice(0, 10) !== fields.date) fields.date = null;
+  if (fields.amount !== null && Math.abs(fields.amount * 100 - Math.round(fields.amount * 100)) > 0.0001) fields.amount = null;
+  const potentiallyPrivate = /[\p{C}]|\b[A-Z]{5}\d{4}[A-Z]\b|(?:\d[ -]?){12,19}|https?:|ignore (?:all|previous)|system prompt/iu;
+  if (typeof raw?.party !== "string" || potentiallyPrivate.test(raw.party) || !/\p{L}/u.test(fields.party || "")) fields.party = null;
+  if (fields.kind === "payment" && raw?.reference_type !== "transaction") fields.reference = null;
+  if (fields.kind === "supplier_bill") {
+    fields.direction = null;
+    const reference = typeof raw.reference === "string" && raw.reference_type === "invoice" ? raw.reference.trim() : "";
+    fields.reference = /^[A-Z0-9][A-Z0-9/-]{0,49}$/i.test(reference) && !potentiallyPrivate.test(reference) ? reference.toUpperCase() : null;
+  }
+  if (fields.kind === "business_card") {
+    Object.assign(fields, { amount: null, currency: null, date: null, time: null, direction: null, reference: null });
+    if (!fields.party || !fields.phone) fields.confidence = "low";
+  } else if (fields.kind === "unknown" || !fields.amount || !fields.currency || !fields.date ||
+    (fields.kind === "payment" && (!fields.direction || raw?.payment_status !== "completed")) ||
+    (fields.kind === "supplier_bill" && (!fields.party || !fields.reference))) {
+    fields.confidence = "low";
+  } else if ((!fields.party || !fields.reference) && fields.confidence === "high") {
+    fields.confidence = "medium";
+  }
+  fields.suggested_category = fields.kind === "supplier_bill" ? "Supplier bill" : fields.kind === "business_card" ? "Lead"
+    : fields.kind === "payment" && fields.direction === "received" ? "Receipt" : fields.kind === "payment" && fields.direction === "paid" ? "Expense" : null;
+  return fields;
+}
+
 export function parseWhatsAppBusinessDraft(text) {
   const command = text.match(/^(?:nova\s+)?(?:add\s+|create\s+)?(lead|note|expense)(?:\s+banao)?\s*:\s*(.+)$/iu);
   if (!command) {

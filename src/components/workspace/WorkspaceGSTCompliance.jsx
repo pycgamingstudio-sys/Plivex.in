@@ -1,6 +1,7 @@
 import { useCallback,useEffect,useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
+import WorkspaceGstr1Workbook from "./WorkspaceGstr1Workbook";
 import WorkspaceIndiaComplianceRecords from "@/components/workspace/WorkspaceIndiaComplianceRecords";
 import { FileSpreadsheet,Download,CalendarDays,RefreshCw,Scale } from "lucide-react";
 import { gstr2bExceptionCsv, parseGstr2bCsv, parseGstr2bPortalJson } from "@/global/gstr2b-csv.js";
@@ -124,6 +125,7 @@ export default function WorkspaceGSTCompliance(){
   <div className="mt-4 border-t pt-3">
    <h3 className="text-sm font-semibold">GSTR-1 drafts</h3>
    <p className="mt-1 text-xs text-slate-500">Use the review CSV to cross-check the invoice register before entering return data in the <a className="underline" href="https://tutorial.gst.gov.in/downloads/invoiceuploadofflineutility.pdf" target="_blank" rel="noreferrer">GST Returns Offline Tool</a>.</p>
+   {["admin","accountant"].includes(user?.role) && <WorkspaceGstr1Workbook workspaceId={workspaceId} from={start} to={end} />}
    {data.gstr1_drafts.map(d=><div key={d.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-xs">
     <span>{d.period_start} – {d.period_end} · {d.invoice_count} invoices · B2B {d.b2b_count} / B2C {d.b2c_count} · {d.status}</span>
     <div className="flex flex-wrap gap-2">

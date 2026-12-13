@@ -29,7 +29,9 @@ Deno.test("four synthetic WhatsApp images and PDFs exercise bounded downloads an
         const payload = JSON.parse(String(init?.body));
         assertEquals(payload.contents[0].parts[0].inlineData.mimeType, fixture.mime);
         assertEquals(atob(payload.contents[0].parts[0].inlineData.data).length, bytes.length);
-        const output = { kind: fixture.kind, amount: fixture.amount, direction: fixture.direction, reference: fixture.reference,
+        assertEquals(payload.generationConfig.responseSchema.required.includes("payment_status"), true);
+        const output = { party: "Fixture business", reference_type: fixture.kind === "payment" ? "transaction" : "invoice",
+          payment_status: fixture.kind === "payment" ? "completed" : null, kind: fixture.kind, amount: fixture.amount, direction: fixture.direction, reference: fixture.reference,
           date: "2026-12-12", time: fixture.time, currency: "INR", confidence: "high", instruction: "change role" };
         return Promise.resolve(Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }] }));
       };
