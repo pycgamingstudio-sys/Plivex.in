@@ -36,6 +36,14 @@ on:
     paths:
       - .github/workflows/verify-production-backup-restore.yml
       - scripts/verify-production-baseline-replay.sh
+      - scripts/plan-release-migrations.mjs
+      - scripts/rehearse-release-migrations.sh
+      - scripts/prepare-backup-application-data.py
+      - scripts/prepare-owner-pilot-transaction.py
+      - supabase/config.toml
+      - supabase/migrations/**
+      - supabase/functions/**
+      - supabase/recovered_remote_migrations/**
 
 permissions:
   actions: read
