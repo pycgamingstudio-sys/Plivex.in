@@ -1,6 +1,1 @@
-{
-  "20261129000100": [
-    "supabase/migrations/20261129000100_main_workspace_nova_followup_idempotency.sql",
-    "supabase/migrations/20261129000100_nova_actual_cash_movement_analytics.sql"
-  ]
-}
+{}

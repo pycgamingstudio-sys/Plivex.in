@@ -48,7 +48,7 @@ These five new migration files only add schema objects, service permissions and 
 4. `20261213110838_journal_entity_allocation_and_translation.sql`
 5. `20261213110942_cash_receivable_fx_events.sql`
 
-The **older combined branch inventory** still needs an approved comparison against the hosted migration ledger. It contains historical constraint replacements (including `20261212050101_business_os_automation_hooks.sql` and `20261212113200_whatsapp_transactional_approval.sql`) and the documented duplicate version `20261129000100`. Therefore the full hosted migration gate is **UNVERIFIED**. Do not run a blanket migration push. [Historical migration audit](architecture/audits/2026-11-30-live-supabase-security-and-migration-baseline.md)
+The **older combined branch inventory** contains historical constraint replacements, including `20261212050101_business_os_automation_hooks.sql` and `20261212113200_whatsapp_transactional_approval.sql`. The encrypted backup ledger matched production. The release branch resolves the one duplicate version by keeping Nova follow-up at `20261129000100` and assigning actual cash movements `20261129000101`. A read-only production check on 13 December confirmed both versions and both SQL implementations were absent. The migration SQL is unchanged. The exact migration sequence still needs dependency and live-schema compatibility checks in isolation. [Historical migration audit](architecture/audits/2026-11-30-live-supabase-security-and-migration-baseline.md)
 
 ### Offline migration reconciliation
 

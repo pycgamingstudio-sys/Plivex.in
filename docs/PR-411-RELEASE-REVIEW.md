@@ -107,7 +107,7 @@ DONE means candidate test evidence exists for the recorded scope. Provider and l
 
 ## Migration impact
 
-The five original candidate files below run in filename order, followed by the forward migration. Review and apply the full PR 411 inventory by dependency after comparing it with the hosted ledger. Historical version `20261129000100` appears twice in repository sources. Its hosted state remains UNVERIFIED and must be resolved before a hosted push. [Migration audit](architecture/audits/2026-11-30-live-supabase-security-and-migration-baseline.md)
+The five original candidate files below run in filename order, followed by the forward migration. Review and apply the full PR 411 inventory by dependency after comparing it with the hosted ledger. The release branch keeps Nova follow-up at `20261129000100` and gives actual cash movements its own version `20261129000101`. Production metadata and schema checks confirmed both migrations were absent on 13 December. The full hosted migration sequence still requires review. [Migration audit](architecture/audits/2026-11-30-live-supabase-security-and-migration-baseline.md)
 
 | Migration | Effect on existing structures or data |
 |---|---|
