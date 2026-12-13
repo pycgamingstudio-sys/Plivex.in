@@ -11,10 +11,10 @@ psql_cmd=(psql -X -v ON_ERROR_STOP=1 -d "$PGDATABASE")
 query() { "${psql_cmd[@]}" -A -t -c "$1" | tr -d '\r'; }
 fail() { echo "FAIL: $*" >&2; exit 1; }
 
-# These are the exact pending Parts 1-8 migrations identified against the
-# current production ledger. Migrations already represented in production
-# (including the Global foundation, country reset, inventory RPC and invoice
-# payment ledger) are intentionally excluded. Part 9 is intentionally absent.
+# Curated Parts 1-8 baseline candidates. The archived Production ledger
+# decides whether each candidate is already applied, missing, or ambiguous.
+# Never replay a migration whose version/name identity is already recorded.
+# Same-name/different-version entries are deferred for SQL-equivalence review.
 migrations=(
   202611130003_invoice_share_rate_limit.sql
   202611130004_converge_effective_subscription_priority.sql
@@ -44,12 +44,31 @@ migrations=(
   20261116123000_global_enterprise_hardening.sql
 )
 
+ledger_file="backup/migration-ledger.tsv"
+test -s "$ledger_file" || fail "Archived Production migration ledger is missing."
+pending_migrations=()
+skipped_count=0
+
 for migration in "${migrations[@]}"; do
   test -s "supabase/migrations/$migration" || fail "Missing migration file: $migration"
+  base="${migration%.sql}"
+  version="${base%%_*}"
+  name="${base#*_}"
+  recorded_name="$(awk -F'|' -v v="$version" '$1==v { print $2; exit }' "$ledger_file")"
+  recorded_version="$(awk -F'|' -v n="$name" '$2==n { print $1; exit }' "$ledger_file")"
+
+  if [ "$recorded_name" = "$name" ]; then
+    echo "SKIP already applied: $migration"
+    skipped_count=$((skipped_count+1))
+  elif [ -n "$recorded_name" ] || [ -n "$recorded_version" ]; then
+    fail "Migration identity needs SQL-equivalence review before replay: $migration"
+  else
+    pending_migrations+=("$migration")
+  fi
 done
 
 # Require the restored database to contain the production baseline before
-# testing forward migrations. This is a schema/data restore, not an empty DB.
+# testing only genuinely unrecorded forward migrations.
 baseline_missing="$(query "
 SELECT string_agg(x.name, ',')
 FROM (VALUES
@@ -83,9 +102,11 @@ SELECT concat_ws('|',
 );
 ")"
 
-for migration in "${migrations[@]}"; do
-  echo "APPLY production-baseline candidate: $migration"
+applied_count=0
+for migration in "${pending_migrations[@]}"; do
+  echo "REPLAY unrecorded production-baseline candidate: $migration"
   "${psql_cmd[@]}" -f "supabase/migrations/$migration"
+  applied_count=$((applied_count+1))
 done
 
 after_india="$(query "
@@ -155,7 +176,7 @@ WHERE to_regprocedure(x.signature) IS NULL;
 ")"
 test -z "$missing_rpcs" || fail "Required Parts 1-8 RPCs missing after replay: $missing_rpcs"
 
-echo "PASS: 26 pending Parts 1-8 migrations replayed on restored production baseline."
+echo "PASS: $applied_count unrecorded baseline migrations replayed; $skipped_count already-recorded migrations skipped."
 echo "PASS: India and existing Global core row counts preserved."
 echo "PASS: required accounting, inventory, procurement, tax, refund and enterprise tables have RLS."
 echo "PASS: required payment, invoice, FX, tax and enterprise RPCs exist."
