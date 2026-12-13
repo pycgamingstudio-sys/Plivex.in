@@ -107,6 +107,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
+          REHEARSE_RELEASE: ${{ inputs.rehearse_release }}
         run: |
           set -euo pipefail
           psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -F '|' \
@@ -117,6 +118,11 @@ jobs:
             exit 1
           fi
           echo "PASS: the encrypted backup's exact migration ledger matches production."
+          if [ "$REHEARSE_RELEASE" = true ]; then
+            psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -F '|' \
+              -c "SELECT version, encode(sha256(convert_to(btrim(statements[1], E' \\t\\n\\r'), 'UTF8')), 'hex') FROM supabase_migrations.schema_migrations WHERE cardinality(statements) = 1 AND statements[1] IS NOT NULL ORDER BY version" \
+              > /tmp/plivex-live-migration-digests.tsv
+          fi
 
 
       - name: Start disposable Supabase PostgreSQL
@@ -409,12 +415,15 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          node scripts/plan-release-migrations.mjs backup/migration-ledger.tsv > /tmp/plivex-migration-review.json
+          args=(backup/migration-ledger.tsv)
+          if [ -f /tmp/plivex-live-migration-digests.tsv ]; then args+=(/tmp/plivex-live-migration-digests.tsv); fi
+          node scripts/plan-release-migrations.mjs "${args[@]}" > /tmp/plivex-migration-review.json
           node - <<'JS'
           const fs = require('node:fs');
           const report = JSON.parse(fs.readFileSync('/tmp/plivex-migration-review.json', 'utf8'));
           console.log(`Applied ledger entries captured and matched to the backup: ${report.ledgerCount}`);
           console.log(`Local migration sources requiring review: ${report.candidateCount}`);
+          console.log(`Exact SQL matches recorded under another version: ${report.exactSqlAliases.length}`);
           for (const c of report.collisions) console.log(`Collision ${c.version}: ${c.recordedName ? 'version recorded as ' + c.recordedName : 'version absent from captured ledger'}`);
           JS
 

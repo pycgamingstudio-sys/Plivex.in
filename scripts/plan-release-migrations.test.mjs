@@ -30,3 +30,13 @@ test("malformed input and duplicate versions are rejected without echoing input"
     assert.throws(()=>parseMigrationLedger(value),{message:/^Invalid or duplicate migration metadata at line [12]\.$/});
   }
 });
+
+test("identifies byte-matched SQL under another version without resolving a version conflict", () => {
+  const digest = "a".repeat(64);
+  const ledger = parseMigrationLedger("20261129000100|remote_name\n20261129000300|other\n", new Map([["20261129000100", digest]]));
+  const alias = { ...migration("20261129000200", "different_name"), digest };
+  const conflict = { ...migration("20261129000300", "local_name"), digest };
+  const report = planReleaseMigrations({ ledger, sources: [alias, conflict] });
+  assert.deepEqual(report.exactSqlAliases, [{ path: alias.path, recordedVersion: "20261129000100" }]);
+  assert.deepEqual(report.candidates.map(item => item.reason), ["version_name_mismatch"]);
+});
