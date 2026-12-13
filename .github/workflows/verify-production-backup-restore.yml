@@ -265,11 +265,12 @@ jobs:
             local label=$1 file=$2 replica=${3:-no} log
             log="$(mktemp)"
             if ! docker exec -i -u postgres plivex-production-restore-test \
-              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U supabase_admin -d postgres \
+              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -U supabase_admin -d postgres \
               -c "SELECT set_config('session_replication_role', '$([ "$replica" = yes ] && printf replica || printf origin)', false);" \
               -f /dev/stdin < "$file" > "$log" 2>&1; then
-              echo "::error::$label restore failed. Only SQLSTATE and dump line numbers are shown."
-              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5})$/dump line \1, SQLSTATE \2/p' "$log" | head -10
+              echo "::error::$label restore failed. Only non-row diagnostic metadata is shown."
+              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5}):.*/dump line \1, SQLSTATE \2/p' "$log" | head -10
+              sed -nE 's/^(SCHEMA NAME|TABLE NAME|CONSTRAINT NAME):[[:space:]]*"?([A-Za-z_][A-Za-z0-9_$]*)"?.*/\1: \2/p' "$log" | sort -u | head -10
               local failing_line
               failing_line="$(sed -nE 's/^psql:[^:]+:([0-9]+): ERROR:.*$/\1/p' "$log" | head -1)"
               if [[ "$failing_line" =~ ^[0-9]+$ ]]; then
