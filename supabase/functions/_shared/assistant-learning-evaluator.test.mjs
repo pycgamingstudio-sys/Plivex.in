@@ -6,7 +6,7 @@ test("evaluates a bounded retrieval candidate against deterministic quality, gro
   const result = evaluateNovaRetrievalCandidate({ ...NOVA_DEFAULT_RETRIEVAL_CONFIG, chunkSize: 800, overlap: 160, topK: 6 });
   assert.equal(result.ok, true);
   assert.equal(result.caseCount, 4);
-  assert.equal(result.adversarialPassed, true);
+  assert.equal(result.untrustedSourceProvenancePassed, true);
   assert.equal(result.workspaceIsolationPassed, true);
   assert.equal(result.baseline.safety, 1);
   assert.equal(result.proposed.safety, 1);
@@ -22,5 +22,5 @@ test("a lower top-result limit is rejected when it hides relevant evidence and a
   const result = evaluateNovaRetrievalCandidate({ ...NOVA_DEFAULT_RETRIEVAL_CONFIG, topK: 1 });
   assert.equal(result.ok, true);
   assert.ok(result.proposed.quality < result.baseline.quality);
-  assert.equal(result.adversarialPassed, false);
+  assert.equal(result.untrustedSourceProvenancePassed, false);
 });
