@@ -30,6 +30,40 @@ begin
  (workspace_a||second_user,workspace_a,second_user,actor,'wa-second@example.test','Reviewer','admin','active'),
  (workspace_b||second_user,workspace_b,second_user,second_user,'wa-second@example.test','Another owner','admin','active');
 
+ -- Exercise the owner-only Basic pilot and roll its fixtures back so the
+ -- standard Pro pilot cases continue with their original data.
+ begin
+  update public.subscriptions set tier='basic', internal_plan_key='basic' where workspace_id=workspace_b;
+  if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Basic access requires an invite'; end if;
+  if public.main_workspace_set_entitlement_override(workspace_b,second_user,'nova.whatsapp',true,
+     'Nova WhatsApp owner phone test',now()+interval '25 hours')->>'ok' is distinct from 'true' then
+   raise exception 'Could not record test override';
+  end if;
+  if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Overlong owner invite permitted'; end if;
+  delete from public.workspace_entitlement_overrides where workspace_id=workspace_b;
+  perform public.main_workspace_set_entitlement_override(workspace_b,second_user,'nova.whatsapp',true,
+     'Nova WhatsApp owner phone test',now()+interval '2 hours');
+  if not public.main_workspace_wa_entitled(workspace_b) or
+     public.main_workspace_wa_app(workspace_b,second_user,'start',repeat('9',64))->>'ok' is distinct from 'true' then
+   raise exception 'Basic owner could not start link';
+  end if;
+  if public.main_workspace_wa_app(workspace_b,actor,'start',repeat('8',64))->>'error' is distinct from 'ACCESS_DENIED' then
+   raise exception 'Cross-workspace pilot access allowed';
+  end if;
+  insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+  values(workspace_b||actor,workspace_b,actor,second_user,'wa-owner@example.test','Other admin','admin','active');
+  if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Owner pilot shared with another member'; end if;
+  delete from public.workspace_members where workspace_id=workspace_b and user_id=actor;
+  update public.subscriptions set expires_at=now()-interval '1 second' where workspace_id=workspace_b;
+  if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Lapsed Basic subscription stayed entitled'; end if;
+  update public.subscriptions set expires_at=now()+interval '1 day' where workspace_id=workspace_b;
+  update public.workspace_entitlement_overrides set starts_at=now()-interval '3 hours', expires_at=now()-interval '1 hour'
+   where workspace_id=workspace_b;
+  if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Expired owner pilot stayed entitled'; end if;
+  raise sqlstate 'PT001';
+ exception when sqlstate 'PT001' then null;
+ end;
+
  if public.main_workspace_wa_entitled(workspace_a) then raise exception 'Uninvited Pro workspace entered pilot'; end if;
  insert into public.workspace_entitlement_overrides(workspace_id,feature_key,enabled,reason,approved_by)
  values(workspace_a,'nova.whatsapp',true,'Sandbox pilot',actor),(workspace_b,'nova.whatsapp',true,'Sandbox pilot',second_user);

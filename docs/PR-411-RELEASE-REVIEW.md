@@ -118,18 +118,20 @@ The five original candidate files below run in filename order, followed by the f
 | `20261212113400_nova_whatsapp_business_confirmations.sql` | Adds nullable columns to the new WhatsApp draft table and installs the confirmation routine. No data backfill or deletion. |
 | `20261213083124_nova_whatsapp_reply_delivery_and_service_policies.sql` | Adds restrictive RLS, a quotation snapshot column and a single-document check to the share table, and relaxes the invoice ID column to allow a quotation row. Adds retry columns and routines. The scheduled job clears expired retry content from new columns. Verify cron is available before enabling the live channel. |
 
+| `20261213122500_nova_whatsapp_owner_phone_test.sql` | Extends the existing entitlement check for an explicitly invited sole Basic workspace owner. Changes no table, plan, price or customer row. |
+
 ## Live sequence
 
 1. **[NEEDS MY GO] Backup.** Confirm live project `sqzpaiibmfsvarrkwkvb`. In Supabase open **Database → Backups** and record the latest usable recovery timestamp. Take a fresh encrypted logical export of roles, schema and data to private storage. Back up Storage objects separately if part of the restore plan. Restore a copy in an isolated project and confirm expected row counts and access. Save the currently deployed Edge Function bundles and versions as rollback artifacts. [Supabase backup instructions](https://supabase.com/docs/guides/platform/backups)
 2. **[NEEDS MY GO] Migrate.** Compare the hosted migration ledger with the pinned review commit and the disposable restore. Apply only missing reviewed migrations in order with Nova paused. Verify RLS, grants, the receipt-log table and the final migration versions. Stop at any unexpected migration discrepancy.
 3. **[NEEDS MY GO] Deploy functions.** Deploy `workspace-platform`, `workspace-whatsapp-webhook`, `invoice-share` and `workspace-approvals` at the tested commit. The first three use `verify_jwt=false`. The handlers authenticate workspace actions and link management themselves. Public links use opaque tokens and Meta uses its HMAC signature. Preserve `workspace-approvals`' existing gateway and in-handler controls. It is needed to display the new approval details. Verify the existing Meta callback and signed receipts with Nova paused.
 4. **[NEEDS MY GO] Merge.** Merge PR 411 once after the deployed backend passes compatibility checks and the reviewed head is green. PR 260 is already included. Resolve the superseded PR separately after owner approval.
-5. **[NEEDS MY GO] Invite Herry's workspace.** First verify the exact workspace and active administrator IDs in read-only checks. The candidate requires both an explicit invite and an active qualifying plan. Other Pro workspaces remain ineligible without an invitation. Use the audited override with a short expiry.
+5. **[NEEDS MY GO] Invite Herry's workspace.** Verify the exact workspace and active owner IDs in read-only checks. For the Basic owner phone test, use the existing audited override below. It applies only while the owner is the workspace's sole active member, the Basic subscription is active, and the invite is within its 24-hour limit. Ordinary Pro invitations continue to use their existing eligibility rules.
 
    ```sql
    select public.main_workspace_set_entitlement_override(
-     '<verified Herry workspace ID>', '<verified active administrator UUID>'::uuid,
-     'nova.whatsapp', true, 'Owner-approved Herry pilot', now() + interval '7 days'
+     '<verified Herry workspace ID>', '<verified sole active workspace owner UUID>'::uuid,
+     'nova.whatsapp', true, 'Nova WhatsApp owner phone test', now() + interval '24 hours'
    );
    ```
 
