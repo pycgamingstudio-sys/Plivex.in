@@ -54,7 +54,7 @@ end $$;
 -- reporting preference and is deliberately not persisted as a transaction attribute.
 -- Keep DDL and data backfill in separate SQL commands. PostgreSQL can reject
 -- ALTER TABLE inside the same DO command that has queued row-trigger events.
-do $
+do $$
 declare t text;
 begin
  foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','journal_entries','expenses'] loop
@@ -65,10 +65,10 @@ begin
    execute format('alter table global.%I add column if not exists tax_jurisdiction_id text',t);
   end if;
  end loop;
-end $;
+end $$;
 
 -- Backfill existing documents after all required columns exist.
-do $
+do $$
 declare t text;
 begin
  foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','journal_entries','expenses'] loop
@@ -76,10 +76,10 @@ begin
    execute format('update global.%I d set legal_entity_id=le.id,country_code=le.country_code, functional_currency_code=le.base_currency_code, tax_jurisdiction_id=le.default_tax_jurisdiction_id from global.legal_entities le where le.workspace_id=d.workspace_id and le.is_default and d.legal_entity_id is null',t);
   end if;
  end loop;
-end $;
+end $$;
 
 -- Enforce the new invariants only after the backfill command has completed.
-do $
+do $$
 declare t text;
 begin
  foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','journal_entries','expenses'] loop
@@ -89,8 +89,11 @@ begin
    execute format('alter table global.%I alter column functional_currency_code set not null',t);
    execute format('alter table global.%I add constraint %I foreign key(workspace_id,legal_entity_id) references global.legal_entities(workspace_id,id) on delete restrict',t,t||'_legal_entity_fk');
    execute format('alter table global.%I add constraint %I check(country_code in (''IN'',''US'',''GB'',''AE'',''CA'',''AU'',''SG''))',t,t||'_country_code_supported');
-   execute format('alter table global.%I add constraint %I check(functional_currency_code ~ ''^[A-Z]{3}
-
+   execute format('alter table global.%I add constraint %I check(functional_currency_code ~ ''^[A-Z]{3}$'')',t,t||'_functional_currency_format');
+   execute format('create index if not exists %I on global.%I(workspace_id,legal_entity_id)',t||'_legal_entity_idx',t);
+  end if;
+ end loop;
+end $$;
 create or replace function global.apply_financial_transaction_context()
 returns trigger language plpgsql security definer set search_path=pg_catalog,global
 as $$
