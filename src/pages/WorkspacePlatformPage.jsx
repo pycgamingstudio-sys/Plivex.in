@@ -103,6 +103,28 @@ export default function WorkspacePlatformPage() {
     finally{setBusy(false);}
   };
 
+  const copyToClipboard = async (value, label) => {
+    setError("");setNotice("");
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable. Select and copy the text manually.");
+      await navigator.clipboard.writeText(value);
+      setNotice(`${label} copied to clipboard.`);
+    } catch (e) {
+      setError(e.message || `Could not copy ${label.toLowerCase()}. Select and copy it manually.`);
+    }
+  };
+
+  const revokeSigningLink = () => {
+    if (!window.confirm("Revoke this signing link? Anyone who has it will no longer be able to sign this invoice.")) return;
+    run(() => invoke({action:"signature.revoke",requestId:signatureRequestId}),"Signing link revoked.")
+      .then((result) => { if (result) { setSignatureLink(""); setSignatureRequestId(""); } });
+  };
+
+  const revokeApiKey = (keyId) => {
+    if (!window.confirm("Revoke this API key? Any integrations using it will immediately lose access.")) return;
+    return run(() => invoke({action:"api-key.revoke",keyId}),"API key revoked.");
+  };
+
   const createSignature = (e) => {
     e.preventDefault();
     return run(async()=>{const result=await invoke({action:"signature.create",invoiceId,signerName,signerEmail,expiryDays:14});setSignatureLink(result.signUrl);setSignatureRequestId(result.request?.id||"");return result;},"Secure signing link created. Share it with the named signer.");
@@ -259,7 +281,7 @@ export default function WorkspacePlatformPage() {
         <input className={field} required type="email" placeholder="Signer email" value={signerEmail} onChange={e=>setSignerEmail(e.target.value)}/>
         <button className={primary+" sm:col-span-2"} disabled={busy||!invoiceId}>Create signing link</button>
       </form>
-      {signatureLink&&<div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3"><p className="text-xs font-semibold">One-time signing link</p><code className="mt-1 block break-all text-xs">{signatureLink}</code><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>navigator.clipboard.writeText(signatureLink)}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy link</button><button type="button" className={secondary} disabled={busy||!signatureRequestId} onClick={()=>run(()=>invoke({action:"signature.revoke",requestId:signatureRequestId}),"Signing link revoked.")}>Revoke link</button></div></div>}
+      {signatureLink&&<div className="mt-3 rounded-lg border border-blue-200 bg-blue-50 p-3"><p className="text-xs font-semibold">One-time signing link</p><code className="mt-1 block break-all text-xs">{signatureLink}</code><div className="mt-2 flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>copyToClipboard(signatureLink,"Signing link")}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy link</button><button type="button" className={secondary} disabled={busy||!signatureRequestId} onClick={revokeSigningLink}>Revoke link</button></div></div>}
     </section>}
     {toolParam==="document-ocr"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><ScanText className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Document OCR & AI extraction · Plivex Nova</h2></div>
@@ -285,8 +307,8 @@ export default function WorkspacePlatformPage() {
       <div className="flex items-center gap-2"><KeyRound className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Public API & MCP access</h2></div>
       <p className="mt-1 text-xs text-slate-500">Scoped, hashed, revocable and expiring keys. The secret is displayed once; keep it on a trusted server, never in browser code.</p>
       <form onSubmit={createKey} className="mt-4 space-y-3"><input className={field} required minLength={2} maxLength={80} placeholder="API key label" value={apiLabel} onChange={e=>setApiLabel(e.target.value)}/><div className="flex flex-wrap gap-3 text-xs">{scopes.map(s=><label key={s} className="flex items-center gap-1"><input type="checkbox" checked={apiScopes.includes(s)} onChange={()=>toggleScope(s)}/>{s}</label>)}</div><button className={primary} disabled={busy||!apiScopes.length}>Create API key</button></form>
-      {newSecret&&<div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-semibold">Copy this secret now</p><code className="mt-1 block break-all text-xs">{newSecret}</code><button className={secondary+" mt-2"} type="button" onClick={()=>navigator.clipboard.writeText(newSecret)}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy secret</button></div>}
-      <div className="mt-4 space-y-2">{apiKeys.map(k=><div key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{k.label} · {k.key_prefix} · expires {new Date(k.expires_at).toLocaleDateString()}</span>{k.revoked_at?<span className="text-slate-500">Revoked</span>:<button type="button" className={secondary} disabled={busy} onClick={()=>run(()=>invoke({action:"api-key.revoke",keyId:k.id}),"API key revoked.")}>Revoke</button>}</div>)}</div>
+      {newSecret&&<div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-semibold">Copy this secret now</p><code className="mt-1 block break-all text-xs">{newSecret}</code><button className={secondary+" mt-2"} type="button" onClick={()=>copyToClipboard(newSecret,"API secret")}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy secret</button></div>}
+      <div className="mt-4 space-y-2">{apiKeys.map(k=><div key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{k.label} · {k.key_prefix} · expires {new Date(k.expires_at).toLocaleDateString()}</span>{k.revoked_at?<span className="text-slate-500">Revoked</span>:<button type="button" className={secondary} disabled={busy} onClick={()=>revokeApiKey(k.id)}>Revoke</button>}</div>)}</div>
       <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs"><p className="font-semibold"><ShieldCheck className="mr-1 inline h-3.5 w-3.5"/>MCP endpoint</p><code className="mt-1 block break-all">{mcpUrl}</code><p className="mt-2">Use the Supabase publishable/anon key as apikey and your Plivex key as x-plivex-key. Available read tools: workspace_summary, list_invoices, list_clients, business_insights.</p></div>
     </section>}</div>}
        {activeGroup==="finance"&&<div className="space-y-4">{toolParam==="gst-compliance"&&<WorkspaceGSTCompliance/>}{toolParam==="bank-accounting"&&<WorkspaceBankAccounting/>}{toolParam==="analytics"&&<WorkspaceAnalyticsPanel/>}</div>}
