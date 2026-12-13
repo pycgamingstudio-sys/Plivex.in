@@ -251,4 +251,10 @@ begin
 end;
 $function$;
 
+-- Learning lifecycle mutations are internal server operations only.
+revoke all on function public.nova_evaluate_learning_candidate(uuid, uuid, jsonb) from public, anon, authenticated;
+revoke all on function public.nova_rollback_learning_candidate(uuid, uuid, text) from public, anon, authenticated;
+grant execute on function public.nova_evaluate_learning_candidate(uuid, uuid, jsonb) to service_role;
+grant execute on function public.nova_rollback_learning_candidate(uuid, uuid, text) to service_role;
+
 commit;
