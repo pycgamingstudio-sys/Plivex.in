@@ -605,5 +605,5 @@ test("audio attachments are routed only to Gemini because OpenAI-compatible fall
   assert.equal(result.ok, false);
   assert.equal(calls.some((url) => url.includes("openrouter") || url.includes("groq")), false);
   assert.ok(calls.length >= DEFAULT_GEMINI_MODELS.length);
-  assert.equal(calls.every((url) => url.includes("generativelanguage.googleapis.com")), true);
+  assert.equal(calls.every((url) => new URL(String(url)).hostname === "generativelanguage.googleapis.com"), true);
 });
