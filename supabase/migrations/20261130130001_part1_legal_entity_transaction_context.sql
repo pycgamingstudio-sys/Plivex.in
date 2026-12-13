@@ -52,6 +52,8 @@ end $$;
 -- All financial source documents retain the original transaction currency in currency_code.
 -- The new functional currency is the entity's books currency; presentation currency remains a
 -- reporting preference and is deliberately not persisted as a transaction attribute.
+-- Keep DDL and data backfill in separate SQL commands. PostgreSQL can reject
+-- ALTER TABLE inside the same DO command that has queued row-trigger events.
 do $$
 declare t text;
 begin
@@ -61,7 +63,27 @@ begin
    execute format('alter table global.%I add column if not exists country_code text',t);
    execute format('alter table global.%I add column if not exists functional_currency_code text',t);
    execute format('alter table global.%I add column if not exists tax_jurisdiction_id text',t);
+  end if;
+ end loop;
+end $$;
+
+-- Backfill existing documents after all required columns exist.
+do $$
+declare t text;
+begin
+ foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','journal_entries','expenses'] loop
+  if to_regclass('global.'||t) is not null then
    execute format('update global.%I d set legal_entity_id=le.id,country_code=le.country_code, functional_currency_code=le.base_currency_code, tax_jurisdiction_id=le.default_tax_jurisdiction_id from global.legal_entities le where le.workspace_id=d.workspace_id and le.is_default and d.legal_entity_id is null',t);
+  end if;
+ end loop;
+end $$;
+
+-- Enforce the new invariants only after the backfill command has completed.
+do $$
+declare t text;
+begin
+ foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','journal_entries','expenses'] loop
+  if to_regclass('global.'||t) is not null then
    execute format('alter table global.%I alter column legal_entity_id set not null',t);
    execute format('alter table global.%I alter column country_code set not null',t);
    execute format('alter table global.%I alter column functional_currency_code set not null',t);
@@ -72,7 +94,6 @@ begin
   end if;
  end loop;
 end $$;
-
 create or replace function global.apply_financial_transaction_context()
 returns trigger language plpgsql security definer set search_path=pg_catalog,global
 as $$
