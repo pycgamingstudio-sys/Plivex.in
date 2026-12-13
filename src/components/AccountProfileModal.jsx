@@ -60,10 +60,17 @@ export default function AccountProfileModal({ onClose }) {
     }
   };
 
-  const copyId = () => {
-    if (user?.id) navigator.clipboard?.writeText(user.id);
-    setCopied(true);
-    window.setTimeout(() => setCopied(false), 1500);
+  const copyId = async () => {
+    if (!user?.id) return;
+    try {
+      if (!navigator.clipboard?.writeText) throw new Error("Clipboard access is unavailable.");
+      await navigator.clipboard.writeText(user.id);
+      setCopied(true);
+      window.setTimeout(() => setCopied(false), 1500);
+    } catch {
+      setCopied(false);
+      notify("Could not copy user ID. Select and copy it manually.");
+    }
   };
 
   const initial = (user?.full_name || user?.email || "U").charAt(0).toUpperCase();
