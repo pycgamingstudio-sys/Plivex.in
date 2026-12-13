@@ -171,7 +171,7 @@ jobs:
       - name: Prepare extensions and managed schemas for full Auth restore
         shell: bash
         env:
-          REHEARSE_RELEASE: ${{ inputs.rehearse_release || inputs.rehearse_owner_pilot }}
+          REHEARSE_RELEASE: ${{ inputs.rehearse_release || inputs.rehearse_owner_pilot || github.event_name == 'push' }}
         run: |
           set -euo pipefail
           docker exec -u postgres plivex-production-restore-test \
