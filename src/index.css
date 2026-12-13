@@ -605,3 +605,30 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 @media (prefers-reduced-motion: reduce) {
   .plivex-logo-loader-mark::after { animation: none !important; }
 }
+
+
+/* Invoice Desk dark theme: keep editor surfaces and form controls readable. */
+.app-shell.dark {
+  color-scheme: dark;
+  background: #111827;
+  color: #f8fafc;
+}
+.app-shell.dark .app-chrome {
+  border-color: hsl(var(--border));
+}
+.app-shell.dark [class~="text-slate-900"],
+.app-shell.dark [class~="text-slate-800"] { color: #f1f5f9 !important; }
+.app-shell.dark [class~="text-slate-700"],
+.app-shell.dark [class~="text-slate-600"] { color: #cbd5e1 !important; }
+.app-shell.dark [class~="text-slate-500"],
+.app-shell.dark [class~="text-slate-400"] { color: #94a3b8 !important; }
+.app-shell.dark [class~="border-[#E8E7EF]"],
+.app-shell.dark [class~="border-[#E5E7EB]"],
+.app-shell.dark [class~="border-slate-200"] { border-color: #374151 !important; }
+.app-shell.dark :where(input, select, textarea) {
+  color-scheme: dark;
+  background-color: #1f2937;
+  border-color: #475569;
+  color: #f8fafc;
+}
+.app-shell.dark :where(input::placeholder, textarea::placeholder) { color: #94a3b8; }
