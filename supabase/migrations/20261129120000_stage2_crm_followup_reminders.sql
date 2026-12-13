@@ -110,6 +110,7 @@ grant execute on function public.main_workspace_set_lead_activity_reminder_opt_o
 create table if not exists public.crm_followup_reminder_cron_config(
  singleton boolean primary key default true check(singleton),
  secret text not null,
+ enabled boolean not null default false,
  created_at timestamptz not null default now()
 );
 alter table public.crm_followup_reminder_cron_config enable row level security;
@@ -124,20 +125,8 @@ begin
   perform vault.create_secret(v_secret,'plivex_crm_followup_cron','Private authentication token for the Plivex CRM follow-up reminder scheduler');
  end if;
 end $$;
-select cron.schedule(
- 'plivex-crm-followup-reminder-sweep',
- '15 3 * * *',
- $job$
- select net.http_post(
-  url:='https://sqzpaiibmfsvarrkwkvb.supabase.co/functions/v1/sweep-crm-followups',
-  headers:=jsonb_build_object('Content-Type','application/json',
-   'x-cron-secret',(select decrypted_secret from vault.decrypted_secrets where name='plivex_crm_followup_cron')),
-  body:='{}'::jsonb,timeout_milliseconds:=10000
- );
- $job$
-);
-
-
+-- Delivery is intentionally disabled until the sweep Edge Function and mail-provider
+-- credentials are verified. No external reminders are scheduled by this migration.
 create or replace function public.main_workspace_set_lead_activity_reminder_opt_out(
  p_workspace_id text,p_activity_id uuid,p_opt_out boolean
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $function$
