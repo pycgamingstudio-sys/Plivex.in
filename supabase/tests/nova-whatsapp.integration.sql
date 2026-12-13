@@ -33,7 +33,7 @@ begin
  -- Exercise the owner-only Basic pilot and roll its fixtures back so the
  -- standard Pro pilot cases continue with their original data.
  begin
-  update public.subscriptions set tier='basic', internal_plan_key='basic' where workspace_id=workspace_b;
+  update public.subscriptions set tier='basic', internal_plan_key=null where workspace_id=workspace_b;
   if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Basic access requires an invite'; end if;
   if public.main_workspace_set_entitlement_override(workspace_b,second_user,'nova.whatsapp',true,
      'Nova WhatsApp owner phone test',now()+interval '25 hours')->>'ok' is distinct from 'true' then
@@ -54,7 +54,7 @@ begin
   update public.subscriptions set tier='pro', internal_plan_key='pro' where workspace_id=workspace_b;
   insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
   values(workspace_b||actor,workspace_b,actor,second_user,'wa-owner@example.test','Other admin','admin','active');
-  update public.subscriptions set tier='basic', internal_plan_key='basic' where workspace_id=workspace_b;
+  update public.subscriptions set tier='basic', internal_plan_key=null where workspace_id=workspace_b;
   if public.main_workspace_wa_entitled(workspace_b) then raise exception 'Owner pilot shared with another member'; end if;
   delete from public.workspace_members where workspace_id=workspace_b and user_id=actor;
   update public.subscriptions set expires_at=now()-interval '1 second' where workspace_id=workspace_b;

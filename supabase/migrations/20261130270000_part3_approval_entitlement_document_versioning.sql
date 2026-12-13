@@ -1111,7 +1111,8 @@ alter table public.workspace_grandfathered_contracts
 alter table public.workspace_grandfathered_contracts
  add constraint workspace_grandfathered_plan_fk foreign key(internal_plan_key,plan_version)
  references public.workspace_plan_catalogue(internal_plan_key,plan_version) on delete restrict;
-update public.subscriptions set internal_plan_key=tier::text where internal_plan_key is null;
+-- Existing subscriptions continue to resolve the plan from tier through COALESCE.
+-- Keep the explicit plan key nullable for those rows to avoid a production backfill.
 alter table public.subscriptions
  add constraint subscriptions_internal_plan_fk foreign key(internal_plan_key,plan_version)
  references public.workspace_plan_catalogue(internal_plan_key,plan_version) on delete restrict;

@@ -17,6 +17,11 @@ on:
         required: false
         default: false
         type: boolean
+      rehearse_owner_pilot:
+        description: "Rehearse only the owner WhatsApp pilot dependencies on the isolated backup"
+        required: false
+        default: false
+        type: boolean
   workflow_run:
     workflows: ["Manual production database backup"]
     types: [completed]
@@ -107,7 +112,7 @@ jobs:
         shell: bash
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
-          REHEARSE_RELEASE: ${{ inputs.rehearse_release }}
+          REHEARSE_RELEASE: ${{ inputs.rehearse_release || inputs.rehearse_owner_pilot }}
         run: |
           set -euo pipefail
           psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -F '|' \
@@ -128,7 +133,7 @@ jobs:
       - name: Start disposable Supabase PostgreSQL
         shell: bash
         env:
-          VERIFY_ARTIFACT_ONLY: ${{ inputs.verify_artifact_only || inputs.rehearse_release }}
+          VERIFY_ARTIFACT_ONLY: ${{ inputs.verify_artifact_only || inputs.rehearse_release || inputs.rehearse_owner_pilot }}
         run: |
           set -euo pipefail
           network_options=(--publish 127.0.0.1:5432:5432)
@@ -161,7 +166,7 @@ jobs:
       - name: Prepare extensions and managed schemas for full Auth restore
         shell: bash
         env:
-          REHEARSE_RELEASE: ${{ inputs.rehearse_release }}
+          REHEARSE_RELEASE: ${{ inputs.rehearse_release || inputs.rehearse_owner_pilot }}
         run: |
           set -euo pipefail
           docker exec -u postgres plivex-production-restore-test \
@@ -331,7 +336,7 @@ jobs:
           echo "Roles, schema and data restore commands completed."
 
       - name: Replay pending Parts 1-8 against the restored production baseline
-        if: ${{ !inputs.verify_artifact_only && !inputs.rehearse_release }}
+        if: ${{ !inputs.verify_artifact_only && !inputs.rehearse_release && !inputs.rehearse_owner_pilot }}
         shell: bash
         env:
           PGHOST: 127.0.0.1
@@ -420,7 +425,7 @@ jobs:
           SQL
 
       - name: Summarize migration metadata for release review
-        if: ${{ inputs.verify_artifact_only || inputs.rehearse_release }}
+        if: ${{ inputs.verify_artifact_only || inputs.rehearse_release || inputs.rehearse_owner_pilot }}
         shell: bash
         run: |
           set -euo pipefail
@@ -437,14 +442,35 @@ jobs:
           JS
 
       - name: Rehearse release candidates against the restored production data
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearse_release }}
+        if: ${{ github.event_name == 'workflow_dispatch' && (inputs.rehearse_release || inputs.rehearse_owner_pilot) }}
         shell: bash
+        env:
+          OWNER_PILOT: ${{ inputs.rehearse_owner_pilot }}
         run: |
           set -euo pipefail
           report=/tmp/plivex-migration-review.json
           jq -e '.collisions | length == 0' "$report" > /dev/null
           jq -r '.candidates[] | select(.reason == "historical_version_missing" or .reason == "newer_than_ledger") | .path' "$report" |
             LC_ALL=C sort > /tmp/plivex-rehearsal-candidates.txt
+          if [ "$OWNER_PILOT" = true ]; then
+            cat > /tmp/plivex-owner-pilot-versions.txt <<'VERSIONS'
+          20261128130002
+          20261130270000
+          20261206093328
+          20261212050430
+          20261212113000
+          20261212113100
+          20261212113200
+          20261212113300
+          20261212113400
+          20261213083124
+          20261213122500
+          VERSIONS
+            awk -F'[ /_]' 'NR==FNR { selected[$1]; next } $3 in selected' \
+              /tmp/plivex-owner-pilot-versions.txt /tmp/plivex-rehearsal-candidates.txt \
+              > /tmp/plivex-owner-pilot-candidates.txt
+            mv /tmp/plivex-owner-pilot-candidates.txt /tmp/plivex-rehearsal-candidates.txt
+          fi
           test -s /tmp/plivex-rehearsal-candidates.txt
           ambiguous="$(jq '[.candidates[] | select(.reason != "historical_version_missing" and .reason != "newer_than_ledger")] | length' "$report")"
           echo "Candidate files selected for isolated rehearsal: $(wc -l < /tmp/plivex-rehearsal-candidates.txt)"
@@ -464,6 +490,16 @@ jobs:
             count=$((count+1))
           done < /tmp/plivex-rehearsal-candidates.txt
           echo "All $count selected files replayed in isolation. Deferred files still require classification."
+          if [ "$OWNER_PILOT" = true ]; then
+            if ! docker exec -i -u postgres plivex-production-restore-test \
+              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U supabase_admin -d postgres \
+                -f /dev/stdin < supabase/tests/nova-whatsapp-owner-restore.sql >/tmp/plivex-pilot-sql.log 2>&1; then
+              echo "::error::Owner pilot smoke test failed on the isolated restore."
+              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5})$/SQL line \1, SQLSTATE \2/p' /tmp/plivex-pilot-sql.log | head -10
+              exit 1
+            fi
+            echo "Owner pilot link, app confirmation and sender lookup passed in isolation."
+          fi
 
       - name: Always stop disposable database
         if: always()
