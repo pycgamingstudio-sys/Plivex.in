@@ -12,6 +12,11 @@ on:
         required: false
         default: false
         type: boolean
+      rehearse_release:
+        description: "Try the unambiguous release candidates on the network-isolated restored backup"
+        required: false
+        default: false
+        type: boolean
   workflow_run:
     workflows: ["Manual production database backup"]
     types: [completed]
@@ -117,7 +122,7 @@ jobs:
       - name: Start disposable Supabase PostgreSQL
         shell: bash
         env:
-          VERIFY_ARTIFACT_ONLY: ${{ inputs.verify_artifact_only }}
+          VERIFY_ARTIFACT_ONLY: ${{ inputs.verify_artifact_only || inputs.rehearse_release }}
         run: |
           set -euo pipefail
           network_options=(--publish 127.0.0.1:5432:5432)
@@ -311,7 +316,7 @@ jobs:
           echo "Roles, schema and data restore commands completed."
 
       - name: Replay pending Parts 1-8 against the restored production baseline
-        if: ${{ !inputs.verify_artifact_only }}
+        if: ${{ !inputs.verify_artifact_only && !inputs.rehearse_release }}
         shell: bash
         env:
           PGHOST: 127.0.0.1
@@ -400,7 +405,7 @@ jobs:
           SQL
 
       - name: Summarize migration metadata for release review
-        if: ${{ inputs.verify_artifact_only }}
+        if: ${{ inputs.verify_artifact_only || inputs.rehearse_release }}
         shell: bash
         run: |
           set -euo pipefail
@@ -412,6 +417,35 @@ jobs:
           console.log(`Local migration sources requiring review: ${report.candidateCount}`);
           for (const c of report.collisions) console.log(`Collision ${c.version}: ${c.recordedName ? 'version recorded as ' + c.recordedName : 'version absent from captured ledger'}`);
           JS
+
+      - name: Rehearse release candidates against the restored production data
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.rehearse_release }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=/tmp/plivex-migration-review.json
+          jq -e '.collisions | length == 0' "$report" > /dev/null
+          jq -r '.candidates[] | select(.reason == "historical_version_missing" or .reason == "newer_than_ledger") | .path' "$report" |
+            LC_ALL=C sort > /tmp/plivex-rehearsal-candidates.txt
+          test -s /tmp/plivex-rehearsal-candidates.txt
+          ambiguous="$(jq '[.candidates[] | select(.reason != "historical_version_missing" and .reason != "newer_than_ledger")] | length' "$report")"
+          echo "Candidate files selected for isolated rehearsal: $(wc -l < /tmp/plivex-rehearsal-candidates.txt)"
+          echo "Files deferred for migration identity review: $ambiguous"
+          # Keep the database disconnected. SQL diagnostics can include customer data.
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' plivex-production-restore-test)" = none
+          count=0
+          while IFS= read -r migration; do
+            test -s "$migration"
+            if ! docker exec -i -u postgres plivex-production-restore-test \
+              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U supabase_admin -d postgres \
+                -f /dev/stdin < "$migration" >/tmp/plivex-release-sql.log 2>&1; then
+              echo "::error::Isolated replay stopped at $(basename "$migration") after $count successful files."
+              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5})$/SQL line \1, SQLSTATE \2/p' /tmp/plivex-release-sql.log | head -10
+              exit 1
+            fi
+            count=$((count+1))
+          done < /tmp/plivex-rehearsal-candidates.txt
+          echo "All $count selected files replayed in isolation. Deferred files still require classification."
 
       - name: Always stop disposable database
         if: always()
