@@ -67,17 +67,63 @@ begin
  end loop;
 end $$;
 
--- Backfill existing documents after all required columns exist.
+-- Backfill mutable source documents first.
 do $$
 declare t text;
 begin
- foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','journal_entries','expenses'] loop
+ foreach t in array array['invoices','quotations','purchase_bills','purchase_orders','expenses'] loop
   if to_regclass('global.'||t) is not null then
    execute format('update global.%I d set legal_entity_id=le.id,country_code=le.country_code, functional_currency_code=le.base_currency_code, tax_jurisdiction_id=le.default_tax_jurisdiction_id from global.legal_entities le where le.workspace_id=d.workspace_id and le.is_default and d.legal_entity_id is null',t);
   end if;
  end loop;
 end $$;
 
+-- Posted journal entries are immutable. Only the newly-added entity metadata is
+-- backfilled here; the guard trigger is disabled for this one statement only,
+-- then restored in the same transaction. Any failure rolls back the trigger state.
+do $$
+declare trigger_state text;
+begin
+ select tgenabled::text into trigger_state
+ from pg_trigger
+ where tgrelid='global.journal_entries'::regclass
+   and tgname='global_journal_entries_immutable'
+   and not tgisinternal;
+ if trigger_state='O' then
+  alter table global.journal_entries disable trigger global_journal_entries_immutable;
+  perform set_config('plivex.legal_entity_backfill_trigger_disabled','true',true);
+ end if;
+end $$;
+
+update global.journal_entries d
+set legal_entity_id=le.id,
+    country_code=le.country_code,
+    functional_currency_code=le.base_currency_code,
+    tax_jurisdiction_id=le.default_tax_jurisdiction_id
+from global.legal_entities le
+where le.workspace_id=d.workspace_id
+  and le.is_default
+  and d.legal_entity_id is null;
+
+do $$
+begin
+ if current_setting('plivex.legal_entity_backfill_trigger_disabled',true)='true' then
+  alter table global.journal_entries enable trigger global_journal_entries_immutable;
+ end if;
+end $$;
+do $$
+begin
+ if current_setting('plivex.legal_entity_backfill_trigger_disabled',true)='true'
+    and not exists (
+      select 1 from pg_trigger
+      where tgrelid='global.journal_entries'::regclass
+        and tgname='global_journal_entries_immutable'
+        and tgenabled='O'
+        and not tgisinternal
+    ) then
+  raise exception 'Journal-entry immutability trigger was not restored after legal-entity metadata backfill';
+ end if;
+end $$;
 -- Enforce the new invariants only after the backfill command has completed.
 do $$
 declare t text;

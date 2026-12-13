@@ -558,10 +558,15 @@ jobs:
           while IFS= read -r migration; do
             test -s "$migration"
             if ! docker exec -i -u postgres plivex-production-restore-test \
-              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=sqlstate -U supabase_admin -d postgres \
+              psql -X -q -v ON_ERROR_STOP=1 -v VERBOSITY=verbose -U supabase_admin -d postgres \
                 -f /dev/stdin < "$migration" >/tmp/plivex-release-sql.log 2>&1; then
               echo "::error::Isolated replay stopped at $(basename "$migration") after $count successful files."
-              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5})$/SQL line \1, SQLSTATE \2/p' /tmp/plivex-release-sql.log | head -10
+              # Never print DETAIL/CONTEXT: they can contain customer row values.
+              # Emit only SQLSTATE, the known-safe pending-trigger diagnostic,
+              # and allowlisted PostgreSQL object identifiers.
+              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5}): (cannot ALTER TABLE "[A-Za-z_][A-Za-z0-9_]*" because it has pending trigger events).*/SQL line \1, SQLSTATE \2, message: \3/p' /tmp/plivex-release-sql.log | head -5
+              sed -nE 's/^(SCHEMA NAME|TABLE NAME|CONSTRAINT NAME):[[:space:]]*"?([A-Za-z_][A-Za-z0-9_]*)"?/\1: \2/p' /tmp/plivex-release-sql.log | sort -u | head -10
+              sed -nE 's/^psql:[^:]+:([0-9]+): ERROR: +([A-Z0-9]{5}):.*/SQL line \1, SQLSTATE \2/p' /tmp/plivex-release-sql.log | head -5
               exit 1
             fi
             count=$((count+1))
