@@ -121,9 +121,9 @@ test("Nova document indexing is explicit opt-in and retrieval stays creator/work
   const unindexStart = endpoint.indexOf("async function unindexOcrKnowledge");
   const unindexEnd = endpoint.indexOf("async function whatsappSend", unindexStart);
   const unindex = endpoint.slice(unindexStart, unindexEnd);
-  assert.match(unindex, /\.eq\("workspace_id", ctx\.workspaceId\)/);
-  assert.match(unindex, /\.eq\("created_by", ctx\.user\.id\)/);
-  assert.match(unindex, /document_text: null/);
-  assert.match(unindex, /source_name: null/);
+  assert.match(unindex, /rpc\("nova_unindex_document_knowledge"/);
+  assert.match(unindex, /p_workspace_id: ctx\.workspaceId/);
+  assert.match(unindex, /p_created_by: ctx\.user\.id/);
+  assert.match(unindex, /p_source_job_id: jobId/);
   assert.match(search, /\.eq\("workspace_id", ctx\.workspaceId\)/);
 });
