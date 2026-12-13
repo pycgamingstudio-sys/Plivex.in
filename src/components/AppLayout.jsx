@@ -1,3 +1,5 @@
+import MobileWorkspaceNav from "@/components/MobileWorkspaceNav";
+import WorkspaceSearch from "@/components/workspace/WorkspaceSearch";
 import { NavLink, Outlet, useLocation } from "react-router-dom";
 import { useEffect, useState } from "react";
 import PresenceBeacon from "@/components/PresenceBeacon";
@@ -10,7 +12,7 @@ import { useAuth } from "@/lib/AuthContext";
 import { APP_EDITION, supabase } from "@/api/backendClient";
 import { getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
-import { LayoutDashboard, Users, Package, FileText, Handshake, Warehouse, Calculator, ShoppingCart, MoreHorizontal, ChevronDown, Moon, Sun, ShieldCheck, Sparkles, SlidersHorizontal } from "lucide-react";
+import { LayoutDashboard, Users, Package, FileText, Handshake, Warehouse, Calculator, ShoppingCart, MoreHorizontal, ChevronDown, Moon, Sun, Sparkles, SlidersHorizontal } from "lucide-react";
 
 const GLOBAL_NAV = [
   { to: "/dashboard", label: "Dashboard", icon: LayoutDashboard },
@@ -32,7 +34,8 @@ export default function AppLayout({ children }) {
   const location = useLocation();
   const isNovaRoute = location.pathname === "/nova";
   const { user, logout } = useAuth();
-  const { features: workspaceFeatures } = useWorkspaceFeatures(user?.workspace_id);
+  const { features } = useWorkspaceFeatures(user?.workspace_id);
+  const workspaceFeatures = features ?? [];
   const { canAccess, openPaywall } = usePaywall();
   const isGlobal = APP_EDITION === "global";
   const [moreOpen, setMoreOpen] = useState(false);
@@ -82,15 +85,6 @@ export default function AppLayout({ children }) {
     ...(controlsAuthorized ? [{ to: "/controls", label: "Controls", icon: SlidersHorizontal }] : []),
   ];
 
-  const mobilePrimaryItems = [
-    { to: "/workspace/dashboard", label: "Home", icon: LayoutDashboard, visible: true },
-    { to: "/workspace/sales", label: "Sales", icon: FileText, visible: true },
-    { to: "/workspace/crm", label: "CRM", icon: Handshake, visible: workspaceFeatures.includes("crm") || workspaceFeatures.includes("leads") },
-    { to: "/workspace/stock", label: "Stock", icon: Package, visible: user?.workspace_type === "business" || workspaceFeatures.includes("stock") },
-    { to: "/platform", label: "Tools", icon: ShieldCheck, visible: ["admin", "manager"].includes(role) },
-  ].filter((item) => item.visible);
-  if (controlsAuthorized) mobilePrimaryItems.push({ to: "/controls", label: "Controls", icon: SlidersHorizontal, visible: true });
-
   const globalItems = GLOBAL_NAV.filter((item) => {
     if (item.to === "/inventory-procurement") return workspaceFeatures.includes("inventoryWorkspace");
     if (item.to === "/expenses") return workspaceFeatures.includes("expenses");
@@ -122,6 +116,7 @@ export default function AppLayout({ children }) {
             </div>
           ) : (
             <div className="flex shrink-0 items-center gap-2">
+              {user?.workspace_id && <WorkspaceSearch key={user.workspace_id} workspaceId={user.workspace_id} />}
               {!isGlobal && <button type="button" onClick={() => setIsDark((value) => !value)} aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"} title={isDark ? "Switch to light theme" : "Switch to dark theme"} className="flex h-9 w-9 items-center justify-center rounded-lg border text-muted-foreground transition-colors hover:bg-secondary">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>}
               <NavLink to="/" className="rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors hover:bg-secondary">← Invoice desk</NavLink>
             </div>
@@ -203,11 +198,7 @@ export default function AppLayout({ children }) {
         </aside>}
         <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-24 md:pb-6 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F5F8FF]" : "xl:px-8"}`}>{children ?? <Outlet />}</main>
       </div>
-      {!isGlobal && <nav aria-label="Main workspace navigation" className="fixed inset-x-0 bottom-0 z-40 grid border-t border-[#E8E7EF] bg-white/95 shadow-[0_-8px_28px_rgba(24,24,40,.08)] backdrop-blur-xl md:hidden" style={{ gridTemplateColumns: "repeat(" + mobilePrimaryItems.length + ", minmax(0, 1fr))", paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
-        {mobilePrimaryItems.map((item) => <NavLink key={item.to} to={item.to} className={({ isActive }) => "flex min-h-[62px] flex-col items-center justify-center gap-1 px-1 py-2 text-[10px] font-semibold transition-colors " + (isActive ? "text-blue-700" : "text-slate-500 hover:text-slate-900")}>
-          <item.icon className="h-5 w-5" /><span className="max-w-full truncate">{item.label}</span>
-        </NavLink>)}
-      </nav>}
+      {!isGlobal && <MobileWorkspaceNav role={role} section="more" />}
       {!isGlobal && <PresenceBeacon />}
     </div>
   );

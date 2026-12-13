@@ -1,4 +1,5 @@
-import { useEffect, useState } from "react";
+import { downloadPublicInvoicePdf } from "@/lib/publicInvoicePdf";
+import { useEffect, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import { supabase } from "@/api/backendClient";
 import { getCurrencyLocale, formatMoney } from "@/lib/currency";
@@ -75,9 +76,53 @@ function GlobalPublicInvoice({ snapshot }) {
  </main>;
 }
 
+function PublicQuotation({ quotation, token }) {
+ const article = useRef(null);
+ const [busy, setBusy] = useState(false);
+ const [error, setError] = useState("");
+ const money = value => formatMoney(value, quotation.currency, getCurrencyLocale(quotation.currency));
+ async function download() {
+  setBusy(true); setError("");
+  try {
+   const { data, error: issue } = await supabase.functions.invoke("invoice-share", { body: { action: "track", event: "download", token } });
+   if (issue || !data?.ok) throw new Error("This quotation link has expired or is unavailable.");
+   await downloadPublicInvoicePdf(article.current, "Plivex-quotation.pdf");
+  } catch (failure) { setError(failure.message); }
+  finally { setBusy(false); }
+ }
+ return <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900">
+  <div className="mx-auto max-w-2xl space-y-3">
+   <button type="button" disabled={busy} onClick={download} className="min-h-11 rounded-xl bg-[#123BB0] px-4 font-semibold text-white">
+    {busy ? "Preparing PDF…" : "Download PDF"}
+   </button>
+   {error && <p role="alert" className="text-red-700">{error}</p>}
+   <article ref={article} className="space-y-4 rounded-2xl bg-white p-4 shadow-sm sm:p-8">
+    <h1 className="text-xl font-bold text-[#123BB0]">Quotation {quotation.number}</h1>
+    <p>{quotation.businessName || "Plivex"} · Prepared for {quotation.clientName || "Customer"}</p>
+    <p>Issued {quotation.date}{quotation.validUntil ? ` · Valid until ${quotation.validUntil}` : ""}</p>
+    <ul className="divide-y border-y">{quotation.items.map((item, index) => <li key={index} className="flex justify-between gap-2 py-2">
+     <span className="break-words">{item.description} × {item.quantity}</span><span className="shrink-0">{money(item.rate)} per unit</span>
+    </li>)}</ul>
+    <dl className="space-y-1">{["subtotal", "discount", "tax", "shipping", "total"].filter(key => quotation[key] != null).map(key => <div key={key} className="flex justify-between">
+     <dt className="capitalize">{key === "tax" ? "Estimated tax" : key}</dt><dd>{money(quotation[key])}</dd>
+    </div>)}</dl>
+    {quotation.notes && <p className="whitespace-pre-wrap break-words">{quotation.notes}</p>}
+    {quotation.terms && <p className="whitespace-pre-wrap break-words">{quotation.terms}</p>}
+   </article>
+  </div>
+ </main>;
+}
+
 export default function PublicInvoicePage(){
  const {token=""}=useParams();
+ return <SharedDocument key={token} token={token}/>;
+}
+
+function SharedDocument({token}){
+ const invoiceArticle=useRef(null);
+ const [downloadStatus,setDownloadStatus]=useState("idle");
  const [invoice,setInvoice]=useState(null);
+ const [quotation,setQuotation]=useState(null);
  const [globalSnapshot,setGlobalSnapshot]=useState(null);
  const [error,setError]=useState("");
  const [loading,setLoading]=useState(true);
@@ -95,11 +140,12 @@ export default function PublicInvoicePage(){
    const {data,error:invokeError}=await supabase.functions.invoke("invoice-share",{body:{action:"public_view",token}});
    if(invokeError)throw new Error("This invoice link has expired or is unavailable.");
    if(data?.error)throw new Error(data.error);
-   if(live)setInvoice(data.invoice);
+   if(live){setInvoice(data.invoice);setQuotation(data.quotation || null);}
   }catch(e){if(live)setError(e.message||"Invoice unavailable.");}
   finally{if(live)setLoading(false);}
  })();return()=>{live=false}},[token]);
  if(loading)return <main className="min-h-screen grid place-items-center bg-slate-50 text-slate-600">Loading secure invoice…</main>;
+ if(quotation)return <PublicQuotation quotation={quotation} token={token}/>;
  if(globalSnapshot)return <GlobalPublicInvoice snapshot={globalSnapshot}/>;
  const snapshot=invoice?.invoice_snapshot||{};
  const items=Array.isArray(snapshot.items)?snapshot.items:(invoice?.invoice_items||[]);
@@ -127,18 +173,32 @@ export default function PublicInvoicePage(){
  const taxDisclosure=snapshot.tax_disclosure||"Tax has not been calculated or validated by Plivex. Confirm the applicable treatment before using this document for tax reporting.";
  const registrationLabel=countryCode==="IN"?"GSTIN":(taxProfile.registrationType||getCountryExperience(countryCode)?.business.registrationLabel||"Tax registration");
  const total=Number(invoice?.total??snapshot.total)||0;
- const download=async()=>{await supabase.functions.invoke("invoice-share",{body:{action:"track",event:"download",token}});window.print()};
+ const upiId=String(snapshot.upiId||"").trim();
+ const upiValid=countryCode==="IN"&&String(invoice?.currency||"").toUpperCase()==="INR"&&/^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-_]{1,64}$/.test(upiId)&&total>0&&!isDraft&&String(invoice?.status||"").toLowerCase()!=="paid";
+ const upiUri=upiValid?`upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(business.name||invoice?.business_name||"Business")}&am=${total.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Invoice ${invoice?.number||""}`)}`:"";
+ const upiQrUrl=upiValid?`https://quickchart.io/qr?size=360&margin=2&ecLevel=Q&text=${encodeURIComponent(upiUri)}`:"";
+ const download=async()=>{
+  setDownloadStatus("busy");
+  try {
+   const {data,error:issue}=await supabase.functions.invoke("invoice-share",{body:{action:"track",event:"download",token}});
+   if(issue || !data?.ok) throw new Error("Link unavailable");
+   await downloadPublicInvoicePdf(invoiceArticle.current);
+   setDownloadStatus("idle");
+  } catch { setDownloadStatus("error"); }
+ };
  if(error||!invoice)return <main className="min-h-screen grid place-items-center bg-slate-50 p-5"><section className="max-w-md rounded-2xl border bg-white p-8 text-center shadow-sm"><AlertCircle className="mx-auto mb-3 h-10 w-10 text-amber-600"/><h1 className="text-xl font-bold text-slate-900">Invoice unavailable</h1><p className="mt-2 text-sm text-slate-600">{error||"This invoice link is invalid."}</p><p className="mt-5 text-xs text-slate-400">If you need a fresh copy, contact the business that sent this invoice.</p></section></main>;
  return <main className="min-h-screen bg-slate-50 px-3 py-6 text-slate-900 sm:px-6">
   <div className="mx-auto max-w-3xl">
-   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden"><div className="flex items-center gap-2 text-sm text-slate-600"><ShieldCheck className="h-4 w-4 text-emerald-600"/> Secure invoice link <span className="text-slate-300">•</span> Powered by Plivex</div><div className="flex gap-2"><button onClick={()=>window.print()} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold"><Printer className="mr-1 inline h-4 w-4"/> Print</button><button onClick={download} className="rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white"><FileDown className="mr-1 inline h-4 w-4"/> Save as PDF</button></div></div>
-   <article className="rounded-xl border bg-white p-5 shadow-sm sm:p-9 print:border-0 print:shadow-none">
+   <div className="mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden"><div className="flex items-center gap-2 text-sm text-slate-600"><ShieldCheck className="h-4 w-4 text-emerald-600"/> Secure invoice link <span className="text-slate-300">•</span> Powered by Plivex</div><div className="flex gap-2"><button onClick={()=>window.print()} className="rounded-lg border bg-white px-3 py-2 text-sm font-semibold"><Printer className="mr-1 inline h-4 w-4"/> Print</button><button onClick={download} disabled={downloadStatus==="busy"} className="rounded-lg bg-violet-700 px-3 py-2 text-sm font-semibold text-white"><FileDown className="mr-1 inline h-4 w-4"/> {downloadStatus==="busy" ? "Preparing PDF…" : "Download PDF"}</button></div></div>
+   {downloadStatus==="error" && <p role="alert" className="mb-3 rounded-xl bg-rose-50 p-3 text-sm text-red-800">Could not download the invoice. Check that the link is active and try again.</p>}
+   <article ref={invoiceArticle} className="rounded-xl border bg-white p-5 shadow-sm sm:p-9 print:border-0 print:shadow-none">
     {isDraft&&<div className="mb-5 rounded-lg border-2 border-dashed border-amber-300 bg-amber-50 px-4 py-3 text-center text-sm font-bold tracking-wide text-amber-800">DRAFT — NOT ISSUED · NOT A TAX INVOICE</div>}
     {taxProfile.countryCode&&taxProfile.countryCode!=="IN"&&<section className="mb-5 border-b pb-4 text-sm text-slate-700" data-testid="public-global-tax-profile"><h2 className="font-semibold">Tax registration details (business supplied)</h2><p>{taxProfile.registrationType||"Tax registration"}: {taxProfile.registrationNumber||"Not provided"}</p><p>Status: {taxProfile.registrationStatus||"Not provided"} · Effective from: {taxProfile.registrationEffectiveFrom||"—"}</p><p>Registered jurisdiction: {taxProfile.registeredJurisdiction||"—"}</p><p>Place of supply: {globalTax.placeOfSupply||"—"} · Treatment: {globalTax.taxCategory||"—"}</p></section>}
     <header className="flex flex-wrap justify-between gap-5 border-b pb-6"><div><div className="text-xs font-bold uppercase tracking-widest text-blue-700">{business.name||seller.legal_name||seller.legalName||invoice.business_name||"Invoice"}</div><h1 className="mt-2 text-3xl font-bold">{isDraft?"DRAFT INVOICE":documentTitle}</h1><p className="mt-1 text-sm text-slate-500">#{invoice.number}</p></div><div className="text-right text-sm"><div className="font-semibold">{business.name||seller.legal_name||seller.legalName||invoice.business_name}</div><div className="whitespace-pre-line text-slate-500">{business.address||seller.address||""}</div>{(business.gstin||seller.tax_registration_number||seller.taxRegistrationNumber)&&<div className="mt-1">{registrationLabel}: {business.gstin||seller.tax_registration_number||seller.taxRegistrationNumber}</div>}</div></header>
     <section className="grid gap-5 py-6 sm:grid-cols-2"><div><div className="text-xs font-semibold uppercase tracking-wide text-slate-400">Bill to</div><div className="mt-2 font-semibold">{client.name||invoice.client_name||"Customer"}</div><div className="text-sm text-slate-600">{client.company||""}</div><div className="whitespace-pre-line text-sm text-slate-600">{client.address||""}</div>{client.gstin&&<div className="text-sm text-slate-600">{registrationLabel}: {client.gstin}</div>}</div><div className="grid grid-cols-2 gap-3 text-sm"><div><div className="text-slate-400">Invoice date</div><div className="mt-1 font-semibold">{date(invoice.issue_date,locale)}</div></div><div><div className="text-slate-400">Due date</div><div className="mt-1 font-semibold">{date(invoice.due_date,locale)}</div></div><div><div className="text-slate-400">Status</div><div className="mt-1 inline-block rounded-full bg-amber-50 px-2 py-1 text-xs font-semibold text-amber-700">{isDraft?"DRAFT — NOT ISSUED":invoice.status||"Pending"}</div></div></div></section>
     <div className="overflow-x-auto"><table className="w-full min-w-[480px] text-left text-sm"><thead><tr className="border-y bg-slate-50 text-xs uppercase text-slate-500"><th className="px-3 py-3">Description</th><th className="px-3 py-3 text-right">Qty</th><th className="px-3 py-3 text-right">Rate</th><th className="px-3 py-3 text-right">Amount</th></tr></thead><tbody>{items.map((item,index)=>{const qty=Number(item.quantity)||0;const rate=Number(item.rate)||0;return <tr key={item.id||index} className="border-b"><td className="px-3 py-3">{item.description||"Item"}</td><td className="px-3 py-3 text-right">{qty}</td><td className="px-3 py-3 text-right">{money(rate,invoice.currency,locale)}</td><td className="px-3 py-3 text-right font-medium">{money(qty*rate,invoice.currency,locale)}</td></tr>})}</tbody></table></div>
     <section className="ml-auto mt-6 max-w-xs space-y-2 text-sm"><div className="flex justify-between"><span className="text-slate-500">Subtotal</span><span>{money(invoice.subtotal,invoice.currency,locale)}</span></div>{Number(invoice.discount)>0&&<div className="flex justify-between"><span className="text-slate-500">Discount</span><span>{money(invoice.discount,invoice.currency,locale)}</span></div>}{taxNotAssessed&&<div className="flex justify-between"><span className="text-slate-500">Tax</span><span>Not assessed</span></div>}{Number(invoice.cgst)>0&&<div className="flex justify-between"><span className="text-slate-500">CGST</span><span>{money(invoice.cgst,invoice.currency,locale)}</span></div>}{Number(invoice.sgst)>0&&<div className="flex justify-between"><span className="text-slate-500">SGST</span><span>{money(invoice.sgst,invoice.currency,locale)}</span></div>}{Number(invoice.igst)>0&&<div className="flex justify-between"><span className="text-slate-500">IGST</span><span>{money(invoice.igst,invoice.currency,locale)}</span></div>}<div className="flex justify-between border-t pt-3 text-lg font-bold"><span>Total</span><span>{money(total,invoice.currency,locale)}</span></div></section>
+    {upiValid&&<section className="mt-6 rounded-xl border border-violet-200 bg-violet-50 p-4" data-testid="invoice-upi-payment"><div className="flex flex-wrap items-center justify-between gap-4"><div className="min-w-0"><h2 className="font-semibold text-violet-950">Pay this invoice via UPI</h2><p className="mt-1 text-xs text-violet-800">UPI ID: {upiId}</p><p className="mt-1 text-xs text-violet-800">Amount: {money(total,invoice.currency,locale)}</p><p className="mt-2 text-[11px] text-violet-800">The business must verify receipt before marking the invoice as paid.</p><a href={upiUri} className="mt-3 inline-flex rounded-lg bg-violet-700 px-4 py-2 text-sm font-semibold text-white">Pay via UPI</a></div><img src={upiQrUrl} alt="UPI payment QR code" className="h-32 w-32 rounded-lg border bg-white p-1"/></div></section>}
     {taxNotAssessed&&<section className="mt-6 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900">{taxDisclosure}</section>}
     {(snapshot.notes||snapshot.terms)&&<section className="mt-7 border-t pt-5 text-sm"><div className="font-semibold">Notes</div><p className="mt-1 whitespace-pre-line text-slate-600">{snapshot.notes}</p>{snapshot.terms&&<><div className="mt-4 font-semibold">Terms & conditions</div><p className="mt-1 whitespace-pre-line text-slate-600">{snapshot.terms}</p></>}</section>}
     <footer className="mt-8 border-t pt-4 text-center text-xs text-slate-400">This is a digitally shared invoice. For questions, contact the issuing business.</footer>

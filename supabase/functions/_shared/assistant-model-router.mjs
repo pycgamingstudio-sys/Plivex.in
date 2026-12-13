@@ -294,6 +294,9 @@ export async function generateWithFallback({
   const deadline = Date.now() + totalTimeoutMs;
   const attempts = [];
   const hasPdfAttachment = hasPdfAttachmentRequest(body);
+  const hasAudioAttachment = (Array.isArray(body?.contents) ? body.contents : []).some((item) =>
+    (Array.isArray(item?.parts) ? item.parts : []).some((part) => /^audio\//i.test(String(part?.inline_data?.mime_type || "")))
+  );
   if (geminiKey) {
     const orderedGeminiModels = [preferredGeminiModel, ...DEFAULT_GEMINI_MODELS.filter((model) => model !== preferredGeminiModel)];
     for (const model of orderedGeminiModels) {
@@ -302,11 +305,11 @@ export async function generateWithFallback({
   }
   // Groq's current GPT-OSS endpoints are metered. Keep them off unless the
   // project owner explicitly enables Groq usage after reviewing account billing.
-  if (!hasPdfAttachment && groqKey && enableGroq) {
+  if (!hasPdfAttachment && !hasAudioAttachment && groqKey && enableGroq) {
     for (const model of DEFAULT_GROQ_MODELS) attempts.push({ provider: "groq", model });
   }
   // Production logs show no OpenRouter free endpoint satisfies strict ZDR. Require an explicit verified compatible route.
-  if (!hasPdfAttachment && openRouterKey && enableOpenRouterZdrCompatible) {
+  if (!hasPdfAttachment && !hasAudioAttachment && openRouterKey && enableOpenRouterZdrCompatible) {
     for (const model of DEFAULT_OPENROUTER_MODELS) attempts.push({ provider: "openrouter", model });
   }
   const providerFailures = [];
@@ -343,6 +346,9 @@ export async function generateWithFallback({
       recordProviderSuccess(provider, model);
       return { ok: true, provider, model, result: normalized };
     } catch (error) {
+      if (error?.message === "NOVA_WORKSPACE_BUDGET_UNAVAILABLE") {
+        return { ok: false, status: 429, failureCode: "WORKSPACE_BUDGET", providerFailures, retryAfterSeconds: null };
+      }
       const status = Number(error?.status) || (["TimeoutError", "AbortError"].includes(error?.name) ? 504 : 503);
       const hint = Number.isFinite(error?.retryAfterSeconds) ? error.retryAfterSeconds : null;
       const now = Date.now();

@@ -101,14 +101,17 @@ Deno.serve(async (req: Request) => {
         taxResult = { ok:true, status:"india_legacy", countryCode, ruleSnapshot:resolved.rule, ruleMode:resolved.mode };
       } else {
         const components = resolved.rule.components;
+        const useVerifiedRegistryRule = resolved.mode === "verified" && countryCode !== "US";
         taxInput.globalTax = {
           ...taxConfig,
           countryCode,
-          mode: "manual",
+          mode: useVerifiedRegistryRule ? "automatic" : "manual",
           resolvedRuleSource: "supabase",
           ruleMode: resolved.mode,
+          resolvedRule: useVerifiedRegistryRule ? { ...resolved.rule, verified: true } : null,
           taxMode: "taxable",
-          taxTreatment: "standard",
+          taxTreatment: resolved.rule.treatment || taxConfig.taxTreatment || "standard",
+          taxCategory: taxConfig.taxCategory || taxConfig.taxCode || null,
           components,
         };
         taxResult = calculateInvoiceGlobalTax(taxInput, taxProfile);
@@ -164,8 +167,32 @@ Deno.serve(async (req: Request) => {
           countryCode:"IN", jurisdictionId:"IN", invoiceDate:String(body.issue_date || body.invoice_snapshot.issueDate || ""),
           treatment, taxCode,
         }, isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
-        if (!resolved.ok) return json({ error:"The selected India GST slab has no effective Supabase rule: " + taxCode },422,origin);
+        if (!resolved.ok) {
+          if (body?.issue_invoice === true) {
+            return json({
+              error:"The selected India GST slab has no effective verified Supabase rule: " + taxCode,
+              code:"TAX_RULE_UNVERIFIED",
+              can_save_as_draft:true,
+            },422,origin);
+          }
+          snapshots.push({
+            taxCode, treatment, status:"needs_review", ruleId:null,
+            version:null, effectiveFrom:null, source:null, components:[],
+          });
+          continue;
+        }
         const resolvedRateBps = resolved.rule.components.reduce((sum:number,component:any)=>sum+Number(component.rateBps),0);
+        if (Math.abs(resolvedRateBps / 100 - rate) > 0.0001) {
+          if (body?.issue_invoice === true) {
+            return json({ error:"The India GST rule rate does not match the selected invoice slab: " + taxCode, code:"GST_RULE_RATE_MISMATCH" },422,origin);
+          }
+          snapshots.push({
+            taxCode, treatment, status:"needs_review", ruleId:resolved.rule.id,
+            version:resolved.rule.version, effectiveFrom:resolved.rule.effectiveFrom,
+            source:resolved.rule.source, components:resolved.rule.components,
+          });
+          continue;
+        }
         resolvedRateByPercent.set(rate, { rate:resolvedRateBps / 100, rule:resolved.rule, mode:resolved.mode });
         snapshots.push({
           taxCode, treatment, status:resolved.mode, ruleId:resolved.rule.id,
@@ -181,10 +208,13 @@ Deno.serve(async (req: Request) => {
       const taxConfig = body.invoice_snapshot.globalTax && typeof body.invoice_snapshot.globalTax === "object"
         ? body.invoice_snapshot.globalTax : {};
       const explicitSupplyType = String(taxConfig.indiaSupplyType || taxConfig.supplyType || "").toUpperCase();
-      const sellerState = String(businessProfile?.tax_jurisdiction_code || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
-      const placeState = String(taxConfig.placeOfSupplyState || taxConfig.placeOfSupply || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
+      const indiaStateCodePattern = /^(?:[0-9]{2}|[A-Z]{2})$/;
+      const sellerStateCandidate = String(businessProfile?.tax_jurisdiction_code || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
+      const placeStateCandidate = String(taxConfig.placeOfSupplyState || taxConfig.placeOfSupply || "").replace(/^IN[-_]/i,"").trim().toUpperCase();
+      const sellerState = indiaStateCodePattern.test(sellerStateCandidate) ? sellerStateCandidate : "";
+      const placeState = indiaStateCodePattern.test(placeStateCandidate) ? placeStateCandidate : "";
       const supplyType = ["INTRA","INTER"].includes(explicitSupplyType) ? explicitSupplyType
-        : /^[A-Z]{2}$/.test(sellerState) && /^[A-Z]{2}$/.test(placeState) ? (sellerState === placeState ? "INTRA" : "INTER") : null;
+        : Boolean(sellerState && placeState) ? (sellerState === placeState ? "INTRA" : "INTER") : null;
       if (supplyType) body.tax_mode = supplyType === "INTRA" ? "split" : "igst";
       body.invoice_snapshot = {
         ...body.invoice_snapshot,
@@ -192,8 +222,18 @@ Deno.serve(async (req: Request) => {
         indiaTaxRuleSnapshots:snapshots,
         indiaSupplyType:supplyType,
         indiaTaxMode:supplyType === "INTRA" ? "CGST+SGST" : supplyType === "INTER" ? "IGST" : null,
-        indiaTaxRuleMode:!snapshots.length ? "unresolved" : snapshots.some((rule)=>rule.status === "draft_test") ? "draft_test" : "verified",
+        indiaTaxRuleMode:!snapshots.length ? "unresolved" : snapshots.every((rule)=>rule.status === "verified") ? "verified" : snapshots.some((rule)=>rule.status === "draft_test") ? "draft_test" : "needs_review",
       };
+    }
+    const indiaTaxSnapshots = body?.invoice_snapshot?.indiaTaxRuleSnapshots;
+    if (countryCode === "IN" && body?.issue_invoice === true
+      && Array.isArray(indiaTaxSnapshots) && indiaTaxSnapshots.length > 0
+      && body?.invoice_snapshot?.indiaTaxRuleMode !== "verified") {
+      return json({
+        error: "India GST rules are not verified. Save this invoice as a draft; tax issuance requires verified rules.",
+        code: body?.invoice_snapshot?.indiaTaxRuleMode === "draft_test" ? "TAX_RULE_DRAFT_ONLY" : "TAX_RULE_UNVERIFIED",
+        can_save_as_draft: true,
+      }, 409, origin);
     }
     const invoiceId = body.invoiceId ?? body.id ?? null;
     if (invoiceId !== null && (typeof invoiceId !== "string" || !/^[0-9a-f-]{36}$/i.test(invoiceId))) return json({ error: "Invalid invoice id." }, 400, origin);
@@ -207,15 +247,28 @@ Deno.serve(async (req: Request) => {
       }
     }
     const { items, id, invoiceId: _ignored, issue_invoice: _issueInvoice, issue_idempotency_key: _issueKey, ...data } = body;
+    // The explicit issue intent is authoritative; clients cannot bypass tax guards
+    // by sending is_draft=false while issue_invoice is absent or false.
+    data.is_draft = body?.issue_invoice === true ? false : true;
     const isNonIndiaInvoice = countryCode !== "IN";
-    const safeItems = items.map((it: Record<string, unknown>) => ({
-      description: typeof it?.description === "string" ? it.description.slice(0, 500) : "",
-      quantity: Number.isFinite(Number(it?.quantity)) ? Math.max(0, Number(it.quantity)) : 0,
-      rate: Number.isFinite(Number(it?.rate)) ? Math.max(0, Number(it.rate)) : 0,
-      ...(!isNonIndiaInvoice && it?.gst_rate !== undefined && it?.gst_rate !== null && it?.gst_rate !== ""
-        ? { gst_rate: Number.isFinite(Number(it.gst_rate)) ? Math.max(0, Number(it.gst_rate)) : 0 }
-        : {}),
-    }));
+    const safeItems = items.map((raw: Record<string, unknown>) => {
+      // HSN/SAC and UQC are explicitly allow-listed and normalized before the
+      // workspace-scoped save_invoice RPC validates and persists them.
+      const it: Record<string, unknown> = {
+        ...raw,
+        hsn_sac_code: typeof raw?.hsn_sac_code === "string" ? raw.hsn_sac_code.trim() : null,
+        unit_code: typeof raw?.unit_code === "string" ? raw.unit_code.trim().toUpperCase() : "OTH",
+      };
+      return {
+        description: typeof it?.description === "string" ? it.description.slice(0, 500) : "",
+        quantity: Number.isFinite(Number(it?.quantity)) ? Math.max(0, Number(it.quantity)) : 0,
+        rate: Number.isFinite(Number(it?.rate)) ? Math.max(0, Number(it.rate)) : 0,
+        ...(!isNonIndiaInvoice && it?.gst_rate !== undefined && it?.gst_rate !== null && it?.gst_rate !== ""
+          ? { gst_rate: Number.isFinite(Number(it.gst_rate)) ? Math.max(0, Number(it.gst_rate)) : 0 }
+          : {}),
+        ...(!isNonIndiaInvoice ? { hsn_sac_code: it.hsn_sac_code, unit_code: it.unit_code } : {}),
+      };
+    });
     let saved: any = null;
     let issueError: { code?: string; message?: string } | null = null;
     if (isNonIndiaInvoice && body?.issue_invoice === true) {

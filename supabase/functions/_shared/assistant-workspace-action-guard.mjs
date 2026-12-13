@@ -27,6 +27,7 @@ export function isGlobalOnlyAssistantAction(type) {
 // India-workspace action surface. This is the confirmation endpoint's write gate.
 export const MAIN_WORKSPACE_ASSISTANT_ACTIONS = Object.freeze([
   ...GLOBAL_ONLY_ASSISTANT_ACTIONS,
+  "create_task",
   "create_warehouse",
   "create_purchase_order",
   "receive_purchase_order",

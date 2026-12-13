@@ -88,7 +88,7 @@ test("fallback advances from Gemini 429 through OpenRouter and returns normalize
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push({ url, body: options.body ? JSON.parse(options.body) : null });
-    if (url.includes("generativelanguage.googleapis.com")) return response(429, { error: { message: "quota" } });
+    if (new URL(url).hostname === "generativelanguage.googleapis.com") return response(429, { error: { message: "quota" } });
     const model = JSON.parse(options.body).model;
     assert.equal(model, "openrouter/free");
     return response(200, { choices: [{ message: { content: "Helpful fallback answer" } }] });
@@ -121,7 +121,7 @@ test("OpenRouter free-tier 429 stops before trying another shared-cap model", as
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push(url.includes("openrouter") ? JSON.parse(options.body).model : (url.match(/models\/([^:]+):/)?.[1] || "gemini"));
-    if (url.includes("generativelanguage.googleapis.com")) return response(429, { error: { message: "quota" } });
+    if (new URL(url).hostname === "generativelanguage.googleapis.com") return response(429, { error: { message: "quota" } });
     return {
       ...response(429, { error: { message: "free account daily limit" } }),
       headers: { get: (name) => name === "retry-after" ? "86400" : null },
@@ -146,7 +146,7 @@ test("Gemini timeout moves to the alternate model before using the backup", asyn
   const calls = [];
   const fetchImpl = async (url, options) => {
     calls.push(url);
-    if (url.includes("generativelanguage.googleapis.com")) return response(504, { error: { message: "upstream timeout" } });
+    if (new URL(url).hostname === "generativelanguage.googleapis.com") return response(504, { error: { message: "upstream timeout" } });
     return response(200, { choices: [{ message: { content: "Fast backup answer" } }] });
   };
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000 });
@@ -160,7 +160,7 @@ test("Gemini timeout moves to the alternate model before using the backup", asyn
 test("Gemini 503 advances to the alternate model before accepting a recovery", async () => {
   let geminiCalls = 0;
   const fetchImpl = async (url) => {
-    if (url.includes("generativelanguage.googleapis.com")) {
+    if (new URL(url).hostname === "generativelanguage.googleapis.com") {
       geminiCalls += 1;
       if (geminiCalls === 1) return response(503, { error: { message: "temporary capacity" } });
       return response(200, { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Recovered", actions: [] }) }] } }] });
@@ -191,7 +191,7 @@ test("Gemini primary timeout tries the lightweight Gemini model before OpenRoute
 
 test("mixed Gemini timeout and OpenRouter 429 are not mislabeled as Gemini quota exhaustion", async () => {
   const fetchImpl = async (url) => {
-    if (url.includes("generativelanguage.googleapis.com")) return response(504, { error: { message: "upstream timeout" } });
+    if (new URL(url).hostname === "generativelanguage.googleapis.com") return response(504, { error: { message: "upstream timeout" } });
     return response(429, { error: { message: "free daily cap" } });
   };
   const result = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
@@ -303,24 +303,24 @@ test("open provider circuit is bypassed while a healthy fallback answers", async
   const calls = [];
   const fetchImpl = async (url) => {
     calls.push(url);
-    if (url.includes("generativelanguage.googleapis.com")) return response(503, { error: { message: "upstream unavailable" } });
+    if (new URL(url).hostname === "generativelanguage.googleapis.com") return response(503, { error: { message: "upstream unavailable" } });
     return response(200, { choices: [{ message: { content: "Recovered by fallback" } }] });
   };
   const first = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(first.ok, true);
   assert.equal(first.provider, "openrouter");
-  const geminiCallsAfterFirst = calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length;
+  const geminiCallsAfterFirst = calls.filter((url) => new URL(url).hostname === "generativelanguage.googleapis.com").length;
   assert.equal(geminiCallsAfterFirst, DEFAULT_GEMINI_MODELS.length);
   calls.length = 0;
   const second = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(second.ok, true);
   assert.equal(second.provider, "openrouter");
-  assert.equal(calls.filter((url) => url.includes("generativelanguage.googleapis.com")).length, DEFAULT_GEMINI_MODELS.length);
+  assert.equal(calls.filter((url) => new URL(url).hostname === "generativelanguage.googleapis.com").length, DEFAULT_GEMINI_MODELS.length);
   calls.length = 0;
   const third = await generateWithFallback({ requestOptions, geminiKey: "test", openRouterKey: "test", enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 12000 });
   assert.equal(third.ok, true);
   assert.equal(third.provider, "openrouter");
-  assert.equal(calls.some((url) => url.includes("generativelanguage.googleapis.com")), false);
+  assert.equal(calls.some((url) => new URL(url).hostname === "generativelanguage.googleapis.com"), false);
 });
 
 
@@ -442,6 +442,24 @@ test("OpenRouter ZDR endpoint mismatch is not misreported as rate limiting", asy
   assert.equal(result.ok, false);
   assert.equal(result.status, 503);
   assert.equal(result.failureCode, "NO_PRIVACY_COMPATIBLE_BACKUP");
+});
+
+test("workspace budget exhaustion stops before trying fallback providers", async () => {
+  let attempts = 0;
+  const result = await generateWithFallback({
+    requestOptions,
+    geminiKey: "test",
+    openRouterKey: "test",
+    enableOpenRouterZdrCompatible: true,
+    fetchImpl: async () => {
+      attempts++;
+      throw new Error("NOVA_WORKSPACE_BUDGET_UNAVAILABLE");
+    },
+  });
+  assert.equal(attempts, 1);
+  assert.equal(result.status, 429);
+  assert.equal(result.failureCode, "WORKSPACE_BUDGET");
+  assert.deepEqual(result.providerFailures, []);
 });
 
 test("Gemini model quota cooldown does not suppress a healthy Gemini alternate", async () => {
@@ -566,4 +584,26 @@ test("stream interruption after partial output discards the incomplete turn befo
   assert.equal(resets, 1);
   assert.deepEqual(chunks, ['{"reply":"Recovered","actions":[],"action":{"type":"none","payload":{}}}']);
   assert.deepEqual(calls, DEFAULT_GEMINI_MODELS.slice(0, 2));
+});
+
+
+test("audio attachments are routed only to Gemini because OpenAI-compatible fallback maps inline data as images", async () => {
+  const audioBody = {
+    ...geminiBody,
+    contents: [{ role: "user", parts: [{ text: "Transcribe this audio" }, { inline_data: { mime_type: "audio/mpeg", data: "SUQz" } }] }],
+  };
+  const calls = [];
+  const fetchImpl = async (url) => {
+    calls.push(url);
+    return response(503, { error: { message: "Gemini unavailable" } });
+  };
+  const result = await generateWithFallback({
+    requestOptions: { ...requestOptions, body: JSON.stringify(audioBody) },
+    geminiKey: "test", groqKey: "test", openRouterKey: "test",
+    enableGroq: true, enableOpenRouterZdrCompatible: true, fetchImpl, totalTimeoutMs: 10000,
+  });
+  assert.equal(result.ok, false);
+  assert.equal(calls.some((url) => url.includes("openrouter") || url.includes("groq")), false);
+  assert.ok(calls.length >= DEFAULT_GEMINI_MODELS.length);
+  assert.equal(calls.every((url) => new URL(String(url)).hostname === "generativelanguage.googleapis.com"), true);
 });

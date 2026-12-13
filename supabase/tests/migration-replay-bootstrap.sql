@@ -14,6 +14,16 @@ CREATE SCHEMA IF NOT EXISTS auth;
 CREATE SCHEMA IF NOT EXISTS storage;
 CREATE SCHEMA IF NOT EXISTS vault;
 CREATE SCHEMA IF NOT EXISTS extensions;
+-- Hosted approval snapshots use extensions.digest. The disposable bootstrap installs pgcrypto in public.
+DO $$
+BEGIN
+ IF to_regprocedure('extensions.digest(text,text)') IS NULL THEN
+  CREATE FUNCTION extensions.digest(text,text) RETURNS bytea LANGUAGE sql IMMUTABLE STRICT
+  AS 'SELECT public.digest($1,$2)';
+ END IF;
+END;
+$$;
+
 
 DO $roles$
 BEGIN
@@ -69,6 +79,11 @@ CREATE TABLE IF NOT EXISTS auth.users (
   is_anonymous boolean NOT NULL DEFAULT false
 );
 
+-- Supabase images can provision the Auth table before this test bootstrap runs.
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS email_confirmed_at timestamptz;
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS phone text;
+ALTER TABLE auth.users ADD COLUMN IF NOT EXISTS phone_confirmed_at timestamptz;
+
 CREATE OR REPLACE FUNCTION auth.uid()
 RETURNS uuid LANGUAGE sql STABLE AS $function$
   SELECT COALESCE(
@@ -111,6 +126,10 @@ CREATE TABLE IF NOT EXISTS storage.objects (
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
+-- Match the hosted Storage columns exercised by statement-source migrations.
+ALTER TABLE storage.buckets ADD COLUMN IF NOT EXISTS file_size_limit bigint;
+ALTER TABLE storage.buckets ADD COLUMN IF NOT EXISTS allowed_mime_types text[];
+ALTER TABLE storage.objects ADD COLUMN IF NOT EXISTS metadata jsonb;
 ALTER TABLE storage.objects ENABLE ROW LEVEL SECURITY;
 GRANT USAGE ON SCHEMA storage TO authenticated, service_role;
 GRANT SELECT, INSERT, UPDATE, DELETE ON storage.objects TO authenticated, service_role;

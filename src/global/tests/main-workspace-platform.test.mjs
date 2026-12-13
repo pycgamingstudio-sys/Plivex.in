@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 
 const migration=readFileSync(new URL("../../../supabase/migrations/20261123025844_main_workspace_platform_capabilities.sql",import.meta.url),"utf8");
 const platform=readFileSync(new URL("../../../supabase/functions/workspace-platform/index.ts",import.meta.url),"utf8");
-const webhook=readFileSync(new URL("../../../supabase/functions/workspace-whatsapp-webhook/index.ts",import.meta.url),"utf8");
+const webhook=readFileSync(new URL("../../../supabase/functions/workspace-whatsapp-webhook/handler.ts",import.meta.url),"utf8");
 const page=readFileSync(new URL("../../pages/WorkspacePlatformPage.jsx",import.meta.url),"utf8");
 const signing=readFileSync(new URL("../../pages/PublicSignaturePage.jsx",import.meta.url),"utf8");
 const app=readFileSync(new URL("../../App.jsx",import.meta.url),"utf8");
@@ -60,10 +60,12 @@ test("OCR uses Gemini extraction with bounded retries and mandatory human review
 });
 
 test("WhatsApp sends require opt-in and webhook verifies Meta HMAC",()=>{
-  assert.match(platform,/WHATSAPP_ACCESS_TOKEN/);
-  assert.match(platform,/WHATSAPP_PHONE_NUMBER_ID/);
-  assert.match(platform,/WHATSAPP_24_HOUR_WINDOW_REQUIRED/);
-  assert.match(platform,/consent_confirmed: true/);
+  const config=readFileSync(new URL("../../../supabase/functions/_shared/nova-whatsapp-config.ts",import.meta.url),"utf8");
+  const send=readFileSync(new URL("../../../supabase/functions/workspace-platform/whatsapp-transaction.ts",import.meta.url),"utf8");
+  assert.match(config,/WHATSAPP_ACCESS_TOKEN/);
+  assert.match(config,/WHATSAPP_PHONE_NUMBER_ID/);
+  assert.match(send,/main_workspace_wa_transaction/);
+  assert.match(send,/consent_confirmed: true/);
   assert.match(webhook,/x-hub-signature-256/);
   assert.match(webhook,/WHATSAPP_APP_SECRET/);
   assert.match(webhook,/WHATSAPP_VERIFY_TOKEN/);
@@ -108,8 +110,10 @@ test("Main Workspace approvals are sequential, self-approval protected and escal
   assert.match(enterpriseMigration,/main_workspace_escalate_overdue_approvals/);
   assert.match(enterpriseMigration,/\*\/5 \* \* \* \*/);
   assert.match(enterpriseFixes,/main_workspace_list_approval_requests/);
-  assert.match(enterpriseControls,/Multi-level approvals/);
-  assert.match(enterpriseControls,/main_workspace_decide_approval/);
+  assert.match(enterpriseControls,/Sequential groups/); 
+  assert.match(enterpriseControls,/Parallel group/);
+  assert.match(enterpriseControls,/workspace-approvals/); 
+  assert.match(enterpriseControls,/request\.decide/);
 });
 
 test("Main Workspace permission delegations and overrides are time-bounded and audited",()=>{
@@ -221,7 +225,7 @@ test("Main Workspace bank imports, matching and statement reconciliation are pri
   assert.match(bankMigration,/Customer receipt/);
   assert.match(bankMigration,/main_workspace_reconcile_bank_import/);
   assert.match(bankHardening,/v_candidates=1/);
-  assert.match(bankUi,/CSV import only/);
+  assert.match(bankUi,/Upload a CSV or a text PDF/);
   assert.match(bankUi,/Confirm match/);
   assert.match(bankUi,/does not automatically mark an invoice paid/);
 });
@@ -292,5 +296,16 @@ test("Main Workspace API scopes are runtime-filtered and digest inputs use an ow
   assert.match(platform,/input\.buffer as ArrayBuffer/);
   assert.match(platform,/async function publicApi\([\s\S]*?Promise<any>/);
   assert.match(platform,/error: keyError/);
-  assert.match(platform,/error: readError/);
+  assert.match(platform,/API_READ_FAILED/);
+  assert.match(platform,/readPublicApiPage/);
+});
+
+test("GSTR-2B review saves the values displayed by the expense and ITC controls",()=>{
+  assert.match(gstUi,/const expenseId=matches\[line\.id\]\?\?line\.matched_expense_id\?\?""/);
+  assert.match(gstUi,/const eligible=itcEligible\[line\.id\]\?\?line\.itc_eligible\?\?false/);
+  assert.match(gstUi,/value=\{expenseId\}/);
+  assert.match(gstUi,/checked=\{eligible\}/);
+  assert.match(gstUi,/match\(line\.id,expenseId,eligible\)/);
+  assert.match(gstUi,/p_expense_id:expenseId \|\| null/);
+  assert.match(gstUi,/p_itc_eligible:eligible/);
 });

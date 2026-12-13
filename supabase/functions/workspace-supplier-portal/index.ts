@@ -7,7 +7,8 @@ const enc=new TextEncoder();
 const clean=(v:unknown,max=300)=>String(v??"").trim().slice(0,max);
 const sha=async(v:string)=>{const d=await crypto.subtle.digest("SHA-256",enc.encode(v));return [...new Uint8Array(d)].map(x=>x.toString(16).padStart(2,"0")).join("");};
 const newToken=()=>{const b=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...b)).replaceAll("+","-").replaceAll("/","_").replaceAll("=","");};
-const escapeHtml=(v:string)=>v.replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]||c));
+const htmlEntities:Record<string,string>={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"};
+const escapeHtml=(v:string)=>v.replace(/[&<>"']/g,c=>htmlEntities[c]??c);
 async function context(req:Request){
  const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!anon||!service)throw new Error("SERVICE_NOT_CONFIGURED");
@@ -17,10 +18,12 @@ async function context(req:Request){
  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
  const {data:profile,error:pe}=await admin.from("profiles").select("workspace_id,role").eq("id",user.id).maybeSingle();
  if(pe||!profile?.workspace_id)throw new Error("WORKSPACE_NOT_FOUND");
- const {data:settings,error:se}=await admin.from("workspace_settings").select("workspace_id,country_code,currency_code").eq("workspace_id",profile.workspace_id).maybeSingle();
+ const {data:settings,error:se}=await admin.from("workspace_settings").select("workspace_id,country_code,currency_code,created_by").eq("workspace_id",profile.workspace_id).maybeSingle();
  if(se||!settings)throw new Error("WORKSPACE_NOT_READY");
- const {data:member}=await admin.from("workspace_members").select("role,status").eq("workspace_id",profile.workspace_id).eq("user_id",user.id).eq("status","active").maybeSingle();
- return {admin,user,workspaceId:String(profile.workspace_id),settings,role:String(member?.role||profile.role||"")};
+ const {data:member,error:membershipError}=await admin.from("workspace_members").select("role,status").eq("workspace_id",profile.workspace_id).eq("user_id",user.id).maybeSingle();
+ if(membershipError||(member&&member.status!=="active"))throw new Error("ACCESS_DENIED");
+ const legacyOwner=!member&&settings.created_by===user.id&&profile.role==="admin";
+ return {admin,user,workspaceId:String(profile.workspace_id),settings,role:member?.role??(legacyOwner?"admin":"")};
 }
 const canManage=(r:string)=>["admin","manager"].includes(r);
 async function sendInvite(email:string,name:string,link:string){

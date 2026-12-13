@@ -9,7 +9,7 @@ import PlanFeatureIcon from "@/components/PlanFeatureIcon"
 import { startTranslator } from "@/lib/i18n"
 import { QueryClientProvider } from '@tanstack/react-query'
 import { queryClientInstance } from '@/lib/query-client'
-import { BrowserRouter as Router, Route, Routes, Navigate, Link } from 'react-router-dom';
+import { BrowserRouter as Router, Route, Routes, Navigate, Link, useLocation } from 'react-router-dom';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { isUnifiedBuild } from '@/api/backendClient';
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
@@ -17,6 +17,7 @@ import ScrollToTop from './components/ScrollToTop';
 import ProtectedRoute from '@/components/ProtectedRoute';
 import RoleGuard from '@/components/RoleGuard';
 import { PaywallProvider, usePaywall } from '@/lib/paywall';
+import WorkspaceSection from "@/components/workspace/WorkspaceSection";
 import AppLayout from './components/AppLayout';
 import NovaFloatingButton from "@/components/NovaFloatingButton";
 import WorkspaceTeamProvider from '@/components/team/WorkspaceTeamProvider';
@@ -56,7 +57,21 @@ const PricingPage = lazy(() => import("./pages/PublicInfoPages").then((module) =
 const PaymentResult = lazy(() => import("./pages/PaymentResult"));
 const PublicInvoicePage = lazy(() => import("./pages/PublicInvoicePage"));
 const SupplierPortalPage = lazy(() => import("./pages/SupplierPortalPage"));
-import WorkspacePlatformPage from "./pages/WorkspacePlatformPage";
+const CustomerPortalPage = lazy(() => import("./pages/CustomerPortalPage"));
+const PublicContractSignature = lazy(() => import("./pages/PublicContractSignature"));
+const MarketingUnsubscribe = lazy(() => import("./pages/MarketingUnsubscribe"));
+const PublicLeadForm = lazy(() => import("./pages/PublicLeadForm"));
+const WorkspaceFinancialIntelligence = lazy(() => import("./components/workspace/WorkspaceFinancialIntelligence"));
+const WorkspaceImport = lazy(() => import("./components/workspace/imports/WorkspaceImport"));
+const WorkspaceHR = lazy(() => import("./components/workspace/WorkspaceHR"));
+const WorkspaceCampaigns = lazy(() => import("./components/workspace/WorkspaceCampaigns"));
+const WorkspacePipelines = lazy(() => import("./components/workspace/WorkspacePipelines"));
+const WorkspaceContracts = lazy(() => import("./components/workspace/WorkspaceContracts"));
+const WorkspaceSupport = lazy(() => import("./components/workspace/WorkspaceSupport"));
+const WorkspaceTasks = lazy(() => import("./components/workspace/tasks/WorkspaceTasks"));
+const WorkspaceEntityConsolidation = lazy(() => import("./components/workspace/WorkspaceEntityConsolidation"));
+const DeveloperDocs = lazy(() => import("./pages/DeveloperDocs"));
+const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
 const NovaPage = lazy(() => import("./pages/NovaPage"));
 const Controls = lazy(() => import("./pages/Controls"));
 const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
@@ -65,13 +80,22 @@ const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOn
 const AuthenticatedApp = () => {
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, isAuthenticated, user, logout } = useAuth();
 
+  const { pathname } = useLocation();
+
   // Payment callbacks must remain visible even if the customer session expires during checkout.
   // Keep hooks unconditional so navigating to/from this public callback never changes hook order.
-  if (window.location.pathname === "/supplier-portal") {
+  if (pathname.startsWith("/unsubscribe/")) return <Routes><Route path="/unsubscribe/:token" element={<MarketingUnsubscribe />} /></Routes>;
+  if (pathname.startsWith("/lead-form/")) {
+    return <Routes><Route path="/lead-form/:token" element={<PublicLeadForm />} /></Routes>;
+  }
+  if (pathname.startsWith("/sign-contract/")) {
+    return <Routes><Route path="/sign-contract/:token" element={<PublicContractSignature />} /></Routes>;
+  }
+  if (pathname === "/supplier-portal") {
     return <Routes><Route path="/supplier-portal" element={<SupplierPortalPage />} /></Routes>;
   }
 
-  if (window.location.pathname === "/payment-result") {
+  if (pathname === "/payment-result") {
     return <Routes><Route path="/payment-result" element={<PaymentResult />} /></Routes>;
   }
 
@@ -84,11 +108,16 @@ const AuthenticatedApp = () => {
   if (authError) {
     if (authError.type === 'user_not_registered') {
       return <UserNotRegisteredError />;
-    } else if (authError.type === 'auth_required' && !['/login', '/register', '/forgot-password', '/reset-password'].includes(window.location.pathname)) {
+    } else if (authError.type === 'auth_required' && !['/login', '/register', '/forgot-password', '/reset-password'].includes(pathname)) {
       // Keep Plivex's authentication pages accessible when a session expires.
       navigateToLogin();
       return null;
     }
+  }
+
+  // Customer accounts use a verified customer mapping and do not need workspace membership.
+  if (pathname === "/customer-portal") {
+    return <Routes><Route path="/customer-portal" element={<CustomerPortalPage />} /></Routes>;
   }
 
   // One shared post-auth onboarding provisions either regional workspace.
@@ -132,6 +161,9 @@ const AuthenticatedApp = () => {
       <Route path="/dashboard" element={<HomeGate />} />
       <Route path="/workspace/dashboard" element={<HomeGate initialTab="dashboard" />} />
       <Route path="/workspace/sales" element={<HomeGate initialTab="sales" />} />
+      <Route path="/workspace/books" element={<HomeGate initialTab="books" />} />
+      <Route path="/workspace/ai" element={<HomeGate initialTab="ai" />} />
+      <Route path="/workspace/more" element={<HomeGate initialTab="more" />} />
       <Route path="/workspace/purchase" element={<HomeGate initialTab="purchase" />} />
       <Route path="/workspace/reports" element={<HomeGate initialTab="reports" />} />
       <Route path="/workspace/crm" element={<HomeGate initialTab="crm" />} />
@@ -144,12 +176,27 @@ const AuthenticatedApp = () => {
         </Route>
         <Route element={<TrialGate />}>
           <Route element={<RoleGuard />}>
+            <Route path="/workspace/tasks" element={<HomeGate workspacePage={<WorkspaceTasks />} workspaceTitle="Projects & Tasks" menuSection="home" />} />
+            <Route path="/workspace/financial-intelligence" element={<WorkspaceSection title="Financial Intelligence"><WorkspaceFinancialIntelligence /></WorkspaceSection>} />
+            <Route path="/workspace/financial-intelligence/entities" element={<WorkspaceSection title="Entity consolidation"><WorkspaceEntityConsolidation /></WorkspaceSection>} />
+            <Route path="/workspace/import" element={<WorkspaceSection title="Data Import"><WorkspaceImport /></WorkspaceSection>} />
+            <Route path="/workspace/hr" element={<WorkspaceSection title="HR & Payroll" tab="team"><WorkspaceHR /></WorkspaceSection>} />
+            <Route path="/workspace/campaigns" element={<WorkspaceSection title="Campaigns" tab="crm"><WorkspaceCampaigns /></WorkspaceSection>} />
+            <Route path="/workspace/pipelines" element={<WorkspaceSection title="Pipelines" tab="crm"><WorkspacePipelines /></WorkspaceSection>} />
+            <Route path="/workspace/contracts" element={<WorkspaceSection title="Contracts" tab="sales"><WorkspaceContracts /></WorkspaceSection>} />
+            <Route path="/workspace/support" element={<WorkspaceSection title="Support" tab="crm"><WorkspaceSupport /></WorkspaceSection>} />
+            <Route path="/developers" element={<WorkspaceSection title="Developer Docs"><DeveloperDocs /></WorkspaceSection>} />
+            <Route path="/settings" element={<HomeGate workspaceTitle="Settings" menuSection="more" workspacePage={<GlobalFeatureGate feature="Workspace settings"><Settings /></GlobalFeatureGate>} />} />
+            <Route path="/team-management" element={<HomeGate workspaceTitle="Team" menuSection="more" workspacePage={<GlobalFeatureGate feature="Team management"><WorkspaceFeatureGate feature="team"><ProTeamRoute /></WorkspaceFeatureGate></GlobalFeatureGate>} />} />
+            <Route path="/platform" element={<HomeGate workspaceTitle="Business tools" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
+            <Route path="/platform/:group" element={<HomeGate workspaceTitle="Business tools" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
+            <Route path="/platform/:group/:tool" element={<HomeGate workspaceTitle="Business tools" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
             <Route path="/invoice-builder" element={<Home />} />
         <Route element={<AppLayout />}>
           <Route path="/nova" element={<NovaPage />} />
           <Route path="/products" element={<Navigate to="/dashboard" replace state={{ initialTab: "stock" }} />} />
           <Route path="/expenses" element={<Navigate to="/dashboard" replace state={{ initialTab: "purchase" }} />} />
-          <Route path="/accounting" element={<Navigate to="/dashboard" replace state={{ initialTab: "reconciliation" }} />} />
+          <Route path="/accounting" element={<Navigate to="/workspace/books" replace />} />
           <Route path="/enterprise" element={<Navigate to="/dashboard" replace state={{ initialTab: "team" }} />} />
           <Route path="/invoice-history" element={<InvoiceHistory />} />
           <Route path="/quotations" element={<Navigate to="/dashboard" replace state={{ initialTab: "sales", initialSub: "quotations" }} />} />
@@ -161,17 +208,12 @@ const AuthenticatedApp = () => {
           <Route path="/suppliers" element={<Navigate to="/platform" replace />} />
           <Route path="/inventory-procurement" element={<WorkspaceFeatureGate feature="inventoryWorkspace"><IndiaPart4Tab user={user} /></WorkspaceFeatureGate>} />
           <Route path="/usage-reports" element={<GlobalFeatureGate feature="Usage reports"><WorkspaceFeatureGate feature="reports"><UsageReports /></WorkspaceFeatureGate></GlobalFeatureGate>} />
-          <Route path="/settings" element={<GlobalFeatureGate feature="Workspace settings"><Settings /></GlobalFeatureGate>} />
           <Route path="/templates" element={<GlobalFeatureGate feature="Quick templates"><QuickTemplates /></GlobalFeatureGate>} />
           <Route path="/payment-logs" element={<GlobalFeatureGate feature="Payment logs"><WorkspaceFeatureGate feature="expenses"><PaymentLogs /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/tax-summary" element={<GlobalFeatureGate feature="Tax summary"><WorkspaceFeatureGate feature="reports"><TaxSummary /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/help-center" element={<HelpCenter />} />
           <Route path="/account-activity" element={<GlobalFeatureGate feature="Account activity"><WorkspaceFeatureGate feature="reports"><AccountActivity /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/service-catalog" element={<GlobalFeatureGate feature="Service catalog"><ServiceCatalog /></GlobalFeatureGate>} />
-          <Route path="/team-management" element={<GlobalFeatureGate feature="Team management"><WorkspaceFeatureGate feature="team"><ProTeamRoute /></WorkspaceFeatureGate></GlobalFeatureGate>} />
-          <Route path="/platform" element={<WorkspacePlatformPage />} />
-          <Route path="/platform/:group" element={<WorkspacePlatformPage />} />
-          <Route path="/platform/:group/:tool" element={<WorkspacePlatformPage />} />
             </Route>
           </Route>
         </Route>

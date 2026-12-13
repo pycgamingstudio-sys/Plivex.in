@@ -7,6 +7,7 @@
  * The broader module catalog may describe read-only or not-yet-enabled areas.
  */
 export const ASSISTANT_WRITE_TOOLS = Object.freeze({
+  create_task: { module: "tasks", approval: "user_confirmation", required: ["title"] },
   create_client: { module: "clients", approval: "user_confirmation", required: ["name"] },
   create_global_branch: { module: "branches", approval: "user_confirmation", required: ["name", "branch_code"] },
   set_global_member_permission: { module: "member_permissions", approval: "user_confirmation", required: ["member_id", "permission_key", "effect"] },
@@ -36,7 +37,23 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
   record_global_invoice_payment: { module: "payments", approval: "user_confirmation", required: ["invoice_id", "amount", "currency_code", "payment_date"] },
 });
 
+export const WHATSAPP_DRAFT_TOOLS = Object.freeze({
+  create_lead: ASSISTANT_WRITE_TOOLS.create_lead,
+  create_global_expense: ASSISTANT_WRITE_TOOLS.create_global_expense,
+  add_lead_note: { module: "leads", approval: "user_confirmation", required: ["lead", "body"] },
+});
+
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
+  business_review: { readContext: true, writeTools: [], readTools: ["preview_business_review","run_business_review"] },
+  financial_intelligence: { readContext: true, writeTools: [], readTools: ["read_monthly_budget_report"] },
+  automation_runs: { readContext: true, writeTools: [], readTools: ["summarize_automation_runs"] },
+  imports: { readContext: true, writeTools: [], readTools: ["list_recent_imports"] },
+  hr: { readContext: true, writeTools: [], readTools: ["summarize_leave","list_my_payslips"] },
+  marketing: { readContext: true, writeTools: [], readTools: ["suggest_segment","draft_campaign","report_campaign_result"] },
+  pipelines: { readContext: true, writeTools: [], readTools: ["which_deals_likely_to_close","suggest_next_action","summarize_pipeline"] },
+  contracts: { readContext: true, writeTools: [], readTools: ["draft_contract_from_template", "summarize_contract", "flag_expiring"] },
+  support: { readContext: true, writeTools: [], readTools: ["draft_reply", "summarize_ticket", "suggest_priority"] },
+  tasks: { readContext: true, writeTools: ["create_task"], readTools: ["list_my_tasks", "summarize_overdue"] },
   clients: { readContext: true, writeTools: ["create_client"] },
   global_clients: { readContext: true, writeTools: ["create_global_client", "update_global_client"] },
   global_expenses: { readContext: true, writeTools: ["create_global_expense"] },

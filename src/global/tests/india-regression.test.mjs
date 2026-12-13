@@ -121,7 +121,7 @@ test("quotation persistence mapper retains India quotation fields and status", a
   assert.match(stores, /status: i\.status === "sent" \? "sent" : "draft"/);
   assert.match(stores, /items: Array\.isArray\(i\.items\) \? i\.items : \[\]/);
   assert.match(stores, /snapshotItems = Array.isArray\(r.invoice_snapshot\?\.items\)/);
-  assert.match(stores, /hsnSac: str\(snapshotItems\[index\]\.hsnSac\)/);
+  assert.match(stores, /hsn_sac_code \|\| snapshotItems\[index\]\?\.hsnSac/);
   assert.match(stores, /items: restoredItems/);
   assert.match(stores, /workspaceRecords", \{ table: key, action: "create"/);
 });
@@ -161,4 +161,9 @@ test("Supabase migration versions are unique and subscription priority has a for
   assert.match(convergence, /Unexpected get_access_status expiry query after 202610280004/);
   assert.match(convergence, /Unexpected get_access_status startedAt expression after 202610280004/);
   assert.match(convergence, /WHEN 'pro' THEN 2 WHEN 'basic' THEN 1/);
+});
+
+test("GSTR-1 draft reports the post-discount taxable base from persisted invoice totals", async () => {
+  const gstReturns = await read("../../../supabase/migrations/20261123033733_main_workspace_gst_return_preparation.sql");
+  assert.match(gstReturns, /'taxable_value',greatest\(total-tax_value,0\)/);
 });

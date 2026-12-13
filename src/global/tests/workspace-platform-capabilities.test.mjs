@@ -7,7 +7,7 @@ const [migration, rateLimitMigration, endpoint, webhook] = await Promise.all([
   read("../../../supabase/migrations/20261123025844_main_workspace_platform_capabilities.sql"),
   read("../../../supabase/migrations/20261123030605_main_workspace_public_api_rate_limits.sql"),
   read("../../../supabase/functions/workspace-platform/index.ts"),
-  read("../../../supabase/functions/workspace-whatsapp-webhook/index.ts"),
+  read("../../../supabase/functions/workspace-whatsapp-webhook/handler.ts"),
 ]);
 
 test("electronic signature requests bind an issued invoice snapshot and store only token hashes", () => {
@@ -33,16 +33,16 @@ test("signature completion requires explicit consent and records an atomic audit
   assert.match(migration, /audit_sha256/);
 });
 
-test("WhatsApp sends require opt-in, enforce the customer service window and persist delivery logs", () => {
-  const start = endpoint.indexOf("async function whatsappSend");
-  const end = endpoint.indexOf("async function apiManagement", start);
-  const fn = endpoint.slice(start, end);
-  assert.match(fn, /WHATSAPP_ACCESS_TOKEN/);
-  assert.match(fn, /WHATSAPP_PHONE_NUMBER_ID/);
+test("WhatsApp sends require opt-in, approved utility templates and one approved claim", async () => {
+  const fn = await read("../../../supabase/functions/workspace-platform/whatsapp-transaction.ts");
+  const policy = await read("../../../supabase/migrations/20261212113200_whatsapp_transactional_approval.sql");
   assert.match(fn, /body\.consentConfirmed !== true/);
-  assert.match(fn, /WHATSAPP_24_HOUR_WINDOW_REQUIRED/);
+  assert.match(fn, /row.category === "UTILITY" && row.status === "APPROVED"/);
+  assert.match(fn, /main_workspace_wa_transaction/);
   assert.match(fn, /whatsapp_delivery_logs/);
-  assert.match(fn, /provider_message_id: providerId/);
+  assert.match(policy, /prevent_self_approval/);
+  assert.match(policy, /consumed_at is null/);
+  assert.match(policy, />=25/);
   assert.match(migration, /consent_confirmed boolean not null check \(consent_confirmed = true\)/);
 });
 

@@ -5,7 +5,7 @@ import { getCountryExperience } from "@/global/countries/country-experience.js";
 import { InvoiceDesign } from "@/components/invoice/designs";
 import { dateLabel } from "@/lib/invoice-document-utils.js";
 
-const INVOICE_WIDTH = 794;
+export const INVOICE_WIDTH = 794;
 
 function ScaledPreview({ children }) {
   const wrapRef = useRef(null);
@@ -38,7 +38,7 @@ function ScaledPreview({ children }) {
 
 export function InvoicePreview({ invoice, design }) {
   const invoiceCountry = invoice.workspaceCountryCode || invoice.globalTaxProfileSnapshot?.countryCode || "";
-  const invoiceLocale = invoice.globalTaxProfileSnapshot?.localeCode || getCountryExperience(invoiceCountry)?.defaultLocale || getCountryByCode(invoiceCountry)?.locales?.[0] || "en";
+  const invoiceLocale = invoice.globalTaxProfileSnapshot?.localeCode || invoice.workspaceLocaleCode || getCountryExperience(invoiceCountry)?.defaultLocale || getCountryByCode(invoiceCountry)?.locales?.[0] || "en";
   const invoiceMoney = (value, currency) => formatMoney(value, currency, invoiceLocale);
   const invoiceDateLabel = (value, locale) => dateLabel(value, locale || invoiceLocale);
   const subtotal = useMemo(() => invoice.items.reduce((sum, item) => sum + Math.max(0, Number(item.quantity) || 0) * Math.max(0, Number(item.rate) || 0), 0), [invoice.items]);
@@ -54,7 +54,7 @@ export function InvoicePreview({ invoice, design }) {
   const isGlobalInvoice = invoice.globalTaxCalculation && invoice.globalTaxCalculation.status !== "india_legacy";
   const renderedTaxValue = globalCalculation ? globalCalculation.taxMinor / 100 : isGlobalInvoice ? 0 : taxValue;
   const renderedTotal = globalCalculation ? globalCalculation.totalMinor / 100 : isGlobalInvoice ? taxable : taxable + taxValue;
-  const upiId = (invoice.upiId || "").trim();
+  const upiId = invoice.shareUpiPayment === true ? (invoice.upiId || "").trim() : "";
   const upiValid = invoiceCountry === "IN" && Boolean(upiId) && /^[a-zA-Z0-9.\-_]{2,256}@[a-zA-Z][a-zA-Z0-9.\-_]{1,64}$/.test(upiId);
   const upiUri = upiValid ? `upi://pay?pa=${encodeURIComponent(upiId)}&pn=${encodeURIComponent(invoice.business.name || "Business")}&am=${renderedTotal.toFixed(2)}&cu=INR&tn=${encodeURIComponent(`Invoice ${invoice.number || ""}`)}` : "";
   const qrUrl = upiValid ? `https://quickchart.io/qr?size=600&margin=2&ecLevel=Q&text=${encodeURIComponent(upiUri)}` : "";

@@ -24,10 +24,10 @@ test("CRM lead score and follow-up urgency are visually scannable", () => {
   for (const tone of ["call:\"border-sky-200 bg-sky-50 text-sky-700\"","email:\"border-violet-200 bg-violet-50 text-violet-700\"","meeting:\"border-amber-200 bg-amber-50 text-amber-700\"","follow_up:\"border-cyan-200 bg-cyan-50 text-cyan-700\""]) assert.ok(crm.includes(tone), "missing CRM activity colour cue: " + tone);
 });
 
-test("existing dashboard and financial module card colours remain intact", () => {
+test("approved dashboard pastels preserve distinct categories and other financial colours stay intact", () => {
   for (const tone of [
-    "from-[#EDE9FE] to-[#DDD6FE]", "from-[#DBEAFE] to-[#BFDBFE]",
-    "from-[#DCFCE7] to-[#BBF7D0]", "from-[#FAE8FF] to-[#F5D0FE]"
+    "from-[#F8F4FF] to-[#F3EDFF]", "from-[#F4F8FF] to-[#EFF6FF]",
+    "from-[#F4FBF6] to-[#EFFAF3]", "from-[#FFF6FB] to-[#FDF0F7]"
   ]) assert.ok(dashboard.includes(tone), "existing dashboard card colour changed: " + tone);
   assert.match(sales, /from-\[#059669\] to-\[#10B981\]/);
   assert.match(sales, /from-\[#D97706\] to-\[#F59E0B\]/);

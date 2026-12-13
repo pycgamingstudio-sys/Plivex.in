@@ -2,6 +2,8 @@
 -- Disposable replay verification only. Never run this against production.
 BEGIN;
 DROP FUNCTION IF EXISTS public.nova_rollback_learning_candidate(uuid,uuid,text);
+DROP FUNCTION IF EXISTS public.nova_unindex_document_knowledge(text,uuid,uuid);
+DROP FUNCTION IF EXISTS public.nova_replace_document_chunks_if_opted_in(text,uuid,uuid,jsonb);
 DROP FUNCTION IF EXISTS public.nova_set_learning_rollout(uuid,uuid,integer);
 DROP FUNCTION IF EXISTS public.nova_stage_learning_candidate(uuid,uuid,integer);
 DROP FUNCTION IF EXISTS public.nova_evaluate_learning_candidate(uuid,uuid,jsonb);
@@ -39,7 +41,9 @@ BEGIN
     OR to_regprocedure('public.nova_evaluate_learning_candidate(uuid,uuid,jsonb)') IS NOT NULL
     OR to_regprocedure('public.nova_stage_learning_candidate(uuid,uuid,integer)') IS NOT NULL
     OR to_regprocedure('public.nova_set_learning_rollout(uuid,uuid,integer)') IS NOT NULL
-    OR to_regprocedure('public.nova_rollback_learning_candidate(uuid,uuid,text)') IS NOT NULL THEN
+    OR to_regprocedure('public.nova_rollback_learning_candidate(uuid,uuid,text)') IS NOT NULL
+    OR to_regprocedure('public.nova_unindex_document_knowledge(text,uuid,uuid)') IS NOT NULL
+    OR to_regprocedure('public.nova_replace_document_chunks_if_opted_in(text,uuid,uuid,jsonb)') IS NOT NULL THEN
     RAISE EXCEPTION 'Phase 6 RPCs were not fully rolled back in disposable replay';
   END IF;
   IF EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname='public' AND indexname IN ('nova_messages_feedback_identity_idx','nova_conversations_workspace_identity_idx')) THEN

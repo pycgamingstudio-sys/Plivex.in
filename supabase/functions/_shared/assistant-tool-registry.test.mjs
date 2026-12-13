@@ -9,7 +9,7 @@ const validator = (action) => action && ASSISTANT_WRITE_TOOLS[action.type] && ac
 
 test("allows only the explicitly implemented confirmation actions", () => {
   assert.deepEqual(Object.keys(ASSISTANT_WRITE_TOOLS).sort(), [
-    "adjust_global_stock", "create_client", "create_expense", "create_global_branch", "create_global_client", "create_global_expense", "create_global_invoice", "create_global_product", "create_global_supplier", "create_invoice", "create_lead", "create_purchase_order", "create_quotation", "create_stock", "create_warehouse", "decide_global_approval", "invite_staff", "invite_supplier", "receive_purchase_order", "record_global_invoice_payment", "request_global_approval", "schedule_lead_follow_up", "set_global_member_permission", "set_invoice_reminders", "transfer_global_stock", "update_global_client", "update_global_product"
+    "adjust_global_stock", "create_client", "create_expense", "create_global_branch", "create_global_client", "create_global_expense", "create_global_invoice", "create_global_product", "create_global_supplier", "create_invoice", "create_lead", "create_purchase_order", "create_quotation", "create_stock", "create_task", "create_warehouse", "decide_global_approval", "invite_staff", "invite_supplier", "receive_purchase_order", "record_global_invoice_payment", "request_global_approval", "schedule_lead_follow_up", "set_global_member_permission", "set_invoice_reminders", "transfer_global_stock", "update_global_client", "update_global_product"
   ]);
 });
 

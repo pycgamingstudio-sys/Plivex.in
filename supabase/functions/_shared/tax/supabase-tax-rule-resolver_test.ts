@@ -1,0 +1,78 @@
+import { assert, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
+import { resolveSupabaseTaxRule } from "./supabase-tax-rule-resolver.ts";
+
+type Row = {
+  country_code: string;
+  jurisdiction_id: string;
+  currency_code: string;
+  tax_code: string;
+  version: string;
+  treatment: string;
+  effective_from: string;
+  effective_to: string | null;
+  status: string;
+  components: { id: string; rateBps: number }[];
+};
+function row(overrides: Partial<Row> = {}): Row {
+  return {
+    country_code: "GB", jurisdiction_id: "GB", currency_code: "GBP", tax_code: "VAT_STANDARD",
+    version: "published-v1", treatment: "standard", effective_from: "2025-01-01",
+    effective_to: null, status: "verified", components: [{ id: "VAT", rateBps: 2000 }],
+    ...overrides,
+  };
+}
+
+function fixtureDatabase(rows: Row[]) {
+  let selected = [...rows];
+  const query = {
+    select() { return query; },
+    eq(field: keyof Row, value: string) { selected = selected.filter(item => item[field] === value); return query; },
+    in(field: keyof Row, values: string[]) { selected = selected.filter(item => values.includes(String(item[field]))); return query; },
+    lte(field: keyof Row, value: string) { selected = selected.filter(item => String(item[field]) <= value); return query; },
+    or(filter: string) {
+      const date = filter.split("effective_to.gte.")[1];
+      selected = selected.filter(item => item.effective_to === null || item.effective_to >= date);
+      return query;
+    },
+    order() { return { data: selected, error: null }; },
+  };
+  return { schema: (schema: string) => {
+    assertEquals(schema, "global");
+    return { from: (table: string) => { assertEquals(table, "tax_rule_versions"); return query; } };
+  } };
+}
+
+Deno.test("rule lookup selects the configured country, date window and default standard treatment", async () => {
+  const records = [
+    row({ version: "new", effective_from: "2026-04-01" }),
+    row({ version: "old", effective_to: "2026-03-31" }),
+    row({ treatment: "zero-rated", tax_code: "VAT_ZERO", components: [{ id: "VAT", rateBps: 0 }] }),
+    row({ jurisdiction_id: "OTHER" }),
+    row({ country_code: "AE", currency_code: "AED" }),
+  ];
+  for (const [invoiceDate, version] of [["2026-03-31", "old"], ["2026-04-01", "new"]]) {
+    const result = await resolveSupabaseTaxRule(fixtureDatabase(records), { countryCode: "GB", invoiceDate }, false);
+    assert(result.ok);
+    assertEquals(result.mode, "verified");
+    assertEquals(result.rule.version, version);
+    assertEquals(result.rule.components.map(component => component.rateBps), [2000]);
+  }
+  const outsideWindow = await resolveSupabaseTaxRule(fixtureDatabase(records), { countryCode: "GB", invoiceDate: "2024-12-31" }, false);
+  assert(!outsideWindow.ok);
+  assertEquals(outsideWindow.code, "NO_EFFECTIVE_TAX_RULE");
+});
+
+Deno.test("destination rules do not fall back to another province or draft status", async () => {
+  const records = [
+    row({ country_code: "CA", jurisdiction_id: "ON", currency_code: "CAD", tax_code: "HST_ON", status: "draft" }),
+    row({ country_code: "CA", jurisdiction_id: "QC", currency_code: "CAD", tax_code: "GST_QC" }),
+  ];
+  const input = { countryCode: "CA", jurisdictionId: "ON", invoiceDate: "2026-04-01", treatment: "standard" };
+  const production = await resolveSupabaseTaxRule(fixtureDatabase(records), input, false);
+  assert(!production.ok);
+  assertEquals(production.code, "NO_EFFECTIVE_TAX_RULE");
+  const testMode = await resolveSupabaseTaxRule(fixtureDatabase(records), input, true);
+  assert(testMode.ok);
+  assertEquals(testMode.mode, "draft_test");
+  assertEquals(testMode.rule.jurisdictionId, "ON");
+});

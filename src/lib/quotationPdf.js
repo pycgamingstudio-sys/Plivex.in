@@ -23,13 +23,14 @@ export async function createQuotationPdfBlob(quotation) {
   if (Number(quotation.shipping) > 0) {
     items.push({ id: "quotation-shipping", description: "Shipping / handling", quantity: 1, rate: Number(quotation.shipping), gstRate: 0 });
   }
-  const itemSubtotal = sourceItems.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.rate) || 0), 0);
+  const estimate = quotation.taxEstimate;
+  const itemSubtotal = estimate ? estimate.subtotalMinor / 100 : sourceItems.reduce((sum, item) => sum + (Number(item.quantity) || 0) * (Number(item.rate) || 0), 0);
   const pctDiscount = itemSubtotal * (Number(quotation.pctDiscount) || 0) / 100;
-  const discountValue = Math.min(itemSubtotal, pctDiscount + (Number(quotation.flatDiscount) || 0));
-  const taxValue = Math.max(0, itemSubtotal - discountValue) * (Number(quotation.taxRate) || 0) / 100;
+  const discountValue = estimate ? estimate.discountMinor / 100 : Math.min(itemSubtotal, pctDiscount + (Number(quotation.flatDiscount) || 0));
+  const taxValue = estimate ? estimate.taxMinor / 100 : Math.max(0, itemSubtotal - discountValue) * (Number(quotation.taxRate) || 0) / 100;
   const invoiceModel = {
     documentTitle: "Quotation",
-    taxLabel: quotation.countryCode && quotation.countryCode !== "IN" ? "Tax (not calculated)" : "",
+    taxLabel: estimate ? "Estimated tax" : quotation.countryCode && quotation.countryCode !== "IN" ? "Tax (not calculated)" : "",
     documentSubtitle: "Price proposal",
     issueDateLabel: "Quotation date",
     expiryDateLabel: "Valid until",
@@ -61,7 +62,7 @@ export async function createQuotationPdfBlob(quotation) {
     globalTaxProfileSnapshot: null,
   };
   const subtotal = itemSubtotal + Math.max(0, Number(quotation.shipping) || 0);
-  const total = Number(quotation.total) || Math.max(0, itemSubtotal - discountValue) + taxValue + Math.max(0, Number(quotation.shipping) || 0);
+  const total = estimate ? estimate.totalMinor / 100 : Number(quotation.total) || Math.max(0, itemSubtotal - discountValue) + taxValue + Math.max(0, Number(quotation.shipping) || 0);
   const money = (value, currency) => {
     return formatMoney(Number(value || 0), currency || "INR");
   };

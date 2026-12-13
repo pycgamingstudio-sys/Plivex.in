@@ -13,7 +13,7 @@ test("new workspace onboarding follows country, business name, regional details,
   assert.match(source, /Skip mobile number/);
   assert.match(source, /getCountryFlag\(country.code\)/);
   assert.match(source, /businessType: workTypes\[0\]/);
-  assert.match(source, /optionalFeatures: getSuggestedWorkspaceFeatures\(workTypes\)/);
+  assert.match(source, /optionalFeatures: industry\?\.optionalFeatures \?\? getSuggestedWorkspaceFeatures\(workTypes\)/);
   assert.match(source, /localeCode, phone, taxType, taxNumber, workTypes/);
   assert.match(source, /workTypes.length === 0/);
 });
@@ -186,7 +186,7 @@ test("onboarding asks only Freelancer or Business and applies module defaults au
   const features = await read("../../lib/workspaceFeatures.js");
   assert.match(onboarding, /chooseWorkType\("freelancer"\)/);
   assert.match(onboarding, /chooseWorkType\("business"\)/);
-  assert.ok(onboarding.includes("optionalFeatures: getSuggestedWorkspaceFeatures(workTypes)"));
+  assert.ok(onboarding.includes("optionalFeatures: industry?.optionalFeatures ?? getSuggestedWorkspaceFeatures(workTypes)"));
   assert.doesNotMatch(onboarding, /Choose your optional features|type="checkbox"|WORKSPACE_FEATURE_CATALOG|toggleFeature/);
   assert.match(onboarding, /available in More Features/);
   assert.match(features, /\["expenses", "crm", "leads", "reports", "stock", "team", "inventoryWorkspace"\]/);

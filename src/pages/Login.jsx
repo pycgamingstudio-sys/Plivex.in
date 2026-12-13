@@ -1,4 +1,4 @@
-import { backend as db, APP_EDITION } from '@/api/backendClient';
+import { backend as db, APP_EDITION, supabase } from '@/api/backendClient';
 
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
@@ -128,6 +128,42 @@ export default function Login() {
           )}
         </Button>
       </form>
+      {import.meta.env.VITE_WORKSPACE_SSO_ENABLED === "true" && !getPendingInviteCode(inviteCode) && (
+        <CompanySignIn returnTo={returnTo} />
+      )}
     </AuthLayout>
   );
+}
+function CompanySignIn({ returnTo }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+
+  const start = async event => {
+    event.preventDefault();
+    const email = new FormData(event.currentTarget).get("companyEmail").trim();
+    const domain = email.slice(email.lastIndexOf("@") + 1).toLowerCase();
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: problem } = await supabase.auth.signInWithSSO({
+        domain,
+        options: { redirectTo: new URL(returnTo, window.location.origin).href, skipBrowserRedirect: true },
+      });
+      if (problem || !data?.url) throw new Error("Company sign-in is unavailable for this domain.");
+      window.location.assign(data.url);
+    } catch {
+      setError("Company sign-in is unavailable for this domain. Check with your workspace administrator.");
+      setBusy(false);
+    }
+  };
+
+  return <details className="mt-5 space-y-3 rounded-xl border p-3">
+    <summary className="cursor-pointer font-semibold text-[#123BB0]">Sign in with your company</summary>
+    <form className="space-y-2" onSubmit={start}>
+      <Label htmlFor="companyEmail">Company email</Label>
+      <Input id="companyEmail" name="companyEmail" type="email" autoComplete="email" required />
+      {error && <p role="alert" className="text-sm text-red-800">{error}</p>}
+      <Button type="submit" className="min-h-11 w-full rounded-xl bg-[#123BB0]" disabled={busy}>{busy ? "Connecting…" : "Continue with company sign-in"}</Button>
+    </form>
+  </details>;
 }

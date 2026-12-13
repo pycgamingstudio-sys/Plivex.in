@@ -54,3 +54,22 @@ export function resumeNovaWorkflowAfterApproval(workflow, { approved = false, no
   if (!approved) return { ok: true, workflow: { ...workflow, status: "cancelled", approvalRequired: false } };
   return { ok: true, workflow: { ...workflow, status: "ready", approvalRequired: false } };
 }
+
+
+export function summarizeNovaLowStockInventory(rows, totalRows) {
+  const sourceRows = Array.isArray(rows) ? rows : [];
+  const lowStock = sourceRows.filter((item) => item?.low_stock !== null && item?.low_stock !== undefined
+    && Number.isFinite(Number(item.quantity)) && Number.isFinite(Number(item.low_stock))
+    && Number(item.quantity) <= Number(item.low_stock));
+  const total = Number.isInteger(totalRows) && totalRows >= 0 ? totalRows : null;
+  const complete = total !== null && total <= sourceRows.length;
+  const summary = complete
+    ? String(lowStock.length) + " low-stock items found across " + String(sourceRows.length) + " stock rows."
+    : "At least " + String(lowStock.length) + " low-stock items found among the first " + String(sourceRows.length)
+      + (total === null ? " of an unknown number" : " of " + String(total)) + " stock rows; scan incomplete.";
+  return {
+    summary,
+    evidenceRefs: lowStock.slice(0, 50).map((item) => ({ itemId: item.id, itemName: String(item.name || "").slice(0, 100) })),
+    coverage: { scannedRows: sourceRows.length, totalRows: total, complete },
+  };
+}

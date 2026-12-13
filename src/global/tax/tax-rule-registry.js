@@ -581,8 +581,8 @@ export function normalizeSupabaseTaxRuleRow(row) {
     rateBps: Number(component?.rateBps),
     source: String(component?.source || row.source_url || ""),
   }));
-  if (components.some((component) => !component.id || !Number.isInteger(component.rateBps)
-    || component.rateBps < 0 || component.rateBps > 10000)) return null;
+  if (components.some((component) => !component.id || !Number.isFinite(component.rateBps)
+    || !Number.isInteger(component.rateBps * 10) || component.rateBps < 0 || component.rateBps > 10000)) return null;
   return {
     id: String(row.tax_code), version: String(row.version), countryCode, currencyCode,
     jurisdictionId: String(row.jurisdiction_id || ""),

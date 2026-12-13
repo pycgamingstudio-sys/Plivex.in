@@ -45,3 +45,22 @@ test("enforces deadline and cancellation without executing later steps", () => {
   assert.equal(advanceNovaWorkflow(make({ deadlineMs: 1000 }).workflow, { now: 20000 }).workflow.failure, "DEADLINE_EXCEEDED");
   assert.equal(advanceNovaWorkflow(make().workflow, { cancelled: true }).workflow.status, "cancelled");
 });
+
+
+test("low-stock summaries disclose when the 500-row inventory scan is capped", async () => {
+  const { summarizeNovaLowStockInventory } = await import("./assistant-agent-workflow.mjs");
+  const rows = Array.from({ length: 500 }, (_, index) => ({ id: String(index), name: "Item " + index, quantity: 1, low_stock: index < 4 ? 2 : 0 }));
+  const result = summarizeNovaLowStockInventory(rows, 640);
+  assert.equal(result.coverage.complete, false);
+  assert.equal(result.coverage.scannedRows, 500);
+  assert.equal(result.coverage.totalRows, 640);
+  assert.match(result.summary, /first 500 of 640 stock rows; scan incomplete/);
+  assert.equal(result.evidenceRefs.length, 4);
+});
+
+test("low-stock summaries report complete coverage when all rows were scanned", async () => {
+  const { summarizeNovaLowStockInventory } = await import("./assistant-agent-workflow.mjs");
+  const result = summarizeNovaLowStockInventory([{ id: "1", name: "Item", quantity: 1, low_stock: 2 }], 1);
+  assert.equal(result.coverage.complete, true);
+  assert.match(result.summary, /1 low-stock items found across 1 stock rows/);
+});

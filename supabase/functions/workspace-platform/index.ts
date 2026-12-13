@@ -1,8 +1,13 @@
+import { transactionalWhatsApp } from "./whatsapp-transaction.ts";
+import { handleNovaWhatsAppApp } from "./nova-whatsapp.ts";
+import {dispatchMarketing,unsubscribeMarketing} from "./marketing.ts";
+import { releaseContract, contractSigning } from "./contracts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
+import { decodePublicApiCursor, encodePublicApiCursor, normalizeLeadSourceRecord, normalizePublicApiLead, parsePublicApiLimit, publicApiError, routeMcpRequest } from "../_shared/public-api-contract.ts";
 import { getNovaDocumentSearchTerms, rankNovaDocumentKnowledgeRows } from "../_shared/assistant-document-knowledge.mjs";
 import { buildNovaSemanticChunkRows, chunkNovaSemanticDocumentText, mergeNovaSemanticAndLexicalResults, normalizeNovaSemanticEmbedding } from "../_shared/assistant-semantic-document-knowledge.mjs";
-import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval } from "../_shared/assistant-agent-workflow.mjs";
+import { createNovaWorkflow, advanceNovaWorkflow, resumeNovaWorkflowAfterApproval, summarizeNovaLowStockInventory } from "../_shared/assistant-agent-workflow.mjs";
 import { normalizeNovaInteractionFeedback } from "../_shared/assistant-interaction-feedback.mjs";
 import { analyzeNovaCausalEvidence } from "../_shared/assistant-causal-analysis.mjs";
 import { NOVA_RETRIEVAL_DEFAULTS, selectNovaRetrievalRuntimeConfig } from "../_shared/assistant-learning-runtime.mjs";
@@ -11,9 +16,10 @@ import { assertNovaLearningOwner as assertConfiguredNovaLearningOwner } from "..
 
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
-const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin && allowed(origin) ? origin : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-plivex-key, x-hub-signature-256", "Access-Control-Allow-Methods": "POST, OPTIONS" });
+const cors = (origin: string | null) => ({ "Access-Control-Allow-Origin": origin && allowed(origin) ? origin : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-plivex-key, x-hub-signature-256, idempotency-key, x-correlation-id, x-plivex-api-version", "Access-Control-Allow-Methods": "POST, OPTIONS" });
 const json = (body: unknown, status = 200, origin: string | null = null) => new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const encoder = new TextEncoder();
+const MAX_REQUEST_BYTES = 6 * 1024 * 1024;
 const MAX_FILE_BYTES = 4 * 1024 * 1024;
 const novaSemanticRagEnabled = () => Deno.env.get("NOVA_SEMANTIC_RAG_ENABLED") !== "false";
 type NovaRetrievalConfig = { chunkSize: number; overlap: number; topK: number; threshold: number };
@@ -63,6 +69,13 @@ async function setup(req: Request) {
 const canManage = (role: string) => ["admin", "manager"].includes(role);
 const canSign = (role: string) => ["admin", "manager", "accountant"].includes(role);
 
+async function requirePermission(ctx: any, permissionKey: string) {
+  const { data, error } = await ctx.admin.rpc("main_workspace_user_has_permission", {
+    p_workspace_id: ctx.workspaceId, p_user_id: ctx.user.id, p_permission_key: permissionKey,
+  });
+  if (error || data !== true) throw new Error("ACCESS_DENIED");
+}
+
 async function ensureBucket(admin: any, name: string, mimeTypes: string[]) {
   const { data, error } = await admin.storage.listBuckets();
   if (error) throw new Error("STORAGE_UNAVAILABLE");
@@ -73,6 +86,7 @@ async function ensureBucket(admin: any, name: string, mimeTypes: string[]) {
 }
 async function signatureCreate(ctx: any, body: any) {
   if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "document.sign");
   const signerName = clean(body.signerName, 160), signerEmail = clean(body.signerEmail, 254).toLowerCase();
   if (signerName.length < 2 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(signerEmail)) throw new Error("INVALID_SIGNER");
   const { data: invoice, error } = await ctx.admin.from("invoices").select("id,number,invoice_snapshot,status,total,currency,issue_date,due_date").eq("workspace_id", ctx.workspaceId).eq("id", body.invoiceId).maybeSingle();
@@ -120,6 +134,7 @@ async function signatureComplete(admin: any, req: Request, body: any) {
 }
 async function processOcr(ctx: any, body: any) {
   if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "document.ocr");
   const mime = clean(body.mimeType, 40);
   if (!["image/jpeg", "image/png", "image/webp", "application/pdf"].includes(mime)) throw new Error("UNSUPPORTED_FILE_TYPE");
   const bytes = fromBase64(clean(body.fileBase64, 6 * 1024 * 1024));
@@ -225,11 +240,11 @@ async function indexNovaSemanticDocument(ctx: any, jobId: string, extracted: Rec
     sourceName: String(extracted.source_name || ""), embeddingModel: NOVA_EMBEDDING_MODEL,
   });
   if (rows.length !== chunks.length) throw new Error("SEMANTIC_CHUNK_VALIDATION_FAILED");
-  const { error: deleteError } = await ctx.admin.from("nova_document_chunks").delete()
-    .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
-  if (deleteError) throw new Error("SEMANTIC_CHUNK_REPLACE_FAILED");
-  const { error } = await ctx.admin.from("nova_document_chunks").upsert(rows, { onConflict: "source_job_id,chunk_index" });
+  const { data, error } = await ctx.admin.rpc("nova_replace_document_chunks_if_opted_in", {
+    p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id, p_source_job_id: jobId, p_chunks: rows,
+  });
   if (error) throw new Error("SEMANTIC_CHUNK_SAVE_FAILED");
+  if (data !== rows.length) throw new Error("DOCUMENT_KNOWLEDGE_DISABLED");
 }
 async function getNovaRetrievalConfig(ctx: any): Promise<NovaRetrievalConfig> {
   try {
@@ -290,20 +305,21 @@ async function searchOcrKnowledge(ctx: any, body: any) {
     } catch {
       console.warn("Nova semantic document search unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id });
     }
-    const topSourceId = lexicalRows[0]?.source_id;
-    const sourceJob = topSourceId ? data.find((row) => row.id === topSourceId) : null;
-    if (sourceJob && Deno.env.get("GEMINI_API_KEY")) {
-      const { count, error: indexCheckError } = await ctx.admin.from("nova_document_chunks")
-        .select("id", { count: "exact", head: true })
-        .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", topSourceId);
-      if (!indexCheckError && !count) {
-        try {
-          await indexNovaSemanticDocument(ctx, sourceJob.id, sourceJob.extracted_data, retrievalConfig);
-          semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
-          semanticAvailable = true;
-          semanticBackfillCount = 1;
-        } catch {
-          console.warn("Nova lazy semantic backfill unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id, sourceJobId: topSourceId });
+    if (semanticAvailable) {
+      const topSourceId = lexicalRows[0]?.source_id;
+      const sourceJob = topSourceId ? data.find((row) => row.id === topSourceId) : null;
+      if (sourceJob && Deno.env.get("GEMINI_API_KEY")) {
+        const { count, error: indexCheckError } = await ctx.admin.from("nova_document_chunks")
+          .select("id", { count: "exact", head: true })
+          .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", topSourceId);
+        if (!indexCheckError && !count) {
+          try {
+            await indexNovaSemanticDocument(ctx, sourceJob.id, sourceJob.extracted_data, retrievalConfig);
+            semanticRows = await searchNovaSemanticDocuments(ctx, query, retrievalConfig);
+            semanticBackfillCount = 1;
+          } catch {
+            console.warn("Nova lazy semantic backfill unavailable", { workspaceId: ctx.workspaceId, userId: ctx.user.id, sourceJobId: topSourceId });
+          }
         }
       }
     }
@@ -319,26 +335,10 @@ async function unindexOcrKnowledge(ctx: any, body: any) {
   if (!["admin", "manager", "accountant", "employee"].includes(ctx.role)) throw new Error("ACCESS_DENIED");
   const jobId = clean(body.jobId, 36);
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(jobId)) throw new Error("INVALID_DOCUMENT_ID");
-  const { data: job, error } = await ctx.admin.from("document_ocr_jobs")
-    .select("id,extracted_data")
-    .eq("id", jobId)
-    .eq("workspace_id", ctx.workspaceId)
-    .eq("created_by", ctx.user.id)
-    .eq("status", "completed")
-    .maybeSingle();
-  if (error || !job) throw new Error("DOCUMENT_NOT_FOUND");
-  const extracted = job.extracted_data && typeof job.extracted_data === "object" ? job.extracted_data : {};
-  const { error: semanticDeleteError } = await ctx.admin.from("nova_document_chunks").delete()
-    .eq("workspace_id", ctx.workspaceId).eq("created_by", ctx.user.id).eq("source_job_id", jobId);
-  if (semanticDeleteError) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
-  const { data, error: updateError } = await ctx.admin.from("document_ocr_jobs")
-    .update({ extracted_data: { ...extracted, knowledge_enabled: false, document_text: null, source_name: null } })
-    .eq("id", jobId)
-    .eq("workspace_id", ctx.workspaceId)
-    .eq("created_by", ctx.user.id)
-    .select("id")
-    .maybeSingle();
-  if (updateError || !data) throw new Error("DOCUMENT_KNOWLEDGE_UPDATE_FAILED");
+  const { data, error } = await ctx.admin.rpc("nova_unindex_document_knowledge", {
+    p_workspace_id: ctx.workspaceId, p_created_by: ctx.user.id, p_source_job_id: jobId,
+  });
+  if (error || data !== true) throw new Error("DOCUMENT_SEMANTIC_UNINDEX_FAILED");
   return { ok: true, jobId };
 }
 
@@ -415,7 +415,7 @@ async function manageNovaLearning(ctx: any, body: any) {
     if (!evaluation.ok || !("baseline" in evaluation)) throw new Error("INVALID_RETRIEVAL_CANDIDATE_CONFIG");
     const { data, error } = await ctx.admin.rpc("nova_evaluate_learning_candidate", {
       p_candidate_id: candidateId, p_actor_id: ctx.user.id,
-      p_evaluation: { caseCount: evaluation.caseCount, baseline: evaluation.baseline, proposed: evaluation.proposed, adversarialPassed: evaluation.adversarialPassed, workspaceIsolationPassed: evaluation.workspaceIsolationPassed },
+      p_evaluation: { caseCount: evaluation.caseCount, baseline: evaluation.baseline, proposed: evaluation.proposed, untrustedSourceProvenancePassed: evaluation.untrustedSourceProvenancePassed, workspaceIsolationPassed: evaluation.workspaceIsolationPassed },
     });
     if (error || !data?.[0]) throw new Error("LEARNING_CANDIDATE_EVALUATION_FAILED");
     return { ok: true, evaluation: evaluation, candidate: data[0], evaluationSource: "bounded offline retrieval fixture benchmark; not a live customer-data benchmark" };
@@ -475,14 +475,11 @@ async function executeNovaSpecialistStep(ctx: any, step: any) {
     }));
     return { summary: "Verified aggregate Main Workspace counts loaded.", evidenceRefs: [], metrics: Object.fromEntries(counts) };
   }
-  const { data, error } = await ctx.admin.from("stock")
-    .select("id,name,quantity,low_stock").eq("workspace_id", ctx.workspaceId).limit(500);
+  const { data, error, count } = await ctx.admin.from("stock")
+    .select("id,name,quantity,low_stock", { count: "exact" })
+    .eq("workspace_id", ctx.workspaceId).order("id", { ascending: true }).limit(500);
   if (error) throw new Error("SPECIALIST_SOURCE_UNAVAILABLE");
-  const lowStock = (data || []).filter((item: any) => item.low_stock !== null && item.low_stock !== undefined && Number(item.quantity) <= Number(item.low_stock));
-  return {
-    summary: String(lowStock.length) + " low-stock items found.",
-    evidenceRefs: lowStock.slice(0, 50).map((item: any) => ({ itemId: item.id, itemName: String(item.name || "").slice(0, 100) })),
-  };
+  return summarizeNovaLowStockInventory(data || [], count);
 }
 
 function validUuid(value: unknown) {
@@ -602,43 +599,14 @@ async function loadNovaWorkflowEvents(ctx: any, workflowId: string) {
 
 async function whatsappSend(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
-  const accessToken = Deno.env.get("WHATSAPP_ACCESS_TOKEN"), phoneId = Deno.env.get("WHATSAPP_PHONE_NUMBER_ID");
-  if (!accessToken || !phoneId) throw new Error("WHATSAPP_PROVIDER_NOT_CONFIGURED");
-  const phone = clean(body.recipientPhone, 20);
-  if (!/^\+[1-9]\d{7,14}$/.test(phone) || body.consentConfirmed !== true || clean(body.consentStatement,500).length < 10) throw new Error("WHATSAPP_OPT_IN_REQUIRED");
-  const type = body.messageType === "text" ? "text" : "template";
-  const payload: any = { messaging_product: "whatsapp", recipient_type: "individual", to: phone.replace("+",""), type };
-  if (type === "template") {
-    const templateName = clean(body.templateName, 120);
-    if (!templateName) throw new Error("WHATSAPP_TEMPLATE_REQUIRED");
-    payload.template = { name: templateName, language: { code: clean(body.templateLanguage,12) || "en" }, ...(isObject(body.templateComponents) ? { components: body.templateComponents } : {}) };
-  } else {
-    const startedAt = Date.parse(body.customerInitiatedAt || "");
-    if (!Number.isFinite(startedAt) || startedAt > Date.now() || Date.now() - startedAt > 24 * 60 * 60 * 1000) throw new Error("WHATSAPP_24_HOUR_WINDOW_REQUIRED");
-    const text = clean(body.message, 4000); if (!text) throw new Error("WHATSAPP_MESSAGE_REQUIRED");
-    payload.text = { body: text };
-  }
-  const version = clean(Deno.env.get("WHATSAPP_GRAPH_VERSION") || "v22.0", 20);
-  const response = await fetch("https://graph.facebook.com/" + version + "/" + encodeURIComponent(phoneId) + "/messages", {
-    method: "POST", headers: { Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }, body: JSON.stringify(payload),
-  });
-  const result = await response.json().catch(() => ({}));
-  const providerId = result?.messages?.[0]?.id || null;
-  const status = response.ok ? "accepted" : "failed";
-  const { data, error } = await ctx.admin.from("whatsapp_delivery_logs").insert({
-    workspace_id: ctx.workspaceId, created_by: ctx.user.id, recipient_phone: phone, message_type: type,
-    template_name: type === "template" ? clean(body.templateName,120) : null, provider_message_id: providerId,
-    status, consent_confirmed: true, consent_statement: clean(body.consentStatement,500),
-    error_code: response.ok ? null : clean(result?.error?.code || "META_SEND_FAILED",80),
-  }).select("id,status,provider_message_id").single();
-  if (error) throw new Error("WHATSAPP_LOG_FAILED");
-  if (!response.ok) throw new Error("WHATSAPP_SEND_FAILED");
-  return { ok: true, message: data };
+  await requirePermission(ctx, "message.send");
+  return await transactionalWhatsApp(ctx, body);
 }
 async function apiManagement(ctx: any, body: any) {
   if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+  await requirePermission(ctx, "api.manage");
   if (body.action === "api-key.list") {
-    const { data, error } = await ctx.admin.from("public_api_keys").select("id,label,key_prefix,scopes,last_used_at,expires_at,revoked_at,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false});
+    const { data, error } = await ctx.admin.from("public_api_keys").select("id,label,key_prefix,scopes,last_used_at,expires_at,revoked_at,created_at,rotated_from").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false});
     if (error) throw new Error("API_KEY_LIST_FAILED");
     return { ok:true, keys:data || [] };
   }
@@ -647,11 +615,26 @@ async function apiManagement(ctx: any, body: any) {
     if (error || !data) throw new Error("API_KEY_REVOKE_FAILED");
     return { ok:true };
   }
+  if (body.action === "api-key.rotate") {
+    if (typeof body.keyId !== "string" || !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(body.keyId)) {
+      throw new Error("INVALID_API_KEY");
+    }
+    const prefix = "plx_" + crypto.randomUUID().replaceAll("-", "").slice(0, 6);
+    const secret = prefix + "_" + token(32);
+    const { data, error } = await ctx.admin.rpc("main_workspace_rotate_api_key", {
+      p_workspace: ctx.workspaceId, p_actor: ctx.user.id, p_previous: body.keyId,
+      p_prefix: prefix, p_hash: await sha256(secret),
+    });
+    if (error || !data) throw new Error("API_KEY_ROTATE_FAILED");
+    if (!data.ok) throw new Error(data.error);
+    return { ...data, secret };
+  }
+  if (body.action !== "api-key.create") throw new Error("UNKNOWN_ACTION");
   const label = clean(body.label,80);
   const scopeValues: unknown[] = Array.isArray(body.scopes) ? body.scopes as unknown[] : [];
   const scopes: string[] = [...new Set<string>(scopeValues.filter((scope): scope is string => typeof scope === "string"))];
-  const allowedScopes = ["workspace.read","invoices.read","clients.read","expenses.read","leads.read","inventory.read","suppliers.read","mcp.read"];
-  if (label.length < 2 || !scopes.length || scopes.length > 8 || scopes.some((s:string)=>!allowedScopes.includes(s)) || (scopes.includes("mcp.read") && !scopes.includes("workspace.read"))) throw new Error("INVALID_API_KEY");
+  const allowedScopes = ["workspace.read","invoices.read","clients.read","expenses.read","leads.read","leads.write","inventory.read","suppliers.read","mcp.read"];
+  if (label.length < 2 || !scopes.length || scopes.length > 9 || scopes.some((s:string)=>!allowedScopes.includes(s)) || (scopes.includes("mcp.read") && !scopes.includes("workspace.read"))) throw new Error("INVALID_API_KEY");
   const prefix = "plx_" + crypto.randomUUID().replaceAll("-","").slice(0,6); const secret = prefix + "_" + token(32), keyHash = await sha256(secret);
   const days = Math.min(365,Math.max(1,Number(body.expiryDays)||90));
   const { data, error } = await ctx.admin.from("public_api_keys").insert({ workspace_id:ctx.workspaceId,created_by:ctx.user.id,label,key_hash:keyHash,key_prefix:prefix,scopes,expires_at:new Date(Date.now()+days*86400000).toISOString() }).select("id,label,key_prefix,scopes,expires_at,created_at").single();
@@ -659,7 +642,24 @@ async function apiManagement(ctx: any, body: any) {
   await ctx.admin.from("workspace_audit_events").insert({ workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"api_key.created",entity_type:"api_key",entity_id:data.id,metadata:{scopes,expires_at:data.expires_at} });
   return { ok:true,key:data,secret };
 }
+type PublicApiCursor = { created_at: string; id: string };
+async function readPublicApiPage(admin: any, table: string, fields: string, workspaceId: string, limit: number, cursor: PublicApiCursor | null) {
+  let query = admin.from(table).select(fields).eq("workspace_id", workspaceId)
+    .order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
+  if (cursor) {
+    query = query.or("created_at.lt." + cursor.created_at + ",and(created_at.eq." + cursor.created_at + ",id.lt." + cursor.id + ")");
+  }
+  const { data, error } = await query;
+  if (error) return { data: null, error, hasMore: false, nextCursor: null };
+  const rows = Array.isArray(data) ? data : [];
+  const hasMore = rows.length > limit;
+  const pageRows = rows.slice(0, limit);
+  const last = pageRows[pageRows.length - 1];
+  return { data: pageRows, error: null, hasMore, nextCursor: hasMore && last ? encodePublicApiCursor(last) : null };
+}
 async function publicApi(req: Request, admin: any, body: any): Promise<any> {
+  const apiVersion = clean(req.headers.get("x-plivex-api-version") || body.apiVersion, 10);
+  if (apiVersion !== "v1") throw new Error("API_VERSION_UNSUPPORTED");
   const secret = clean(req.headers.get("x-plivex-key"),256);
   if (!secret) throw new Error("API_KEY_REQUIRED");
   const hash = await sha256(secret);
@@ -671,15 +671,49 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
   const businessInsightScopes = ["invoices.read","expenses.read","leads.read","inventory.read"];
   const canReadBusinessInsights = businessInsightScopes.every((requiredScope) => scope(requiredScope));
   const action = clean(body.action,80);
+  if (action === "leads.create") {
+    if (!scope("leads.write")) throw new Error("API_SCOPE_DENIED");
+    const rawIdempotencyKey = req.headers.get("idempotency-key") || "";
+    const idempotencyKey = clean(rawIdempotencyKey, 129);
+    if (!idempotencyKey) throw new Error("API_IDEMPOTENCY_KEY_REQUIRED");
+    if (idempotencyKey.length < 8 || idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey)) throw new Error("API_IDEMPOTENCY_KEY_INVALID");
+    const normalized = normalizePublicApiLead(body);
+    if (!normalized.ok) throw new Error(normalized.code);
+    const source = normalizeLeadSourceRecord(body.sourceRecord);
+    if (!source.ok) throw new Error("INVALID_SOURCE_RECORD");
+    const leadInput = normalized.value;
+    const sourceKey = source.record ? await sha256(JSON.stringify(source.record)) : null;
+    const requestHash = await sha256(JSON.stringify(sourceKey ? { leadInput, sourceKey } : leadInput));
+    const candidateCorrelation = req.headers.get("x-correlation-id") || "";
+    const correlationId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateCorrelation)
+      ? candidateCorrelation : crypto.randomUUID();
+    const { data, error } = await admin.rpc(sourceKey ? "main_workspace_api_create_source_lead" : "main_workspace_api_create_lead", {
+      p_api_key_id: key.id,
+      p_idempotency_key: idempotencyKey,
+      p_request_hash: requestHash,
+      p_correlation_id: correlationId,
+      p_name: leadInput.name,
+      p_company: leadInput.company,
+      p_email: leadInput.email,
+      p_phone: leadInput.phone,
+      p_requirement: leadInput.requirement,
+      p_value: leadInput.value,
+      ...(sourceKey ? { p_source_key: sourceKey } : {}),
+    });
+    if (error || !data?.ok) throw new Error(data?.error || "API_WRITE_FAILED");
+    await admin.from("public_api_keys").update({ last_used_at: new Date().toISOString() }).eq("id", key.id);
+    return { api_version: "v1", ...data };
+  }
   if(action.startsWith("mcp.") && (!scope("mcp.read") || !scope("workspace.read"))) throw new Error("API_SCOPE_DENIED");
+  if (action === "mcp.ping") return { jsonrpc:"2.0", id:body.id ?? null, result:{} };
   if (action === "mcp.initialize") return { jsonrpc:"2.0", id:body.id ?? null, result:{ protocolVersion:"2025-03-26", capabilities:{tools:{}}, serverInfo:{name:"Plivex Main Workspace",version:"1.0.0"} } };
   if (action === "mcp.tools/list") return { jsonrpc:"2.0", id:body.id ?? null, result:{ tools:[
     {name:"workspace_summary",description:"Read aggregate workspace settings and counts",inputSchema:{type:"object",properties:{},additionalProperties:false}},
-    ...(key.scopes.includes("invoices.read") ? [{name:"list_invoices",description:"List recent workspace invoices",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("clients.read") ? [{name:"list_clients",description:"List workspace clients",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("expenses.read") ? [{name:"list_expenses",description:"List recent workspace expenses",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("leads.read") ? [{name:"list_leads",description:"List workspace CRM leads",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
-    ...(key.scopes.includes("inventory.read") ? [{name:"list_low_stock",description:"List workspace low-stock inventory items",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("invoices.read") ? [{name:"list_invoices",description:"List recent workspace invoices",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("clients.read") ? [{name:"list_clients",description:"List workspace clients",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("expenses.read") ? [{name:"list_expenses",description:"List recent workspace expenses",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("leads.read") ? [{name:"list_leads",description:"List workspace CRM leads",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
+    ...(key.scopes.includes("inventory.read") ? [{name:"list_low_stock",description:"List workspace low-stock inventory items",inputSchema:{type:"object",properties:{limit:{type:"integer",minimum:1,maximum:100},cursor:{type:"string",maxLength:512}},additionalProperties:false}}] : []),
     ...(canReadBusinessInsights ? [{name:"business_insights",description:"Generate aggregate AI business insights without customer PII",inputSchema:{type:"object",properties:{},additionalProperties:false}}] : [])
   ] } };
   if (action === "mcp.tools/call") {
@@ -687,21 +721,28 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     const args = isObject(body.arguments) ? body.arguments : (isObject(body.params?.arguments) ? body.params.arguments : {});
     if (!key.scopes.includes("mcp.read") || !key.scopes.includes("workspace.read")) throw new Error("API_SCOPE_DENIED");
     if (name === "workspace_summary") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"workspace.summary",_workspaceId:key.workspace_id}))}]}};
-    if (name === "list_invoices") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"invoices.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
-    if (name === "list_clients") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"clients.list",_workspaceId:key.workspace_id,limit:args.limit}))}]}};
+    if (name === "list_invoices") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"invoices.list",_workspaceId:key.workspace_id,limit:args.limit,cursor:args.cursor}))}]}};
+    if (name === "list_clients") return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify(await publicApi(req,admin,{action:"clients.list",_workspaceId:key.workspace_id,limit:args.limit,cursor:args.cursor}))}]}};
     const mcpLists: Record<string,{action:string;table:string;scope:string;fields:string}> = {
-      list_expenses: {action:"expenses.list",table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status"},
-      list_leads: {action:"leads.list",table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code"},
-      list_low_stock: {action:"inventory.low_stock",table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id"}
+      list_expenses: {action:"expenses.list",table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status,created_at"},
+      list_leads: {action:"leads.list",table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code,created_at"},
+      list_low_stock: {action:"inventory.low_stock",table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id,created_at"}
     };
     const listTool = mcpLists[name];
     if (listTool) {
       if (!key.scopes.includes(listTool.scope)) throw new Error("API_SCOPE_DENIED");
-      const limit = Math.min(100, Math.max(1, Number(args.limit) || 50));
-      const {data,error} = await admin.from(listTool.table).select(listTool.fields).eq("workspace_id",key.workspace_id).limit(limit);
-      if (error) throw new Error("API_READ_FAILED");
-      const records = name === "list_low_stock" ? (data||[]).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock)) : (data||[]);
-      return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify({ok:true,records})}]}};
+      const limit = parsePublicApiLimit(args.limit);
+      if (limit === null) throw new Error("API_LIMIT_INVALID");
+      const cursor = decodePublicApiCursor(args.cursor);
+      if (args.cursor !== undefined && args.cursor !== null && args.cursor !== "" && !cursor) throw new Error("API_CURSOR_INVALID");
+      const page = await readPublicApiPage(admin, listTool.table, listTool.fields, key.workspace_id, limit, cursor);
+      if (page.error) throw new Error("API_READ_FAILED");
+      const records = name === "list_low_stock"
+        ? (page.data||[]).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock))
+        : (page.data||[]);
+      return {jsonrpc:"2.0",id:body.id ?? null,result:{content:[{type:"text",text:JSON.stringify({
+        ok:true,records,pagination:{limit,has_more:page.hasMore,next_cursor:page.nextCursor}
+      })}]}};
     }
     if (name === "business_insights") {
       if (!canReadBusinessInsights) throw new Error("API_SCOPE_DENIED");
@@ -733,19 +774,25 @@ async function publicApi(req: Request, admin: any, body: any): Promise<any> {
     return {ok:true,workspace:settings,metrics:{invoices:invoices||0,clients:clients||0}};
   }
   const listMap: Record<string,{table:string;scope:string;fields:string}> = {
-    "invoices.list":{table:"invoices",scope:"invoices.read",fields:"id,number,client_name,issue_date,due_date,status,total,currency"},
+    "invoices.list":{table:"invoices",scope:"invoices.read",fields:"id,number,client_name,issue_date,due_date,status,total,currency,created_at"},
     "clients.list":{table:"clients",scope:"clients.read",fields:"id,name,company,email,phone,created_at"},
-    "expenses.list":{table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status"},
-    "leads.list":{table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code"},
-    "inventory.low_stock":{table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id"},
+    "expenses.list":{table:"expenses",scope:"expenses.read",fields:"id,vendor,category,amount,date,currency_code,status,created_at"},
+    "leads.list":{table:"leads",scope:"leads.read",fields:"id,name,company,stage,value,score,next_follow_up_at,currency_code,created_at"},
+    "inventory.low_stock":{table:"stock",scope:"inventory.read",fields:"id,name,sku,quantity,low_stock,unit,warehouse_id,created_at"},
   };
   const target = listMap[action];
   if (!target || !scope(target.scope)) throw new Error("API_SCOPE_DENIED");
-  const {data,error: readError}=await admin.from(target.table).select(target.fields).eq("workspace_id",key.workspace_id).limit(Math.min(100,Math.max(1,Number(body.limit)||100)));
-  if(readError) throw new Error("API_READ_FAILED");
-  const records = action === "inventory.low_stock" ? (data||[]).filter((x:any)=>Number(x.quantity)<=Number(x.low_stock)) : (data||[]);
+  const requestedLimit = parsePublicApiLimit(body.limit);
+  if (requestedLimit === null) throw new Error("API_LIMIT_INVALID");
+  const cursor = decodePublicApiCursor(body.cursor);
+  if (body.cursor !== undefined && body.cursor !== null && body.cursor !== "" && !cursor) throw new Error("API_CURSOR_INVALID");
+  const page = await readPublicApiPage(admin, target.table, target.fields, key.workspace_id, requestedLimit, cursor);
+  if (page.error) throw new Error("API_READ_FAILED");
+  const records = action === "inventory.low_stock"
+    ? (page.data || []).filter((x:any)=>x.low_stock !== null && x.low_stock !== undefined && Number(x.quantity)<=Number(x.low_stock))
+    : (page.data || []);
   await admin.from("public_api_keys").update({last_used_at:new Date().toISOString()}).eq("id",key.id);
-  return {ok:true,records};
+  return {ok:true,api_version:"v1",records,pagination:{limit:requestedLimit,has_more:page.hasMore,next_cursor:page.nextCursor}};
 }
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
@@ -753,10 +800,48 @@ Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") return new Response("ok",{headers:cors(origin)});
   if (req.method !== "POST") return json({error:"Method not allowed"},405,origin);
   try {
-    const body = await req.json().catch(()=>({}));
+    const rawBody = await req.text();
+    if (encoder.encode(rawBody).byteLength > MAX_REQUEST_BYTES) return json({error:"REQUEST_TOO_LARGE"},413,origin);
+    let body: any;
+    try { body = JSON.parse(rawBody); } catch { return json({error:"INVALID_JSON"},400,origin); }
     if (!isObject(body)) return json({error:"Invalid request"},400,origin);
-    if (body.method === "notifications/initialized") return new Response(null,{status:202,headers:cors(origin)});
-    if (!body.action && typeof body.method === "string") body.action = body.method === "initialize" ? "mcp.initialize" : body.method === "tools/list" ? "mcp.tools/list" : body.method === "tools/call" ? "mcp.tools/call" : body.method;
+    const mcpRoute = routeMcpRequest(body);
+    if (mcpRoute.kind === "notification") return new Response(null,{status:202,headers:cors(origin)});
+    if (mcpRoute.kind === "invalid" || mcpRoute.kind === "unknown") {
+      const id = typeof body.id === "string" || typeof body.id === "number" ? body.id : null;
+      const invalid = mcpRoute.kind === "invalid";
+      return json({jsonrpc:"2.0",id,error:{code:invalid?-32600:-32601,message:invalid?"Invalid Request":"Method not found"}},200,origin);
+    }
+    if (mcpRoute.kind === "mcp") body = { id:body.id, params:body.params, action:mcpRoute.action };
+    if (body.action === "marketing.sweep") {
+      const secret=Deno.env.get("MARKETING_SCHEDULER_SECRET"), workspace=Deno.env.get("MARKETING_SENDER_WORKSPACE");
+      if (!secret || secret.length<32 || req.headers.get("x-marketing-scheduler")!==secret || !workspace) return json({error:"ACCESS_DENIED"},403,origin);
+      const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const due=await admin.from("workspace_marketing_campaigns").select("id,created_by").eq("workspace_id",workspace)
+        .eq("status","queued").is("deleted_at",null).lte("schedule_at",new Date().toISOString()).order("schedule_at").limit(10);
+      if(due.error)throw new Error("QUEUE_UNAVAILABLE");
+      const outcomes=[];
+      for(const campaign of due.data || []) {
+        try{outcomes.push(await dispatchMarketing({admin,workspaceId:workspace,user:{id:campaign.created_by}},campaign.id));}
+        catch{outcomes.push({ok:false,status:"Delivery needs review"});}
+      }
+      return json({ok:true,outcomes},200,origin);
+    }
+    if (body.action === "marketing.unsubscribe") {
+      const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      return json(await unsubscribeMarketing(admin,body.token),200,origin);
+    }
+    if (body.action === "lead.capture") {
+      const admin = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const {data,error} = await admin.rpc("main_workspace_capture_lead", {
+        p_key:body.key,p_id:body.id,p_name:body.name,p_email:body.email,p_company:body.company ?? null,
+      });
+      return json({ok:!error && data===true},error || data!==true ? 400 : 200,origin);
+    }
+    if (body.action === "contract.preview" || body.action === "contract.complete") {
+      const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      return json(await contractSigning(admin,req,body),200,origin);
+    }
     if (body.action === "signature.preview") return json(await signaturePreview(createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!),clean(body.token,256)),200,origin);
     if (body.action === "signature.complete") {
       const admin = createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -768,9 +853,20 @@ Deno.serve(async (req: Request) => {
     }
     const ctx = await setup(req);
     let result: any;
-    if (body.action === "signature.create") result = await signatureCreate(ctx,body);
+    if (body.action === "finance.entity_allocation" || body.action === "finance.fx_asset") {
+      const procedure = body.action === "finance.entity_allocation" ? "main_workspace_entity_allocation" : "main_workspace_fx_asset";
+      if (!isObject(body.input) || typeof body.operation !== "string") throw new Error("INVALID_FINANCE_REQUEST");
+      const {data,error}=await ctx.admin.rpc(procedure,{w:ctx.workspaceId,actor:ctx.user.id,operation:body.operation,p:body.input});
+      if(error) throw new Error("FINANCE_REVIEW_UNAVAILABLE");
+      result=data;
+    }
+    else if (body.action?.startsWith("nova.whatsapp.")) result = await handleNovaWhatsAppApp(ctx,body);
+    else if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
+    else if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
+    else if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
       if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "document.sign");
       const {data,error}=await ctx.admin.from("document_signing_requests").update({status:"revoked",updated_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("id",body.requestId).eq("status","pending").select("id").maybeSingle();
       if(error||!data) throw new Error("SIGN_REQUEST_REVOKE_FAILED");
       await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"document.signing_request_revoked",entity_type:"signature_request",entity_id:data.id,metadata:{}});
@@ -783,17 +879,30 @@ Deno.serve(async (req: Request) => {
     else if (body.action === "ocr.process") result = await processOcr(ctx,body);
     else if (body.action === "ocr.search") result = await searchOcrKnowledge(ctx,body);
     else if (body.action === "ocr.unindex") result = await unindexOcrKnowledge(ctx,body);
-    else if (body.action === "whatsapp.send") result = await whatsappSend(ctx,body);
+    else if (body.action === "whatsapp.send" || body.action === "whatsapp.request") result = await whatsappSend(ctx,body);
     else if (body.action === "whatsapp.list") {
       if (!canManage(ctx.role)) throw new Error("ACCESS_DENIED");
+      await requirePermission(ctx, "message.send");
       const {data,error}=await ctx.admin.from("whatsapp_delivery_logs").select("id,recipient_phone,message_type,template_name,status,error_code,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(50);
-      if(error) throw new Error("WHATSAPP_LIST_FAILED"); result={ok:true,messages:data||[]};
+      const { data: requests, error: requestsError } = await ctx.admin.from("workspace_approval_requests").select("id,status,consumed_at,approval_snapshot")
+        .eq("workspace_id",ctx.workspaceId).eq("requested_by",ctx.user.id).eq("action_type","whatsapp.transactional.send").order("created_at",{ascending:false}).limit(30);
+      if(error || requestsError) throw new Error("WHATSAPP_LIST_FAILED");
+      result={ok:true,messages:data||[],requests:(requests||[]).map(row=>({id:row.id,status:row.status,consumed_at:row.consumed_at,template:row.approval_snapshot?.name}))};
     } else if (body.action?.startsWith("api-key.")) result = await apiManagement(ctx,body);
     else throw new Error("UNKNOWN_ACTION");
     return json(result,200,origin);
   } catch (error) {
     const code = error instanceof Error ? error.message : "REQUEST_FAILED";
-    const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
+    if (req.headers.get("x-plivex-key")) {
+      const candidateRequestId = req.headers.get("x-correlation-id") || "";
+      const requestId = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(candidateRequestId)
+        ? candidateRequestId : crypto.randomUUID();
+      const apiError = publicApiError(code, requestId);
+      return json(apiError.body, apiError.status, origin);
+    }
+    const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" || code === "API_SCOPE_DENIED" ? 403 : code === "API_RATE_LIMITED" ? 429
+      : code === "API_KEY_REPLACEMENT_ALREADY_ACTIVE" || code === "API_KEY_NOT_ACTIVE" ? 409
+      : code === "IDEMPOTENCY_KEY_REUSED" || code === "IDEMPOTENCY_IN_PROGRESS" ? 409
       : code.includes("NOT_FOUND") ? 404 : code.includes("INVALID") || code.includes("REQUIRED") ? 400
       : code.includes("NOT_CONFIGURED") || code.includes("UNAVAILABLE") ? 503 : 500;
     return json({ok:false,error:code},status,origin);

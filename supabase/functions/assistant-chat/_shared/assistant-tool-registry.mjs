@@ -7,6 +7,7 @@
  * write tools until a server-side executor, permission rule and tests exist.
  */
 export const ASSISTANT_WRITE_TOOLS = Object.freeze({
+  create_task: { module: "tasks", approval: "user_confirmation", required: ["title"] },
   create_client: { module: "clients", approval: "user_confirmation", required: ["name"] },
   create_global_client: { module: "global_clients", approval: "user_confirmation", required: ["name"] },
   create_global_expense: { module: "global_expenses", approval: "user_confirmation", required: ["category", "amount", "currency_code"] },
@@ -28,6 +29,16 @@ export const ASSISTANT_WRITE_TOOLS = Object.freeze({
 });
 
 export const BUSINESS_MODULE_CATALOG = Object.freeze({
+  business_review: { readContext: true, writeTools: [], readTools: ["preview_business_review","run_business_review"] },
+  financial_intelligence: { readContext: true, writeTools: [], readTools: ["read_monthly_budget_report"] },
+  automation_runs: { readContext: true, writeTools: [], readTools: ["summarize_automation_runs"] },
+  imports: { readContext: true, writeTools: [], readTools: ["list_recent_imports"] },
+  hr: { readContext: true, writeTools: [], readTools: ["summarize_leave","list_my_payslips"] },
+  marketing: { readContext: true, writeTools: [], readTools: ["suggest_segment","draft_campaign","report_campaign_result"] },
+  pipelines: { readContext: true, writeTools: [], readTools: ["which_deals_likely_to_close","suggest_next_action","summarize_pipeline"] },
+  contracts: { readContext: true, writeTools: [], readTools: ["draft_contract_from_template", "summarize_contract", "flag_expiring"] },
+  support: { readContext: true, writeTools: [], readTools: ["draft_reply", "summarize_ticket", "suggest_priority"] },
+  tasks: { readContext: true, writeTools: ["create_task"], readTools: ["list_my_tasks", "summarize_overdue"] },
   clients: { readContext: true, writeTools: ["create_client"] },
   global_clients: { readContext: true, writeTools: ["create_global_client"] },
   global_expenses: { readContext: true, writeTools: ["create_global_expense"] },

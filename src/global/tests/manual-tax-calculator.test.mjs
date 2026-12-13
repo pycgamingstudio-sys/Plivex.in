@@ -40,3 +40,18 @@ test("manual calculator requires an explicitly supported treatment", () => {
   assert.equal(calculateManualTax({ ...base, taxTreatment: "unknown" }).code, "UNSUPPORTED_TAX_TREATMENT");
   assert.equal(calculateManualTax({ ...base, taxTreatment: "standard-rated" }).ok, true);
 });
+
+
+test("save-invoice bundled manual calculator stays in sync for fractional rates", async () => {
+  const { calculateManualTax: calculateEdgeTax } = await import("../../../supabase/functions/save-invoice/_shared/tax/manual-tax-calculator.js");
+  const input = {
+    countryCode:"CA",currencyCode:"CAD",currencyMinorUnits:2,amountMinor:10000,
+    priceMode:"exclusive",taxTreatment:"standard-rated",jurisdictionConfirmed:true,
+    components:[{id:"GST",name:"GST",rateBps:500},{id:"QST",name:"QST",rateBps:997.5}],
+  };
+  const globalResult = calculateManualTax(input);
+  const edgeResult = calculateEdgeTax(input);
+  assert.equal(edgeResult.ok,true,edgeResult.code);
+  assert.deepEqual(edgeResult,globalResult);
+  assert.equal(edgeResult.taxMinor,1498);
+});

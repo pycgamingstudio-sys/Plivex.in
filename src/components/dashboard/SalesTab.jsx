@@ -1,3 +1,4 @@
+import { copyQuotationShareLink } from "@/lib/invoiceShare";
 import PdfActionButton from "@/components/PdfActionButton";
 import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
@@ -8,9 +9,9 @@ import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 import { backend as db } from '@/api/backendClient';
 
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Plus, Eye, Trash2, ArrowRight, X, Search, ChevronDown, ChevronRight, FileText, CheckCircle2, Clock, Receipt as ReceiptIcon, RotateCcw, Bell, Printer } from "lucide-react";
-import { KEYS, loadList, saveList, removeItem, loadState, saveState } from "@/lib/stores";
+import { persistedRecordId, KEYS, loadList, saveList, removeItem, loadState, saveState } from "@/lib/stores";
 import { inputCls } from "@/lib/ui";
 import { money2, dateLabel, btnAccent, subPill, statusBadge } from "@/lib/dashboardData";
 import { paginate, totalPages } from "@/lib/paging";
@@ -32,7 +33,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     ? money2(amount, String(currency).trim().toUpperCase())
     : "Currency not recorded";
   const invoiceAmount = (record) => amountInRecordedCurrency(record?.total, recordedCurrency(record));
-  const { isAccountant } = useRole();
+  const { isAccountant, canAccessRoute } = useRole();
   const [sub, setSub] = useState(initialSub === "quotations" ? "quotations" : "invoices");
   const [invoices, setInvoices] = useState(() => loadList(KEYS.history, { includeCancelled: true }));
   const [quotations, setQuotations] = useState(() => loadList(KEYS.quotations));
@@ -153,6 +154,24 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     }
   }
 
+  async function copySecureQuotation(record) {
+    try {
+      const estimate = record.taxEstimate;
+      const subtotal = Number(record.items?.reduce((sum, item) => sum + Number(item.quantity) * Number(item.rate), 0));
+      const shipping = Number(record.shipping || 0);
+      const discount = estimate ? estimate.discountMinor / 100 : Math.min(subtotal, subtotal * Number(record.pctDiscount || 0) / 100 + Number(record.flatDiscount || 0));
+      await copyQuotationShareLink({ quotation: {
+        number: record.number, date: record.date, validUntil: record.validUntil, currency: record.currency,
+        businessName: record.business?.name, clientName: record.clientName, items: record.items,
+        subtotal, discount, shipping, tax: estimate ? estimate.taxMinor / 100 : Math.max(0, subtotal - discount) * Number(record.taxRate || 0) / 100,
+        total: estimate ? estimate.totalMinor / 100 : Number(record.total), notes: record.notes, terms: record.terms,
+      } });
+      toast({ title: "Secure quotation link copied" });
+    } catch (error) {
+      toast({ title: error.message || "Could not copy the quotation link", variant: "destructive" });
+    }
+  }
+
   function documentActions(record, mobile = false) {
     const isInvoice = sub === "invoices";
     const kind = isInvoice ? "invoice" : "quotation";
@@ -166,6 +185,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       <PdfActionButton action="share" onClick={() => shareDocument(record, isInvoice)}
         aria-label={`Share ${kind} PDF`} title={`Share ${kind} PDF`}
         className={`${base} text-emerald-700 hover:bg-emerald-50`} busy={sharing.busyKey === record.id} disabled={disabled}>{mobile && "Share"}</PdfActionButton>
+      {!isInvoice && <button type="button" className={base} disabled={disabled}
+        onClick={() => copySecureQuotation(record)}>Copy secure link</button>}
     </>;
   }
 
@@ -187,6 +208,12 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     const next = [qt, ...quotations];
     setQuotations(next); saveList(KEYS.quotations, next); setQOpen(false);
     trackStaffAction({ label: `Quotation ${qt.number} created for ${qt.clientName}`, type: "quotation" });
+  };
+  const requestSignature = async record => {
+    const id = await persistedRecordId(record.id);
+    if (!id) { alert("Save this record online before requesting a signature."); return; }
+    const params = new URLSearchParams({source:sub === "invoices" ? "invoice" : "quotation",id});
+    navigate("/workspace/contracts?" + params);
   };
   const resetFilters = () => { setQ(""); setFrom(""); setTo(""); setStatusFilter("all"); setPage(1); };
   const activeFilterCount = [q.trim(), from, to, statusFilter !== "all" ? statusFilter : ""].filter(Boolean).length;
@@ -241,9 +268,10 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         <SummaryCard label="Quotations" value={String(totalQuotes)} gradient="bg-gradient-to-br from-[#2563EB] to-[#3B82F6]" icon={FileText} badge="quotes" />
       </div>
 
-      <div className="flex gap-1.5 rounded-xl border border-[#E5E7EB] bg-white p-1.5">
+      <div className="flex flex-wrap gap-1.5 rounded-xl border border-[#E5E7EB] bg-white p-1.5">
         <button onClick={() => { setSub("invoices"); setPage(1); setExpanded(null); }} className={subPill(sub, "invoices")}>All Invoices</button>
         <button onClick={() => { setSub("quotations"); setPage(1); setExpanded(null); }} className={subPill(sub, "quotations")}>Quotations</button>
+        {canAccessRoute("/workspace/contracts") && <Link className="inline-flex items-center rounded-xl px-3 py-2 text-xs font-semibold text-[#123BB0] hover:bg-blue-50" to="/workspace/contracts">Contracts</Link>}
       </div>
 
       <div className="plivex-hover-lift overflow-hidden rounded-2xl border border-[#E8E7EF] bg-white shadow-[0_1px_2px_rgba(24,24,40,.03),0_8px_24px_rgba(24,24,40,.035)]">
@@ -371,7 +399,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
           </div>
         )}
 
-        {list.length > 0 && <div className="space-y-2.5 p-3 md:hidden">{rows.map((it) => { const open = expanded === it.id; const logs = paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date)}</span><button onClick={() => toggleStatus(it)} title="Change status" className={statusBadge(status) + " cursor-pointer"}>{status}</button></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status === "Pending" && <button onClick={() => sendReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? delInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="text-slate-700">{dateLabel(log.date)} · {log.method || "—"}</span><span className={statusBadge(log.status === "paid" ? "Paid" : "Pending")}>{log.status}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
+        {list.length > 0 && <div className="space-y-2.5 p-3 md:hidden">{rows.map((it) => { const open = expanded === it.id; const logs = paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date)}</span><button onClick={() => toggleStatus(it)} title="Change status" className={statusBadge(status) + " cursor-pointer"}>{status}</button></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status === "Pending" && <button onClick={() => sendReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? delInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700"><Trash2 className="h-3.5 w-3.5" />Delete</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="text-slate-700">{dateLabel(log.date)} · {log.method || "—"}</span><span className={statusBadge(log.status === "paid" ? "Paid" : "Pending")}>{log.status}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
 
         <div className="flex items-center justify-between border-t border-[#E5E7EB] px-4 py-3 text-[11px] text-slate-500">
           <span>{list.length} record{list.length !== 1 ? "s" : ""}</span>
@@ -403,7 +431,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       )}
 
       <PdfShareDialog sharing={sharing} />
-      {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
+      {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
     </div>
   );
 }

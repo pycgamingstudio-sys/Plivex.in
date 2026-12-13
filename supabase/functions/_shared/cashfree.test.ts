@@ -1,5 +1,13 @@
 import { resolvePlan } from "./cashfree.ts";
 
+Deno.test("Historical enterprise_yearly checkout still resolves to India Pro Yearly", () => {
+  const plan = resolvePlan("enterprise_yearly", "IN");
+  if (!plan.available || plan.plan.id !== "enterprise_yearly" || plan.plan.tier !== "pro" ||
+      plan.period !== "year" || plan.currency !== "INR" || plan.amountMinor !== 159900) {
+    throw new Error("Historical Pro Yearly checkout mapping changed");
+  }
+});
+
 Deno.test("Cashfree resolves only published India prices; international checkout is routed to Paddle", () => {
   const inr = resolvePlan("basic_monthly", "IN");
   if (!inr.available || inr.currency !== "INR" || inr.amountMinor !== 19900) throw new Error("India Basic price mismatch");

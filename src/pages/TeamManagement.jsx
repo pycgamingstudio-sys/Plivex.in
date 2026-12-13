@@ -42,6 +42,7 @@ export default function TeamManagement() {
 
   return (
     <div className="space-y-5">
+      <a href="/workspace/hr" className="inline-flex min-h-11 items-center rounded-xl border border-blue-100 bg-blue-50 px-3 text-sm font-semibold text-[#123BB0]">HR &amp; Payroll</a>
       <div className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div className="flex items-center gap-2.5">
           <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1749D8]/10 text-[#1749D8]"><UsersRound className="h-5 w-5" /></span>

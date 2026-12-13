@@ -1,8 +1,11 @@
+import AccountSecurity from "@/components/workspace/AccountSecurity";
+import WorkspaceAuditViewer from "@/components/workspace/WorkspaceAuditViewer";
+import NovaBudget from "@/components/workspace/NovaBudget";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useNavigate, useParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { isUnifiedBuild, supabase } from "@/api/backendClient";
-import { Copy, FileSignature, KeyRound, MessageCircle, ScanText, RefreshCw, ShieldCheck, Search, Landmark, Boxes, Workflow, Users, ArrowRight, BarChart3, Truck, CalendarClock, FileText, Activity } from "lucide-react";
+import { Copy, Link2, FileSignature, KeyRound, MessageCircle, ScanText, RefreshCw, ShieldCheck, Search, Landmark, Boxes, Workflow, Users, ArrowRight, BarChart3, Truck, CalendarClock, FileText, Activity } from "lucide-react";
 import WorkspaceEnterpriseControls from "@/components/workspace/WorkspaceEnterpriseControls";
 import WorkspaceRecurringInvoices from "@/components/workspace/WorkspaceRecurringInvoices";
 import WorkspaceSalesDocuments from "@/components/workspace/WorkspaceSalesDocuments";
@@ -11,6 +14,7 @@ import WorkspaceSerialTraceability from "@/components/workspace/WorkspaceSerialT
 import WorkspaceAnalyticsPanel from "@/components/workspace/WorkspaceAnalyticsPanel";
 import WorkspaceBankAccounting from "@/components/workspace/WorkspaceBankAccounting";
 import WorkspaceGSTCompliance from "@/components/workspace/WorkspaceGSTCompliance";
+import WorkspaceStage3Center, { LeadApprovalQueue } from "@/components/workspace/WorkspaceStage3Center";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { canAccessRoute } from "@/lib/roles";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
@@ -44,14 +48,14 @@ export default function WorkspacePlatformPage() {
   const [ocrResults,setOcrResults] = useState([]);
   const [indexForNova,setIndexForNova] = useState(false);
   const [phone,setPhone] = useState("");
-  const [messageType,setMessageType] = useState("template");
   const [templateName,setTemplateName] = useState("");
   const [templateLanguage,setTemplateLanguage] = useState("en");
-  const [message,setMessage] = useState("");
-  const [customerInitiatedAt,setCustomerInitiatedAt] = useState("");
+  const [templateValues,setTemplateValues] = useState("");
   const [consentStatement,setConsentStatement] = useState("");
   const [consent,setConsent] = useState(false);
   const [whatsappLogs,setWhatsappLogs] = useState([]);
+  const [whatsappRequests,setWhatsappRequests] = useState([]);
+  const [whatsappReference,setWhatsappReference] = useState(() => crypto.randomUUID());
   const [apiLabel,setApiLabel] = useState("");
   const [apiScopes,setApiScopes] = useState(["workspace.read","invoices.read","clients.read","mcp.read"]);
   const [apiKeys,setApiKeys] = useState([]);
@@ -59,7 +63,8 @@ export default function WorkspacePlatformPage() {
   const [busy,setBusy] = useState(false);
   const [error,setError] = useState("");
   const [notice,setNotice] = useState("");
-  const [activeGroup,setActiveGroup] = useState(groupMap[groupParam] || "integrations");
+  const [directoryGroup,setActiveGroup] = useState("integrations");
+  const activeGroup = groupMap[groupParam] || directoryGroup;
   const [search,setSearch] = useState("");
   useEffect(() => {
     if (groupParam && !groupMap[groupParam]) { navigate("/platform", { replace: true }); return; }
@@ -89,7 +94,7 @@ export default function WorkspacePlatformPage() {
       setApiKeys(result.keys || []);
     }
     if (toolParam === "whatsapp-cloud") {
-      try { const result = await invoke({ action: "whatsapp.list" }); setWhatsappLogs(result.messages || []); }
+      try { const result = await invoke({ action: "whatsapp.list" }); setWhatsappLogs(result.messages || []); setWhatsappRequests(result.requests || []); }
       catch { setWhatsappLogs([]); }
     }
   }, [workspaceId, invoke, toolParam]);
@@ -145,24 +150,44 @@ export default function WorkspacePlatformPage() {
     await invoke({action:"ocr.unindex",jobId});
     setOcrResults(current=>current.map(item=>item.jobId===jobId?{...item,extracted:{...item.extracted,knowledge_enabled:false,document_text:null}}:item));
   },"Document text removed from Nova knowledge.");
-  const sendWhatsapp = (e) => {
-    e.preventDefault();
-    return run(async()=>invoke({action:"whatsapp.send",recipientPhone:phone,messageType,templateName,templateLanguage,message,customerInitiatedAt,consentConfirmed:consent,consentStatement}),"WhatsApp request submitted. Check delivery status for the final result.");
+  const requestWhatsApp = event => {
+    event.preventDefault();
+    return run(async () => {
+      await invoke({ action: "whatsapp.request", reference: whatsappReference, recipientPhone: phone,
+        templateName, templateLanguage, templateBodyValues: templateValues.split("\n").map(value=>value.trim()).filter(Boolean), consentConfirmed: consent, consentStatement });
+      setWhatsappReference(crypto.randomUUID());
+    }, "Approval requested. Another administrator must approve it in Team & approvals.");
+  };
+  const sendWhatsapp = requestId => {
+    if (!window.confirm("Send the approved transactional message?")) return;
+    return run(() => invoke({ action: "whatsapp.send", reference: requestId }), "Submitted to WhatsApp. Check delivery status.");
   };
   const createKey = (e) => {
     e.preventDefault();
     return run(async()=>{const result=await invoke({action:"api-key.create",label:apiLabel,scopes:apiScopes,expiryDays:90});setNewSecret(result.secret);setApiLabel("");return result;},"API key created. Copy and store the secret now; it will not be shown again.");
   };
+  const rotateKey = key => {
+    if (!window.confirm("Create a replacement with the same permissions? The old key will work for up to 24 hours.")) return;
+    setNewSecret("");
+    return run(async () => {
+      const result = await invoke({ action: "api-key.rotate", keyId: key.id }).catch(problem => {
+        if (problem.message === "API_KEY_REPLACEMENT_ALREADY_ACTIVE") throw new Error("A replacement already exists for this key. Refresh to see it.");
+        if (problem.message === "API_KEY_NOT_ACTIVE") throw new Error("This API key has expired or been revoked.");
+        throw problem;
+      });
+      setNewSecret(result.secret);
+      setNotice("Replacement created. Update your integration before " + new Date(result.previous_expires_at).toLocaleString() + ".");
+    });
+  };
   const toggleScope = (scope) => setApiScopes(current=>current.includes(scope)?current.filter(x=>x!==scope):[...current,scope]);
-  const scopes=["workspace.read","invoices.read","clients.read","expenses.read","leads.read","inventory.read","suppliers.read","mcp.read"];
+  const scopes=["workspace.read","invoices.read","clients.read","expenses.read","leads.read","leads.write","inventory.read","suppliers.read","mcp.read"];
   const isAdmin = ["admin","manager"].includes(user?.role);
   const toolDirectory = {
-    integrations: [{ slug: "signature-audit", title: "Electronic signatures", description: "Create and manage secure, expiring signature requests.", Icon: FileSignature }, { slug: "document-ocr", title: "Document OCR & AI", description: "Extract review-ready information from business documents.", Icon: ScanText }, { slug: "whatsapp-cloud", title: "WhatsApp Cloud", description: "Manage customer messaging with consent and delivery tracking.", Icon: MessageCircle }, { slug: "public-api", title: "Public API & MCP", description: "Create scoped API keys and connect approved integrations.", Icon: KeyRound }],
-    finance: [{ slug: "gst-compliance", title: "GST compliance", description: "Work with tax compliance and return preparation tools.", Icon: Landmark }, { slug: "bank-accounting", title: "Bank & accounting", description: "Reconcile bank activity and manage accounting workflows.", Icon: RefreshCw }, { slug: "analytics", title: "Business analytics", description: "Explore business performance and financial insights.", Icon: BarChart3 }],
+    integrations: [{ slug: "provider-setup", title: "Provider setup", description: "Check what you need for Shopify, marketplaces, Meta and payments.", Icon: Link2 }, { slug: "developer-docs", to: "/developers", title: "Developer Docs", description: "API examples, permissions, key rotation and webhook setup.", Icon: FileText }, { slug: "signature-audit", title: "Electronic signatures", description: "Create and manage secure, expiring signature requests.", Icon: FileSignature }, { slug: "document-ocr", title: "Document OCR & AI", description: "Extract review-ready information from business documents.", Icon: ScanText }, { slug: "whatsapp-cloud", title: "WhatsApp Cloud", description: "Manage customer messaging with consent and delivery tracking.", Icon: MessageCircle }, { slug: "public-api", title: "Public API & MCP", description: "Create scoped API keys and connect approved integrations.", Icon: KeyRound }, { slug: "integration-registry", title: "Integration registry", description: "Track provider setup and evidence-based connection status.", Icon: ShieldCheck }, { slug: "automation-rules", title: "Business automations", description: "Create event-driven review tasks with an auditable run history.", Icon: Workflow }, { slug: "document-vault", title: "Private document vault", description: "Organise business files in private workspace storage.", Icon: FileText }],
+    finance: [{ slug: "financial-intelligence", to: "/workspace/financial-intelligence", title: "Financial Intelligence", description: "Cash forecast, budgets, profitability and source entries.", Icon: BarChart3 }, { slug: "gst-compliance", title: "GST compliance", description: "Work with tax compliance and return preparation tools.", Icon: Landmark }, { slug: "bank-accounting", title: "Bank & accounting", description: "Reconcile bank activity and manage accounting workflows.", Icon: RefreshCw }, { slug: "analytics", title: "Business analytics", description: "Explore business performance and financial insights.", Icon: BarChart3 }],
     inventory: [{ slug: "serial-traceability", title: "Serial traceability", description: "Track serialised items and their movement history.", Icon: Boxes }],
     operations: [{ slug: "supplier-portal", title: "Supplier portal", description: "Coordinate supplier onboarding and collaboration.", Icon: Truck }, { slug: "sales-documents", title: "Sales documents", description: "Prepare sales orders and supporting business documents.", Icon: FileText }, { slug: "recurring-invoices", title: "Recurring invoices", description: "Manage repeat billing schedules and invoice runs.", Icon: CalendarClock }],
-    security: [
-      { slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity },
+    security: [{ slug: "account-security", title: "Account security & audit", description: "Manage your authenticator, sign out other sessions and review the workspace audit log.", Icon: ShieldCheck }, { slug: "enterprise-controls", title: "Team & approvals", description: "Manage workspace controls, approvals and delegated access.", Icon: Activity }, { slug: "automation-approvals", title: "Automation approvals", description: "Review proposed CRM changes before they take effect.", Icon: Workflow },
       ...(showTeamManagement ? [{
         slug: "team-management", to: "/team-management", title: "Team management",
         description: "Invite team members and manage their workspace roles.", Icon: Users,
@@ -250,6 +275,25 @@ export default function WorkspacePlatformPage() {
          <div><p className="text-[10px] font-bold uppercase tracking-[0.16em] text-blue-700">Selected workspace</p><h2 className="mt-1 text-lg font-bold text-slate-950">{({integrations:"Connected apps",finance:"Finance & tax",inventory:"Inventory traceability",operations:"Sales & suppliers",security:"Team & approvals"})[activeGroup]}</h2></div>
          <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-[10px] font-semibold text-slate-500">Changes are saved to this workspace</span>
        </div>
+       {toolParam === "account-security" && <div className="space-y-4">
+         <AccountSecurity key={user.id} />
+         <WorkspaceAuditViewer key={workspaceId} workspaceId={workspaceId} />
+       </div>}
+       {toolParam === "provider-setup" && <section className="grid gap-3 sm:grid-cols-2">
+         {[
+           ["Shopify", "Create a Shopify app and configure its signing secret. Use Integration registry to verify an inbound test event.", "/platform/integrations/integration-registry"],
+           ["IndiaMART", "Request CRM lead API access for your seller account. Provider format still needs verification.", "/developers"],
+           ["TradeIndia", "Confirm which lead export or API access your seller plan includes. Provider format still needs verification.", "/developers"],
+           ["Meta Lead Ads", "Confirm that your Meta app and Page can access lead forms. Provider format still needs verification.", "/developers"],
+           ["Cashfree", "Use a sandbox merchant account to check the existing India payment flow.", "/platform/integrations/integration-registry"],
+           ["Paddle", "Use a sandbox seller account to check the existing international subscription flow.", "/platform/integrations/integration-registry"],
+         ].map(([provider, instructions, path]) => <article key={provider} className="space-y-2 rounded-2xl border border-blue-100 bg-blue-50/60 p-4">
+           <h3 className="font-semibold">{provider}</h3>
+           <p className="text-xs font-semibold text-amber-900">PENDING CREDENTIALS · Provider setup</p>
+           <p className="text-sm">{instructions}</p>
+           <Link className="inline-flex min-h-11 items-center font-semibold text-[#123BB0] underline" to={path}>{path === "/developers" ? "API guide" : "Integration registry"}</Link>
+         </article>)}
+       </section>}
        {activeGroup==="integrations"&&<div className="space-y-4">{toolParam==="signature-audit"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><FileSignature className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Electronic signature audit</h2></div>
       <p className="mt-1 text-xs text-slate-500">Creates a one-time, expiring signing link and immutable consent/audit record. This is not a qualified eIDAS, Aadhaar eSign or government-certified signature.</p>
@@ -269,16 +313,26 @@ export default function WorkspacePlatformPage() {
       {ocrResults.map(r=><article key={r.jobId} className="mt-3 rounded-lg border p-3"><div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm font-semibold">{r.name}</p>{r.extracted?.knowledge_enabled&&<button type="button" className={secondary} disabled={busy} onClick={()=>unindexOcrDocument(r.jobId)}>Remove from Nova knowledge</button>}</div><pre className="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-3 text-xs">{JSON.stringify({...r.extracted,document_text:undefined},null,2)}</pre></article>)}
     </section>}
     {toolParam==="whatsapp-cloud"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
-      <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">WhatsApp Cloud messaging</h2></div>
-      <p className="mt-1 text-xs text-slate-500">Requires Meta WhatsApp Cloud credentials in Supabase secrets, an approved template outside the 24-hour customer-service window, and recorded opt-in evidence.</p>
-      <form onSubmit={sendWhatsapp} className="mt-4 grid gap-2 sm:grid-cols-2">
+      <div className="flex items-center gap-2"><MessageCircle className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">WhatsApp Cloud messaging</h2></div>
+      <p className="mt-1 text-xs text-slate-500">Use an approved Meta utility template for a reminder or receipt. Another administrator must approve the send. Daily workspace limit is 25.</p>
+      <form onSubmit={requestWhatsApp} className="mt-4 grid gap-2 sm:grid-cols-2">
         <input className={field} required placeholder="Recipient phone (+country code)" value={phone} onChange={e=>setPhone(e.target.value)}/>
-        <select className={field} value={messageType} onChange={e=>setMessageType(e.target.value)}><option value="template">Approved template</option><option value="text">Free-form (24-hour window)</option></select>
-        {messageType==="template"?<><input className={field} required placeholder="Approved Meta template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/><input className={field} placeholder="Template language (en)" value={templateLanguage} onChange={e=>setTemplateLanguage(e.target.value)}/></>:<><textarea className={field} required maxLength={4000} placeholder="Message" value={message} onChange={e=>setMessage(e.target.value)}/><input className={field} required type="datetime-local" value={customerInitiatedAt} onChange={e=>setCustomerInitiatedAt(e.target.value)}/></>}
+        <input className={field} required placeholder="Approved Meta template name" value={templateName} onChange={e=>setTemplateName(e.target.value)}/>
+        <input className={field} placeholder="Template language (en)" value={templateLanguage} onChange={e=>setTemplateLanguage(e.target.value)}/>
+        <label className="text-sm sm:col-span-2">Template body values (optional, one per line)
+          <textarea className={field} maxLength={1500} value={templateValues} onChange={e=>setTemplateValues(e.target.value)} />
+        </label>
         <input className={field+" sm:col-span-2"} required minLength={10} maxLength={500} placeholder="Customer opt-in evidence" value={consentStatement} onChange={e=>setConsentStatement(e.target.value)}/>
         <label className="flex items-center gap-2 text-sm sm:col-span-2"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/>Customer has explicitly opted in to receive WhatsApp messages.</label>
-        <button className={primary+" sm:col-span-2"} disabled={busy||!consent}>Send WhatsApp message</button>
+        <button className={primary+" sm:col-span-2"} disabled={busy||!consent}>Request send approval</button>
       </form>
+      <div className="mt-4 space-y-2"><h3 className="text-sm font-semibold">My send requests</h3>
+        <Link className="text-sm font-semibold text-[#123BB0] underline" to="/platform/security/enterprise-controls">Open Team &amp; approvals</Link>
+        {whatsappRequests.map(item => <div key={item.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-sm">
+          <span>{item.template} · {item.consumed_at ? "Submitted for delivery" : item.status}</span>
+          {item.status === "approved" && !item.consumed_at && <button type="button" className={primary} disabled={busy} onClick={() => sendWhatsapp(item.id)}>Send approved message</button>}
+        </div>)}
+      </div>
       <div className="mt-4"><h3 className="text-sm font-semibold">Recent delivery statuses</h3>{whatsappLogs.length?whatsappLogs.map(x=><p key={x.id} className="border-t py-2 text-xs">{x.recipient_phone} · {x.message_type} · {x.status} · {new Date(x.created_at).toLocaleString()}</p>):<p className="mt-2 text-xs text-slate-500">No messages recorded yet.</p>}</div>
     </section>}
     {toolParam==="public-api"&&<section className="rounded-2xl border bg-white p-4 sm:p-5">
@@ -286,13 +340,21 @@ export default function WorkspacePlatformPage() {
       <p className="mt-1 text-xs text-slate-500">Scoped, hashed, revocable and expiring keys. The secret is displayed once; keep it on a trusted server, never in browser code.</p>
       <form onSubmit={createKey} className="mt-4 space-y-3"><input className={field} required minLength={2} maxLength={80} placeholder="API key label" value={apiLabel} onChange={e=>setApiLabel(e.target.value)}/><div className="flex flex-wrap gap-3 text-xs">{scopes.map(s=><label key={s} className="flex items-center gap-1"><input type="checkbox" checked={apiScopes.includes(s)} onChange={()=>toggleScope(s)}/>{s}</label>)}</div><button className={primary} disabled={busy||!apiScopes.length}>Create API key</button></form>
       {newSecret&&<div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-sm font-semibold">Copy this secret now</p><code className="mt-1 block break-all text-xs">{newSecret}</code><button className={secondary+" mt-2"} type="button" onClick={()=>navigator.clipboard.writeText(newSecret)}><Copy className="mr-1 inline h-3.5 w-3.5"/>Copy secret</button></div>}
-      <div className="mt-4 space-y-2">{apiKeys.map(k=><div key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{k.label} · {k.key_prefix} · expires {new Date(k.expires_at).toLocaleDateString()}</span>{k.revoked_at?<span className="text-slate-500">Revoked</span>:<button type="button" className={secondary} disabled={busy} onClick={()=>run(()=>invoke({action:"api-key.revoke",keyId:k.id}),"API key revoked.")}>Revoke</button>}</div>)}</div>
-      <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs"><p className="font-semibold"><ShieldCheck className="mr-1 inline h-3.5 w-3.5"/>MCP endpoint</p><code className="mt-1 block break-all">{mcpUrl}</code><p className="mt-2">Use the Supabase publishable/anon key as apikey and your Plivex key as x-plivex-key. Available read tools: workspace_summary, list_invoices, list_clients, business_insights.</p></div>
-    </section>}</div>}
+      <div className="mt-4 space-y-2">{apiKeys.map(k=><div key={k.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{k.label} · {k.key_prefix} · expires {new Date(k.expires_at).toLocaleDateString()}</span>{k.revoked_at ? <span className="text-slate-500">Revoked</span> : <div className="flex flex-wrap gap-2">
+        <button type="button" className={secondary} disabled={busy || Date.parse(k.expires_at) <= Date.now() || apiKeys.some(candidate => candidate.rotated_from === k.id && !candidate.revoked_at && Date.parse(candidate.expires_at) > Date.now())}
+          onClick={() => rotateKey(k)}>Rotate</button>
+        <button type="button" className={secondary} disabled={busy} onClick={() => run(() => invoke({ action: "api-key.revoke", keyId: k.id }), "API key revoked.")}>Revoke</button>
+      </div>}</div>)}</div>
+      <div className="mt-4 rounded-lg bg-slate-50 p-3 text-xs"><p className="font-semibold"><ShieldCheck className="mr-1 inline h-3.5 w-3.5"/>MCP endpoint</p><code className="mt-1 block break-all">{mcpUrl}</code><p className="mt-2">Send x-plivex-api-version: v1 and x-plivex-key. Read endpoints support cursor pagination (limit 1–100). The leads.write scope enables POST-style leads.create with an Idempotency-Key; other business writes are not exposed.</p></div>
+    </section>}{["integration-registry","automation-rules","document-vault"].includes(toolParam) && <WorkspaceStage3Center section={toolParam}/>}</div>}
        {activeGroup==="finance"&&<div className="space-y-4">{toolParam==="gst-compliance"&&<WorkspaceGSTCompliance/>}{toolParam==="bank-accounting"&&<WorkspaceBankAccounting/>}{toolParam==="analytics"&&<WorkspaceAnalyticsPanel/>}</div>}
        {activeGroup==="inventory"&&<div className="space-y-4">{toolParam==="serial-traceability"&&<WorkspaceSerialTraceability/>}</div>}
        {activeGroup==="operations"&&<div className="space-y-4">{toolParam==="supplier-portal"&&<WorkspaceSupplierPortal/>}{toolParam==="sales-documents"&&<WorkspaceSalesDocuments/>}{toolParam==="recurring-invoices"&&<WorkspaceRecurringInvoices/>}</div>}
-       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<WorkspaceEnterpriseControls/>}</div>}
+       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}
+        {toolParam==="automation-approvals"&&(isAdmin
+          ? <LeadApprovalQueue key={workspaceId} workspaceId={workspaceId} role={user.role} userId={user.id}/>
+          : <p role="status" className="rounded-xl border bg-white p-4 text-sm text-slate-700">Ask a workspace admin or manager to open automation approvals.</p>)}
+       </div>}
      </section>}
    </div>;
 }

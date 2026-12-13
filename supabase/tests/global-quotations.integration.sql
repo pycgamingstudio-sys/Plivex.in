@@ -1,6 +1,7 @@
 \set ON_ERROR_STOP on
 -- Runs against the disposable Global migration replay fixture only.
-SET ROLE service_role;
+BEGIN;
+SET LOCAL ROLE service_role;
 DO $global_quotations$
 DECLARE
   v_created jsonb;
@@ -14,6 +15,15 @@ DECLARE
   v_quote_id uuid;
   v_invoice_id uuid;
   v_invoice global.invoices%rowtype;
+  v_issued jsonb;
+  v_payment jsonb;
+  v_payment_id uuid;
+  v_issue_key uuid := 'afe00000-0000-4000-8000-000000000001';
+  v_payment_key uuid := 'afe00000-0000-4000-8000-000000000002';
+  v_workspace constant uuid := 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+  v_actor constant uuid := '66666666-6666-4666-8666-666666666666';
+  v_tax_context constant jsonb := '{"registration_confirmed":true,"place_of_supply_confirmed":true,"tax_category_confirmed":true,"tax_category":"standard-rated","mode":"automatic","price_mode":"exclusive","place_of_supply":"United Kingdom"}';
+
   v_key uuid := 'b1111111-1111-4111-8111-111111111111';
   v_unaccepted_key uuid := 'b2222222-2222-4222-8222-222222222222';
 BEGIN
@@ -122,6 +132,40 @@ BEGIN
     RAISE EXCEPTION 'Quotation conversion retry was not idempotent: %',v_convert_retry;
   END IF;
 
+  UPDATE global.business_profiles SET legal_name='Workspace A Ltd',address='10 Example Street',
+    tax_registration_number='GB123456789',tax_registration_type='VAT',
+    tax_registration_status='registered',tax_registration_effective_from='2026-01-01'
+  WHERE workspace_id=v_workspace;
+
+  v_issued := public.global_issue_invoice(v_actor,v_workspace,v_invoice_id,v_tax_context,v_issue_key);
+  IF v_issued->'invoice'->>'status' IS DISTINCT FROM 'issued'
+    OR (v_issued->'invoice'->>'tax_minor')::bigint IS DISTINCT FROM 1900
+    OR (v_issued->'invoice'->>'total_minor')::bigint IS DISTINCT FROM 11400 THEN
+    RAISE EXCEPTION 'Converted invoice did not issue with the expected VAT and net quote amount: %',v_issued;
+  END IF;
+  PERFORM public.global_issue_invoice(v_actor,v_workspace,v_invoice_id,v_tax_context,v_issue_key);
+
+  v_payment := public.global_record_invoice_payment(v_actor,v_workspace,v_invoice_id,
+    11400,'GBP',current_date,'bank_transfer','QUOTE-E2E-PAY','Converted quote paid',v_payment_key);
+  IF v_payment->'invoice'->>'status' IS DISTINCT FROM 'paid' THEN
+    RAISE EXCEPTION 'Converted invoice could not be settled: %',v_payment;
+  END IF;
+  PERFORM public.global_record_invoice_payment(v_actor,v_workspace,v_invoice_id,
+    11400,'GBP',current_date,'bank_transfer','QUOTE-E2E-PAY','Converted quote paid',v_payment_key);
+
+  SELECT id INTO STRICT v_payment_id FROM global.invoice_payments
+    WHERE workspace_id=v_workspace AND invoice_id=v_invoice_id AND amount_minor=11400;
+  IF (SELECT count(*) FROM global.journal_entries
+      WHERE workspace_id=v_workspace AND currency_code='GBP'
+      AND ((source_type='invoice_issued' AND source_id=v_invoice_id)
+        OR (source_type='invoice_payment' AND source_id=v_payment_id))) <> 2 THEN
+    RAISE EXCEPTION 'Quote-to-payment lifecycle did not create one journal for each posted transaction';
+  END IF;
+  IF EXISTS (
+    SELECT j.id FROM global.journal_entries j JOIN global.journal_entry_lines l ON l.journal_entry_id=j.id
+    WHERE j.workspace_id=v_workspace AND j.source_id IN (v_invoice_id,v_payment_id)
+    GROUP BY j.id HAVING sum(l.debit_minor)<>11400 OR sum(l.credit_minor)<>11400
+  ) THEN RAISE EXCEPTION 'Converted invoice or payment journal did not balance at the issued total'; END IF;
   IF has_function_privilege('anon','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')
     OR has_function_privilege('authenticated','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE')
     OR NOT has_function_privilege('service_role','public.global_manage_quotation(uuid,uuid,text,uuid,uuid,text,date,date,text,jsonb,text,uuid)','EXECUTE') THEN
@@ -130,4 +174,4 @@ BEGIN
   RAISE NOTICE 'PASS Global quotations: isolated model, totals, idempotency, status lifecycle, accepted-only conversion, invoice draft and payment isolation';
 END;
 $global_quotations$;
-RESET ROLE;
+ROLLBACK;

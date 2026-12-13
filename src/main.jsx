@@ -4,6 +4,14 @@ import App from '@/App.jsx'
 import AppErrorBoundary from '@/components/AppErrorBoundary'
 import '@/index.css'
 
+if (import.meta.env.PROD && "serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/workspace-sw.js").catch(() => {
+      // The workspace stays available when the browser disables offline support.
+    });
+  }, { once: true });
+}
+
 const rootElement = document.getElementById('root')
 
 if (rootElement) {

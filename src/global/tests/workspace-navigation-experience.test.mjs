@@ -11,11 +11,16 @@ const nav = read("../../lib/nav.js");
 const tools = read("../../pages/WorkspacePlatformPage.jsx");
 
 test("primary workspace modules have stable direct URLs", () => {
-  for (const route of ["dashboard", "sales", "purchase", "reports", "crm", "stock", "warehouses", "reconciliation"]) {
+  for (const route of ["dashboard", "sales", "purchase", "books", "ai", "reports", "crm", "stock", "warehouses", "reconciliation", "more"]) {
     assert.match(app, new RegExp('path="/workspace/' + route + '"'));
   }
   assert.match(dashboard, /if \(initialTab\) setTab\(initialTab\)/);
   assert.doesNotMatch(homeGate, /key=\{location\.pathname\}/);
+});
+
+test("the workspace AI shortcut links to the persistent Nova page", () => {
+  assert.doesNotMatch(dashboard, /<AssistantWidget\b/);
+  assert.match(app, /path="\/nova" element=\{<NovaPage/);
 });
 
 test("Business Tools is a primary destination with category and individual tool routes", () => {
@@ -30,8 +35,12 @@ test("Business Tools is a primary destination with category and individual tool 
 test("workspace shell has responsive desktop sidebar and a dedicated mobile primary bar", () => {
   assert.match(dashboard, /fixed inset-y-0 left-0[\s\S]*md:flex/);
   assert.match(appLayout, /aria-label="Primary workspace navigation"/);
-  assert.match(appLayout, /aria-label="Main workspace navigation"/);
-  assert.match(homeGate, /label: "Business Tools"/);
+  assert.match(appLayout, /<MobileWorkspaceNav /);
+  const menu = read("../../components/MobileWorkspaceNav.jsx");
+  assert.match(menu, /aria-label="Main workspace navigation"/);
+  assert.match(homeGate, /<MobileWorkspaceNav /);
+  assert.doesNotMatch(menu, /label: "AI"/);
+  for (const label of ["Home", "Sales", "Books", "More"]) assert.match(menu, new RegExp('label: "' + label + '"'));
 });
 
 test("individual tool pages mount only their selected feature and load only its own data", () => {
@@ -46,4 +55,11 @@ test("individual tool pages mount only their selected feature and load only its 
 test("Plivex Nova branding is applied without removing OCR review safeguards", () => {
   assert.match(tools, /Document OCR & AI extraction · Plivex Nova/);
   assert.match(tools, /no accounting records are posted automatically/);
+});
+
+
+test("the Dashboard More menu includes tabs absent from its visible bottom bar and workspace shortcuts", () => {
+  assert.match(dashboard, /const secondaryTabs = visibleTabs\.filter\(\(\{ id \}\) => !\["dashboard", "sales", "books"\]\.includes\(id\)\)/);
+  assert.match(dashboard, /const mobilePages = \[\.\.\.morePages, \.\.\.pages\.filter/);
+  assert.match(dashboard, /mobilePages\.map\(\(p\) => p\.to === "\/tax-summary"/);
 });

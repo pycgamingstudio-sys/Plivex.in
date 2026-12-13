@@ -56,8 +56,10 @@ test("Main Workspace MCP read tools enforce scopes, workspace isolation and boun
   const mcp = endpoint.slice(start, end);
   for (const tool of ["list_expenses", "list_leads", "list_low_stock"]) assert.ok(mcp.includes(tool));
   assert.match(mcp, /key\.scopes\.includes\(listTool\.scope\)/);
-  assert.match(mcp, /\.eq\("workspace_id",key\.workspace_id\)/);
-  assert.match(mcp, /Math\.min\(100, Math\.max\(1, Number\(args\.limit\) \|\| 50\)\)/);
+  assert.match(mcp, /readPublicApiPage\(admin, listTool\.table, listTool\.fields, key\.workspace_id, limit, cursor\)/);
+  assert.match(endpoint, /\.eq\("workspace_id", workspaceId\)/);
+  assert.match(mcp, /parsePublicApiLimit\(args\.limit\)/);
+  assert.match(mcp, /decodePublicApiCursor\(args\.cursor\)/);
   assert.match(mcp, /Number\(x\.quantity\)<=Number\(x\.low_stock\)/);
 });
 
@@ -119,9 +121,9 @@ test("Nova document indexing is explicit opt-in and retrieval stays creator/work
   const unindexStart = endpoint.indexOf("async function unindexOcrKnowledge");
   const unindexEnd = endpoint.indexOf("async function whatsappSend", unindexStart);
   const unindex = endpoint.slice(unindexStart, unindexEnd);
-  assert.match(unindex, /\.eq\("workspace_id", ctx\.workspaceId\)/);
-  assert.match(unindex, /\.eq\("created_by", ctx\.user\.id\)/);
-  assert.match(unindex, /document_text: null/);
-  assert.match(unindex, /source_name: null/);
+  assert.match(unindex, /rpc\("nova_unindex_document_knowledge"/);
+  assert.match(unindex, /p_workspace_id: ctx\.workspaceId/);
+  assert.match(unindex, /p_created_by: ctx\.user\.id/);
+  assert.match(unindex, /p_source_job_id: jobId/);
   assert.match(search, /\.eq\("workspace_id", ctx\.workspaceId\)/);
 });

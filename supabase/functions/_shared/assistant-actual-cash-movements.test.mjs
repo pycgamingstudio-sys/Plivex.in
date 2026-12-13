@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../../migrations/20261129000100_nova_actual_cash_movement_analytics.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../migrations/20261129000101_nova_actual_cash_movement_analytics.sql", import.meta.url), "utf8");
 const chat = readFileSync(new URL("../assistant-chat/index.ts", import.meta.url), "utf8");
 
 test("actual cash movement analytics is role-gated and workspace-scoped", () => {

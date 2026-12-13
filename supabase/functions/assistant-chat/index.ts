@@ -1,3 +1,10 @@
+import { businessReviewIntent, businessReview } from "../_shared/assistant-business-review.mjs";
+import { hrIntent, hrReply } from "../_shared/assistant-hr-tools.mjs";
+import { marketingIntent, marketingReply } from "../_shared/assistant-marketing-tools.mjs";
+import { pipelineIntent, pipelineReply } from "../_shared/assistant-pipeline-tools.mjs";
+import { contractIntent, contractReply } from "../_shared/assistant-contract-tools.mjs";
+import { supportIntent, supportReply } from "../_shared/assistant-support-tools.mjs";
+import { taskIntent, taskWorkspaceDate } from "../_shared/assistant-task-tools.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { allowedCategories, indiaToday, parseClientConversation, parseExpenseConversation, parseInvoiceConversation, text } from "../_shared/assistant-conversation-parsers.mjs";
 import { validateAssistantAction } from "../_shared/assistant-action-validation.mjs";
@@ -411,6 +418,74 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     }
 
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
+    const budgetPeriod=typeof latestUserText==="string" ? /^budget report (\d{4}-(?:0[1-9]|1[0-2]))[.!?]?$/i.exec(latestUserText.trim())?.[1] : null;
+    if (budgetPeriod) {
+      const {data,error}=await supabase.rpc("main_workspace_budget_report",{w:profileResult.data?.workspace_id,p_period:budgetPeriod+"-01"});
+      if (error || !data) return json({reply:"The budget report is unavailable to your account."});
+      const accounts=(data.accounts || []).filter((account:{budget:number|null})=>account.budget!==null).slice(0,12);
+      const summary=accounts.map((account:{name:string;budget:number;actual:number;missing_fx:number})=>
+        account.name+" · "+data.currency+" budget "+account.budget+" · posted actual "+account.actual+(account.missing_fx?" (partial)":"")).join("\n");
+      return json({reply:summary || "No budgets saved for that month."});
+    }
+    const review=businessReviewIntent(latestUserText);
+    if(review)return json({reply:await businessReview(supabase,profileResult.data?.workspace_id,user.id,review)});
+    if (/^summarize automation runs[.!?]?$/i.test(latestUserText.trim())) {
+      const report=await supabase.rpc("main_workspace_automation_summary",{w:profileResult.data?.workspace_id});
+      return json({reply:report.error || !report.data?"Automation is unavailable to your account.":
+        report.data.retrying+" events retrying. "+report.data.needs_review+" events need review."});
+    }
+    if (/^list recent imports[.!?]?$/i.test(latestUserText.trim())) {
+      const report=await supabase.from("workspace_import_batches").select("name,status")
+        .eq("workspace_id",profileResult.data?.workspace_id).order("created_at",{ascending:false}).limit(10);
+      return json({reply:report.error?"Import history is unavailable.":report.data?.length?
+        report.data.map((batch:{name:string;status:string})=>batch.name+" · "+batch.status).join("\n"):"No import batches available."});
+    }
+    const hr=hrIntent(latestUserText);
+    if(hr)return json({reply:await hrReply(supabase,profileResult.data?.workspace_id,user.id,hr)});
+    const marketing=marketingIntent(latestUserText);
+    if(marketing)return json({reply:await marketingReply(supabase,profileResult.data?.workspace_id,marketing)});
+    const pipeline = pipelineIntent(latestUserText);
+    if (pipeline) {
+      const { data,error }=await supabase.rpc("main_workspace_pipeline_report",{p_workspace:profileResult.data?.workspace_id,p_pipeline:null});
+      return json({reply:pipelineReply(pipeline,error?null:data)});
+    }
+    const contract = contractIntent(latestUserText);
+    if (contract) return json({ reply: await contractReply(supabase,profileResult.data?.workspace_id,contract) });
+    const requestedSupport = supportIntent(latestUserText);
+    if (requestedSupport) {
+      const taskWorkspaceId = profileResult.data?.workspace_id;
+      if (!taskWorkspaceId) return json({ reply: "I could not find your Main Workspace." }, 403);
+      const { data: ticket, error } = await supabase.from("workspace_support_tickets").select("id,subject,status,priority,sla_due_at")
+        .eq("workspace_id", taskWorkspaceId).eq("id", requestedSupport.ticketId).maybeSingle();
+      if (error || !ticket) return json({ reply: "This ticket is unavailable to your account." });
+      const { data: messages, error: threadError } = await supabase.from("workspace_support_messages").select("body,sender_type")
+        .eq("workspace_id", taskWorkspaceId).eq("ticket_id", ticket.id).eq("is_internal", false)
+        .order("created_at", { ascending: false }).limit(20);
+      if (threadError) return json({ reply: "The ticket thread could not be checked." }, 503);
+      return json({ reply: supportReply(requestedSupport.tool, ticket, messages || []) });
+    }
+    const requestedTask = taskIntent(latestUserText);
+    if (requestedTask) {
+      const taskWorkspaceId = profileResult.data?.workspace_id;
+      if (!taskWorkspaceId) return json({ reply: "I could not find your Main Workspace." }, 403);
+      if (requestedTask.tool === "create_task") {
+        if (!requestedTask.title) return json({ reply: "Use a task title of 160 characters or fewer." });
+        return json({ reply: "I drafted this task for you. Confirm to save it.", pendingAction: {
+          type: "create_task", payload: { title: requestedTask.title }, summary: requestedTask.title,
+          idempotencyKey: crypto.randomUUID(),
+        } });
+      }
+      const overdue = requestedTask.tool === "summarize_overdue";
+      const query = supabase.from("workspace_tasks").select("title,due_date", { count: "exact" })
+        .eq("workspace_id", taskWorkspaceId).eq("assignee", user.id).neq("status", "done");
+      if (overdue) query.lt("due_date", taskWorkspaceDate(profile.country_code));
+      const { data, error, count } = await query.order("due_date", { nullsFirst: false }).limit(10);
+      if (error) return json({ reply: "I could not check your tasks right now." }, 503);
+      if (!data?.length) return json({ reply: overdue ? "No overdue tasks are visible to your account." : "No open tasks are visible to your account." });
+      const lines = data.map(item => "- " + String(item.title).replace(/[<>\[\]()`*_]/g, "").replace(/[\r\n]+/g, " ")
+        + (item.due_date ? " · due " + item.due_date : ""));
+      return json({ reply: (overdue ? "Overdue tasks" : "Open tasks") + " (" + count + ")\n\n" + lines.join("\n") });
+    }
 
     // Search prior saved chats only when the user explicitly asks Nova to recall
     // an earlier discussion. The RPC is SECURITY INVOKER and enforces owner RLS.
@@ -834,7 +909,20 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         });
       }
     }
+    const workspaceForBudget=profileResult.data?.workspace_id;
+    const budgetedFetch: typeof fetch = async (input,options)=>{
+      if(workspaceForBudget) {
+        const estimate=new TextEncoder().encode(String(options?.body || requestOptions.body)).byteLength
+          + requestPolicy.maxOutputTokens * 2;
+        const reservation=await quotaAdmin.rpc("main_workspace_nova_reserve",{w:workspaceForBudget,actor:user.id,estimate});
+        if(reservation.error || reservation.data!==true){
+          throw new Error("NOVA_WORKSPACE_BUDGET_UNAVAILABLE");
+        }
+      }
+      return fetch(input, options);
+    };
     const routed = await generateWithFallback({
+      fetchImpl: budgetedFetch,
       requestOptions,
       geminiKey,
       groqKey,
@@ -850,6 +938,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       } : null,
       onStreamReset,
     });
+    if (!routed.ok && routed.failureCode==="WORKSPACE_BUDGET") return json({reply:"The workspace’s Nova budget is reached or unavailable. You can still run the read-only business review."},429);
     const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
     metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
     metricContext.model = routed.model || lastProviderFailure?.model || "unknown";
