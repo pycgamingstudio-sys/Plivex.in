@@ -4,24 +4,28 @@ begin;
 -- The compatibility overload delegates to the role-checked five-argument RPC.
 alter function public.main_workspace_record_fulfilment_delivery(text,uuid,jsonb,jsonb) security invoker;
 
--- Function-level settings unwind each SET LOCAL on return. This keeps stock
--- movement provenance and idempotency keys scoped to their own write.
-do $inventory_context$
-declare
-  v_routine regprocedure;
-  v_field text;
+-- Clear per-call inventory provenance after stock movement capture. PostgreSQL
+-- runs same-timing triggers alphabetically; this zzzz trigger runs after the
+-- stock event and movement-capture triggers, without unsupported ALTER FUNCTION SET.
+create or replace function public.main_workspace_clear_inventory_context()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public
+as $function$
 begin
-  foreach v_routine in array array[
-    'public.main_workspace_post_inventory_movement(text,uuid,text,numeric,text,text,text,timestamptz,uuid)'::regprocedure,
-    'public.main_workspace_fulfill_stock_reservation(text,uuid,numeric,text,uuid)'::regprocedure,
-    'public.main_workspace_approve_stock_count(text,uuid,text)'::regprocedure
-  ] loop
-    foreach v_field in array array['movement_type','reason','source_type','source_id','idempotency_key','request_fingerprint','effective_at'] loop
-      execute format('alter function %s set plivex.%I to %L',v_routine,'inventory_'||v_field,'');
-    end loop;
-  end loop;
+  perform set_config('plivex.inventory_movement_type','',true);
+  perform set_config('plivex.inventory_reason','',true);
+  perform set_config('plivex.inventory_source_type','',true);
+  perform set_config('plivex.inventory_source_id','',true);
+  perform set_config('plivex.inventory_idempotency_key','',true);
+  perform set_config('plivex.inventory_request_fingerprint','',true);
+  perform set_config('plivex.inventory_effective_at','',true);
+  return new;
 end;
-$inventory_context$;
+$function$;
+revoke all on function public.main_workspace_clear_inventory_context() from public,anon,authenticated;
+drop trigger if exists zzzzz_clear_inventory_context_after_stock_write on public.stock;
+create trigger zzzzz_clear_inventory_context_after_stock_write
+after insert or update of quantity on public.stock
+for each row execute function public.main_workspace_clear_inventory_context();
 
 create or replace function public.main_workspace_dispatch_fulfilment(
  p_workspace_id text,p_fulfilment_id uuid,p_items jsonb,p_idempotency_key uuid
