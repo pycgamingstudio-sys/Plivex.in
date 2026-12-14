@@ -12,7 +12,7 @@ declare
   l public.nova_wa_links%rowtype;
   active_role public.app_role;
 begin
-  select x, m.role into l, active_role
+  select x.* into l
   from public.nova_wa_links x
   join public.nova_wa_events e
     on e.id=event_key
@@ -31,7 +31,15 @@ begin
     and x.expires_at>now()
   for share of x, e, m;
 
-  if not found or active_role is null
+  if not found then
+    return jsonb_build_object('ok',false,'error','ACCESS_DENIED');
+  end if;
+
+  select m.role into active_role
+  from public.workspace_members m
+  where m.workspace_id=l.workspace_id and m.user_id=l.created_by and m.status='active';
+
+  if active_role is null
     or not public.main_workspace_wa_entitled(l.workspace_id)
     or not public.main_workspace_user_can_access_scope(l.workspace_id,l.created_by,'workspace','*') then
     return jsonb_build_object('ok',false,'error','ACCESS_DENIED');
