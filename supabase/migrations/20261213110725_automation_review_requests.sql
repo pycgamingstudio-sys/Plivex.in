@@ -32,9 +32,9 @@ begin
    jsonb_build_object('intent_only',true,'title',new.title,'source_event_id',e.id,'event_type',e.event_type,'entity_id',e.entity_id,'rule_id',r.id),
    jsonb_build_object('document_type','automation_review','risk_level','high'));
  end if;
- insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
  values(new.workspace_id,r.created_by,'automation.approval_review','automation_task',new.id::text,
-  jsonb_build_object('event_id',e.id,'approval_type',request_type,'result',result));
+  jsonb_build_object('event_id',e.id,'approval_type',request_type,'result',result),gen_random_uuid());
  return new;
 end $$;
 revoke all on function business_access.queue_workflow_approval_review() from public,anon,authenticated;
