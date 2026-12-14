@@ -45,13 +45,20 @@ Deno.test("WhatsApp turn fails closed when workspace budget reservation is denie
   assertEquals(calls, ["main_workspace_nova_reserve"]);
 });
 
-Deno.test("WhatsApp turn rejects model-proposed writes instead of executing them", async () => {
+Deno.test("WhatsApp turn rejects model-proposed writes in every supported output shape", async () => {
   const admin = { rpc: async (name: string) => name === "main_workspace_nova_reserve"
     ? { data: true } : { data: { ok: true, context: { tasks: { available: true, items: [] } } } } };
-  const generate = async () => ({ ok: true, result: { candidates: [{ content: { parts: [{ text: JSON.stringify({ reply: "Saved.", actions: [{ type: "create_invoice", payload: {} }] }) }] } }] } });
-  const result = await runWhatsAppNovaTurn(admin, actor, linkId, eventId, "Create an invoice", generate as any);
-  assertEquals(result.ok, false);
-  assertEquals(result.error, "ACTION_VALIDATION_FAILED");
+  const outputs = [
+    { reply: "Saved.", actions: [{ type: "create_invoice", payload: {} }] },
+    { reply: "Saved.", action: { type: "create_invoice", payload: {} } },
+    { reply: "Saved.", actions: { type: "create_invoice", payload: {} } },
+  ];
+  for (const output of outputs) {
+    const generate = async () => ({ ok: true, result: { candidates: [{ content: { parts: [{ text: JSON.stringify(output) }] } }] } });
+    const result = await runWhatsAppNovaTurn(admin, actor, linkId, eventId, "Create an invoice", generate as any);
+    assertEquals(result.ok, false);
+    assertEquals(result.error, "ACTION_VALIDATION_FAILED");
+  }
 });
 
 Deno.test("WhatsApp turn fails closed when the context RPC is unavailable", async () => {
