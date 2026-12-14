@@ -172,8 +172,8 @@ begin
     'provider_type',v_row->>'provider_type',
     'environment',v_row->>'environment'
   ));
-  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
-  values(v_row->>'workspace_id',v_actor,v_action,v_entity_type,v_row->>'id',v_metadata);
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
+  values(v_row->>'workspace_id',v_actor,v_action,v_entity_type,v_row->>'id',v_metadata,gen_random_uuid());
   return new;
 end;
 $function$;

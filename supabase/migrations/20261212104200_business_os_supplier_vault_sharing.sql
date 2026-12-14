@@ -57,9 +57,9 @@ begin
  if v_doc.supplier_portal_recipient_id is distinct from v_recipient then
   update public.workspace_documents set supplier_portal_recipient_id=v_recipient,updated_at=now()
   where workspace_id=p_workspace and id=p_document;
-  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
   values(p_workspace,p_actor,case when p_share then 'document.supplier_shared' else 'document.supplier_share_revoked' end,
-    'workspace_document',p_document::text,jsonb_build_object('supplier_id',v_doc.scope_id));
+    'workspace_document',p_document::text,jsonb_build_object('supplier_id',v_doc.scope_id),gen_random_uuid());
  end if;
  return v_recipient;
 end;
