@@ -25,7 +25,7 @@ export async function runWhatsAppNovaTurn(
 ) {
   const request = createNovaTurnRequest({
     channel: "whatsapp",
-    actor,
+    actor: { ...actor, permissions: [...actor.permissions], entitlements: [...actor.entitlements] },
     messages: [{ role: "user", content: userText }],
     metadata: { requestId: eventId },
   });
