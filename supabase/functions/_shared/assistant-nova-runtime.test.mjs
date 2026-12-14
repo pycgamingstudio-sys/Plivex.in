@@ -88,6 +88,16 @@ test("requires every orchestration stage including quota enforcement", async () 
   assert.deepEqual(result, { ok: false, error: "RUNTIME_DEPENDENCY_MISSING" });
 });
 
+test("preserves structured model responses beyond the user-message limit", async () => {
+  const longReply = "x".repeat(20000);
+  const result = await runNovaTurn(request(), dependencies({
+    generate: async () => ({ reply: longReply, actions: [] }),
+    verifyResponse: async ({ reply }) => ({ reply }),
+  }));
+  assert.equal(result.ok, true);
+  assert.equal(result.reply.length, 20000);
+});
+
 test("rejects a response that the verifier does not affirm with usable text", async () => {
   const rejected = await runNovaTurn(request(), dependencies({ verifyResponse: async () => ({ ok: false, reply: "Looks good" }) }));
   assert.deepEqual(rejected, { ok: false, error: "RESPONSE_VERIFICATION_FAILED" });
