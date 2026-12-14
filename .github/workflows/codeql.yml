@@ -4,7 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
-    branches: [main]
+    branches: [main, feat/nova-shared-channel-runtime]
   schedule:
     - cron: "23 4 * * 1"
 

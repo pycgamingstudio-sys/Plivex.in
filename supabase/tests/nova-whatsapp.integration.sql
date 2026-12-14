@@ -105,6 +105,30 @@ begin
  response:=public.main_workspace_wa_receive(sender,repeat('6',64),'message',null,null,false);
  if response->>'kind' is distinct from 'linked' then raise exception 'Linked user not verified'; end if;
  event_key:=(response->>'event')::uuid;
+ response:=public.main_workspace_wa_identity(link_key,event_key);
+ if response->>'ok' is distinct from 'true'
+   or response#>>'{actor,user_id}' is distinct from actor::text
+   or response#>>'{actor,workspace_id}' is distinct from workspace_a
+   or response#>>'{actor,verified}' is distinct from 'true'
+   or response#>'{actor,permissions}' is distinct from '[]'::jsonb
+   or response#>'{actor,entitlements}' is distinct from '["nova.whatsapp"]'::jsonb then
+  raise exception 'Trusted WhatsApp actor resolution failed: %',response;
+ end if;
+ if has_function_privilege('authenticated','public.main_workspace_wa_identity(uuid,uuid)','execute')
+   or has_function_privilege('anon','public.main_workspace_wa_identity(uuid,uuid)','execute')
+   or not has_function_privilege('service_role','public.main_workspace_wa_identity(uuid,uuid)','execute') then
+  raise exception 'WhatsApp identity RPC grants are not service-only';
+ end if;
+ update public.nova_wa_links set state='revoked' where id=link_key;
+ if public.main_workspace_wa_identity(link_key,event_key)->>'ok' is distinct from 'false' then
+  raise exception 'Revoked WhatsApp link retained identity';
+ end if;
+ update public.nova_wa_links set state='linked' where id=link_key;
+ update public.nova_wa_events set created_at=now()-interval '6 minutes' where id=event_key;
+ if public.main_workspace_wa_identity(link_key,event_key)->>'ok' is distinct from 'false' then
+  raise exception 'Stale WhatsApp event retained identity';
+ end if;
+ update public.nova_wa_events set created_at=now() where id=event_key;
  if public.main_workspace_wa_receive(sender,repeat('6',64),'message',null,null,false) is not null then raise exception 'Duplicate delivered'; end if;
  -- Failed sends can be reclaimed without consuming the inbound message again.
  execute 'set local role service_role';
