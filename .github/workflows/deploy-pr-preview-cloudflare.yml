@@ -5,6 +5,7 @@ on:
     branches:
       - main
       - feat/nova-shared-channel-runtime
+      - feat/nova-whatsapp-identity-security
     types: [opened, synchronize, reopened]
 
 permissions:
