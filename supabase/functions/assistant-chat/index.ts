@@ -47,6 +47,7 @@ import { buildNovaRelationshipGraph } from "../_shared/assistant-relationship-gr
 import { verifyNovaResponse } from "../_shared/assistant-response-verification.mjs";
 import { buildNovaContextEvidence } from "../_shared/assistant-context-evidence.mjs";
 import { buildAgtiOwnerContext, readAgtiAssuranceLevel, shouldLoadAgtiOwnerContext } from "../_shared/agti-owner-context.mjs";
+import { createNovaTurnRequest, runNovaTurn } from "../_shared/assistant-nova-runtime.mjs";
 
 function persistNovaMetricInBackground(metric: Record<string, unknown>, alert: Record<string, unknown> | null = null) {
   const url = Deno.env.get("SUPABASE_URL");
@@ -921,23 +922,73 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       }
       return fetch(input, options);
     };
-    const routed = await generateWithFallback({
-      fetchImpl: budgetedFetch,
-      requestOptions,
-      geminiKey,
-      groqKey,
-      openRouterKey,
-      enableGroq,
-      enableOpenRouterZdrCompatible,
-      // Keep the production primary and let the router select healthy alternatives.
-      preferredGeminiModel: "gemini-3.5-flash-lite",
-      simplifySchema: requestPolicy.requestClass === "simple",
-      onTextChunk: onTextChunk ? (chunk) => {
-        if (typeof metricContext.ttftMs !== "number") metricContext.ttftMs = Math.max(0, Date.now() - Number(metricContext.startedAt || Date.now()));
-        onTextChunk(chunk);
-      } : null,
-      onStreamReset,
+    // App Nova has already authenticated the Supabase JWT, resolved the workspace
+    // through the caller-scoped client, loaded RLS-filtered context/memory, and
+    // consumed the request quota above. The shared runtime now owns the model
+    // generation/response contract without replacing those established guards.
+    const novaTurnRequest = createNovaTurnRequest({
+      channel: "app",
+      actor: { verified: true, userId: user.id, workspaceId, role: profile.role },
+      messages: incoming.slice(-16).map((item: any) => ({
+        role: item?.role === "assistant" ? "assistant" : "user",
+        content: String(item?.content || ""),
+      })).filter((item: any) => item.content.trim()),
+      attachments: [
+        ...(imageMime && imageData ? [{ mimeType: imageMime, sizeBytes: Math.floor(imageData.length * 3 / 4) }] : []),
+        ...(audioMime && audioData ? [{ mimeType: audioMime, sizeBytes: Math.floor(audioData.length * 3 / 4) }] : []),
+      ],
+      metadata: { requestId: String(metricContext.requestId || "") },
     });
+    let routed: any = null;
+    const novaTurn = await runNovaTurn(novaTurnRequest, {
+      authorize: async (actor: any) => actor.verified === true && actor.userId === user.id && actor.workspaceId === workspaceId,
+      // The authoritative quota RPC was consumed earlier, before command shortcuts.
+      consumeQuota: async () => true,
+      loadContext: async () => ({ liveContext, globalBusinessContext, relationshipGraph, contextEvidence }),
+      retrieveMemory: async () => novaMemoryContext,
+      plan: async () => ({ requestClass: requestPolicy.requestClass, intentHints: deterministicIntentHints, evidence: contextEvidence }),
+      generate: async () => {
+        routed = await generateWithFallback({
+          fetchImpl: budgetedFetch,
+          requestOptions,
+          geminiKey,
+          groqKey,
+          openRouterKey,
+          enableGroq,
+          enableOpenRouterZdrCompatible,
+          preferredGeminiModel: "gemini-3.5-flash-lite",
+          simplifySchema: requestPolicy.requestClass === "simple",
+          onTextChunk: onTextChunk ? (chunk: string) => {
+            if (typeof metricContext.ttftMs !== "number") metricContext.ttftMs = Math.max(0, Date.now() - Number(metricContext.startedAt || Date.now()));
+            onTextChunk(chunk);
+          } : null,
+          onStreamReset,
+        });
+        if (!routed.ok) return { reply: "", actions: [] };
+        metricContext.provider = routed.provider || routed.providerFailures?.[routed.providerFailures.length - 1]?.provider || "unknown";
+        metricContext.model = routed.model || routed.providerFailures?.[routed.providerFailures.length - 1]?.model || "unknown";
+        console.info("Nova response provider", { provider: routed.provider, model: routed.model });
+        const responseText = routed.result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim() || "";
+        if (!responseText) return { reply: "", actions: [] };
+        try {
+          const modelPayload = JSON.parse(responseText);
+          const actions = Array.isArray(modelPayload.actions) ? modelPayload.actions
+            : modelPayload.action && modelPayload.action.type !== "none" ? [modelPayload.action] : [];
+          return { reply: responseText, actions };
+        } catch {
+          return { reply: "", actions: [] };
+        }
+      },
+      validateActions: async (actions: any[]) => {
+        const valid = actions.every((action: any) => action && typeof action.type === "string"
+          && action.payload && typeof action.payload === "object" && !Array.isArray(action.payload));
+        return valid ? { actions } : { actions: null as any };
+      },
+      // This stage preserves the structured model payload. User-facing reply
+      // verification still runs after deterministic action validation below.
+      verifyResponse: async ({ reply: responseText }: { reply: string }) => ({ reply: responseText }),
+    });
+    if (!routed) return json({ error: "Nova could not start this request safely. Please retry." }, 503);
     if (!routed.ok && routed.failureCode==="WORKSPACE_BUDGET") return json({reply:"The workspace’s Nova budget is reached or unavailable. You can still run the read-only business review."},429);
     const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
     metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
@@ -955,9 +1006,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         ...(retryAfter !== null ? { retry_after_seconds: retryAfter } : {}),
       }, routed.status, retryAfter !== null ? { "Retry-After": String(retryAfter) } : {});
     }
-    const result = routed.result;
-    console.info("Nova response provider", { provider: routed.provider, model: routed.model });
-    const raw = result?.candidates?.[0]?.content?.parts?.map((part: { text?: string }) => part.text || "").join("").trim();
+    if (!novaTurn.ok) return json({ error: "Nova returned an invalid response. Please retry." }, 502);
+    const raw = novaTurn.reply;
     if (!raw) return json({ error: "Gemini returned no text. Please try again." }, 502);
     let parsed: any;
     try { parsed = JSON.parse(raw); } catch { return json({ error: "Gemini returned an invalid response format. Please try again." }, 502); }
