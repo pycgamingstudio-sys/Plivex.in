@@ -2,6 +2,7 @@ import { BUSINESS_MODULE_CATALOG, ASSISTANT_WRITE_TOOLS, WHATSAPP_DRAFT_TOOLS } 
 import { applyWhatsAppDraftEdit, channelDigest, parseWhatsAppApprovalDraft, parseWhatsAppBusinessDraft, readWhatsAppTextEnvelope, whatsappDraftPreview, whatsappEditPrompt } from "../_shared/nova-whatsapp.mjs";
 import { novaWhatsAppConfig } from "../_shared/nova-whatsapp-config.ts";
 import { readWhatsAppMedia } from "../_shared/nova-whatsapp-media.ts";
+import { resolveWhatsAppActor } from "./nova-whatsapp-identity.ts";
 
 const invalidLink = 'Link adhura ya invalid lag raha hai. Plivex app mein wapas jaakar “Nova on WhatsApp” dobara tap karein, phir message bina edit kiye send karein.';
 const openApp = "Please open Plivex to review or approve this request.";
@@ -72,6 +73,8 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
   if (data.kind === "invalid_link") return await send(invalidLink);
   if (data.kind === "unknown") return await send(unknown);
   if (data.kind === "confirm_in_app") return await send("Message mil gaya. Plivex app mein masked number verify karke Confirm tap karein.");
+  const trustedActor = await resolveWhatsAppActor(admin, data.link, data.event);
+  if (!trustedActor) return;
   const hinglish = /\b(mere|mera|karo|karna|chahiye|banao|haan|badlo|bhejo|dikhao|ji)\b/i.test(text);
   const review = hinglish ? "Isko review ya approve karne ke liye Plivex app kholein." : openApp;
   if (untrusted) return await send(review);
