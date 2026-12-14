@@ -11,7 +11,7 @@ function cleanText(value, max = MAX_MESSAGE_LENGTH) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-export function createNovaTurnRequest({ channel, actor, conversationId = null, messages, attachments = [], metadata = {} } = {}) {
+export function createNovaTurnRequest({ channel, actor, conversationId = null, messages, attachments = /** @type {Array<{ mimeType: string, sizeBytes: number, storageRef?: string }>} */ ([]), metadata = {} } = {}) {
   if (!CHANNELS.has(channel)) throw new TypeError("NOVA_CHANNEL_INVALID");
   if (!actor || actor.verified !== true || typeof actor.userId !== "string" || !actor.userId
     || typeof actor.workspaceId !== "string" || !actor.workspaceId) {
