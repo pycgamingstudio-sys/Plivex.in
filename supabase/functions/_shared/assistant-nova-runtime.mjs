@@ -2,6 +2,7 @@ const CHANNELS = new Set(["app", "whatsapp"]);
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_LENGTH = 12000;
 const MAX_ACTIONS = 10;
+const trustedRequests = new WeakSet();
 
 const fail = (code) => Object.freeze({ ok: false, error: code });
 
@@ -36,7 +37,7 @@ export function createNovaTurnRequest({ channel, actor, conversationId = null, m
     return Object.freeze({ mimeType, sizeBytes, storageRef: cleanText(item?.storageRef, 500) || null });
   });
 
-  return Object.freeze({
+  const request = Object.freeze({
     channel,
     actor: Object.freeze({
       userId: actor.userId,
@@ -54,6 +55,8 @@ export function createNovaTurnRequest({ channel, actor, conversationId = null, m
       requestId: cleanText(metadata?.requestId, 160) || null,
     }),
   });
+  trustedRequests.add(request);
+  return request;
 }
 
 /**
@@ -62,8 +65,8 @@ export function createNovaTurnRequest({ channel, actor, conversationId = null, m
  * a Supabase client, trusts client actor IDs, or executes proposed writes.
  */
 export async function runNovaTurn(request, dependencies = {}) {
-  if (!request || !CHANNELS.has(request.channel) || request.actor?.verified !== true
-    || !request.actor.userId || !request.actor.workspaceId || !Array.isArray(request.messages)) {
+  if (!request || !trustedRequests.has(request) || !CHANNELS.has(request.channel)
+    || request.actor?.verified !== true || !request.actor.userId || !request.actor.workspaceId || !Array.isArray(request.messages)) {
     return fail("INVALID_REQUEST");
   }
 
@@ -85,13 +88,16 @@ export async function runNovaTurn(request, dependencies = {}) {
     ]);
     const plan = await dependencies.plan({ request, context, memory });
     const generated = await dependencies.generate({ request, context, memory, plan });
-    const rawActions = Array.isArray(generated?.actions) ? generated.actions.slice(0, MAX_ACTIONS) : [];
-    const validated = await dependencies.validateActions(rawActions, { request, context, plan });
+    const reply = cleanText(generated?.reply);
+    if (!reply) return fail("MODEL_RESPONSE_INVALID");
+    const proposedActions = Array.isArray(generated?.actions) ? generated.actions : [];
+    if (proposedActions.length > MAX_ACTIONS) return fail("TOO_MANY_PROPOSED_ACTIONS");
+    const validated = await dependencies.validateActions(proposedActions, { request, context, plan });
     if (!validated || !Array.isArray(validated.actions)) return fail("ACTION_VALIDATION_FAILED");
 
     const pendingActions = validated.actions.slice(0, MAX_ACTIONS);
     const verified = await dependencies.verifyResponse({
-      reply: cleanText(generated?.reply),
+      reply,
       pendingActionCount: pendingActions.length,
       request,
     });
