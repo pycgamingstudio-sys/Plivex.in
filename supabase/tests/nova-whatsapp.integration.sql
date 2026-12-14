@@ -154,6 +154,19 @@ begin
  if (select count(*) from public.workspace_tasks where workspace_id=workspace_a and request_key=draft_id and assignee=actor)<>1 then
   raise exception 'Canonical task command did not produce one personal record';
  end if;
+ update public.workspace_settings set business_os_tasks_enabled=true where workspace_id=workspace_a;
+ response:=public.main_workspace_wa_context(link_key,event_key);
+ if response->>'ok' is distinct from 'true'
+   or response#>>'{context,tasks,available}' is distinct from 'true'
+   or not exists(select 1 from jsonb_array_elements(response#>'{context,tasks,items}') item
+      where item->>'title'='Call the customer') then
+  raise exception 'WhatsApp bounded task context failed: %',response;
+ end if;
+ if has_function_privilege('authenticated','public.main_workspace_wa_context(uuid,uuid)','execute')
+   or has_function_privilege('anon','public.main_workspace_wa_context(uuid,uuid)','execute')
+   or not has_function_privilege('service_role','public.main_workspace_wa_context(uuid,uuid)','execute') then
+  raise exception 'WhatsApp context RPC grants are not service-only';
+ end if;
  if public.main_workspace_wa_tool(link_key,event_key,'task_confirm',jsonb_build_object('id',draft_id))->>'ok' is distinct from 'false' then
   raise exception 'Task confirmation repeated';
  end if;

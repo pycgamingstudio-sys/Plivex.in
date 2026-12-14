@@ -3,6 +3,7 @@ import { applyWhatsAppDraftEdit, channelDigest, parseWhatsAppApprovalDraft, pars
 import { novaWhatsAppConfig } from "../_shared/nova-whatsapp-config.ts";
 import { readWhatsAppMedia } from "../_shared/nova-whatsapp-media.ts";
 import { resolveWhatsAppActor } from "./nova-whatsapp-identity.ts";
+import { runWhatsAppNovaTurn, WHATSAPP_NOVA_FALLBACK_REPLY } from "./nova-turn.ts";
 
 const invalidLink = 'Link adhura ya invalid lag raha hai. Plivex app mein wapas jaakar “Nova on WhatsApp” dobara tap karein, phir message bina edit kiye send karein.';
 const openApp = "Please open Plivex to review or approve this request.";
@@ -175,6 +176,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     await tool("business_preview", { category: /lead|crm|pcs|pieces/i.test(text) ? "Lead" : "Business request", note: "Review this WhatsApp request in the app. No action was executed." });
     return await send(review);
   }
-  return await send(hinglish ? "Main Plivex mein business kaam mein madad karta hoon. ‘Nova mere tasks’ try karein." :
-    "Nova on WhatsApp is for Plivex business tasks. Try ‘Nova my tasks’.");
+  const turn = await runWhatsAppNovaTurn(admin, trustedActor, data.link, data.event, text);
+  if (turn.ok) return await send(turn.reply);
+  return await send(WHATSAPP_NOVA_FALLBACK_REPLY);
 }
