@@ -96,9 +96,12 @@ export async function runWhatsAppNovaTurn(
       const raw = routed.result?.candidates?.[0]?.content?.parts?.map((part: any) => part?.text || "").join("").trim() || "";
       let parsed: any;
       try { parsed = JSON.parse(raw); } catch { return { reply: "", actions: [] }; }
+      const actions = Array.isArray(parsed.actions) ? parsed.actions
+        : parsed.action && parsed.action.type !== "none" ? [parsed.action]
+        : Object.hasOwn(parsed, "actions") ? [parsed.actions] : [];
       return {
         reply: typeof parsed.reply === "string" ? parsed.reply : "",
-        actions: Array.isArray(parsed.actions) ? parsed.actions : [],
+        actions,
       };
     },
     validateActions: async (actions: any[]) => actions.length === 0 ? { actions: [] } : { actions: null as any },
