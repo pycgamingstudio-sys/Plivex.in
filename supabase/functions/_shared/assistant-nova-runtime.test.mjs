@@ -87,3 +87,18 @@ test("requires every orchestration stage", async () => {
   const result = await runNovaTurn(request(), { authorize: async () => true });
   assert.deepEqual(result, { ok: false, error: "RUNTIME_DEPENDENCY_MISSING" });
 });
+
+test("rejects a forged or deserialized request object", async () => {
+  const original = request();
+  const forged = { ...original, actor: { ...original.actor } };
+  const result = await runNovaTurn(forged, dependencies());
+  assert.deepEqual(result, { ok: false, error: "INVALID_REQUEST" });
+});
+
+test("rejects excessive model-proposed actions instead of silently truncating", async () => {
+  const deps = dependencies({
+    generate: async () => ({ reply: "Review these.", actions: Array.from({ length: 11 }, (_, i) => ({ type: "action_" + i })) }),
+  });
+  const result = await runNovaTurn(request(), deps);
+  assert.deepEqual(result, { ok: false, error: "TOO_MANY_PROPOSED_ACTIONS" });
+});
