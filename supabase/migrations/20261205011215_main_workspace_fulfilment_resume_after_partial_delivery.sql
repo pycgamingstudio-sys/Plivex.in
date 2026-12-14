@@ -4,10 +4,29 @@ begin;
 -- The compatibility overload delegates to the role-checked five-argument RPC.
 alter function public.main_workspace_record_fulfilment_delivery(text,uuid,jsonb,jsonb) security invoker;
 
--- The inventory movement RPCs already keep per-call context in their function bodies.
--- Avoid ALTER FUNCTION SET for unregistered plivex.* parameters: Supabase's
--- managed migration role cannot change those custom GUC defaults, and no
--- such defaults are present on the current functions.
+-- Clear per-call inventory provenance after stock movement capture. PostgreSQL
+-- runs same-timing triggers alphabetically; this zzzz trigger runs after the
+-- stock event and movement-capture triggers, without unsupported ALTER FUNCTION SET.
+create or replace function public.main_workspace_clear_inventory_context()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+begin
+  perform set_config('plivex.inventory_movement_type','',true);
+  perform set_config('plivex.inventory_reason','',true);
+  perform set_config('plivex.inventory_source_type','',true);
+  perform set_config('plivex.inventory_source_id','',true);
+  perform set_config('plivex.inventory_idempotency_key','',true);
+  perform set_config('plivex.inventory_request_fingerprint','',true);
+  perform set_config('plivex.inventory_effective_at','',true);
+  return new;
+end;
+$function$;
+revoke all on function public.main_workspace_clear_inventory_context() from public,anon,authenticated;
+drop trigger if exists zzzzz_clear_inventory_context_after_stock_write on public.stock;
+create trigger zzzzz_clear_inventory_context_after_stock_write
+after insert or update of quantity on public.stock
+for each row execute function public.main_workspace_clear_inventory_context();
+
 create or replace function public.main_workspace_dispatch_fulfilment(
  p_workspace_id text,p_fulfilment_id uuid,p_items jsonb,p_idempotency_key uuid
 ) returns jsonb language plpgsql security definer
