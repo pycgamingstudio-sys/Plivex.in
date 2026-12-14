@@ -7,51 +7,58 @@ Repository: `pycgamingstudio-sys/Plivex.in`
 
 | Part | Scope | Status | Evidence |
 |---|---|---|---|
-| 1 | Audit & Architecture | Complete | [PR #432](https://github.com/pycgamingstudio-sys/Plivex.in/pull/432), audit document |
-| 2 | Shared Nova Intelligence Engine | Complete for shared runtime + authenticated App adapter | [PR #433](https://github.com/pycgamingstudio-sys/Plivex.in/pull/433) |
-| 3 | Identity & Security | Pending | Required before WhatsApp can enter the shared runtime |
-| 4 | WhatsApp Capabilities | Pending | Integrate verified WhatsApp adapter and capability routing |
-| 5 | Testing & Production Readiness | Pending | End-to-end channel, security, regression and release verification |
+| 1 | Audit & Architecture | Verified; Draft PR | [PR #432](https://github.com/pycgamingstudio-sys/Plivex.in/pull/432) |
+| 2 | Shared Nova Intelligence Engine | Verified; Draft PR | [PR #433](https://github.com/pycgamingstudio-sys/Plivex.in/pull/433) |
+| 3 | Identity & Security | Verified; Draft PR | [PR #434](https://github.com/pycgamingstudio-sys/Plivex.in/pull/434) |
+| 4 | WhatsApp Capabilities | Verified; Draft PR | [PR #435](https://github.com/pycgamingstudio-sys/Plivex.in/pull/435) |
+| 5 | Testing & Production Readiness | Automated checks and audit complete; production release blocked | [Part 5 readiness report](PLIVEX_NOVA_WHATSAPP_PART5_RELEASE_READINESS.md) |
 
-## Part 2 — delivered
+## Part 2 — shared runtime
 
 - Added `supabase/functions/_shared/assistant-nova-runtime.mjs` with a channel-neutral App/WhatsApp turn contract.
-- Enforces trusted actor context, bounded message and attachment inputs, mandatory authorization/quota dependencies, context and memory loading, planning, generation, proposed-action validation and response gating.
+- Enforces trusted actor context, bounded messages and attachments, authorization, quota, context and memory loading, planning, generation, proposed-action validation and response gating.
 - Fails closed for forged requests, authorization/quota failures, missing dependencies, invalid model output, invalid proposed actions, excessive action batches and failed response verification.
-- The runtime never executes proposed writes. Existing confirmation and write-validation paths remain authoritative.
-- Integrated the authenticated App Nova model-generation turn through the shared runtime in `assistant-chat/index.ts`.
-- Preserved the existing Supabase JWT validation, caller-scoped workspace resolution, RLS-scoped context/memory reads, quota RPC, workspace budget reservation, model router, SSE streaming, deterministic business validators and final user-facing response verifier.
-- Synchronized `assistant-chat/source/index.ts` with the updated entrypoint for deployment-source parity.
-- Added 12 focused runtime tests and registered them in `test:assistant`.
+- The runtime does not execute proposed writes.
+- Integrated the authenticated App Nova model-generation turn while preserving JWT validation, RLS-scoped context/memory reads, quota and budget checks, model routing, SSE streaming, deterministic action validation and write confirmation.
+- Added 12 focused runtime tests.
 
-## Verification for Part 2
+## Part 3 — identity and security
 
-Part 2 implementation commit: `719a49b8dabefd29ddc7d8402cafa19ffea6e153`
+- Added the service-role-only `main_workspace_wa_identity` RPC and strict identity adapter.
+- Revalidates recent Meta-verified accepted event, linked sender, active membership, entitlement, workspace scope and link expiry/revocation.
+- Adds tests for valid identity, malformed IDs, forged/stale context and denial/failure.
+- No fabricated JWT, service-role impersonation or broad permission grant.
 
-All GitHub checks completed successfully:
-- Shared runtime unit tests: 12 passed, 0 failed.
-- `npm run test:global`: 1,007 passed, 0 failed.
-- `npm run test:assistant`: 426 passed, 0 failed.
-- Deno type-check of Edge Function entrypoints: passed.
-- Repository lint, typecheck and build: passed.
-- Desktop/mobile browser smoke validation: passed.
-- CodeQL: passed.
-- Global Foundation CI and disposable migration replay: passed.
-- Isolated Cloudflare PR preview and Workers build: passed.
+## Part 4 — WhatsApp capabilities
 
-## Required boundary before WhatsApp integration
+- Routes remaining natural-language requests through the shared Nova runtime.
+- Adds service-role-only read-only task context with current identity, event, membership, entitlement, scope and task permission checks.
+- Exposes only the linked user's own personal open tasks, capped at 20 rows plus open/overdue counts.
+- Reserves workspace Nova budget before generation.
+- Rejects model-proposed writes. Existing structured draft/confirmation flows remain separately validated.
+- Persistent WhatsApp memory and natural-language invoice/payment/lead Q&A are not enabled.
 
-The live WhatsApp webhook is not yet wired to the shared runtime. Its trusted actor must be derived from Meta HMAC verification and the existing linked-sender/event RPCs, with membership, entitlement, scope and command permissions preserved. That adapter is Part 3 work; do not bypass it with a service-role impersonation or fabricated JWT.
+## Part 5 — verified checks
 
-## Release state
+Latest Part 4 commit: `f85c961355591cb9a60c8c26020b4329fad08c5f`.
 
-- PR #433 remains open and Draft for review.
-- No merge to `main`.
-- No production Edge Function deployment, production migration, secret change or live database mutation.
-- The successful Cloudflare build is an isolated PR preview, not a production release.
+All five workflows completed successfully:
 
-## Next sequence
+- [CI](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/49324676428)
+- [Migration validation](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/49324676671)
+- [Global Foundation CI](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/49324676422)
+- [CodeQL](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/49324676552)
+- [Isolated Cloudflare PR preview](https://github.com/pycgamingstudio-sys/Plivex.in/actions/runs/49324676479)
 
-1. Part 3: implement and test the trusted WhatsApp identity/security adapter without widening service-only RPC grants.
-2. Part 4: connect WhatsApp capabilities to the shared runtime using that verified adapter.
-3. Part 5: complete end-to-end, regression, permission, replay and production-readiness checks; request approval before any production release.
+The workflow includes Deno type-check/tests for the WhatsApp handler, identity adapter and turn adapter; disposable PostgreSQL migration replay; and `supabase/tests/nova-whatsapp.integration.sql`.
+
+## Release boundary
+
+- PRs #432–#435 remain Open/Draft and unmerged.
+- Production currently has `workspace-whatsapp-webhook` version 17 and `assistant-chat` version 130.
+- The Part 3 migration `20261214150000_nova_whatsapp_identity_adapter.sql` and Part 4 migration `20261214160000_nova_whatsapp_context.sql` are not in the Production migration ledger; their RPCs are not present in Production.
+- PR #431, the separate linked-message routing correction, also remains Open/Draft.
+- Live Meta/WhatsApp provider smoke test remains pending.
+- Supabase's project-wide warning report includes one Leaked Password Protection Disabled finding and 161 SECURITY DEFINER execution warnings; these require separate triage.
+
+**Final:** Part 5 automated verification and audit are complete. Overall Production release is **NOT READY** until the documented blockers are resolved and explicit release approval is received. No Production migration, function deployment, secret change, or PR merge was performed.
