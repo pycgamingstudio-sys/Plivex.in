@@ -70,17 +70,15 @@ export async function runNovaTurn(request, dependencies = {}) {
     return fail("INVALID_REQUEST");
   }
 
-  const required = ["authorize", "loadContext", "retrieveMemory", "plan", "generate", "validateActions", "verifyResponse"];
+  const required = ["authorize", "consumeQuota", "loadContext", "retrieveMemory", "plan", "generate", "validateActions", "verifyResponse"];
   if (required.some((name) => typeof dependencies[name] !== "function")) return fail("RUNTIME_DEPENDENCY_MISSING");
 
   try {
     const authorization = await dependencies.authorize(request.actor, request);
     if (authorization !== true) return fail("NOT_AUTHORIZED");
 
-    if (typeof dependencies.consumeQuota === "function") {
-      const quota = await dependencies.consumeQuota(request.actor, request);
-      if (quota !== true) return fail("QUOTA_EXCEEDED");
-    }
+    const quota = await dependencies.consumeQuota(request.actor, request);
+    if (quota !== true) return fail("QUOTA_EXCEEDED");
 
     const [context, memory] = await Promise.all([
       dependencies.loadContext(request.actor, request),
@@ -102,10 +100,13 @@ export async function runNovaTurn(request, dependencies = {}) {
       request,
     });
 
+    const verifiedReply = cleanText(verified?.reply);
+    if (!verified || verified.ok === false || !verifiedReply) return fail("RESPONSE_VERIFICATION_FAILED");
+
     const result = {
       ok: true,
       channel: request.channel,
-      reply: cleanText(verified?.reply),
+      reply: verifiedReply,
       pendingActions,
       contextEvidence: Array.isArray(plan?.evidence) ? plan.evidence : [],
       actionValidationErrors: Array.isArray(validated.errors) ? validated.errors : [],
