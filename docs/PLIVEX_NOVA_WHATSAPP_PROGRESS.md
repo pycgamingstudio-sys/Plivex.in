@@ -26,7 +26,7 @@ Repository: `pycgamingstudio-sys/Plivex.in`
 
 ## Verification for Part 2
 
-Latest branch commit: `719a49b8dabefd29ddc7d8402cafa19ffea6e153`
+Part 2 implementation commit: `719a49b8dabefd29ddc7d8402cafa19ffea6e153`
 
 All GitHub checks completed successfully:
 - Shared runtime unit tests: 12 passed, 0 failed.
