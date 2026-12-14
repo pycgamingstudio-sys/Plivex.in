@@ -11,8 +11,19 @@ function cleanText(value, max = MAX_MESSAGE_LENGTH) {
   return typeof value === "string" ? value.trim().slice(0, max) : "";
 }
 
-export function createNovaTurnRequest({ channel, actor, conversationId = null, messages, attachments = /** @type {Array<{ mimeType: string, sizeBytes: number, storageRef?: string }>} */ ([]), metadata = {} } = {}) {
-  if (!CHANNELS.has(channel)) throw new TypeError("NOVA_CHANNEL_INVALID");
+/**
+ * @param {{
+ *   channel?: "app" | "whatsapp",
+ *   actor?: { verified?: boolean, userId?: string, workspaceId?: string, role?: string, permissions?: string[], entitlements?: string[] },
+ *   conversationId?: string | null,
+ *   messages?: Array<{ role: "user" | "assistant", content: string }>,
+ *   attachments?: Array<{ mimeType: string, sizeBytes: number, storageRef?: string }>,
+ *   metadata?: { locale?: string, requestId?: string }
+ * }} options
+ */
+export function createNovaTurnRequest(options = {}) {
+  const { channel, actor, conversationId = null, messages, attachments = [], metadata = {} } = options;
+  if (typeof channel !== "string" || !CHANNELS.has(channel)) throw new TypeError("NOVA_CHANNEL_INVALID");
   if (!actor || actor.verified !== true || typeof actor.userId !== "string" || !actor.userId
     || typeof actor.workspaceId !== "string" || !actor.workspaceId) {
     throw new TypeError("NOVA_ACTOR_CONTEXT_UNTRUSTED");
