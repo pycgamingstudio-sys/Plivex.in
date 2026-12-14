@@ -58,5 +58,11 @@ export async function handleNovaWhatsAppApp(ctx: any, body: any) {
       delete draft.details.lead_id;
     }
   }
-  return { ...data, enabled: config.enabled };
+  const configurationIssues = [];
+  if (!config.enabled) configurationIssues.push("NOVA_WHATSAPP_ENABLED");
+  if (!config.accessToken) configurationIssues.push("WHATSAPP_ACCESS_TOKEN");
+  if (!config.phoneId) configurationIssues.push("WHATSAPP_PHONE_NUMBER_ID");
+  if (!config.secret) configurationIssues.push("WHATSAPP_APP_SECRET");
+  if (!config.accountIds.length) configurationIssues.push("WHATSAPP_BUSINESS_ACCOUNT_ID or WHATSAPP_MESSAGING_ACCOUNT_ID");
+  return { ...data, enabled: config.enabled, configurationIssues };
 }
