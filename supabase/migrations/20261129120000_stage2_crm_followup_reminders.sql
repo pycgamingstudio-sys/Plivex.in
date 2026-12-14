@@ -98,9 +98,9 @@ begin
   where workspace_id=p_workspace_id and id=p_activity_id
   returning lead_id into v_lead_id;
  if not found then return jsonb_build_object('ok',false,'reason','activity_not_found'); end if;
- insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
  values(p_workspace_id,v_user,'crm.follow_up_reminder_preference_updated','lead_activity',p_activity_id::text,
-  jsonb_build_object('reminder_opt_out',p_opt_out));
+  jsonb_build_object('reminder_opt_out',p_opt_out),gen_random_uuid());
  return jsonb_build_object('ok',true,'reminder_opt_out',p_opt_out);
 end;$function$;
 
@@ -154,9 +154,9 @@ begin
   return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
  update public.lead_activities set reminder_opt_out=p_opt_out where workspace_id=p_workspace_id and id=p_activity_id;
- insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
   values(p_workspace_id,v_user,'crm.follow_up_reminder_preference_updated','lead_activity',p_activity_id::text,
-   jsonb_build_object('reminder_opt_out',p_opt_out));
+   jsonb_build_object('reminder_opt_out',p_opt_out),gen_random_uuid());
  return jsonb_build_object('ok',true,'reminder_opt_out',p_opt_out);
 end;$function$;
 revoke all on function public.main_workspace_set_lead_activity_reminder_opt_out(text,uuid,boolean) from public,anon;

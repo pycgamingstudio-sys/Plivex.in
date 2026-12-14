@@ -42,8 +42,8 @@ begin
   group by j.id having sum(l.debit)=sum(l.credit) order by j.id limit 1
  ) j on true;
  if jsonb_array_length(rows)>1000 then return jsonb_build_object('ok',false,'reason','return_exceeds_1000_documents'); end if;
- insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,metadata)
-  values(w,actor,'gst.gstr1_portal_source_reviewed','gstr1_workbook',jsonb_build_object('from',start_date,'to',end_date,'policy',policy,'document_count',jsonb_array_length(rows)));
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,metadata,correlation_id)
+  values(w,actor,'gst.gstr1_portal_source_reviewed','gstr1_workbook',jsonb_build_object('from',start_date,'to',end_date,'policy',policy,'document_count',jsonb_array_length(rows)),gen_random_uuid());
  return jsonb_build_object('ok',true,'gstin',seller,'documents',rows);
 exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format then
  return jsonb_build_object('ok',false,'reason','invalid_return_policy_dates');

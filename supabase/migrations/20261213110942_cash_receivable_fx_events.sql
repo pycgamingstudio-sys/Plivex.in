@@ -82,8 +82,8 @@ begin
   values(w,journal.id,asset,p->>'asset_type',trim(p->>'reference'),p->>'foreign_currency',base,journal.entry_date,open_minor,carry,actor)
   on conflict(workspace_id,source_journal_id,asset_account_id) do nothing returning * into position;
   if position.id is null then return jsonb_build_object('ok',false,'reason','source_journal_already_in_fx_register'); end if;
-  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
-   values(w,actor,'finance.fx_position_opened','fx_position',position.id::text,jsonb_build_object('source_journal_id',journal.id));
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
+   values(w,actor,'finance.fx_position_opened','fx_position',position.id::text,jsonb_build_object('source_journal_id',journal.id),gen_random_uuid());
   return jsonb_build_object('ok',true,'id',position.id);
  end if;
  if operation not in ('preview','record') or event_kind is null or event_kind not in ('close','settle') then
@@ -168,8 +168,8 @@ begin
  insert into public.workspace_fx_asset_events(id,workspace_id,position_id,event_type,event_date,settlement_journal_id,adjustment_journal_id,
     approval_request_id,snapshot,created_by)
  values(event_id,w,position.id,event_kind,event_day,journal.id,adjustment_id,approval_id,result,actor);
- insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
-  values(w,actor,'finance.fx_asset_reviewed','fx_asset_event',event_id::text,jsonb_build_object('journal_id',adjustment_id,'event_type',event_kind,'position_id',position.id));
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
+  values(w,actor,'finance.fx_asset_reviewed','fx_asset_event',event_id::text,jsonb_build_object('journal_id',adjustment_id,'event_type',event_kind,'position_id',position.id),gen_random_uuid());
  return result||jsonb_build_object('id',event_id,'adjustment_journal_id',adjustment_id,'approval_request_id',approval_id,'requires_journal_posting',adjustment_id is not null);
 exception when invalid_text_representation or datetime_field_overflow or invalid_datetime_format or numeric_value_out_of_range or not_null_violation or check_violation or unique_violation then
  return jsonb_build_object('ok',false,'reason','invalid_duplicate_or_unbalanced_fx_event');

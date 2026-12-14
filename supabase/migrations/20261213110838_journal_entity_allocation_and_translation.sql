@@ -83,8 +83,8 @@ begin
    return jsonb_build_object('ok',false,'reason','allocation_changed_reload_report'); end if;
   insert into public.workspace_journal_entity_allocations(workspace_id,journal_id,legal_entity_id,reason,created_by,replaces_id)
   values(w,selected_journal.id,requested,trim(p->>'reason'),actor,chosen.id) returning * into chosen;
-  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
-   values(w,actor,'finance.journal_'||operation,'journal_entry',selected_journal.id::text,jsonb_build_object('allocation_id',chosen.id,'legal_entity_id',requested,'replaces_id',chosen.replaces_id));
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
+   values(w,actor,'finance.journal_'||operation,'journal_entry',selected_journal.id::text,jsonb_build_object('allocation_id',chosen.id,'legal_entity_id',requested,'replaces_id',chosen.replaces_id),gen_random_uuid());
   return jsonb_build_object('ok',true,'id',chosen.id);
  end if;
  if operation not in ('report','eliminate') then return jsonb_build_object('ok',false,'reason','invalid_operation'); end if;
@@ -133,8 +133,8 @@ begin
   values(w,left_key,right_key,left_source.allocation_id,right_source.allocation_id,presentation,to_day,left_source.rate,right_source.rate,trim(p->>'reference'),
    jsonb_build_object('left_line_id',left_line,'right_line_id',right_line,'pair',result,'formula','Round each opposing leg at the evidenced closing rate. The translated sum must be zero.'),actor)
   returning id into elimination_id;
-  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
-   values(w,actor,'finance.translation_elimination_approved','translation_elimination',elimination_id::text,jsonb_build_object('left_journal',left_key,'right_journal',right_key,'close_date',to_day));
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
+   values(w,actor,'finance.translation_elimination_approved','translation_elimination',elimination_id::text,jsonb_build_object('left_journal',left_key,'right_journal',right_key,'close_date',to_day),gen_random_uuid());
   return jsonb_build_object('ok',true,'id',elimination_id);
  end if;
  select count(*) into count_rows from (select 1 from public.journal_entries x where x.workspace_id=w and x.status='posted'
