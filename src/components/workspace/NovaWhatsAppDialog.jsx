@@ -84,7 +84,13 @@ export default function NovaWhatsAppDialog({ open, onOpenChange, workspaceId }) 
             {status.workspaces.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
           </select>
         </label>}
-        {!status.enabled && <p className="text-sm">Nova on WhatsApp is currently paused.</p>}
+        {!status.enabled && <div role="status" className="rounded-xl bg-amber-50 p-3 text-sm text-amber-900">
+          <p className="font-semibold">WhatsApp configuration needs attention.</p>
+          {status.configurationIssues?.length ? <>
+            <p className="mt-1">Missing or disabled environment settings (names only; values are never shown):</p>
+            <ul className="mt-1 list-disc pl-5">{status.configurationIssues.map(name => <li key={name} className="break-all font-mono">{name}</li>)}</ul>
+          </> : <p className="mt-1">The current deployment does not provide configuration diagnostics yet. Refresh after the backend update.</p>}
+        </div>}
         {status.connection?.state === "linked" && <p role="status">
           Connected to {status.connection.number}{status.connection.workspace_id !== workspace ? " in another workspace" : ""}.
           Confirm again by {new Date(status.connection.expires_at).toLocaleDateString()}.
