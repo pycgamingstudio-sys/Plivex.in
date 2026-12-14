@@ -1,6 +1,7 @@
 const CHANNELS = new Set(["app", "whatsapp"]);
 const MAX_MESSAGES = 40;
 const MAX_MESSAGE_LENGTH = 12000;
+const MAX_RESPONSE_LENGTH = 64 * 1024;
 const MAX_ACTIONS = 10;
 const trustedRequests = new WeakSet();
 
@@ -86,7 +87,7 @@ export async function runNovaTurn(request, dependencies = {}) {
     ]);
     const plan = await dependencies.plan({ request, context, memory });
     const generated = await dependencies.generate({ request, context, memory, plan });
-    const reply = cleanText(generated?.reply);
+    const reply = cleanText(generated?.reply, MAX_RESPONSE_LENGTH);
     if (!reply) return fail("MODEL_RESPONSE_INVALID");
     const proposedActions = Array.isArray(generated?.actions) ? generated.actions : [];
     if (proposedActions.length > MAX_ACTIONS) return fail("TOO_MANY_PROPOSED_ACTIONS");
@@ -100,7 +101,7 @@ export async function runNovaTurn(request, dependencies = {}) {
       request,
     });
 
-    const verifiedReply = cleanText(verified?.reply);
+    const verifiedReply = cleanText(verified?.reply, MAX_RESPONSE_LENGTH);
     if (!verified || verified.ok === false || !verifiedReply) return fail("RESPONSE_VERIFICATION_FAILED");
 
     const result = {
