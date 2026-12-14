@@ -83,9 +83,16 @@ test("sanitizes internal dependency failures", async () => {
   assert.deepEqual(result, { ok: false, error: "NOVA_TURN_FAILED" });
 });
 
-test("requires every orchestration stage", async () => {
+test("requires every orchestration stage including quota enforcement", async () => {
   const result = await runNovaTurn(request(), { authorize: async () => true });
   assert.deepEqual(result, { ok: false, error: "RUNTIME_DEPENDENCY_MISSING" });
+});
+
+test("rejects a response that the verifier does not affirm with usable text", async () => {
+  const rejected = await runNovaTurn(request(), dependencies({ verifyResponse: async () => ({ ok: false, reply: "Looks good" }) }));
+  assert.deepEqual(rejected, { ok: false, error: "RESPONSE_VERIFICATION_FAILED" });
+  const empty = await runNovaTurn(request(), dependencies({ verifyResponse: async () => ({ ok: true, reply: "   " }) }));
+  assert.deepEqual(empty, { ok: false, error: "RESPONSE_VERIFICATION_FAILED" });
 });
 
 test("rejects a forged or deserialized request object", async () => {
