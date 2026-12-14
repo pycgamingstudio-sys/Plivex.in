@@ -32,13 +32,6 @@ create function public.main_workspace_record_fulfilment_return(
   p_tax_amount numeric,p_reason text,p_idempotency_key uuid
 ) returns jsonb language plpgsql security definer
 set search_path=pg_catalog,public
-set plivex.inventory_movement_type=''
-set plivex.inventory_reason=''
-set plivex.inventory_source_type=''
-set plivex.inventory_source_id=''
-set plivex.inventory_idempotency_key=''
-set plivex.inventory_request_fingerprint=''
-set plivex.inventory_effective_at=''
 as $$
 declare
   v_user uuid := auth.uid();
