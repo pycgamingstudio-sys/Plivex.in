@@ -988,6 +988,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       // verification still runs after deterministic action validation below.
       verifyResponse: async ({ reply: responseText }: { reply: string }) => ({ reply: responseText }),
     });
+    if (!routed) return json({ error: "Nova could not start this request safely. Please retry." }, 503);
     if (!routed.ok && routed.failureCode==="WORKSPACE_BUDGET") return json({reply:"The workspace’s Nova budget is reached or unavailable. You can still run the read-only business review."},429);
     const lastProviderFailure = routed.providerFailures?.[routed.providerFailures.length - 1];
     metricContext.provider = routed.provider || lastProviderFailure?.provider || "unknown";
