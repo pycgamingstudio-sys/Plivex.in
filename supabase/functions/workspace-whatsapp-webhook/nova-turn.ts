@@ -6,8 +6,8 @@ type Actor = {
   userId: string;
   workspaceId: string;
   role: string;
-  permissions: string[];
-  entitlements: string[];
+  permissions: readonly string[];
+  entitlements: readonly string[];
   channel: "whatsapp";
 };
 type Admin = { rpc(name: string, args: Record<string, unknown>): Promise<{ data: any; error?: unknown }> };
@@ -31,7 +31,7 @@ export async function runWhatsAppNovaTurn(
   });
 
   return await runNovaTurn(request, {
-    authorize: async (trusted) => trusted.verified === true
+    authorize: async (trusted: { verified?: boolean; userId?: string; workspaceId?: string }) => trusted.verified === true
       && trusted.userId === actor.userId
       && trusted.workspaceId === actor.workspaceId
       && actor.channel === "whatsapp",
@@ -50,7 +50,7 @@ export async function runWhatsAppNovaTurn(
       return data.context;
     },
     retrieveMemory: async () => [],
-    plan: async ({ context }) => ({
+    plan: async ({ context }: { context: any }) => ({
       evidence: [{
         source: "workspace_tasks",
         available: context?.tasks?.available === true,
@@ -58,7 +58,7 @@ export async function runWhatsAppNovaTurn(
         limited: context?.tasks?.items_limited === true,
       }],
     }),
-    generate: async ({ request: turn, context }) => {
+    generate: async ({ request: turn, context }: { request: any; context: any }) => {
       const geminiKey = Deno.env.get("GEMINI_API_KEY") || "";
       const groqKey = Deno.env.get("GROQ_API_KEY") || "";
       const openRouterKey = Deno.env.get("OPENROUTER_API_KEY") || "";
@@ -101,8 +101,8 @@ export async function runWhatsAppNovaTurn(
         actions: Array.isArray(parsed.actions) ? parsed.actions : [],
       };
     },
-    validateActions: async (actions) => actions.length === 0 ? { actions: [] } : { actions: null as any },
-    verifyResponse: async ({ reply }) => {
+    validateActions: async (actions: any[]) => actions.length === 0 ? { actions: [] } : { actions: null as any },
+    verifyResponse: async ({ reply }: { reply: string }) => {
       const clean = typeof reply === "string" ? reply.trim() : "";
       return clean && clean.length <= 1800 && !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(clean)
         ? { reply: clean }
