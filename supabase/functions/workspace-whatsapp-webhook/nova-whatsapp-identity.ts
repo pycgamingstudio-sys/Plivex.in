@@ -1,12 +1,14 @@
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const MAX_IDENTITY_TTL_MS = 120_000;
+type IdentityRpcResponse = { data: unknown; error: unknown };
+type IdentityRpcClient = { rpc(name: string, args: Record<string, string>): Promise<IdentityRpcResponse> };
 
 /**
  * Resolve a short-lived, server-trusted WhatsApp actor.
  * The database RPC rechecks the signed event, link, membership, entitlement,
  * workspace scope and revocation state on every message.
  */
-export async function resolveWhatsAppActor(admin, linkId, eventId, now = Date.now()) {
+export async function resolveWhatsAppActor(admin: IdentityRpcClient, linkId: string, eventId: string, now = Date.now()) {
   if (!admin || typeof admin.rpc !== "function" || !UUID.test(String(linkId || "")) || !UUID.test(String(eventId || ""))) {
     return null;
   }
@@ -21,7 +23,8 @@ export async function resolveWhatsAppActor(admin, linkId, eventId, now = Date.no
     return null;
   }
 
-  const actor = response?.data?.ok === true ? response.data.actor : null;
+  const payload = response?.data as { ok?: boolean; actor?: Record<string, unknown> } | null;
+  const actor = payload?.ok === true ? payload.actor : null;
   if (response?.error || !actor || actor.verified !== true
     || typeof actor.user_id !== "string" || !UUID.test(actor.user_id)
     || typeof actor.workspace_id !== "string" || !actor.workspace_id.trim()
@@ -32,6 +35,7 @@ export async function resolveWhatsAppActor(admin, linkId, eventId, now = Date.no
     return null;
   }
 
+  if (typeof actor.expires_at !== "string") return null;
   const expiresAt = Date.parse(actor.expires_at);
   if (!Number.isFinite(expiresAt) || expiresAt <= now || expiresAt > now + MAX_IDENTITY_TTL_MS) return null;
 
@@ -39,7 +43,7 @@ export async function resolveWhatsAppActor(admin, linkId, eventId, now = Date.no
     verified: true,
     userId: actor.user_id,
     workspaceId: actor.workspace_id,
-    role: actor.role,
+    role: actor.role as string,
     permissions: Object.freeze([]),
     entitlements: Object.freeze(["nova.whatsapp"]),
     provenance: actor.provenance,
