@@ -78,8 +78,8 @@ begin
     then return jsonb_build_object('ok',false,'reason','overlapping_verified_rule'); end if;
    update public.workspace_tds_threshold_rules x set verified_by=actor,verified_at=now() where x.id=r.id and x.verified_at is null returning * into r;
   end if;
-  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id)
-   values(w,actor,'tds.rule.'||operation,'tds_threshold_rule',r.id::text);
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id)
+   values(w,actor,'tds.rule.'||operation,'tds_threshold_rule',r.id::text,gen_random_uuid());
   return jsonb_build_object('ok',true,'rule',to_jsonb(r));
  end if;
  if operation not in ('preview','record') or holder is null or holder !~ '^[A-Z]{5}[0-9]{4}[A-Z]$'
@@ -130,8 +130,8 @@ begin
   insert into public.workspace_tds_threshold_reviews(workspace_id,journal_id,journal_date,deductee_pan,rule_id,result,created_by)
   values(w,j.id,j.entry_date,holder,r.id,result,actor) on conflict(workspace_id,journal_id) do nothing returning * into saved;
   if saved.id is null then return jsonb_build_object('ok',false,'reason','journal_already_classified'); end if;
-  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
-   values(w,actor,'tds.threshold.reviewed','tds_threshold_review',saved.id::text,jsonb_build_object('journal_id',j.id,'rule_id',r.id,'alert',result->'alert'));
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata,correlation_id)
+   values(w,actor,'tds.threshold.reviewed','tds_threshold_review',saved.id::text,jsonb_build_object('journal_id',j.id,'rule_id',r.id,'alert',result->'alert'),gen_random_uuid());
   result:=result||jsonb_build_object('review_id',saved.id);
  end if;
  return result;
