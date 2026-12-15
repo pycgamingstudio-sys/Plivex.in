@@ -60,7 +60,7 @@ export async function resolveApiTaxRate(input) {
     if (!record) return null;
     const toBps = (value) => {
       const number = Number(value);
-      return Number.isFinite(number) && number >= 0 && number <= 1 ? Math.round(number * 10000) : null;
+      return Number.isFinite(number) && number >= 0 && number <= 1 ? Math.round(number * 100000) / 10 : null;
     };
     const hst = toBps(record.hst);
     const gst = toBps(record.gst);
