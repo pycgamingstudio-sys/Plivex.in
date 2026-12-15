@@ -129,7 +129,8 @@ Deno.serve(async (req: Request) => {
       } else {
         const components = resolved.rule.components;
         const baselineOnly = components.length > 0 && components.every((component: any) => component.baselineOnly === true);
-        const useVerifiedRegistryRule = resolved.mode === "verified" && !baselineOnly && countryCode !== "US" && countryCode !== "CA";
+        const databaseOnlyVerified = ["AE", "SG"].includes(countryCode);
+        const useVerifiedRegistryRule = resolved.mode === "verified" && (!baselineOnly || databaseOnlyVerified) && countryCode !== "US" && countryCode !== "CA";
         taxInput.globalTax = {
           ...taxConfig,
           countryCode,
