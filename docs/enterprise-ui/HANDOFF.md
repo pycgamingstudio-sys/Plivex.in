@@ -115,3 +115,5 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 
 ## TEST FIX
 - Mount InvoiceNavigation inside InvoiceHistory (previous commit added the import but the JSX insertion anchor did not match); correct the Reminders URL matcher in the mocked E2E test.
+
+- Simplify the mocked Reminder destination URL assertion to avoid an over-escaped regular-expression delimiter.

@@ -210,7 +210,7 @@ test("invoice navigation remains available on All, History, Shared links and Rem
   await expect(page).toHaveURL(/invoice-shares/);
   await expect(page.getByRole("navigation", { name: "Invoice workspace tabs" })).toBeVisible();
   await page.getByRole("navigation", { name: "Invoice workspace tabs" }).getByRole("link", { name: "Reminders" }).click();
-  await expect(page).toHaveURL(/workspace\\/reminders/);
+  await expect(page).toHaveURL(/reminders/);
   await expect(page.getByRole("navigation", { name: "Reminder destinations" })).toBeVisible();
 });
 
