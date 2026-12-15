@@ -50,8 +50,6 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
   const { key: routeKey, state: routeState, pathname } = useLocation();
   const moduleId = routeState?.moduleId;
   const selectedModule = byModule[moduleId];
-  const currentLabel = selectedModule?.route === pathname && (workspacePage || initialTab === tab)
-    ? selectedModule.label : null;
   useEffect(() => {
     if (!["orders","challans","notes","tds","einvoice","eway","claims","policies","payroll","email"].includes(moduleId)) return;
     const focus = () => {
@@ -68,6 +66,8 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
     return () => { observer.disconnect(); window.clearTimeout(timer); };
   }, [moduleId, routeKey]);
   const [tab, setTab] = useState(initialTab || "dashboard");
+  const currentLabel = selectedModule?.route === pathname && (workspacePage || initialTab === tab)
+    ? selectedModule.label : null;
   useEffect(() => {
     if (initialTab) setTab(initialTab);
   }, [initialTab, routeKey]);
