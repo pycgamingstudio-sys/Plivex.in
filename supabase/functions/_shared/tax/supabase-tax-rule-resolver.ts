@@ -87,7 +87,7 @@ export async function resolveSupabaseTaxRule(
               effectiveFrom:staticRule.rule.effectiveFrom,effectiveTo:staticRule.rule.effectiveTo ?? null,
               source:staticRule.rule.source,reviewedOn:staticRule.rule.reviewedOn,
               reviewedBy:staticRule.rule.reviewedBy,status:"verified",
-              components:staticRule.rule.components.map((component) => ({
+              components:staticRule.rule.components.map((component: any) => ({
                 id:String(component.id),name:String(component.name || component.id),
                 rateBps:Number(component.rateBps),source:String(component.source || staticRule.rule.source),
                 baselineOnly:false,
