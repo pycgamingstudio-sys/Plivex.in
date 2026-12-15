@@ -13,13 +13,13 @@ Evidence below is verified against the files and commit history in PR #440. PART
 |3|Navigation shell|DONE|a92d6b15a8|src/components/workspace/WorkspaceHeader.jsx; src/components/MobileWorkspaceNav.jsx; src/global/tests/workspace-navigation-experience.test.mjs. Shell exists; navigation gaps remain.|
 |4|All Apps|DONE|9560bee857|src/pages/WorkspaceApps.jsx; src/App.jsx; src/lib/nav.js|
 |5|Home|DONE|cd9af3fd49|src/components/dashboard/DashboardTab.jsx; HomePins.jsx; ModuleSummaries.jsx; TodayBriefing.jsx; homePreferences.test.mjs|
-|6|Merges|DONE|82f1025805|src/components/invoice/InvoiceNavigation.jsx; ReminderCentre.jsx; src/pages/InvoiceHistory.jsx. Banking, WhatsApp and Admin hub gaps remain.|
-|7|Standard page layouts|DONE|pending|Phase A Sell and Customers routes now use shared PageShell with group metadata.|
+|6|Merges|DONE|c034fc2302|Banking sections, invoice tabs, Reminders, WhatsApp and Admin hub destinations are exposed and covered by mocked E2E checks.|
+|7|Standard page layouts|DONE|c034fc2302|Phase A Sell and Customers routes now use shared PageShell with group metadata across nine page components.|
 |8|Record page template|NOT STARTED|—|No shared Overview/Activity/Related/Files/Notes template evidence.|
 |9|Command bar and notifications|PARTIAL|44f01fb78f|src/components/workspace/WorkspaceSearch.jsx; WorkspaceHeader.jsx. Search/shortcut shell exists; full action execution and notification centre remain.|
 |10|Nova UI|CANCELLED|Owner decision|Do not edit Nova UI, structure, components or logic. Navigation reachability only is allowed.|
 |11|Polish|PARTIAL|436e3a8b21|docs/enterprise-ui/DESIGN_SYSTEM.md; src/index.css; src/components/ui/workspace.test.mjs. Full screen-by-screen responsive, dark-mode, accessibility and state coverage remains unverified.|
-|12|Final QA|DONE|15533a549f|All 66 registered module entries (51 unique destinations) are route-smoke tested; mocked signed-in 360px overflow sweep and legacy redirect coverage pass in CI.|
+|12|Final QA|DONE|c034fc2302|All 66 registered module entries (51 unique destinations) pass route smoke; signed-in mocked 360px sweep across all destinations and legacy redirect checks pass in CI.|
 
 PR: [#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)
 
@@ -36,7 +36,7 @@ Step 7 Phase A (Sell then Customers) is complete in source with PageShell group 
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
 ## NEXT STEP
-Step 3, Step 6 and Step 12 source work is complete. Step 7 Phase A Sell/Customers PageShell rollout is included in the current batch. Next, verify CI, PR preview and CodeQL for this batch. Real account/physical-device testing remains UNVERIFIED.
+Step 3, Step 6, Step 7 Phase A and Step 12 are complete in source and automated CI. Latest checked head c034fc23024c13e4461ad62ac572621ab208ed9b: CI, PR preview, CodeQL and Global Foundation CI passed; Validate remains red only at the excluded existing tax-api-integration Edge Function typecheck. No active Phase A work remains. Real account/physical-device checks remain UNVERIFIED.
 
 ## DECISIONS
 - Keep the current layout; do not ask for a layout choice.
@@ -56,13 +56,13 @@ Historical checks on earlier PR heads passed; parent 56d555f had CodeQL and prev
 Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/820/1400px. These were previously reported; this session did not rerun them.
 
 ## UNVERIFIED / KNOWN BUGS
-- Browser-test coverage for the current navigation change is UNVERIFIED. No browser/device verification is claimed.
+- Mocked browser E2E checks ran in CI, including invoice navigation and 360px viewport sweeps. Physical Android/device and real signed-in account testing remain UNVERIFIED.
 - Step 3 registered-module destination mapping is covered in source and focused regression assertions; real browser/device verification remains UNVERIFIED.
-- Step 6 navigation coverage: Banking Import/Match/Reconcile/Adjustments anchors, invoice tabs on Sales/History/Shared links, Reminder history/settings, WhatsApp platform route, Admin hub destinations. Mocked E2E navigation and 360px checks across all Step 6 modules passed on the previous checked commit; real account/device testing remains UNVERIFIED.
-- Step 7 Sell and Customers rollout is not started; all other Step 7 groups are outside Phase A.
+- Step 6 is complete: Banking Import/Match/Reconcile/Adjustments anchors, invoice tabs on Sales/History/Shared links, Reminder history/settings, WhatsApp platform route and Admin hub destinations. Mocked E2E navigation and 360px checks passed; real account/device testing remains UNVERIFIED.
+- Step 7 Phase A Sell and Customers rollout is complete across nine page components using shared PageShell and group metadata. Other groups remain outside Phase A.
 - Step 8 and Step 9 are LATER; Step 11 is LATER; Step 10 is CANCELLED.
 - Step 11 full-screen dark-mode, accessibility, loading/empty/error and performance coverage is unverified.
-- Step 12 covers all 66 registered module entries (51 unique routes), legacy canonical redirects, unauthenticated route smoke, and a mocked signed-in 360px sweep across all registered destinations; CI passed. Real account/physical-device and business-number before/after comparisons remain UNVERIFIED.
+- Step 12 automated QA is complete: all 66 registered module entries (51 unique routes), legacy canonical redirects, unauthenticated route smoke and mocked signed-in 360px sweep across all registered destinations passed in CI. Real account/physical-device and business-number before/after comparisons remain UNVERIFIED.
 - Latest historical PR head checks for 66cf50db52929097ed3f7881a297c2afbc342405: CI passed (build/lint/typecheck/browser smoke included); CodeQL passed; PR preview passed; Global Foundation CI failed in two US tax tests (`US_TAX_CONFIRMATIONS_REQUIRED` vs expected `US_TAX_MANUAL_REVIEW_REQUIRED`); migration validation failed at Edge Function typecheck in `supabase/functions/tax-api-integration/index.ts:72` (`string | null` passed where `null | undefined` expected). Do not edit tax, migration or Edge Function files.
 - Main head checked: 82efedf65ba197bd8c820d0b1f8dd53fb4e52da4. Main CI and CodeQL passed; same PR-only Global Foundation and Validate workflow runs were not triggered for this main push, so their parity on main is not established. A separate production-backup-restore workflow failed on main and is not one of the PR red checks.
 - Build clarification: CI `build` job passed. In Validate, browser fixture/build and browser smoke steps were SKIPPED because Edge Function typecheck failed first. In Global Foundation, application build was SKIPPED because the two tax regression tests failed first.
@@ -133,3 +133,12 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - Added a focused test for all nine Phase A page shells. No production deploy, merge, database or Nova UI changes.
 
 - Correct two PageShell opening wrappers in Contracts and Support; previous batch had updated their closing tags but missed the opening JSX anchor.
+
+
+## FINAL VERIFICATION — 2026-12-15
+- Final source head: c034fc23024c13e4461ad62ac572621ab208ed9b.
+- CI: PASS (global tests, lint, typecheck, app build, unified build, browser fixture and mocked E2E suite).
+- PR preview: PASS. CodeQL: PASS. Global Foundation CI: PASS.
+- Validate workflow: FAILED only at the existing tax-api-integration Edge Function typecheck; this is outside the UI-only scope and was not modified. No tax, migration, Edge Function, production, billing, permission or Nova UI files were changed.
+- Step 3 navigation shell: DONE. Step 6 module navigation: DONE. Step 7 Phase A Sell/Customers PageShell: DONE. Step 12 automated route/legacy/360px QA: DONE.
+- Manual real-account and physical-device checks remain UNVERIFIED; no production deployment or PR merge performed.
