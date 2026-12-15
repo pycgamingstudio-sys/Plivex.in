@@ -90,7 +90,7 @@ class RelTaxProvider implements PayrollTaxProvider {
   providerKey = "rel_tax" as const;
   async calculate(input: NormalizedInput): Promise<ProviderResult> {
     if (!input.income) throw new ProviderError("INCOME_REQUIRED");
-    const body = { income: Number(input.income), ...(input.calculation || {}) };
+    const body = { income: Number(input.income), ...(input.taxYear ? { taxYear: input.taxYear } : {}), ...(input.calculation || {}) };
     return await requestJson(`https://rel.tax/v1/calculate/${input.countryCode.toLowerCase()}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
     });
