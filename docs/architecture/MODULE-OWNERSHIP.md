@@ -49,3 +49,8 @@ Before creating a module, identify its existing owner and confirm whether a cano
 | Canonical in-app pricing/paywall | `src/lib/paywall.jsx` | Shared pricing experience opened by Dashboard and Invoice Desk through `usePaywall().openPaywall()`. Single source of truth for in-app plans and checkout. |
 
 | Public landing pricing | `src/components/landing/PricingSection.jsx` | Public marketing surface; keep plan facts consistent with the canonical in-app paywall. |
+
+
+| Capability | Additional focused owner | Ownership rule |
+| --- | --- | --- |
+| On-demand tax API integration and cache vault | `supabase/functions/tax-api-integration/index.ts`, `supabase/functions/_shared/tax-api-integration-core.mjs`, `supabase/migrations/20261215000400_part2_api_integration_cache_vault.sql` | The Edge Function authenticates and resolves Main Workspace membership; providers and cache/quota writes remain server-side. Keep tax-rate reference data separate from product taxability and existing invoice calculation rules. |
