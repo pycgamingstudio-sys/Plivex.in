@@ -201,15 +201,15 @@ test("commercial invoice confirmation has a full-size checkbox and a tappable la
 test("invoice navigation remains available on All, History, Shared links and Reminders", async ({ page }) => {
   await mockWorkspace(page);
   await page.goto("/workspace/sales");
-  const tabs = page.getByRole("navigation", { name: "Invoice workspace tabs" });
-  await expect(tabs).toBeVisible();
-  await tabs.getByRole("link", { name: "History" }).click();
+  const tabs = () => page.locator('nav[aria-label="Invoice workspace tabs"]:visible').first();
+  await expect(tabs()).toBeVisible();
+  await tabs().getByRole("link", { name: "History" }).click();
   await expect(page).toHaveURL(/invoice-history/);
-  await expect(page.getByRole("navigation", { name: "Invoice workspace tabs" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Invoice workspace tabs" }).getByRole("link", { name: "Shared links" }).click();
+  await expect(tabs()).toBeVisible();
+  await tabs().getByRole("link", { name: "Shared links" }).click();
   await expect(page).toHaveURL(/invoice-shares/);
-  await expect(page.getByRole("navigation", { name: "Invoice workspace tabs" })).toBeVisible();
-  await page.getByRole("navigation", { name: "Invoice workspace tabs" }).getByRole("link", { name: "Reminders" }).click();
+  await expect(tabs()).toBeVisible();
+  await tabs().getByRole("link", { name: "Reminders" }).click();
   await expect(page).toHaveURL(/reminders/);
   await expect(page.getByRole("navigation", { name: "Reminder destinations" })).toBeVisible();
 });

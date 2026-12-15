@@ -21,3 +21,4 @@
 - Keep invoice tabs available across Sales, History and Shared links; expand Admin hub destinations and add mocked E2E navigation/360px coverage for Step 6 and Step 12.
 - Mount invoice tabs on the History page and simplify the mocked Reminders URL assertion after CI caught the missed JSX insertion.
 - Simplify the Step 6 E2E Reminder URL matcher to a plain route substring regex.
+- Stabilize invoice navigation E2E selectors to target the visible responsive tab bar rather than duplicate desktop/mobile DOM copies.

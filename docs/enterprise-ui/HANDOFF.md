@@ -117,3 +117,5 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - Mount InvoiceNavigation inside InvoiceHistory (previous commit added the import but the JSX insertion anchor did not match); correct the Reminders URL matcher in the mocked E2E test.
 
 - Simplify the mocked Reminder destination URL assertion to avoid an over-escaped regular-expression delimiter.
+
+- E2E navigation check now selects the visible invoice tab bar because Sales renders responsive desktop/mobile navigation copies; the page-level route behavior itself passed until strict locator resolution.
