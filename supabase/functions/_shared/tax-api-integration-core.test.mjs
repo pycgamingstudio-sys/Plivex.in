@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canonicalJson, normalizeTaxRequest, validateTaxApiAction, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, buildAvatcadoRatesUrl, buildTaxAutomatorRatesUrl, buildRelTaxRequest, executeWithCache } from "./tax-api-integration-core.mjs";
+import { canonicalJson, normalizeTaxRequest, validateTaxApiAction, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, buildAvatcadoRatesUrl, buildCanadaSalesTaxRatesUrl, buildTaxAutomatorRatesUrl, buildRelTaxRequest, executeWithCache } from "./tax-api-integration-core.mjs";
 
 test("canonical JSON sorts object keys recursively and preserves array order", () => {
   assert.equal(canonicalJson({ z: 1, a: { y: 2, x: 3 }, list: [2, 1] }), '{"a":{"x":3,"y":2},"list":[2,1],"z":1}');
@@ -69,6 +69,12 @@ test("Avatcado rates adapter uses the documented country path", () => {
   assert.equal(buildAvatcadoRatesUrl("gb"), "https://api.avatcado.com/v1/rates/GB");
   assert.equal(buildAvatcadoRatesUrl("AU"), "https://api.avatcado.com/v1/rates/AU");
   assert.throws(() => buildAvatcadoRatesUrl("US"), /UNSUPPORTED_AVATCADO_COUNTRY/);
+});
+
+test("Canadian provincial API adapter uses the documented v3 historical route", () => {
+  assert.equal(buildCanadaSalesTaxRatesUrl("qc"), "https://api.salestaxapi.ca/v3/province/qc/historical");
+  assert.equal(buildCanadaSalesTaxRatesUrl("NS"), "https://api.salestaxapi.ca/v3/province/ns/historical");
+  assert.throws(() => buildCanadaSalesTaxRatesUrl("XX"), /INVALID_CANADIAN_PROVINCE/);
 });
 
 test("rel.tax does not receive an undocumented historical taxYear parameter", () => {

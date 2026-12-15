@@ -1,7 +1,7 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildAvatcadoRatesUrl, buildTaxAutomatorRatesUrl, buildRelTaxRequest, executeWithCache, normalizeTaxRequest, validateTaxApiAction } from "../_shared/tax-api-integration-core.mjs";
+import { buildAvatcadoRatesUrl, buildCanadaSalesTaxRatesUrl, buildTaxAutomatorRatesUrl, buildRelTaxRequest, executeWithCache, normalizeTaxRequest, validateTaxApiAction } from "../_shared/tax-api-integration-core.mjs";
 
-type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
+type ProviderKey = "taxautomator" | "avatcado" | "rel_tax" | "canada_sales_tax";
 type AdminClient = SupabaseClient<any, "public", any>;
 type RefreshClaim = { workspaceId: string; providerKey: ProviderKey; cacheKey: string; inputHash: string; refreshToken: string; leaseSeconds: number };
 type CacheStore = { workspaceId: string; providerKey: ProviderKey; cacheKey: string; inputHash: string; responsePayload: ProviderResult; payloadHash: string; refreshToken: string };
@@ -94,6 +94,21 @@ class AvatcadoProvider implements TaxRateProvider {
   }
 }
 
+class CanadaSalesTaxProvider implements TaxRateProvider {
+  providerKey: ProviderKey = "canada_sales_tax";
+  async fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
+    const token = Deno.env.get("CANADA_SALES_TAX_API_TOKEN");
+    if (!token) throw new ProviderError("CANADA_SALES_TAX_NOT_CONFIGURED");
+    let url: string;
+    try { url = buildCanadaSalesTaxRatesUrl(input.region); }
+    catch (error) { throw new ProviderError(error instanceof Error ? error.message : "INVALID_CANADIAN_PROVINCE"); }
+    // The provider documents a province historical endpoint and Bearer token.
+    // Its historical coverage is community-maintained, so consumers must keep
+    // these results classified as baseline estimates rather than legal verification.
+    return await requestJson(url, { method: "GET", headers: { Authorization: `Bearer ${token}` } }, 2, beforeRetry);
+  }
+}
+
 class RelTaxProvider implements PayrollTaxProvider {
   providerKey = "rel_tax" as const;
   async calculate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
@@ -176,8 +191,12 @@ function providerFor(action: string, country: string): { key: ProviderKey; fetch
     return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.calculate(input, beforeRetry) };
   }
   if (action !== "tax_rate") throw new ProviderError("UNSUPPORTED_ACTION");
-  if (["US","CA"].includes(country)) {
+  if (country === "US") {
     const provider: TaxRateProvider = new TaxAutomatorProvider();
+    return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.fetchRate(input, beforeRetry) };
+  }
+  if (country === "CA") {
+    const provider: TaxRateProvider = new CanadaSalesTaxProvider();
     return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.fetchRate(input, beforeRetry) };
   }
   if (["GB","AU"].includes(country)) {

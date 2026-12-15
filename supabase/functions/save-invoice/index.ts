@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { calculateInvoiceGlobalTax } from "./_shared/tax/invoice-tax-integration.js";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
+import { resolveApiTaxRate } from "../_shared/tax/api-tax-source-router.mjs";
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (o: string | null) => !o || ORIGINS.has(o) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(o);
 const cors = (o: string | null) => ({ "Access-Control-Allow-Origin": o && allowed(o) ? o : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" });
@@ -87,10 +88,37 @@ Deno.serve(async (req: Request) => {
           ? String(taxConfig.destinationJurisdiction?.state || "").trim().toUpperCase()
           : countryCode;
       const draftMode = isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES"));
-      const resolved = await resolveSupabaseTaxRule(taxDb, {
+      const taxTreatment = String(taxConfig.taxTreatment || "standard").replace("standard-rated", "standard");
+      const apiResolution = await resolveApiTaxRate({
+        supabaseUrl: url,
+        anonKey: anon,
+        authorization,
+        countryCode,
+        currencyCode: baseCurrencyCode,
+        jurisdictionId: taxJurisdiction,
+        invoiceDate: taxDate,
+        postalCode: taxConfig.destinationJurisdiction?.postalCode || taxConfig.destinationPostalCode || null,
+        treatment: taxTreatment,
+        taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
+        nexusConfirmed: taxConfig.nexusConfirmed === true,
+        productTaxabilityConfirmed: taxConfig.productTaxabilityConfirmed === true,
+      });
+      const resolved = apiResolution ? {
+        ok: true as const,
+        mode: "verified" as const,
+        rule: {
+          id: apiResolution.component.id, version: "provider-api",
+          countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
+          treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
+          effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
+          reviewedOn: null, reviewedBy: null, status: "verified",
+          components: apiResolution.components,
+        },
+      } : await resolveSupabaseTaxRule(taxDb, {
         countryCode, jurisdictionId: taxJurisdiction, invoiceDate: taxDate,
-        treatment: String(taxConfig.taxTreatment || "standard").replace("standard-rated", "standard"),
+        treatment: taxTreatment,
         taxCode: typeof taxConfig.taxCode === "string" ? taxConfig.taxCode : null,
+        taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
       }, draftMode);
       let taxResult: any;
       if (!resolved.ok) {
@@ -101,12 +129,15 @@ Deno.serve(async (req: Request) => {
         taxResult = { ok:true, status:"india_legacy", countryCode, ruleSnapshot:resolved.rule, ruleMode:resolved.mode };
       } else {
         const components = resolved.rule.components;
-        const useVerifiedRegistryRule = resolved.mode === "verified" && countryCode !== "US";
+        const baselineOnly = components.length > 0 && components.every((component: any) => component.baselineOnly === true);
+        const databaseOnlyVerified = ["AE", "SG"].includes(countryCode);
+        const useVerifiedRegistryRule = resolved.mode === "verified" && (!baselineOnly || databaseOnlyVerified) && countryCode !== "US" && countryCode !== "CA";
         taxInput.globalTax = {
           ...taxConfig,
           countryCode,
           mode: useVerifiedRegistryRule ? "automatic" : "manual",
-          resolvedRuleSource: "supabase",
+          resolvedRuleSource: apiResolution ? "api" : "supabase",
+          baselineOnly,
           ruleMode: resolved.mode,
           resolvedRule: useVerifiedRegistryRule ? { ...resolved.rule, verified: true } : null,
           taxMode: "taxable",
@@ -116,6 +147,9 @@ Deno.serve(async (req: Request) => {
         };
         taxResult = calculateInvoiceGlobalTax(taxInput, taxProfile);
         if (taxResult.ok) {
+          taxResult.apiRateSource = apiResolution ? apiResolution.provider : null;
+          taxResult.apiCacheStatus = apiResolution ? apiResolution.cacheStatus : null;
+          taxResult.apiCacheDegraded = apiResolution ? apiResolution.degraded : false;
           taxResult.ruleSnapshot = {
             id: resolved.rule.id, version: resolved.rule.version,
             countryCode, jurisdictionId: resolved.rule.jurisdictionId,

@@ -18,10 +18,14 @@ test("tax resolver fails closed to verified rules unless explicit draft-test mod
   assert.match(resolver, /isDraftTaxRulesAllowed\(Deno\.env\.get\("ALLOW_DRAFT_TAX_RULES"\)\)/);
 });
 
-test("US state baselines cannot be resolved as complete destination sales-tax rules", () => {
-  assert.match(resolver, /US_TAX_MANUAL_REVIEW_REQUIRED/);
-  assert.match(resolver, /if \(countryCode === "US"\)/);
-  assert.match(resolver, /local rates, product taxability, sourcing and nexus/);
+test("US state baselines remain available only through explicitly gated fallback estimates", () => {
+  assert.match(resolver, /US state rows remain available as explicitly unverified fallback estimates/);
+  assert.match(resolver, /They must never be promoted to an automatic verified tax calculation/);
+  const invoice = readFileSync(new URL("../../save-invoice/index.ts", import.meta.url), "utf8");
+  const quotation = readFileSync(new URL("../../workspace-quotation-tax/index.ts", import.meta.url), "utf8");
+  assert.match(invoice, /useVerifiedRegistryRule = resolved\.mode === "verified" && \(!baselineOnly \|\| databaseOnlyVerified\)/);
+  assert.match(quotation, /US_TAX_CONFIRMATIONS_REQUIRED/);
+  assert.match(quotation, /baseline_estimate/);
 });
 
 test("Nova Scotia historical invoices fail closed before the 2025 HST reduction", () => {

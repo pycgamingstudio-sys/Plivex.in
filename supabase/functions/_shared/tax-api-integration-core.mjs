@@ -109,6 +109,14 @@ export function buildAvatcadoRatesUrl(countryCode) {
   return `https://api.avatcado.com/v1/rates/${country}`;
 }
 
+export function buildCanadaSalesTaxRatesUrl(province) {
+  const code = String(province || "").trim().toLowerCase();
+  if (!["ab","bc","mb","nb","nl","ns","nt","nu","on","pe","qc","sk","yt"].includes(code)) {
+    throw new Error("INVALID_CANADIAN_PROVINCE");
+  }
+  return `https://api.salestaxapi.ca/v3/province/${code}/historical`;
+}
+
 export function buildRelTaxRequest(input) {
   if (!input?.income) throw new Error("INCOME_REQUIRED");
   if (input.taxYear !== null && input.taxYear !== undefined) throw new Error("REL_TAX_YEAR_NOT_SUPPORTED");

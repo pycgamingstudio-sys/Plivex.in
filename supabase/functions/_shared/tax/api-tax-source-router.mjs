@@ -1,0 +1,108 @@
+/**
+ * API-first tax-rate lookup for treatments that can be safely mapped.
+ * Rate APIs do not establish nexus or product taxability; US use requires
+ * explicit caller attestations. Invalid/unavailable API data returns null
+ * so the caller can fall back to the published DB rule catalogue.
+ */
+export async function resolveApiTaxRate(input) {
+  const countryCode = String(input.countryCode || "").toUpperCase();
+  if (!["US", "GB", "CA", "AU"].includes(countryCode)) return null;
+  if (countryCode === "US" && (
+    !input.postalCode || input.nexusConfirmed !== true ||
+    input.productTaxabilityConfirmed !== true || input.treatment !== "standard"
+  )) return null;
+  if (countryCode !== "US" && input.treatment !== "standard") return null;
+  if (countryCode === "CA" && !input.jurisdictionId) return null;
+
+  const endpoint = String(input.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/tax-api-integration";
+  let response;
+  try {
+    response = await fetch(endpoint, {
+      method: "POST",
+      headers: { Authorization: input.authorization, apikey: input.anonKey, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        action: "tax_rate",
+        input: {
+          countryCode, region: input.jurisdictionId,
+          postalCode: input.postalCode || undefined, effectiveDate: input.invoiceDate,
+        },
+      }),
+    });
+  } catch { return null; }
+  if (!response.ok) return null;
+  let payload;
+  try { payload = await response.json(); } catch { return null; }
+  if (payload?.ok !== true || !payload?.data?.data) return null;
+
+  const providerData = payload.data.data;
+  let rate, source, componentId;
+  let components = null;
+  let sourceUpdatedAt = typeof payload.data.source_updated_at === "string" ? payload.data.source_updated_at : null;
+  if (countryCode === "US") {
+    const raw = Number(providerData.total_rate);
+    // TaxAutomator returns total_rate as a decimal fraction. Require its
+    // documented effective period to cover the invoice date.
+    const period = /^\[(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})\)$/.exec(String(providerData.effective_period || ""));
+    if (!period || input.invoiceDate < period[1] || input.invoiceDate >= period[2]) return null;
+    if (!Number.isFinite(raw) || raw <= 0 || raw > 1) return null;
+    rate = raw;
+    source = "TaxAutomator";
+    componentId = "US_API_TOTAL";
+  } else if (countryCode === "CA") {
+    const province = String(input.jurisdictionId).toLowerCase();
+    const records = Array.isArray(providerData) ? providerData : [providerData];
+    const eligible = records.filter((record) => {
+      const start = String(record?.start || "").slice(0, 10);
+      return String(record?.province || "").toLowerCase() === province
+        && /^\d{4}-\d{2}-\d{2}$/.test(start) && start <= input.invoiceDate;
+    }).sort((a, b) => String(b.start).localeCompare(String(a.start)));
+    const record = eligible[0];
+    if (!record) return null;
+    const toBps = (value) => {
+      const number = Number(value);
+      return Number.isFinite(number) && number >= 0 && number <= 1 ? Math.round(number * 100000) / 10 : null;
+    };
+    const hst = toBps(record.hst);
+    const gst = toBps(record.gst);
+    const pst = toBps(record.pst);
+    if (hst !== null && hst > 0) {
+      components = [{ id: "CA_HST", name: "HST", rateBps: hst, source: String(record.source || "Canada sales tax API").slice(0, 500), baselineOnly: true }];
+    } else {
+      if (gst !== null && gst > 0) components = [{ id: "CA_GST", name: "GST", rateBps: gst, source: String(record.source || "Canada sales tax API").slice(0, 500), baselineOnly: true }];
+      if (pst !== null && pst > 0) components = [...(components || []), { id: "CA_PST", name: "PST/QST/RST", rateBps: pst, source: String(record.source || "Canada sales tax API").slice(0, 500), baselineOnly: true }];
+    }
+    if (!components?.length) return null;
+    const total = components.reduce((sum, component) => sum + component.rateBps, 0);
+    const applicable = toBps(record.applicable);
+    if (applicable === null || Math.abs(total - applicable) > 1) return null;
+    source = String(record.source || "Canada sales tax API").slice(0, 500);
+    componentId = components.map((component) => component.id).join("+");
+    sourceUpdatedAt = typeof record.updated_at === "string" ? record.updated_at : sourceUpdatedAt;
+  } else {
+    const raw = Number(providerData.standard_rate);
+    if (!Number.isFinite(raw) || raw <= 0 || raw > 100) return null;
+    const effectiveFrom = String(providerData.effective_from || providerData.valid_from || "");
+    const effectiveTo = String(providerData.effective_to || providerData.valid_to || "");
+    const hasWindow = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) && /^\d{4}-\d{2}-\d{2}$/.test(effectiveTo);
+    if (hasWindow ? (input.invoiceDate < effectiveFrom || input.invoiceDate > effectiveTo)
+      : input.invoiceDate !== new Date().toISOString().slice(0, 10)) return null;
+    rate = raw > 1 ? raw / 100 : raw;
+    source = "Avatcado";
+    componentId = countryCode + "_API_STANDARD";
+  }
+  const rateBps = components ? components.reduce((sum, component) => sum + component.rateBps, 0) : Math.round(rate * 10000);
+  if (!Number.isFinite(rateBps) || Math.abs(rateBps * 10 - Math.round(rateBps * 10)) > 1e-7 || rateBps <= 0 || rateBps > 10000) return null;
+  const component = components ? components[0] : {
+    id: componentId,
+    name: countryCode === "US" ? "Destination sales tax (API rate)" : "Standard tax rate (API)",
+    rateBps, source, baselineOnly: false,
+  };
+  return {
+    provider: String(payload.provider || (countryCode === "US" ? "taxautomator" : countryCode === "CA" ? "canada_sales_tax" : "avatcado")),
+    cacheStatus: String(payload.cache_status || "UNKNOWN"),
+    degraded: payload.degraded === true,
+    sourceUpdatedAt,
+    component,
+    components: components || [component],
+  };
+}
