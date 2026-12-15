@@ -115,6 +115,9 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
     throw error;
   }
   if (result.error) {
+    if (!signal?.aborted && retryCount < 1 && [502, 503, 504].includes(Number(result._httpStatus))) {
+      return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
+    }
     const error = new Error(String(result.error));
     error.partialReply = lastVisiblePartial;
     throw error;
