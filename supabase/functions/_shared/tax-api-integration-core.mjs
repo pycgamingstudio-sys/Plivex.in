@@ -13,6 +13,16 @@ function normalizeAmount(value, fieldName) {
   return number.toString();
 }
 
+export function validateTaxApiAction(action, input) {
+  if (action === "tax_rate" && input?.taxYear !== null && input?.taxYear !== undefined) {
+    // Rate providers expose effective dates inconsistently; never cache a current
+    // rate under a historical tax-year identity that the provider did not honor.
+    throw new Error("TAX_RATE_TAX_YEAR_NOT_SUPPORTED");
+  }
+  if (!["tax_rate", "payroll_calculation"].includes(action)) throw new Error("UNSUPPORTED_ACTION");
+  return true;
+}
+
 export function normalizeTaxRequest(input) {
   if (!input || typeof input !== "object" || Array.isArray(input)) throw new Error("INVALID_INPUT");
   const countryCode = String(input.countryCode ?? input.country_code ?? "").trim().toUpperCase();
