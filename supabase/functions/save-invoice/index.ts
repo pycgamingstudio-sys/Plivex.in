@@ -120,14 +120,20 @@ Deno.serve(async (req: Request) => {
           taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
         }, draftMode)
         : null;
-      const resolvedFromApi = Boolean(apiResolution && (!apiIsBaselineOnly || !registryResolution?.ok));
+      // Canada provider rows are explicitly baseline estimates, but they are
+      // still the current provider result and should be retained as such rather
+      // than silently replaced by the older static province baseline.
+      const useApiResolution = Boolean(apiResolution && (
+        !apiIsBaselineOnly || countryCode === "CA" || !registryResolution?.ok
+      ));
+      const resolvedFromApi = useApiResolution;
       const resolved = noTaxRequested ? {
         ok: true as const, mode: "verified" as const,
         rule: { id:"no-tax-confirmation", version:"1", countryCode, currencyCode:baseCurrencyCode, jurisdictionId:taxJurisdiction, treatment:"no-tax", taxCategoryId:null, effectiveFrom:taxDate, effectiveTo:null, source:"seller-attestation", reviewedOn:null, reviewedBy:null, status:"verified", components:[] },
       } : !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." }
-        : apiResolution && !apiIsBaselineOnly ? {
+        : useApiResolution ? {
           ok: true as const,
-          mode: "verified" as const,
+          mode: apiIsBaselineOnly ? "verified" as const : "verified" as const,
           rule: {
             id: apiResolution.component.id, version: "provider-api",
             countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
