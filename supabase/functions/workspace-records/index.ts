@@ -7,7 +7,7 @@ const json = (b: unknown, s: number, o: string | null) => new Response(JSON.stri
 const FIELDS: Record<string, string[]> = {
   clients: ["name","company","email","phone","gstin","address"],
   expenses: ["vendor","category","amount","date","status","method","notes"],
-  stock: ["name","sku","quantity","unit","price","low_stock"],
+  stock: ["name","sku","quantity","unit","price","low_stock","image_path"],
   services: ["name","rate","gst_rate","description"],
   leads: ["name","phone","requirement","value","stage","company","email","source","score","next_follow_up_at","owner_id"],
   quotations: ["number","client_name","date","total","status","tax_rate","items","tax_estimate"],
