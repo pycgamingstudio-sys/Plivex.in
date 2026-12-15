@@ -22,7 +22,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const isIndia = countryCode === "IN";
   const [form, setForm] = useState({ clientName: "", clientEmail: "", taxRate: isIndia ? 18 : 0, items: [{ id: "qi1", description: "", quantity: 1, rate: "" }], shipping: "", flatDiscount: "", pctDiscount: "", terms: "Payment due within 15 days of issue. Goods remain property of seller until paid in full.", bank: "", notes: "", attachmentName: "", signature: "" });
   const [adv, setAdv] = useState(false);
-  const [taxMode, setTaxMode] = useState("default");
+  const [taxMode, setTaxMode] = useState("published");
   const [destination, setDestination] = useState("");
   const [supply, setSupply] = useState("");
   const [taxCity, setTaxCity] = useState("");
@@ -154,8 +154,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
         <div className="mt-3 grid gap-2 rounded-xl border border-slate-200 p-3">
           {isIndia && <label className="text-xs font-semibold text-slate-600">GST rate<select className={inputCls} value={form.taxRate} onChange={(e) => set("taxRate", e.target.value)}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></label>}
           <label className="text-xs font-semibold text-slate-600">Quotation tax<select className={inputCls} value={taxMode} onChange={e => { setTaxMode(e.target.value); setPricing(null); setError(""); }}>
-            <option value="default">{isIndia ? "Manual GST estimate" : "Exclude tax from estimate"}</option>
-            <option value="published">Use published tax rule</option>
+            <option value="published">Calculate tax using the workspace tax engine</option>
           </select></label>
           {taxMode === "published" && <>
             {regional && <label className="text-xs font-semibold text-slate-600">Customer destination<input className={inputCls} value={destination} onChange={e => setDestination(e.target.value)} placeholder={countryCode === "US" ? "e.g. US-CA" : "e.g. CA-QC"} maxLength={32} /></label>}
