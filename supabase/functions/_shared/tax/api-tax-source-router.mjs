@@ -1,3 +1,14 @@
+const API_TAX_COUNTRIES = new Set(["GB", "US", "CA", "AU"]);
+const INTERNAL_TAX_COUNTRIES = new Set(["IN", "AE", "SG"]);
+
+/** Keep provider routing explicit: these three countries always use Plivex's internal tax rules. */
+export function getTaxRateSource(countryCode) {
+  const code = String(countryCode || "").trim().toUpperCase();
+  if (INTERNAL_TAX_COUNTRIES.has(code)) return "internal";
+  if (API_TAX_COUNTRIES.has(code)) return "api";
+  return "unsupported";
+}
+
 export function hasUsInvoiceTaxConfirmations(taxConfig) {
   const jurisdiction = taxConfig?.destinationJurisdiction || {};
   return Boolean(String(jurisdiction.city || "").trim())
