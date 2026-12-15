@@ -102,17 +102,18 @@ Deno.serve(async (req: Request) => {
       if (!resolved.ok) return globalJson({ error:resolved.message || "No effective workspace tax rule is available.", code:resolved.code },422,origin);
 
       let components = resolved.rule.components;
+      const baselineOnly = components.every((component:any) => component.baselineOnly === true);
       if (countryCode === "IN") {
         const split = String(body.india_supply_type || "").toUpperCase();
         const rateBps = components.reduce((sum: number, component: any)=>sum+component.rateBps,0);
         if (split === "INTRA") {
           if (rateBps % 2 !== 0) return globalJson({error:"This GST rate cannot be split evenly into CGST and SGST."},422,origin);
           components = [
-            {id:"CGST",name:"CGST",rateBps:rateBps/2,source:resolved.rule.source},
-            {id:"SGST",name:"SGST",rateBps:rateBps/2,source:resolved.rule.source},
+            {id:"CGST",name:"CGST",rateBps:rateBps/2,source:resolved.rule.source,baselineOnly},
+            {id:"SGST",name:"SGST",rateBps:rateBps/2,source:resolved.rule.source,baselineOnly},
           ];
         } else if (split === "INTER") {
-          components = [{id:"IGST",name:"IGST",rateBps,source:resolved.rule.source}];
+          components = [{id:"IGST",name:"IGST",rateBps,source:resolved.rule.source,baselineOnly}];
         } else return globalJson({error:"Choose same-state (CGST + SGST) or inter-state (IGST) supply."},422,origin);
       }
       const lineTotals = calculateInvoiceLineTotalsMinor(quotationItems);
