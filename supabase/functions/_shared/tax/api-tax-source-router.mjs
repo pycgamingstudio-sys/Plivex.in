@@ -119,8 +119,8 @@ export async function resolveApiTaxRate(input) {
   }
   const component = components ? components[0] : {
     id: componentId,
-    name: countryCode === "US" ? "Destination sales tax (API rate)" : "Standard tax rate (API)",
-    rateBps, source, baselineOnly: false,
+    name: countryCode === "US" ? "Destination sales tax (ZIP-level API estimate)" : "Standard tax rate (API)",
+    rateBps, source, baselineOnly: countryCode === "US",
   };
   return {
     provider: String(payload.provider || (countryCode === "US" ? "taxautomator" : countryCode === "CA" ? "canada_sales_tax" : "avatcado")),
