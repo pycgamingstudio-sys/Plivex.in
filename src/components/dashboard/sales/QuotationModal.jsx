@@ -207,7 +207,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
                <option value="not_taxable">Shipping is not taxable</option>
              </select>
              <span className="mt-1 block font-normal text-slate-500">Confirm the shipping treatment for the destination and supply; Plivex does not infer it.</span>
-           </label>
+           </label>}
             <label className="block text-[12px] font-semibold text-slate-500">Flat discount ({currencyCode})<input type="number" className={inputCls} value={form.flatDiscount} onChange={(e) => set("flatDiscount", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Percentage discount (%)<input type="number" className={inputCls} value={form.pctDiscount} onChange={(e) => set("pctDiscount", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Bank account<select className={inputCls} value={form.bank} onChange={(e) => set("bank", e.target.value)}><option value="">Select account</option>{BANKS.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
