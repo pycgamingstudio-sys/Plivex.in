@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canonicalJson, normalizeTaxRequest, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, buildRelTaxRequest, executeWithCache } from "./tax-api-integration-core.mjs";
+import { canonicalJson, normalizeTaxRequest, validateTaxApiAction, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, buildRelTaxRequest, executeWithCache } from "./tax-api-integration-core.mjs";
 
 test("canonical JSON sorts object keys recursively and preserves array order", () => {
   assert.equal(canonicalJson({ z: 1, a: { y: 2, x: 3 }, list: [2, 1] }), '{"a":{"x":3,"y":2},"list":[2,1],"z":1}');
@@ -22,6 +22,7 @@ test("invalid countries, years, dates and amounts fail closed", () => {
   assert.throws(() => normalizeTaxRequest({ countryCode: "ZZ" }), /UNSUPPORTED_COUNTRY/);
   assert.throws(() => normalizeTaxRequest({ countryCode: "IN", taxYear: 1899 }), /INVALID_TAX_YEAR/);
   assert.throws(() => normalizeTaxRequest({ countryCode: "AU", effectiveDate: "15/12/2026" }), /INVALID_EFFECTIVE_DATE/);
+  assert.throws(() => normalizeTaxRequest({ countryCode: "AU", effectiveDate: "2026-02-31" }), /INVALID_EFFECTIVE_DATE/);
   assert.throws(() => normalizeTaxRequest({ countryCode: "CA", income: -1 }), /INVALID_INCOME/);
 });
 test("provider response normalization unwraps data envelope", () => {
@@ -46,6 +47,14 @@ test("rel.tax country-specific inputs are normalized into its documented body fi
   const inr = normalizeTaxRequest({ countryCode: "IN", income: 3000000, taxModel: "new_regime" });
   assert.equal(buildRelTaxRequest(inr).body.taxModel, "new_regime");
 });
+test("tax-rate API rejects historical taxYear unless the provider has a supported effective-date contract", () => {
+  const historical = normalizeTaxRequest({ countryCode: "US", postalCode: "90210", taxYear: 2025 });
+  assert.throws(() => validateTaxApiAction("tax_rate", historical), /TAX_RATE_TAX_YEAR_NOT_SUPPORTED/);
+  const dated = normalizeTaxRequest({ countryCode: "US", postalCode: "90210", effectiveDate: "2025-07-01" });
+  assert.equal(validateTaxApiAction("tax_rate", dated), true);
+  assert.equal(validateTaxApiAction("payroll_calculation", historical), true);
+});
+
 test("rel.tax does not receive an undocumented historical taxYear parameter", () => {
   const inputWithYear = normalizeTaxRequest({ countryCode: "US", income: 100000, taxYear: 2026 });
   assert.throws(() => buildRelTaxRequest(inputWithYear), /REL_TAX_YEAR_NOT_SUPPORTED/);
