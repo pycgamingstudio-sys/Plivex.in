@@ -43,14 +43,22 @@ export function normalizeTaxRequest(input) {
     if (input[key] !== undefined) calculation[key] = input[key];
   }
   if (calculation.incomePeriod !== undefined && !["yearly","monthly"].includes(calculation.incomePeriod)) throw new Error("INVALID_INCOME_PERIOD");
-  if (calculation.expenses !== undefined && (!Number.isFinite(Number(calculation.expenses)) || Number(calculation.expenses) < 0)) throw new Error("INVALID_EXPENSES");
+  if (calculation.expenses !== undefined) {
+    const expenses = Number(calculation.expenses);
+    if (!Number.isFinite(expenses) || expenses < 0) throw new Error("INVALID_EXPENSES");
+    calculation.expenses = expenses;
+  }
   const booleanOptions = ["starter","hoursExempt","vatRegistered","qbiDeduction","eiOptIn","gstRegistered","helpDebt","medicareLevyExempt","privateHealth","churchTax"];
   for (const key of booleanOptions) {
     if (calculation[key] !== undefined && typeof calculation[key] !== "boolean") throw new Error(`INVALID_${key.toUpperCase()}`);
   }
   const numericOptions = ["weeklyHours","paidDaysOff","municipalRate","churchRate","superRate"];
   for (const key of numericOptions) {
-    if (calculation[key] !== undefined && (!Number.isFinite(Number(calculation[key])) || Number(calculation[key]) < 0)) throw new Error(`INVALID_${key.toUpperCase()}`);
+    if (calculation[key] !== undefined) {
+      const number = Number(calculation[key]);
+      if (!Number.isFinite(number) || number < 0) throw new Error(`INVALID_${key.toUpperCase()}`);
+      calculation[key] = number;
+    }
   }
   const stringOptions = ["taxModel","filingStatus","entityType","ageGroup","studentLoan"];
   for (const key of stringOptions) {
