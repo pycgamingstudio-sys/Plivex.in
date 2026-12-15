@@ -66,6 +66,8 @@ test("Edge Function routes commercial and verified tax issuance through their pr
   assert.match(taxMigration, /set_config\('request\.jwt\.claim\.sub'/);
   assert.match(taxMigration, /ruleSnapshot/);
   assert.match(taxMigration, /Tax calculation does not reconcile/);
+  assert.match(taxMigration, /v_invoice\.discount_type = 'percent'/);
+  assert.match(taxMigration, /Inclusive tax calculation does not reconcile/);
   assert.match(taxMigration, /'taxStatus','calculated'/);
   assert.match(taxMigration, /tax_value=v_tax_minor::numeric\/100/);
 });
