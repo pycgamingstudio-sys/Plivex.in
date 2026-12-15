@@ -202,7 +202,7 @@ begin
   return jsonb_build_object('employee_id',e,'period',p,'currency','AED','basic_salary',prof.basic_salary,
     'fixed_allowances',prof.housing_allowance+prof.transport_allowance+prof.other_fixed_allowances,
     'variable_earnings',additions,'deductions',deductions,'gross',gross,'net_before_statutory',net,
-    'estimated_gratuity',gratuity,'statutory_status','not_calculated_requires_verified_rules',
+    'estimated_gratuity',gratuity,'preview_type','base_pay_only','attendance_adjustments','not_applied','statutory_status','not_calculated_requires_verified_rules',
     'framework',prof.employment_framework,'worker_category',prof.worker_category);
 end; $;
 revoke all on function public.main_workspace_hr_uae_payroll_preview(text,uuid,date) from public,anon,authenticated;
