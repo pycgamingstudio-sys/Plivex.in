@@ -589,7 +589,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       needsAnalytics: operationsReview,
     });
     metricContext.requestClass = requestPolicy.requestClass;
-    const globalContextPromise = requestPolicy.loadGlobalContext
+    const globalContextPromise: Promise<any> = requestPolicy.loadGlobalContext
       ? (async () => {
             const financeInvocation = needsGlobalFinanceContext
               ? supabase.functions.invoke("global-invoices", {
