@@ -25,6 +25,14 @@ test("UAE standard expatriate gratuity applies 21/30 day bands and two-year cap"
   assert.equal(result.amount, Math.round(expected * 100) / 100);
 });
 
+test("UAE gratuity is capped at two years of basic wage", () => {
+  const result = calculateUaeGratuity({
+    workerCategory: "expatriate", contractType: "full_time", basicMonthlyWage: 5000,
+    serviceStart: "2000-01-01", serviceEnd: "2025-12-31",
+  });
+  assert.equal(result.amount, 120000);
+});
+
 test("UAE gratuity excludes service below one year and requires a separate Emirati pension path", () => {
   const short = calculateUaeGratuity({
     workerCategory: "expatriate", basicMonthlyWage: 5000,
