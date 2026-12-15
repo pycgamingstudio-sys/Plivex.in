@@ -2,7 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migrationPath = new URL("../../../supabase/migrations/20261215190000_uae_hr_payroll_foundation.sql", import.meta.url);\nconst complianceMigrationPath = new URL("../../../supabase/migrations/20261215210000_uae_hr_payroll_compliance_adapters.sql", import.meta.url);
+const migrationPath = new URL("../../../supabase/migrations/20261215190000_uae_hr_payroll_foundation.sql", import.meta.url);
+const complianceMigrationPath = new URL("../../../supabase/migrations/20261215210000_uae_hr_payroll_compliance_adapters.sql", import.meta.url);
 
 test("UAE HR schema supports non-login employees and explicitly separates employment frameworks", async () => {
   const sql = await readFile(migrationPath, "utf8");
@@ -32,7 +33,7 @@ test("UAE gratuity calculation is based on basic salary, excludes unpaid absence
 });
 
 test("UAE compliance adapters fail closed without provider specs or cohort-matched verified pension rules", async () => {
-  const sql = await readFile(migrationPath, "utf8");
+  const sql = await readFile(complianceMigrationPath, "utf8");
   assert.match(sql, /workspace_hr_uae_wps_providers/);
   assert.match(sql, /workspace_hr_uae_wps_batches/);
   assert.match(sql, /integration_mode in \('api','sif_file'\)/);
