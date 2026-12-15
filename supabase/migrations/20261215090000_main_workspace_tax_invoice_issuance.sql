@@ -202,7 +202,7 @@ begin
     or (v_tax_calculation->>'taxableMinor')::bigint <> v_subtotal_minor - v_discount_minor then
     raise exception using errcode='22023', message='Tax calculation does not reconcile with the saved invoice subtotal and discount';
   end if;
-  v_tax_disclosure := coalesce(nullif(v_tax_calculation->>'disclosure',''), 'Tax calculated from the verified country rule and recorded in this invoice snapshot.');
+  v_tax_disclosure := coalesce(nullif(v_tax_calculation->>'taxDisclosure',''), 'Tax calculated from the verified country rule and recorded in this invoice snapshot.');
   if v_invoice.is_draft is distinct from true then
     raise exception using errcode='55000', message='Only a draft can be issued';
   end if;
