@@ -95,6 +95,11 @@ test("invoice tax editor exposes only categories backed by the versioned country
   assert.match(editor, /SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES/);
   assert.match(editor, /SG_EXEMPT_FINANCIAL_SERVICES/);
   assert.match(editor, /SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS/);
+  assert.match(editor, /GB_REVERSE_CHARGE_CONSTRUCTION_STANDARD/);
+  assert.match(editor, /AE_REVERSE_CHARGE_PRECIOUS_METALS_STONES/);
+  assert.match(editor, /recipientVatRegisteredConfirmed/);
+  assert.match(editor, /recipientDeclarationReceived/);
+  assert.match(editor, /recipientAccountingRequired/);
   assert.doesNotMatch(editor, /CA_ZERO_RATED_BASIC_GROCERIES/);
 });
 
