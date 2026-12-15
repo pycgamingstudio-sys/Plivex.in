@@ -10,8 +10,8 @@ Preserve every existing workflow and business result.
 |2|Registry|DONE|3a0cd25|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |3|Navigation|IN PROGRESS|8cee83b|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |4|Apps|DONE|20e7d4b|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|5|Home|IN PROGRESS|bbbe509 + this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|6|Merges|NOT STARTED|—|—|
+|5|Home|DONE|cd9af3f|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|6|Merges|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |7|Page layout|NOT STARTED|—|—|
 |8|Record page|NOT STARTED|—|—|
 |9|Commands and notifications|NOT STARTED|—|—|
@@ -22,8 +22,10 @@ Preserve every existing workflow and business result.
 ## IN PROGRESS
 Current shell spans WorkspaceHeader.jsx, MobileWorkspaceNav.jsx, Dashboard.jsx and AppLayout.jsx. AuthContext exposes a single membership. Header shows workspace and entity links without impersonating another workspace. Bell links await Step 9. Apps replaces More with redirects. HomePins.jsx stores up to six user/workspace pins on device. DashboardTab.jsx retains Quick actions and visibility. ModuleSummaries.jsx mounts widgets on their own pages. TodayBriefing.jsx reads saved results. See AUDIT.md for the original routes.
 
+Step 6a. InvoiceNavigation.jsx links the existing guarded views. InvoiceHistory.jsx reads the drafts query. ReminderCentre.jsx uses the original review and confirmation logic with a compact Home link. History remains per invoice.
+
 ## NEXT STEP
-Check latest CI and browser tests. For Step 6 use WorkspaceBankAccounting.jsx and existing guard paths, SalesTab.jsx and InvoiceHistory.jsx for invoice tabs, then bring the existing reminder, WhatsApp and admin entry points together. Preserve the old URLs and run all checks below.
+Verify latest PR checks. Group WorkspaceBankAccounting.jsx under Banking, reuse NovaWhatsAppDialog in WorkspacePlatformPage.jsx and link the guarded settings destinations. Preserve role gates, field state and old URLs. Run the commands below.
 
 ## DECISIONS
 - Device-local pins avoid changes to tables and account data. No cross-device synchronization.
@@ -38,14 +40,14 @@ Check latest CI and browser tests. For Step 6 use WorkspaceBankAccounting.jsx an
 - Follow steps in order with small tested commits, handoff, changelog and phone reports to support interruption. Stop safely on low credits.
 
 ## DONE EVIDENCE
-GitHub #411 merged. All five workflows passed on 15e44f8, 95649d2, 436e3a8, 3a0cd25 and bbbe509. Later fixes cover the heading, five labels, regional tax menu and warehouse defaults. 20e7d4b passed migration/browser validation, preview, CodeQL and global checks. Its main CI was superseded. Locally 19 focused checks passed. Isolated Chromium at 360/390/820/1400px passed Apps overflow, role hiding, search, clear and keyboard menu checks. At 360px pins survived reload and all nine optional checkboxes started off. These are mocked fixtures.
+GitHub #411 merged. All five workflows passed on 15e44f8, 95649d2, 436e3a8, 3a0cd25 bbbe509 and cd9af3f. Later fixes cover the heading, five labels, regional tax menu and warehouse defaults. 20e7d4b passed migration/browser validation, preview, CodeQL and global checks. Its main CI was superseded. Locally 21 focused checks passed. Isolated Chromium at 360/390/820/1400px passed Apps overflow, role hiding, search, clear and keyboard menu checks. At 360px pins survived reload and all nine optional checkboxes started off. These are mocked fixtures.
 
 ## UNVERIFIED / KNOWN BUGS
 NOVA_UI.md absent, owner asked for layout. Dedicated Nova and invoice editor shells, some parent destinations, live signed-in mobile bar, deployed widget error codes, all success metrics and latest CI. Reconcile absent from tab permissions. Sales and AI link visibility mismatches. See AUDIT.md.
 
 ## COMMANDS
 npm ci --no-audit --no-fund · npm run dev · npm run build · npm run lint · npm run typecheck  
-Run node --test src/components/ui/workspace.test.mjs src/lib/moduleRegistry.test.mjs src/components/dashboard/homePreferences.test.mjs. Tests use npm run test:architecture, npm run test:membership, npm run test:workspace, npm run test:invoice-utils, npm run test:global, npm run test:assistant and npm run test:nova-action-validation. Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs.
+Run node --test src/components/ui/workspace.test.mjs src/lib/moduleRegistry.test.mjs src/components/dashboard/homePreferences.test.mjs src/components/invoice/navigation.test.mjs. Tests use npm run test:architecture, npm run test:membership, npm run test:workspace, npm run test:invoice-utils, npm run test:global, npm run test:assistant and npm run test:nova-action-validation. Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs.
 
 ## GOTCHAS
 Root package manifests belong at repository root. No npm test script. See .github/workflows/ci.yml. Direct checkout hit TLS failure here. Use GitHub PR checks. Legacy GlobalApp retired, shared country code active. Read AGENTS.md.

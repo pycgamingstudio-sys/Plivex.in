@@ -71,6 +71,7 @@ const WorkspaceSupport = lazy(() => import("./components/workspace/WorkspaceSupp
 const WorkspaceTasks = lazy(() => import("./components/workspace/tasks/WorkspaceTasks"));
 const WorkspaceEntityConsolidation = lazy(() => import("./components/workspace/WorkspaceEntityConsolidation"));
 const DeveloperDocs = lazy(() => import("./pages/DeveloperDocs"));
+const ReminderCentre = lazy(() => import("./components/invoice/ReminderCentre"));
 const WorkspaceApps = lazy(() => import("./pages/WorkspaceApps"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
 const NovaPage = lazy(() => import("./pages/NovaPage"));
@@ -165,6 +166,7 @@ const AuthenticatedApp = () => {
       <Route path="/workspace/books" element={<HomeGate initialTab="books" />} />
       <Route path="/workspace/ai" element={<HomeGate initialTab="ai" />} />
       <Route path="/workspace/more" element={<Navigate to="/workspace/apps" replace />} />
+      <Route path="/workspace/reminders" element={<HomeGate workspaceTitle="Reminders" menuSection="sales" workspacePage={<ReminderCentre />} />} />
       <Route path="/workspace/brief" element={<HomeGate workspaceTitle="Owner brief" menuSection="apps" workspacePage={<h1 className="sr-only">Owner brief</h1>} />} />
       <Route path="/workspace/signals" element={<HomeGate workspaceTitle="Business Signals" menuSection="apps" workspacePage={<h1 className="sr-only">Business Signals</h1>} />} />
       <Route path="/workspace/apps" element={<HomeGate workspaceTitle="Apps" menuSection="apps" workspacePage={<WorkspaceApps />} />} />

@@ -1,3 +1,4 @@
+import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { copyQuotationShareLink } from "@/lib/invoiceShare";
 import PdfActionButton from "@/components/PdfActionButton";
 import PdfShareDialog from "@/components/PdfShareDialog";
@@ -276,6 +277,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         <button onClick={() => { setSub("quotations"); setPage(1); setExpanded(null); }} className={subPill(sub, "quotations")}>Quotations</button>
         {canAccessRoute("/workspace/contracts") && <Link className="inline-flex items-center rounded-xl px-3 py-2 text-xs font-semibold text-[#123BB0] hover:bg-blue-50" to="/workspace/contracts">Contracts</Link>}
       </div>
+      {sub === "invoices" && <InvoiceNavigation />}
 
       <div className="plivex-hover-lift overflow-hidden rounded-2xl border border-[#E8E7EF] bg-white shadow-[0_1px_2px_rgba(24,24,40,.03),0_8px_24px_rgba(24,24,40,.035)]">
         <div className="flex flex-col gap-3 border-b border-[#E8E7EF] bg-[#FCFBFE] p-4 lg:flex-row lg:items-center lg:justify-between">

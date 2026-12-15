@@ -40,7 +40,7 @@ export const modules = [
   entry("challans", "sell", "Delivery challans", "/platform/operations/sales-documents", "route", "dispatch"),
   entry("notes", "sell", "Credit & debit notes", "/platform/operations/sales-documents", "route", "returns"),
   entry("recurring", "sell", "Recurring invoices", "/platform/operations/recurring-invoices", "route", "repeat schedule"),
-  entry("reminders", "sell", "Reminders", "/workspace/sales", "sales", "payment follow up history auto"),
+  entry("reminders", "sell", "Reminders", "/workspace/reminders", "sales", "payment follow up history auto"),
   entry("contracts", "sell", "Contracts & e-sign", "/workspace/contracts", "route", "renewals signature", "+Contract renewals"),
   entry("catalog", "sell", "Items & services", "/service-catalog", "route", "catalog"),
   entry("crm", "customers", "Clients", "/workspace/crm", "crm", "customer contacts directory", "crm"),

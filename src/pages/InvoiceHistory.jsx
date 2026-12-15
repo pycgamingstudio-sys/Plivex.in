@@ -34,7 +34,7 @@ export default function InvoiceHistory() {
   }, [user?.workspace_id]);
   const noGlobalRefresh = useCallback(() => {}, []);
   const [items, setItems] = useState(() => loadList(KEYS.history, { includeCancelled: true }));
-  const [locationParams]=useSearchParams();
+  const [locationParams, setLocationParams]=useSearchParams();
   const focusedInvoice=locationParams.get("invoice");
   useEffect(()=>{
     if (!focusedInvoice) return;
@@ -43,7 +43,13 @@ export default function InvoiceHistory() {
   },[focusedInvoice,items]);
   const [view, setView] = useState(null);
   const viewDialogRef = useDialogA11y(Boolean(view), () => setView(null));
-  const [filter, setFilter] = useState("all");
+  const filter = ["drafts", "final"].includes(locationParams.get("view")) ? locationParams.get("view") : "all";
+  const setFilter = value => {
+    const next = new URLSearchParams(locationParams);
+    if (value === "all") next.delete("view");
+    else next.set("view", value);
+    setLocationParams(next, { replace: true });
+  };
   const [reminderEvents, setReminderEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [sendingEventId, setSendingEventId] = useState("");

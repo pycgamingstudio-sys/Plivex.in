@@ -1,3 +1,4 @@
+import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import WorkspaceHeader, { GroupLinks } from "@/components/workspace/WorkspaceHeader";
 import { byModule } from "@/lib/moduleRegistry";
 import MobileWorkspaceNav from "@/components/MobileWorkspaceNav";
@@ -206,7 +207,7 @@ export default function AppLayout({ children }) {
             </nav>
           </div>
         </aside>}
-        <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F5F8FF]" : "xl:px-8"}`}>{children ?? <Outlet />}</main>
+        <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F5F8FF]" : "xl:px-8"}`}>{!isGlobal && ["/invoice-history", "/invoice-shares", "/templates"].includes(location.pathname) && <InvoiceNavigation />}{children ?? <Outlet />}</main>
       </div>
       {!isGlobal && <MobileWorkspaceNav role={role} section="more" />}
       {!isGlobal && <PresenceBeacon />}

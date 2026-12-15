@@ -11,3 +11,4 @@
 - Restore the original regional tax menu condition, warehouse default and semantic heading. Test onboarding against the approved mobile labels.
 - Add six editable Home pins with Stock first when available, scoped to the signed-in user and Main Workspace.
 - Move dashboard summaries to modules, add opt-in Home cards, three-line briefing, group tints and conditional attention.
+- Link existing invoice views and move reminder review into its own centre without changing the send action.
