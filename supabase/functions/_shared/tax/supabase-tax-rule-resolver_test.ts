@@ -126,7 +126,7 @@ Deno.test("non-standard tax treatments require an exact supported country and ca
   }
   const unsupported = await resolveSupabaseTaxRule(fixtureDatabase([]), {
     countryCode: "AE", jurisdictionId: "AE", invoiceDate: "2026-12-01",
-    treatment: "exempt", taxCategoryId: "AE_EXEMPT_FINANCIAL_SERVICES",
+    treatment: "exempt", taxCategoryId: "AE_EXEMPT_NOT_IN_CATALOGUE",
   }, false);
   assert(!unsupported.ok);
   assertEquals(unsupported.code, "UNSUPPORTED_TAX_CATEGORY");
