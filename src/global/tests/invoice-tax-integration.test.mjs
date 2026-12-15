@@ -110,6 +110,22 @@ test("US/Canada automatic rate lookup fails closed without a verified jurisdicti
   assert.equal(result.code, "JURISDICTION_RULE_REQUIRED");
 });
 
+test("US verified TaxAutomator postal rates can use automatic tax calculation only with transaction confirmations", () => {
+  const result = calculateInvoiceGlobalTax(invoice("USD", {
+    mode: "automatic", resolvedRuleSource: "api", apiRateVerified: true,
+    destinationJurisdiction: { state:"CA", county:"Los Angeles", city:"Los Angeles", postalCode:"90012" },
+    collectionObligationAttested:true, nexusConfirmed:true, productTaxabilityConfirmed:true,
+    resolvedRule: {
+      id:"US_API_TOTAL", version:"provider-api", countryCode:"US", currencyCode:"USD",
+      jurisdictionId:"CA", treatment:"standard", status:"verified", verified:true,
+      components:[{ id:"US_API_TOTAL", name:"Destination sales tax", rateBps:725, source:"TaxAutomator" }],
+    },
+  }), profile("US", "USD"));
+  assert.equal(result.ok, true, result.message || result.code);
+  assert.equal(result.status, "calculated");
+  assert.equal(result.taxMinor, 725);
+});
+
 test("US and Canada manual jurisdiction codes must be valid and country-matched", () => {
   const usInvalid = calculateInvoiceGlobalTax(invoice("USD", {
     mode: "manual", collectionObligationAttested: true,
