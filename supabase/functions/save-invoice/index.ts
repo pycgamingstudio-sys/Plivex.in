@@ -131,7 +131,7 @@ Deno.serve(async (req: Request) => {
         ok: true as const, mode: "verified" as const,
         rule: { id:"no-tax-confirmation", version:"1", countryCode, currencyCode:baseCurrencyCode, jurisdictionId:taxJurisdiction, treatment:"no-tax", taxCategoryId:null, effectiveFrom:taxDate, effectiveTo:null, source:"seller-attestation", reviewedOn:null, reviewedBy:null, status:"verified", components:[] },
       } : !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." }
-        : useApiResolution ? {
+        : apiResolution && useApiResolution ? {
           ok: true as const,
           mode: "verified" as const,
           rule: {
