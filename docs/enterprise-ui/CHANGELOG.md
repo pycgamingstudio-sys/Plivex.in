@@ -27,3 +27,4 @@
 - Fix missing PageShell opening tags for Contracts and Support after CI/source review.
 - Record final verification: Step 3, Step 6, Step 7 Phase A and Step 12 automated checks completed; CI, preview, CodeQL and Global Foundation CI passed.
 - Update the onboarding browser test's active bottom-navigation expectation from Home to Apps on the Tasks route, matching the Step 3 route map.
+- Final verification updated: all required PR checks green, including Validate desktop/mobile browser smoke (109/109), CI, preview, CodeQL and Global Foundation CI.

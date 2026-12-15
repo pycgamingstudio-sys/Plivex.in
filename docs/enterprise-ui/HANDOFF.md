@@ -36,7 +36,7 @@ Step 7 Phase A (Sell then Customers) is complete in source with PageShell group 
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
 ## NEXT STEP
-Step 3, Step 6, Step 7 Phase A and Step 12 are complete in source and automated CI. Latest checked head c034fc23024c13e4461ad62ac572621ab208ed9b: CI, PR preview, CodeQL and Global Foundation CI passed; Validate remains red only at the excluded existing tax-api-integration Edge Function typecheck. No active Phase A work remains. Real account/physical-device checks remain UNVERIFIED.
+Step 3, Step 6, Step 7 Phase A and Step 12 are complete in source and automated CI. Latest checked code head d3a7450199f9f151b3b371a550b69c32a4041585: CI, PR preview, CodeQL, Global Foundation CI and Validate all passed. Validate desktop/mobile browser smoke: 109 passed, 0 failed. No active Phase A work remains. Real account/physical-device checks remain UNVERIFIED.
 
 ## DECISIONS
 - Keep the current layout; do not ask for a layout choice.
@@ -65,7 +65,7 @@ Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/
 - Step 12 automated QA is complete: all 66 registered module entries (51 unique routes), legacy canonical redirects, unauthenticated route smoke and mocked signed-in 360px sweep across all registered destinations passed in CI. Real account/physical-device and business-number before/after comparisons remain UNVERIFIED.
 - Latest historical PR head checks for 66cf50db52929097ed3f7881a297c2afbc342405: CI passed (build/lint/typecheck/browser smoke included); CodeQL passed; PR preview passed; Global Foundation CI failed in two US tax tests (`US_TAX_CONFIRMATIONS_REQUIRED` vs expected `US_TAX_MANUAL_REVIEW_REQUIRED`); migration validation failed at Edge Function typecheck in `supabase/functions/tax-api-integration/index.ts:72` (`string | null` passed where `null | undefined` expected). Do not edit tax, migration or Edge Function files.
 - Main head checked: 82efedf65ba197bd8c820d0b1f8dd53fb4e52da4. Main CI and CodeQL passed; same PR-only Global Foundation and Validate workflow runs were not triggered for this main push, so their parity on main is not established. A separate production-backup-restore workflow failed on main and is not one of the PR red checks.
-- Build clarification: CI `build` job passed. In Validate, browser fixture/build and browser smoke steps were SKIPPED because Edge Function typecheck failed first. In Global Foundation, application build was SKIPPED because the two tax regression tests failed first.
+- Historical check clarification: an earlier Validate run skipped browser smoke after a then-current Edge Function typecheck failure, and an earlier Global Foundation run failed tax baseline tests. On final code head d3a7450, Validate browser smoke completed with 109 passed/0 failed and Global Foundation CI passed.
 - The prior mocked browser checks are not a substitute for signed-in device testing.
 
 ## COMMANDS
@@ -136,11 +136,13 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 
 
 ## FINAL VERIFICATION — 2026-12-15
-- Final source head: c034fc23024c13e4461ad62ac572621ab208ed9b.
+- Final code head: d3a7450199f9f151b3b371a550b69c32a4041585. Final handoff documentation is updated in the next docs-only commit.
 - CI: PASS (global tests, lint, typecheck, app build, unified build, browser fixture and mocked E2E suite).
 - PR preview: PASS. CodeQL: PASS. Global Foundation CI: PASS.
-- Validate workflow: FAILED only at the existing tax-api-integration Edge Function typecheck; this is outside the UI-only scope and was not modified. No tax, migration, Edge Function, production, billing, permission or Nova UI files were changed.
+- Validate workflow: PASS. Desktop/mobile browser smoke: 109 passed, 0 failed. Global Foundation CI: PASS. No tax, migration, Edge Function, production, billing, permission or Nova UI files were changed.
 - Step 3 navigation shell: DONE. Step 6 module navigation: DONE. Step 7 Phase A Sell/Customers PageShell: DONE. Step 12 automated route/legacy/360px QA: DONE.
 - Manual real-account and physical-device checks remain UNVERIFIED; no production deployment or PR merge performed.
 
 - Final Validate browser smoke identified one stale assertion expecting Home active after navigating to `/workspace/tasks`; the module registry correctly maps Tasks to Apps. Updated the E2E expectation to Apps. No app behavior change.
+
+- Latest active-navigation E2E now correctly expects Apps to be active on `/workspace/tasks`; the full desktop/mobile browser smoke suite passed 109/109.
