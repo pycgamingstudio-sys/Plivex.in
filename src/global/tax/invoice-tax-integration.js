@@ -1,4 +1,3 @@
-// Bundled copy for the save-invoice Edge Function. Keep in sync with ../tax/invoice-tax-integration.js
 import { calculateGlobalTax } from "./global-tax-engine.js";
 import { createGlobalInvoiceTaxSnapshot, getEInvoiceReadiness } from "./global-invoice-finalization.js";
 import { calculateManualTax } from "./manual-tax-calculator.js";
@@ -319,7 +318,7 @@ export function calculateInvoiceGlobalTax(invoice, workspaceProfile) {
         placeOfSupplyVerified: true, placeOfSupply: String(config.placeOfSupply).trim(),
         taxCategoryVerified: true, taxCategory: lineCategory,
         treatment: lineTreatment,
-        ...(config.resolvedRuleSource === "supabase" && config.ruleMode === "verified" && config.resolvedRule
+        ...(config.ruleMode === "verified" && config.resolvedRule?.verified === true
           ? { rule: config.resolvedRule } : {}),
         ...(lineTreatment === "reverse-charge" ? { reverseChargeEvidence: config.reverseChargeEvidence || {} } : {}),
         ...(countryCode === "CA" ? {
