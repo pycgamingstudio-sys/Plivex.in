@@ -1,34 +1,10 @@
-type ApiTaxInput = {
-  supabaseUrl: string;
-  anonKey: string;
-  authorization: string;
-  countryCode: string;
-  currencyCode: string;
-  jurisdictionId: string;
-  invoiceDate: string;
-  postalCode?: string | null;
-  treatment: string;
-  taxCategoryId?: string | null;
-  nexusConfirmed?: boolean;
-  productTaxabilityConfirmed?: boolean;
-};
-
-type ApiTaxResolution = {
-  provider: string;
-  cacheStatus: string;
-  degraded: boolean;
-  sourceUpdatedAt: string | null;
-  component: { id: string; name: string; rateBps: number; source: string; baselineOnly: false };
-};
-
 /**
- * API-first tax-rate lookup for supported, safely mappable treatments.
- * Provider rate lookup is not a nexus or product-taxability engine. US results
- * are therefore usable only when the caller explicitly confirms both facts.
- * Unsupported or malformed provider data returns null so the caller can use
- * the published DB catalogue instead; it never creates a zero-rate result.
+ * API-first tax-rate lookup for treatments that can be safely mapped.
+ * Rate APIs do not establish nexus or product taxability; US use requires
+ * explicit caller attestations. Invalid/unavailable API data returns null
+ * so the caller can fall back to the published DB rule catalogue.
  */
-export async function resolveApiTaxRate(input: ApiTaxInput): Promise<ApiTaxResolution | null> {
+export async function resolveApiTaxRate(input) {
   const countryCode = String(input.countryCode || "").toUpperCase();
   if (!["US", "GB", "AU"].includes(countryCode)) return null;
   if (countryCode === "US" && (
@@ -38,14 +14,15 @@ export async function resolveApiTaxRate(input: ApiTaxInput): Promise<ApiTaxResol
     input.treatment !== "standard"
   )) return null;
   if (countryCode !== "US" && input.treatment !== "standard") return null;
-  const endpoint = input.supabaseUrl.replace(/\/$/, "") + "/functions/v1/tax-api-integration";
-  let response: Response;
+
+  const endpoint = String(input.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/tax-api-integration";
+  let response;
   try {
     response = await fetch(endpoint, {
       method: "POST",
       headers: {
-        "Authorization": input.authorization,
-        "apikey": input.anonKey,
+        Authorization: input.authorization,
+        apikey: input.anonKey,
         "Content-Type": "application/json",
       },
       body: JSON.stringify({
@@ -62,13 +39,14 @@ export async function resolveApiTaxRate(input: ApiTaxInput): Promise<ApiTaxResol
     return null;
   }
   if (!response.ok) return null;
-  let payload: any;
+  let payload;
   try { payload = await response.json(); } catch { return null; }
   if (payload?.ok !== true || !payload?.data?.data) return null;
+
   const providerData = payload.data.data;
-  let rate: number;
-  let source: string;
-  let componentId: string;
+  let rate;
+  let source;
+  let componentId;
   if (countryCode === "US") {
     const raw = Number(providerData.total_rate);
     // TaxAutomator's documented total_rate is a decimal fraction (e.g. 0.0775).
