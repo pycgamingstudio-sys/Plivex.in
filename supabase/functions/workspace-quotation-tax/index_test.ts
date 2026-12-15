@@ -10,7 +10,7 @@ const countries = [
   ["SG", "SGD", "SG", "GST_STD", [900], 900],
 ] as const;
 
-Deno.test("the Main Workspace quotation entrypoint prices six verified market fixtures and keeps US on manual review", async () => {
+Deno.test("the Main Workspace quotation entrypoint prices verified market fixtures and keeps US baseline rows on manual review", async () => {
   let requestHandler: (request: Request) => Promise<Response> | undefined;
   const originalServe = Deno.serve;
   const originalFetch = globalThis.fetch;
@@ -40,7 +40,7 @@ Deno.test("the Main Workspace quotation entrypoint prices six verified market fi
           country_code, currency_code, jurisdiction_id, tax_code, version: "test-1",
           treatment: "standard", effective_from: "2026-01-01", effective_to: null,
           reviewed_on: "2026-01-01", reviewed_by: "Fixture reviewer", source_url: "https://example.invalid/tax",
-          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: true })),
+          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: false })),
         }] : [],
     };
     if (!(url.pathname in responses)) throw new Error("Unexpected test request " + url.pathname);
@@ -82,7 +82,7 @@ Deno.test("the Main Workspace quotation entrypoint prices six verified market fi
       assertEquals(body.total_minor, 10400 + entry[5]);
       assertEquals(body.tax_snapshot.version, "test-1");
       assertEquals(body.tax_snapshot.jurisdictionId, entry[2]);
-      assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === true), true);
+      assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === false), true);
       if (["CA", "US"].includes(entry[0])) {
         const prefixed = await invoke({ tax_jurisdiction_id: entry[0] + "-" + entry[2] });
         assertEquals(prefixed.body.tax_minor, entry[5]);
