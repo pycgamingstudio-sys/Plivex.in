@@ -99,7 +99,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     const draft = loadState(KEYS.draft, {});
     const usePercentDiscount = Number(qt.pctDiscount || 0) > 0;
     const shippingNote = Number(qt.shipping || 0) > 0
-      ? `Shipping from quotation: ${Number(qt.shipping).toFixed(2)} ${draft.currency || ""}. Add it as a separate invoice line after confirming its tax treatment.`
+      ? `Shipping from quotation: ${Number(qt.shipping).toFixed(2)} ${qt.currency || qt.currencyCode || draft.currency || ""}. Add it as a separate invoice line after confirming its tax treatment.`
       : "";
     saveState(KEYS.draft, {
       ...draft,
