@@ -118,6 +118,7 @@ Deno.serve(async (req: Request) => {
         countryCode, jurisdictionId: taxJurisdiction, invoiceDate: taxDate,
         treatment: taxTreatment,
         taxCode: typeof taxConfig.taxCode === "string" ? taxConfig.taxCode : null,
+        taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
       }, draftMode);
       let taxResult: any;
       if (!resolved.ok) {
