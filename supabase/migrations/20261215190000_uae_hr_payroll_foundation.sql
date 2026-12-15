@@ -287,9 +287,9 @@ end; $;
 revoke all on function public.main_workspace_hr_uae_statutory_rule_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_statutory_rule_create(text,uuid,jsonb) to authenticated;
 
-create function public.main_workspace_hr_uae_statutory_rule_verify(w text,r uuid)
+create function public.main_workspace_hr_uae_statutory_rule_verify(w text,k uuid,v jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
-declare actor uuid:=auth.uid(); rule public.workspace_hr_uae_statutory_rules%rowtype;
+declare actor uuid:=auth.uid(); r uuid:=(v->>'rule_id')::uuid; rule public.workspace_hr_uae_statutory_rules%rowtype;
 begin
  if actor is null or not business_access.hr_permission(w,'hr.rules') then raise exception using errcode='42501',message='hr_rule_access_denied'; end if;
  select * into strict rule from public.workspace_hr_uae_statutory_rules where workspace_id=w and id=r for update;
@@ -299,7 +299,7 @@ begin
  values(w,actor,'hr.uae.statutory_rule.verify','hr_uae_statutory_rule',r::text,r,jsonb_build_object('scheme',rule.scheme,'source_url',rule.source_url));
  return jsonb_build_object('ok',true,'rule_id',r,'verified',true);
 end; $;
-revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid) from public,anon,authenticated;
+revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid) to authenticated;
 
 commit;
