@@ -96,7 +96,9 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
       await wait(200);
       const latest = await repository.read(workspaceId, providerKey, cacheKey);
       if (latest?.response_payload && latest.expires_at && new Date(latest.expires_at).getTime() > now()) {
-        return { ok: true, data: latest.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: latest.fetched_at, last_verified_at: latest.last_verified_at, provider: providerKey };
+        if (await repository.incrementHit(workspaceId, providerKey, cacheKey)) {
+          return { ok: true, data: latest.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: latest.fetched_at, last_verified_at: latest.last_verified_at, provider: providerKey };
+        }
       }
     }
     return await fallback("REFRESH_IN_PROGRESS");
