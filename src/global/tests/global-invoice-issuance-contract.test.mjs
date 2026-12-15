@@ -71,22 +71,26 @@ test("Unified Main Workspace issues explicitly confirmed commercial invoices thr
   const unifiedMigration = readFileSync(new URL("../../../supabase/migrations/20261120043115_unified_workspace_commercial_invoice_issuance.sql", import.meta.url), "utf8");
   assert.match(canonicalSave, /body\?\.issue_invoice === true/);
   assert.match(canonicalSave, /save_and_issue_commercial_invoice/);
-  assert.match(canonicalSave, /calculation\?\.status !== "not_applicable"/);
+  assert.match(canonicalSave, /\["not_applicable","calculated"\]\.includes\(calculation\?\.status\)/);
+  assert.match(canonicalSave, /taxDb\.rpc\("save_and_issue_tax_invoice"/);
   assert.match(unifiedMigration, /create or replace function public\.save_and_issue_commercial_invoice/);
   assert.match(unifiedMigration, /noTaxConfirmed/);
   assert.match(unifiedMigration, /set_config\('plivex\.invoice_issuance','on',true\)/);
   assert.match(unifiedMigration, /Issued invoice content is immutable/);
   assert.match(home, /const issuedInvoice = saved\.issued/);
-  assert.match(home, /globalTaxCalculation\.status === "not_applicable"/);
+  assert.match(home, /\["not_applicable","calculated"\]\.includes\(globalTaxCalculation\.status\)/);
   assert.match(stores, /issue_invoice: isGlobalWorkspaceInvoice && issueInvoice/);
   assert.match(history, /isDraft/);
 });
 
-test("Unified Main Workspace commercial issuance fails closed for tax invoices and preserves India", async () => {
+test("Unified Main Workspace tax issuance requires verified snapshots and preserves India", async () => {
   const canonicalSave = readFileSync(new URL("../../../supabase/functions/save-invoice/index.ts", import.meta.url), "utf8");
   const unifiedMigration = readFileSync(new URL("../../../supabase/migrations/20261120043115_unified_workspace_commercial_invoice_issuance.sql", import.meta.url), "utf8");
-  assert.match(canonicalSave, /Tax invoices remain gated/);
-  assert.match(unifiedMigration, /v_settings\.country_code not in \('GB','US','AE','CA','AU','SG'\)/);
+  const taxMigration = readFileSync(new URL("../../../supabase/migrations/20261215090000_main_workspace_tax_invoice_issuance.sql", import.meta.url), "utf8");
+  assert.match(canonicalSave, /save_and_issue_tax_invoice/);
+  assert.match(taxMigration, /v_settings\.country_code not in \('GB','US','AE','CA','AU','SG'\)/);
+  assert.match(taxMigration, /ruleSnapshot/);
+  assert.match(taxMigration, /grant execute on function public\.save_and_issue_tax_invoice.*to service_role/);
   assert.match(unifiedMigration, /unverified_non_india_tax_components_not_allowed/);
   assert.match(unifiedMigration, /if v_country <> 'IN' then/);
   assert.match(unifiedMigration, /save_invoice\(/);

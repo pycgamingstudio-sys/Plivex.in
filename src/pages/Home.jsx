@@ -451,19 +451,18 @@ export default function Home() {
       notify("Preparing invoice PDF… please wait.", "info", 0);
       const isGlobalDraft = isGlobalWorkspace;
       if (isGlobalDraft) {
-        const canIssueCommercial = globalTaxCalculation?.ok === true && globalTaxCalculation.status === "not_applicable";
-        const saved = await recordInvoice({ issueInvoice: canIssueCommercial });
+        const canIssueInvoice = globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status);
+        const saved = await recordInvoice({ issueInvoice: canIssueInvoice });
         setInvoice((current) => ({
           ...current,
           id: saved.id,
           number: saved.number,
           globalDraftRequestId: current.globalDraftRequestId,
           documentStatus: saved.issued ? "issued" : "draft",
-          documentType: saved.issued ? "commercial_invoice" : "draft_invoice",
+          documentType: saved.issued ? (globalTaxCalculation.status === "calculated" ? "tax_invoice" : "commercial_invoice") : "draft_invoice",
         }));
 
-        // Commercial issuance is atomic and server-validated. Tax invoices remain
-        // draft-only until a country-specific tax adapter is enabled end to end.
+        // Commercial and verified tax issuance are atomic and server-validated.
         const issuedInvoice = saved.issued ? { invoice_number: saved.number } : null;
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const pdf = await renderPdfDocument();
@@ -475,7 +474,7 @@ export default function Home() {
         downloadPdfBlob(pdf, exportFilename);
         recordActivity(issuedInvoice ? "Workspace invoice issued and PDF exported" : "Workspace invoice draft exported");
         if (issuedInvoice) {
-          notify(`Commercial invoice ${issuedInvoice.invoice_number} issued and PDF downloaded. Payment-provider collection is not connected yet.`);
+          notify(`${globalTaxCalculation.status === "calculated" ? "Tax invoice" : "Commercial invoice"} ${issuedInvoice.invoice_number} issued and PDF downloaded. Payment-provider collection is not connected yet.`);
         } else {
           const reason = activeWorkspaceCountry === "GB" && !globalTaxCalculation?.ok
             ? "Tax details are incomplete, so this document remains a draft."
@@ -566,7 +565,7 @@ export default function Home() {
     try {
       // Persist first: the server assigns the official invoice number and deducts stock
       // exactly once. This prevents WhatsApp sharing from creating an unsaved invoice.
-      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && globalTaxCalculation.status === "not_applicable" });
+      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status) });
       if (!savedInvoice?.id) throw new Error("Invoice could not be saved. Please try again.");
       const shareLink = await createInvoiceShareLink(savedInvoice.id);
       setInvoice((current) => ({
@@ -574,7 +573,7 @@ export default function Home() {
         id: savedInvoice.id,
         number: savedInvoice.number || current.number,
         documentStatus: savedInvoice.issued ? "issued" : (isGlobalWorkspace ? "draft" : current.documentStatus),
-        documentType: savedInvoice.issued ? "commercial_invoice" : (isGlobalWorkspace ? "draft_invoice" : current.documentType),
+        documentType: savedInvoice.issued ? (globalTaxCalculation.status === "calculated" ? "tax_invoice" : "commercial_invoice") : (isGlobalWorkspace ? "draft_invoice" : current.documentType),
       }));
       await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
       const pdf = await renderPdfDocument();
@@ -656,14 +655,14 @@ export default function Home() {
     notify("Saving invoice and preparing PDF…", "info", 0);
     try {
       const result = await pdfSharing.start("invoice", async () => {
-        const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && globalTaxCalculation.status === "not_applicable" });
+        const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status) });
         if (!savedInvoice?.id) throw new Error("Invoice could not be saved. Please try again.");
         setInvoice((current) => ({
           ...current,
           id: savedInvoice.id,
           number: savedInvoice.number || current.number,
           documentStatus: savedInvoice.issued ? "issued" : (isGlobalWorkspace ? "draft" : current.documentStatus),
-          documentType: savedInvoice.issued ? "commercial_invoice" : (isGlobalWorkspace ? "draft_invoice" : current.documentType),
+          documentType: savedInvoice.issued ? (globalTaxCalculation.status === "calculated" ? "tax_invoice" : "commercial_invoice") : (isGlobalWorkspace ? "draft_invoice" : current.documentType),
         }));
         await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
         const pdf = await renderPdfDocument();
@@ -709,7 +708,7 @@ export default function Home() {
     setManualShareBusy(true);
     notify("Saving invoice and preparing PDF…", "info", 0);
     try {
-      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && globalTaxCalculation.status === "not_applicable" });
+      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status) });
       if (!savedInvoice?.id) throw new Error("Invoice could not be saved. Please try again.");
       const shareLink = await createInvoiceShareLink(savedInvoice.id);
       if (savedInvoice?.number && savedInvoice.number !== invoice.number) {

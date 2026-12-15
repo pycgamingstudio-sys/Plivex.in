@@ -94,7 +94,30 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       alert("Reminder failed: " + msg);
     }
   };
-  const convert = (qt) => { if (!requestAction()) return; const draft = loadState(KEYS.draft, {}); saveState(KEYS.draft, { ...draft, client: { ...draft.client, name: qt.clientName }, number: qt.number, items: qt.items || draft.items, taxRate: qt.taxRate ?? draft.taxRate }); navigate("/invoice-builder"); };
+  const convert = (qt) => {
+    if (!requestAction()) return;
+    const draft = loadState(KEYS.draft, {});
+    const usePercentDiscount = Number(qt.pctDiscount || 0) > 0;
+    const shippingNote = Number(qt.shipping || 0) > 0
+      ? `Shipping from quotation: ${Number(qt.shipping).toFixed(2)} ${qt.currency || qt.currencyCode || draft.currency || ""}. Add it as a separate invoice line after confirming its tax treatment.`
+      : "";
+    saveState(KEYS.draft, {
+      ...draft,
+      id: null,
+      globalDraftRequestId: null,
+      client: { ...draft.client, name: qt.clientName, email: qt.clientEmail || draft.client?.email || "" },
+      number: qt.number,
+      items: qt.items || draft.items,
+      taxRate: qt.taxRate ?? draft.taxRate,
+      globalTax: qt.taxContext || null,
+      quotationTaxEstimate: qt.taxEstimate || null,
+      quotationId: qt.id || null,
+      discountType: usePercentDiscount ? "percent" : "flat",
+      discount: usePercentDiscount ? Number(qt.pctDiscount) : Number(qt.flatDiscount || 0),
+      notes: [draft.notes, qt.notes, shippingNote].filter(Boolean).join("\n"),
+    });
+    navigate("/invoice-builder");
+  };
 
   const quotationPdfFilename = (qt) => `Plivex_${String(qt.number || "QUOTATION").replace(/[^a-zA-Z0-9]+/g, "-")}.pdf`;
   const getQuotationPdf = async (qt) => {

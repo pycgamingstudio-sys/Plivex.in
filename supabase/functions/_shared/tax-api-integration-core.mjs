@@ -86,6 +86,7 @@ export function normalizeTaxRequest(input) {
   };
 }
 
+/** @param {string} postalCode @param {string | null | undefined} [effectiveDate] */
 export function buildTaxAutomatorRatesUrl(postalCode, effectiveDate = null) {
   const postal = String(postalCode || "").trim().toUpperCase();
   if (!postal || postal.length > 16 || !/^[A-Z0-9][A-Z0-9 -]{1,14}[A-Z0-9]$/.test(postal)) {

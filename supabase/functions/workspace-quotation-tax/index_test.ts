@@ -10,7 +10,7 @@ const countries = [
   ["SG", "SGD", "SG", "GST_STD", [900], 900],
 ] as const;
 
-Deno.test("the Main Workspace quotation entrypoint prices six verified market fixtures and keeps US on manual review", async () => {
+Deno.test("the Main Workspace quotation entrypoint prices verified market fixtures and keeps US baseline rows on manual review", async () => {
   let requestHandler: (request: Request) => Promise<Response> | undefined;
   const originalServe = Deno.serve;
   const originalFetch = globalThis.fetch;
@@ -40,7 +40,7 @@ Deno.test("the Main Workspace quotation entrypoint prices six verified market fi
           country_code, currency_code, jurisdiction_id, tax_code, version: "test-1",
           treatment: "standard", effective_from: "2026-01-01", effective_to: null,
           reviewed_on: "2026-01-01", reviewed_by: "Fixture reviewer", source_url: "https://example.invalid/tax",
-          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: true })),
+          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: country_code === "US" })),
         }] : [],
     };
     if (!(url.pathname in responses)) throw new Error("Unexpected test request " + url.pathname);
@@ -55,7 +55,7 @@ Deno.test("the Main Workspace quotation entrypoint prices six verified market fi
         body: JSON.stringify({
           action: "calculate", workspace_id: "qa-workspace", currency_code: market[1],
           tax_jurisdiction_id: market[2], india_supply_type: "INTRA", tax_code: market[3],
-          issue_date: "2026-12-01",
+          issue_date: "2026-12-01", collection_obligation_attested:true,
           items: [{ description: "Fixture", quantity: 0.07, unit_price_minor: 150000 }],
           discount_minor: 500, shipping_minor: 400, ...overrides,
         }),
@@ -67,7 +67,10 @@ Deno.test("the Main Workspace quotation entrypoint prices six verified market fi
     for (const entry of countries) {
       market = entry;
       if (entry[0] === "US") {
-        const manualReview = await invoke();
+        const manualReview = await invoke({
+          tax_city:"Los Angeles", tax_county:"Los Angeles", tax_postal_code:"90012",
+          collection_obligation_attested:true, nexus_confirmed:true, product_taxability_confirmed:true,
+        });
         assertEquals(manualReview.status, 422);
         assertEquals(manualReview.body.code, "US_TAX_MANUAL_REVIEW_REQUIRED");
         continue;
@@ -79,7 +82,7 @@ Deno.test("the Main Workspace quotation entrypoint prices six verified market fi
       assertEquals(body.total_minor, 10400 + entry[5]);
       assertEquals(body.tax_snapshot.version, "test-1");
       assertEquals(body.tax_snapshot.jurisdictionId, entry[2]);
-      assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === true), true);
+      assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === false), true);
       if (["CA", "US"].includes(entry[0])) {
         const prefixed = await invoke({ tax_jurisdiction_id: entry[0] + "-" + entry[2] });
         assertEquals(prefixed.body.tax_minor, entry[5]);

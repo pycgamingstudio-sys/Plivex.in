@@ -62,14 +62,26 @@ export function calculateVerifiedTaxRule(input) {
   if (input.treatment !== "standard") return fail("TREATMENT_RULE_REQUIRED", "Non-standard treatments need a separately verified rule.");
   if (!["exclusive", "inclusive"].includes(input.priceMode)) return fail("PRICE_MODE_REQUIRED", "Price mode must be inclusive or exclusive.");
 
+  const usApiEvidence = countryCode === "US" && input.apiRateVerified === true
+    && input.resolvedRuleSource === "api"
+    && input.jurisdictionAttestedByUser === true
+    && input.collectionObligationAttestedByUser === true
+    && input.nexusConfirmed === true && input.productTaxabilityConfirmed === true
+    && String(input.destinationJurisdiction?.state || "").toUpperCase() === String(input.jurisdictionId || "").toUpperCase()
+    && Boolean(String(input.destinationJurisdiction?.postalCode || "").trim())
+    && Boolean(String(input.destinationJurisdiction?.city || "").trim())
+    && Boolean(String(input.destinationJurisdiction?.county || "").trim());
+  const sourceAllowed = (value) => officialSource(countryCode, value)
+    || (usApiEvidence && /taxautomator/i.test(String(value || "")));
   const rule = input.rule;
+  const reviewValid = (validDate(rule?.reviewedOn) && typeof rule?.reviewedBy === "string" && !!rule.reviewedBy.trim())
+    || (usApiEvidence && rule?.version === "provider-api");
   if (!record(rule) || rule.verified !== true || rule.countryCode !== countryCode
     || rule.currencyCode !== currencyCode || rule.treatment !== "standard"
     || typeof rule.id !== "string" || !rule.id.trim() || typeof rule.version !== "string" || !rule.version.trim()
-    || !officialSource(countryCode, rule.source) || !validDate(rule.effectiveFrom)
+    || !sourceAllowed(rule.source) || !validDate(rule.effectiveFrom)
     || (rule.effectiveTo && (!validDate(rule.effectiveTo) || rule.effectiveTo < rule.effectiveFrom))
-    || !validDate(rule.reviewedOn)
-    || typeof rule.reviewedBy !== "string" || !rule.reviewedBy.trim()
+    || !reviewValid
     || input.invoiceDate < rule.effectiveFrom || (rule.effectiveTo && input.invoiceDate > rule.effectiveTo)) {
     return fail("INVALID_OR_INACTIVE_RULE", "A verified, officially sourced, reviewed and effective rule snapshot is required.");
   }
@@ -81,7 +93,7 @@ export function calculateVerifiedTaxRule(input) {
   for (const component of rule.components) {
     if (!record(component) || typeof component.id !== "string" || !component.id.trim()
       || ids.has(component.id) || !Number.isFinite(component.rateBps) || !Number.isInteger(component.rateBps * 10) || component.rateBps < 0
-      || component.rateBps > 10000 || !officialSource(countryCode, component.source || rule.source)) {
+      || component.rateBps > 10000 || !sourceAllowed(component.source || rule.source)) {
       return fail("INVALID_TAX_COMPONENT", "Each component needs a unique ID, valid rate and official source.");
     }
     ids.add(component.id);

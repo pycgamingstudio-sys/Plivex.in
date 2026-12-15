@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../../../supabase/migrations/20261120043115_unified_workspace_commercial_invoice_issuance.sql", import.meta.url), "utf8");
+const taxMigration = readFileSync(new URL("../../../supabase/migrations/20261215090000_main_workspace_tax_invoice_issuance.sql", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../../../supabase/functions/save-invoice/index.ts", import.meta.url), "utf8");
+const quotationModal = readFileSync(new URL("../../components/dashboard/sales/QuotationModal.jsx", import.meta.url), "utf8");
+const salesTab = readFileSync(new URL("../../components/dashboard/SalesTab.jsx", import.meta.url), "utf8");
 const home = readFileSync(new URL("../../pages/Home.jsx", import.meta.url), "utf8");
 const stores = readFileSync(new URL("../../lib/stores.js", import.meta.url), "utf8");
 const sharing = readFileSync(new URL("../../lib/invoiceShare.js", import.meta.url), "utf8");
@@ -52,18 +55,43 @@ test("Issued invoice header and lines cannot be edited or deleted", () => {
   assert.ok(migration.includes("coalesce(v_country,'')<>'IN'"));
 });
 
-test("Edge Function issues only a server-validated commercial invoice and keeps tax invoices fail-closed", () => {
+test("Edge Function routes commercial and verified tax issuance through their protected RPCs", () => {
   assert.match(edge, /body\?\.issue_invoice === true/);
-  assert.match(edge, /calculation\?\.status !== "not_applicable"/);
+  assert.match(edge, /\["not_applicable","calculated"\]\.includes\(calculation\?\.status\)/);
   assert.match(edge, /save_and_issue_commercial_invoice/);
-  assert.match(edge, /Tax invoices remain gated/);
+  assert.match(edge, /taxDb\.rpc\("save_and_issue_tax_invoice"/);
+  assert.match(edge, /_actor_id: user\.id/);
+  assert.match(taxMigration, /grant execute on function public\.save_and_issue_tax_invoice\(jsonb,jsonb,uuid,uuid,uuid\) to service_role/);
+  assert.match(taxMigration, /revoke all on function public\.save_and_issue_tax_invoice/);
+  assert.match(taxMigration, /set_config\('request\.jwt\.claim\.sub'/);
+  assert.match(taxMigration, /ruleSnapshot/);
+  assert.match(taxMigration, /Inclusive tax calculation does not reconcile/);
+  assert.match(taxMigration, /Exclusive tax calculation does not reconcile/);
+  assert.match(taxMigration, /v_invoice\.discount_type = 'percent'/);
+  assert.match(taxMigration, /Inclusive tax calculation does not reconcile/);
+  assert.match(taxMigration, /'taxStatus','calculated'/);
+  assert.match(taxMigration, /tax_value=v_tax_minor::numeric\/100/);
 });
 
 test("Main Workspace renders issued PDF state only after server confirms issuance", () => {
   assert.match(stores, /issue_invoice: isGlobalWorkspaceInvoice && issueInvoice/);
   assert.match(stores, /issue_idempotency_key/);
-  assert.match(home, /globalTaxCalculation\.status === "not_applicable"/);
+  assert.match(home, /\["not_applicable","calculated"\]\.includes\(globalTaxCalculation\.status\)/);
+  assert.match(home, /globalTaxCalculation\.status === "calculated" \? "tax_invoice"/);
   assert.match(home, /const issuedInvoice = saved\.issued/);
+});
+
+test("Quotation-to-invoice conversion carries the saved tax context and estimate for fresh invoice recalculation", () => {
+  assert.match(quotationModal, /taxContext: taxMode === "published" \? \{/);
+  assert.match(quotationModal, /destinationJurisdiction:/);
+  assert.match(quotationModal, /collectionObligationAttested:collectionAttested/);
+  assert.match(salesTab, /globalTax: qt\.taxContext \|\| null/);
+  assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
+  assert.match(salesTab, /discountType: usePercentDiscount \? "percent" : "flat"/);
+  assert.match(salesTab, /Shipping from quotation/);
+  assert.match(salesTab, /globalDraftRequestId: null/);
+  assert.match(salesTab, /id: null/);
+  assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
 });
 
 test("Unified invoice sharing uses the canonical public invoice ledger for every country", () => {

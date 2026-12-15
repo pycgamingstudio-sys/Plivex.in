@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveApiTaxRate } from "./api-tax-source-router.mjs";
-import { hasUsInvoiceTaxConfirmations } from "./api-tax-source-router.mjs";
+import { hasUsInvoiceTaxConfirmations, getTaxRateSource } from "./api-tax-source-router.mjs";
 
 const input = {
   supabaseUrl: "https://example.supabase.co",
@@ -125,4 +125,10 @@ test("US invoice tax requires city, county, collection obligation, nexus and pro
     assert.equal(hasUsInvoiceTaxConfirmations({ ...valid, ...patch }), false);
   }
   assert.equal(hasUsInvoiceTaxConfirmations({ ...valid, destinationJurisdiction: {} }), false);
+});
+
+test("seven-country tax routing keeps India, UAE and Singapore on the internal engine", () => {
+  for (const country of ["IN", "AE", "SG"]) assert.equal(getTaxRateSource(country), "internal");
+  for (const country of ["GB", "US", "CA", "AU"]) assert.equal(getTaxRateSource(country), "api");
+  assert.equal(getTaxRateSource("FR"), "unsupported");
 });

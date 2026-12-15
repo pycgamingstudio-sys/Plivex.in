@@ -207,7 +207,18 @@ export function calculateInvoiceGlobalTax(invoice, workspaceProfile) {
     }
   }
   if (mode === "automatic" && countryCode === "US") {
-    return fail("JURISDICTION_RULE_REQUIRED", "US state, county, city and special-district tax requires an exact verified jurisdiction rule. No national rate is assumed.");
+    const destination = config.destinationJurisdiction || {};
+    const apiEvidence = config.resolvedRuleSource === "api" && config.apiRateVerified === true
+      && config.resolvedRule?.verified === true
+      && Boolean(String(destination.postalCode || "").trim())
+      && Boolean(String(destination.city || "").trim())
+      && Boolean(String(destination.county || "").trim())
+      && config.collectionObligationAttested === true
+      && config.nexusConfirmed === true
+      && config.productTaxabilityConfirmed === true;
+    if (!apiEvidence) {
+      return fail("JURISDICTION_RULE_REQUIRED", "US tax issuance requires an effective TaxAutomator postal-rate result plus confirmed city, county, nexus, product taxability and collection obligation.");
+    }
   }
   if (mode === "manual") {
     if (!Array.isArray(config.components) || config.components.length < 1 || config.components.length > 8) {
@@ -307,13 +318,22 @@ export function calculateInvoiceGlobalTax(invoice, workspaceProfile) {
         placeOfSupplyVerified: true, placeOfSupply: String(config.placeOfSupply).trim(),
         taxCategoryVerified: true, taxCategory: lineCategory,
         treatment: lineTreatment,
-        ...(config.resolvedRuleSource === "supabase" && config.ruleMode === "verified" && config.resolvedRule
+        ...(config.ruleMode === "verified" && config.resolvedRule?.verified === true
           ? { rule: config.resolvedRule } : {}),
         ...(lineTreatment === "reverse-charge" ? { reverseChargeEvidence: config.reverseChargeEvidence || {} } : {}),
         ...(countryCode === "CA" ? {
           jurisdictionId: String(config.destinationJurisdiction.province).trim().toUpperCase(),
           jurisdictionAttestedByUser: true,
           collectionObligationAttestedByUser: config.collectionObligationAttested === true,
+        } : {}),
+        ...(countryCode === "US" && config.apiRateVerified === true ? {
+          apiRateVerified:true, resolvedRuleSource:"api",
+          jurisdictionId:String(config.destinationJurisdiction?.state || "").trim().toUpperCase(),
+          jurisdictionAttestedByUser:true,
+          collectionObligationAttestedByUser:config.collectionObligationAttested === true,
+          destinationJurisdiction:config.destinationJurisdiction,
+          nexusConfirmed:config.nexusConfirmed === true,
+          productTaxabilityConfirmed:config.productTaxabilityConfirmed === true,
         } : {}),
         priceMode: config.priceMode,
       });
