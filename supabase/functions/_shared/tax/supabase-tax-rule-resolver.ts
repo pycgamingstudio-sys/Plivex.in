@@ -1,4 +1,5 @@
 import { isDraftTaxRulesAllowed } from "./draft-tax-policy.mjs";
+import { getTaxTreatmentRuleSet } from "../../../../src/global/tax/tax-rule-registry.js";
 /**
  * Server-only resolver for global.tax_rule_versions.
  * Draft rows are usable only when ALLOW_DRAFT_TAX_RULES=true; results are
@@ -70,7 +71,33 @@ export async function resolveSupabaseTaxRule(
   let requestedTaxCode = input.taxCode ? String(input.taxCode).trim() : null;
   if (countryCode !== "IN" && treatment !== "standard") {
     const expectedTaxCode = TAX_CATEGORY_RULE_CODES[countryCode]?.[treatment]?.[taxCategoryId];
-    if (!expectedTaxCode) return { ok:false, code:"UNSUPPORTED_TAX_CATEGORY", message:"The selected tax treatment/category is not present in the published Workspace tax catalogue." };
+    if (!expectedTaxCode) {
+      if (["GB", "AE", "AU", "SG"].includes(countryCode) && taxCategoryId) {
+        const registryTreatment = countryCode === "AU" && taxCategoryId === "AU_GST_FREE_BASIC_FOOD" ? "gst-free" : treatment;
+        const staticRule = getTaxTreatmentRuleSet(countryCode, {
+          treatment:registryTreatment, taxCategoryId, asOfDate:invoiceDate, jurisdictionId,
+        });
+        if (staticRule.ok && staticRule.rule.verified === true && staticRule.rule.source) {
+          return {
+            ok:true, mode:"verified",
+            rule:{
+              id:staticRule.rule.id,version:staticRule.rule.version,
+              countryCode,currencyCode:COUNTRY_CURRENCY[countryCode],jurisdictionId,
+              treatment:staticRule.rule.treatment,taxCategoryId:staticRule.rule.taxCategoryId,
+              effectiveFrom:staticRule.rule.effectiveFrom,effectiveTo:staticRule.rule.effectiveTo ?? null,
+              source:staticRule.rule.source,reviewedOn:staticRule.rule.reviewedOn,
+              reviewedBy:staticRule.rule.reviewedBy,status:"verified",
+              components:staticRule.rule.components.map((component) => ({
+                id:String(component.id),name:String(component.name || component.id),
+                rateBps:Number(component.rateBps),source:String(component.source || staticRule.rule.source),
+                baselineOnly:false,
+              })),
+            },
+          };
+        }
+      }
+      return { ok:false, code:"UNSUPPORTED_TAX_CATEGORY", message:"The selected tax treatment/category is not present in the published Workspace tax catalogue." };
+    }
     if (requestedTaxCode && requestedTaxCode !== expectedTaxCode) {
       return { ok:false, code:"TAX_CATEGORY_RULE_MISMATCH", message:"The selected tax category does not match its tax rule." };
     }
