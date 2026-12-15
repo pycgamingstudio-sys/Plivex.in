@@ -106,7 +106,7 @@ test("retries a transient server completion error but does not retry quota error
       const data = calls === 1
         ? { error: "Nova could not get a complete reply.", _httpStatus: 503 }
         : { reply: "Recovered after server retry." };
-      return new Response('event: complete\\ndata: ' + JSON.stringify(data) + '\\n\\n', { headers: { "Content-Type": "text/event-stream" } });
+      return new Response('event: complete\ndata: ' + JSON.stringify(data) + '\n\n', { headers: { "Content-Type": "text/event-stream" } });
     },
   });
   assert.equal(calls, 2);
