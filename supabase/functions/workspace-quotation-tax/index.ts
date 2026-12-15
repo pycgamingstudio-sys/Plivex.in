@@ -167,7 +167,8 @@ Deno.serve(async(req:Request)=>{
     const taxSnapshot={
       countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
       effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-      treatment,components,shippingTaxable,shippingTaxabilityConfirmed:body.shipping_taxability_confirmed===true,
+      treatment,taxCategoryId:taxCategoryId||null,taxTreatmentConfirmed:body.tax_treatment_confirmed===true,
+      components,shippingTaxable,shippingTaxabilityConfirmed:body.shipping_taxability_confirmed===true,
       status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,
       disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":shippingTaxable?"Shipping taxability was explicitly confirmed by the workspace; verify the jurisdiction's treatment.":null,
       taxableMinor,taxMinor,totalRateBps,
