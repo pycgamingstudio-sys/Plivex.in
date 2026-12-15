@@ -27,6 +27,12 @@ const authenticatedRoutes = [
   "/workspace/stock",
   "/workspace/warehouses",
   "/workspace/reconciliation",
+  "/workspace/apps", "/workspace/reminders", "/workspace/tasks", "/workspace/hr",
+  "/workspace/campaigns", "/workspace/pipelines", "/workspace/contracts", "/workspace/support",
+  "/workspace/financial-intelligence", "/workspace/financial-intelligence/entities", "/workspace/import",
+  "/platform/finance/bank-accounting", "/platform/integrations/whatsapp-cloud",
+  "/platform/security/enterprise-controls", "/platform/security/automation-approvals",
+  "/platform/operations/sales-documents", "/platform/operations/supplier-portal",
   "/invoice-history",
   "/invoice-shares",
   "/business-profile",
@@ -62,7 +68,7 @@ for (const route of authenticatedRoutes) {
 
 for (const route of ["/", "/login", "/register", "/pricing", "/features"]) {
   test(`mobile viewport has no page-level horizontal overflow on ${route}`, async ({ browser }) => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
     await page.goto(route, { waitUntil: "domcontentloaded" });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     expect(overflow).toBe(false);

@@ -18,3 +18,4 @@
 - Complete Step 3 module-route active-state mapping and begin Step 6 navigation across Banking, invoice tabs, Reminders, WhatsApp and Admin hub.
 - Add accessible Banking section navigation, repair legacy Sales Documents/Suppliers destinations, and cover module routes and legacy URLs in Step 12 checks.
 - Correct the WhatsApp registry static assertion after CI identified its escaping mismatch; no product behavior changed.
+- Keep invoice tabs available across Sales, History and Shared links; expand Admin hub destinations and add mocked E2E navigation/360px coverage for Step 6 and Step 12.

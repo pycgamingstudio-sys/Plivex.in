@@ -12,6 +12,7 @@ import { History, Ban, Eye } from "lucide-react";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { Switch } from "@/components/ui/switch";
 import PageShell from "@/components/PageShell";
+import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { KEYS, loadList, removeItem, saveList, saveState } from "@/lib/stores";
 import { APP_EDITION, backend, supabase } from "@/api/backendClient";
 import GlobalInvoicesPanel from "@/components/global/GlobalInvoicesPanel";
