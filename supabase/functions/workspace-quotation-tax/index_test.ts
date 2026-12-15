@@ -71,6 +71,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         body: JSON.stringify({
           action: "calculate", workspace_id: "qa-workspace", currency_code: market[1],
           tax_jurisdiction_id: market[2], india_supply_type: "INTRA", tax_code: market[3],
+          tax_treatment:"standard", tax_category_id:"standard-rated", tax_treatment_confirmed:true,
           issue_date: "2026-12-01", collection_obligation_attested:true,
           items: [{ description: "Fixture", quantity: 0.07, unit_price_minor: 150000 }],
           discount_minor: 500, shipping_minor: 400, shipping_taxable: false, shipping_taxability_confirmed: true, ...overrides,
@@ -121,6 +122,12 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     assertEquals(missingShippingConfirmation.status, 422);
     assertEquals(missingShippingConfirmation.body.code, "SHIPPING_TAXABILITY_CONFIRMATION_REQUIRED");
 
+    const missingTreatmentConfirmation = await invoke({ tax_treatment_confirmed: false });
+    assertEquals(missingTreatmentConfirmation.status, 422);
+    assertEquals(missingTreatmentConfirmation.body.code, "TAX_TREATMENT_CONFIRMATION_REQUIRED");
+    const missingCategory = await invoke({ tax_category_id: "unknown-category" });
+    assertEquals(missingCategory.status, 422);
+    assertEquals(missingCategory.body.code, "TAX_CATEGORY_CONFIRMATION_REQUIRED");
     assertEquals((await invoke({ currency_code: "GBP" })).status, 422);
     assertEquals((await invoke({ issue_date: "2026-02-30" })).status, 400);
     assertEquals((await invoke({}, false)).status, 401);
