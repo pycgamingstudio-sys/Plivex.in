@@ -88,7 +88,9 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
       result = JSON.parse(parsed.data);
     } else if (parsed.event === "error") {
       const payload = JSON.parse(parsed.data);
-      throw new Error(String(payload?.error || "Assistant stream failed."));
+      const error = new Error(String(payload?.error || "Assistant stream failed."));
+      error.httpStatus = Number(payload?._httpStatus) || 0;
+      throw error;
     }
   };
   try {
@@ -103,7 +105,7 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
     buffer += decoder.decode();
     if (buffer.trim()) consume(buffer);
   } catch (error) {
-    if (!signal?.aborted && retryCount < 1 && (error instanceof TypeError || error?.name === "NetworkError")) {
+    if (!signal?.aborted && retryCount < 1 && ([500, 502, 503, 504].includes(Number(error?.httpStatus)) || error instanceof TypeError || error?.name === "NetworkError")) {
       return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
     }
     if (error && typeof error === "object") error.partialReply = lastVisiblePartial;
