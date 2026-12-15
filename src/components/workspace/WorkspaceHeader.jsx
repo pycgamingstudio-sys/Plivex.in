@@ -14,7 +14,7 @@ import { useModuleDirectory } from "@/lib/useModuleDirectory"
 import { appGroups } from "@/lib/moduleRegistry"
 import WorkspaceSearch from "./WorkspaceSearch"
 
-const control = "flex h-11 min-w-11 items-center justify-center rounded-xl text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring"
+const control = "flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring"
 const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 const headings = { account: "Account", create: "Quick Create", workspace: "Workspace", notifications: "Notification centre" }
 
@@ -66,7 +66,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
   const review = items.filter(item => ["approvals", "invoices", "tickets", "contracts", "nova"].includes(item.id) && item.enabled)
   return <>
     <header className="sticky top-0 z-20 border-b bg-card text-card-foreground">
-      <div className="flex min-w-0 items-center gap-1 px-3 py-2 sm:gap-2 sm:px-5">
+      <div className="flex min-w-0 items-center gap-2.5 px-3 py-2 sm:gap-3 sm:px-5">
         <button type="button" data-testid="mobile-workspace-identity" onClick={() => setPanel("workspace")}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg text-left" aria-label={"Current workspace " + (user?.workspace_name || "")}>
           <Logo className="h-7 w-7 shrink-0" />
