@@ -95,6 +95,9 @@ Deno.serve(async(req:Request)=>{
     if(countryCode==="US")return json({error:"The available US provider supplies ZIP-level estimates only. Full state, city, county and special-district tax must be reviewed before calculating a tax amount.",code:"US_TAX_MANUAL_REVIEW_REQUIRED"},422,origin);
     if(countryCode==="CA"&&body.collection_obligation_attested!==true)
       return json({error:"Confirm the GST/HST collection obligation for the selected destination province",code:"COLLECTION_OBLIGATION_ATTESTATION_REQUIRED"},422,origin);
+    if(body.shipping_minor>0 && (typeof body.shipping_taxable!=="boolean" || body.shipping_taxability_confirmed!==true))
+      return json({error:"Confirm whether shipping is taxable for this destination and supply before calculating quotation tax.",code:"SHIPPING_TAXABILITY_CONFIRMATION_REQUIRED"},422,origin);
+    const shippingTaxable=body.shipping_minor>0 && body.shipping_taxable===true;
     const taxCode=String(body.tax_code||"").trim();
     const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard")).replace("standard-rated","standard");
     const authorization=req.headers.get("Authorization")||"";
@@ -143,7 +146,7 @@ Deno.serve(async(req:Request)=>{
     try{
       money=calculateQuotationMoney({
         items:body.items,discountMinor:body.discount_minor,
-        shippingMinor:body.shipping_minor,components,
+        shippingMinor:body.shipping_minor,shippingTaxable,components,
       });
     }catch(error){
       const code=error instanceof Error?error.message:"quotation_money_calculation_failed";
