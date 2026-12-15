@@ -376,4 +376,90 @@ end; $wps_batch_prepare$;
 revoke all on function public.main_workspace_hr_uae_wps_batch_prepare(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_wps_batch_prepare(text,uuid,jsonb) to authenticated;
 
+
+create function public.main_workspace_hr_uae_pension_profile_set(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $pension_profile_set$
+declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid;
+  prof public.workspace_hr_uae_profiles%rowtype; scheme text:=v->>'pension_scheme';
+  law text:=nullif(v->>'pension_law_code',''); insured_date date:=nullif(v->>'pension_first_insured_date','')::date;
+  registration text:=coalesce(v->>'pension_registration_status','unknown');
+  sector text:=coalesce(v->>'pension_employment_sector','private');
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.manage') then
+    raise exception using errcode='42501',message='hr_access_denied';
+  end if;
+  select * into strict prof from public.workspace_hr_uae_profiles
+    where workspace_id=w and employee_id=emp for update;
+  if prof.worker_category not in ('uae_national','gcc_national') then
+    if scheme is distinct from 'not_applicable' then raise exception 'pension_not_applicable_to_worker_category'; end if;
+    scheme:='not_applicable'; law:=null; insured_date:=null; registration:='not_required';
+  else
+    if scheme not in ('gpssa_federal','abu_dhabi_pension','sharjah_pension','gcc_extension') then
+      raise exception 'pension_scheme_required_for_eligible_worker';
+    end if;
+    if (scheme='gpssa_federal' and law not in ('federal_law_7_1999','federal_law_57_2023'))
+      or (scheme='abu_dhabi_pension' and law<>'abu_dhabi_law')
+      or (scheme='sharjah_pension' and law<>'sharjah_law')
+      or (scheme='gcc_extension' and law<>'gcc_extension') then
+      raise exception 'pension_scheme_law_mismatch';
+    end if;
+    if insured_date is null or insured_date>current_date then raise exception 'valid_first_insured_date_required'; end if;
+    if registration not in ('pending','registered','suspended') then raise exception 'valid_pension_registration_status_required'; end if;
+  end if;
+  if sector not in ('private','government') then raise exception 'invalid_pension_employment_sector'; end if;
+  update public.workspace_hr_uae_profiles set pension_scheme=scheme,pension_law_code=law,
+    pension_first_insured_date=insured_date,pension_registration_status=registration,
+    pension_employment_sector=sector,updated_at=now()
+    where workspace_id=w and employee_id=emp;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.pension.profile.set','hr_uae_employee',emp::text,k,
+      jsonb_build_object('scheme',scheme,'law_code',law,'registration_status',registration,'sector',sector));
+  return jsonb_build_object('ok',true,'employee_id',emp,'pension_scheme',scheme,'law_code',law,'registration_status',registration);
+end; $pension_profile_set$;
+revoke all on function public.main_workspace_hr_uae_pension_profile_set(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_pension_profile_set(text,uuid,jsonb) to authenticated;
+
+create function public.main_workspace_hr_uae_pension_rule_create(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $pension_rule_create$
+declare actor uuid:=auth.uid(); rid uuid:=coalesce(k,gen_random_uuid());
+  checked timestamptz:=(v->>'source_checked_at')::timestamptz;
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.rules') then
+    raise exception using errcode='42501',message='hr_rule_access_denied';
+  end if;
+  if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE' and business_os_hr_enabled) then
+    raise exception 'uae_workspace_required';
+  end if;
+  if checked is null or checked>now() or checked<now()-interval '30 days'
+     or (v->>'source_url') !~ '^https://' then
+    raise exception 'current_https_statutory_source_required';
+  end if;
+  if nullif(btrim(v->>'law_code'),'') is null
+     or nullif(btrim(v->>'first_insured_from'),'') is null
+     or nullif(btrim(v->>'source_title'),'') is null then
+    raise exception 'pension_law_cohort_and_source_title_required';
+  end if;
+  insert into public.workspace_hr_uae_statutory_rules
+    (id,workspace_id,scheme,worker_category,employer_rate,employee_rate,
+     contribution_salary_min,contribution_salary_max,effective_from,effective_to,
+     source_url,source_checked_at,created_by,law_code,employment_sector,
+     first_insured_from,first_insured_to,salary_basis,government_rate,
+     government_support_salary_limit,source_title)
+  values
+    (rid,w,v->>'scheme',v->>'worker_category',(v->>'employer_rate')::numeric,(v->>'employee_rate')::numeric,
+     nullif(v->>'contribution_salary_min','')::numeric,nullif(v->>'contribution_salary_max','')::numeric,
+     (v->>'effective_from')::date,nullif(v->>'effective_to','')::date,
+     v->>'source_url',checked,actor,v->>'law_code',v->>'employment_sector',
+     (v->>'first_insured_from')::date,nullif(v->>'first_insured_to','')::date,
+     v->>'salary_basis',coalesce(nullif(v->>'government_rate','')::numeric,0),
+     nullif(v->>'government_support_salary_limit','')::numeric,v->>'source_title');
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.pension.rule.create','hr_uae_statutory_rule',rid::text,rid,
+      jsonb_build_object('scheme',v->>'scheme','law_code',v->>'law_code',
+        'worker_category',v->>'worker_category','first_insured_from',v->>'first_insured_from'));
+  return jsonb_build_object('ok',true,'rule_id',rid,'verified',false);
+end; $pension_rule_create$;
+revoke all on function public.main_workspace_hr_uae_pension_rule_create(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_pension_rule_create(text,uuid,jsonb) to authenticated;
+
 commit;
