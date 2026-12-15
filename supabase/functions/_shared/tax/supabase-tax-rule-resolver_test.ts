@@ -11,13 +11,13 @@ type Row = {
   effective_from: string;
   effective_to: string | null;
   status: string;
-  components: { id: string; rateBps: number }[];
+  components: { id: string; rateBps: number; baselineOnly?: boolean }[];
 };
 function row(overrides: Partial<Row> = {}): Row {
   return {
     country_code: "GB", jurisdiction_id: "GB", currency_code: "GBP", tax_code: "VAT_STANDARD",
     version: "published-v1", treatment: "standard", effective_from: "2025-01-01",
-    effective_to: null, status: "verified", components: [{ id: "VAT", rateBps: 2000 }],
+    effective_to: null, status: "verified", components: [{ id: "VAT", rateBps: 2000, baselineOnly: true }],
     ...overrides,
   };
 }
@@ -56,6 +56,7 @@ Deno.test("rule lookup selects the configured country, date window and default s
     assertEquals(result.mode, "verified");
     assertEquals(result.rule.version, version);
     assertEquals(result.rule.components.map(component => component.rateBps), [2000]);
+    assertEquals(result.rule.components.map(component => component.baselineOnly), [true]);
   }
   const outsideWindow = await resolveSupabaseTaxRule(fixtureDatabase(records), { countryCode: "GB", invoiceDate: "2024-12-31" }, false);
   assert(!outsideWindow.ok);
