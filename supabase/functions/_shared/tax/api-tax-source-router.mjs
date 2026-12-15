@@ -103,7 +103,7 @@ export async function resolveApiTaxRate(input) {
     sourceUpdatedAt = typeof record.updated_at === "string" ? record.updated_at : sourceUpdatedAt;
   } else {
     const raw = Number(providerData.standard_rate);
-    if (!Number.isFinite(raw) || raw <= 0 || raw > 100) return null;
+    if (!Number.isFinite(raw) || raw <= 0 || raw > 100) throw new Error("TAX_API_INVALID_RATE");
     const effectiveFrom = String(providerData.effective_from || providerData.valid_from || "");
     const effectiveTo = String(providerData.effective_to || providerData.valid_to || "");
     const hasWindow = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) && /^\d{4}-\d{2}-\d{2}$/.test(effectiveTo);
