@@ -245,7 +245,7 @@ grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(tex
 
 create function public.main_workspace_hr_uae_wps_provider_create(w text,k uuid,v jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
-declare actor uuid:=auth.uid(); code text:=lower(btrim(v->>'provider_code'));
+declare actor uuid:=auth.uid(); code text:=lower(btrim(v->>'provider_code')); provider_id uuid:=coalesce(k,gen_random_uuid());
 begin
   if actor is null or not business_access.hr_permission(w,'hr.manage') then
     raise exception using errcode='42501',message='hr_access_denied';
@@ -259,9 +259,9 @@ begin
     raise exception 'invalid_wps_provider_configuration';
   end if;
   insert into public.workspace_hr_uae_wps_providers(id,workspace_id,provider_code,provider_name,integration_mode,created_by)
-    values(coalesce(k,gen_random_uuid()),w,code,btrim(v->>'provider_name'),v->>'integration_mode',actor);
+    values(provider_id,w,code,btrim(v->>'provider_name'),v->>'integration_mode',actor);
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
-    values(w,actor,'hr.uae.wps.provider.create','hr_uae_wps_provider',coalesce(k,gen_random_uuid())::text,k,
+    values(w,actor,'hr.uae.wps.provider.create','hr_uae_wps_provider',provider_id::text,provider_id,
       jsonb_build_object('provider_code',code,'integration_mode',v->>'integration_mode'));
   return jsonb_build_object('ok',true,'provider_code',code,'status','unconfigured');
 end; $;
@@ -325,8 +325,8 @@ grant execute on function public.main_workspace_hr_uae_payout_ref_verify(text,uu
 
 create function public.main_workspace_hr_uae_wps_batch_prepare(w text,k uuid,v jsonb)
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
-declare actor uuid:=auth.uid(); run_id uuid:=(v->>'payroll_run_id')::uuid;
-  code text:=lower(btrim(v->>'provider_code')); run_row public.workspace_hr_payroll_runs%rowtype;
+declare actor uuid:=auth.uid(); target_run_id uuid:=(v->>'payroll_run_id')::uuid;
+  batch_id uuid:=coalesce(k,gen_random_uuid()); code text:=lower(btrim(v->>'provider_code')); run_row public.workspace_hr_payroll_runs%rowtype;
   provider public.workspace_hr_uae_wps_providers%rowtype; employee_total integer; refs_total integer;
   batch_status text; total_amount numeric(16,2);
 begin
@@ -334,28 +334,33 @@ begin
     raise exception using errcode='42501',message='hr_access_denied';
   end if;
   select * into strict run_row from public.workspace_hr_payroll_runs
-    where workspace_id=w and id=run_id and country_code='AE' and deleted_at is null for update;
+    where workspace_id=w and id=target_run_id and country_code='AE' and deleted_at is null for update;
   if run_row.status<>'finalized' then raise exception 'finalized_uae_payroll_required'; end if;
   select * into strict provider from public.workspace_hr_uae_wps_providers
     where workspace_id=w and provider_code=code;
   select count(*),coalesce(sum(net),0) into employee_total,total_amount
-    from public.workspace_hr_payslips where workspace_id=w and run_id=run_id and deleted_at is null;
+    from public.workspace_hr_payslips where workspace_id=w and run_id=target_run_id and deleted_at is null;
   if employee_total=0 then raise exception 'payroll_has_no_payslips'; end if;
   select count(*) into refs_total from public.workspace_hr_payslips p
     join public.workspace_hr_uae_employee_payout_refs r
       on r.workspace_id=p.workspace_id and r.employee_id=p.employee_id
       and r.provider_code=code and r.verified_at is not null
-    where p.workspace_id=w and p.run_id=run_id and p.deleted_at is null;
+    where p.workspace_id=w and p.run_id=target_run_id and p.deleted_at is null;
   batch_status:=case
     when provider.status<>'active' or provider.provider_spec_verified_at is null
       or provider.provider_spec_verified_at<now()-interval '30 days'
       then 'awaiting_provider_spec'
     when refs_total<>employee_total then 'awaiting_employee_payout_refs'
     else 'ready_for_adapter' end;
+  if exists(select 1 from public.workspace_hr_uae_wps_batches
+    where workspace_id=w and payroll_run_id=target_run_id and provider_code=code
+      and status not in ('awaiting_provider_spec','awaiting_employee_payout_refs','ready_for_adapter')) then
+    raise exception 'wps_batch_already_submitted_or_reconciled';
+  end if;
   insert into public.workspace_hr_uae_wps_batches
     (id,workspace_id,payroll_run_id,provider_code,period,status,provider_spec_version,
      employee_count,total_net,created_by)
-  values(coalesce(k,gen_random_uuid()),w,run_id,code,run_row.period,batch_status,
+  values(batch_id,w,target_run_id,code,run_row.period,batch_status,
     provider.provider_spec_version,employee_total,total_amount,actor)
   on conflict(workspace_id,payroll_run_id,provider_code) do update
     set status=excluded.status,provider_spec_version=excluded.provider_spec_version,
@@ -363,8 +368,8 @@ begin
     where public.workspace_hr_uae_wps_batches.status in
       ('awaiting_provider_spec','awaiting_employee_payout_refs','ready_for_adapter');
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
-    values(w,actor,'hr.uae.wps.batch.prepare','hr_uae_wps_batch',coalesce(k,gen_random_uuid())::text,k,
-      jsonb_build_object('run_id',run_id,'provider_code',code,'status',batch_status,
+    values(w,actor,'hr.uae.wps.batch.prepare','hr_uae_wps_batch',batch_id::text,batch_id,
+      jsonb_build_object('run_id',target_run_id,'provider_code',code,'status',batch_status,
         'employee_count',employee_total,'total_net',total_amount));
   return jsonb_build_object('ok',true,'status',batch_status,'employee_count',employee_total,'total_net',total_amount);
 end; $;
