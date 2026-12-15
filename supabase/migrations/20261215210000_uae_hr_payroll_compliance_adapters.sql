@@ -179,7 +179,7 @@ grant execute on function public.main_workspace_hr_uae_pension_preview(text,uuid
 -- Provider specification verification is a separate human review; activation still
 -- requires a real provider contract and credentials managed outside this table.
 create function public.main_workspace_hr_uae_wps_provider_verify(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid:=auth.uid(); provider public.workspace_hr_uae_wps_providers%rowtype;
 begin
   if actor is null or not business_access.hr_permission(w,'hr.rules') then
@@ -206,13 +206,13 @@ begin
         'spec_version',v->>'provider_spec_version','source_url',v->>'provider_spec_source_url',
         'review_note',v->>'review_note'));
   return jsonb_build_object('ok',true,'provider_id',k,'status','sandbox');
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_wps_provider_verify(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_wps_provider_verify(text,uuid,jsonb) to authenticated;
 
 -- Prevent a rule author from self-approving pension/statutory rates.
 create or replace function public.main_workspace_hr_uae_statutory_rule_verify(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid:=auth.uid(); r uuid:=(v->>'rule_id')::uuid;
   rule public.workspace_hr_uae_statutory_rules%rowtype;
 begin
@@ -233,7 +233,7 @@ begin
     values(w,actor,'hr.uae.statutory_rule.verify','hr_uae_statutory_rule',r::text,r,
       jsonb_build_object('scheme',rule.scheme,'source_url',rule.source_url,'law_code',rule.law_code));
   return jsonb_build_object('ok',true,'rule_id',r,'verified',true);
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) to authenticated;
 
