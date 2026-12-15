@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { supabase } from "@/api/backendClient";
@@ -9,7 +10,7 @@ const field = "block w-full rounded-lg border border-slate-300 p-2 text-sm";
 const ticketColumns = "id,subject,status,priority,channel,sla_due_at,assignee,customer_id";
 const ticketId = value => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value || "") ? value : "";
 
-export function SupportCard() {
+export function SupportCard({ home = false, onRetry } = {}) {
   const { user } = useAuth();
   const [counts, setCounts] = useState(null);
   useEffect(() => {
@@ -22,6 +23,8 @@ export function SupportCard() {
     });
     return () => { current = false; };
   }, [user?.workspace_id]);
+  if (counts?.error && home) return null;
+  if (counts?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className="rounded-2xl border bg-white p-4">
     <h2 className="font-semibold">Support tickets</h2>
     <p className="my-2 text-sm text-slate-600" aria-live="polite">{!counts ? "Checking tickets…" : counts.error ?

@@ -1,3 +1,5 @@
+import ModuleSummaries from "@/components/dashboard/ModuleSummaries";
+import { useModuleDirectory } from "@/lib/useModuleDirectory";
 import { byModule } from "@/lib/moduleRegistry";
 import WorkspaceHeader, { GroupLinks } from "@/components/workspace/WorkspaceHeader";
 import MobileWorkspaceNav from "@/components/MobileWorkspaceNav";
@@ -81,6 +83,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
   const { isPremium, openPaywall, planName, plan, planLoading, canAccess } = usePaywall();
   const { user } = useAuth();
   const { features: workspaceFeatures, ready: workspaceFeaturesReady } = useWorkspaceFeatures(user?.workspace_id);
+  const directory = useModuleDirectory(workspaceFeaturesReady ? workspaceFeatures : null);
   const { role, isAccountant, canAccessRoute } = useRole();
   useEffect(() => {
     seedDashboard();
@@ -218,7 +221,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
         <WorkspaceHeader asHeading={!workspacePage} title={currentLabel || workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
           features={workspaceFeaturesReady ? workspaceFeatures : null} isDark={isDark} setIsDark={setIsDark} onCreate={go} />
         <main className="plivex-dashboard-main p-4 sm:p-6 !pb-[calc(9rem+env(safe-area-inset-bottom))] md:!pb-24">
-          {workspacePage ? <>{workspacePage}</> : <>
+          {workspacePage ? <><ModuleSummaries key={user?.workspace_id} items={directory.items} ready={directory.ready} />{workspacePage}</> : <>
           {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={teamUnlocked} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}

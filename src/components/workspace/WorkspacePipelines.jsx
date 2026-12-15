@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/workspace";
 import { useEffect,useRef,useState } from "react";
 import { Link,useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -12,13 +13,15 @@ const money=(value,currency)=>currency?new Intl.NumberFormat(undefined,{style:"c
 function Forecast({report}) {
   return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<p>No deals in this forecast.</p>;
 }
-export function ForecastCard() {
+export function ForecastCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
   const [state,setState]=useState({});
   useEffect(()=>{let live=true;
     if (user?.workspace_id) supabase.rpc("main_workspace_pipeline_report",{p_workspace:user.workspace_id,p_pipeline:null}).then(r=>{if(live)setState(r);});
     return ()=>{live=false;};
   },[user?.workspace_id]);
+  if (state?.error && home) return null;
+  if (state?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className={panel}><h2 className="font-semibold">Sales forecast</h2>{state.error?<p>Forecast unavailable.</p>:state.data?<Forecast report={state.data}/>:<p>Checking forecast…</p>}{state.data?.deals?.filter(d=>d.kind==="open" && d.expected_close && d.expected_close<new Date().toISOString().slice(0,10)).slice(0,5).map(d=>
       <p key={d.lead_id}><Link to={"/workspace/pipelines?pipeline="+d.pipeline_id+"&lead="+d.lead_id}>{d.name} · expected close date passed on {d.expected_close}</Link></p>)}
     <Link to="/workspace/pipelines" className="text-violet-700 underline">Open pipelines</Link></section>;

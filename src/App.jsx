@@ -165,6 +165,8 @@ const AuthenticatedApp = () => {
       <Route path="/workspace/books" element={<HomeGate initialTab="books" />} />
       <Route path="/workspace/ai" element={<HomeGate initialTab="ai" />} />
       <Route path="/workspace/more" element={<Navigate to="/workspace/apps" replace />} />
+      <Route path="/workspace/brief" element={<HomeGate workspaceTitle="Owner brief" menuSection="apps" workspacePage={<h1 className="sr-only">Owner brief</h1>} />} />
+      <Route path="/workspace/signals" element={<HomeGate workspaceTitle="Business Signals" menuSection="apps" workspacePage={<h1 className="sr-only">Business Signals</h1>} />} />
       <Route path="/workspace/apps" element={<HomeGate workspaceTitle="Apps" menuSection="apps" workspacePage={<WorkspaceApps />} />} />
       <Route path="/workspace/purchase" element={<HomeGate initialTab="purchase" />} />
       <Route path="/workspace/reports" element={<HomeGate initialTab="reports" />} />

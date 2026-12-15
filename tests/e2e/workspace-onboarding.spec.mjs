@@ -347,6 +347,10 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("button",{name:"Request payroll approval",exact:true}).click();
       await expect(page.getByRole("button",{name:"Finalize approved run"})).toBeVisible();
       await page.goto("/workspace/dashboard");
+      await expect(page.getByRole("link", { name: "View my tasks" })).toHaveCount(0);
+      await page.getByRole("navigation", { name: "Main workspace navigation" }).getByRole("link", { name: "Apps" }).click();
+      await page.getByRole("searchbox", { name: "Search apps" }).fill("Projects");
+      await page.getByRole("link", { name: "Tasks & projects", exact: true }).click();
       await page.getByRole("link", { name: "View my tasks" }).click();
       await expect(page).toHaveURL(/workspace\/tasks\?mine=1/);
       await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
@@ -404,7 +408,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }
     if(countryCode==="AE"){
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading",{name:/Owner brief/})).toBeVisible();
+      await expect(page.getByRole("heading",{name:/Today’s briefing/})).toBeVisible();
       await page.getByRole("link",{name:"2 tasks past their due date"}).click();
       await expect(page).toHaveURL(/workspace\/tasks/);
     }

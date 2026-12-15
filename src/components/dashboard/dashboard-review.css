@@ -47,11 +47,6 @@
   box-shadow: var(--plivex-card-shadow);
 }
 
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 1) { background: #f5f8ff; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 2) { background: #f3fbf6; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 3) { background: #fff8ef; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 4) { background: #fff5f9; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 5) { background: #f8f4ff; }
 
 .plivex-review-dashboard a:not(.text-white) { color: var(--plivex-brand); }
 .plivex-review-dashboard a:hover { text-decoration: underline; text-underline-offset: 3px; }

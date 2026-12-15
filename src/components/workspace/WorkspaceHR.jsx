@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/workspace";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import {useAuth} from "@/lib/AuthContext";
@@ -24,10 +25,12 @@ const queries=[
  ["holidays","workspace_hr_holidays","id,name,day"],["rules","workspace_hr_rules","id,kind,assessment_employee,state_code,starts_on,ends_on,employee_rate,employer_rate,fixed_amount,wage_floor,wage_limit,base_cap,evidence,verified_at"],
  ["runs","workspace_hr_payroll_runs","id,period,status,journal_id"],["slips","workspace_hr_payslips","id,run_id,employee_id,gross,deductions,employer_cost,net,breakdown,published_at"],
 ];
-export function PayrollCard(){
+export function PayrollCard({ home = false, onRetry } = {}){
  const {user}=useAuth();const [r,set]=useState(null);
  useEffect(()=>{let live=true;if(user?.workspace_id)supabase.from("workspace_hr_payroll_runs").select("id,period,status").eq("workspace_id",user.workspace_id).neq("status","finalized").order("period").limit(3).then(x=>{if(live)set(x);});return()=>{live=false;};},[user?.workspace_id]);
- return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/hr?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<Link to="/workspace/hr" className="text-violet-700 underline">Attendance, leave and payslips</Link></section>;
+ if (r?.error && home) return null;
+  if (r?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
+  return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/hr?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<Link to="/workspace/hr" className="text-violet-700 underline">Attendance, leave and payslips</Link></section>;
 }
 export default function WorkspaceHR(){
  const {user}=useAuth(), ws=user?.workspace_id;const [params]=useSearchParams();

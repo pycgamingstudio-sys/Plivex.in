@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -9,7 +10,7 @@ const section = "space-y-3 rounded-xl border bg-white p-4";
 const sources = [
   ["audiences","id,name"],["templates","id,name"],["campaigns","id,name,status,schedule_at"],
 ];
-export function CampaignCard() {
+export function CampaignCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
   const [result,setResult]=useState(null);
   useEffect(()=>{let live=true;
@@ -17,6 +18,8 @@ export function CampaignCard() {
       .eq("status","awaiting_approval").order("schedule_at").limit(5).then(r=>{if(live)setResult(r);});
     return ()=>{live=false;};
   },[user?.workspace_id]);
+  if (result?.error && home) return null;
+  if (result?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className={section}><h2 className="font-semibold">Marketing campaigns</h2>
     {!result?<p>Checking campaigns…</p>:result.error?<p>Campaigns unavailable.</p>:result.data?.length?
       result.data.map(c=><p key={c.id}><Link to={"/workspace/campaigns?campaign="+c.id}>{c.name} · waiting for approval</Link></p>):<p>No campaigns awaiting approval.</p>}

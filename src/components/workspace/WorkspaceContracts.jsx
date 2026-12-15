@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -8,7 +9,7 @@ const field = "block w-full rounded-lg border p-2 text-sm";
 const panel = "space-y-3 rounded-xl border bg-white p-4";
 const isoDay = value => value.toISOString().slice(0, 10);
 
-export function ContractsCard() {
+export function ContractsCard({ home = false, onRetry } = {}) {
   const { user } = useAuth();
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
@@ -27,6 +28,8 @@ export function ContractsCard() {
     });
     return () => { live = false; };
   }, [user?.workspace_id]);
+  if (state?.error && home) return null;
+  if (state?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className={panel}><h2 className="font-semibold">Contract renewals</h2>
     {state.loading ? <p>Checking renewals…</p> : state.error ? <p role="alert">Could not check renewals.</p> :
       state.data?.length ? <ul>{state.data.map(row => <li key={row.id}><Link to={"/workspace/contracts?contract=" + row.id}>{row.title} · renews {row.renewal_on}</Link></li>)}</ul> :

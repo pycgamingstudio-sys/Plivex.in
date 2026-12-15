@@ -1,3 +1,4 @@
+import PlanStatusCard from "@/components/PlanStatusCard"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
 import { Bell, ChevronDown, Plus } from "lucide-react"
@@ -106,6 +107,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
           <button type="button" className={row} onClick={() => setPanel("profile")}>Profile</button>
           <button type="button" className={row} onClick={() => setIsDark(value => !value)}>{isDark ? "Light mode" : "Dark mode"}</button>
           <button type="button" className={row} onClick={() => { setPanel(null); openPaywall() }}>Plan & billing</button>
+          <details><summary className={row + " cursor-pointer"}>Subscription status</summary><PlanStatusCard /></details>
           <LanguageSwitcher className="mx-3 my-2" />
           <Link className={row} to="/help-center" onClick={() => setPanel(null)}>Help center</Link>
           <button type="button" className={row} onClick={() => logout(true)}>Log out</button>
