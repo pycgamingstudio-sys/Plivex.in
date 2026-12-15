@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { extractPartialJsonStringField, parseAssistantSseBlock, streamAssistantChat } from "./assistant-streaming.mjs";
 
 test("extracts partial JSON reply text and decodes escapes", () => {
-  assert.equal(extractPartialJsonStringField('{"reply":"Hello\\nworld\\\"!'), "Hello\nworld\"!");
+  assert.equal(extractPartialJsonStringField('{"reply":"Hello\nworld\\\"!'), "Hello\nworld\"!");
   const escapedPath = JSON.stringify({ reply: "folder\\file" });
   assert.equal(extractPartialJsonStringField(escapedPath), "folder\\file");
-  assert.equal(extractPartialJsonStringField('{"reply":"Hello\\nwo'), "Hello\nwo");
+  assert.equal(extractPartialJsonStringField('{"reply":"Hello\nwo'), "Hello\nwo");
 });
 
 test("parses named SSE events and data payloads", () => {
@@ -82,13 +82,13 @@ test("retries once when the connection drops before a complete response", async 
       calls += 1;
       if (calls === 1) {
         const stream = new ReadableStream({ start(controller) {
-          controller.enqueue(new TextEncoder().encode('event: delta\\ndata: ' + JSON.stringify({ text: '{"reply":"Half answer' }) + '\\n\\n'));
+          controller.enqueue(new TextEncoder().encode('event: delta\ndata: ' + JSON.stringify({ text: '{"reply":"Half answer' }) + '\n\n'));
           controller.error(new TypeError("connection dropped"));
         }});
         return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
       }
-      const events = 'event: delta\\ndata: ' + JSON.stringify({ text: '{"reply":"Recovered answer"}' }) + '\\n\\n'
-        + 'event: complete\\ndata: ' + JSON.stringify({ reply: "Recovered answer" }) + '\\n\\n';
+      const events = 'event: delta\ndata: ' + JSON.stringify({ text: '{"reply":"Recovered answer"}' }) + '\n\n'
+        + 'event: complete\ndata: ' + JSON.stringify({ reply: "Recovered answer" }) + '\n\n';
       return new Response(events, { headers: { "Content-Type": "text/event-stream" } });
     },
   });
