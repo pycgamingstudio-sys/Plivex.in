@@ -33,7 +33,9 @@ test("Apps is a primary destination with category and individual tool routes", (
 });
 
 test("workspace shell has responsive desktop sidebar and a dedicated mobile primary bar", () => {
-  assert.match(dashboard, /fixed inset-y-0 left-0[\s\S]*md:flex/);
+  assert.match(dashboard, /data-testid="dashboard-sidebar"[\s\S]*relative[\s\S]*overflow-y-auto[\s\S]*md:flex/);
+  assert.match(dashboard, /data-testid="dashboard-layout"[\s\S]*h-\[100dvh\][\s\S]*overflow-hidden/);
+  assert.match(dashboard, /data-testid="dashboard-main"[\s\S]*overflow-y-auto/);
   assert.match(appLayout, /aria-label="Primary workspace navigation"/);
   assert.match(appLayout, /<MobileWorkspaceNav /);
   const menu = read("../../components/MobileWorkspaceNav.jsx");
