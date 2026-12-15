@@ -112,7 +112,7 @@ test("US/Canada automatic rate lookup fails closed without a verified jurisdicti
 
 test("US verified TaxAutomator postal rates can use automatic tax calculation only with transaction confirmations", () => {
   const result = calculateInvoiceGlobalTax(invoice("USD", {
-    mode: "automatic", resolvedRuleSource: "api", apiRateVerified: true,
+    mode: "automatic", resolvedRuleSource: "api", ruleMode:"verified", apiRateVerified: true,
     destinationJurisdiction: { state:"CA", county:"Los Angeles", city:"Los Angeles", postalCode:"90012" },
     collectionObligationAttested:true, nexusConfirmed:true, productTaxabilityConfirmed:true,
     resolvedRule: {
