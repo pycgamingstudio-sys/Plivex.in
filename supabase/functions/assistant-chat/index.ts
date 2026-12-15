@@ -93,7 +93,6 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
     wantsReminders,
     wantsStockAllocations,
     wantsAccounting,
-    wantsWorkspaceSettings,
     wantsMembers,
   } = detectSupplementaryContextNeeds(userText);
   const plan = getLiveContextQueryPlan(userText);
@@ -103,7 +102,6 @@ async function loadLiveContext(supabase: any, workspaceId: string, userText = ""
   forecastStart.setUTCMonth(forecastStart.getUTCMonth() - 7);
   const forecastStartDate = forecastStart.toISOString().slice(0, 10);
   const emptyRows = () => Promise.resolve({ data: [], error: null });
-  const emptySingle = () => Promise.resolve({ data: null, error: null });
   const query = (enabled: boolean, builder: () => any) => enabled ? builder() : emptyRows();
   const results = await Promise.all([
     query(plan.invoices, () => supabase.from("invoices").select("id,number,client_name,client_email,client_id,issue_date,due_date,status,subtotal,tax_value,total,currency,is_draft,reminder_enabled,reminder_schedule_version,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(250)),
@@ -338,12 +336,15 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const workspaceIdentityResult = globalUser?.workspace_id
       ? { data: null, error: null }
       : await supabase.from("business_profile").select("country_code,currency_code").eq("workspace_id", workspaceId).maybeSingle();
+    const workspaceSettingsIdentityResult = globalUser?.country_code || workspaceIdentityResult.data?.country_code
+      ? { data: null, error: null }
+      : await supabase.from("workspace_settings").select("country_code,currency_code").eq("workspace_id", workspaceId).maybeSingle();
     const profile: any = {
       ...(profileResult.data || {}),
       workspace_id: workspaceId,
       role: globalUser?.role || profileResult.data?.role || null,
-      country_code: globalUser?.country_code || workspaceIdentityResult.data?.country_code || "IN",
-      currency_code: globalUser?.currency_code || workspaceIdentityResult.data?.currency_code || "INR",
+      country_code: globalUser?.country_code || workspaceIdentityResult.data?.country_code || workspaceSettingsIdentityResult.data?.country_code || "IN",
+      currency_code: globalUser?.currency_code || workspaceIdentityResult.data?.currency_code || workspaceSettingsIdentityResult.data?.currency_code || "INR",
       name: globalUser?.workspace_name || "",
       email: globalUser?.email || "",
       full_name: globalUser?.full_name || profileResult.data?.full_name || "",
