@@ -130,7 +130,7 @@ test("upstream failure never uses an expired tax cache and records an incident",
   await assert.rejects(() => executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("timeout"), { code: "UPSTREAM_TIMEOUT" }); } }), /UPSTREAM_TIMEOUT/);
   assert.equal(repo.incidents[0].code, "UPSTREAM_TIMEOUT");
 });
-test("quota exhaustion returns stale data without upstream call", async () => {
+test("quota exhaustion fails when only an expired cache is available", async () => {
   const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z" }, { quota: false }); let calls = 0;
   await assert.rejects(() => executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 1, fetcher: async () => { calls++; return {}; } }), /MONTHLY_QUOTA_LIMIT_REACHED/);
   assert.equal(calls, 0);
