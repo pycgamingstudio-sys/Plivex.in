@@ -96,7 +96,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
       assertEquals(body.status, entry[0] === "CA" ? "baseline_estimate" : "verified");
       assertEquals(body.tax_minor, entry[5], entry[0]);
       assertEquals(body.total_minor, 10400 + entry[5]);
-      assertEquals(body.tax_snapshot.version, "test-1");
+      assertEquals(body.tax_snapshot.version, ["IN", "AE", "SG"].includes(entry[0]) ? "test-1" : "provider-api");
       assertEquals(body.tax_snapshot.jurisdictionId, entry[2]);
       assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === (entry[0] === "CA")), true);
       if (["CA", "US"].includes(entry[0])) {
