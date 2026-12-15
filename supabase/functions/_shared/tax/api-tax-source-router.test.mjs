@@ -66,6 +66,34 @@ test("stale cache response can be used and is explicitly marked degraded", async
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("Canadian historical API response maps GST and QST components as baseline estimates", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    const body = JSON.parse(options.body);
+    assert.equal(body.input.countryCode, "CA");
+    assert.equal(body.input.region, "QC");
+    return new Response(JSON.stringify({
+      ok: true, provider: "canada_sales_tax", cache_status: "MISS_REFRESHED", degraded: false,
+      data: {
+        source_updated_at: "2026-12-01T00:00:00Z",
+        data: [{
+          province: "qc", start: "2025-04-01 00:00:00", type: "gst,pst",
+          gst: 0.05, pst: 0.09975, applicable: 0.14975,
+          source: "https://www.revenuquebec.ca/",
+          updated_at: "2026-12-01T00:00:00Z",
+        }],
+      },
+    }), { status: 200 });
+  };
+  try {
+    const result = await resolveApiTaxRate({ ...input, countryCode: "CA", currencyCode: "CAD", jurisdictionId: "QC" });
+    assert.equal(result.components.length, 2);
+    assert.deepEqual(result.components.map((component) => component.rateBps), [500, 998]);
+    assert.equal(result.components.every((component) => component.baselineOnly === true), true);
+    assert.equal(result.cacheStatus, "MISS_REFRESHED");
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("invalid, zero and unsupported API rates fail closed to DB fallback", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
