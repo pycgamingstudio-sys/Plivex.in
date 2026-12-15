@@ -102,6 +102,36 @@ Deno.test("Canadian PST and QST components resolve to provincial primary sources
   }
 });
 
+Deno.test("non-standard tax treatments require an exact supported country and category mapping", async () => {
+  const cases = [
+    ["GB", "GB", "reduced", "GB_REDUCED_DOMESTIC_FUEL_POWER", "VAT_RED", 500],
+    ["GB", "GB", "zero-rated", "GB_ZERO_RATED_BOOKS_PRINTED_MATTER", "VAT_ZERO", 0],
+    ["AE", "AE", "zero-rated", "AE_ZERO_RATED_EXPORTS", "VAT_ZERO", 0],
+    ["AU", "AU", "zero-rated", "AU_GST_FREE_BASIC_FOOD", "GST_FREE", 0],
+    ["SG", "SG", "zero-rated", "SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES", "GST_ZERO", 0],
+  ] as const;
+  for (const [countryCode, jurisdictionId, treatment, taxCategoryId, taxCode, rateBps] of cases) {
+    const sourceRow = row({
+      country_code: countryCode, jurisdiction_id: jurisdictionId,
+      currency_code: ({ GB: "GBP", AE: "AED", AU: "AUD", SG: "SGD" } as Record<string, string>)[countryCode],
+      treatment, tax_code: taxCode, components: [{ id: taxCode, rateBps, baselineOnly: true }],
+    });
+    const result = await resolveSupabaseTaxRule(fixtureDatabase([sourceRow]), {
+      countryCode, jurisdictionId, invoiceDate: "2026-12-01", treatment, taxCategoryId,
+    }, false);
+    assert(result.ok, `${countryCode} ${taxCategoryId}`);
+    assertEquals(result.rule.treatment, treatment);
+    assertEquals(result.rule.taxCategoryId, taxCategoryId);
+    assertEquals(result.rule.components[0].rateBps, rateBps);
+  }
+  const unsupported = await resolveSupabaseTaxRule(fixtureDatabase([]), {
+    countryCode: "AE", jurisdictionId: "AE", invoiceDate: "2026-12-01",
+    treatment: "exempt", taxCategoryId: "AE_EXEMPT_FINANCIAL_SERVICES",
+  }, false);
+  assert(!unsupported.ok);
+  assertEquals(unsupported.code, "UNSUPPORTED_TAX_CATEGORY");
+});
+
 Deno.test("destination rules do not fall back to another province or draft status", async () => {
   const records = [
     row({ country_code: "CA", jurisdiction_id: "ON", currency_code: "CAD", tax_code: "HST_ON", status: "draft" }),
