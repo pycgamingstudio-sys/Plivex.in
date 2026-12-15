@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildAvatcadoRatesUrl, buildRelTaxRequest, executeWithCache, normalizeTaxRequest, validateTaxApiAction } from "../_shared/tax-api-integration-core.mjs";
+import { buildAvatcadoRatesUrl, buildTaxAutomatorRatesUrl, buildRelTaxRequest, executeWithCache, normalizeTaxRequest, validateTaxApiAction } from "../_shared/tax-api-integration-core.mjs";
 
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
 type AdminClient = SupabaseClient<any, "public", any>;
@@ -67,17 +67,15 @@ class TaxAutomatorProvider implements TaxRateProvider {
   providerKey: ProviderKey = "taxautomator";
   async fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     const apiKey = Deno.env.get("TAXAUTOMATOR_API_KEY");
-    const projectId = Deno.env.get("TAXAUTOMATOR_PROJECT_ID");
-    if (!apiKey || !projectId) throw new ProviderError("TAXAUTOMATOR_NOT_CONFIGURED");
-    if (!input.postalCode) throw new ProviderError("POSTAL_CODE_REQUIRED");
-    const url = new URL("https://taxautomator.net/api/v1/rates");
-    url.searchParams.set("zip", input.postalCode);
-    if (input.effectiveDate) url.searchParams.set("date", input.effectiveDate);
-    // TODO(provider-contract): confirm the project identifier header name with the
-    // TaxAutomator account's current OpenAPI contract before enabling live traffic.
-    return await requestJson(url.toString(), {
+    if (!apiKey) throw new ProviderError("TAXAUTOMATOR_NOT_CONFIGURED");
+    let url: string;
+    try { url = buildTaxAutomatorRatesUrl(input.postalCode, input.effectiveDate); }
+    catch (error) { throw new ProviderError(error instanceof Error ? error.message : "INVALID_TAX_AUTOMATOR_REQUEST"); }
+    // TaxAutomator documents API-key or Bearer authentication. Its public
+    // contract does not document a project-ID header, so do not send one.
+    return await requestJson(url, {
       method: "GET",
-      headers: { Authorization: `Bearer ${apiKey}`, "X-Project-ID": projectId },
+      headers: { Authorization: `Bearer ${apiKey}` },
     }, 2, beforeRetry);
   }
 }
