@@ -1,0 +1,169 @@
+begin;
+
+-- Resolve the two external dependencies without inventing partner formats or pension rates.
+-- WPS is provider-neutral until an MOHRE-approved institution supplies its current API/file contract.
+alter table public.workspace_hr_uae_profiles
+  add column if not exists pension_scheme text
+    check (pension_scheme is null or pension_scheme in ('gpssa_federal','abu_dhabi_pension','sharjah_pension','gcc_extension','not_applicable')),
+  add column if not exists pension_first_insured_date date,
+  add column if not exists pension_registration_status text not null default 'unknown'
+    check (pension_registration_status in ('unknown','not_required','pending','registered','suspended'));
+
+alter table public.workspace_hr_uae_statutory_rules
+  add column if not exists law_code text,
+  add column if not exists employment_sector text not null default 'private'
+    check (employment_sector in ('private','government')),
+  add column if not exists first_insured_from date,
+  add column if not exists first_insured_to date,
+  add column if not exists salary_basis text not null default 'contracted_gross'
+    check (salary_basis in ('basic_only','basic_plus_fixed_allowances','contracted_gross')),
+  add column if not exists government_rate numeric(9,6) not null default 0
+    check (government_rate between 0 and 1),
+  add column if not exists government_support_salary_limit numeric(16,2),
+  add column if not exists source_title text,
+  add constraint hr_uae_pension_cohort_dates_check
+    check (first_insured_to is null or first_insured_from is null or first_insured_to >= first_insured_from);
+
+create index if not exists hr_uae_pension_rule_lookup
+  on public.workspace_hr_uae_statutory_rules
+    (workspace_id,scheme,worker_category,employment_sector,effective_from,effective_to);
+
+-- Provider configuration contains references, never credentials or bank account secrets.
+create table public.workspace_hr_uae_wps_providers (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null references public.workspace_settings(workspace_id),
+  provider_code text not null,
+  provider_name text not null,
+  integration_mode text not null check (integration_mode in ('api','sif_file')),
+  status text not null default 'unconfigured'
+    check (status in ('unconfigured','sandbox','active','suspended')),
+  provider_spec_version text,
+  provider_spec_verified_at timestamptz,
+  provider_spec_source_url text,
+  credential_secret_ref text,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique(workspace_id,provider_code),
+  check (provider_spec_source_url is null or provider_spec_source_url ~ '^https://')
+);
+alter table public.workspace_hr_uae_wps_providers enable row level security;
+create policy hr_uae_wps_provider_read on public.workspace_hr_uae_wps_providers
+  for select to authenticated using (business_access.hr_permission(workspace_id,'hr.manage'));
+revoke all on public.workspace_hr_uae_wps_providers from public,anon,authenticated;
+grant select on public.workspace_hr_uae_wps_providers to authenticated;
+
+create table public.workspace_hr_uae_employee_payout_refs (
+  workspace_id text not null references public.workspace_settings(workspace_id),
+  employee_id uuid not null,
+  provider_code text not null,
+  provider_employee_ref text not null,
+  account_last4 text,
+  verified_at timestamptz,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  primary key(workspace_id,employee_id,provider_code),
+  foreign key(workspace_id,employee_id) references public.workspace_hr_employees(workspace_id,id),
+  check (account_last4 is null or account_last4 ~ '^[0-9]{4}$')
+);
+alter table public.workspace_hr_uae_employee_payout_refs enable row level security;
+create policy hr_uae_payout_ref_read on public.workspace_hr_uae_employee_payout_refs
+  for select to authenticated using (business_access.hr_permission(workspace_id,'hr.manage'));
+revoke all on public.workspace_hr_uae_employee_payout_refs from public,anon,authenticated;
+grant select on public.workspace_hr_uae_employee_payout_refs to authenticated;
+
+create table public.workspace_hr_uae_wps_batches (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id text not null references public.workspace_settings(workspace_id),
+  payroll_run_id uuid not null,
+  provider_code text not null,
+  period date not null,
+  status text not null default 'awaiting_provider_spec'
+    check (status in ('awaiting_provider_spec','awaiting_employee_payout_refs','ready_for_adapter','submitted','accepted','rejected','reconciled','cancelled')),
+  provider_spec_version text,
+  employee_count integer not null default 0 check (employee_count >= 0),
+  total_net numeric(16,2) not null default 0 check (total_net >= 0),
+  payload_sha256 text,
+  provider_batch_ref text,
+  submitted_at timestamptz,
+  reconciled_at timestamptz,
+  created_by uuid not null references auth.users(id),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  foreign key(workspace_id,payroll_run_id) references public.workspace_hr_payroll_runs(workspace_id,id),
+  unique(workspace_id,payroll_run_id,provider_code)
+);
+alter table public.workspace_hr_uae_wps_batches enable row level security;
+create policy hr_uae_wps_batch_read on public.workspace_hr_uae_wps_batches
+  for select to authenticated using (business_access.hr_permission(workspace_id,'hr.manage'));
+revoke all on public.workspace_hr_uae_wps_batches from public,anon,authenticated;
+grant select on public.workspace_hr_uae_wps_batches to authenticated;
+
+-- Preview only: never silently applies a pension rate or writes a payroll deduction.
+create function public.main_workspace_hr_uae_pension_preview(w text,e uuid,p date)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+declare prof public.workspace_hr_uae_profiles%rowtype;
+  rule public.workspace_hr_uae_statutory_rules%rowtype;
+  period_end date; salary_basis numeric(16,2); contribution_basis numeric(16,2);
+  employee_amount numeric(16,2); employer_amount numeric(16,2); government_amount numeric(16,2);
+begin
+  if auth.uid() is null or not business_access.hr_permission(w,'hr.manage') then
+    raise exception using errcode='42501',message='hr_access_denied';
+  end if;
+  if p is null or date_trunc('month',p)::date <> p then
+    raise exception 'payroll_period_must_be_month_start';
+  end if;
+  if not exists(select 1 from public.workspace_settings
+    where workspace_id=w and country_code='AE' and business_os_hr_enabled) then
+    raise exception 'uae_workspace_required';
+  end if;
+  select * into strict prof from public.workspace_hr_uae_profiles
+    where workspace_id=w and employee_id=e;
+  if prof.worker_category not in ('uae_national','gcc_national')
+     or prof.pension_scheme is null or prof.pension_scheme='not_applicable'
+     or prof.pension_first_insured_date is null then
+    return jsonb_build_object('status','classification_required','employee_id',e,
+      'message','Pension scheme and first-ever insured date must be confirmed before calculation.');
+  end if;
+  period_end := (p + interval '1 month - 1 day')::date;
+  select * into rule from public.workspace_hr_uae_statutory_rules
+    where workspace_id=w and scheme=prof.pension_scheme
+      and worker_category=prof.worker_category
+      and effective_from<=p and (effective_to is null or effective_to>=period_end)
+      and (first_insured_from is null or first_insured_from<=prof.pension_first_insured_date)
+      and (first_insured_to is null or first_insured_to>=prof.pension_first_insured_date)
+      and source_checked_at<=now() and source_checked_at>=now()-interval '30 days'
+      and verified_at is not null
+    order by effective_from desc,verified_at desc limit 1;
+  if not found then
+    return jsonb_build_object('status','verified_rule_missing','employee_id',e,
+      'scheme',prof.pension_scheme,'first_insured_date',prof.pension_first_insured_date,
+      'message','No current verified rule matches this employee cohort. Payroll must not apply a default rate.');
+  end if;
+  salary_basis := case rule.salary_basis
+    when 'basic_only' then prof.basic_salary
+    else prof.basic_salary+prof.housing_allowance+prof.transport_allowance+prof.other_fixed_allowances
+  end;
+  contribution_basis := greatest(coalesce(rule.contribution_salary_min,0),salary_basis);
+  if rule.contribution_salary_max is not null then
+    contribution_basis := least(contribution_basis,rule.contribution_salary_max);
+  end if;
+  employee_amount := round(contribution_basis*rule.employee_rate,2);
+  employer_amount := round(contribution_basis*rule.employer_rate,2);
+  government_amount := case
+    when rule.government_support_salary_limit is null
+      or contribution_basis < rule.government_support_salary_limit
+    then round(contribution_basis*rule.government_rate,2)
+    else 0 end;
+  return jsonb_build_object('status','preview','employee_id',e,'period',p,
+    'scheme',rule.scheme,'law_code',rule.law_code,'rule_id',rule.id,
+    'salary_basis',rule.salary_basis,'contribution_salary',contribution_basis,
+    'employee_contribution',employee_amount,'employer_contribution',employer_amount,
+    'government_support_reference',government_amount,'source_url',rule.source_url,
+    'source_checked_at',rule.source_checked_at,'effective_from',rule.effective_from,
+    'effective_to',rule.effective_to,'applied_to_payroll',false);
+end; $$;
+revoke all on function public.main_workspace_hr_uae_pension_preview(text,uuid,date) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_pension_preview(text,uuid,date) to authenticated;
+
+commit;
