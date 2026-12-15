@@ -24,7 +24,7 @@ const toChat = (row, messages = []) => ({
   })),
 });
 
-export function createNovaAdapter({ workspaceId, userId }) {
+export function createNovaAdapter({ workspaceId, userId, countryCode }) {
   const requireScope = () => {
     if (!workspaceId || !userId) throw new Error("Your signed-in Main Workspace could not be verified. Please sign in again.");
   };
@@ -247,6 +247,8 @@ export function createNovaAdapter({ workspaceId, userId }) {
       url: supabaseUrl.replace(/\/+$/, "") + "/functions/v1/assistant-chat",
       anonKey, accessToken, signal,
       body: {
+        workspaceId,
+        countryCode: countryCode || null,
         messages: messages.slice(-16).map((message) => ({
           role: message.role === "nova" || message.role === "assistant" ? "assistant" : "user",
           content: String(message.text || "").slice(0, 1200),
