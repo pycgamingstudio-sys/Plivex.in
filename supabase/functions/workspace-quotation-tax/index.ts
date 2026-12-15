@@ -123,7 +123,7 @@ Deno.serve(async(req:Request)=>{
       rule:{
         id:apiResolution.component.id,version:"provider-api",countryCode,currencyCode,jurisdictionId,
         treatment,taxCategoryId:taxCategoryId||null,
-        effectiveFrom:body.issue_date,effectiveTo:null,source:apiResolution.component.source,
+        effectiveFrom:apiResolution.effectiveFrom||body.issue_date,effectiveTo:apiResolution.effectiveTo||null,source:apiResolution.component.source,
         reviewedOn:null,reviewedBy:null,status:"verified",components:apiResolution.components,
       },
     }:await resolveSupabaseTaxRule(admin,{
@@ -172,7 +172,8 @@ Deno.serve(async(req:Request)=>{
       status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,
       disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":shippingTaxable?"Shipping taxability was explicitly confirmed by the workspace; verify the jurisdiction's treatment.":null,
       taxableMinor,taxMinor,totalRateBps,
-      source:resolved.rule.source,apiRateSource:apiResolution?.provider||null,apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
+      source:resolved.rule.source,apiRateSource:apiResolution?.provider||null,apiSourceUpdatedAt:apiResolution?.sourceUpdatedAt||null,
+      apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
       calculatedAt:new Date().toISOString(),
     };
     return json({ok:true,country_code:countryCode,currency_code:currencyCode,jurisdiction_id:jurisdictionId,
