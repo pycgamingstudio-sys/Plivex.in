@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { executeWithCache, normalizeTaxRequest } from "../_shared/tax-api-integration-core.mjs";
+import { buildRelTaxRequest, executeWithCache, normalizeTaxRequest } from "../_shared/tax-api-integration-core.mjs";
 
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
 type AdminClient = SupabaseClient<any, "public", any>;
@@ -100,9 +100,14 @@ class RelTaxProvider implements PayrollTaxProvider {
   providerKey = "rel_tax" as const;
   async calculate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     if (!input.income) throw new ProviderError("INCOME_REQUIRED");
-    const body = { income: Number(input.income), ...(input.taxYear ? { taxYear: input.taxYear } : {}), ...(input.calculation || {}) };
-    return await requestJson(`https://rel.tax/v1/calculate/${input.countryCode.toLowerCase()}`, {
-      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+    let request: ReturnType<typeof buildRelTaxRequest>;
+    try { request = buildRelTaxRequest(input); }
+    catch (error) {
+      const code = error instanceof Error ? error.message : "INVALID_REL_TAX_REQUEST";
+      throw new ProviderError(code);
+    }
+    return await requestJson(request.url, {
+      method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(request.body),
     }, 2, beforeRetry);
   }
 }
