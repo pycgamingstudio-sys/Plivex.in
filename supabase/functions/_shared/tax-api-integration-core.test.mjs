@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canonicalJson, normalizeTaxRequest, validateTaxApiAction, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, buildRelTaxRequest, executeWithCache } from "./tax-api-integration-core.mjs";
+import { canonicalJson, normalizeTaxRequest, validateTaxApiAction, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, buildAvatcadoRatesUrl, buildRelTaxRequest, executeWithCache } from "./tax-api-integration-core.mjs";
 
 test("canonical JSON sorts object keys recursively and preserves array order", () => {
   assert.equal(canonicalJson({ z: 1, a: { y: 2, x: 3 }, list: [2, 1] }), '{"a":{"x":3,"y":2},"list":[2,1],"z":1}');
@@ -53,6 +53,12 @@ test("tax-rate API rejects historical taxYear unless the provider has a supporte
   const dated = normalizeTaxRequest({ countryCode: "US", postalCode: "90210", effectiveDate: "2025-07-01" });
   assert.equal(validateTaxApiAction("tax_rate", dated), true);
   assert.equal(validateTaxApiAction("payroll_calculation", historical), true);
+});
+
+test("Avatcado rates adapter uses the documented country path", () => {
+  assert.equal(buildAvatcadoRatesUrl("gb"), "https://api.avatcado.com/v1/rates/GB");
+  assert.equal(buildAvatcadoRatesUrl("AU"), "https://api.avatcado.com/v1/rates/AU");
+  assert.throws(() => buildAvatcadoRatesUrl("US"), /UNSUPPORTED_AVATCADO_COUNTRY/);
 });
 
 test("rel.tax does not receive an undocumented historical taxYear parameter", () => {
