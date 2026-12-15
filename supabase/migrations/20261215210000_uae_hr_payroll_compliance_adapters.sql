@@ -6,6 +6,8 @@ alter table public.workspace_hr_uae_profiles
   add column if not exists pension_scheme text
     check (pension_scheme is null or pension_scheme in ('gpssa_federal','abu_dhabi_pension','sharjah_pension','gcc_extension','not_applicable')),
   add column if not exists pension_first_insured_date date,
+  add column if not exists pension_employment_sector text not null default 'private'
+    check (pension_employment_sector in ('private','government')),
   add column if not exists pension_registration_status text not null default 'unknown'
     check (pension_registration_status in ('unknown','not_required','pending','registered','suspended'));
 
@@ -15,8 +17,8 @@ alter table public.workspace_hr_uae_statutory_rules
     check (employment_sector in ('private','government')),
   add column if not exists first_insured_from date,
   add column if not exists first_insured_to date,
-  add column if not exists salary_basis text not null default 'contracted_gross'
-    check (salary_basis in ('basic_only','basic_plus_fixed_allowances','contracted_gross')),
+  add column if not exists salary_basis text not null default 'basic_plus_fixed_allowances'
+    check (salary_basis in ('basic_only','basic_plus_fixed_allowances')),
   add column if not exists government_rate numeric(9,6) not null default 0
     check (government_rate between 0 and 1),
   add column if not exists government_support_salary_limit numeric(16,2),
@@ -129,6 +131,7 @@ begin
   select * into rule from public.workspace_hr_uae_statutory_rules
     where workspace_id=w and scheme=prof.pension_scheme
       and worker_category=prof.worker_category
+      and employment_sector=prof.pension_employment_sector
       and effective_from<=p and (effective_to is null or effective_to>=period_end)
       and (first_insured_from is null or first_insured_from<=prof.pension_first_insured_date)
       and (first_insured_to is null or first_insured_to>=prof.pension_first_insured_date)
@@ -144,7 +147,12 @@ begin
     when 'basic_only' then prof.basic_salary
     else prof.basic_salary+prof.housing_allowance+prof.transport_allowance+prof.other_fixed_allowances
   end;
-  contribution_basis := greatest(coalesce(rule.contribution_salary_min,0),salary_basis);
+  if rule.contribution_salary_min is not null and salary_basis < rule.contribution_salary_min then
+    return jsonb_build_object('status','salary_below_rule_minimum','employee_id',e,
+      'minimum_contribution_salary',rule.contribution_salary_min,'actual_salary_basis',salary_basis,
+      'message','Salary is below this rule minimum; no contribution amount was estimated.');
+  end if;
+  contribution_basis := salary_basis;
   if rule.contribution_salary_max is not null then
     contribution_basis := least(contribution_basis,rule.contribution_salary_max);
   end if;
