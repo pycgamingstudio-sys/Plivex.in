@@ -11,6 +11,7 @@ type ResolvedTaxRule = {
   id:string; version:string; countryCode:string; currencyCode:string; jurisdictionId:string;
   treatment:string; effectiveFrom:string; effectiveTo:string | null; source:string | null;
   reviewedOn:string | null; reviewedBy:string | null; status:string; taxCategoryId:string | null; components:TaxRuleComponent[];
+  sourceAuthority?:string | null; scope?:string | null; coverage?:string | null; verified?:boolean;
 };
 type TaxRuleResolution =
   | { ok:true; mode:"verified" | "draft_test"; rule:ResolvedTaxRule }
@@ -75,7 +76,7 @@ export async function resolveSupabaseTaxRule(
       if (["GB", "AE", "AU", "SG"].includes(countryCode) && taxCategoryId) {
         const registryTreatment = countryCode === "AU" && taxCategoryId === "AU_GST_FREE_BASIC_FOOD" ? "gst-free" : treatment;
         const staticRule = getSharedTaxTreatmentRuleSet(countryCode, {
-          treatment:registryTreatment, taxCategoryId, asOfDate:invoiceDate, jurisdictionId,
+          treatment:registryTreatment, taxCategoryId, asOfDate:invoiceDate, jurisdictionId:jurisdictionId || countryCode,
         });
         if (staticRule.ok && staticRule.rule.verified === true && staticRule.rule.source) {
           return {
