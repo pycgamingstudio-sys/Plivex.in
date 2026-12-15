@@ -61,12 +61,16 @@ export async function resolveApiTaxRate(input) {
   let rate, source, componentId;
   let components = null;
   let sourceUpdatedAt = typeof payload.data.source_updated_at === "string" ? payload.data.source_updated_at : null;
+  let effectiveFrom = null;
+  let effectiveTo = null;
   if (countryCode === "US") {
     const raw = Number(providerData.total_rate);
     // TaxAutomator returns total_rate as a decimal fraction. Require its
     // documented effective period to cover the invoice date.
     const period = /^\[(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})\)$/.exec(String(providerData.effective_period || ""));
     if (!period || input.invoiceDate < period[1] || input.invoiceDate >= period[2]) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
+    effectiveFrom = period[1];
+    effectiveTo = period[2];
     if (!Number.isFinite(raw) || raw <= 0 || raw > 1) throw new Error("TAX_API_INVALID_RATE");
     rate = raw;
     source = "TaxAutomator";
@@ -76,8 +80,10 @@ export async function resolveApiTaxRate(input) {
     const records = Array.isArray(providerData) ? providerData : [providerData];
     const eligible = records.filter((record) => {
       const start = String(record?.start || "").slice(0, 10);
+      const end = String(record?.end || record?.effective_to || "").slice(0, 10);
       return String(record?.province || "").toLowerCase() === province
-        && /^\d{4}-\d{2}-\d{2}$/.test(start) && start <= input.invoiceDate;
+        && /^\d{4}-\d{2}-\d{2}$/.test(start) && start <= input.invoiceDate
+        && (!end || (/^\d{4}-\d{2}-\d{2}$/.test(end) && input.invoiceDate < end));
     }).sort((a, b) => String(b.start).localeCompare(String(a.start)));
     const record = eligible[0];
     if (!record) throw new Error("TAX_API_RATE_NOT_FOUND_FOR_PROVINCE_DATE");
@@ -100,15 +106,23 @@ export async function resolveApiTaxRate(input) {
     if (applicable === null || Math.abs(total - applicable) > 1) throw new Error("TAX_API_CANADIAN_TOTAL_MISMATCH");
     source = String(record.source || "Canada sales tax API").slice(0, 500);
     componentId = components.map((component) => component.id).join("+");
+    effectiveFrom = String(record.start || "").slice(0, 10);
+    effectiveTo = String(record.end || record.effective_to || "").slice(0, 10) || null;
     sourceUpdatedAt = typeof record.updated_at === "string" ? record.updated_at : sourceUpdatedAt;
   } else {
     const raw = Number(providerData.standard_rate);
     if (!Number.isFinite(raw) || raw <= 0 || raw > 100) throw new Error("TAX_API_INVALID_RATE");
     const effectiveFrom = String(providerData.effective_from || providerData.valid_from || "");
     const effectiveTo = String(providerData.effective_to || providerData.valid_to || "");
-    const hasWindow = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom) && /^\d{4}-\d{2}-\d{2}$/.test(effectiveTo);
-    if (hasWindow ? (input.invoiceDate < effectiveFrom || input.invoiceDate > effectiveTo)
-      : input.invoiceDate !== new Date().toISOString().slice(0, 10)) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
+    const hasFrom = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom);
+    const hasTo = /^\d{4}-\d{2}-\d{2}$/.test(effectiveTo);
+    if (hasFrom && input.invoiceDate < effectiveFrom) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
+    if (hasTo && input.invoiceDate > effectiveTo) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
+    if (!hasFrom || !hasTo) {
+      if (input.invoiceDate !== new Date().toISOString().slice(0, 10)) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
+    }
+    effectiveFrom = hasFrom ? effectiveFrom : null;
+    effectiveTo = hasTo ? effectiveTo : null;
     rate = raw > 1 ? raw / 100 : raw;
     source = "Avatcado";
     componentId = countryCode + "_API_STANDARD";
@@ -127,6 +141,8 @@ export async function resolveApiTaxRate(input) {
     cacheStatus: String(payload.cache_status || "UNKNOWN"),
     degraded: payload.degraded === true,
     sourceUpdatedAt,
+    effectiveFrom,
+    effectiveTo,
     component,
     components: components || [component],
   };
