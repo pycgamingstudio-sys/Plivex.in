@@ -36,10 +36,17 @@ test("UAE compliance adapters fail closed without provider specs or cohort-match
   const sql = await readFile(complianceMigrationPath, "utf8");
   assert.match(sql, /workspace_hr_uae_wps_providers/);
   assert.match(sql, /workspace_hr_uae_wps_batches/);
+  assert.match(sql, /main_workspace_hr_uae_wps_provider_create/);
+  assert.match(sql, /main_workspace_hr_uae_payout_ref_set/);
+  assert.match(sql, /main_workspace_hr_uae_payout_ref_verify/);
+  assert.match(sql, /main_workspace_hr_uae_wps_batch_prepare/);
   assert.match(sql, /integration_mode in \('api','sif_file'\)/);
   assert.match(sql, /provider_spec_verified_at/);
   assert.match(sql, /independent_provider_review_required/);
   assert.match(sql, /pension_first_insured_date/);
+  assert.match(sql, /pension_law_code/);
+  assert.match(sql, /pension_registration_status <> 'registered'/);
+  assert.match(sql, /law_code=prof\.pension_law_code/);
   assert.match(sql, /pension_employment_sector/);
   assert.match(sql, /first_insured_from/);
   assert.match(sql, /first_insured_to/);
