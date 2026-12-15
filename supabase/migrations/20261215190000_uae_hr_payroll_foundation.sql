@@ -166,4 +166,46 @@ $$;
 revoke all on function public.uae_standard_expat_gratuity(numeric,integer,integer) from public,anon,authenticated;
 grant execute on function public.uae_standard_expat_gratuity(numeric,integer,integer) to authenticated;
 
+
+-- Read-only payroll preview. Statutory deductions are deliberately excluded until
+-- the correct jurisdiction-specific rules have been verified and activated.
+create function public.main_workspace_hr_uae_payroll_preview(w text,e uuid,p date)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare prof public.workspace_hr_uae_profiles%rowtype; emp public.workspace_hr_employees%rowtype;
+  additions numeric(16,2); deductions numeric(16,2); gross numeric(16,2); net numeric(16,2);
+  gratuity numeric(16,2):=0; days integer; period_end date;
+begin
+  if auth.uid() is null or not business_access.hr_permission(w,'hr.manage') then
+    raise exception using errcode='42501',message='hr_access_denied';
+  end if;
+  if p is null or date_trunc('month',p)::date<>p then raise exception 'payroll_period_must_be_month_start'; end if;
+  if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE' and business_os_hr_enabled) then
+    raise exception 'uae_workspace_required';
+  end if;
+  select * into strict emp from public.workspace_hr_employees where workspace_id=w and id=e and country_code='AE' and deleted_at is null;
+  select * into strict prof from public.workspace_hr_uae_profiles where workspace_id=w and employee_id=e;
+  period_end:=(p+interval '1 month - 1 day')::date;
+  select coalesce(sum(amount),0) into additions from public.workspace_hr_uae_pay_items
+    where workspace_id=w and employee_id=e and item_type in ('earning','overtime')
+      and effective_from<=period_end and (effective_to is null or effective_to>=p);
+  select coalesce(sum(amount),0) into deductions from public.workspace_hr_uae_pay_items
+    where workspace_id=w and employee_id=e and item_type in ('deduction','advance_repayment')
+      and effective_from<=period_end and (effective_to is null or effective_to>=p);
+  gross:=round(prof.basic_salary+prof.housing_allowance+prof.transport_allowance+prof.other_fixed_allowances+additions,2);
+  net:=gross-deductions;
+  if net<0 then raise exception 'negative_net_pay'; end if;
+  if prof.employment_framework='mohre_mainland' and prof.worker_category='expatriate' and prof.contract_type='full_time'
+     and prof.termination_date is not null and prof.termination_date>=prof.hire_date then
+    days:=prof.termination_date-prof.hire_date+1;
+    gratuity:=public.uae_standard_expat_gratuity(prof.basic_salary,days,ceil(prof.unpaid_absence_days)::integer);
+  end if;
+  return jsonb_build_object('employee_id',e,'period',p,'currency','AED','basic_salary',prof.basic_salary,
+    'fixed_allowances',prof.housing_allowance+prof.transport_allowance+prof.other_fixed_allowances,
+    'variable_earnings',additions,'deductions',deductions,'gross',gross,'net_before_statutory',net,
+    'estimated_gratuity',gratuity,'statutory_status','not_calculated_requires_verified_rules',
+    'framework',prof.employment_framework,'worker_category',prof.worker_category);
+end; $;
+revoke all on function public.main_workspace_hr_uae_payroll_preview(text,uuid,date) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_payroll_preview(text,uuid,date) to authenticated;
+
 commit;
