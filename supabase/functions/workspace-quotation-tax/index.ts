@@ -101,6 +101,8 @@ Deno.serve(async(req:Request)=>{
     const taxCode=String(body.tax_code||"").trim();
     const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard")).replace("standard-rated","standard");
     const taxCategoryId=typeof body.tax_category_id==="string"?body.tax_category_id.trim():"";
+    if(treatment==="reverse-charge")
+      return json({error:"Reverse-charge quotations require recipient evidence and a dedicated recipient-tax disclosure. Use invoice review; this estimate endpoint will not add recipient tax to the seller's payable total.",code:"REVERSE_CHARGE_QUOTATION_REVIEW_REQUIRED"},422,origin);
     if(countryCode!=="IN" && body.tax_treatment_confirmed!==true)
       return json({error:"Confirm the tax treatment for every quotation line before calculating tax.",code:"TAX_TREATMENT_CONFIRMATION_REQUIRED"},422,origin);
     if(countryCode!=="IN" && ((treatment==="standard" && taxCategoryId!=="standard-rated") || (treatment!=="standard" && !taxCategoryId)))
