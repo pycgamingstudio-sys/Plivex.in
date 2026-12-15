@@ -112,7 +112,7 @@ Deno.serve(async (req: Request) => {
           treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
           effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
           reviewedOn: null, reviewedBy: null, status: "verified",
-          components: [apiResolution.component],
+          components: apiResolution.components,
         },
       } : await resolveSupabaseTaxRule(taxDb, {
         countryCode, jurisdictionId: taxJurisdiction, invoiceDate: taxDate,
