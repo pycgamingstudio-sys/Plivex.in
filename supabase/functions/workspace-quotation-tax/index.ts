@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
 import { calculateQuotationMoney } from "../_shared/tax/quotation-tax-math.mjs";
-import { resolveApiTaxRate } from "../_shared/tax/api-tax-source-router.ts";
+import { resolveApiTaxRate } from "../_shared/tax/api-tax-source-router.mjs";
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.plivex\.pages\.dev$/.test(origin);
