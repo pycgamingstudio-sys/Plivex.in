@@ -128,12 +128,14 @@ Deno.serve(async (req: Request) => {
         taxResult = { ok:true, status:"india_legacy", countryCode, ruleSnapshot:resolved.rule, ruleMode:resolved.mode };
       } else {
         const components = resolved.rule.components;
-        const useVerifiedRegistryRule = resolved.mode === "verified" && countryCode !== "US";
+        const baselineOnly = components.length > 0 && components.every((component: any) => component.baselineOnly === true);
+        const useVerifiedRegistryRule = resolved.mode === "verified" && !baselineOnly && countryCode !== "US" && countryCode !== "CA";
         taxInput.globalTax = {
           ...taxConfig,
           countryCode,
           mode: useVerifiedRegistryRule ? "automatic" : "manual",
           resolvedRuleSource: apiResolution ? "api" : "supabase",
+          baselineOnly,
           ruleMode: resolved.mode,
           resolvedRule: useVerifiedRegistryRule ? { ...resolved.rule, verified: true } : null,
           taxMode: "taxable",
