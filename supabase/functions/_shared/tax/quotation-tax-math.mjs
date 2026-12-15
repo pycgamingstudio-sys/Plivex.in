@@ -120,10 +120,10 @@ const safeMinor = (value) => Number.isSafeInteger(value) && value >= 0 && value 
  * Calculate quotation totals without IEEE-754 multiplication on currency values.
  * Quantity is accepted to four decimal places; unit prices and money totals are minor units.
  */
-export function calculateQuotationMoney({ items, discountMinor, shippingMinor, components }) {
+export function calculateQuotationMoney({ items, discountMinor, shippingMinor, shippingTaxable = false, components }) {
   if (!Array.isArray(items) || items.length < 1 || items.length > 100
     || !safeMinor(discountMinor) || !safeMinor(shippingMinor)
-    || !Array.isArray(components)) {
+    || typeof shippingTaxable !== "boolean" || !Array.isArray(components)) {
     throw new Error("invalid_quotation_money_inputs");
   }
 
@@ -145,7 +145,9 @@ export function calculateQuotationMoney({ items, discountMinor, shippingMinor, c
   const discount = BigInt(discountMinor);
   const shipping = BigInt(shippingMinor);
   if (discount > subtotal) throw new Error("quotation_discount_exceeds_subtotal");
-  const taxable = subtotal - discount;
+  const itemTaxable = subtotal - discount;
+  const taxable = itemTaxable + (shippingTaxable ? shipping : 0n);
+  if (taxable > QUOTATION_MAX_MINOR) throw new Error("quotation_taxable_exceeds_limit");
 
   const calculatedTax = components.length ? calculateInvoiceTaxMinor({
     taxableMinor: Number(taxable),
@@ -158,7 +160,7 @@ export function calculateQuotationMoney({ items, discountMinor, shippingMinor, c
   const tax = BigInt(calculatedTax.taxMinor);
   if (tax > QUOTATION_MAX_MINOR) throw new Error("quotation_tax_exceeds_limit");
 
-  const total = taxable + tax + shipping;
+  const total = itemTaxable + shipping + tax;
   if (total > QUOTATION_MAX_MINOR) throw new Error("quotation_total_exceeds_limit");
 
   return {
