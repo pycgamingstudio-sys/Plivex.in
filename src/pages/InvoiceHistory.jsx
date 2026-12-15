@@ -276,6 +276,7 @@ export default function InvoiceHistory() {
 
   return (
     <PageShell icon={History} title="Invoice history" subtitle="Every invoice you've generated and saved to your workspace." >
+      <InvoiceNavigation />
       {reminderMessage && <div role="status" aria-live="polite" className="mb-3 rounded-lg border bg-card px-3 py-2 text-xs text-foreground">{reminderMessage}</div>}
       {items.length > 0 && <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice type filters">
         {[["all","All invoices"],["drafts","Drafts"],["final","Final invoices"]].map(([value,label]) => <button key={value} role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${filter === value ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-secondary"}`}>{label}{value === "drafts" ? ` (${items.filter((item) => item.isDraft).length})` : value === "final" ? ` (${items.filter((item) => !item.isDraft).length})` : ` (${items.length})`}</button>)}

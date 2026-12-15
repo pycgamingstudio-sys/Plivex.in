@@ -106,8 +106,12 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - CI on 3d8f66b reported the Step 6 test's WhatsApp registry assertion was over-escaped. Source route is present; change only the test to assert the exact registry entry. No product code change in this correction.
 
 ## CURRENT BATCH — Invoice/Admin navigation and final QA
-- Source parent: c5233010aa1329f3a0b9483cabb16fecd22ddde2. Invoice workspace tabs now remain visible on Sales, Invoice history and Shared links; Reminders shares the same tab navigation.
+- Source parent: c5233010aa1329f3a0b9483cabb16fecd22ddde2. Invoice workspace tabs now remain visible on Sales, Invoice history and Shared links; Reminders shares the same tab navigation. CI found that the History tab insertion had only added its import, so this correction mounts the component in the page; the E2E URL assertion is simplified.
 - Admin hub navigation includes Business profile, Workspace settings, Plan & billing, Security & audit, Enterprise controls, Approval queue and Help center, filtered through the existing route-access helper.
 - E2E coverage added for invoice-tab continuity, Reminder destinations and 360px overflow across Sales, History, Shared links, Reminders, Banking, WhatsApp and Admin hub. Route smoke coverage expanded for registered module destinations.
 - No business logic, data, permission rules, pricing, billing, tax, ledger, Nova UI, production or deployment changes.
 - Real signed-in owner/accountant/storekeeper and physical-device checks remain UNVERIFIED.
+
+
+## TEST FIX
+- Mount InvoiceNavigation inside InvoiceHistory (previous commit added the import but the JSX insertion anchor did not match); correct the Reminders URL matcher in the mocked E2E test.

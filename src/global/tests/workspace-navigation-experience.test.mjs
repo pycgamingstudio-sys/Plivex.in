@@ -112,7 +112,7 @@ test("Step 6 destinations expose Banking sections, invoice tabs, reminders, What
   for (const section of ["Import", "Match", "Reconcile", "Adjustments"]) assert.ok(banking.includes(">" + section + "</a>"), section);
   for (const id of ["bank-import", "bank-match", "bank-reconcile", "bank-adjustments"]) assert.ok(banking.includes(id), id);
   for (const tab of ["All", "Drafts", "History", "Shared links", "Templates", "Reminders"]) assert.ok(invoices.includes('"' + tab + '"'), tab);
-  assert.match(history, /<InvoiceNavigation \/>/);
+  assert.ok(history.includes("<InvoiceNavigation />"));
   assert.match(shares, /<InvoiceNavigation \/>/);
   assert.match(reminders, /Reminder destinations/);
   assert.match(reminders, /Reminder history by invoice/);
