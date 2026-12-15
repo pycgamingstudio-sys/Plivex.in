@@ -62,6 +62,10 @@ export function validateIndiaGstRulePack(rules) {
         || !Number.isSafeInteger(component.rateUnits) || component.rateUnits < 0 || component.rateUnits > 100000)
       || new Set(rule.components.map((component) => component.id)).size !== rule.components.length
       || rule.components.reduce((sum, component) => sum + component.rateUnits, 0) > 100000
+      || (["zero-rated","exempt","out-of-scope"].includes(rule.treatment)
+        && rule.components.some((component) => component.rateUnits !== 0))
+      || (["standard","reduced","reverse-charge"].includes(rule.treatment)
+        && rule.components.every((component) => component.rateUnits === 0))
       || !Number.isSafeInteger(rule.priority)
       || !Array.isArray(rule.when) || rule.when.length === 0
       || rule.when.some((condition) => !validateCondition(condition))) {
