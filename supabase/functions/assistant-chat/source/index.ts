@@ -1501,7 +1501,7 @@ Deno.serve(async (req: Request) => {
             const response = await handleRequest(req, metricContext, (chunk) => send("delta", { text: chunk }), () => send("reset", {}));
             status = response.status;
             const data = await response.json().catch(() => ({ error: "Invalid assistant response." }));
-            send("complete", data);
+            send("complete", { ...(data && typeof data === "object" && !Array.isArray(data) ? data : {}), _httpStatus: response.status });
           } catch (error) {
             console.error("Assistant stream failed", error);
             send("error", { error: "Assistant response stream failed. Please retry." });
