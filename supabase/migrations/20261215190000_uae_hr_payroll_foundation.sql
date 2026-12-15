@@ -43,7 +43,7 @@ grant select on public.workspace_hr_uae_profiles to authenticated;
 -- Creates an employee record for a UAE workspace without requiring that person
 -- to have a Plivex login. Profile creation is atomic with the employee record.
 create function public.main_workspace_hr_uae_employee_create(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid:=auth.uid(); cc text; employee_name text;
 begin
   if actor is null or not exists (
@@ -84,7 +84,7 @@ begin
     values(w,actor,'hr.uae.employee.create','hr_uae_employee',k::text,k,
       jsonb_build_object('employee_code',btrim(v->>'employee_code'),'framework',v->>'employment_framework'));
   return jsonb_build_object('ok',true,'employee_id',k,'replayed',false);
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_employee_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_employee_create(text,uuid,jsonb) to authenticated;
 
@@ -172,7 +172,7 @@ grant execute on function public.uae_standard_expat_gratuity(numeric,integer,int
 -- Read-only payroll preview. Statutory deductions are deliberately excluded until
 -- the correct jurisdiction-specific rules have been verified and activated.
 create function public.main_workspace_hr_uae_payroll_preview(w text,e uuid,p date)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare prof public.workspace_hr_uae_profiles%rowtype; emp public.workspace_hr_employees%rowtype;
   additions numeric(16,2); deductions numeric(16,2); gross numeric(16,2); net numeric(16,2);
   gratuity numeric(16,2):=0; days integer; period_end date;
@@ -206,7 +206,7 @@ begin
     'variable_earnings',additions,'deductions',deductions,'gross',gross,'net_before_statutory',net,
     'estimated_gratuity',gratuity,'preview_type','base_pay_only','attendance_adjustments','not_applied','statutory_status','not_calculated_requires_verified_rules',
     'framework',prof.employment_framework,'worker_category',prof.worker_category);
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_payroll_preview(text,uuid,date) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_payroll_preview(text,uuid,date) to authenticated;
 
@@ -234,7 +234,7 @@ revoke all on public.workspace_hr_uae_documents from public,anon,authenticated;
 grant select on public.workspace_hr_uae_documents to authenticated;
 
 create function public.main_workspace_hr_uae_pay_item_create(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; item_id uuid:=coalesce(k,gen_random_uuid());
 begin
  if actor is null or not business_access.hr_permission(w,'hr.manage') then raise exception using errcode='42501',message='hr_access_denied'; end if;
@@ -246,12 +246,12 @@ begin
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
  values(w,actor,'hr.uae.pay_item.create','hr_uae_pay_item',item_id::text,item_id,jsonb_build_object('employee_id',emp,'item_type',v->>'item_type'));
  return jsonb_build_object('ok',true,'item_id',item_id);
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) to authenticated;
 
 create function public.main_workspace_hr_uae_document_create(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; doc_id uuid:=coalesce(k,gen_random_uuid());
 begin
  if actor is null or not business_access.hr_permission(w,'hr.manage') then raise exception using errcode='42501',message='hr_access_denied'; end if;
@@ -263,13 +263,13 @@ begin
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
  values(w,actor,'hr.uae.document.create','hr_uae_document',doc_id::text,doc_id,jsonb_build_object('employee_id',emp,'document_type',v->>'document_type'));
  return jsonb_build_object('ok',true,'document_id',doc_id);
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_document_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_document_create(text,uuid,jsonb) to authenticated;
 
 
 create function public.main_workspace_hr_uae_statutory_rule_create(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid:=auth.uid(); rid uuid:=coalesce(k,gen_random_uuid()); checked timestamptz:=(v->>'source_checked_at')::timestamptz;
 begin
  if actor is null or not business_access.hr_permission(w,'hr.rules') then raise exception using errcode='42501',message='hr_rule_access_denied'; end if;
@@ -285,12 +285,12 @@ begin
  values(w,actor,'hr.uae.statutory_rule.create','hr_uae_statutory_rule',rid::text,rid,
   jsonb_build_object('scheme',v->>'scheme','worker_category',v->>'worker_category','effective_from',v->>'effective_from'));
  return jsonb_build_object('ok',true,'rule_id',rid,'verified',false);
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_statutory_rule_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_statutory_rule_create(text,uuid,jsonb) to authenticated;
 
 create function public.main_workspace_hr_uae_statutory_rule_verify(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare actor uuid:=auth.uid(); r uuid:=(v->>'rule_id')::uuid; rule public.workspace_hr_uae_statutory_rules%rowtype;
 begin
  if actor is null or not business_access.hr_permission(w,'hr.rules') then raise exception using errcode='42501',message='hr_rule_access_denied'; end if;
@@ -300,7 +300,7 @@ begin
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
  values(w,actor,'hr.uae.statutory_rule.verify','hr_uae_statutory_rule',r::text,r,jsonb_build_object('scheme',rule.scheme,'source_url',rule.source_url));
  return jsonb_build_object('ok',true,'rule_id',r,'verified',true);
-end; $;
+end; $$;
 revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) to authenticated;
 
