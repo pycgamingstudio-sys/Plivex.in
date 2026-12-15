@@ -100,18 +100,34 @@ begin
    where workspace_id=v_quota_workspace and provider_key='rel_tax' and month_start=date_trunc('month',now())::date;
   if v_quota_count <> 2 then raise exception 'Monthly API usage count is incorrect'; end if;
 
-  -- RLS and grants prevent browser roles from reading cache or invoking helpers.
-  if not (select relrowsecurity from pg_class where oid='public.api_cache_vault'::regclass) then
-    raise exception 'Cache vault RLS is not enabled';
+  -- All cache, usage and incident tables are RLS-enabled and inaccessible to browser roles.
+  if not (select relrowsecurity from pg_class where oid='public.api_cache_vault'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.api_usage_monthly'::regclass)
+     or not (select relrowsecurity from pg_class where oid='public.api_cache_incidents'::regclass) then
+    raise exception 'One or more API cache tables have RLS disabled';
   end if;
   if has_table_privilege('anon','public.api_cache_vault','SELECT')
      or has_table_privilege('authenticated','public.api_cache_vault','SELECT')
-     or not has_table_privilege('service_role','public.api_cache_vault','SELECT') then
-    raise exception 'Cache vault table grants are not service-role-only';
+     or has_table_privilege('anon','public.api_usage_monthly','SELECT')
+     or has_table_privilege('authenticated','public.api_usage_monthly','SELECT')
+     or has_table_privilege('anon','public.api_cache_incidents','SELECT')
+     or has_table_privilege('authenticated','public.api_cache_incidents','SELECT')
+     or not has_table_privilege('service_role','public.api_cache_vault','SELECT')
+     or not has_table_privilege('service_role','public.api_usage_monthly','SELECT')
+     or not has_table_privilege('service_role','public.api_cache_incidents','SELECT') then
+    raise exception 'API cache table grants are not service-role-only';
   end if;
-  if has_function_privilege('authenticated','public.api_usage_monthly_reserve(uuid,text,bigint)','EXECUTE')
-     or not has_function_privilege('service_role','public.api_usage_monthly_reserve(uuid,text,bigint)','EXECUTE') then
-    raise exception 'Monthly quota RPC grants are not service-role-only';
+  if has_function_privilege('authenticated','public.api_cache_vault_increment_hit(uuid,text,text)','EXECUTE')
+     or has_function_privilege('authenticated','public.api_usage_monthly_reserve(uuid,text,bigint)','EXECUTE')
+     or has_function_privilege('authenticated','public.api_cache_vault_claim_refresh(uuid,text,text,text,uuid,integer)','EXECUTE')
+     or has_function_privilege('authenticated','public.api_cache_vault_release_refresh(uuid,text,text,uuid)','EXECUTE')
+     or has_function_privilege('authenticated','public.api_cache_vault_store(uuid,text,text,text,jsonb,text,uuid)','EXECUTE')
+     or not has_function_privilege('service_role','public.api_cache_vault_increment_hit(uuid,text,text)','EXECUTE')
+     or not has_function_privilege('service_role','public.api_usage_monthly_reserve(uuid,text,bigint)','EXECUTE')
+     or not has_function_privilege('service_role','public.api_cache_vault_claim_refresh(uuid,text,text,text,uuid,integer)','EXECUTE')
+     or not has_function_privilege('service_role','public.api_cache_vault_release_refresh(uuid,text,text,uuid)','EXECUTE')
+     or not has_function_privilege('service_role','public.api_cache_vault_store(uuid,text,text,text,jsonb,text,uuid)','EXECUTE') then
+    raise exception 'API cache RPC grants are not service-role-only';
   end if;
 
   delete from public.api_cache_vault where workspace_id in (v_workspace,v_quota_workspace);
