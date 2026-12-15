@@ -11,7 +11,7 @@ type Row = {
   effective_from: string;
   effective_to: string | null;
   status: string;
-  components: { id: string; rateBps: number; baselineOnly?: boolean }[];
+  components: { id: string; rateBps: number; baselineOnly?: boolean; source?: string }[];
 };
 function row(overrides: Partial<Row> = {}): Row {
   return {
@@ -79,6 +79,27 @@ Deno.test("Nova Scotia HST historical dates fail closed before the 2025-04-01 de
   }, false);
   assert(!result.ok);
   assertEquals(result.code, "HISTORICAL_RATE_REVIEW_REQUIRED");
+});
+
+Deno.test("Canadian PST and QST components resolve to provincial primary sources", async () => {
+  const cases = [
+    ["BC", "PST_BC", "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/12035_03"],
+    ["MB", "RST_MB", "https://www.gov.mb.ca/finance/taxation/taxes/retail.html"],
+    ["SK", "PST_SK", "https://sets.saskatchewan.ca/rptp/portal/footer/taxinformation/provincial-sales-tax/!ut/p/z0/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziTRw93A2cgg38LSxDDA0Cg928w8LMnI0N_Iz1C7IdFQFO_Ess/"],
+    ["QC", "QST_QC", "https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/tables-of-gst-and-qst-rates/"],
+  ] as const;
+  for (const [province, taxCode, expectedSource] of cases) {
+    const provinceRow = row({
+      country_code: "CA", jurisdiction_id: province, currency_code: "CAD", tax_code: taxCode,
+      components: [{ id: taxCode, rateBps: 700, baselineOnly: true, source: "https://www.canada.ca/" }],
+    });
+    const result = await resolveSupabaseTaxRule(fixtureDatabase([provinceRow]), {
+      countryCode: "CA", jurisdictionId: province, invoiceDate: "2026-12-01",
+    }, false);
+    assert(result.ok);
+    assertEquals(result.rule.components[0].source, expectedSource);
+    assertEquals(result.rule.components[0].baselineOnly, true);
+  }
 });
 
 Deno.test("destination rules do not fall back to another province or draft status", async () => {
