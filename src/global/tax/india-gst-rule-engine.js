@@ -1,14 +1,15 @@
 /**
  * Offline, deterministic India GST rule evaluator.
  *
- * The evaluator deliberately requires a complete 88-rule, source-backed local
- * rule pack. It never fetches rules or guesses a tax treatment. Until the
- * reviewed rule pack is supplied, all calculations fail closed.
+ * The evaluator validates a supplied source-backed India GST rule set. It does
+ * not assume the database's 88 records are all India rules: production currently
+ * contains 88 records across seven countries, including eight India GST records.
+ * This evaluator is not wired to the database resolver and never invents rules.
  */
 import { calculateLineTaxMinor } from "../money/rounding-policy.js";
 
 export const INDIA_GST_RULESET_VERSION = "0.1.0";
-export const INDIA_GST_EXPECTED_RULE_COUNT = 88;
+export const INDIA_GST_RULE_SET_MAX_COUNT = 5000;
 const OFFICIAL_HOSTS = ["cbic-gst.gov.in", "gst.gov.in", "gstcouncil.gov.in", "taxinformation.cbic.gov.in"];
 const CONTEXT_FIELDS = new Set([
   "supplyType", "sellerStateCode", "placeOfSupplyStateCode", "isRegisteredSeller",
@@ -43,8 +44,8 @@ function validateCondition(condition) {
 }
 
 export function validateIndiaGstRulePack(rules) {
-  if (!Array.isArray(rules) || rules.length !== INDIA_GST_EXPECTED_RULE_COUNT) {
-    return { ok:false, code:"INDIA_GST_RULE_COUNT_REQUIRED", expected:INDIA_GST_EXPECTED_RULE_COUNT, actual:Array.isArray(rules) ? rules.length : 0 };
+  if (!Array.isArray(rules) || rules.length < 1 || rules.length > INDIA_GST_RULE_SET_MAX_COUNT) {
+    return { ok:false, code:"INDIA_GST_RULE_SET_REQUIRED", max:INDIA_GST_RULE_SET_MAX_COUNT, actual:Array.isArray(rules) ? rules.length : 0 };
   }
   const ids = new Set();
   for (const rule of rules) {
@@ -92,7 +93,7 @@ function conditionMatches(condition, context) {
 export function evaluateIndiaGstRules({ rules, context, taxableMinor }) {
   const pack = validateIndiaGstRulePack(rules);
   if (!pack.ok) {
-    return { ok:false, status:"needs_review", code:pack.code, message:"A complete, valid, source-backed local India GST rule pack is required; no rate was inferred." };
+    return { ok:false, status:"needs_review", code:pack.code, message:"A valid source-backed local India GST rule set is required; no rate was inferred." };
   }
   if (!context || typeof context !== "object" || Array.isArray(context)
     || !validDate(context.invoiceDate) || !Number.isSafeInteger(taxableMinor) || taxableMinor < 0) {
