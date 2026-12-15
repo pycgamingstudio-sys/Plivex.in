@@ -60,7 +60,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_user uuid := coalesce(auth.uid(), _actor_id);
+  v_user uuid := _actor_id;
   v_workspace text;
   v_role public.app_role;
   v_settings public.workspace_settings%rowtype;
