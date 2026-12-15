@@ -56,7 +56,12 @@ export function validateIndiaGstRulePack(rules) {
       || (rule.effectiveTo && rule.effectiveTo < rule.effectiveFrom)
       || !isOfficialSource(rule.sourceUrl)
       || !TREATMENTS.has(rule.treatment)
-      || !Number.isSafeInteger(rule.rateUnits) || rule.rateUnits < 0 || rule.rateUnits > 100000
+      || !Array.isArray(rule.components) || rule.components.length < 1 || rule.components.length > 5
+      || rule.components.some((component) => !component || typeof component.id !== "string"
+        || !component.id.trim() || !["CGST","SGST","IGST","UTGST","CESS"].includes(component.taxType)
+        || !Number.isSafeInteger(component.rateUnits) || component.rateUnits < 0 || component.rateUnits > 100000)
+      || new Set(rule.components.map((component) => component.id)).size !== rule.components.length
+      || rule.components.reduce((sum, component) => sum + component.rateUnits, 0) > 100000
       || !Number.isSafeInteger(rule.priority)
       || !Array.isArray(rule.when) || rule.when.length === 0
       || rule.when.some((condition) => !validateCondition(condition))) {
@@ -98,15 +103,27 @@ export function evaluateIndiaGstRules({ rules, context, taxableMinor }) {
   const selected = matches.filter((rule) => rule.priority === highestPriority);
   if (selected.length !== 1) return { ok:false, status:"needs_review", code:"INDIA_GST_RULE_AMBIGUOUS", message:"Multiple equally ranked GST rules match. Manual review is required." };
   const rule = selected[0];
-  const taxMinor = calculateLineTaxMinor({ taxableMinor, rateUnits:rule.rateUnits });
+  const components = rule.components.map((component) => ({
+    id:component.id, taxType:component.taxType, rateUnits:component.rateUnits,
+    amountMinor:calculateLineTaxMinor({ taxableMinor, rateUnits:component.rateUnits }),
+  }));
+  const calculatedTax = components.reduce((sum, component) => sum + component.amountMinor, 0);
+  const recipientTaxMinor = rule.treatment === "reverse-charge" ? calculatedTax : 0;
+  const taxMinor = ["zero-rated","exempt","out-of-scope","reverse-charge"].includes(rule.treatment)
+    ? 0 : calculatedTax;
+  const totalMinor = taxableMinor + taxMinor;
+  if (!Number.isSafeInteger(totalMinor) || !Number.isSafeInteger(recipientTaxMinor)) {
+    return { ok:false, status:"needs_review", code:"INDIA_GST_AMOUNT_OUT_OF_RANGE", message:"Calculated invoice totals exceed the safe integer range." };
+  }
   return {
     ok:true, status:"calculated", countryCode:"IN", currencyCode:"INR",
-    taxableMinor, taxMinor, totalMinor:taxableMinor+taxMinor,
-    treatment:rule.treatment, taxType:rule.taxType || null,
+    taxableMinor, taxMinor, recipientTaxMinor, totalMinor,
+    treatment:rule.treatment, components,
     ruleSnapshot:Object.freeze({
       id:rule.id, version:rule.version, effectiveFrom:rule.effectiveFrom,
       effectiveTo:rule.effectiveTo || null, sourceUrl:rule.sourceUrl,
-      rateUnits:rule.rateUnits, treatment:rule.treatment, taxType:rule.taxType || null,
+      components:rule.components.map((component) => ({...component})),
+      treatment:rule.treatment,
     }),
     warning:"Local rule-pack evaluation only. Rule applicability and source pack must be reviewed; this is not GSTN verification or legal advice.",
   };
