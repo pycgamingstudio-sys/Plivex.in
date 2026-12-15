@@ -14,7 +14,7 @@ import { useModuleDirectory } from "@/lib/useModuleDirectory"
 import { appGroups } from "@/lib/moduleRegistry"
 import WorkspaceSearch from "./WorkspaceSearch"
 
-const control = "flex h-11 min-w-11 shrink-0 items-center justify-center rounded-xl text-sm font-semibold focus-visible:ring-2 focus-visible:ring-ring"
+const control = "flex h-11 w-11 shrink-0 items-center justify-center text-sm font-semibold transition-[background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
 const headings = { account: "Account", create: "Quick Create", workspace: "Workspace", notifications: "Notification centre" }
 
@@ -65,7 +65,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
   }
   const review = items.filter(item => ["approvals", "invoices", "tickets", "contracts", "nova"].includes(item.id) && item.enabled)
   return <>
-    <header className="sticky top-0 z-20 border-b bg-card text-card-foreground">
+    <header className="sticky top-0 z-20 shrink-0 border-b bg-card text-card-foreground">
       <div className="flex min-w-0 items-center gap-2.5 px-3 py-2 sm:gap-3 sm:px-5">
         <button type="button" data-testid="mobile-workspace-identity" onClick={() => setPanel("workspace")}
           className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg text-left" aria-label={"Current workspace " + (user?.workspace_name || "")}>
@@ -76,12 +76,14 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
           </span>
           <ChevronDown aria-hidden="true" size={15} className="hidden shrink-0 sm:block" />
         </button>
-        {user?.workspace_id && <WorkspaceSearch key={user.workspace_id} workspaceId={user.workspace_id} features={features} controlsAuthorized={controlsAuthorized} />}
-        {ready && choices.length > 0 && <button type="button" aria-label="Quick Create" className={control + " bg-primary text-primary-foreground"} onClick={() => setPanel("create")}><Plus size={20} /></button>}
-        <button type="button" aria-label="Notifications" className={control} onClick={() => setPanel("notifications")}><Bell size={19} /></button>
-        <button type="button" aria-label="Account" className={control + " bg-[var(--ui-nova)] text-primary"} onClick={() => setPanel("account")}>
-          {(user?.full_name || user?.email || "U").slice(0, 1).toUpperCase()}
-        </button>
+        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+          {user?.workspace_id && <WorkspaceSearch key={user.workspace_id} workspaceId={user.workspace_id} features={features} controlsAuthorized={controlsAuthorized} />}
+          {ready && choices.length > 0 && <button type="button" aria-label="Quick Create" title="Quick Create" className={control + " rounded-xl border border-primary/20 bg-primary text-primary-foreground shadow-[0_3px_10px_rgba(23,73,216,.2)] hover:bg-primary/90 active:scale-[.97]"} onClick={() => setPanel("create")}><Plus size={20} strokeWidth={2.4} /></button>}
+          <button type="button" aria-label="Notifications" title="Notifications" className={control + " ml-0.5 rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:border-primary/30 hover:bg-muted hover:text-foreground"} onClick={() => setPanel("notifications")}><Bell size={19} strokeWidth={1.9} /></button>
+          <button type="button" aria-label="Account" title="Account profile" className={control + " rounded-full border-2 border-white bg-[var(--ui-nova)] font-heading text-primary shadow-[0_0_0_1px_rgba(23,73,216,.18),0_2px_7px_rgba(15,23,42,.1)]"} onClick={() => setPanel("account")}>
+            {(user?.full_name || user?.email || "U").slice(0, 1).toUpperCase()}
+          </button>
+        </div>
       </div>
       <div className="flex items-center justify-between gap-2 px-4 pb-2 sm:px-5">
         <Title className="min-w-0 break-words font-heading text-lg font-bold">{title}</Title>

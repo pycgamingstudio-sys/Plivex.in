@@ -102,7 +102,7 @@ export default function AppLayout({ children }) {
   });
 
   return (
-    <div className={`plivex-main-layout ${isNovaRoute ? "flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-background" : "min-h-screen bg-background"} ${!isGlobal && isDark ? "dark" : ""}`}>
+    <div className={`plivex-main-layout ${isNovaRoute ? "flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-background" : "flex h-[100dvh] min-h-0 flex-col overflow-hidden bg-background"} ${!isGlobal && isDark ? "dark" : ""}`}>
       {!isNovaRoute && !isGlobal && <WorkspaceHeader title={title} features={features} controlsAuthorized={controlsAuthorized} isDark={isDark} setIsDark={setIsDark} />}
       {!isNovaRoute && isGlobal && <header className="sticky top-0 z-20 border-b border-[#E8E7EF] bg-white/95 shadow-[0_1px_2px_rgba(24,24,40,.025)] backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
@@ -187,9 +187,8 @@ export default function AppLayout({ children }) {
           </div>
         </nav>
       </header>}
-      <div className={`mx-auto flex ${isNovaRoute ? "nova-route-content min-h-0 w-full max-w-none flex-1 items-stretch" : "max-w-[1600px] items-start"}`}>
-        {!isGlobal && !isNovaRoute && <div aria-hidden="true" className="hidden w-64 shrink-0 md:block" />}
-        {!isGlobal && !isNovaRoute && <aside aria-label="Primary workspace navigation" className="fixed z-30 hidden w-64 flex-col overflow-y-auto overscroll-contain border-r border-[#E8E7EF] bg-white px-3 py-5 md:flex" style={{ left: "max(calc((100vw - 1600px) / 2), 0px)", top: "116px", height: "calc(100dvh - 116px)" }}>
+      <div className={`mx-auto flex min-h-0 w-full ${isNovaRoute ? "nova-route-content min-h-0 w-full max-w-none flex-1 items-stretch" : "max-w-[1600px] flex-1 items-stretch overflow-hidden"}`}>
+        {!isGlobal && !isNovaRoute && <aside aria-label="Primary workspace navigation" className="relative z-30 hidden h-full w-64 shrink-0 flex-col overflow-y-auto overscroll-y-contain overscroll-contain border-r border-[#E8E7EF] bg-white px-3 py-5 md:flex">
           <MobileWorkspaceNav desktop role={role} />
           <GroupLinks features={features} controlsAuthorized={controlsAuthorized} />
           <p className="mt-5 px-3 text-xs font-semibold">Shortcuts</p>
@@ -207,7 +206,7 @@ export default function AppLayout({ children }) {
             </nav>
           </div>
         </aside>}
-        <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto min-w-0 w-full max-w-6xl flex-1 px-4 py-6 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24 ${isGlobal ? "min-h-[calc(100vh-120px)] bg-[#F5F8FF]" : "xl:px-8"}`}>{!isGlobal && ["/invoice-history", "/invoice-shares", "/templates"].includes(location.pathname) && <InvoiceNavigation />}{children ?? <Outlet />}</main>
+        <main className={isNovaRoute ? "nova-route-main min-h-0 w-full max-w-none flex-1 overflow-hidden p-0" : `mx-auto h-full min-h-0 min-w-0 w-full max-w-6xl flex-1 overflow-y-auto overscroll-y-contain px-4 py-6 pb-[calc(9rem+env(safe-area-inset-bottom))] md:pb-24 ${isGlobal ? "bg-[#F5F8FF]" : "xl:px-8"}`}>{!isGlobal && ["/invoice-history", "/invoice-shares", "/templates"].includes(location.pathname) && <InvoiceNavigation />}{children ?? <Outlet />}</main>
       </div>
       {!isGlobal && <MobileWorkspaceNav role={role} section="more" />}
       {!isGlobal && <PresenceBeacon />}
