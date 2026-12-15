@@ -30,6 +30,9 @@ test("Avatcado standard percentage is normalized to basis points", async () => {
     assert.equal(result.component.rateBps, 2000);
     assert.equal(result.component.source, "Avatcado");
     assert.equal(result.cacheStatus, "MISS_REFRESHED");
+    assert.equal(result.sourceUpdatedAt, "2026-12-01T00:00:00Z");
+    assert.equal(result.effectiveFrom, "2026-01-01");
+    assert.equal(result.effectiveTo, "2027-01-01");
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -50,6 +53,8 @@ test("US API rate requires postal code and explicit nexus and taxability confirm
     const result = await resolveApiTaxRate({ ...us, nexusConfirmed: true, productTaxabilityConfirmed: true });
     assert.equal(result.component.rateBps, 775);
     assert.equal(result.component.baselineOnly, true);
+    assert.equal(result.effectiveFrom, "2026-12-15");
+    assert.equal(result.effectiveTo, "2026-12-16");
     assert.equal(calls, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
@@ -90,6 +95,9 @@ test("Canadian historical API response maps GST and QST components as baseline e
     assert.deepEqual(result.components.map((component) => component.rateBps), [500, 997.5]);
     assert.equal(result.components.every((component) => component.baselineOnly === true), true);
     assert.equal(result.cacheStatus, "MISS_REFRESHED");
+    assert.equal(result.sourceUpdatedAt, "2026-12-01T00:00:00Z");
+    assert.equal(result.effectiveFrom, "2025-04-01");
+    assert.equal(result.effectiveTo, null);
   } finally { globalThis.fetch = originalFetch; }
 });
 
