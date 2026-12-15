@@ -63,3 +63,51 @@ export function normalizeProviderResponse(providerKey, countryCode, response) {
     source_updated_at: typeof envelope.updated_at === "string" ? envelope.updated_at : null,
   };
 }
+
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+export class CacheExecutionError extends Error {
+  constructor(code, status = 0) { super(code); this.code = code; this.status = status; }
+}
+
+/** Provider-agnostic, injectable cache lifecycle for deterministic tests. */
+export async function executeWithCache({ workspaceId, providerKey, normalizedInput, repository, fetcher, quotaLimit, now = () => Date.now(), wait = delay }) {
+  const { cacheKey, inputHash } = await buildTaxCacheIdentity(workspaceId, providerKey, normalizedInput);
+  const row = await repository.read(workspaceId, providerKey, cacheKey);
+  if (row?.response_payload && row.expires_at && new Date(row.expires_at).getTime() > now()) {
+    await repository.incrementHit(workspaceId, providerKey, cacheKey);
+    return { ok: true, data: row.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey };
+  }
+  const refreshToken = crypto.randomUUID();
+  const fallback = async (code, status = 0) => {
+    await repository.recordIncident({ workspaceId, providerKey, cacheKey, code, status: status || null });
+    if (row?.response_payload) return { ok: true, data: row.response_payload, cache_status: "FALLBACK_STALE", degraded: true, stale_since: row.expires_at, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey, warning_code: code };
+    throw new CacheExecutionError(code, status);
+  };
+  const claimed = await repository.claim({ workspaceId, providerKey, cacheKey, inputHash, refreshToken, leaseSeconds: 30 });
+  if (!claimed) {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      await wait(200);
+      const latest = await repository.read(workspaceId, providerKey, cacheKey);
+      if (latest?.response_payload && latest.expires_at && new Date(latest.expires_at).getTime() > now()) {
+        return { ok: true, data: latest.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: latest.fetched_at, last_verified_at: latest.last_verified_at, provider: providerKey };
+      }
+    }
+    return await fallback("REFRESH_IN_PROGRESS");
+  }
+  try {
+    if (!await repository.reserveQuota(workspaceId, providerKey, quotaLimit)) return await fallback("MONTHLY_QUOTA_LIMIT_REACHED");
+    const raw = await fetcher();
+    const normalized = raw?.provider && raw?.country_code ? raw : normalizeProviderResponse(providerKey, normalizedInput.countryCode, raw);
+    const payloadHash = await sha256Hex(normalized);
+    const stored = await repository.store({ workspaceId, providerKey, cacheKey, inputHash, responsePayload: normalized, payloadHash, refreshToken });
+    if (!stored) throw new CacheExecutionError("CACHE_WRITE_FAILED");
+    const timestamp = new Date(now()).toISOString();
+    return { ok: true, data: normalized, cache_status: "MISS_REFRESHED", degraded: false, value_changed: stored.value_changed, unchanged_refresh_count: stored.unchanged_refresh_count, fetched_at: timestamp, last_verified_at: timestamp, provider: providerKey };
+  } catch (error) {
+    const code = error instanceof CacheExecutionError ? error.code : (typeof error?.code === "string" ? error.code : "UPSTREAM_UNAVAILABLE");
+    return await fallback(code, Number(error?.status || 0));
+  } finally {
+    await repository.release({ workspaceId, providerKey, cacheKey, refreshToken });
+  }
+}

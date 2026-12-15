@@ -25,7 +25,8 @@
     "benchmark:nova": "node scripts/nova-intelligence-benchmark.mjs",
     "test:nova-benchmark": "node --test scripts/nova-intelligence-benchmark.test.mjs",
     "benchmark:nova-answer-quality": "node scripts/nova-answer-quality-fixtures.mjs",
-    "test:nova-answer-quality": "node --test scripts/nova-answer-quality-evaluator.test.mjs"
+    "test:nova-answer-quality": "node --test scripts/nova-answer-quality-evaluator.test.mjs",
+    "test:tax-api-integration": "node --test supabase/functions/_shared/tax-api-integration-core.test.mjs"
   },
   "dependencies": {
     "@hello-pangea/dnd": "^17.0.0",

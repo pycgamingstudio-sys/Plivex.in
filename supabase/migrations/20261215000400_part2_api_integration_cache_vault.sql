@@ -152,12 +152,8 @@ begin
   )
   on conflict (workspace_id,provider_key,cache_key) do update set
     input_hash = excluded.input_hash,
-    previous_payload = case
-      when current_row.payload_hash is not null and current_row.payload_hash <> excluded.payload_hash
-      then current_row.response_payload else current_row.previous_payload end,
-    previous_hash = case
-      when current_row.payload_hash is not null and current_row.payload_hash <> excluded.payload_hash
-      then current_row.payload_hash else current_row.previous_hash end,
+    previous_payload = current_row.response_payload,
+    previous_hash = current_row.payload_hash,
     value_changed = current_row.payload_hash is null or current_row.payload_hash <> excluded.payload_hash,
     unchanged_refresh_count = case
       when current_row.payload_hash = excluded.payload_hash then current_row.unchanged_refresh_count + 1
@@ -172,6 +168,7 @@ begin
     refresh_lease_until = null,
     refresh_token = null,
     updated_at = now()
+  where current_row.refresh_token = p_refresh_token
   returning current_row.value_changed,current_row.unchanged_refresh_count;
 end;
 $$;

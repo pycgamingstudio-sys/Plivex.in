@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildTaxCacheIdentity, normalizeProviderResponse, normalizeTaxRequest, sha256Hex } from "../_shared/tax-api-integration-core.mjs";
+import { executeWithCache, normalizeProviderResponse, normalizeTaxRequest } from "../_shared/tax-api-integration-core.mjs";
 
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
 type NormalizedInput = ReturnType<typeof normalizeTaxRequest>;
@@ -99,94 +99,44 @@ class RelTaxProvider implements PayrollTaxProvider {
 
 class CacheVaultService {
   constructor(private admin: ReturnType<typeof createClient>) {}
-
-  private async recordIncident(workspaceId: string, provider: ProviderKey, cacheKey: string, code: string, status: number | null = null) {
-    const { error } = await this.admin.from("api_cache_incidents").insert({
-      workspace_id: workspaceId, provider_key: provider, cache_key: cacheKey,
-      incident_code: code.slice(0,64), http_status: status,
-    });
-    if (error) console.error("tax_api_incident_write_failed", { code: error.code });
-  }
-
-  private async readRow(workspaceId: string, provider: ProviderKey, cacheKey: string) {
-    const { data, error } = await this.admin.from("api_cache_vault").select(
-      "response_payload,previous_payload,payload_hash,previous_hash,value_changed,unchanged_refresh_count,fetched_at,last_verified_at,expires_at,hit_count"
-    ).eq("workspace_id", workspaceId).eq("provider_key", provider).eq("cache_key", cacheKey).maybeSingle();
-    if (error) throw new ProviderError("CACHE_READ_FAILED");
-    return data;
-  }
-
-  private async staleOrError(row: any, code: string, provider: ProviderKey, workspaceId: string, cacheKey: string, status = 0) {
-    await this.recordIncident(workspaceId, provider, cacheKey, code, status || null);
-    if (row?.response_payload) return {
-      ok: true, data: row.response_payload, cache_status: "FALLBACK_STALE",
-      degraded: true, stale_since: row.expires_at, fetched_at: row.fetched_at,
-      last_verified_at: row.last_verified_at, provider, warning_code: code,
-    };
-    throw new ProviderError(code, status);
-  }
-
   async execute(workspaceId: string, provider: ProviderKey, input: NormalizedInput, fetcher: () => Promise<ProviderResult>) {
-    const { cacheKey, inputHash } = await buildTaxCacheIdentity(workspaceId, provider, input);
-    const row = await this.readRow(workspaceId, provider, cacheKey);
-    if (row?.response_payload && row.expires_at && new Date(row.expires_at).getTime() > Date.now()) {
-      const { error } = await this.admin.rpc("api_cache_vault_increment_hit", {
-        p_workspace_id: workspaceId, p_provider_key: provider, p_cache_key: cacheKey,
-      });
-      if (error) throw new ProviderError("CACHE_HIT_UPDATE_FAILED");
-      return { ok: true, data: row.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider };
-    }
-
-    const refreshToken = crypto.randomUUID();
-    const { data: claimed, error: claimError } = await this.admin.rpc("api_cache_vault_claim_refresh", {
-      p_workspace_id: workspaceId, p_provider_key: provider, p_cache_key: cacheKey,
-      p_input_hash: inputHash, p_refresh_token: refreshToken, p_lease_seconds: 30,
-    });
-    if (claimError) return await this.staleOrError(row, "CACHE_REFRESH_CLAIM_FAILED", provider, workspaceId, cacheKey);
-    if (claimed !== true) {
-      for (let i = 0; i < 4; i++) {
-        await sleep(200);
-        const latest = await this.readRow(workspaceId, provider, cacheKey);
-        if (latest?.response_payload && new Date(latest.expires_at).getTime() > Date.now()) {
-          return { ok: true, data: latest.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: latest.fetched_at, last_verified_at: latest.last_verified_at, provider };
-        }
-      }
-      return await this.staleOrError(row, "REFRESH_IN_PROGRESS", provider, workspaceId, cacheKey);
-    }
-
-    try {
-      const monthlyLimit = Number(Deno.env.get(`TAX_API_MONTHLY_LIMIT_${provider.toUpperCase()}`) || (provider === "rel_tax" ? 2000 : 5000));
-      const { data: reserved, error: quotaError } = await this.admin.rpc("api_usage_monthly_reserve", {
-        p_workspace_id: workspaceId, p_provider_key: provider, p_monthly_limit: monthlyLimit,
-      });
-      if (quotaError || reserved !== true) return await this.staleOrError(row, "MONTHLY_QUOTA_LIMIT_REACHED", provider, workspaceId, cacheKey);
-
-      const raw = await fetcher();
-      const normalized = normalizeProviderResponse(provider, input.countryCode, raw);
-      const payloadHash = await sha256Hex(normalized);
-      const { data: stored, error: storeError } = await this.admin.rpc("api_cache_vault_store", {
-        p_workspace_id: workspaceId, p_provider_key: provider, p_cache_key: cacheKey,
-        p_input_hash: inputHash, p_response_payload: normalized, p_payload_hash: payloadHash,
-        p_refresh_token: refreshToken,
-      });
-      if (storeError || !Array.isArray(stored) || !stored[0]) throw new ProviderError("CACHE_WRITE_FAILED");
-      return {
-        ok: true, data: normalized, cache_status: "MISS_REFRESHED", degraded: false,
-        value_changed: stored[0].value_changed, unchanged_refresh_count: stored[0].unchanged_refresh_count,
-        fetched_at: new Date().toISOString(), last_verified_at: new Date().toISOString(), provider,
-      };
-    } catch (error) {
-      const code = error instanceof ProviderError ? error.code : "UPSTREAM_UNAVAILABLE";
-      const status = statusCode(error);
-      return await this.staleOrError(row, code, provider, workspaceId, cacheKey, status);
-    } finally {
-      await this.admin.rpc("api_cache_vault_release_refresh", {
-        p_workspace_id: workspaceId, p_provider_key: provider, p_cache_key: cacheKey, p_refresh_token: refreshToken,
-      });
-    }
+    const repository = {
+      async read(workspaceId: string, providerKey: ProviderKey, cacheKey: string) {
+        const { data, error } = await this.admin.from("api_cache_vault").select("response_payload,previous_payload,payload_hash,previous_hash,value_changed,unchanged_refresh_count,fetched_at,last_verified_at,expires_at,hit_count").eq("workspace_id",workspaceId).eq("provider_key",providerKey).eq("cache_key",cacheKey).maybeSingle();
+        if (error) throw new ProviderError("CACHE_READ_FAILED");
+        return data;
+      },
+      async incrementHit(workspaceId: string, providerKey: ProviderKey, cacheKey: string) {
+        const { error } = await this.admin.rpc("api_cache_vault_increment_hit",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_cache_key:cacheKey});
+        if (error) throw new ProviderError("CACHE_HIT_UPDATE_FAILED");
+      },
+      async claim(args: any) {
+        const { data,error } = await this.admin.rpc("api_cache_vault_claim_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_refresh_token:args.refreshToken,p_lease_seconds:args.leaseSeconds});
+        if (error) throw new ProviderError("CACHE_REFRESH_CLAIM_FAILED");
+        return data === true;
+      },
+      async reserveQuota(workspaceId: string, providerKey: ProviderKey, quotaLimit: number) {
+        const { data,error } = await this.admin.rpc("api_usage_monthly_reserve",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_monthly_limit:quotaLimit});
+        if (error) throw new ProviderError("QUOTA_GUARD_FAILED");
+        return data === true;
+      },
+      async store(args: any) {
+        const { data,error } = await this.admin.rpc("api_cache_vault_store",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_response_payload:args.responsePayload,p_payload_hash:args.payloadHash,p_refresh_token:args.refreshToken});
+        if (error || !Array.isArray(data) || !data[0]) throw new ProviderError("CACHE_WRITE_FAILED");
+        return data[0];
+      },
+      async release(args: any) {
+        await this.admin.rpc("api_cache_vault_release_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_refresh_token:args.refreshToken});
+      },
+      async recordIncident(args: any) {
+        const { error } = await this.admin.from("api_cache_incidents").insert({workspace_id:args.workspaceId,provider_key:args.providerKey,cache_key:args.cacheKey,incident_code:args.code.slice(0,64),http_status:args.status});
+        if (error) console.error("tax_api_incident_write_failed",{code:error.code});
+      },
+    };
+    const monthlyLimit = Number(Deno.env.get(`TAX_API_MONTHLY_LIMIT_${provider.toUpperCase()}`) || (provider === "rel_tax" ? 2000 : 5000));
+    return await executeWithCache({workspaceId,providerKey:provider,normalizedInput:input,repository,fetcher,quotaLimit:monthlyLimit});
   }
 }
-
 async function authenticate(req: Request) {
   const url = Deno.env.get("SUPABASE_URL"), anon = Deno.env.get("SUPABASE_ANON_KEY"), service = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
   if (!url || !anon || !service) throw new ProviderError("SERVICE_NOT_CONFIGURED");

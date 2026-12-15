@@ -87,3 +87,7 @@ verify_jwt = false
 # Public document resolution validates an opaque token; management validates the caller in the handler.
 [functions.invoice-share]
 verify_jwt = false
+
+# On-demand tax API integration authenticates a Supabase JWT and resolves Main Workspace membership in-handler.
+[functions.tax-api-integration]
+verify_jwt = true
