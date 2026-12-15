@@ -100,6 +100,11 @@ Deno.serve(async(req:Request)=>{
     const shippingTaxable=body.shipping_minor>0 && body.shipping_taxable===true;
     const taxCode=String(body.tax_code||"").trim();
     const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard")).replace("standard-rated","standard");
+    const taxCategoryId=typeof body.tax_category_id==="string"?body.tax_category_id.trim():"";
+    if(countryCode!=="IN" && body.tax_treatment_confirmed!==true)
+      return json({error:"Confirm the tax treatment for every quotation line before calculating tax.",code:"TAX_TREATMENT_CONFIRMATION_REQUIRED"},422,origin);
+    if(countryCode!=="IN" && ((treatment==="standard" && taxCategoryId!=="standard-rated") || (treatment!=="standard" && !taxCategoryId)))
+      return json({error:"Select the exact supported product/service tax category; Plivex will not infer it.",code:"TAX_CATEGORY_CONFIRMATION_REQUIRED"},422,origin);
     const authorization=req.headers.get("Authorization")||"";
     const supabaseUrl=Deno.env.get("SUPABASE_URL")||"";
     const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
@@ -109,7 +114,7 @@ Deno.serve(async(req:Request)=>{
       invoiceDate:body.issue_date,
       postalCode:body.tax_postal_code||body.destination_postal_code||null,
       treatment,
-      taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
+      taxCategoryId:taxCategoryId||null,
       nexusConfirmed:body.nexus_confirmed===true,
       productTaxabilityConfirmed:body.product_taxability_confirmed===true,
     }):null;
@@ -117,7 +122,7 @@ Deno.serve(async(req:Request)=>{
       ok:true as const,mode:"verified" as const,
       rule:{
         id:apiResolution.component.id,version:"provider-api",countryCode,currencyCode,jurisdictionId,
-        treatment,taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
+        treatment,taxCategoryId:taxCategoryId||null,
         effectiveFrom:body.issue_date,effectiveTo:null,source:apiResolution.component.source,
         reviewedOn:null,reviewedBy:null,status:"verified",components:apiResolution.components,
       },
