@@ -38,7 +38,8 @@ export function GroupLinks({ features, controlsAuthorized }) {
   </nav>
 }
 
-export default function WorkspaceHeader({ title, features, controlsAuthorized, isDark, setIsDark, onCreate }) {
+export default function WorkspaceHeader({ asHeading = false, title, features, controlsAuthorized, isDark, setIsDark, onCreate }) {
+  const Title = asHeading ? "h1" : "div"
   const [panel, setPanel] = useState(null)
   const { user, logout } = useAuth()
   const { planName, openPaywall } = usePaywall()
@@ -82,7 +83,7 @@ export default function WorkspaceHeader({ title, features, controlsAuthorized, i
         </button>
       </div>
       <div className="flex items-center justify-between gap-2 px-4 pb-2 sm:px-5">
-        <div className="min-w-0 break-words font-heading text-lg font-bold">{title}</div>
+        <Title className="min-w-0 break-words font-heading text-lg font-bold">{title}</Title>
         <button type="button" aria-label="Manage plan" className="min-h-11 shrink-0 px-2 text-xs font-bold text-primary" onClick={() => openPaywall()}>{planName || "Free"}</button>
       </div>
     </header>

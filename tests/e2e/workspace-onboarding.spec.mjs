@@ -320,7 +320,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     if (template) expect(submission.optionalFeatures).toEqual(template[1]);
     else expect(submission.optionalFeatures).toContain("inventoryWorkspace");
     expect((await hydrated).ok()).toBe(true);
-    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible({ timeout: 15_000 });
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
@@ -352,7 +352,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
       const homeMenu = page.getByRole("navigation", { name: "Main workspace navigation" });
       await expect(homeMenu.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
-      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Books", "More"]);
+      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Customers", "Money", "Apps"]);
       await page.getByLabel("Task title").fill("Call Mira about the invoice");
       await page.getByLabel("Due date", { exact: true }).fill("2026-01-15");
       await page.getByRole("button", { name: "Create task", exact: true }).click();

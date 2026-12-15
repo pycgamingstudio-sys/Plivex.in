@@ -215,7 +215,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
       </aside>
 
       <div className="md:pl-64">
-        <WorkspaceHeader title={currentLabel || workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
+        <WorkspaceHeader asHeading={!workspacePage} title={currentLabel || workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
           features={workspaceFeaturesReady ? workspaceFeatures : null} isDark={isDark} setIsDark={setIsDark} onCreate={go} />
         <main className="plivex-dashboard-main p-4 sm:p-6 !pb-[calc(9rem+env(safe-area-inset-bottom))] md:!pb-24">
           {workspacePage ? <>{workspacePage}</> : <>

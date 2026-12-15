@@ -11,7 +11,7 @@ const localDate = () => { const d=new Date(); return `${d.getFullYear()}-${Strin
 
 export default function IndiaPart4Tab({ user, initialSub }) {
   const [workspaceId,setWorkspaceId]=useState("");
-  const [tab,setTab]=useState(initialSub==="purchasing"?"purchasing":"warehouses");
+  const [tab,setTab]=useState("warehouses");
   useEffect(()=>{setTab(initialSub==="purchasing"?"purchasing":"warehouses");},[initialSub]);
   const [warehouses,setWarehouses]=useState([]);
   const [stock,setStock]=useState([]);

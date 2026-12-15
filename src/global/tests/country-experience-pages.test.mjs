@@ -5,9 +5,10 @@ import { readFile } from "node:fs/promises";
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
 test("Global dashboard does not gate regional tax summary behind India GSTR entitlement", async () => {
-  const source = await read("../../pages/Dashboard.jsx");
+  const source = await read("../../lib/useModuleDirectory.js");
   assert.match(source, /APP_EDITION === "global" \|\|/);
-  assert.match(source, /Tax reporting is available on eligible plans/);
+  assert.ok(source.includes('item.id === "taxSummary" ? !hasGstrAccess'));
+  assert.ok(source.includes('["basic", "pro"].includes'));
 });
 
 test("Global client database uses country-specific tax registration and phone labels", async () => {

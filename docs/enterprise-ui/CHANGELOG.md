@@ -8,3 +8,4 @@
 - Share workspace header, role-aware five destinations, desktop groups, Ctrl+K, create menu, profile actions and Nova clearance.
 - Test the five approved navigation labels and verify the country in the shared workspace header.
 - Replace More with searchable Apps, preserve nested platform routes and focus selected sections on shared screens.
+- Restore the original regional tax menu condition, warehouse default and semantic heading. Test onboarding against the approved mobile labels.

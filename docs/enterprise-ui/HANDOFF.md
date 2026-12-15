@@ -9,7 +9,7 @@ Preserve every existing workflow and business result.
 |1|Design system|DONE|436e3a8|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |2|Registry|DONE|3a0cd25|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |3|Navigation|IN PROGRESS|8cee83b|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|4|Apps|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|4|Apps|IN PROGRESS|9560bee + guard fix|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |5|Home|NOT STARTED|—|—|
 |6|Merges|NOT STARTED|—|—|
 |7|Page layout|NOT STARTED|—|—|
@@ -22,7 +22,7 @@ Preserve every existing workflow and business result.
 ## IN PROGRESS
 44f01fb failed old four-label and inline country tests. Both updated to check the shared header and five labels. Focused rerun passed 5/5. WorkspaceHeader.jsx, MobileWorkspaceNav.jsx, Dashboard.jsx and AppLayout.jsx host the shared navigation. AuthContext exposes one current membership only. Keep the workspace panel read-only until a supported switching operation exists. Notification links await Step 9. Nova and invoice editor have dedicated layouts.
 
-src/pages/WorkspaceApps.jsx replaces More. /platform and /workspace/more redirect to /workspace/apps. Nested tools remain. Some tiles open a parent module. Test each in Step 12. No NOVA_UI.md at 8cee83b. Asked owner about Step 10.
+8cee83b browser smoke missed the Home heading after the rename. Restored h1 and updated the seven-country onboarding assertions. 9560bee failed source assertions for warehouse initialization and moved tax visibility. Restored original tax condition and warehouse default. Focused checks passed. src/pages/WorkspaceApps.jsx replaces More. /platform and /workspace/more redirect to /workspace/apps. Nested tools remain. Some tiles open a parent module. Test each in Step 12. No NOVA_UI.md at 8cee83b. Asked owner about Step 10.
 
 ## NEXT STEP
 Check Apps CI. Move DashboardTab.jsx widgets into their modules and register optional Home cards, then test role filtering, pin persistence, errors and quick actions. Keep main-workspace data reads and mutations unchanged.
