@@ -176,7 +176,7 @@ function providerFor(action: string, country: string): { key: ProviderKey; fetch
     return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.calculate(input, beforeRetry) };
   }
   if (action !== "tax_rate") throw new ProviderError("UNSUPPORTED_ACTION");
-  if (["US","CA"].includes(country)) {
+  if (country === "US") {
     const provider: TaxRateProvider = new TaxAutomatorProvider();
     return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.fetchRate(input, beforeRetry) };
   }
