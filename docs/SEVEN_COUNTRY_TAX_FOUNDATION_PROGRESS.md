@@ -1,65 +1,63 @@
-# Seven-Country Tax Foundation — Progress
+# Seven-Country Tax Foundation — Part 1 Progress
 
 **Issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
-**Execution branch:** `feat/part1-seven-country-tax-foundation`  
-**Baseline:** `main` at `5d92385e12f17c0ab8bace9f174c91158d834ad3` (2026-12-15)  
-**Current status:** Part 1 in progress. Part 1 is not complete. Parts 2 and 3 have not been started.
+**Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
+**Branch:** `feat/part1-seven-country-tax-foundation`  
+**Latest reviewed branch commit:** `399c2d9de7854beeb137a22ac8dd5150dff3ddc1`  
+**Status:** Part 1 remains in progress. Parts 2 and 3 have not been started.
 
 ## Scope boundary
 
-This work is only invoice + quotation tax for IN, US, GB, AE, CA, AU and SG. UAE HR & Payroll and its original five-part plan remain separate; PR #446 and its branch are untouched.
+This work is only invoice + quotation tax for IN, US, GB, AE, CA, AU and SG. UAE HR & Payroll remains a separate five-part project; PR #446 and its branch have not been changed.
 
-## Part 1 — Tax foundation and seven-country rule/API coverage
+## Implemented on the Part 1 branch
 
-### Verified architecture from the baseline
+- Expired provider-cache entries are no longer used as fallback tax data.
+- A provider outage can use only a fresh cache entry matching the exact workspace, provider and normalized request. Stale provider-cache responses fail closed.
+- Provider failures, malformed responses, invalid rates and out-of-effective-period rates fail closed rather than silently using an unrelated database baseline.
+- Provider responses retain source-updated timestamps and effective-date windows in invoice/quotation tax snapshots.
+- US ZIP-level TaxAutomator rates are explicitly marked as estimates and are not marked independently verified.
+- Quotation calculations now use the external provider route for standard-rate GB/AU/CA estimates, while IN/AE/SG remain on their internal/database routes.
+- Quotation tax calculation requires an explicit product/service tax-category confirmation for non-India countries.
+- Shipping taxability is an explicit choice when shipping is non-zero. Taxable shipping is included in the taxable base; non-taxable shipping is added after tax. The selected treatment is persisted in the snapshot.
+- The quotation UI exposes only the currently source-backed narrow category set. Reverse-charge quotations are blocked because the quotation estimate path does not yet calculate recipient-side tax separately.
+- The shared, source-controlled treatment registry is now consumed by both frontend and Edge Function code. Main invoice rules can resolve selected GB/AE/AU/SG special treatments, including exempt, GST-free, out-of-scope and supported reverse-charge categories.
+- Invoice UI now collects country-specific reverse-charge evidence for supported GB/AE categories and displays recipient-side tax separately from the seller's payable total.
+- Regression tests were added/updated for cache expiry, fresh matching-cache fallback, provider date windows, treatment/category confirmation, taxable shipping and special treatment mappings.
 
-- Internal tax engine routing: India (IN), UAE (AE), Singapore (SG).
-- External tax-rate routing: USA (US), UK (GB), Canada (CA), Australia (AU).
-- External provider mapping: US → TaxAutomator; GB/AU → Avatcado; CA → Canada Sales Tax API.
-- Payroll calculation remains a separate `rel_tax` action and was not changed.
-- The API cache migration sets a 30-day expiry and uses workspace/provider/input-specific cache identity.
+## Read-only production audit
 
-### Findings requiring completion before Part 1 can be marked complete
+The current production `global.tax_rule_versions` table contains 88 rows. Every row's first component is marked `baselineOnly=true`:
 
-1. US TaxAutomator integration is ZIP-level rate estimation, not a full-address local-tax determination. The provider's own example says a ZIP rate is an estimate and does not determine nexus, product taxability, exemptions or remittance. It must not be represented as a verified full-jurisdiction tax result.
-2. Canada Sales Tax API describes its historical rate dataset as community-maintained and asks users to report discrepancies or missing future rates. Its returned rates are baseline reference data, not independent legal verification.
-3. Avatcado's rates endpoint reports official current country rates and timestamps, but its own documentation leaves product/category applicability to the integrating application. The current integration must not infer product tax treatment from a standard rate.
-4. The provider API contracts do not establish full historical effective-date coverage for every country/rule. Historical dates must not silently receive a current rate.
-5. Seven-country tax treatment coverage, US state/local and Canadian province/territory rules, source/effective-date windows, registration requirements, discount/shipping taxability and currency rounding still require systematic verification.
+| Country | Rows | Jurisdictions | Current treatment records |
+|---|---:|---:|---|
+| India (IN) | 8 | 1 | standard, reduced, zero-rated |
+| USA (US) | 53 | 52 | standard, exempt |
+| UK (GB) | 3 | 1 | standard, reduced, zero-rated |
+| UAE (AE) | 2 | 1 | standard, zero-rated |
+| Canada (CA) | 18 | 14 | standard |
+| Australia (AU) | 2 | 1 | standard, zero-rated |
+| Singapore (SG) | 2 | 1 | standard, zero-rated |
 
-Provider documentation reviewed:
-- TaxAutomator ZIP-level API example: https://taxautomator.net/sales-tax-api-example
-- Avatcado rate API coverage and limitations: https://www.avatcado.com/pricing
-- Avatcado service scope: https://www.avatcado.com/about
-- Canada Sales Tax API dataset limitations and historical endpoint: https://salestaxapi.ca/
+The 53 US rows are not a verified full state/city/county/special-district tax catalogue. The deployed TaxAutomator route is ZIP-level estimation and cannot independently determine nexus, product taxability, exemptions or remittance. The 18 Canadian rows are baseline-only and the current Canada Sales Tax API dataset is not an authoritative, independently verified product/jurisdiction tax source.
 
-### Changes committed on this branch
+## Remaining blockers before Part 1 can be complete
 
-- `3da59593332d03327f3323aef22401e9898deb8a`: expired cache fallback no longer accepted as usable tax data.
-- `52697b5e05af72ffc6765726f48848291e1849b0`: regression tests updated for expired-cache rejection.
-- `453de77a6eb4e5697282b729956cbc89372968d2`: tests assert fail-closed behavior when cache is expired.
-- `fdd5636eded16a277c3dc24b5b98ee0c36cbf9af`: provider failures, invalid responses, stale provider-cache responses and out-of-period rates now fail closed instead of silently returning `null` for a DB fallback.
-- `9519c39ee5e6260c8f1572fffe6a4377e13072bd`: API-router regression tests updated for fail-closed behavior.
-- `3475903c496b7c33ff2f35cb1a99c902dc03b2e6`: US ZIP-level provider rates explicitly classified as estimates.
-- `d151ad59ae12ff5ad5e677d9fa5434865654015d`: regression test asserts US ZIP estimate classification.
-- `986edf779e69b9454ee098b83b962fcb11dc7f4f`: US ZIP estimates are no longer marked as independently verified by the invoice tax resolver.
+1. **USA:** full-address state, county, city and special-district calculation is not available from the current ZIP-level provider. Final tax issuance must remain blocked for unresolved local jurisdiction or nexus.
+2. **Canada:** province/territory rates exist as baseline estimates only. Product/category applicability, province-specific components, effective windows and authoritative source verification remain incomplete.
+3. **India:** the current Main Workspace path still relies on the legacy manually selected GST-rate adapter. A source-backed, effective-dated HSN/SAC rule pack is not loaded and verified end-to-end.
+4. **All countries:** production database rule rows are currently flagged baseline-only. The new source-controlled special-treatment rules are branch code, not yet published production rule versions.
+5. **Compliance evidence:** country-specific registration, collection-obligation, place-of-supply, discount, shipping, rounding and historical-date coverage still need end-to-end acceptance evidence across all seven countries.
+6. **Release parity:** this branch has not been merged. No production migration or Edge Function deployment has been performed, so the proposed source changes are not live.
 
-### Verification still required
+These are real coverage/data/provider gaps, not UI tasks that can safely be hidden by a default rate. They must remain fail-closed until authoritative data and an approved provider capability are available.
 
-- Run the tax API cache/router tests and all affected invoice/quotation tax tests in CI.
-- Inspect all seven country rule records and publication state in the actual schema; verify all date windows and jurisdiction coverage.
-- Verify exact deployed Edge Function source/version and required secrets/provider configuration without exposing secret values.
-- Verify cache TTL and cache matching behavior against the migration and live schema (read-only).
-- Confirm no production migrations, function deployments, merges or live data changes occurred. None were performed as part of this branch work.
+## Verification and release boundary
 
-## Part 2 — Unified invoice + quotation confirmation and issuance
+- CI, migration validation, CodeQL and the isolated PR preview are being run on the branch. Do not treat an in-progress run as PASS.
+- No production migration, Edge Function deployment, merge or production data change has been performed.
+- No provider secrets or secret values were changed.
+- PR #450 remains Draft.
+- Part 2 and Part 3 remain untouched.
 
-Not started. Keep the approved behavior: invoice Tax Summary Confirm atomically/idempotently issues the final tax invoice; quotation confirmation only persists its tax snapshot and never creates an invoice.
-
-## Part 3 — Full integration, branded UX, verification and release readiness
-
-Not started. Includes end-to-end document flows, desktop/mobile UX, RLS/security, migration and deployed-source parity, full tests and release readiness.
-
-## Release boundary
-
-This branch contains proposed source changes only. No merge, production migration, Edge Function deployment or production release has been performed. Do not mark any part complete until its acceptance checks have evidence.
+Part 1 must not be marked complete until the remaining blockers above have verified evidence and the required checks pass.
