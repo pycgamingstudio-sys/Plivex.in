@@ -1,0 +1,46 @@
+# Production tax-rule catalogue audit
+
+**Audit date:** 2026-12-15  
+**Source:** read-only queries against the Plivex Supabase production project's `global.tax_rule_versions` table. No production data was changed.
+
+## Inventory
+
+The table contains **88 versioned tax-rule records** across seven supported countries. All 88 rows were marked `verified`; there were no draft rows. Every row had a source URL, reviewer identity, review date and at least one tax component.
+
+| Country | Records | What the records represent |
+|---|---:|---|
+| United States (US) | 53 | State/DC baselines plus two country-level records |
+| Canada (CA) | 18 | Federal reference row and provincial/territorial GST/HST/PST/QST components |
+| India (IN) | 8 | Five GST slab baselines and three CGST/SGST/IGST split baselines |
+| United Kingdom (GB) | 3 | Standard, reduced and zero-rated VAT categories |
+| UAE (AE) | 2 | Standard and zero-rated VAT categories |
+| Australia (AU) | 2 | Standard GST and GST-free category |
+| Singapore (SG) | 2 | Standard and zero-rated GST categories |
+| **Total** | **88** | **Seven countries** |
+
+All rows showed review date **2026-11-30** and reviewer **pycgamingstudio@gmail.com**. This is an owner publication/review attestation, not independent legal sign-off or a live check against government registration systems.
+
+## Existing application use
+
+The server-side `save-invoice` flow imports `resolveSupabaseTaxRule` and reads `global.tax_rule_versions`:
+
+- India: each explicitly selected invoice GST slab is matched to a tax code such as `GST_5`, `GST_12`, `GST_18`, `GST_28`, `GST_CGST_9`, `GST_SGST_9` or `GST_IGST_18`. The selected row is stored in the invoice tax snapshot. Intra/inter-state split selection is handled separately.
+- Canada: the resolver combines the selected destination province's published components and excludes the separate federal reference row to avoid double-counting.
+- GB, AE, AU and SG: the resolver selects the effective country/treatment row.
+- US: the code deliberately does not treat the database row as an automatic verified registry rule; it keeps the invoice in the manual calculation path.
+
+## Quality and coverage findings
+
+1. **US — 53 records need stronger source/coverage evidence before automatic use.** All 53 cite `https://www.taxadmin.org/state-tax-agencies`, which is a directory of state tax agencies rather than the primary state authority page establishing each specific rate. The records represent state-level baselines; they do not encode county, city, district or other local rates, product taxability, sourcing, nexus or collection obligation. A 0% state component does not prove that no local tax applies.
+2. **Canada — provincial primary sources should be attached.** The province rows use the general CRA rate page as their source URL, including rows for PST/QST. Before treating each provincial component as independently source-verified, add the relevant provincial revenue authority source and review the effective date.
+3. **India — 8 rows are not 88 India rules.** They represent rate/split baselines. They do not map HSN/SAC product categories to legal taxability, exemptions, cess, reverse-charge applicability or notification-specific effective dates. The existing flow resolves explicit selected slabs; it does not infer the correct slab from an item description.
+4. **Meaning of verified.** The database status is a controlled publication state with an owner reviewer identity. It must not be described as GSTN/IRS/HMRC/FTA/CRA/ATO/IRAS validation, nor as proof of seller registration or tax eligibility.
+5. **Static code catalogue differs from the database.** `src/global/tax/tax-rule-registry.js` is a narrow source-controlled fallback/catalogue and does not contain all 88 production rows. The server resolver is the current database-backed path.
+
+## Safe next steps
+
+- Keep US on manual review until primary state sources and destination-local calculation inputs are available.
+- Add and verify province-specific primary sources for Canadian PST/QST components.
+- Keep India slab selection explicit; build any future HSN/SAC applicability catalogue only from CBIC/GST Council notifications and official schedules, with effective dates and source references.
+- Keep invoice snapshots immutable and preserve the resolved tax-code/version/source on each issued invoice.
+- Do not bulk-edit or republish production rows from this audit. Any correction should be a reviewed, versioned migration with regression tests.
