@@ -143,7 +143,7 @@ Deno.serve(async (req: Request) => {
         const components = resolved.rule.components;
         const baselineOnly = components.length > 0 && components.every((component: any) => component.baselineOnly === true);
         const databaseOnlyVerified = ["AE", "SG"].includes(countryCode);
-        const useVerifiedRegistryRule = resolved.mode === "verified" && (!baselineOnly || databaseOnlyVerified) && countryCode !== "US" && countryCode !== "CA";
+        const useVerifiedRegistryRule = resolved.mode === "verified" && (!baselineOnly || databaseOnlyVerified) && (countryCode !== "US" || apiResolution?.provider === "taxautomator");
         taxInput.globalTax = {
           ...taxConfig,
           countryCode,
@@ -152,6 +152,7 @@ Deno.serve(async (req: Request) => {
           baselineOnly,
           ruleMode: resolved.mode,
           resolvedRule: useVerifiedRegistryRule ? { ...resolved.rule, verified: true } : null,
+          apiRateVerified: countryCode === "US" && apiResolution?.provider === "taxautomator",
           taxMode: "taxable",
           taxTreatment: resolved.rule.treatment || taxConfig.taxTreatment || "standard",
           taxCategory: taxConfig.taxCategory || taxConfig.taxCode || null,
