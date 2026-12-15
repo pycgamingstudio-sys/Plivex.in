@@ -98,39 +98,40 @@ class RelTaxProvider implements PayrollTaxProvider {
 }
 
 class CacheVaultService {
-  constructor(private admin: ReturnType<typeof createClient>) {}
+  constructor(private admin: any) {}
   async execute(workspaceId: string, provider: ProviderKey, input: NormalizedInput, fetcher: () => Promise<ProviderResult>) {
+    const admin = this.admin;
     const repository = {
       async read(workspaceId: string, providerKey: ProviderKey, cacheKey: string) {
-        const { data, error } = await this.admin.from("api_cache_vault").select("response_payload,previous_payload,payload_hash,previous_hash,value_changed,unchanged_refresh_count,fetched_at,last_verified_at,expires_at,hit_count").eq("workspace_id",workspaceId).eq("provider_key",providerKey).eq("cache_key",cacheKey).maybeSingle();
+        const { data, error } = await admin.from("api_cache_vault").select("response_payload,previous_payload,payload_hash,previous_hash,value_changed,unchanged_refresh_count,fetched_at,last_verified_at,expires_at,hit_count").eq("workspace_id",workspaceId).eq("provider_key",providerKey).eq("cache_key",cacheKey).maybeSingle();
         if (error) throw new ProviderError("CACHE_READ_FAILED");
         return data;
       },
       async incrementHit(workspaceId: string, providerKey: ProviderKey, cacheKey: string) {
-        const { data, error } = await this.admin.rpc("api_cache_vault_increment_hit",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_cache_key:cacheKey});
+        const { data, error } = await admin.rpc("api_cache_vault_increment_hit",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_cache_key:cacheKey});
         if (error) throw new ProviderError("CACHE_HIT_UPDATE_FAILED");
         return data === true;
       },
       async claim(args: any) {
-        const { data,error } = await this.admin.rpc("api_cache_vault_claim_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_refresh_token:args.refreshToken,p_lease_seconds:args.leaseSeconds});
+        const { data,error } = await admin.rpc("api_cache_vault_claim_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_refresh_token:args.refreshToken,p_lease_seconds:args.leaseSeconds});
         if (error) throw new ProviderError("CACHE_REFRESH_CLAIM_FAILED");
         return data === true;
       },
       async reserveQuota(workspaceId: string, providerKey: ProviderKey, quotaLimit: number) {
-        const { data,error } = await this.admin.rpc("api_usage_monthly_reserve",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_monthly_limit:quotaLimit});
+        const { data,error } = await admin.rpc("api_usage_monthly_reserve",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_monthly_limit:quotaLimit});
         if (error) throw new ProviderError("QUOTA_GUARD_FAILED");
         return data === true;
       },
       async store(args: any) {
-        const { data,error } = await this.admin.rpc("api_cache_vault_store",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_response_payload:args.responsePayload,p_payload_hash:args.payloadHash,p_refresh_token:args.refreshToken});
+        const { data,error } = await admin.rpc("api_cache_vault_store",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_response_payload:args.responsePayload,p_payload_hash:args.payloadHash,p_refresh_token:args.refreshToken});
         if (error || !Array.isArray(data) || !data[0]) throw new ProviderError("CACHE_WRITE_FAILED");
         return data[0];
       },
       async release(args: any) {
-        await this.admin.rpc("api_cache_vault_release_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_refresh_token:args.refreshToken});
+        await admin.rpc("api_cache_vault_release_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_refresh_token:args.refreshToken});
       },
       async recordIncident(args: any) {
-        const { error } = await this.admin.from("api_cache_incidents").insert({workspace_id:args.workspaceId,provider_key:args.providerKey,cache_key:args.cacheKey,incident_code:args.code.slice(0,64),http_status:args.status});
+        const { error } = await admin.from("api_cache_incidents").insert({workspace_id:args.workspaceId,provider_key:args.providerKey,cache_key:args.cacheKey,incident_code:args.code.slice(0,64),http_status:args.status});
         if (error) console.error("tax_api_incident_write_failed",{code:error.code});
       },
     };
