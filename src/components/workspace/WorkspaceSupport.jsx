@@ -1,3 +1,4 @@
+import PageShell from "@/components/PageShell";
 import { ErrorState } from "@/components/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -221,5 +222,5 @@ export default function WorkspaceSupport() {
       </form>
       <RecordTasks type="ticket" id={selected.id} />
     </section>}
-  </div>;
+  </PageShell>;
 }

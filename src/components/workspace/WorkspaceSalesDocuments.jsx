@@ -1,3 +1,4 @@
+import PageShell from "@/components/PageShell";
 import { useCallback,useEffect,useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
@@ -40,7 +41,7 @@ export default function WorkspaceSalesDocuments(){
  const addItem=()=>setOrderForm(v=>({...v,items:[...v.items,blankItem()]}));
  const setItem=(idx,key,value)=>setOrderForm(v=>({...v,items:v.items.map((item,i)=>i===idx?{...item,[key]:value}:item)}));
  if(!["admin","manager","accountant","storekeeper"].includes(user?.role))return null;
- return <div className="space-y-5">
+ return <PageShell title="Sales documents" subtitle="Create and track sales orders, delivery challans and credit/debit notes." icon={ClipboardList} group="sell">
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><ClipboardList className="h-5 w-5 text-blue-700"/><h2 className="font-semibold" id="module-orders" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Sales orders</h2></div>
    <p className="mt-1 text-xs text-slate-500">Workspace-currency sales orders with item-level tax and idempotent creation. Orders do not post accounting entries automatically.</p>
@@ -70,5 +71,5 @@ export default function WorkspaceSalesDocuments(){
    <div className="mt-4 space-y-2">{notes.map(n=><div key={n.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{n.note_number} · {n.note_type} · Invoice {n.invoice_number} · {n.currency_code} {n.amount} · {n.status}</span>{n.status==="draft"&&canCreateNotes&&<button className={outline} disabled={busy} onClick={()=>status("credit_debit_note",n.id,"issued","Note issued and audit recorded.")}>Issue note</button>}</div>)}{!notes.length&&<p className="text-xs text-slate-500">No credit/debit notes yet.</p>}</div>
   </section>
   {(error||notice)&&<p role={error?"alert":"status"} className={"rounded-lg p-3 text-sm "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-800")}>{error||notice}</p>}
- </div>;
+ </PageShell>;
 }

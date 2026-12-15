@@ -1,3 +1,4 @@
+import PageShell from "@/components/PageShell";
 import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { copyQuotationShareLink } from "@/lib/invoiceShare";
 import PdfActionButton from "@/components/PdfActionButton";
@@ -258,7 +259,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const totalQuotes = quotations.length;
 
   return (
-    <div className="space-y-5">
+    <PageShell title="Sales" subtitle="Manage invoices, quotations and customer-facing documents." icon={ReceiptIcon} group="sell">
+      <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {[
           { key: "invoices", label: "Invoices this cycle", used: Number(usage.invoices_monthly ?? usage.invoices ?? invoices.length), limit: Number(limits.invoices_monthly ?? limits.invoices ?? 30) },
@@ -438,6 +440,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       <PdfShareDialog sharing={sharing} />
       {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
     </div>
+    </PageShell>
   );
 }
 

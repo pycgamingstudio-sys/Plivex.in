@@ -23,3 +23,4 @@
 - Simplify the Step 6 E2E Reminder URL matcher to a plain route substring regex.
 - Stabilize invoice navigation E2E selectors to target the visible responsive tab bar rather than duplicate desktop/mobile DOM copies.
 - Expand Step 12 route smoke and 360px viewport checks to every registered module destination.
+- Complete Step 7 Phase A shared PageShell rollout across Sell and Customers, with focused group metadata coverage.

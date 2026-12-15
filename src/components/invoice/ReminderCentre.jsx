@@ -1,3 +1,4 @@
+import PageShell from "@/components/PageShell";
 import { useEffect, useState } from "react";
 import { Link, Navigate } from "react-router-dom";
 import { BellRing, Send } from "lucide-react";
@@ -77,8 +78,7 @@ export default function ReminderCentre({ compact = false }) {
       {reminderItems.length} pending reminders · Review before sending
     </Link> : null;
   if (!canAccessTab("sales")) return <Navigate to="/workspace/apps" replace />;
-  return <section>
-    <h1 className="sr-only">Reminders</h1>
+  return <PageShell title="Reminders" subtitle="Review payment reminders and open their invoice history or settings." icon={BellRing} group="sell"><section>
     <InvoiceNavigation />
     <nav aria-label="Reminder destinations" className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-primary">
       {canAccessRoute("/invoice-history") && <Link to="/invoice-history">Reminder history by invoice</Link>}
@@ -112,5 +112,5 @@ export default function ReminderCentre({ compact = false }) {
         </section>
       )}
 
-  </section>;
+  </section></PageShell>;
 }

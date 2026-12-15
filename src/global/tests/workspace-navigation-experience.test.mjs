@@ -147,3 +147,23 @@ test("legacy entry points preserve useful canonical destinations", () => {
     assert.ok(app.includes('to="' + canonical + '"'), "missing canonical destination: " + canonical);
   }
 });
+
+
+test("Step 7 Sell and Customers Phase A pages use the shared PageShell", () => {
+  const cases = [
+    ["../../components/dashboard/SalesTab.jsx", 'group="sell"'],
+    ["../../components/workspace/WorkspaceSalesDocuments.jsx", 'group="sell"'],
+    ["../../components/workspace/WorkspaceRecurringInvoices.jsx", 'group="sell"'],
+    ["../../components/invoice/ReminderCentre.jsx", 'group="sell"'],
+    ["../../components/workspace/WorkspaceContracts.jsx", 'group="sell"'],
+    ["../../components/workspace/WorkspaceCRMPanel.jsx", 'group="customers"'],
+    ["../../components/workspace/WorkspacePipelines.jsx", 'group="customers"'],
+    ["../../components/workspace/WorkspaceCampaigns.jsx", 'group="customers"'],
+    ["../../components/workspace/WorkspaceSupport.jsx", 'group="customers"'],
+  ];
+  for (const [path, group] of cases) {
+    const source = read(path);
+    assert.ok(source.includes("PageShell"), path + " missing PageShell");
+    assert.ok(source.includes(group), path + " missing module group");
+  }
+});

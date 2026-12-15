@@ -1,3 +1,4 @@
+import PageShell from "@/components/PageShell";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
@@ -30,8 +31,8 @@ export default function WorkspaceRecurringInvoices(){
  const create=async e=>{e.preventDefault();const ok=await run(()=>rpc("main_workspace_create_recurring_invoice_schedule",{p_workspace_id:workspaceId,p_source_invoice_id:form.invoiceId,p_frequency:form.frequency,p_interval_count:Number(form.interval),p_next_run_on:form.nextRun,p_end_on:form.endOn||null,p_idempotency_key:creationKey}),"Recurring invoice schedule created. Future invoices will be created as drafts for review.");if(ok)setCreationKey(crypto.randomUUID());};
  const setStatus=(id,status)=>run(()=>rpc("main_workspace_recurring_schedule_set_status",{p_workspace_id:workspaceId,p_schedule_id:id,p_status:status}),"Schedule updated.");
  if(!["admin","manager"].includes(user?.role))return null;
- return <section className="rounded-2xl border bg-white p-4 sm:p-5">
-  <div className="flex items-center gap-2"><Repeat className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Recurring invoices</h2></div>
+ return <PageShell title="Recurring invoices" subtitle="Schedules create reviewable draft invoices; they never auto-issue or send." icon={Repeat} group="sell"><section className="rounded-2xl border bg-white p-4 sm:p-5">
+  
   <p className="mt-1 text-xs text-slate-500">Schedules generate draft invoices from an issued invoice template. They never auto-issue or send invoices; review the country-specific tax snapshot before issuing each draft.</p>
   <form onSubmit={create} className="mt-4 grid gap-2 sm:grid-cols-2">
    <select className={input+" sm:col-span-2"} required value={form.invoiceId} onChange={e=>setForm(v=>({...v,invoiceId:e.target.value}))}><option value="">Choose an issued source invoice</option>{invoices.map(x=><option key={x.id} value={x.id}>{x.number} · {x.currency||currency} {x.total}</option>)}</select>
@@ -46,5 +47,5 @@ export default function WorkspaceRecurringInvoices(){
   </div>
   {error&&<p role="alert" className="mt-3 rounded bg-red-50 p-2 text-xs text-red-700">{error}</p>}
   {notice&&<p role="status" className="mt-3 rounded bg-emerald-50 p-2 text-xs text-emerald-700">{notice}</p>}
- </section>;
+ </section></PageShell>;
 }

@@ -1,3 +1,4 @@
+import PageShell from "@/components/PageShell";
 import { ErrorState } from "@/components/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -129,5 +130,5 @@ export default function WorkspaceContracts() {
         {r.status!=="signed" && <Button disabled={busy} onClick={()=>getLink(r.id)}>Get approved signing link</Button>}</div>)}
       {link && <label>Signing link<input readOnly value={link} className={field} onFocus={e=>e.target.select()}/></label>}
     </section>}
-  </div>;
+  </PageShell>;
 }
