@@ -120,7 +120,7 @@ Deno.serve(async (req: Request) => {
           taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
         }, draftMode)
         : null;
-      const resolvedFromApi = Boolean(apiResolution && !apiIsBaselineOnly);
+      const resolvedFromApi = Boolean(apiResolution && (!apiIsBaselineOnly || !registryResolution?.ok));
       const resolved = noTaxRequested ? {
         ok: true as const, mode: "verified" as const,
         rule: { id:"no-tax-confirmation", version:"1", countryCode, currencyCode:baseCurrencyCode, jurisdictionId:taxJurisdiction, treatment:"no-tax", taxCategoryId:null, effectiveFrom:taxDate, effectiveTo:null, source:"seller-attestation", reviewedOn:null, reviewedBy:null, status:"verified", components:[] },
