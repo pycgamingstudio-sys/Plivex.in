@@ -76,6 +76,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         continue;
       }
       const { status, body } = await invoke();
+      console.log("TAX_FIXTURE_RESULT", entry[0], status, JSON.stringify(body));
       assertEquals(status, 200, JSON.stringify(body));
       assertEquals(body.status, "verified");
       assertEquals(body.tax_minor, entry[5], entry[0]);
