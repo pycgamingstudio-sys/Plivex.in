@@ -185,6 +185,13 @@ begin
     ) returning id into v_client_id;
   end if;
 
+  -- The RPC is service-role-only. Re-establish the authenticated actor claims
+  -- inside this transaction so the existing workspace-scoped save_invoice RPC
+  -- continues to bind all writes to the actor verified by the Edge Function.
+  perform set_config('request.jwt.claim.sub', _actor_id::text, true);
+  perform set_config('request.jwt.claim.role', 'authenticated', true);
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',_actor_id::text,'role','authenticated')::text, true);
+
   -- Create/update only a draft in the existing canonical public invoice ledger.
   v_saved := public.save_invoice(
     coalesce(_data,'{}'::jsonb) || jsonb_build_object(
