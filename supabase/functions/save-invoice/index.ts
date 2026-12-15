@@ -132,9 +132,12 @@ Deno.serve(async (req: Request) => {
             id: apiResolution.component.id, version: "provider-api",
             countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
             treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
-            effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
+            effectiveFrom: taxDate, effectiveTo: null,
+            source: countryCode === "US" ? "TaxAutomator API" : apiResolution.component.source,
             reviewedOn: null, reviewedBy: null, status: "verified",
-            components: apiResolution.components,
+            components: countryCode === "US"
+              ? apiResolution.components.map((component: any) => ({ ...component, source:"TaxAutomator API" }))
+              : apiResolution.components,
           },
         } : registryResolution?.ok ? registryResolution : apiResolution ? {
           ok: true as const,
