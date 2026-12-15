@@ -1,5 +1,5 @@
 import { isDraftTaxRulesAllowed } from "./draft-tax-policy.mjs";
-import { getTaxTreatmentRuleSet } from "../../../../src/global/tax/tax-rule-registry.js";
+import { getSharedTaxTreatmentRuleSet } from "../../../../shared/tax/treatment-rule-registry.mjs";
 /**
  * Server-only resolver for global.tax_rule_versions.
  * Draft rows are usable only when ALLOW_DRAFT_TAX_RULES=true; results are
@@ -74,7 +74,7 @@ export async function resolveSupabaseTaxRule(
     if (!expectedTaxCode) {
       if (["GB", "AE", "AU", "SG"].includes(countryCode) && taxCategoryId) {
         const registryTreatment = countryCode === "AU" && taxCategoryId === "AU_GST_FREE_BASIC_FOOD" ? "gst-free" : treatment;
-        const staticRule = getTaxTreatmentRuleSet(countryCode, {
+        const staticRule = getSharedTaxTreatmentRuleSet(countryCode, {
           treatment:registryTreatment, taxCategoryId, asOfDate:invoiceDate, jurisdictionId,
         });
         if (staticRule.ok && staticRule.rule.verified === true && staticRule.rule.source) {
