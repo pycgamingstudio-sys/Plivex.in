@@ -6,12 +6,13 @@
  */
 export async function resolveApiTaxRate(input) {
   const countryCode = String(input.countryCode || "").toUpperCase();
-  if (!["US", "GB", "AU"].includes(countryCode)) return null;
+  if (!["US", "GB", "CA", "AU"].includes(countryCode)) return null;
   if (countryCode === "US" && (
     !input.postalCode || input.nexusConfirmed !== true ||
     input.productTaxabilityConfirmed !== true || input.treatment !== "standard"
   )) return null;
   if (countryCode !== "US" && input.treatment !== "standard") return null;
+  if (countryCode === "CA" && !input.jurisdictionId) return null;
 
   const endpoint = String(input.supabaseUrl || "").replace(/\/$/, "") + "/functions/v1/tax-api-integration";
   let response;
@@ -35,6 +36,8 @@ export async function resolveApiTaxRate(input) {
 
   const providerData = payload.data.data;
   let rate, source, componentId;
+  let components = null;
+  let sourceUpdatedAt = typeof payload.data.source_updated_at === "string" ? payload.data.source_updated_at : null;
   if (countryCode === "US") {
     const raw = Number(providerData.total_rate);
     // TaxAutomator returns total_rate as a decimal fraction. Require its
@@ -45,6 +48,36 @@ export async function resolveApiTaxRate(input) {
     rate = raw;
     source = "TaxAutomator";
     componentId = "US_API_TOTAL";
+  } else if (countryCode === "CA") {
+    const province = String(input.jurisdictionId).toLowerCase();
+    const records = Array.isArray(providerData) ? providerData : [providerData];
+    const eligible = records.filter((record) => {
+      const start = String(record?.start || "").slice(0, 10);
+      return String(record?.province || "").toLowerCase() === province
+        && /^\d{4}-\d{2}-\d{2}$/.test(start) && start <= input.invoiceDate;
+    }).sort((a, b) => String(b.start).localeCompare(String(a.start)));
+    const record = eligible[0];
+    if (!record) return null;
+    const toBps = (value) => {
+      const number = Number(value);
+      return Number.isFinite(number) && number >= 0 && number <= 1 ? Math.round(number * 10000) : null;
+    };
+    const hst = toBps(record.hst);
+    const gst = toBps(record.gst);
+    const pst = toBps(record.pst);
+    if (hst !== null && hst > 0) {
+      components = [{ id: "CA_HST", name: "HST", rateBps: hst, source: String(record.source || "Canada sales tax API").slice(0, 500), baselineOnly: true }];
+    } else {
+      if (gst !== null && gst > 0) components = [{ id: "CA_GST", name: "GST", rateBps: gst, source: String(record.source || "Canada sales tax API").slice(0, 500), baselineOnly: true }];
+      if (pst !== null && pst > 0) components = [...(components || []), { id: "CA_PST", name: "PST/QST/RST", rateBps: pst, source: String(record.source || "Canada sales tax API").slice(0, 500), baselineOnly: true }];
+    }
+    if (!components?.length) return null;
+    const total = components.reduce((sum, component) => sum + component.rateBps, 0);
+    const applicable = toBps(record.applicable);
+    if (applicable === null || Math.abs(total - applicable) > 1) return null;
+    source = String(record.source || "Canada sales tax API").slice(0, 500);
+    componentId = components.map((component) => component.id).join("+");
+    sourceUpdatedAt = typeof record.updated_at === "string" ? record.updated_at : sourceUpdatedAt;
   } else {
     const raw = Number(providerData.standard_rate);
     if (!Number.isFinite(raw) || raw <= 0 || raw > 100) return null;
@@ -57,17 +90,19 @@ export async function resolveApiTaxRate(input) {
     source = "Avatcado";
     componentId = countryCode + "_API_STANDARD";
   }
-  const rateBps = Math.round(rate * 10000);
+  const rateBps = components ? components.reduce((sum, component) => sum + component.rateBps, 0) : Math.round(rate * 10000);
   if (!Number.isSafeInteger(rateBps) || rateBps <= 0 || rateBps > 10000) return null;
+  const component = components ? components[0] : {
+    id: componentId,
+    name: countryCode === "US" ? "Destination sales tax (API rate)" : "Standard tax rate (API)",
+    rateBps, source, baselineOnly: false,
+  };
   return {
-    provider: String(payload.provider || (countryCode === "US" ? "taxautomator" : "avatcado")),
+    provider: String(payload.provider || (countryCode === "US" ? "taxautomator" : countryCode === "CA" ? "canada_sales_tax" : "avatcado")),
     cacheStatus: String(payload.cache_status || "UNKNOWN"),
     degraded: payload.degraded === true,
-    sourceUpdatedAt: typeof payload.data.source_updated_at === "string" ? payload.data.source_updated_at : null,
-    component: {
-      id: componentId,
-      name: countryCode === "US" ? "Destination sales tax (API rate)" : "Standard tax rate (API)",
-      rateBps, source, baselineOnly: false,
-    },
+    sourceUpdatedAt,
+    component,
+    components: components || [component],
   };
 }
