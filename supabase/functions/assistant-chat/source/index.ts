@@ -591,9 +591,6 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     metricContext.requestClass = requestPolicy.requestClass;
     const globalContextPromise = requestPolicy.loadGlobalContext
       ? (async () => {
-          let timeoutId: ReturnType<typeof setTimeout> | undefined;
-          let completedAnalytics: any = null;
-          try {
             const financeInvocation = needsGlobalFinanceContext
               ? supabase.functions.invoke("global-invoices", {
                   body: { action: "list_reconciliation", workspace_id: profile.workspace_id, limit: 100 },
@@ -622,10 +619,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
               ? Promise.resolve(supabase.rpc("global_workspace_nova_analytics", {
                   p_workspace_id: profile.workspace_id,
                   p_months: 7,
-                })).then(({ data, error }: any) => {
-                  completedAnalytics = !error && data?.ok ? { ...data, verified: true } : null;
-                  return completedAnalytics;
-                }).catch(() => null)
+                })).then(({ data, error }: any) => !error && data?.ok ? { ...data, verified: true } : null).catch(() => null)
               : Promise.resolve(null);
             const clientsInvocation = needsGlobalClientContext
               ? supabase.functions.invoke("global-business-records", {
@@ -756,16 +750,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
               };
             };
             const combined = Promise.all([financeInvocation, financialStatementsInvocation, globalWorkspaceAnalyticsInvocation, clientsInvocation, expensesInvocation, productsInvocation, stockLevelsInvocation, suppliersInvocation, transferWarehousesInvocation, transferStockLevelsInvocation, branchesInvocation, membersInvocation, approvalsInvocation]).then((results) => assembleGlobalContext(...results));
-            const timeout = new Promise<any>((resolve) => {
-              timeoutId = setTimeout(() => {
-                const partial = assembleGlobalContext(null, null, completedAnalytics);
-                resolve(partial && { ...partial, context_unavailable: true });
-              }, 4000);
-            });
-            return await Promise.race([combined, timeout]);
-          } finally {
-            if (timeoutId !== undefined) clearTimeout(timeoutId);
-          }
+            return await combined;
         })()
       : Promise.resolve(null);
     const [liveContext, globalBusinessContext] = await Promise.all([liveContextPromise, globalContextPromise]);
