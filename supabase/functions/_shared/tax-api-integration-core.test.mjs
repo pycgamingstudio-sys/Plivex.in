@@ -105,3 +105,10 @@ test("each retry attempt reserves an additional monthly quota unit", async () =>
   assert.equal(result.cache_status, "FALLBACK_STALE");
   assert.equal(result.warning_code, "MONTHLY_QUOTA_LIMIT_REACHED");
 });
+
+test("Canadian postal codes normalize to the provider's canonical spaced format", () => {
+  const compact = normalizeTaxRequest({ countryCode: "CA", postalCode: "m5v2t6" });
+  const spaced = normalizeTaxRequest({ countryCode: "ca", postalCode: "M5V 2T6" });
+  assert.equal(compact.postalCode, "M5V 2T6");
+  assert.deepEqual(compact, spaced);
+});

@@ -1,7 +1,12 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
+import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { executeWithCache, normalizeProviderResponse, normalizeTaxRequest } from "../_shared/tax-api-integration-core.mjs";
 
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
+type AdminClient = SupabaseClient<any, "public", any>;
+type RefreshClaim = { workspaceId: string; providerKey: ProviderKey; cacheKey: string; inputHash: string; refreshToken: string; leaseSeconds: number };
+type CacheStore = { workspaceId: string; providerKey: ProviderKey; cacheKey: string; inputHash: string; responsePayload: ProviderResult; payloadHash: string; refreshToken: string };
+type CacheRelease = { workspaceId: string; providerKey: ProviderKey; cacheKey: string; refreshToken: string };
+type IncidentRecord = { workspaceId: string; providerKey: ProviderKey; cacheKey: string; code: string; status: number | null };
 type NormalizedInput = ReturnType<typeof normalizeTaxRequest>;
 type ProviderResult = Record<string, unknown>;
 type TaxRateProvider = { providerKey: ProviderKey; fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> };
@@ -99,7 +104,7 @@ class RelTaxProvider implements PayrollTaxProvider {
 }
 
 class CacheVaultService {
-  constructor(private admin: any) {}
+  constructor(private admin: AdminClient) {}
   async execute(workspaceId: string, provider: ProviderKey, input: NormalizedInput, fetcher: (beforeRetry: () => Promise<void>) => Promise<ProviderResult>) {
     const admin = this.admin;
     const repository = {
@@ -113,7 +118,7 @@ class CacheVaultService {
         if (error) throw new ProviderError("CACHE_HIT_UPDATE_FAILED");
         return data === true;
       },
-      async claim(args: any) {
+      async claim(args: RefreshClaim) {
         const { data,error } = await admin.rpc("api_cache_vault_claim_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_refresh_token:args.refreshToken,p_lease_seconds:args.leaseSeconds});
         if (error) throw new ProviderError("CACHE_REFRESH_CLAIM_FAILED");
         return data === true;
@@ -123,15 +128,15 @@ class CacheVaultService {
         if (error) throw new ProviderError("QUOTA_GUARD_FAILED");
         return data === true;
       },
-      async store(args: any) {
+      async store(args: CacheStore) {
         const { data,error } = await admin.rpc("api_cache_vault_store",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_response_payload:args.responsePayload,p_payload_hash:args.payloadHash,p_refresh_token:args.refreshToken});
         if (error || !Array.isArray(data) || !data[0]) throw new ProviderError("CACHE_WRITE_FAILED");
         return data[0];
       },
-      async release(args: any) {
+      async release(args: CacheRelease) {
         await admin.rpc("api_cache_vault_release_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_refresh_token:args.refreshToken});
       },
-      async recordIncident(args: any) {
+      async recordIncident(args: IncidentRecord) {
         const { error } = await admin.from("api_cache_incidents").insert({workspace_id:args.workspaceId,provider_key:args.providerKey,cache_key:args.cacheKey,incident_code:args.code.slice(0,64),http_status:args.status});
         if (error) console.error("tax_api_incident_write_failed",{code:error.code});
       },

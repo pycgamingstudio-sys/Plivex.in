@@ -21,7 +21,10 @@ export function normalizeTaxRequest(input) {
   const taxYear = taxYearRaw === null || taxYearRaw === "" ? null : Number(taxYearRaw);
   if (taxYear !== null && (!Number.isInteger(taxYear) || taxYear < 1900 || taxYear > 2200)) throw new Error("INVALID_TAX_YEAR");
   const region = String(input.region ?? input.state ?? input.province ?? "").trim().toUpperCase().replace(/\s+/g, " ");
-  const postalCode = String(input.postalCode ?? input.zip ?? input.postal_code ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  const compactPostalCode = String(input.postalCode ?? input.zip ?? input.postal_code ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  const postalCode = countryCode === "CA" && /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compactPostalCode)
+    ? `${compactPostalCode.slice(0, 3)} ${compactPostalCode.slice(3)}`
+    : compactPostalCode;
   const income = normalizeAmount(input.income, "income");
   const amount = normalizeAmount(input.amount, "amount");
   const effectiveDate = input.effectiveDate == null ? null : String(input.effectiveDate).trim();
