@@ -269,8 +269,9 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
         {result?.ok ? (
           <>
             <p className="flex items-center gap-2 text-xs font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" />{result.status === "not_applicable" ? "No tax charged · commercial invoice" : result.status === "manual_unverified" ? "Manual calculation · unverified" : "Verified tax treatment calculation"}</p>
-            <p className="mt-2 text-sm font-semibold">Tax: {(result.taxMinor / 100).toFixed(2)} {currency} · Total: {(result.totalMinor / 100).toFixed(2)} {currency}</p>
-            {(result.warning || result.disclosure) && <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{result.warning || result.disclosure}</p>}
+            <p className="mt-2 text-sm font-semibold">Tax charged by seller: {(result.taxMinor / 100).toFixed(2)} {currency} · Seller total: {(result.totalMinor / 100).toFixed(2)} {currency}</p>
+            {result.recipientAccountingRequired === true && <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs font-semibold text-amber-900">Recipient accounts for: {(result.recipientTaxMinor / 100).toFixed(2)} {currency}. This amount is not added to the seller's payable total.</p>}
+            {(result.taxDisclosure || result.warning || result.disclosure) && <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{result.taxDisclosure || result.warning || result.disclosure}</p>}
             {result.ruleSnapshot?.source && <a className="mt-2 inline-block text-[11px] text-primary underline" href={result.ruleSnapshot.source} target="_blank" rel="noreferrer">View tax rule source</a>}
           </>
         ) : (
