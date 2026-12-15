@@ -52,12 +52,10 @@ export async function resolveSupabaseTaxRule(
   if ((countryCode === "US" || countryCode === "CA") && !jurisdictionId) {
     return { ok:false, code:"DESTINATION_JURISDICTION_REQUIRED", message:"Select the destination state or province first." };
   }
-  // The US rows are state-level baselines, not destination-complete rates.
-  // They omit local rates, product taxability, sourcing and nexus. Keep US
-  // invoices on the explicit manual-review path until those dimensions exist.
-  if (countryCode === "US") {
-    return { ok:false, code:"US_TAX_MANUAL_REVIEW_REQUIRED", message:"US state baseline rates are not sufficient for an accurate destination-specific sales-tax calculation. Manual review is required." };
-  }
+  // US state rows remain available as explicitly unverified fallback estimates.
+  // The invoice engine requires destination city/county, seller registration
+  // jurisdiction and collection-obligation attestations before using them.
+  // They must never be promoted to an automatic verified tax calculation.
 
   // The published Nova Scotia row contains 14% but incorrectly starts in 2020.
   // CRA confirms the 14% HST began on 2025-04-01. Do not apply that rate to
