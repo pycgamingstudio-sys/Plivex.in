@@ -57,6 +57,9 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
   }
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
+    if (!signal?.aborted && retryCount < 1 && [502, 503, 504].includes(response.status)) {
+      return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
+    }
     throw new Error(String(payload?.error || `Assistant request failed (${response.status}).`));
   }
   if (!response.body?.getReader) throw new Error("Assistant streaming response is unavailable.");
