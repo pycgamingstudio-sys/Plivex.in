@@ -21,7 +21,7 @@ test("Avatcado standard percentage is normalized to basis points", async () => {
     assert.equal(body.input.countryCode, "GB");
     return new Response(JSON.stringify({
       ok: true, provider: "avatcado", cache_status: "MISS_REFRESHED", degraded: false,
-      data: { source_updated_at: "2026-12-01T00:00:00Z", data: { standard_rate: 20 } },
+      data: { source_updated_at: "2026-12-01T00:00:00Z", data: { standard_rate: 20, effective_from: "2026-01-01", effective_to: "2027-01-01" } },
     }), { status: 200 });
   };
   try {
@@ -39,7 +39,7 @@ test("US API rate requires postal code and explicit nexus and taxability confirm
     calls += 1;
     return new Response(JSON.stringify({
       ok: true, provider: "taxautomator", cache_status: "HIT_FRESH", degraded: false,
-      data: { source_updated_at: null, data: { total_rate: 0.0775 } },
+      data: { source_updated_at: null, data: { total_rate: 0.0775, effective_period: "[2026-12-15,2026-12-16)" } },
     }), { status: 200 });
   };
   try {
@@ -56,7 +56,7 @@ test("stale cache response can be used and is explicitly marked degraded", async
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
     ok: true, provider: "avatcado", cache_status: "FALLBACK_STALE", degraded: true,
-    data: { source_updated_at: "2026-11-01T00:00:00Z", data: { standard_rate: 0.1 } },
+    data: { source_updated_at: "2026-11-01T00:00:00Z", data: { standard_rate: 0.1, effective_from: "2026-01-01", effective_to: "2027-01-01" } },
   }), { status: 200 });
   try {
     const result = await resolveApiTaxRate({ ...input, countryCode: "AU", currencyCode: "AUD" });
