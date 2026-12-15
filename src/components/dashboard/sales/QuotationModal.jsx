@@ -23,19 +23,28 @@ const TAX_CATEGORY_OPTIONS = {
     { id: "GB_REDUCED_DOMESTIC_FUEL_POWER", treatment: "reduced", label: "Reduced-rated domestic fuel / power" },
     { id: "GB_ZERO_RATED_BOOKS_PRINTED_MATTER", treatment: "zero-rated", label: "Zero-rated books / printed matter" },
     { id: "GB_ZERO_RATED_CHILDRENS_CLOTHING", treatment: "zero-rated", label: "Zero-rated children's clothing" },
+    { id: "GB_EXEMPT_ELIGIBLE_BODY_EDUCATION", treatment: "exempt", label: "Exempt qualifying education by eligible body" },
   ],
   AE: [
     { id: "standard-rated", treatment: "standard", label: "Standard-rated supply" },
     { id: "AE_ZERO_RATED_EXPORTS", treatment: "zero-rated", label: "Qualifying zero-rated exports" },
+    { id: "AE_ZERO_RATED_QUALIFYING_HEALTHCARE", treatment: "zero-rated", label: "Qualifying zero-rated healthcare" },
+    { id: "AE_ZERO_RATED_QUALIFYING_EDUCATION", treatment: "zero-rated", label: "Qualifying zero-rated education" },
+    { id: "AE_EXEMPT_FINANCIAL_SERVICES", treatment: "exempt", label: "Exempt qualifying financial services" },
   ],
   CA: [{ id: "standard-rated", treatment: "standard", label: "Standard-rated supply (baseline estimate only)" }],
   AU: [
     { id: "standard-rated", treatment: "standard", label: "Standard-rated supply" },
-    { id: "AU_GST_FREE_BASIC_FOOD", treatment: "zero-rated", label: "GST-free basic food" },
+    { id: "AU_GST_FREE_BASIC_FOOD", treatment: "gst-free", label: "GST-free basic food" },
+    { id: "AU_INPUT_TAXED_FINANCIAL_SERVICES", treatment: "exempt", label: "Input-taxed financial services" },
   ],
   SG: [
     { id: "standard-rated", treatment: "standard", label: "Standard-rated supply" },
     { id: "SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES", treatment: "zero-rated", label: "Qualifying zero-rated exports / international services" },
+    { id: "SG_EXEMPT_FINANCIAL_SERVICES", treatment: "exempt", label: "Exempt financial services" },
+    { id: "SG_EXEMPT_RESIDENTIAL_PROPERTY", treatment: "exempt", label: "Exempt residential property" },
+    { id: "SG_EXEMPT_INVESTMENT_PRECIOUS_METALS", treatment: "exempt", label: "Exempt investment precious metals" },
+    { id: "SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS", treatment: "out-of-scope", label: "Out-of-scope overseas-to-overseas goods" },
   ],
 };
 
