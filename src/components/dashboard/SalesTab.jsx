@@ -103,6 +103,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       : "";
     saveState(KEYS.draft, {
       ...draft,
+      id: null,
+      globalDraftRequestId: null,
       client: { ...draft.client, name: qt.clientName, email: qt.clientEmail || draft.client?.email || "" },
       number: qt.number,
       items: qt.items || draft.items,
