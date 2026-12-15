@@ -95,16 +95,21 @@ export async function buildTaxCacheIdentity(workspaceId, providerKey, normalized
 
 export function normalizeProviderResponse(providerKey, countryCode, response) {
   if (!response || typeof response !== "object" || Array.isArray(response)) throw new Error("INVALID_PROVIDER_RESPONSE");
-  const envelope = response.data && typeof response.data === "object" && !Array.isArray(response.data)
-    ? response.data : response;
+  // Avatcado's documented rates endpoint returns { data: [...], meta: {...} }.
+  // Preserve arrays as data; unwrapping only object envelopes silently nests the records.
+  const envelope = Object.prototype.hasOwnProperty.call(response, "data") ? response.data : response;
+  if (envelope === null || typeof envelope !== "object") throw new Error("INVALID_PROVIDER_RESPONSE");
+  const updatedAt = typeof envelope.updated_at === "string" ? envelope.updated_at
+    : typeof response.meta?.updated_at === "string" ? response.meta.updated_at
+    : typeof response.meta?.last_updated === "string" ? response.meta.last_updated
+    : null;
   return {
     provider: providerKey,
     country_code: countryCode,
     data: envelope,
-    source_updated_at: typeof envelope.updated_at === "string" ? envelope.updated_at : null,
+    source_updated_at: updatedAt,
   };
 }
-
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export class CacheExecutionError extends Error {
