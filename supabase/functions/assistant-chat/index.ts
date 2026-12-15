@@ -1489,7 +1489,7 @@ Deno.serve(async (req: Request) => {
             send("complete", { ...(data && typeof data === "object" && !Array.isArray(data) ? data : {}), _httpStatus: response.status });
           } catch (error) {
             console.error("Assistant stream failed", error);
-            send("error", { error: "Assistant response stream failed. Please retry." });
+            send("error", { error: "Assistant response stream failed. Please retry.", _httpStatus: 500 });
           } finally {
             const finishedAt = Date.now();
             const metric = createAssistantRequestMetric({
