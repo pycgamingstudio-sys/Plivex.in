@@ -68,8 +68,10 @@ class TaxAutomatorProvider implements TaxRateProvider {
   async fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     const apiKey = Deno.env.get("TAXAUTOMATOR_API_KEY");
     if (!apiKey) throw new ProviderError("TAXAUTOMATOR_NOT_CONFIGURED");
+    const postalCode = String(input.postalCode || "").trim();
+    if (!postalCode) throw new ProviderError("POSTAL_CODE_REQUIRED");
     let url: string;
-    try { url = buildTaxAutomatorRatesUrl(input.postalCode, input.effectiveDate); }
+    try { url = buildTaxAutomatorRatesUrl(postalCode, input.effectiveDate); }
     catch (error) { throw new ProviderError(error instanceof Error ? error.message : "INVALID_TAX_AUTOMATOR_REQUEST"); }
     // TaxAutomator documents API-key or Bearer authentication. Its public
     // contract does not document a project-ID header, so do not send one.
