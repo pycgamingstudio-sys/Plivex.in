@@ -1,3 +1,4 @@
+// Bundled copy for the save-invoice Edge Function. Keep in sync with ../tax/invoice-tax-integration.js
 import { calculateGlobalTax } from "./global-tax-engine.js";
 import { createGlobalInvoiceTaxSnapshot, getEInvoiceReadiness } from "./global-invoice-finalization.js";
 import { calculateManualTax } from "./manual-tax-calculator.js";
@@ -207,7 +208,18 @@ export function calculateInvoiceGlobalTax(invoice, workspaceProfile) {
     }
   }
   if (mode === "automatic" && countryCode === "US") {
-    return fail("JURISDICTION_RULE_REQUIRED", "US state, county, city and special-district tax requires an exact verified jurisdiction rule. No national rate is assumed.");
+    const destination = config.destinationJurisdiction || {};
+    const apiEvidence = config.resolvedRuleSource === "api" && config.apiRateVerified === true
+      && config.resolvedRule?.verified === true
+      && Boolean(String(destination.postalCode || "").trim())
+      && Boolean(String(destination.city || "").trim())
+      && Boolean(String(destination.county || "").trim())
+      && config.collectionObligationAttested === true
+      && config.nexusConfirmed === true
+      && config.productTaxabilityConfirmed === true;
+    if (!apiEvidence) {
+      return fail("JURISDICTION_RULE_REQUIRED", "US tax issuance requires an effective TaxAutomator postal-rate result plus confirmed city, county, nexus, product taxability and collection obligation.");
+    }
   }
   if (mode === "manual") {
     if (!Array.isArray(config.components) || config.components.length < 1 || config.components.length > 8) {
