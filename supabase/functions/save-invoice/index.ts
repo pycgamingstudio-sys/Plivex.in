@@ -174,7 +174,7 @@ Deno.serve(async (req: Request) => {
           baselineOnly,
           ruleMode: resolved.mode,
           resolvedRule: useVerifiedRegistryRule ? { ...resolved.rule, verified: true } : null,
-          apiRateVerified: countryCode === "US" && String(apiResolution?.provider || "").toLowerCase() === "taxautomator",
+          apiRateVerified: countryCode === "US" && !apiIsBaselineOnly && String(apiResolution?.provider || "").toLowerCase() === "taxautomator",
           taxMode: "taxable",
           taxTreatment: resolved.rule.treatment || taxConfig.taxTreatment || "standard",
           taxCategory: taxConfig.taxCategory || taxConfig.taxCode || null,
