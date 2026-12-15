@@ -138,8 +138,8 @@ test("retries a transient SSE error event carrying a server failure status", asy
     fetchImpl: async () => {
       calls += 1;
       const event = calls === 1
-        ? 'event: error\\ndata: ' + JSON.stringify({ error: "Temporary server error", _httpStatus: 500 }) + '\\n\\n'
-        : 'event: complete\\ndata: ' + JSON.stringify({ reply: "Recovered SSE response." }) + '\\n\\n';
+        ? 'event: error\ndata: ' + JSON.stringify({ error: "Temporary server error", _httpStatus: 500 }) + '\n\n'
+        : 'event: complete\ndata: ' + JSON.stringify({ reply: "Recovered SSE response." }) + '\n\n';
       return new Response(event, { headers: { "Content-Type": "text/event-stream" } });
     },
   });
