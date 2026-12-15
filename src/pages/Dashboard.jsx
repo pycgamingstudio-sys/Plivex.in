@@ -5,7 +5,7 @@ import WorkspaceHeader, { GroupLinks } from "@/components/workspace/WorkspaceHea
 import MobileWorkspaceNav from "@/components/MobileWorkspaceNav";
 import "@/components/dashboard/dashboard-review.css";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
-import { lazy, useState, useEffect } from "react";
+import { lazy, useState, useEffect, useRef } from "react";
 import { useLocation, useNavigate, NavLink } from "react-router-dom";
 import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, RefreshCw, FileText, ScrollText, Lock, BookOpen } from "lucide-react";
 import DashboardTab from "@/components/dashboard/DashboardTab";
@@ -75,6 +75,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
   const [intent, setIntent] = useState(initialIntent || null);
   useEffect(() => { setIntent(initialIntent || null); }, [initialIntent, routeKey]);
   const [accountOpen, setAccountOpen] = useState(false);
+  const dashboardMainRef = useRef(null);
   useEffect(() => {
     try { localStorage.setItem("plivex-main-workspace-theme", isDark ? "dark" : "light"); } catch { /* preference storage is optional */ }
     document.documentElement.dataset.plivexTheme = isDark ? "dark" : "light";
@@ -97,7 +98,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
       navigate("/dashboard", { state: { initialTab: t, initialIntent: i } });
       return;
     }
-    setTab(t); setIntent(i); window.scrollTo({ top: 0 });
+    setTab(t); setIntent(i); dashboardMainRef.current?.scrollTo({ top: 0, behavior: "auto" });
   };
   const createInvoice = () => navigate("/invoice-builder", { state: { newInvoice: true } });
   const consume = () => setIntent(null);
@@ -143,11 +144,58 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
     featureRouteEnabled(i.to) && (!i.roles || i.roles.includes(role))
   );
   const teamUnlocked = canAccess("team_management");
+  
+  // Keep desktop navigation and dashboard content in independent, observable scroll containers.
+  // A regression emits a structured browser event and a console error with actionable measurements.
+  useEffect(() => {
+    const inspectLayout = () => {
+      if (window.innerWidth < 768) return;
+      const root = document.querySelector('[data-testid="dashboard-layout"]');
+      const sidebar = document.querySelector('[data-testid="dashboard-sidebar"]');
+      const main = document.querySelector('[data-testid="dashboard-main"]');
+      if (!root || !sidebar || !main) return;
+      const sidebarStyle = window.getComputedStyle(sidebar);
+      const mainStyle = window.getComputedStyle(main);
+      const issues = [];
+      if (sidebarStyle.position === "fixed") issues.push("sidebar-position-fixed");
+      if (!["auto", "scroll"].includes(sidebarStyle.overflowY)) issues.push("sidebar-overflow-disabled");
+      if (!["auto", "scroll"].includes(mainStyle.overflowY)) issues.push("dashboard-overflow-disabled");
+      if (document.scrollingElement?.scrollTop > 1) issues.push("document-is-scrolling");
+      if (root.clientHeight + 1 < window.innerHeight) issues.push("dashboard-shell-shorter-than-viewport");
+      if (issues.length) {
+        const detail = {
+          issues,
+          documentScrollTop: document.scrollingElement?.scrollTop || 0,
+          sidebarPosition: sidebarStyle.position,
+          sidebarOverflowY: sidebarStyle.overflowY,
+          dashboardOverflowY: mainStyle.overflowY,
+          shellHeight: root.clientHeight,
+          viewportHeight: window.innerHeight,
+        };
+        console.error("[Plivex][Dashboard sidebar layout] Layout contract failed.", detail);
+        window.dispatchEvent(new CustomEvent("plivex:dashboard-layout-warning", { detail }));
+      }
+    };
+    inspectLayout();
+    window.addEventListener("resize", inspectLayout);
+    window.addEventListener("scroll", inspectLayout, true);
+    const observer = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(inspectLayout);
+    ["[data-testid=dashboard-layout]", "[data-testid=dashboard-sidebar]", "[data-testid=dashboard-main]"]
+      .map((selector) => document.querySelector(selector))
+      .filter(Boolean)
+      .forEach((element) => observer?.observe(element));
+    return () => {
+      window.removeEventListener("resize", inspectLayout);
+      window.removeEventListener("scroll", inspectLayout, true);
+      observer?.disconnect();
+    };
+  }, []);
+
 
 
   return (
-    <div className={`plivex-dashboard min-h-screen bg-slate-50 text-slate-900 ${isDark ? "dark" : ""}`} data-theme={isDark ? "dark" : "light"}>
-      <aside className="plivex-review-sidebar fixed inset-y-0 left-0 z-30 hidden w-64 flex-col overflow-y-auto border-r border-[#E5E7EB] bg-white md:flex">
+    <div data-testid="dashboard-layout" className={`plivex-dashboard flex h-[100dvh] min-h-0 w-full flex-col overflow-hidden bg-slate-50 text-slate-900 md:flex-row ${isDark ? "dark" : ""}`} data-theme={isDark ? "dark" : "light"}>
+      <aside data-testid="dashboard-sidebar" aria-label="Workspace sidebar" className="plivex-review-sidebar relative z-30 hidden h-full min-h-0 w-64 shrink-0 flex-col overflow-y-auto overscroll-y-contain border-r border-[#E5E7EB] bg-white md:flex">
         <div className="flex items-center gap-2.5 px-5 py-6">
           <Logo className="h-9 w-9" />
           <div><p className="text-[16px] font-bold tracking-[-0.03em]">Plivex</p><p className="text-[10px] text-slate-400">Enterprise billing</p></div>
@@ -217,10 +265,10 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
         </div>
       </aside>
 
-      <div className="md:pl-64">
-        <WorkspaceHeader asHeading={!workspacePage} title={currentLabel || workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
-          features={workspaceFeaturesReady ? workspaceFeatures : null} isDark={isDark} setIsDark={setIsDark} onCreate={go} />
-        <main className="plivex-dashboard-main p-4 sm:p-6 !pb-[calc(9rem+env(safe-area-inset-bottom))] md:!pb-24">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col md:h-full">
+        <div className="shrink-0"><WorkspaceHeader asHeading={!workspacePage} title={currentLabel || workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
+          features={workspaceFeaturesReady ? workspaceFeatures : null} isDark={isDark} setIsDark={setIsDark} onCreate={go} /></div>
+        <main ref={dashboardMainRef} data-testid="dashboard-main" className="plivex-dashboard-main min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6 !pb-[calc(9rem+env(safe-area-inset-bottom))] md:!pb-24">
           {workspacePage ? <><ModuleSummaries key={user?.workspace_id} items={directory.items} ready={directory.ready} />{workspacePage}</> : <>
           {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={teamUnlocked} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}

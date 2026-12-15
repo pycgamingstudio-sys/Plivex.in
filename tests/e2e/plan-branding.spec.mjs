@@ -108,6 +108,52 @@ test("main workspace pricing renders both white-background plan marks on mobile"
   }
 });
 
+
+test("desktop dashboard sidebar and main content scroll independently and stay viewport-anchored", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await mockWorkspace(page);
+  await page.goto("/dashboard");
+  const root = page.getByTestId("dashboard-layout");
+  const sidebar = page.getByTestId("dashboard-sidebar");
+  const main = page.getByTestId("dashboard-main");
+  await expect(root).toBeVisible();
+  await expect(sidebar).toBeVisible();
+  await expect(main).toBeVisible();
+
+  const contract = await page.evaluate(() => ({
+    sidebarPosition: getComputedStyle(document.querySelector('[data-testid="dashboard-sidebar"]')).position,
+    sidebarOverflow: getComputedStyle(document.querySelector('[data-testid="dashboard-sidebar"]')).overflowY,
+    mainOverflow: getComputedStyle(document.querySelector('[data-testid="dashboard-main"]')).overflowY,
+    shellHeight: document.querySelector('[data-testid="dashboard-layout"]').clientHeight,
+    viewportHeight: window.innerHeight,
+    pageScrollTop: document.scrollingElement.scrollTop,
+  }));
+  expect(contract.sidebarPosition).not.toBe("fixed");
+  expect(["auto", "scroll"]).toContain(contract.sidebarOverflow);
+  expect(["auto", "scroll"]).toContain(contract.mainOverflow);
+  expect(contract.shellHeight).toBeGreaterThanOrEqual(contract.viewportHeight - 1);
+  expect(contract.pageScrollTop).toBe(0);
+
+  await page.evaluate(() => {
+    const sidebarNode = document.querySelector('[data-testid="dashboard-sidebar"]');
+    const mainNode = document.querySelector('[data-testid="dashboard-main"]');
+    const sidebarSpacer = document.createElement("div");
+    sidebarSpacer.style.height = "1200px";
+    const mainSpacer = document.createElement("div");
+    mainSpacer.style.height = "1600px";
+    sidebarNode.append(sidebarSpacer);
+    mainNode.append(mainSpacer);
+    mainNode.scrollTop = 400;
+  });
+  const mainScroll = await main.evaluate((node) => node.scrollTop);
+  expect(mainScroll).toBeGreaterThan(0);
+  expect(await sidebar.evaluate((node) => node.scrollTop)).toBe(0);
+  await sidebar.evaluate((node) => { node.scrollTop = 250; });
+  expect(await sidebar.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  expect(await main.evaluate((node) => node.scrollTop)).toBe(mainScroll);
+  expect(await page.evaluate(() => document.scrollingElement.scrollTop)).toBe(0);
+});
+
 test("workspace route loading uses verified shine and respects reduced motion", async ({ page }) => {
   const backend = await mockWorkspace(page);
   backend.setPlan("pro");
