@@ -147,7 +147,8 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       } : null,
       taxContext: taxMode === "published" ? {
         countryCode, mode:"automatic", taxMode:"taxable", priceMode:"exclusive",
-        taxTreatment:"standard", taxCategory:"standard-rated",
+        taxTreatment:currentPricing?.tax_snapshot?.treatment || taxTreatment,
+        taxCategory:taxCategoryId,taxCategoryConfirmed:taxTreatmentConfirmed,
         taxCode:isIndia ? "GST_" + form.taxRate : null,
         indiaSupplyType:isIndia ? supply : null,
         destinationJurisdiction:countryCode === "US"
