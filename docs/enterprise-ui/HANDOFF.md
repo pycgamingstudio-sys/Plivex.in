@@ -142,3 +142,5 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - Validate workflow: FAILED only at the existing tax-api-integration Edge Function typecheck; this is outside the UI-only scope and was not modified. No tax, migration, Edge Function, production, billing, permission or Nova UI files were changed.
 - Step 3 navigation shell: DONE. Step 6 module navigation: DONE. Step 7 Phase A Sell/Customers PageShell: DONE. Step 12 automated route/legacy/360px QA: DONE.
 - Manual real-account and physical-device checks remain UNVERIFIED; no production deployment or PR merge performed.
+
+- Final Validate browser smoke identified one stale assertion expecting Home active after navigating to `/workspace/tasks`; the module registry correctly maps Tasks to Apps. Updated the E2E expectation to Apps. No app behavior change.
