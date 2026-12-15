@@ -20,9 +20,13 @@ test("ordinary Hello is recognized by the existing link handshake parser", () =>
   assert.equal(result.code, "");
 });
 
-test("the migration routes a link-shaped message through the linked path for an active linked sender", () => {
-  assert.match(migration, /if operation = 'link' and not exists \([\s\S]*?l\.state = 'linked'[\s\S]*?l\.expires_at > now\(\)[\s\S]*?main_workspace_wa_entitled\(l\.workspace_id\)[\s\S]*?\) then/i);
+test("a linked sender bypasses the link-review path for ordinary repeated messages", () => {
+  assert.match(migration, /if operation = 'link' and \([\s\S]*?not exists \([\s\S]*?l\.state = 'linked'[\s\S]*?l\.expires_at > now\(\)[\s\S]*?main_workspace_wa_entitled\(l\.workspace_id\)/i);
   assert.match(migration, /select \*\s+into row_link\s+from public\.nova_wa_links\s+where sender_hash = sender\s+and state = 'linked'/i);
+});
+
+test("a different still-valid pending code is still sent to link review", () => {
+  assert.match(migration, /or exists \([\s\S]*?from public\.nova_wa_links pending[\s\S]*?pending\.code_hash = digest[\s\S]*?pending\.state = 'waiting'[\s\S]*?pending\.expires_at > now\(\)/i);
 });
 
 test("the linked-sender bypass retains membership and entitlement checks", () => {
