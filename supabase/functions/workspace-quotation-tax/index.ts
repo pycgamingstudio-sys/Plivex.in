@@ -86,6 +86,11 @@ Deno.serve(async(req:Request)=>{
       : countryCode;
     if(regional&&!/^[A-Z]{2}$/.test(jurisdictionId))
       return json({error:"Enter the customer state or province for this quotation"},422,origin);
+    if(countryCode==="US"&&(!String(body.tax_county||"").trim()||!String(body.tax_city||"").trim()
+      ||body.collection_obligation_attested!==true||body.nexus_confirmed!==true||body.product_taxability_confirmed!==true))
+      return json({error:"US tax estimates require destination county and city plus explicit nexus, product-taxability and collection-obligation confirmations",code:"US_TAX_CONFIRMATIONS_REQUIRED"},422,origin);
+    if(countryCode==="CA"&&body.collection_obligation_attested!==true)
+      return json({error:"Confirm the GST/HST collection obligation for the selected destination province",code:"COLLECTION_OBLIGATION_ATTESTATION_REQUIRED"},422,origin);
     const taxCode=String(body.tax_code||"").trim();
     const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard")).replace("standard-rated","standard");
     const authorization=req.headers.get("Authorization")||"";
@@ -113,7 +118,8 @@ Deno.serve(async(req:Request)=>{
     },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
     if(!resolved.ok)return json({error:resolved.message||"No effective verified tax rule is available",code:resolved.code},422,origin);
     let components=resolved.rule.components;
-    const baselineOnly=components.every((component:any)=>component.baselineOnly===true);
+    const baselineOnly=components.length>0&&components.every((component:any)=>component.baselineOnly===true);
+    const baselineEstimate=baselineOnly&&!["IN","AE","SG"].includes(countryCode);
     if(countryCode==="IN"){
       const supply=String(body.india_supply_type||"").toUpperCase();
       const totalRateBps=components.reduce((sum:number,component:any)=>sum+component.rateBps,0);
@@ -147,14 +153,14 @@ Deno.serve(async(req:Request)=>{
     const taxSnapshot={
       countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
       effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-      treatment,components,status:resolved.mode,taxableMinor,taxMinor,totalRateBps,
+      treatment,components,status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":null,taxableMinor,taxMinor,totalRateBps,
       source:resolved.rule.source,apiRateSource:apiResolution?.provider||null,apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
       calculatedAt:new Date().toISOString(),
     };
     return json({ok:true,country_code:countryCode,currency_code:currencyCode,jurisdiction_id:jurisdictionId,
       subtotal_minor:subtotalMinor,discount_minor:body.discount_minor,shipping_minor:body.shipping_minor,
       taxable_minor:taxableMinor,tax_minor:taxMinor,tax_rate_bps:totalRateBps,total_minor:totalMinor,
-      tax_snapshot:taxSnapshot,components,status:resolved.mode},200,origin);
+      tax_snapshot:taxSnapshot,components,status:baselineEstimate?"baseline_estimate":resolved.mode},200,origin);
   }catch(error){
     const message=error instanceof Error?error.message:"Unexpected quotation tax error";
     const status=message==="AUTH_REQUIRED"?401:
