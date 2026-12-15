@@ -59,6 +59,20 @@ test("US API rate requires postal code and explicit nexus and taxability confirm
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test("a fresh matching cache fallback is accepted and explicitly marked degraded", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({
+    ok: true, provider: "avatcado", cache_status: "FALLBACK_FRESH", degraded: true,
+    data: { source_updated_at: "2026-12-01T00:00:00Z", data: { standard_rate: 20, effective_from: "2026-01-01", effective_to: "2027-01-01" } },
+  }), { status: 200 });
+  try {
+    const result = await resolveApiTaxRate(input);
+    assert.equal(result.component.rateBps, 2000);
+    assert.equal(result.cacheStatus, "FALLBACK_FRESH");
+    assert.equal(result.degraded, true);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
 test("provider stale-cache responses are rejected instead of used for tax calculation", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
