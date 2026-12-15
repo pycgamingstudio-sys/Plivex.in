@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { extractPartialJsonStringField, parseAssistantSseBlock, streamAssistantChat } from "./assistant-streaming.mjs";
 
 test("extracts partial JSON reply text and decodes escapes", () => {
-  assert.equal(extractPartialJsonStringField('{"reply":"Hello\nworld\\\"!'), "Hello\nworld\"!");
+  assert.equal(extractPartialJsonStringField('{"reply":"Hello\\nworld\\\"!'), "Hello\nworld\"!");
   const escapedPath = JSON.stringify({ reply: "folder\\file" });
   assert.equal(extractPartialJsonStringField(escapedPath), "folder\\file");
-  assert.equal(extractPartialJsonStringField('{"reply":"Hello\nwo'), "Hello\nwo");
+  assert.equal(extractPartialJsonStringField('{"reply":"Hello\\nwo'), "Hello\nwo");
 });
 
 test("parses named SSE events and data payloads", () => {
