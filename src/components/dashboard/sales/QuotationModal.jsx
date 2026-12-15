@@ -116,6 +116,20 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
         discountMinor: currentPricing.discount_minor, shippingMinor: currentPricing.shipping_minor,
         taxMinor: currentPricing.tax_minor, totalMinor: currentPricing.total_minor,
       } : null,
+      taxContext: {
+        countryCode, mode:"automatic", taxMode:"taxable", priceMode:"exclusive",
+        taxTreatment:"standard", taxCategory:"standard-rated",
+        taxCode:isIndia ? "GST_" + form.taxRate : null,
+        indiaSupplyType:isIndia ? supply : null,
+        destinationJurisdiction:countryCode === "US"
+          ? { state:destination.trim().split("-").pop().toUpperCase(), city:taxCity.trim(), county:taxCounty.trim(), postalCode:taxPostalCode.trim() }
+          : countryCode === "CA" ? { province:destination.trim().split("-").pop().toUpperCase() } : {},
+        collectionObligationAttested:collectionAttested,
+        nexusConfirmed, productTaxabilityConfirmed,
+        placeOfSupply:regional ? destination.trim() : "",
+        placeOfSupplyConfirmed:false, taxCategoryConfirmed:false,
+        registrationConfirmed:false, taxDetailsConfirmed:false,
+      },
       items: form.items, shipping, flatDiscount: flatDisc, pctDiscount: Number(form.pctDiscount) || 0,
       terms: form.terms, bank: form.bank, notes: form.notes, attachmentName: form.attachmentName, signature: form.signature,
       design: selectedDesign, business: loadState(KEYS.businessProfile, {}) || {},
