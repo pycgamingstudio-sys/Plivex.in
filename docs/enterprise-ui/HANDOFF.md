@@ -8,7 +8,7 @@ Preserve every existing workflow and business result.
 |0|Audit|DONE|95649d2|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |1|Design system|DONE|436e3a8|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |2|Registry|DONE|3a0cd25|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|3|Navigation|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|3|Navigation|IN PROGRESS|44f01fb + test fix|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |4|Apps|NOT STARTED|—|—|
 |5|Home|NOT STARTED|—|—|
 |6|Merges|NOT STARTED|—|—|
@@ -20,7 +20,7 @@ Preserve every existing workflow and business result.
 |12|QA|NOT STARTED|—|—|
 
 ## IN PROGRESS
-Step 3. WorkspaceHeader.jsx, MobileWorkspaceNav.jsx, Dashboard.jsx and AppLayout.jsx host the shared navigation. AuthContext exposes one current membership only. Keep the workspace panel read-only until a supported switching operation exists. Notification links await Step 9. Nova and invoice editor have dedicated layouts.
+44f01fb failed old four-label and inline country tests. Both updated to check the shared header and five labels. Focused rerun passed 5/5. WorkspaceHeader.jsx, MobileWorkspaceNav.jsx, Dashboard.jsx and AppLayout.jsx host the shared navigation. AuthContext exposes one current membership only. Keep the workspace panel read-only until a supported switching operation exists. Notification links await Step 9. Nova and invoice editor have dedicated layouts.
 
 ## NEXT STEP
 Replace More with a searchable directory in src/pages/WorkspaceApps.jsx powered by useModuleDirectory. Route /workspace/more and /platform to it without dropping deep links. Test nested tool access, paywall and Back.

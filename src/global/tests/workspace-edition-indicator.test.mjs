@@ -7,8 +7,11 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 test("single workspace dashboard displays the selected country without an India-only identity", () => {
   const dashboard = read("../../pages/Dashboard.jsx");
   const authAdapter = read("../../api/auth-adapter.js");
-  assert.match(dashboard, /getCountryByCode\(user\?\.country_code\)/);
-  assert.match(dashboard, /Workspace · \{getCountryByCode\(user\?\.country_code\)\?\.name \|\| "Choose country"\}/);
+  const header = read("../../components/workspace/WorkspaceHeader.jsx");
+  assert.match(dashboard, /<WorkspaceHeader/);
+  assert.match(header, /getCountryByCode\(user\?\.country_code\)/);
+  assert.match(header, /data-testid="active-workspace-edition".*\{country\}/);
+  assert.doesNotMatch(header, /India Workspace/);
   assert.doesNotMatch(dashboard, /India Workspace/);
   assert.match(authAdapter, /workspace_settings/);
   assert.match(authAdapter, /workspaceSettings\?\.country_code/);
