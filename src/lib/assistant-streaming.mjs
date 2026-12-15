@@ -42,13 +42,19 @@ export function extractPartialJsonStringField(source, field = "reply") {
   return value;
 }
 
-export async function streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl = fetch }) {
-  const response = await fetchImpl(url, {
+export async function streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl = fetch, retryCount = 0 }) {
+  let response;
+  try {
+    response = await fetchImpl(url, {
     method: "POST",
     headers: { Authorization: `Bearer ${accessToken}`, apikey: anonKey, "Content-Type": "application/json", Accept: "text/event-stream" },
     body: JSON.stringify(body || {}),
     signal,
-  });
+    });
+  } catch (error) {
+    if (!signal?.aborted && retryCount < 1) return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
+    throw error;
+  }
   if (!response.ok) {
     const payload = await response.json().catch(() => ({}));
     throw new Error(String(payload?.error || `Assistant request failed (${response.status}).`));
@@ -94,11 +100,15 @@ export async function streamAssistantChat({ url, anonKey, accessToken, body, sig
     buffer += decoder.decode();
     if (buffer.trim()) consume(buffer);
   } catch (error) {
+    if (!signal?.aborted && retryCount < 1 && (error instanceof TypeError || error?.name === "NetworkError")) {
+      return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
+    }
     if (error && typeof error === "object") error.partialReply = lastVisiblePartial;
     throw error;
   } finally {
     try { reader.releaseLock(); } catch { /* stream already released */ }
   }
+  if (!result && !signal?.aborted && retryCount < 1) return streamAssistantChat({ url, anonKey, accessToken, body, signal, onPartial, fetchImpl, retryCount: retryCount + 1 });
   if (!result) {
     const error = new Error("Assistant stream ended before a final response was received.");
     error.partialReply = lastVisiblePartial;
