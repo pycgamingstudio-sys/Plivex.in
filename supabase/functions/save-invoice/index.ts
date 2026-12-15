@@ -152,7 +152,7 @@ Deno.serve(async (req: Request) => {
             id: apiResolution.component.id, version: "provider-api-baseline",
             countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
             treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
-            effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
+            effectiveFrom: apiResolution.effectiveFrom || taxDate, effectiveTo: apiResolution.effectiveTo || null, source: apiResolution.component.source,
             reviewedOn: null, reviewedBy: null, status: "verified",
             components: apiResolution.components,
           },
@@ -189,6 +189,9 @@ Deno.serve(async (req: Request) => {
         taxResult = calculateInvoiceGlobalTax(taxInput, taxProfile);
         if (taxResult.ok) {
           taxResult.apiRateSource = resolvedFromApi ? apiResolution?.provider : null;
+          taxResult.apiSourceUpdatedAt = resolvedFromApi ? apiResolution?.sourceUpdatedAt : null;
+          taxResult.apiEffectiveFrom = resolvedFromApi ? apiResolution?.effectiveFrom : null;
+          taxResult.apiEffectiveTo = resolvedFromApi ? apiResolution?.effectiveTo : null;
           taxResult.apiCacheStatus = resolvedFromApi ? apiResolution?.cacheStatus : null;
           taxResult.apiCacheDegraded = resolvedFromApi ? apiResolution?.degraded : false;
           taxResult.invoiceDate = taxDate;
