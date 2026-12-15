@@ -3,7 +3,7 @@
 **Issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
 **Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
 **Branch:** `feat/part1-seven-country-tax-foundation`  
-**Latest reviewed branch commit:** `399c2d9de7854beeb137a22ac8dd5150dff3ddc1`  
+**Latest reviewed branch commit:** `620dc3f74004e956d9078409a8db8feb49871471`  
 **Status:** Part 1 remains in progress. Parts 2 and 3 have not been started.
 
 ## Scope boundary
