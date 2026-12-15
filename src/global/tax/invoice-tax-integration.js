@@ -326,6 +326,15 @@ export function calculateInvoiceGlobalTax(invoice, workspaceProfile) {
           jurisdictionAttestedByUser: true,
           collectionObligationAttestedByUser: config.collectionObligationAttested === true,
         } : {}),
+        ...(countryCode === "US" && config.apiRateVerified === true ? {
+          apiRateVerified:true, resolvedRuleSource:"api",
+          jurisdictionId:String(config.destinationJurisdiction?.state || "").trim().toUpperCase(),
+          jurisdictionAttestedByUser:true,
+          collectionObligationAttestedByUser:config.collectionObligationAttested === true,
+          destinationJurisdiction:config.destinationJurisdiction,
+          nexusConfirmed:config.nexusConfirmed === true,
+          productTaxabilityConfirmed:config.productTaxabilityConfirmed === true,
+        } : {}),
         priceMode: config.priceMode,
       });
     }
