@@ -109,26 +109,45 @@ Deno.serve(async (req: Request) => {
         nexusConfirmed: taxConfig.nexusConfirmed === true,
         productTaxabilityConfirmed: taxConfig.productTaxabilityConfirmed === true,
       }) : null;
+      const apiIsBaselineOnly = Array.isArray(apiResolution?.components)
+        && apiResolution.components.length > 0
+        && apiResolution.components.every((component: any) => component.baselineOnly === true);
+      const registryResolution = !noTaxRequested && (!apiResolution || apiIsBaselineOnly)
+        ? await resolveSupabaseTaxRule(taxDb, {
+          countryCode, jurisdictionId: taxJurisdiction, invoiceDate: taxDate,
+          treatment: taxTreatment,
+          taxCode: typeof taxConfig.taxCode === "string" ? taxConfig.taxCode : null,
+          taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
+        }, draftMode)
+        : null;
+      const resolvedFromApi = Boolean(apiResolution && !apiIsBaselineOnly);
       const resolved = noTaxRequested ? {
         ok: true as const, mode: "verified" as const,
         rule: { id:"no-tax-confirmation", version:"1", countryCode, currencyCode:baseCurrencyCode, jurisdictionId:taxJurisdiction, treatment:"no-tax", taxCategoryId:null, effectiveFrom:taxDate, effectiveTo:null, source:"seller-attestation", reviewedOn:null, reviewedBy:null, status:"verified", components:[] },
-      } : !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." } : apiResolution ? {
-        ok: true as const,
-        mode: "verified" as const,
-        rule: {
-          id: apiResolution.component.id, version: "provider-api",
-          countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
-          treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
-          effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
-          reviewedOn: null, reviewedBy: null, status: "verified",
-          components: apiResolution.components,
-        },
-      } : await resolveSupabaseTaxRule(taxDb, {
-        countryCode, jurisdictionId: taxJurisdiction, invoiceDate: taxDate,
-        treatment: taxTreatment,
-        taxCode: typeof taxConfig.taxCode === "string" ? taxConfig.taxCode : null,
-        taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
-      }, draftMode);
+      } : !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." }
+        : apiResolution && !apiIsBaselineOnly ? {
+          ok: true as const,
+          mode: "verified" as const,
+          rule: {
+            id: apiResolution.component.id, version: "provider-api",
+            countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
+            treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
+            effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
+            reviewedOn: null, reviewedBy: null, status: "verified",
+            components: apiResolution.components,
+          },
+        } : registryResolution?.ok ? registryResolution : apiResolution ? {
+          ok: true as const,
+          mode: "verified" as const,
+          rule: {
+            id: apiResolution.component.id, version: "provider-api-baseline",
+            countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
+            treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
+            effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
+            reviewedOn: null, reviewedBy: null, status: "verified",
+            components: apiResolution.components,
+          },
+        } : registryResolution || { ok:false as const, code:"TAX_RULE_UNAVAILABLE", message:"No effective tax rule is available for this country and date." };
       let taxResult: any;
       if (!resolved.ok) {
         taxResult = { ok:false, status:"needs_review", code:resolved.code, message:resolved.message };
@@ -148,7 +167,7 @@ Deno.serve(async (req: Request) => {
           ...taxConfig,
           countryCode,
           mode: useVerifiedRegistryRule ? "automatic" : "manual",
-          resolvedRuleSource: apiResolution ? "api" : "supabase",
+          resolvedRuleSource: resolvedFromApi ? "api" : "supabase",
           baselineOnly,
           ruleMode: resolved.mode,
           resolvedRule: useVerifiedRegistryRule ? { ...resolved.rule, verified: true } : null,
@@ -160,9 +179,9 @@ Deno.serve(async (req: Request) => {
         };
         taxResult = calculateInvoiceGlobalTax(taxInput, taxProfile);
         if (taxResult.ok) {
-          taxResult.apiRateSource = apiResolution ? apiResolution.provider : null;
-          taxResult.apiCacheStatus = apiResolution ? apiResolution.cacheStatus : null;
-          taxResult.apiCacheDegraded = apiResolution ? apiResolution.degraded : false;
+          taxResult.apiRateSource = resolvedFromApi ? apiResolution?.provider : null;
+          taxResult.apiCacheStatus = resolvedFromApi ? apiResolution?.cacheStatus : null;
+          taxResult.apiCacheDegraded = resolvedFromApi ? apiResolution?.degraded : false;
           taxResult.invoiceDate = taxDate;
           taxResult.ruleSnapshot = {
             id: resolved.rule.id, version: resolved.rule.version,
