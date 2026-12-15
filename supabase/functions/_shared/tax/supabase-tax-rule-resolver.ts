@@ -5,7 +5,7 @@ import { isDraftTaxRulesAllowed } from "./draft-tax-policy.mjs";
  * explicitly labelled draft_test and must never be treated as production-published.
  */
 const validDate = (value: unknown): value is string => { if (typeof value !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false; const date = new Date(value + "T00:00:00.000Z"); return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value; };
-type TaxRuleComponent = { id:string; name:string; rateBps:number; source:string | null };
+type TaxRuleComponent = { id:string; name:string; rateBps:number; source:string | null; baselineOnly:boolean };
 type ResolvedTaxRule = {
   id:string; version:string; countryCode:string; currencyCode:string; jurisdictionId:string;
   treatment:string; effectiveFrom:string; effectiveTo:string | null; source:string | null;
@@ -22,7 +22,7 @@ const COUNTRY_CURRENCY: Record<string,string> = { IN:"INR", US:"USD", GB:"GBP", 
 const CANADA_COMPONENT_SOURCES: Record<string,string> = {
   "BC:PST_BC": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/12035_03",
   "MB:RST_MB": "https://www.gov.mb.ca/finance/taxation/taxes/retail.html",
-  "SK:PST_SK": "https://sets.saskatchewan.ca/rptp/portal/footer/taxinformation/provincial-sales-tax/",
+  "SK:PST_SK": "https://sets.saskatchewan.ca/rptp/portal/footer/taxinformation/provincial-sales-tax/!ut/p/z0/04_Sj9CPykssy0xPLMnMz0vMAfIjo8ziTRw93A2cgg38LSxDDA0Cg928w8LMnI0N_Iz1C7IdFQFO_Ess/",
   "QC:QST_QC": "https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/tables-of-gst-and-qst-rates/",
 };
 const TAX_CATEGORY_RULE_CODES: Record<string,Record<string,Record<string,string>>> = {
@@ -145,6 +145,7 @@ export async function resolveSupabaseTaxRule(
       status:first.status, components:components.map((c: any)=>({
         id:String(c.id), name:String(c.name || c.id), rateBps:Number(c.rateBps),
         source:CANADA_COMPONENT_SOURCES[`${first.jurisdiction_id}:${String(c.id)}`] || String(c.source || first.source_url || ""),
+        baselineOnly:c.baselineOnly === true,
       })),
     },
   };
