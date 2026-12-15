@@ -121,7 +121,7 @@ begin
     where public.api_cache_vault.refresh_lease_until is null
        or public.api_cache_vault.refresh_lease_until <= now()
   returning refresh_token into v_claimed;
-  return v_claimed = p_refresh_token;
+  return coalesce(v_claimed = p_refresh_token, false);
 end;
 $$;
 
