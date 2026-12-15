@@ -76,7 +76,7 @@ begin
   if v_user is null then return jsonb_build_object('ok',false,'reason','unauthenticated'); end if;
   select role into v_role from global.workspace_members
     where workspace_id=p_workspace_id and user_id=v_user and status='active' limit 1;
-  if v_role not in ('owner','admin') then return jsonb_build_object('ok',false,'reason','admin_required'); end if;
+  if v_role is null or v_role not in ('owner','admin') then return jsonb_build_object('ok',false,'reason','admin_required'); end if;
   if p_period_start is null or length(coalesce(p_reason,''))>500 then
     return jsonb_build_object('ok',false,'reason','invalid_period');
   end if;
@@ -193,7 +193,7 @@ begin
   if v_user is null then return jsonb_build_object('ok',false,'reason','unauthenticated'); end if;
   select role into v_role from global.workspace_members
     where workspace_id=p_workspace_id and user_id=v_user and status='active' limit 1;
-  if v_role not in ('owner','admin','accountant') then
+  if v_role is null or v_role not in ('owner','admin','accountant') then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   if p_entry_id is null or p_idempotency_key is null
