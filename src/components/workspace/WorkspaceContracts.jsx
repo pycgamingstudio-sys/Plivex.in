@@ -102,8 +102,8 @@ export default function WorkspaceContracts() {
       setLink(data.signUrl); refresh(n=>n+1);
     } catch (issue) { setError(issue.message); } finally { setBusy(false); }
   };
-  return <div className="mx-auto max-w-4xl space-y-4 p-4">
-    <h1 className="text-2xl font-bold">Contracts</h1><p>Electronic signatures need legal review for your country and document type.</p>
+  return <PageShell title="Contracts" subtitle="Electronic signatures need legal review for your country and document type." group="sell">
+
     {error && <p role="alert">{error} <button onClick={()=>{setError("");refresh(n=>n+1);}}>Retry</button></p>}
     {notice && <p role="status">{notice}</p>}
     <form className={panel} onSubmit={submit("create")}><h2 className="font-semibold">New contract</h2>

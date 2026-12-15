@@ -132,8 +132,8 @@ export default function WorkspaceSupport() {
     }
   };
 
-  return <div className="space-y-4">
-    <h1 className="text-xl font-bold">{customerId ? "Customer tickets" : "Support tickets"}</h1>
+  return <PageShell title={customerId ? "Customer tickets" : "Support tickets"} subtitle="Track customer requests, response ownership and service status." group="customers">
+
     {(customerId || requested) && <Link to="/workspace/support" className="text-sm text-violet-700 underline">All tickets</Link>}
     <details className="rounded-xl border p-3 text-sm">
       <summary className="cursor-pointer font-semibold">Intake channels</summary>

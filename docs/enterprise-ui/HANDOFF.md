@@ -131,3 +131,5 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - Source parent: 15533a549fadf38dba7c817be4ee802b12a4107d. Applied shared PageShell and group metadata to Sell pages: Sales, Sales Documents, Recurring Invoices, Reminders and Contracts; Customers pages: CRM & Leads, Pipelines, Campaigns and Support.
 - Existing business logic, data operations, permission checks and screen content remain unchanged; existing page headings were moved into PageShell to avoid duplicates.
 - Added a focused test for all nine Phase A page shells. No production deploy, merge, database or Nova UI changes.
+
+- Correct two PageShell opening wrappers in Contracts and Support; previous batch had updated their closing tags but missed the opening JSX anchor.

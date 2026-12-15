@@ -24,3 +24,4 @@
 - Stabilize invoice navigation E2E selectors to target the visible responsive tab bar rather than duplicate desktop/mobile DOM copies.
 - Expand Step 12 route smoke and 360px viewport checks to every registered module destination.
 - Complete Step 7 Phase A shared PageShell rollout across Sell and Customers, with focused group metadata coverage.
+- Fix missing PageShell opening tags for Contracts and Support after CI/source review.
