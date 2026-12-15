@@ -20,7 +20,10 @@ export function normalizeTaxRequest(input) {
   const taxYearRaw = input.taxYear ?? input.tax_year ?? null;
   const taxYear = taxYearRaw === null || taxYearRaw === "" ? null : Number(taxYearRaw);
   if (taxYear !== null && (!Number.isInteger(taxYear) || taxYear < 1900 || taxYear > 2200)) throw new Error("INVALID_TAX_YEAR");
-  const region = String(input.region ?? input.state ?? input.province ?? "").trim().toUpperCase().replace(/\s+/g, " ");
+  const regionRaw = String(input.region ?? input.state ?? input.province ?? "").trim().replace(/\s+/g, " ");
+  const region = countryCode === "GB" ? regionRaw.toLowerCase() : regionRaw.toUpperCase();
+  if (countryCode === "GB" && region && !["england", "scotland"].includes(region)) throw new Error("INVALID_REGION");
+  if (countryCode === "CA" && region && !["ON","BC","AB","QC","MB","SK","NS","NB","PE","NL","YT","NT","NU"].includes(region)) throw new Error("INVALID_PROVINCE");
   const compactPostalCode = String(input.postalCode ?? input.zip ?? input.postal_code ?? "").trim().toUpperCase().replace(/\s+/g, "");
   const postalCode = countryCode === "CA" && /^[A-Z]\d[A-Z]\d[A-Z]\d$/.test(compactPostalCode)
     ? `${compactPostalCode.slice(0, 3)} ${compactPostalCode.slice(3)}`
@@ -31,15 +34,42 @@ export function normalizeTaxRequest(input) {
   if (effectiveDate && !/^\d{4}-\d{2}-\d{2}$/.test(effectiveDate)) throw new Error("INVALID_EFFECTIVE_DATE");
 
   const calculation = {};
-  const allowed = ["incomePeriod","expenses","taxModel","starter","hoursExempt","vatRegistered","weeklyHours","paidDaysOff","municipalRate","churchTax","churchRate","qbiDeduction"];
+  const allowed = [
+    "incomePeriod","expenses","taxModel","starter","hoursExempt","vatRegistered","weeklyHours","paidDaysOff",
+    "municipalRate","churchTax","churchRate","qbiDeduction","filingStatus","eiOptIn","gstRegistered",
+    "helpDebt","medicareLevyExempt","privateHealth","superRate","entityType","ageGroup","studentLoan",
+  ];
   for (const key of allowed) {
     if (input[key] !== undefined) calculation[key] = input[key];
   }
   if (calculation.incomePeriod !== undefined && !["yearly","monthly"].includes(calculation.incomePeriod)) throw new Error("INVALID_INCOME_PERIOD");
   if (calculation.expenses !== undefined && (!Number.isFinite(Number(calculation.expenses)) || Number(calculation.expenses) < 0)) throw new Error("INVALID_EXPENSES");
+  const booleanOptions = ["starter","hoursExempt","vatRegistered","qbiDeduction","eiOptIn","gstRegistered","helpDebt","medicareLevyExempt","privateHealth","churchTax"];
+  for (const key of booleanOptions) {
+    if (calculation[key] !== undefined && typeof calculation[key] !== "boolean") throw new Error(`INVALID_${key.toUpperCase()}`);
+  }
+  const numericOptions = ["weeklyHours","paidDaysOff","municipalRate","churchRate","superRate"];
+  for (const key of numericOptions) {
+    if (calculation[key] !== undefined && (!Number.isFinite(Number(calculation[key])) || Number(calculation[key]) < 0)) throw new Error(`INVALID_${key.toUpperCase()}`);
+  }
+  const stringOptions = ["taxModel","filingStatus","entityType","ageGroup","studentLoan"];
+  for (const key of stringOptions) {
+    if (calculation[key] !== undefined && (typeof calculation[key] !== "string" || !calculation[key].trim())) throw new Error(`INVALID_${key.toUpperCase()}`);
+  }
+  if (countryCode === "GB" && region) calculation.region = region;
+  if (countryCode === "CA" && region) calculation.province = region;
   return {
     countryCode, region: region || null, postalCode: postalCode || null, taxYear,
     income, amount, effectiveDate: effectiveDate || null, calculation,
+  };
+}
+
+export function buildRelTaxRequest(input) {
+  if (!input?.income) throw new Error("INCOME_REQUIRED");
+  if (input.taxYear !== null && input.taxYear !== undefined) throw new Error("REL_TAX_YEAR_NOT_SUPPORTED");
+  return {
+    url: `https://rel.tax/v1/calculate/${input.countryCode.toLowerCase()}`,
+    body: { income: Number(input.income), ...(input.calculation || {}) },
   };
 }
 
