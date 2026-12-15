@@ -89,6 +89,10 @@ Deno.serve(async(req:Request)=>{
     if(countryCode==="US"&&(!String(body.tax_county||"").trim()||!String(body.tax_city||"").trim()
       ||body.collection_obligation_attested!==true||body.nexus_confirmed!==true||body.product_taxability_confirmed!==true))
       return json({error:"US tax estimates require destination county and city plus explicit nexus, product-taxability and collection-obligation confirmations",code:"US_TAX_CONFIRMATIONS_REQUIRED"},422,origin);
+    // The connected TaxAutomator endpoint returns a ZIP-level estimate, not a
+    // complete city/county/special-district determination. Keep US tax in manual
+    // review until a provider can resolve the full destination jurisdiction.
+    if(countryCode==="US")return json({error:"The available US provider supplies ZIP-level estimates only. Full state, city, county and special-district tax must be reviewed before calculating a tax amount.",code:"US_TAX_MANUAL_REVIEW_REQUIRED"},422,origin);
     if(countryCode==="CA"&&body.collection_obligation_attested!==true)
       return json({error:"Confirm the GST/HST collection obligation for the selected destination province",code:"COLLECTION_OBLIGATION_ATTESTATION_REQUIRED"},422,origin);
     const taxCode=String(body.tax_code||"").trim();
