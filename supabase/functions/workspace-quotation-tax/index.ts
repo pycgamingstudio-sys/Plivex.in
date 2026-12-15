@@ -111,7 +111,7 @@ Deno.serve(async(req:Request)=>{
         id:apiResolution.component.id,version:"provider-api",countryCode,currencyCode,jurisdictionId,
         treatment,taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
         effectiveFrom:body.issue_date,effectiveTo:null,source:apiResolution.component.source,
-        reviewedOn:null,reviewedBy:null,status:"verified",components:[apiResolution.component],
+        reviewedOn:null,reviewedBy:null,status:"verified",components:apiResolution.components,
       },
     }:await resolveSupabaseTaxRule(admin,{
       countryCode,jurisdictionId,invoiceDate:body.issue_date,treatment,taxCode:taxCode||null,
