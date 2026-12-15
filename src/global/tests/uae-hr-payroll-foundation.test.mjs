@@ -30,3 +30,20 @@ test("UAE gratuity calculation is based on basic salary, excludes unpaid absence
   assert.match(sql, /greatest\(years - 5,0\) \* 30/);
   assert.match(sql, /p_basic_monthly \* 24/);
 });
+
+test("UAE compliance adapters fail closed without provider specs or cohort-matched verified pension rules", async () => {
+  const sql = await readFile(migrationPath, "utf8");
+  assert.match(sql, /workspace_hr_uae_wps_providers/);
+  assert.match(sql, /workspace_hr_uae_wps_batches/);
+  assert.match(sql, /integration_mode in \('api','sif_file'\)/);
+  assert.match(sql, /provider_spec_verified_at/);
+  assert.match(sql, /independent_provider_review_required/);
+  assert.match(sql, /pension_first_insured_date/);
+  assert.match(sql, /pension_employment_sector/);
+  assert.match(sql, /first_insured_from/);
+  assert.match(sql, /first_insured_to/);
+  assert.match(sql, /source_checked_at>=now\(\)-interval '30 days'/);
+  assert.match(sql, /independent_rule_review_required/);
+  assert.match(sql, /salary_below_rule_minimum/);
+  assert.match(sql, /'applied_to_payroll',false/);
+});
