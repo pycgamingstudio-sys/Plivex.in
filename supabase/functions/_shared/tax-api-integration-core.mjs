@@ -105,7 +105,10 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
   }
   try {
     if (!await repository.reserveQuota(workspaceId, providerKey, quotaLimit)) throw new CacheExecutionError("MONTHLY_QUOTA_LIMIT_REACHED");
-    const raw = await fetcher();
+    const beforeRetry = async () => {
+      if (!await repository.reserveQuota(workspaceId, providerKey, quotaLimit)) throw new CacheExecutionError("MONTHLY_QUOTA_LIMIT_REACHED");
+    };
+    const raw = await fetcher(beforeRetry);
     const normalized = raw?.provider && raw?.country_code ? raw : normalizeProviderResponse(providerKey, normalizedInput.countryCode, raw);
     const payloadHash = await sha256Hex(normalized);
     const stored = await repository.store({ workspaceId, providerKey, cacheKey, inputHash, responsePayload: normalized, payloadHash, refreshToken });

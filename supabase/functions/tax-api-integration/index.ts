@@ -4,8 +4,8 @@ import { executeWithCache, normalizeProviderResponse, normalizeTaxRequest } from
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
 type NormalizedInput = ReturnType<typeof normalizeTaxRequest>;
 type ProviderResult = Record<string, unknown>;
-type TaxRateProvider = { providerKey: ProviderKey; fetchRate(input: NormalizedInput): Promise<ProviderResult> };
-type PayrollTaxProvider = { providerKey: "rel_tax"; calculate(input: NormalizedInput): Promise<ProviderResult> };
+type TaxRateProvider = { providerKey: ProviderKey; fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> };
+type PayrollTaxProvider = { providerKey: "rel_tax"; calculate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> };
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","http://localhost:5173","http://127.0.0.1:5173"]);
 const allowedOrigin = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:workers|pages)\.dev$/.test(origin);
@@ -27,9 +27,10 @@ class ProviderError extends Error {
   constructor(code: string, status = 0) { super(code); this.code = code; this.status = status; }
 }
 
-async function requestJson(url: string, init: RequestInit, retries = 2): Promise<Record<string, unknown>> {
+async function requestJson(url: string, init: RequestInit, retries = 2, beforeRetry?: () => Promise<void>): Promise<Record<string, unknown>> {
   let lastError: unknown = new ProviderError("UPSTREAM_UNAVAILABLE");
   for (let attempt = 0; attempt <= retries; attempt++) {
+    if (attempt > 0 && beforeRetry) await beforeRetry();
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -59,7 +60,7 @@ async function requestJson(url: string, init: RequestInit, retries = 2): Promise
 
 class TaxAutomatorProvider implements TaxRateProvider {
   providerKey: ProviderKey = "taxautomator";
-  async fetchRate(input: NormalizedInput): Promise<ProviderResult> {
+  async fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     const apiKey = Deno.env.get("TAXAUTOMATOR_API_KEY");
     const projectId = Deno.env.get("TAXAUTOMATOR_PROJECT_ID");
     if (!apiKey || !projectId) throw new ProviderError("TAXAUTOMATOR_NOT_CONFIGURED");
@@ -72,7 +73,7 @@ class TaxAutomatorProvider implements TaxRateProvider {
     return await requestJson(url.toString(), {
       method: "GET",
       headers: { Authorization: `Bearer ${apiKey}`, "X-Project-ID": projectId },
-    });
+    }, 2, beforeRetry);
   }
 }
 
@@ -82,24 +83,24 @@ class AvatcadoProvider implements TaxRateProvider {
     const apiKey = Deno.env.get("AVATCADO_API_KEY");
     if (!apiKey) throw new ProviderError("AVATCADO_NOT_CONFIGURED");
     const url = `https://api.avatcado.com/v1/rates/${encodeURIComponent(input.countryCode)}`;
-    return await requestJson(url, { method: "GET", headers: { Authorization: `Bearer ${apiKey}` } });
+    return await requestJson(url, { method: "GET", headers: { Authorization: `Bearer ${apiKey}` } }, 2, beforeRetry);
   }
 }
 
 class RelTaxProvider implements PayrollTaxProvider {
   providerKey = "rel_tax" as const;
-  async calculate(input: NormalizedInput): Promise<ProviderResult> {
+  async calculate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     if (!input.income) throw new ProviderError("INCOME_REQUIRED");
     const body = { income: Number(input.income), ...(input.taxYear ? { taxYear: input.taxYear } : {}), ...(input.calculation || {}) };
     return await requestJson(`https://rel.tax/v1/calculate/${input.countryCode.toLowerCase()}`, {
       method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
-    });
+    }, 2, beforeRetry);
   }
 }
 
 class CacheVaultService {
   constructor(private admin: any) {}
-  async execute(workspaceId: string, provider: ProviderKey, input: NormalizedInput, fetcher: () => Promise<ProviderResult>) {
+  async execute(workspaceId: string, provider: ProviderKey, input: NormalizedInput, fetcher: (beforeRetry: () => Promise<void>) => Promise<ProviderResult>) {
     const admin = this.admin;
     const repository = {
       async read(workspaceId: string, providerKey: ProviderKey, cacheKey: string) {
@@ -136,7 +137,7 @@ class CacheVaultService {
       },
     };
     const monthlyLimit = Number(Deno.env.get(`TAX_API_MONTHLY_LIMIT_${provider.toUpperCase()}`) || (provider === "rel_tax" ? 2000 : 5000));
-    return await executeWithCache({workspaceId,providerKey:provider,normalizedInput:input,repository,fetcher,quotaLimit:monthlyLimit});
+    return await executeWithCache({workspaceId,providerKey:provider,normalizedInput:input,repository,fetcher:(beforeRetry: () => Promise<void>) => fetcher(beforeRetry),quotaLimit:monthlyLimit});
   }
 }
 async function authenticate(req: Request) {
@@ -157,15 +158,15 @@ async function authenticate(req: Request) {
   return { admin, user, workspaceId: String(profile.workspace_id) };
 }
 
-function providerFor(action: string, country: string): { key: ProviderKey; fetcher: (input: NormalizedInput) => Promise<ProviderResult> } {
+function providerFor(action: string, country: string): { key: ProviderKey; fetcher: (input: NormalizedInput, beforeRetry: () => Promise<void>) => Promise<ProviderResult> } {
   if (action === "payroll_calculation") {
     const provider: PayrollTaxProvider = new RelTaxProvider();
-    return { key: provider.providerKey, fetcher: (input) => provider.calculate(input) };
+    return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.calculate(input, beforeRetry) };
   }
   if (action !== "tax_rate") throw new ProviderError("UNSUPPORTED_ACTION");
   if (["US","CA"].includes(country)) {
     const provider: TaxRateProvider = new TaxAutomatorProvider();
-    return { key: provider.providerKey, fetcher: (input) => provider.fetchRate(input) };
+    return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.fetchRate(input, beforeRetry) };
   }
   if (["GB","AU"].includes(country)) {
     const provider: TaxRateProvider = new AvatcadoProvider();
@@ -189,7 +190,7 @@ Deno.serve(async (req: Request) => {
     const input = normalizeTaxRequest(isObject(body.input) ? body.input : {});
     const selected = providerFor(String(body.action), input.countryCode);
     const cache = new CacheVaultService(context.admin);
-    const result = await cache.execute(context.workspaceId, selected.key, input, () => selected.fetcher(input));
+    const result = await cache.execute(context.workspaceId, selected.key, input, (beforeRetry) => selected.fetcher(input, beforeRetry));
     return json(result, 200, origin);
   } catch (error) {
     const code = error instanceof ProviderError ? error.code : (error instanceof Error ? error.message : "REQUEST_FAILED");
