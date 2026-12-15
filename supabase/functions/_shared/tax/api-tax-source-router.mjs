@@ -112,17 +112,17 @@ export async function resolveApiTaxRate(input) {
   } else {
     const raw = Number(providerData.standard_rate);
     if (!Number.isFinite(raw) || raw <= 0 || raw > 100) throw new Error("TAX_API_INVALID_RATE");
-    const effectiveFrom = String(providerData.effective_from || providerData.valid_from || "");
-    const effectiveTo = String(providerData.effective_to || providerData.valid_to || "");
-    const hasFrom = /^\d{4}-\d{2}-\d{2}$/.test(effectiveFrom);
-    const hasTo = /^\d{4}-\d{2}-\d{2}$/.test(effectiveTo);
-    if (hasFrom && input.invoiceDate < effectiveFrom) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
-    if (hasTo && input.invoiceDate > effectiveTo) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
+    const providerEffectiveFrom = String(providerData.effective_from || providerData.valid_from || "");
+    const providerEffectiveTo = String(providerData.effective_to || providerData.valid_to || "");
+    const hasFrom = /^\d{4}-\d{2}-\d{2}$/.test(providerEffectiveFrom);
+    const hasTo = /^\d{4}-\d{2}-\d{2}$/.test(providerEffectiveTo);
+    if (hasFrom && input.invoiceDate < providerEffectiveFrom) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
+    if (hasTo && input.invoiceDate > providerEffectiveTo) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
     if (!hasFrom || !hasTo) {
       if (input.invoiceDate !== new Date().toISOString().slice(0, 10)) throw new Error("TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD");
     }
-    effectiveFrom = hasFrom ? effectiveFrom : null;
-    effectiveTo = hasTo ? effectiveTo : null;
+    effectiveFrom = hasFrom ? providerEffectiveFrom : null;
+    effectiveTo = hasTo ? providerEffectiveTo : null;
     rate = raw > 1 ? raw / 100 : raw;
     source = "Avatcado";
     componentId = countryCode + "_API_STANDARD";
