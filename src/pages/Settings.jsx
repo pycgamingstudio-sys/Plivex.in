@@ -49,7 +49,7 @@ export default function Settings() {
       </div>
       <div className="mt-4"><WorkspaceCountrySettings lockCountry={true} /></div>
       <PlatformTaxPublisherCard />
-      {APP_EDITION === "global" || user?.country_code !== "IN" ? <div className="mt-4 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><p className="text-sm font-semibold">Email integrations</p><p className="mt-1 text-xs text-muted-foreground">Invoice emails use Brevo when BREVO_API_KEY is configured, otherwise Resend. Add the provider key and MAIL_FROM in Supabase Edge Function secrets. Missing credentials never block invoice or quotation work.</p></div> : <div className="mt-4"><EmailSettingsCard /></div>}
+      {APP_EDITION === "global" || user?.country_code !== "IN" ? <div className="mt-4 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><p id="module-email" tabIndex={-1} style={{ scrollMarginTop: "9rem" }} className="text-sm font-semibold">Email integrations</p><p className="mt-1 text-xs text-muted-foreground">Invoice emails use Brevo when BREVO_API_KEY is configured, otherwise Resend. Add the provider key and MAIL_FROM in Supabase Edge Function secrets. Missing credentials never block invoice or quotation work.</p></div> : <div className="mt-4"><EmailSettingsCard /></div>}
     </PageShell>
   );
 }
@@ -86,7 +86,7 @@ function EmailSettingsCard() {
       <div className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1749D8]/10 text-[#1749D8]"><Bell className="h-4 w-4" /></span>
         <div>
-          <h2 className="text-[15px] font-bold text-foreground">Auto-Reminder & Email Settings</h2>
+          <h2 className="text-[15px] font-bold text-foreground" id="module-email" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Auto-Reminder & Email Settings</h2>
           <p className="text-[11px] text-muted-foreground">Send transactional payment reminders using the configured Brevo or Resend provider.</p>
         </div>
       </div>

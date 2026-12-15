@@ -1,3 +1,5 @@
+import PageShell from "@/components/PageShell";
+import { ErrorState } from "@/components/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -9,7 +11,7 @@ const section = "space-y-3 rounded-xl border bg-white p-4";
 const sources = [
   ["audiences","id,name"],["templates","id,name"],["campaigns","id,name,status,schedule_at"],
 ];
-export function CampaignCard() {
+export function CampaignCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
   const [result,setResult]=useState(null);
   useEffect(()=>{let live=true;
@@ -17,6 +19,8 @@ export function CampaignCard() {
       .eq("status","awaiting_approval").order("schedule_at").limit(5).then(r=>{if(live)setResult(r);});
     return ()=>{live=false;};
   },[user?.workspace_id]);
+  if (result?.error && home) return null;
+  if (result?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className={section}><h2 className="font-semibold">Marketing campaigns</h2>
     {!result?<p>Checking campaigns…</p>:result.error?<p>Campaigns unavailable.</p>:result.data?.length?
       result.data.map(c=><p key={c.id}><Link to={"/workspace/campaigns?campaign="+c.id}>{c.name} · waiting for approval</Link></p>):<p>No campaigns awaiting approval.</p>}
@@ -54,7 +58,7 @@ export default function WorkspaceCampaigns(){
   const options=(list)=>list.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
   const channel=<label>Channel<select name="channel" className={field}><option value="email">Email</option><option value="whatsapp">WhatsApp</option></select></label>;
   const current=data?.campaigns.find(r=>r.id===selected);
-  return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Campaigns</h1>
+  return <PageShell title="Campaigns" subtitle="Manage customer audiences, consent and campaign drafts." group="customers">
     {error && <p role="alert">{error} <button onClick={()=>refresh(x=>x+1)}>Retry</button></p>}
     {notice && <p role="status">{notice}</p>}{!data?<p>Loading campaigns…</p>:<>
       <details className={section}><summary>Customer consent</summary><form onSubmit={submit("consent")}><label>Customer<select name="customer" required className={field}>{options(data.customers)}</select></label>{channel}
@@ -83,5 +87,5 @@ export default function WorkspaceCampaigns(){
         }catch(e){setError(e.message);}finally{setBusy(false);}}}>Send due messages</Button>}
         {current.status==="awaiting_approval" && <Button disabled={busy} onClick={()=>run("queue",{campaign:selected})}>Queue approved campaign</Button>}</section>}
       <p>Live delivery requires a configured provider and country review.</p>
-    </>}</div>;
+    </>}</PageShell>;
 }

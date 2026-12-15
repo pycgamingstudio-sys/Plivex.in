@@ -320,7 +320,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     if (template) expect(submission.optionalFeatures).toEqual(template[1]);
     else expect(submission.optionalFeatures).toContain("inventoryWorkspace");
     expect((await hydrated).ok()).toBe(true);
-    await expect(page.getByRole("heading", { name: "Dashboard", exact: true })).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByRole("heading", { name: "Home", exact: true })).toBeVisible({ timeout: 15_000 });
     await page.goto("/settings", { waitUntil: "domcontentloaded" });
     await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
 
@@ -347,12 +347,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("button",{name:"Request payroll approval",exact:true}).click();
       await expect(page.getByRole("button",{name:"Finalize approved run"})).toBeVisible();
       await page.goto("/workspace/dashboard");
+      await expect(page.getByRole("link", { name: "View my tasks" })).toHaveCount(0);
+      await page.getByRole("navigation", { name: "Main workspace navigation" }).getByRole("link", { name: "Apps" }).click();
+      await page.getByRole("searchbox", { name: "Search apps" }).fill("Projects");
+      await page.getByRole("link", { name: "Tasks & projects", exact: true }).click();
       await page.getByRole("link", { name: "View my tasks" }).click();
       await expect(page).toHaveURL(/workspace\/tasks\?mine=1/);
       await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
       const homeMenu = page.getByRole("navigation", { name: "Main workspace navigation" });
-      await expect(homeMenu.getByRole("link", { name: "Home", exact: true })).toHaveAttribute("aria-current", "page");
-      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Books", "More"]);
+      await expect(homeMenu.getByRole("link", { name: "Apps", exact: true })).toHaveAttribute("aria-current", "page");
+      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Customers", "Money", "Apps"]);
       await page.getByLabel("Task title").fill("Call Mira about the invoice");
       await page.getByLabel("Due date", { exact: true }).fill("2026-01-15");
       await page.getByRole("button", { name: "Create task", exact: true }).click();
@@ -404,7 +408,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }
     if(countryCode==="AE"){
       await page.goto("/dashboard");
-      await expect(page.getByRole("heading",{name:/Owner brief/})).toBeVisible();
+      await expect(page.getByRole("heading",{name:/Today’s briefing/})).toBeVisible();
       await page.getByRole("link",{name:"2 tasks past their due date"}).click();
       await expect(page).toHaveURL(/workspace\/tasks/);
     }

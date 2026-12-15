@@ -9,9 +9,10 @@ const secondary = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm
 const newKey = () => crypto.randomUUID();
 const localDate = () => { const d=new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 
-export default function IndiaPart4Tab({ user }) {
+export default function IndiaPart4Tab({ user, initialSub }) {
   const [workspaceId,setWorkspaceId]=useState("");
   const [tab,setTab]=useState("warehouses");
+  useEffect(()=>{setTab(initialSub==="purchasing"?"purchasing":"warehouses");},[initialSub]);
   const [warehouses,setWarehouses]=useState([]);
   const [stock,setStock]=useState([]);
   const [orders,setOrders]=useState([]);

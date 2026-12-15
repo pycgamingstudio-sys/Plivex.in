@@ -1,3 +1,5 @@
+import PageShell from "@/components/PageShell";
+import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { copyQuotationShareLink } from "@/lib/invoiceShare";
 import PdfActionButton from "@/components/PdfActionButton";
 import PdfShareDialog from "@/components/PdfShareDialog";
@@ -35,6 +37,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const invoiceAmount = (record) => amountInRecordedCurrency(record?.total, recordedCurrency(record));
   const { isAccountant, canAccessRoute } = useRole();
   const [sub, setSub] = useState(initialSub === "quotations" ? "quotations" : "invoices");
+  useEffect(() => {
+    if (initialSub) setSub(initialSub === "quotations" ? "quotations" : "invoices");
+  }, [initialSub]);
   const [invoices, setInvoices] = useState(() => loadList(KEYS.history, { includeCancelled: true }));
   const [quotations, setQuotations] = useState(() => loadList(KEYS.quotations));
   const [paylog] = useState(() => loadList(KEYS.paymentLogs));
@@ -277,7 +282,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const totalQuotes = quotations.length;
 
   return (
-    <div className="space-y-5">
+    <PageShell title="Sales" subtitle="Manage invoices, quotations and customer-facing documents." icon={ReceiptIcon} group="sell">
+      <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
         {[
           { key: "invoices", label: "Invoices this cycle", used: Number(usage.invoices_monthly ?? usage.invoices ?? invoices.length), limit: Number(limits.invoices_monthly ?? limits.invoices ?? 30) },
@@ -296,6 +302,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         <button onClick={() => { setSub("quotations"); setPage(1); setExpanded(null); }} className={subPill(sub, "quotations")}>Quotations</button>
         {canAccessRoute("/workspace/contracts") && <Link className="inline-flex items-center rounded-xl px-3 py-2 text-xs font-semibold text-[#123BB0] hover:bg-blue-50" to="/workspace/contracts">Contracts</Link>}
       </div>
+      {sub === "invoices" && <InvoiceNavigation />}
 
       <div className="plivex-hover-lift overflow-hidden rounded-2xl border border-[#E8E7EF] bg-white shadow-[0_1px_2px_rgba(24,24,40,.03),0_8px_24px_rgba(24,24,40,.035)]">
         <div className="flex flex-col gap-3 border-b border-[#E8E7EF] bg-[#FCFBFE] p-4 lg:flex-row lg:items-center lg:justify-between">
@@ -456,6 +463,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       <PdfShareDialog sharing={sharing} />
       {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
     </div>
+    </PageShell>
   );
 }
 

@@ -47,8 +47,7 @@ export default function HomeGate({ initialTab: routeInitialTab, workspacePage, w
     : pending === "open-crm" ? <Dashboard initialTab="crm" />
       : pending === "export-gst" ? <Dashboard initialTab="sales" />
         : <Dashboard
-            initialTab={routeInitialTab === "more" ? "dashboard" : (routeInitialTab || (typeof routeState.initialTab === "string" ? routeState.initialTab : undefined))}
-            openMoreOnMount={routeInitialTab === "more"}
+            initialTab={routeInitialTab || (typeof routeState.initialTab === "string" ? routeState.initialTab : undefined)}
             workspacePage={workspacePage}
             workspaceTitle={workspaceTitle}
             initialSub={typeof routeState.initialSub === "string" ? routeState.initialSub : undefined}

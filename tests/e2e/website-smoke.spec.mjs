@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const publicRoutes = [
   "/",
@@ -18,6 +19,9 @@ const publicRoutes = [
   "/supplier-onboarding/qa-smoke-token",
 ];
 
+const moduleRegistrySource = readFileSync(new URL("../../src/lib/moduleRegistry.js", import.meta.url), "utf8");
+const registeredModuleRoutes = [...moduleRegistrySource.matchAll(/entry\("[^"]+",\s*"[^"]+",\s*"[^"]+",\s*"([^"]+)"/g)].map(match => match[1]);
+
 const authenticatedRoutes = [
   "/dashboard",
   "/workspace/sales",
@@ -27,6 +31,12 @@ const authenticatedRoutes = [
   "/workspace/stock",
   "/workspace/warehouses",
   "/workspace/reconciliation",
+  "/workspace/apps", "/workspace/reminders", "/workspace/tasks", "/workspace/hr",
+  "/workspace/campaigns", "/workspace/pipelines", "/workspace/contracts", "/workspace/support",
+  "/workspace/financial-intelligence", "/workspace/financial-intelligence/entities", "/workspace/import",
+  "/platform/finance/bank-accounting", "/platform/integrations/whatsapp-cloud",
+  "/platform/security/enterprise-controls", "/platform/security/automation-approvals",
+  "/platform/operations/sales-documents", "/platform/operations/supplier-portal",
   "/invoice-history",
   "/invoice-shares",
   "/business-profile",
@@ -49,7 +59,7 @@ for (const route of publicRoutes) {
   });
 }
 
-for (const route of authenticatedRoutes) {
+for (const route of [...new Set([...authenticatedRoutes, ...registeredModuleRoutes])]) {
   test(`workspace route ${route} resolves safely for an unauthenticated visitor`, async ({ page }) => {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));
@@ -62,7 +72,7 @@ for (const route of authenticatedRoutes) {
 
 for (const route of ["/", "/login", "/register", "/pricing", "/features"]) {
   test(`mobile viewport has no page-level horizontal overflow on ${route}`, async ({ browser }) => {
-    const page = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 }, isMobile: true, hasTouch: true });
     await page.goto(route, { waitUntil: "domcontentloaded" });
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
     expect(overflow).toBe(false);

@@ -21,7 +21,7 @@ test("India inventory workspace opens one consolidated operations screen", () =>
   const page = read("../../pages/Dashboard.jsx");
   const operations = read("../../components/dashboard/IndiaPart4Tab.jsx");
   assert.match(dashboard, /onNavigate\("warehouses"\)/);
-  assert.match(page, /tab === "warehouses" && <IndiaPart4Tab user=\{user\} \/>/);
+  assert.match(page, /tab === "warehouses" && <IndiaPart4Tab user=\{user\} initialSub=\{initialSub\} \/>/);
   assert.match(operations, /useState\("warehouses"\)/);
   assert.match(operations, /\["warehouses","Stock & warehouses"/);
   assert.match(operations, /\["transfers","Transfers"/);

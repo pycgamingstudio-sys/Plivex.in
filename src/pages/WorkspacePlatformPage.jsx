@@ -251,7 +251,7 @@ export default function WorkspacePlatformPage() {
        <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-7">
          <div className="min-w-0">
            <p className={"text-[10px] font-bold uppercase tracking-[0.18em] " + groupLabelTone[activeGroup]}>Plivex workspace</p>
-           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{selectedTool?.title || (groupParam ? selectedGroupTitle : "Business tools center")}</h1>
+           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{selectedTool?.title || (groupParam ? selectedGroupTitle : "Apps")}</h1>
            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{selectedTool?.description || (groupParam ? "A dedicated workspace for this part of your business." : "All advanced workspace tools, organised by the job they help you complete.")}</p>
          </div>
          <div className="flex items-center gap-2">{groupParam && <Link to={toolParam ? "/platform/"+groupParam : "/platform"} className={secondary+" inline-flex items-center gap-2"}>← {toolParam ? "Category" : "All tools"}</Link>}<button type="button" className={secondary+" inline-flex items-center gap-2"} disabled={busy} onClick={()=>refresh().catch(e=>setError(e.message))}><RefreshCw className="h-4 w-4"/>Refresh data</button></div>
@@ -372,7 +372,18 @@ export default function WorkspacePlatformPage() {
        {activeGroup==="finance"&&<div className="space-y-4">{toolParam==="gst-compliance"&&<WorkspaceGSTCompliance/>}{toolParam==="bank-accounting"&&<WorkspaceBankAccounting/>}{toolParam==="analytics"&&<WorkspaceAnalyticsPanel/>}</div>}
        {activeGroup==="inventory"&&<div className="space-y-4">{toolParam==="serial-traceability"&&<WorkspaceSerialTraceability/>}</div>}
        {activeGroup==="operations"&&<div className="space-y-4">{toolParam==="supplier-portal"&&<WorkspaceSupplierPortal/>}{toolParam==="sales-documents"&&<WorkspaceSalesDocuments/>}{toolParam==="recurring-invoices"&&<WorkspaceRecurringInvoices/>}</div>}
-       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}
+       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><nav aria-label="Admin hub destinations" className="flex flex-wrap gap-2 rounded-xl border bg-white p-2 text-xs font-semibold">
+             {[
+               ["Business profile", "/business-profile"],
+               ["Workspace settings", "/settings"],
+               ["Plan & billing", "/workspace/dashboard"],
+               ["Security & audit", "/platform/security/account-security"],
+               ["Enterprise controls", "/platform/security/enterprise-controls"],
+               ["Approval queue", "/platform/security/automation-approvals"],
+               ["Help center", "/help-center"],
+             ].filter(([, path]) => canAccessRoute(user?.role, path)).map(([label, path]) =>
+               <Link key={path} className={secondary} to={path}>{label}</Link>)}
+            </nav><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}
         {toolParam==="automation-approvals"&&(isAdmin
           ? <LeadApprovalQueue key={workspaceId} workspaceId={workspaceId} role={user.role} userId={user.id}/>
           : <p role="status" className="rounded-xl border bg-white p-4 text-sm text-slate-700">Ask a workspace admin or manager to open automation approvals.</p>)}

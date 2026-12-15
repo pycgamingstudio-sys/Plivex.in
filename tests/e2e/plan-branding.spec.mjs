@@ -197,3 +197,44 @@ test("commercial invoice confirmation has a full-size checkbox and a tappable la
   await expect(checkbox).toBeChecked();
   await expect(page.getByTestId("button-native-share-topbar").locator("[data-feature-plan]")).toHaveCount(0);
 });
+
+test("invoice navigation remains available on All, History, Shared links and Reminders", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.goto("/workspace/sales");
+  const tabs = () => page.locator('nav[aria-label="Invoice workspace tabs"]:visible').first();
+  await expect(tabs()).toBeVisible();
+  await tabs().getByRole("link", { name: "History" }).click();
+  await expect(page).toHaveURL(/invoice-history/);
+  await expect(tabs()).toBeVisible();
+  await tabs().getByRole("link", { name: "Shared links" }).click();
+  await expect(page).toHaveURL(/invoice-shares/);
+  await expect(tabs()).toBeVisible();
+  await tabs().getByRole("link", { name: "Reminders" }).click();
+  await expect(page).toHaveURL(/reminders/);
+  await expect(page.getByRole("navigation", { name: "Reminder destinations" })).toBeVisible();
+});
+
+test("Step 6 modules fit a 360px viewport without page-level horizontal overflow", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const route of ["/workspace/sales", "/invoice-history", "/invoice-shares", "/workspace/reminders",
+    "/platform/finance/bank-accounting", "/platform/integrations/whatsapp-cloud", "/platform/security/enterprise-controls"]) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await expect.poll(() => page.locator("body").innerText()).toContain("Plivex");
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow, "horizontal overflow on " + route).toBe(false);
+  }
+});
+
+test("all registered module destinations render at 360px without page-level horizontal overflow", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const registry = readFileSync(new URL("../../src/lib/moduleRegistry.js", import.meta.url), "utf8");
+  const routes = [...registry.matchAll(/entry\("[^"]+",\s*"[^"]+",\s*"[^"]+",\s*"([^"]+)"/g)].map(match => match[1]);
+  for (const route of [...new Set(routes)]) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await expect.poll(async () => (await page.locator("body").innerText()).trim().length).toBeGreaterThan(0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow, "horizontal overflow on module route " + route).toBe(false);
+  }
+});

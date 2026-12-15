@@ -1,3 +1,6 @@
+@import "@fontsource-variable/inter/index.css";
+@import "@fontsource-variable/plus-jakarta-sans/index.css";
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
@@ -10,7 +13,7 @@
     --card-foreground: 235 31% 17%;
     --popover: 0 0% 100%;
     --popover-foreground: 235 31% 17%;
-    --primary: 223 81% 47%;
+    --primary: 224.456 80.753% 46.863%; /* #1749D8 in Tailwind HSL channels */
     --primary-foreground: 0 0% 100%;
     --secondary: 220 35% 94%;
     --secondary-foreground: 223 45% 30%;
@@ -22,15 +25,15 @@
     --destructive-foreground: 0 0% 100%;
     --border: 231 20% 88%;
     --input: 231 20% 83%;
-    --ring: 223 81% 47%;
+    --ring: var(--primary);
     --chart-1: 12 76% 61%;
     --chart-2: 173 58% 39%;
     --chart-3: 197 37% 24%;
     --chart-4: 43 74% 66%;
     --chart-5: 27 87% 67%;
     --radius: 0.65rem;
-    --font-heading: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
-    --font-body: 'DM Sans', ui-sans-serif, system-ui, sans-serif;
+    --font-heading: 'Plus Jakarta Sans Variable', ui-sans-serif, system-ui, sans-serif;
+    --font-body: 'Inter Variable', ui-sans-serif, system-ui, sans-serif;
     --font-display: 'Instrument Serif', Georgia, serif;
     --font-mono: 'DM Mono', ui-monospace, monospace;
     --sidebar-background: 223 48% 18%;
@@ -268,7 +271,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 
 /* Unified Plivex finish: consistent surfaces and readable secondary content without flattening feature colors. */
 :root {
-  --plivex-brand: #1749D8;
+  --plivex-brand: hsl(var(--primary));
   --plivex-brand-hover: #123BB0;
   --plivex-ink: #171717;
   --plivex-muted: #596273;
@@ -358,7 +361,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-dashboard-tab :where(tbody td) { border-color: #efedf4; }
 .plivex-dashboard-tab :where(.rounded-xl.border, .rounded-2xl.border) { box-shadow: 0 1px 2px rgb(24 24 40 / .025); }
 .plivex-onboarding-card :where(input, select, textarea) { border-radius: .75rem; }
-.plivex-onboarding :where(button:focus-visible, input:focus-visible, select:focus-visible) { outline: 2px solid #1749D8; outline-offset: 2px; }
+.plivex-onboarding :where(button:focus-visible, input:focus-visible, select:focus-visible) { outline: 2px solid var(--plivex-brand); outline-offset: 2px; }
 
 /* Shared responsive table treatment: keep wide data inside its own scroll region. */
 .app-shell :where(table),
@@ -500,7 +503,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-tools-center select:focus,
 .plivex-tools-center textarea:focus {
   outline: none;
-  border-color: #1749D8;
+  border-color: var(--plivex-brand);
   box-shadow: 0 0 0 3px rgba(23, 73, 216, .10);
 }
 .plivex-tools-center button { touch-action: manipulation; }
@@ -530,7 +533,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .plivex-crm select:focus,
 .plivex-crm textarea:focus {
   outline: none;
-  border-color: #1749D8;
+  border-color: var(--plivex-brand);
   box-shadow: 0 0 0 3px rgba(23, 73, 216, .10);
 }
 .plivex-crm section { min-width: 0; }
@@ -632,3 +635,78 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   color: #f8fafc;
 }
 .app-shell.dark :where(input::placeholder, textarea::placeholder) { color: #94a3b8; }
+
+/* Main Workspace design tokens. Keep group names aligned with the module registry. */
+:root {
+  --ui-page: #fff;
+  --ui-sell: #eff0ff;
+  --ui-customers: #e7f7ed;
+  --ui-stock: #fff4db;
+  --ui-money: #def7f4;
+  --ui-people: #fcecf3;
+  --ui-nova: #eaf1ff;
+  --ui-insights: #edf4fa;
+  --ui-connect: #e9f6fc;
+  --ui-settings: #f2f4f8;
+  --ui-gap: .75rem;
+  --ui-pad: clamp(1rem, 3vw, 1.5rem);
+  --ui-radius: 1rem;
+  --ui-shadow: 0 2px 8px rgb(21 44 86 / .06);
+  --ui-title: clamp(1.375rem, 3vw, 1.875rem);
+  --ui-value: clamp(1.25rem, 4vw, 1.75rem);
+  --ui-caption: .875rem;
+}
+.dark {
+  --ui-page: #101928;
+  --ui-caption-ink: #cbd5e1;
+  --ui-sell: #292d50;
+  --ui-customers: #163931;
+  --ui-stock: #423320;
+  --ui-money: #113839;
+  --ui-people: #41283a;
+  --ui-nova: #1b3358;
+  --ui-insights: #243347;
+  --ui-connect: #193649;
+  --ui-settings: #263043;
+  --ui-shadow: none;
+}
+[data-module-group="sell"] { --ui-tint: var(--ui-sell); }
+[data-module-group="customers"] { --ui-tint: var(--ui-customers); }
+[data-module-group="stock"] { --ui-tint: var(--ui-stock); }
+[data-module-group="money"], [data-module-group="tax"] { --ui-tint: var(--ui-money); }
+[data-module-group="people"] { --ui-tint: var(--ui-people); }
+[data-module-group="insights"] { --ui-tint: var(--ui-insights); }
+[data-module-group="nova"] { --ui-tint: var(--ui-nova); }
+[data-module-group="connect"] { --ui-tint: var(--ui-connect); }
+[data-module-group="settings"] { --ui-tint: var(--ui-settings); }
+
+.ui-page {
+  display: grid;
+  gap: var(--ui-gap);
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  background: var(--ui-page);
+  color: hsl(var(--foreground));
+  padding: var(--ui-pad);
+  padding-bottom: calc(9rem + env(safe-area-inset-bottom, 0px));
+  overflow-wrap: anywhere;
+  font: 1rem/1.5 var(--font-body);
+}
+.ui-panel {
+  border-radius: var(--ui-radius);
+  background: var(--ui-tint, hsl(var(--card)));
+  padding: var(--ui-pad);
+  box-shadow: var(--ui-shadow);
+  min-width: 0;
+  overflow-wrap: anywhere;
+  color: hsl(var(--foreground));
+}
+.ui-heading, .ui-value {
+  font: 750 var(--ui-title)/1.25 var(--font-heading);
+  letter-spacing: -.025em;
+}
+.ui-value { font-size: var(--ui-value); font-variant-numeric: tabular-nums; }
+.ui-caption { font-size: var(--ui-caption); color: var(--ui-caption-ink, #475569); }
+.ui-page :where(a, button, input, select, textarea, [tabindex]):focus-visible,
+.ui-panel:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
+.ui-page button.bg-primary:active { background-color: var(--plivex-brand-hover); color: white; }

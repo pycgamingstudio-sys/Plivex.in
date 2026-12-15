@@ -25,10 +25,11 @@ test("CRM lead score and follow-up urgency are visually scannable", () => {
 });
 
 test("approved dashboard pastels preserve distinct categories and other financial colours stay intact", () => {
-  for (const tone of [
-    "from-[#F8F4FF] to-[#F3EDFF]", "from-[#F4F8FF] to-[#EFF6FF]",
-    "from-[#F4FBF6] to-[#EFFAF3]", "from-[#FFF6FB] to-[#FDF0F7]"
-  ]) assert.ok(dashboard.includes(tone), "existing dashboard card colour changed: " + tone);
+  assert.ok(dashboard.includes("data-module-group={byModule[c.id].group}"));
+  assert.ok(dashboard.includes("bg-[var(--ui-tint)]"));
+  const tokens = read("../../index.css");
+  for (const pastel of ["#eff0ff", "#e7f7ed", "#fff4db", "#def7f4", "#fcecf3", "#eaf1ff"])
+    assert.ok(tokens.includes(pastel));
   assert.match(sales, /from-\[#059669\] to-\[#10B981\]/);
   assert.match(sales, /from-\[#D97706\] to-\[#F59E0B\]/);
   assert.match(purchase, /from-\[#E11D48\] to-\[#F43F5E\]/);

@@ -1,3 +1,5 @@
+import PageShell from "@/components/PageShell";
+import { ErrorState } from "@/components/ui/workspace";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -8,7 +10,7 @@ const field = "block w-full rounded-lg border p-2 text-sm";
 const panel = "space-y-3 rounded-xl border bg-white p-4";
 const isoDay = value => value.toISOString().slice(0, 10);
 
-export function ContractsCard() {
+export function ContractsCard({ home = false, onRetry } = {}) {
   const { user } = useAuth();
   const [state, setState] = useState({ loading: true });
   useEffect(() => {
@@ -27,6 +29,8 @@ export function ContractsCard() {
     });
     return () => { live = false; };
   }, [user?.workspace_id]);
+  if (state?.error && home) return null;
+  if (state?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className={panel}><h2 className="font-semibold">Contract renewals</h2>
     {state.loading ? <p>Checking renewals…</p> : state.error ? <p role="alert">Could not check renewals.</p> :
       state.data?.length ? <ul>{state.data.map(row => <li key={row.id}><Link to={"/workspace/contracts?contract=" + row.id}>{row.title} · renews {row.renewal_on}</Link></li>)}</ul> :
@@ -98,8 +102,8 @@ export default function WorkspaceContracts() {
       setLink(data.signUrl); refresh(n=>n+1);
     } catch (issue) { setError(issue.message); } finally { setBusy(false); }
   };
-  return <div className="mx-auto max-w-4xl space-y-4 p-4">
-    <h1 className="text-2xl font-bold">Contracts</h1><p>Electronic signatures need legal review for your country and document type.</p>
+  return <PageShell title="Contracts" subtitle="Electronic signatures need legal review for your country and document type." group="sell">
+
     {error && <p role="alert">{error} <button onClick={()=>{setError("");refresh(n=>n+1);}}>Retry</button></p>}
     {notice && <p role="status">{notice}</p>}
     <form className={panel} onSubmit={submit("create")}><h2 className="font-semibold">New contract</h2>
@@ -126,5 +130,5 @@ export default function WorkspaceContracts() {
         {r.status!=="signed" && <Button disabled={busy} onClick={()=>getLink(r.id)}>Get approved signing link</Button>}</div>)}
       {link && <label>Signing link<input readOnly value={link} className={field} onFocus={e=>e.target.select()}/></label>}
     </section>}
-  </div>;
+  </PageShell>;
 }

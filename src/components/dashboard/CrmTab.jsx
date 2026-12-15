@@ -29,14 +29,17 @@ const formatCurrencyTotals = (records, currencyCode) => {
     .join(" · ");
 };
 
-export default function CrmTab({ intent, onConsumeIntent }) {
+export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const { user } = useAuth();
   const currencyCode = user?.currency_code || "INR";
   const recordedLeadAmount = (lead) => /^[A-Z]{3}$/.test(String(lead?.currencyCode || "").trim().toUpperCase())
     ? money2(lead.value, String(lead.currencyCode).trim().toUpperCase())
     : "Currency not recorded";
   const { requestAction } = usePaywall();
-  const [sub, setSub] = useState("clients");
+  const [sub, setSub] = useState(initialSub === "leads" ? "leads" : "clients");
+  useEffect(() => {
+    if (initialSub) setSub(initialSub === "leads" ? "leads" : "clients");
+  }, [initialSub]);
   const [clients, setClients] = useState(() => loadList(KEYS.clients));
   const [leads, setLeads] = useState(() => loadList(KEYS.leads));
   const [invoices] = useState(() => loadList(KEYS.history));

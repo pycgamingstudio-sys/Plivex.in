@@ -7,7 +7,7 @@ const amount=(value,currency,minor=false)=>{
   const formatter=new Intl.NumberFormat(undefined,{style:"currency",currency});
   return formatter.format(Number(value)/(minor?10**formatter.resolvedOptions().maximumFractionDigits:1));
 };
-export default function OwnerBrief(){
+export default function OwnerBrief({ home = false } = {}){
   const {user}=useAuth();const [brief,setBrief]=useState(null),[error,setError]=useState(""),[reload,refresh]=useState(0);
   useEffect(()=>{
     if(!user?.workspace_id || !["admin","manager"].includes(user.role))return;let live=true;
@@ -16,6 +16,7 @@ export default function OwnerBrief(){
     });return()=>{live=false;};
   },[user?.workspace_id,user?.role,reload]);
   if(!["admin","manager"].includes(user?.role))return null;
+  if(home && error)return null;
   return <section className="space-y-3 rounded-xl border bg-white p-4">
     <h2 className="font-semibold">Owner brief {brief?.day&&"· "+brief.day}</h2>
     {error?<p role="alert">{error} <button onClick={()=>refresh(n=>n+1)}>Retry</button></p>:!brief?<p>Loading daily summary…</p>:<>

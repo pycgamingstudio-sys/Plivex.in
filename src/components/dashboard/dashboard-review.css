@@ -3,9 +3,6 @@
 .plivex-review-sidebar,
 .plivex-review-header,
 .plivex-review-mobile-menu {
-  --plivex-brand: #123bb0;
-  --primary: 224 81% 38%;
-  --plivex-brand-hover: #0d2d8b;
   --plivex-card-border: #dce5f4;
   --plivex-card-shadow: 0 2px 4px rgb(18 59 176 / .035), 0 8px 24px rgb(34 56 100 / .05);
   font-family: var(--font-body);
@@ -17,9 +14,9 @@
 }
 
 .plivex-dashboard .plivex-review-header {
-  background: #f1f5ff;
+  background: var(--ui-page);
   border-color: var(--plivex-card-border);
-  box-shadow: inset 0 3px var(--plivex-brand);
+  box-shadow: var(--ui-shadow);
 }
 
 .plivex-review-header h1,
@@ -40,7 +37,7 @@
 }
 
 .plivex-review-mobile-menu [aria-current="page"] {
-  box-shadow: inset 0 3px var(--plivex-brand);
+  box-shadow: var(--ui-shadow);
 }
 
 .plivex-review-dashboard > :is(section, article):not(.plivex-usage-grid),
@@ -50,11 +47,6 @@
   box-shadow: var(--plivex-card-shadow);
 }
 
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 1) { background: #f5f8ff; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 2) { background: #f3fbf6; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 3) { background: #fff8ef; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 4) { background: #fff5f9; }
-.plivex-dashboard:not(.dark) .plivex-review-dashboard > section:not(.plivex-usage-grid):nth-child(5n + 5) { background: #f8f4ff; }
 
 .plivex-review-dashboard a:not(.text-white) { color: var(--plivex-brand); }
 .plivex-review-dashboard a:hover { text-decoration: underline; text-underline-offset: 3px; }

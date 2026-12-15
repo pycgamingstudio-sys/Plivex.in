@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/workspace";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
 import {useAuth} from "@/lib/AuthContext";
@@ -24,10 +25,12 @@ const queries=[
  ["holidays","workspace_hr_holidays","id,name,day"],["rules","workspace_hr_rules","id,kind,assessment_employee,state_code,starts_on,ends_on,employee_rate,employer_rate,fixed_amount,wage_floor,wage_limit,base_cap,evidence,verified_at"],
  ["runs","workspace_hr_payroll_runs","id,period,status,journal_id"],["slips","workspace_hr_payslips","id,run_id,employee_id,gross,deductions,employer_cost,net,breakdown,published_at"],
 ];
-export function PayrollCard(){
+export function PayrollCard({ home = false, onRetry } = {}){
  const {user}=useAuth();const [r,set]=useState(null);
  useEffect(()=>{let live=true;if(user?.workspace_id)supabase.from("workspace_hr_payroll_runs").select("id,period,status").eq("workspace_id",user.workspace_id).neq("status","finalized").order("period").limit(3).then(x=>{if(live)set(x);});return()=>{live=false;};},[user?.workspace_id]);
- return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/hr?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<Link to="/workspace/hr" className="text-violet-700 underline">Attendance, leave and payslips</Link></section>;
+ if (r?.error && home) return null;
+  if (r?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
+  return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/hr?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<Link to="/workspace/hr" className="text-violet-700 underline">Attendance, leave and payslips</Link></section>;
 }
 export default function WorkspaceHR(){
  const {user}=useAuth(), ws=user?.workspace_id;const [params]=useSearchParams();
@@ -68,7 +71,7 @@ export default function WorkspaceHR(){
    <section className={panel}><h2>Payslips</h2>{!data.slips.length?<p>No payslips available.</p>:data.slips.filter(s=>!params.get("employee") || params.get("employee")===s.employee_id).map(s=><details key={s.id}><summary>{data.employees.find(e=>e.id===s.employee_id)?.name} · net {user?.currency_code} {s.net} · {s.published_at?"Published":"Review"}</summary><p>Gross {s.gross} · deductions {s.deductions} · employer contribution {s.employer_cost}</p>
      {["PF","ESI","PT","TDS"].map(kind=><p key={kind}>{kind} · employee {s.breakdown[kind]?.employee} · employer {s.breakdown[kind]?.employer}</p>)}</details>)}</section>
    <details className={panel}><summary>HR setup</summary>{["employee","contract","salary","leave_type","holiday","rule","run","adjust"].map(form)}</details>
-   <section className={panel}><h2>Payroll rules</h2>{!data.rules.length&&<p>No rules configured. An accountant must verify India rules before calculation.</p>}
+   <section className={panel}><h2 id="module-payroll" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Payroll rules</h2>{!data.rules.length&&<p>No rules configured. An accountant must verify India rules before calculation.</p>}
     {data.rules.map(r=><details key={r.id}><summary>{r.kind} · {r.state_code} · {r.verified_at?"Verified":"Draft"}</summary>
      <p>{r.starts_on} – {r.ends_on} · employee rate {r.employee_rate} · employer rate {r.employer_rate} · fixed {r.fixed_amount}</p><p>Gross range {r.wage_floor} to {r.wage_limit??"unlimited"} · contribution base cap {r.base_cap??"none"} · assessment {r.assessment_employee||"general"}</p><p>{r.evidence}</p>
      {!r.verified_at&&<Button disabled={busy} onClick={()=>run("verify_rule",{id:r.id})}>Verify rule as accountant</Button>}</details>)}</section>

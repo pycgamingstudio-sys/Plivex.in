@@ -1,3 +1,5 @@
+import PageShell from "@/components/PageShell";
+import { ErrorState } from "@/components/ui/workspace";
 import { useEffect,useRef,useState } from "react";
 import { Link,useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
@@ -12,13 +14,15 @@ const money=(value,currency)=>currency?new Intl.NumberFormat(undefined,{style:"c
 function Forecast({report}) {
   return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<p>No deals in this forecast.</p>;
 }
-export function ForecastCard() {
+export function ForecastCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
   const [state,setState]=useState({});
   useEffect(()=>{let live=true;
     if (user?.workspace_id) supabase.rpc("main_workspace_pipeline_report",{p_workspace:user.workspace_id,p_pipeline:null}).then(r=>{if(live)setState(r);});
     return ()=>{live=false;};
   },[user?.workspace_id]);
+  if (state?.error && home) return null;
+  if (state?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className={panel}><h2 className="font-semibold">Sales forecast</h2>{state.error?<p>Forecast unavailable.</p>:state.data?<Forecast report={state.data}/>:<p>Checking forecast…</p>}{state.data?.deals?.filter(d=>d.kind==="open" && d.expected_close && d.expected_close<new Date().toISOString().slice(0,10)).slice(0,5).map(d=>
       <p key={d.lead_id}><Link to={"/workspace/pipelines?pipeline="+d.pipeline_id+"&lead="+d.lead_id}>{d.name} · expected close date passed on {d.expected_close}</Link></p>)}
     <Link to="/workspace/pipelines" className="text-violet-700 underline">Open pipelines</Link></section>;
@@ -75,7 +79,7 @@ export default function WorkspacePipelines() {
   const pipeline=state.pipelines?.find(p=>p.id===selected), members=state.members||[],report=state.report||{};
   const owner=id=>members.find(m=>m.user_id===id)?.name || "Unassigned";
   const embeddable=pipeline?.capture_key && window.location.origin+"/lead-form/"+pipeline.capture_key;
-  return <div className="mx-auto max-w-4xl space-y-4 p-4"><h1 className="text-2xl font-bold">Sales pipelines</h1>
+  return <PageShell title="Sales pipelines" subtitle="Manage stages, deals and conversion forecasts." group="customers">
     {error && <p role="alert">{error} <button onClick={()=>setRefresh(n=>n+1)}>Retry</button></p>}{notice && <p role="status">{notice}</p>}
     {state.loading?<p role="status">Loading pipelines…</p>:<>
       <label>View pipeline<select className={field} value={selected||""} onChange={e=>setParams(e.target.value?{pipeline:e.target.value}:{})}><option value="">All pipelines</option>{state.pipelines.map(p=><option key={p.id} value={p.id}>{p.name}</option>)}</select></label>
@@ -97,5 +101,5 @@ export default function WorkspacePipelines() {
       <section className={panel}><h2>Forecast by salesperson</h2>{!report.owners?.length?<p>No assigned deals.</p>:report.owners.map(r=><p key={String(r.owner_id)+r.currency_code}>{owner(r.owner_id)} · {money(r.weighted,r.currency_code)} · {r.deals} deals</p>)}</section>
       {pipeline && <section className={panel}><h2>Funnel conversion</h2>{state.funnel.map(r=><p key={r.stage}>{r.stage} · {r.entered} of {r.total} deals reached this stage ({r.total?Math.round(r.entered*100/r.total):0}%)</p>)}</section>}
       <section className={panel}><h2>Lost reasons</h2>{!report.losses?.length?<p>No lost deals.</p>:report.losses.map(r=><p key={r.lost_reason}>{r.lost_reason} · {r.deals}</p>)}</section>
-    </>}</div>;
+    </>}</PageShell>;
 }

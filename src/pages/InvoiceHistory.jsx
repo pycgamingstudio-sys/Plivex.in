@@ -12,6 +12,7 @@ import { History, Ban, Eye } from "lucide-react";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { Switch } from "@/components/ui/switch";
 import PageShell from "@/components/PageShell";
+import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { KEYS, loadList, removeItem, saveList, saveState } from "@/lib/stores";
 import { APP_EDITION, backend, supabase } from "@/api/backendClient";
 import GlobalInvoicesPanel from "@/components/global/GlobalInvoicesPanel";
@@ -34,7 +35,7 @@ export default function InvoiceHistory() {
   }, [user?.workspace_id]);
   const noGlobalRefresh = useCallback(() => {}, []);
   const [items, setItems] = useState(() => loadList(KEYS.history, { includeCancelled: true }));
-  const [locationParams]=useSearchParams();
+  const [locationParams, setLocationParams]=useSearchParams();
   const focusedInvoice=locationParams.get("invoice");
   useEffect(()=>{
     if (!focusedInvoice) return;
@@ -43,7 +44,13 @@ export default function InvoiceHistory() {
   },[focusedInvoice,items]);
   const [view, setView] = useState(null);
   const viewDialogRef = useDialogA11y(Boolean(view), () => setView(null));
-  const [filter, setFilter] = useState("all");
+  const filter = ["drafts", "final"].includes(locationParams.get("view")) ? locationParams.get("view") : "all";
+  const setFilter = value => {
+    const next = new URLSearchParams(locationParams);
+    if (value === "all") next.delete("view");
+    else next.set("view", value);
+    setLocationParams(next, { replace: true });
+  };
   const [reminderEvents, setReminderEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [sendingEventId, setSendingEventId] = useState("");
@@ -269,6 +276,7 @@ export default function InvoiceHistory() {
 
   return (
     <PageShell icon={History} title="Invoice history" subtitle="Every invoice you've generated and saved to your workspace." >
+      <InvoiceNavigation />
       {reminderMessage && <div role="status" aria-live="polite" className="mb-3 rounded-lg border bg-card px-3 py-2 text-xs text-foreground">{reminderMessage}</div>}
       {items.length > 0 && <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice type filters">
         {[["all","All invoices"],["drafts","Drafts"],["final","Final invoices"]].map(([value,label]) => <button key={value} role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${filter === value ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-secondary"}`}>{label}{value === "drafts" ? ` (${items.filter((item) => item.isDraft).length})` : value === "final" ? ` (${items.filter((item) => !item.isDraft).length})` : ` (${items.length})`}</button>)}

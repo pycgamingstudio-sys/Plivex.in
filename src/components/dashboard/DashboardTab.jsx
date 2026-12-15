@@ -1,27 +1,19 @@
-import OwnerBrief from "@/components/workspace/OwnerBrief";
-import { AutomationCard } from "@/components/workspace/WorkspaceStage3Center";
-import { ImportCard } from "@/components/workspace/imports/WorkspaceImport";
-import { PayrollCard } from "@/components/workspace/WorkspaceHR";
-import { CampaignCard } from "@/components/workspace/WorkspaceCampaigns";
-import { ForecastCard } from "@/components/workspace/WorkspacePipelines";
-import { ContractsCard } from "@/components/workspace/WorkspaceContracts";
-import { SupportCard } from "@/components/workspace/WorkspaceSupport";
-import { MyTasksCard } from "@/components/workspace/tasks/WorkspaceTasks";
+import ReminderCentre from "@/components/invoice/ReminderCentre";
+import HomePins from "./HomePins";
+import { preferenceKey } from "./homePreferences";
+import { useModuleDirectory } from "@/lib/useModuleDirectory";
+import { byModule, homeModules } from "@/lib/moduleRegistry";
+import { OptionalWidget } from "./ModuleSummaries";
+import TodayBriefing from "./TodayBriefing";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
-import { formatMoney } from "@/lib/currency";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, FilePlus2, ShoppingCart, Users, UserPlus, BarChart3, ArrowRight, Phone, Mail, HelpCircle, Package, UsersRound, AlertTriangle, Settings2, X, Check, BellRing, ChevronUp, ChevronDown, Send, Warehouse } from "lucide-react";
+import { FileText, FilePlus2, ShoppingCart, Users, UserPlus, BarChart3, ArrowRight, Package, UsersRound, AlertTriangle, Settings2, X, Check, ChevronUp, ChevronDown, Warehouse } from "lucide-react";
 import { KEYS, useLocalState, loadList } from "@/lib/stores";
-import OwnerMasterControl from "@/components/dashboard/OwnerMasterControl";
-import OwnerTrackingWidgets from "@/components/dashboard/OwnerTrackingWidgets";
-import PlanStatusCard from "@/components/PlanStatusCard";
 import { usePaywall } from "@/lib/paywall";
-import { supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { getPermanentDashboardFeatures, useWorkspaceFeatures } from "@/lib/workspaceFeatures";
 import FeatureLibraryModal from "@/components/dashboard/FeatureLibraryModal";
-import WorkspaceOperationalInsights from "@/components/workspace/WorkspaceOperationalInsights";
 
 const CARD_KEY = "invoicepulse:cardVisibility";
 const CARD_ORDER_KEY = "invoicepulse:dashboardCardOrder";
@@ -40,69 +32,15 @@ const ROLE_CARD_ACCESS = {
 export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUnlocked }) {
   const isAdmin = role === "admin";
   const { user } = useAuth();
-  const { features, updateFeatures, saving: savingFeatures, error: featureError } = useWorkspaceFeatures(user?.workspace_id);
+  const { features, ready: featuresReady, updateFeatures, saving: savingFeatures, error: featureError } = useWorkspaceFeatures(user?.workspace_id);
+  const pinsKey = preferenceKey(user?.id, user?.workspace_id);
+  const directory = useModuleDirectory(featuresReady ? features : null);
   const [featureOpen, setFeatureOpen] = useState(false);
   const { limits, usage } = usePaywall();
   const [profile] = useLocalState(KEYS.businessProfile, { name: "", address: "", gstin: "", email: "", phone: "", logo: "" });
   const [vis, setVis] = useLocalState(CARD_KEY, DEFAULT_VIS);
   const [cardOrder, setCardOrder] = useLocalState(CARD_ORDER_KEY, DEFAULT_CARD_ORDER);
   const [visOpen, setVisOpen] = useState(false);
-  const [reminderItems, setReminderItems] = useState([]);
-  const [reminderLoading, setReminderLoading] = useState(false);
-  const [reminderBusyId, setReminderBusyId] = useState("");
-  const [reminderNotice, setReminderNotice] = useState("");
-  const canConfirmReminders = ["admin", "manager", "accountant"].includes(role);
-
-  useEffect(() => {
-    if (!canConfirmReminders) return undefined;
-    let active = true;
-    const loadReminders = async () => {
-      setReminderLoading(true);
-      const today = new Date().toISOString().slice(0, 10);
-      const { data: events, error } = await supabase.from("invoice_reminder_events")
-        .select("id,invoice_id,stage,scheduled_for,recipient_email,status")
-        .eq("status", "on_hold").lte("scheduled_for", today)
-        .order("scheduled_for", { ascending: true }).limit(8);
-      if (!active) return;
-      if (error || !events?.length) {
-        setReminderItems([]);
-        setReminderLoading(false);
-        return;
-      }
-      const invoiceIds = [...new Set(events.map((event) => event.invoice_id))];
-      const { data: invoices } = await supabase.from("invoices")
-        .select("id,number,client_name,total,status,is_draft,reminder_enabled")
-        .in("id", invoiceIds);
-      if (!active) return;
-      const byId = new Map((invoices || []).map((invoice) => [invoice.id, invoice]));
-      setReminderItems(events.filter((event) => {
-        const invoice = byId.get(event.invoice_id);
-        return invoice && String(invoice.status).toLowerCase() !== "paid" &&
-          String(invoice.status).toLowerCase() !== "cancelled" && !invoice.is_draft && invoice.reminder_enabled;
-      }).map((event) => ({ ...event, invoice: byId.get(event.invoice_id) })));
-      setReminderLoading(false);
-    };
-    loadReminders();
-    const timer = window.setInterval(loadReminders, 60000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [role]);
-
-  const confirmReminder = async (event) => {
-    if (!window.confirm("Confirm that this customer has still NOT paid? Plivex will send the reminder email now.")) return;
-    setReminderBusyId(event.id);
-    setReminderNotice("");
-    try {
-      const { data, error } = await supabase.functions.invoke("confirm-payment-reminder", { body: { eventId: event.id } });
-      if (error) throw error;
-      if (!data?.emailSent) throw new Error(data?.error || "Reminder email was not sent.");
-      setReminderItems((items) => items.filter((item) => item.id !== event.id));
-      setReminderNotice("Reminder email sent.");
-    } catch (error) {
-      setReminderNotice(error?.message || "Could not send this reminder.");
-    } finally {
-      setReminderBusyId("");
-    }
-  };
   const fields = ["name", "address", "gstin", "email", "phone", "logo"];
   const done = fields.filter((f) => profile[f] && String(profile[f]).trim()).length;
   const pct = Math.round((done / fields.length) * 100);
@@ -118,21 +56,21 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
   ];
 
   const cards = [
-    { id: "invoices", title: "Invoices", desc: "Bill clients with GST-ready, print-perfect PDFs in under a minute.", icon: FileText, gradient: "bg-gradient-to-br from-[#F8F4FF] to-[#F3EDFF]", cta: "+ Create New Invoice", onClick: onCreateInvoice, stat: loadList(KEYS.history).length },
-    { id: "quotations", title: "Quotations", desc: "Send estimates clients can approve, then convert to invoices in one click.", icon: FilePlus2, gradient: "bg-gradient-to-br from-[#F4F8FF] to-[#EFF6FF]", cta: "+ Create New Quotation", onClick: () => onNavigate("sales", "new-quotation"), stat: loadList(KEYS.quotations).length },
-    { id: "expenses", title: "Expenses", desc: "Track vendor bills and purchases to see your real net profit.", icon: ShoppingCart, gradient: "bg-gradient-to-br from-[#F4FBF6] to-[#EFFAF3]", cta: "+ Record New Purchase", onClick: () => onNavigate("purchase", "new-expense") },
-    { id: "crm", title: "Client CRM", desc: "Save client details once and reuse them forever across invoices.", icon: Users, gradient: "bg-gradient-to-br from-[#FFF6FB] to-[#FDF0F7]", cta: "+ Add New Client", onClick: () => onNavigate("crm", "new-client"), stat: loadList(KEYS.clients).length },
-    { id: "leads", planFeature: "lead_pipeline", title: "Lead Tracker", desc: "Move leads from new to won and never miss a follow-up.", icon: UserPlus, gradient: "bg-gradient-to-br from-[#FFFAF0] to-[#FFF6E8]", cta: "+ Add New Lead", onClick: () => onNavigate("crm", "new-lead"), stat: loadList(KEYS.leads).length },
-    { id: "reports", title: "Reports", desc: "Understand sales, purchases and business performance with clear reports.", icon: BarChart3, gradient: "bg-gradient-to-br from-[#F4FAFF] to-[#EDF8FF]", cta: "View business reports", onClick: () => onNavigate("reports") },
-    { id: "stock", title: "Stock Inventory", desc: "Manage products and watch quantities auto-deduct on every invoice.", icon: Package, gradient: "bg-gradient-to-br from-[#FFF6F8] to-[#FFF0F3]", cta: "+ Manage Stock", onClick: () => onNavigate("stock"), stat: stock.length, alert: lowStock },
-    { id: "team", planFeature: "team_management", title: "Team Members", desc: "Invite your staff and control what each role can see and do.", icon: UsersRound, gradient: "bg-gradient-to-br from-[#FFFAF0] to-[#FFF6E8]", cta: "+ Add Member", onClick: () => onNavigate("team"), pro: !teamUnlocked },
-    { id: "inventoryWorkspace", title: "Inventory & Warehouse", desc: "Manage stock locations, transfers, purchase orders, goods receipts and movement history in one connected workspace.", icon: Warehouse, gradient: "bg-gradient-to-br from-[#F6F7FF] to-[#F2F3FE]", cta: "Open inventory workspace", onClick: () => onNavigate("warehouses") },
+    { id: "invoices", title: "Invoices", desc: "Bill clients with GST-ready, print-perfect PDFs in under a minute.", icon: FileText, cta: "+ Create New Invoice", onClick: onCreateInvoice, stat: loadList(KEYS.history).length },
+    { id: "quotations", title: "Quotations", desc: "Send estimates clients can approve, then convert to invoices in one click.", icon: FilePlus2, cta: "+ Create New Quotation", onClick: () => onNavigate("sales", "new-quotation"), stat: loadList(KEYS.quotations).length },
+    { id: "expenses", title: "Expenses", desc: "Track vendor bills and purchases to see your real net profit.", icon: ShoppingCart, cta: "+ Record New Purchase", onClick: () => onNavigate("purchase", "new-expense") },
+    { id: "crm", title: "Client CRM", desc: "Save client details once and reuse them forever across invoices.", icon: Users, cta: "+ Add New Client", onClick: () => onNavigate("crm", "new-client"), stat: loadList(KEYS.clients).length },
+    { id: "leads", planFeature: "lead_pipeline", title: "Lead Tracker", desc: "Move leads from new to won and never miss a follow-up.", icon: UserPlus, cta: "+ Add New Lead", onClick: () => onNavigate("crm", "new-lead"), stat: loadList(KEYS.leads).length },
+    { id: "reports", title: "Reports", desc: "Understand sales, purchases and business performance with clear reports.", icon: BarChart3, cta: "View business reports", onClick: () => onNavigate("reports") },
+    { id: "stock", title: "Stock Inventory", desc: "Manage products and watch quantities auto-deduct on every invoice.", icon: Package, cta: "+ Manage Stock", onClick: () => onNavigate("stock"), stat: stock.length, alert: lowStock },
+    { id: "team", planFeature: "team_management", title: "Team Members", desc: "Invite your staff and control what each role can see and do.", icon: UsersRound, cta: "+ Add Member", onClick: () => onNavigate("team"), pro: !teamUnlocked },
+    { id: "inventoryWorkspace", title: "Inventory & Warehouse", desc: "Manage stock locations, transfers, purchase orders, goods receipts and movement history in one connected workspace.", icon: Warehouse, cta: "Open inventory workspace", onClick: () => onNavigate("warehouses") },
   ];
 
   const roleCards = ROLE_CARD_ACCESS[role] || ROLE_CARD_ACCESS.employee;
   const permanentCards = getPermanentDashboardFeatures(user?.workspace_type);
   const normalizedOrder = [...new Set([...(Array.isArray(cardOrder) ? cardOrder : []), ...DEFAULT_CARD_ORDER])];
-  const orderedCards = [...cards].sort((a, b) => normalizedOrder.indexOf(a.id) - normalizedOrder.indexOf(b.id));
+  const orderedCards = cards.filter(card => homeModules.includes(byModule[card.id])).sort((a, b) => normalizedOrder.indexOf(a.id) - normalizedOrder.indexOf(b.id));
   const moveCard = (id, direction) => setCardOrder((current) => {
     const order = [...new Set([...(Array.isArray(current) ? current : []), ...DEFAULT_CARD_ORDER])];
     const index = order.indexOf(id);
@@ -141,45 +79,15 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
     [order[index], order[target]] = [order[target], order[index]];
     return order;
   });
+  const optional = directory.items.filter(item => item.defaultOff && item.enabled && !item.locked);
   const visibleCards = orderedCards.filter((card) => roleCards.includes(card.id) && (permanentCards.includes(card.id) || (features.includes(card.id) && (isAdmin || vis[card.id] !== false))));
 
   return (
     <div className="plivex-dashboard-tab plivex-review-dashboard space-y-5 sm:space-y-6">
-      <PlanStatusCard />
-      <MyTasksCard key={user?.workspace_id} />
-      <SupportCard key={"support-" + user?.workspace_id} />
-      <ImportCard />
-      <AutomationCard key={"automation-"+user?.workspace_id} />
-      <PayrollCard key={"payroll-"+user?.workspace_id} />
-      <CampaignCard key={"campaigns-"+user?.workspace_id} />
-      <ForecastCard key={"forecast-"+user?.workspace_id} />
-      <ContractsCard key={"contracts-" + user?.workspace_id} />
-      <OwnerBrief key={"brief-"+user?.workspace_id} />
-      <WorkspaceOperationalInsights />
-      {canConfirmReminders && (reminderItems.length > 0 || reminderLoading || reminderNotice) && (
-        <section className="rounded-2xl border border-amber-200 bg-white p-4 shadow-sm sm:p-5" aria-label="Payment reminder centre">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><BellRing className="h-4 w-4" /></span>
-              <div><h3 className="text-sm font-bold text-slate-900">Payment Reminder Centre</h3><p className="text-[11px] text-slate-500">Review unpaid invoices before sending an email.</p></div>
-            </div>
-            <Link to="/invoice-history" className="text-xs font-semibold text-[#123BB0]">View history</Link>
-          </div>
-          {reminderNotice && <p role={reminderNotice === "Reminder email sent." ? "status" : "alert"} className="plivex-review-feedback mt-3 px-3 py-2 text-xs">{reminderNotice}</p>}
-          {reminderLoading && reminderItems.length === 0 ? <p role="status" aria-busy="true" className="plivex-review-feedback mt-3 px-3 py-2 text-xs">Checking reminders…</p> : reminderItems.length === 0 ? (
-            <p className="mt-3 rounded-xl bg-slate-50 p-3 text-xs text-slate-500">No reminders are waiting for confirmation.</p>
-          ) : (
-            <div className="mt-3 space-y-2">
-              {reminderItems.map((event) => (
-                <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
-                  <div className="min-w-0"><p className="text-xs font-bold text-slate-900">{event.invoice?.number || "Invoice"} · {event.invoice?.client_name || "Customer"}</p><p className="mt-0.5 text-[11px] text-slate-500">Due reminder · {event.scheduled_for} · {event.recipient_email}</p><p className="mt-0.5 text-xs font-semibold text-slate-700">{formatMoney(Number(event.invoice?.total || 0), event.invoice?.currency || user?.currency_code || "INR", user?.locale_code)}</p></div>
-                  <button onClick={() => confirmReminder(event)} disabled={!!reminderBusyId} className="inline-flex items-center gap-1.5 rounded-lg bg-[#123BB0] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reminderBusyId === event.id ? "Sending…" : <><Send className="h-3.5 w-3.5" /> Still unpaid · Send</>}</button>
-                </div>
-              ))}
-            </div>
-          )}
-        </section>
-      )}
+      {directory.ready && <TodayBriefing key={pinsKey} user={user} items={directory.items} />}
+      {lowStock > 0 && roleCards.includes("stock") && directory.items.some(item => item.id === "stock" && item.enabled) &&
+        <Link to="/workspace/stock" className="block rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-950">{lowStock} low-stock items · Review stock</Link>}
+      <ReminderCentre compact />
       <section className="plivex-usage-grid grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4" aria-label="Plan usage">
         {quotaCards.map((item) => {
           const hasLimit = Number.isFinite(Number(item.limit)) && item.limit !== null && item.limit !== undefined;
@@ -188,24 +96,11 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
           return <div key={item.id} className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-sm"><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-600">{item.label}</span><span className="text-[12px] font-bold tabular-nums text-slate-800">{item.used}{hasLimit ? ` / ${limit}` : " saved"}</span></div>{hasLimit && <><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${item.label} usage`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(item.used, limit)}><div className={`h-full rounded-full transition-[width] duration-300 ${percent >= 100 ? "bg-rose-500" : percent >= 80 ? "bg-amber-500" : "bg-[#123BB0]"}`} style={{ width: `${percent}%` }} /></div><p className={`mt-1.5 text-[10px] font-medium ${item.used >= limit ? "text-amber-700" : "text-slate-500"}`}>{item.used > limit ? `Limit exceeded by ${item.used - limit}` : item.used === limit ? "Plan limit reached" : `${limit - item.used} remaining this cycle`}</p></>}</div>;
         })}
       </section>
-      {pct < 100 && (
-      <div className="plivex-review-profile plivex-hover-lift overflow-hidden rounded-2xl border border-blue-200 bg-blue-50 p-5 text-[#123BB0] shadow-sm sm:p-6">
-        <div className="flex flex-wrap items-center justify-between gap-4">
-          <div>
-            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Getting started</p>
-            <h2 className="mt-1 text-[20px] font-bold">Complete Your Business Profile</h2>
-            <p className="mt-1 text-[12px] text-slate-700">Add your details once to auto-fill every invoice, quote and report.</p>
-          </div>
-          <div className="text-right"><p className="text-[28px] font-bold leading-none">{pct}%</p><p className="text-[11px] text-slate-600">{done}/{fields.length} steps</p></div>
-        </div>
-        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-blue-100"><div className="h-full rounded-full bg-[#123BB0] transition-all" style={{ width: `${pct}%` }} /></div>
-        <Link to="/business-profile" className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#123BB0] px-3.5 py-2 text-[12px] font-bold text-white hover:bg-[#0D2D8B]">Finish setup <ArrowRight className="h-3.5 w-3.5" /></Link>
-      </div>
-      )}
-
-      {isAdmin && <OwnerMasterControl />}
-      {isAdmin && <OwnerTrackingWidgets />}
-
+      {pinsKey && directory.ready && <HomePins key={pinsKey} storageKey={pinsKey} items={directory.items} openPaywall={directory.openPaywall} />}
+      {directory.ready && optional.some(item => vis[item.id] === true) && <div className="grid min-w-0 gap-3 lg:grid-cols-2">
+        {optional.filter(item => vis[item.id] === true).map(item =>
+          <OptionalWidget key={pinsKey + item.id} id={item.id} />)}
+      </div>}
       <div className="plivex-quick-actions-heading flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-[15px] font-bold text-slate-900">Quick actions</h2>
         {isAdmin && <button onClick={() => setVisOpen(true)} className="flex min-h-10 max-w-full items-center gap-1.5 whitespace-normal rounded-lg border border-[#E5E7EB] px-3 py-2 text-left text-[11px] font-semibold leading-4 text-slate-600 hover:bg-slate-50"><Settings2 className="h-3.5 w-3.5" />Manage card visibility</button>}
@@ -214,7 +109,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
       <div className="plivex-action-cards grid grid-cols-1 gap-3 sm:grid-cols-2 sm:gap-4 lg:grid-cols-3">
         {visibleCards.map((c) => (
           <div key={c.id} className="plivex-hover-lift group flex min-w-0 flex-col overflow-hidden rounded-2xl border border-[#E8E7EF] bg-white shadow-[0_1px_3px_rgba(15,23,42,0.04)] transition-all duration-200">
-            <div className={`relative flex h-24 items-center justify-center sm:h-28 ${c.gradient} transition-colors`}>
+            <div data-module-group={byModule[c.id].group} className="relative flex h-24 items-center justify-center bg-[var(--ui-tint)] transition-colors sm:h-28">
               <c.icon className="h-10 w-10 text-[#123BB0] sm:h-11 sm:w-11" strokeWidth={1.8} aria-hidden="true" />
               {c.stat !== undefined && <span className="absolute right-3 top-3 rounded-full bg-white/85 px-2.5 py-1 text-[11px] font-bold text-slate-700 shadow-sm">{c.stat} saved</span>}
               {c.alert > 0 && <span className="absolute left-3 top-3 inline-flex items-center gap-1 rounded-full bg-rose-500 px-2.5 py-1 text-[10px] font-bold uppercase text-white shadow-sm"><AlertTriangle className="h-3 w-3" />Low Stock Alert</span>}
@@ -229,29 +124,36 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
             </div>
           </div>
         ))}
-        {isAdmin && <button type="button" onClick={() => setFeatureOpen(true)} className="group flex min-h-[270px] flex-col items-start justify-between overflow-hidden rounded-2xl border border-blue-200 bg-gradient-to-br from-white via-white to-blue-50/80 p-5 text-left shadow-[0_1px_3px_rgba(23,73,216,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md sm:p-6">
+        {isAdmin && <button type="button" onClick={() => setFeatureOpen(true)} className="group flex min-h-[270px] flex-col items-start justify-between overflow-hidden rounded-2xl border border-blue-200 bg-[var(--ui-nova)] p-5 text-left shadow-[0_1px_3px_rgba(23,73,216,0.05)] transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md sm:p-6">
           <span className="flex h-11 w-11 items-center justify-center rounded-xl border border-blue-100 bg-blue-50 text-blue-700 transition-colors group-hover:bg-blue-100"><Settings2 className="h-5 w-5" /></span>
           <span className="mt-5 block"><span className="block text-[15px] font-bold tracking-tight text-slate-900">More Features</span><span className="mt-1.5 block max-w-[250px] text-[12px] leading-[1.65] text-slate-600">Shape your workspace with the tools that match the way your business works.</span></span>
           <span className="mt-5 inline-flex min-h-9 items-center gap-1.5 rounded-lg bg-[#123BB0] px-3.5 py-2 text-[11px] font-bold text-white shadow-sm transition-colors group-hover:bg-[#0D2D8B]">Explore features <ArrowRight className="h-3.5 w-3.5" /></span>
         </button>}
       </div>
 
-      <div className="rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-sm">
-        <div className="flex items-center gap-2"><HelpCircle className="h-4 w-4 text-[#123BB0]" /><h3 className="text-[14px] font-bold text-slate-900">Help & Support</h3></div>
-        <div className="mt-3 grid gap-3 sm:grid-cols-3">
-          <a href="tel:+919758455218" className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] p-3 hover:bg-slate-50"><Phone className="h-4 w-4 text-emerald-600" /><div><p className="text-[12px] font-semibold text-slate-700">+91 97584 55218</p><p className="text-[11px] text-slate-400">Phone support</p></div></a>
-          <a href="mailto:support@plivex.in" className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] p-3 hover:bg-slate-50"><Mail className="h-4 w-4 text-[#123BB0]" /><div><p className="text-[12px] font-semibold text-slate-700">support@plivex.in</p><p className="text-[11px] text-slate-400">Email support</p></div></a>
-          <Link to="/help-center" className="flex items-center gap-2 rounded-xl border border-[#E5E7EB] p-3 hover:bg-slate-50"><HelpCircle className="h-4 w-4 text-amber-500" /><div><p className="text-[12px] font-semibold text-slate-700">FAQs & Guides</p><p className="text-[11px] text-slate-400">Browse the help center</p></div></Link>
+      {pct < 100 && isAdmin && (
+      <div className="plivex-review-profile plivex-hover-lift overflow-hidden rounded-2xl border border-blue-200 bg-blue-50 p-5 text-[#123BB0] shadow-sm sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-wider text-slate-600">Getting started</p>
+            <h2 className="mt-1 text-[20px] font-bold">Complete Your Business Profile</h2>
+            <p className="mt-1 text-[12px] text-slate-700">Add your details once to auto-fill every invoice, quote and report.</p>
+          </div>
+          <div className="text-right"><p className="text-[28px] font-bold leading-none">{pct}%</p><p className="text-[11px] text-slate-600">{done}/{fields.length} steps</p></div>
         </div>
+        <div className="mt-4 h-2 w-full overflow-hidden rounded-full bg-blue-100"><div className="h-full rounded-full bg-[#123BB0] transition-all" style={{ width: `${pct}%` }} /></div>
+        <Link to="/business-profile" className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-[#123BB0] px-3.5 py-2 text-[12px] font-bold text-white hover:bg-[#0D2D8B]">Finish setup <ArrowRight className="h-3.5 w-3.5" /></Link>
       </div>
+      )}
 
-      {visOpen && <VisibilityModal cards={orderedCards} vis={vis} setVis={setVis} onMove={moveCard} onClose={() => setVisOpen(false)} />}
+
+      {visOpen && <VisibilityModal optional={optional} cards={orderedCards} vis={vis} setVis={setVis} onMove={moveCard} onClose={() => setVisOpen(false)} />}
       {featureOpen && <FeatureLibraryModal features={features} permanentFeatures={permanentCards} updateFeatures={updateFeatures} saving={savingFeatures} error={featureError} onClose={() => setFeatureOpen(false)} />}
     </div>
   );
 }
 
-function VisibilityModal({ cards, vis, setVis, onMove, onClose }) {
+function VisibilityModal({ optional, cards, vis, setVis, onMove, onClose }) {
   const toggle = (id) => setVis((v) => ({ ...v, [id]: v[id] === false ? true : false }));
   return (
     <div className="fixed inset-0 z-[70] overflow-y-auto bg-black/40 p-2 backdrop-blur-sm sm:grid sm:place-items-center sm:p-4" onClick={onClose}>
@@ -273,7 +175,15 @@ function VisibilityModal({ cards, vis, setVis, onMove, onClose }) {
             </div>
           ))}
         </div>
-        <p className="mt-3 flex items-center gap-1.5 text-[11px] leading-4 text-slate-500"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />As the workspace owner, you always see every card.</p>
+        <p className="mt-3 flex items-center gap-1.5 text-[11px] leading-4 text-slate-500"><Check className="h-3.5 w-3.5 shrink-0 text-emerald-500" />Quick actions stay available to the owner. Optional summaries are off until selected.</p>
+        <fieldset className="mt-4">
+          <legend className="font-semibold">Optional summaries</legend>
+          {optional.map(item => <label key={item.id} className="flex min-h-12 items-center gap-3 border-b py-2 text-sm">
+            <input type="checkbox" className="h-5 w-5" checked={vis[item.id] === true}
+              onChange={() => setVis(current => ({ ...current, [item.id]: current[item.id] !== true }))} />
+            {item.cardLabel}
+          </label>)}
+        </fieldset>
         <div className="mt-4 flex justify-end"><button onClick={onClose} className="min-h-10 rounded-lg bg-[#123BB0] px-5 py-2 text-[12px] font-bold text-white hover:bg-[#7C3AED]">Done</button></div>
       </section>
     </div>

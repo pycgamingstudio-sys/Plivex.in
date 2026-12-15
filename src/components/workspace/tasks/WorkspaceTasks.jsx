@@ -1,3 +1,4 @@
+import { ErrorState } from "@/components/ui/workspace";
 import "./workspace-tasks.css";
 import { useEffect, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
@@ -22,7 +23,7 @@ export function RecordTasks({ type, id }) {
   </div>;
 }
 
-export function MyTasksCard() {
+export function MyTasksCard({ home = false, onRetry } = {}) {
   const { user } = useAuth();
   const [result, setResult] = useState(null);
   useEffect(() => {
@@ -35,6 +36,8 @@ export function MyTasksCard() {
     return () => { active = false; };
   }, [user?.workspace_id, user?.id, user?.country_code]);
 
+  if (result?.error && home) return null;
+  if (result?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className="rounded-2xl border bg-white p-4">
     <h2 className="font-semibold">My tasks</h2>
     <p aria-live="polite" className="my-2 text-sm text-slate-600">

@@ -42,12 +42,12 @@ test("Books and AI tabs respect workspace roles and link to the persistent Nova 
   assert.match(dashboard, /<NavLink to="\/nova"/);
 });
 
-test("Books and AI have stable Main Workspace routes while the mobile primary bar exposes four core destinations", () => {
+test("Books and AI have stable Main Workspace routes while the mobile primary bar exposes five core destinations", () => {
   assert.match(app, /path="\/workspace\/books"/);
   assert.match(app, /path="\/workspace\/ai"/);
   assert.match(app, /path="\/workspace\/more"/);
   assert.match(app, /path="\/accounting" element=\{<Navigate to="\/workspace\/books"/);
-  for (const label of ["Home", "Sales", "Books", "More"]) {
+  for (const label of ["Home", "Sales", "Customers", "Money", "Apps"]) {
     assert.match(mobileMenu, new RegExp('label: "' + label + '"'));
   }
   assert.doesNotMatch(mobileMenu, /label: "AI"/);
