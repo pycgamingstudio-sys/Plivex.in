@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildRelTaxRequest, executeWithCache, normalizeTaxRequest, validateTaxApiAction } from "../_shared/tax-api-integration-core.mjs";
+import { buildAvatcadoRatesUrl, buildRelTaxRequest, executeWithCache, normalizeTaxRequest, validateTaxApiAction } from "../_shared/tax-api-integration-core.mjs";
 
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
 type AdminClient = SupabaseClient<any, "public", any>;
@@ -87,12 +87,12 @@ class AvatcadoProvider implements TaxRateProvider {
   async fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     const apiKey = Deno.env.get("AVATCADO_API_KEY");
     if (!apiKey) throw new ProviderError("AVATCADO_NOT_CONFIGURED");
-    // TODO(provider-contract): confirm the public API host, country query key and auth header
-    // against the account's live Avatcado OpenAPI spec before enabling live traffic.
-    const url = new URL("https://api.avatcado.com/v1/rates");
-    url.searchParams.set("country", input.countryCode);
-    if (input.region) url.searchParams.set("region", input.region);
-    return await requestJson(url.toString(), { method: "GET", headers: { Authorization: `Bearer ${apiKey}` } }, 2, beforeRetry);
+    // Official Avatcado contract: GET /v1/rates/{countryCode}, Bearer API key.
+    // The endpoint returns current country rates; it does not classify product taxability.
+    let url: string;
+    try { url = buildAvatcadoRatesUrl(input.countryCode); }
+    catch (error) { throw new ProviderError(error instanceof Error ? error.message : "UNSUPPORTED_AVATCADO_COUNTRY"); }
+    return await requestJson(url, { method: "GET", headers: { Authorization: `Bearer ${apiKey}` } }, 2, beforeRetry);
   }
 }
 
