@@ -133,6 +133,31 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     assertEquals((await invoke({}, false)).status, 401);
     assertEquals((await invoke({ workspace_id: "other-workspace" })).status, 403);
     market = countries.find((entry) => entry[0] === "AE")!;
+    const aeExempt = await invoke({
+      tax_treatment:"exempt", tax_category_id:"AE_EXEMPT_FINANCIAL_SERVICES",
+    });
+    assertEquals(aeExempt.status, 200);
+    assertEquals(aeExempt.body.tax_snapshot.treatment, "exempt");
+    assertEquals(aeExempt.body.tax_minor, 0);
+    assertEquals(aeExempt.body.total_minor, 10400);
+
+    market = countries.find((entry) => entry[0] === "AU")!;
+    const auGstFree = await invoke({
+      tax_treatment:"gst-free", tax_category_id:"AU_GST_FREE_BASIC_FOOD",
+    });
+    assertEquals(auGstFree.status, 200);
+    assertEquals(auGstFree.body.tax_snapshot.treatment, "gst-free");
+    assertEquals(auGstFree.body.tax_minor, 0);
+
+    market = countries.find((entry) => entry[0] === "SG")!;
+    const sgOutOfScope = await invoke({
+      tax_treatment:"out-of-scope", tax_category_id:"SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS",
+    });
+    assertEquals(sgOutOfScope.status, 200);
+    assertEquals(sgOutOfScope.body.tax_snapshot.treatment, "out-of-scope");
+    assertEquals(sgOutOfScope.body.tax_minor, 0);
+
+    market = countries.find((entry) => entry[0] === "AE")!;
     published = false;
     const missing = await invoke();
     assertEquals(missing.status, 422);
