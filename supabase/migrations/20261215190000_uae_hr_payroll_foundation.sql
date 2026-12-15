@@ -93,6 +93,7 @@ create table public.workspace_hr_uae_pay_items (
   workspace_id text not null references public.workspace_settings(workspace_id),
   employee_id uuid not null,
   effective_from date not null,
+  effective_to date,
   item_type text not null check (item_type in ('earning','deduction','overtime','advance_repayment')),
   code text not null,
   amount numeric(16,2) not null check (amount >= 0),
@@ -101,6 +102,7 @@ create table public.workspace_hr_uae_pay_items (
   note text,
   created_by uuid not null references auth.users(id),
   created_at timestamptz not null default now(),
+  check (effective_to is null or effective_to >= effective_from),
   foreign key(workspace_id,employee_id) references public.workspace_hr_employees(workspace_id,id)
 );
 alter table public.workspace_hr_uae_pay_items enable row level security;
@@ -238,8 +240,8 @@ begin
  if actor is null or not business_access.hr_permission(w,'hr.manage') then raise exception using errcode='42501',message='hr_access_denied'; end if;
  if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE' and business_os_hr_enabled) then raise exception 'uae_workspace_required'; end if;
  if not exists(select 1 from public.workspace_hr_uae_profiles where workspace_id=w and employee_id=emp) then raise exception 'uae_employee_required'; end if;
- insert into public.workspace_hr_uae_pay_items(workspace_id,employee_id,effective_from,effective_to,item_type,code,amount,taxable_or_wage_treatment,note,created_by)
- values(w,emp,(v->>'effective_from')::date,nullif(v->>'effective_to','')::date,v->>'item_type',btrim(v->>'code'),
+ insert into public.workspace_hr_uae_pay_items(id,workspace_id,employee_id,effective_from,effective_to,item_type,code,amount,taxable_or_wage_treatment,note,created_by)
+ values(item_id,w,emp,(v->>'effective_from')::date,nullif(v->>'effective_to','')::date,v->>'item_type',btrim(v->>'code'),
   (v->>'amount')::numeric,coalesce(v->>'taxable_or_wage_treatment','requires_review'),nullif(v->>'note',''),actor);
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
  values(w,actor,'hr.uae.pay_item.create','hr_uae_pay_item',item_id::text,item_id,jsonb_build_object('employee_id',emp,'item_type',v->>'item_type'));
