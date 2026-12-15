@@ -78,3 +78,15 @@ For disposable-database verification, apply the migration to a fresh local Supab
 ## Provider integration boundary
 
 The TaxAutomator project-ID header remains a documented integration TODO pending account-specific OpenAPI confirmation. The adapter does not claim the provider request has been live-verified. Avatcado rates describe published country rates; Plivex must continue using its own jurisdiction, registration, effective-date and product-taxability rules before calculating invoice tax. rel.tax is an income/take-home calculator and is not a substitute for indirect-tax rules.
+
+## Invoice and quotation tax integration boundary
+
+The tax API cache is intentionally not a source of automatic invoice or quotation tax amounts:
+
+- **Quotation path:** `QuotationModal` invokes `workspace-quotation-tax`; that server endpoint resolves the effective, workspace-country rule through `resolveSupabaseTaxRule` and calculates integer-minor-unit tax snapshots.
+- **Invoice path:** `save-invoice` resolves the same database tax catalogue and stores the selected rule/version/source in the invoice snapshot. India keeps its explicit GST-slab and intra/inter-state ledger path.
+- **US:** state baselines are incomplete for local rates, product taxability, sourcing and nexus; both server tax paths fail closed to manual review. A ZIP-level provider lookup is not enough to calculate an invoice tax amount.
+- **Canada:** province-level GST/HST/PST/QST components are resolved from the published catalogue. Provider rates are not allowed to overwrite the catalogue or bypass product-specific exceptions.
+- **GB/AU:** Avatcado is reference-rate data only; its provider contract is not live-verified and it does not decide a product's VAT/GST treatment. AE/IN/SG continue to use the database-backed tax path.
+
+Therefore Part 2 currently supplies a separate authenticated, cached external-rate/payroll API capability; it is **not yet called by the quotation or invoice tax calculators**. This is deliberate fail-closed behavior, not a missing automatic tax fallback. Before any future UI/reference lookup is connected, confirm the provider contracts and credentials, display external values as reference-only, and keep tax calculation bound to the reviewed tax rule, transaction date, jurisdiction, registration and product classification. Never auto-apply a provider response as an invoice tax rate.
