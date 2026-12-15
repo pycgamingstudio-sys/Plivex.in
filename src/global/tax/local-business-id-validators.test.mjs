@@ -9,6 +9,7 @@ test("ABN applies official weighted modulus-89 checksum", () => {
 });
 
 test("GSTIN checksum is checked after structural parsing", () => {
+  assert.equal(validateGstinChecksum("09AAACB1234C1ZD").isValidFormat, true);
   assert.equal(validateGstinChecksum("09AAACB1234C1Z5").isValidFormat, false);
   assert.equal(validateGstinChecksum("bad").isValidFormat, false);
 });
