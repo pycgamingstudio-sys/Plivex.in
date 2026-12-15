@@ -1,60 +1,78 @@
 # GOAL
-Make Plivex easy to run from one phone and consistent on desktop.  
+Make Plivex easy to run from one phone and consistent on desktop.
 Preserve every existing workflow and business result.
 
 ## STATUS TABLE
-|Step|Name|Status|Last commit|PR|
+Evidence below is verified against the files and commit history in PR #440. PARTIAL means implementation exists but the full planned scope is not complete.
+
+|Step|Name|Status|Last commit|Evidence|
 |---|---|---|---|---|
-|0|Audit|DONE|95649d2|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|1|Design system|DONE|436e3a8|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|2|Registry|DONE|3a0cd25|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|3|Navigation|IN PROGRESS|8cee83b|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|4|Apps|DONE|20e7d4b|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|5|Home|DONE|cd9af3f|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|6|Merges|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|7|Page layout|NOT STARTED|—|—|
-|8|Record page|NOT STARTED|—|—|
-|9|Commands and notifications|NOT STARTED|—|—|
-|10|Nova|NOT STARTED|—|—|
-|11|Polish|NOT STARTED|—|—|
-|12|QA|NOT STARTED|—|—|
+|0|Audit|DONE|95649d2c3d|docs/enterprise-ui/AUDIT.md (route audit and dashboard failure analysis)|
+|1|Design system|DONE|436e3a8b21|docs/enterprise-ui/DESIGN_SYSTEM.md; src/index.css; src/components/ui/workspace.jsx|
+|2|Module registry|DONE|3a0cd25478|src/lib/moduleRegistry.js; src/lib/moduleRegistry.test.mjs|
+|3|Navigation shell|PARTIAL|8cee83b516|src/components/workspace/WorkspaceHeader.jsx; src/components/MobileWorkspaceNav.jsx; src/global/tests/workspace-navigation-experience.test.mjs. Shell exists; navigation gaps remain.|
+|4|All Apps|DONE|9560bee857|src/pages/WorkspaceApps.jsx; src/App.jsx; src/lib/nav.js|
+|5|Home|DONE|cd9af3fd49|src/components/dashboard/DashboardTab.jsx; HomePins.jsx; ModuleSummaries.jsx; TodayBriefing.jsx; homePreferences.test.mjs|
+|6|Merges|PARTIAL|afc5f6cf26|src/components/invoice/InvoiceNavigation.jsx; ReminderCentre.jsx; src/pages/InvoiceHistory.jsx. Banking, WhatsApp and Admin hub gaps remain.|
+|7|Standard page layouts|NOT STARTED|—|No group-by-group PageShell rollout evidence in PR #440.|
+|8|Record page template|NOT STARTED|—|No shared Overview/Activity/Related/Files/Notes template evidence.|
+|9|Command bar and notifications|PARTIAL|44f01fb78f|src/components/workspace/WorkspaceSearch.jsx; WorkspaceHeader.jsx. Search/shortcut shell exists; full action execution and notification centre remain.|
+|10|Nova UI|CANCELLED|Owner decision|Do not edit Nova UI, structure, components or logic. Navigation reachability only is allowed.|
+|11|Polish|PARTIAL|436e3a8b21|docs/enterprise-ui/DESIGN_SYSTEM.md; src/index.css; src/components/ui/workspace.test.mjs. Full screen-by-screen responsive, dark-mode, accessibility and state coverage remains unverified.|
+|12|Final QA|PARTIAL|afc5f6cf26|Focused tests and latest PR CI checks exist; full route, 360px all-screen, regression and before/after business-number QA is not complete.|
+
+PR: [#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)
 
 ## IN PROGRESS
-Current shell spans WorkspaceHeader.jsx, MobileWorkspaceNav.jsx, Dashboard.jsx and AppLayout.jsx. AuthContext exposes a single membership. Header shows workspace and entity links without impersonating another workspace. Bell links await Step 9. Apps replaces More with redirects. HomePins.jsx stores up to six user/workspace pins on device. DashboardTab.jsx retains Quick actions and visibility. ModuleSummaries.jsx mounts widgets on their own pages. TodayBriefing.jsx reads saved results. See AUDIT.md for the original routes.
-
-Step 6a. InvoiceNavigation.jsx links the existing guarded views. InvoiceHistory.jsx reads the drafts query. ReminderCentre.jsx uses the original review and confirmation logic with a compact Home link. History remains per invoice.
+Branch: feature/enterprise-ui. PR #440 is open and draft; latest head at handoff update: afc5f6cf261310f2f0273a38fe93a40479f0a1fb.
+Step 3 shell exists, but navigation destinations and reachability need completion. Step 6 currently links existing invoice views and moves reminder review into a dedicated centre; Banking, WhatsApp and Admin hub remain.
+Step 9 has a search/shortcut shell but lacks the complete command actions and notification centre.
 
 ## NEXT STEP
-Verify latest PR checks. Group WorkspaceBankAccounting.jsx under Banking, reuse NovaWhatsAppDialog in WorkspacePlatformPage.jsx and link the guarded settings destinations. Preserve role gates, field state and old URLs. Run the commands below.
+Obtain a local checkout of feature/enterprise-ui, install dependencies, then continue Step 3 gaps first. Run the relevant focused tests and required repository checks before committing or pushing any source change. Do not use GitHub API file writes as a substitute for local test execution.
 
 ## DECISIONS
+- Keep the current layout; do not ask for a layout choice.
+- Keep the existing Home Quick actions cards and Manage card visibility.
+- Nova is already finished by the owner. Step 10 is CANCELLED: do not restyle, restructure, or edit any Nova screen, component, or logic. Only ensure Nova is reachable from navigation, All Apps and the sparkle button, and that navigation changes do not break the Nova page.
+- docs/enterprise-ui/NOVA_UI.md is not required and must not be created for this task.
+- PR #411 (which contains PR #260) is merged. Its business changes remain untouched.
 - Device-local pins avoid changes to tables and account data. No cross-device synchronization.
 - Filter unavailable role tabs with existing canAccessTab. Keep Stock outside the five. Never simulate a workspace change using local storage.
-- Owner scope in MASTER_PLAN.md applies verbatim. UI only on feature/enterprise-ui to preserve seven countries, Main Workspace, data, access, release functionality and financial results. No merge, live Supabase, Meta or secrets.
-- Retain light Home cards, Quick actions and visibility control for continuity. Relocate only the nine specified widgets and offer them off by default to reduce clutter.
-- Use one #1749D8 primary with #123BB0 pressed, white canvas, soft consistent group colours per plan, red for exceptions only, no harsh gradients or coloured top edges for clarity. Bundle Jakarta headings/numbers and Inter body for consistency.
-- Five destinations, Stock pinned, six personal workspace pins, persistent unobstructed Nova, real titles, workspace/search/create/bell/avatar header and desktop groups for predictable access.
-- Ten groups with one home per module, role filtering, visible Pro locks, owner-only controls, redirects and distinct Tickets/Help center to preserve access and orientation.
-- Briefing capped at three lines, four metrics, pins, conditional attention, quick actions and setup. Keep Retry in modules to avoid Home errors.
-- Nova WhatsApp is app-user only for privacy. Ask before Step 10 if NOVA_UI.md is missing.
-- Follow steps in order with small tested commits, handoff, changelog and phone reports to support interruption. Stop safely on low credits.
+- UI-only scope: preserve business logic, data, database tables, pricing, plans, entitlements, tax, ledger, permissions, RLS, checkout, payments, the seven countries and Main Workspace.
+- No merge, deploy, live Supabase or Meta changes. Never print or log secrets.
+- Keep light Home cards and existing Quick actions/visibility control. Preserve the approved group colours, fonts and design tokens.
 
 ## DONE EVIDENCE
-GitHub #411 merged. All five workflows passed on 15e44f8, 95649d2, 436e3a8, 3a0cd25 bbbe509 and cd9af3f. Later fixes cover the heading, five labels, regional tax menu and warehouse defaults. 20e7d4b passed migration/browser validation, preview, CodeQL and global checks. Its main CI was superseded. Locally 21 focused checks passed. Isolated Chromium at 360/390/820/1400px passed Apps overflow, role hiding, search, clear and keyboard menu checks. At 360px pins survived reload and all nine optional checkboxes started off. These are mocked fixtures.
+PR #440 history confirms Step 0 audit, Step 1 design system, Step 2 module registry, Step 4 Apps and Step 5 Home commits and files listed in the status table.
+The latest PR head had 9/9 GitHub check runs completed successfully when checked: CodeQL, Workers build, isolated migration replay, isolated foundation, owner-controls migration, JS/TS analysis, build, validate and isolated PR preview. This is CI evidence for that exact head only; it does not complete Step 12.
+Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/820/1400px. These were previously reported; this session did not rerun them.
 
 ## UNVERIFIED / KNOWN BUGS
-NOVA_UI.md absent, owner asked for layout. Dedicated Nova and invoice editor shells, some parent destinations, live signed-in mobile bar, deployed widget error codes, all success metrics and latest CI. Reconcile absent from tab permissions. Sales and AI link visibility mismatches. See AUDIT.md.
+- No local repository checkout is available in this execution environment; local tests, lint, typecheck, build and browser QA cannot currently be run here.
+- Step 3 complete navigation and Nova reachability are not verified end-to-end.
+- Step 6 Banking, WhatsApp and Admin hub remain incomplete.
+- Step 7, Step 8 and Step 9 full scope remain incomplete.
+- Step 11 full-screen dark-mode, accessibility, loading/empty/error and performance coverage is unverified.
+- Step 12 full regression, all-link destination validation, legacy URL redirects, no horizontal scroll across every screen at 360px, and business-number before/after comparison are unverified.
+- Latest PR CI evidence applies to the head SHA above; rerun after new commits.
+- The prior mocked browser checks are not a substitute for signed-in device testing.
 
 ## COMMANDS
-npm ci --no-audit --no-fund · npm run dev · npm run build · npm run lint · npm run typecheck  
-Run node --test src/components/ui/workspace.test.mjs src/lib/moduleRegistry.test.mjs src/components/dashboard/homePreferences.test.mjs src/components/invoice/navigation.test.mjs. Tests use npm run test:architecture, npm run test:membership, npm run test:workspace, npm run test:invoice-utils, npm run test:global, npm run test:assistant and npm run test:nova-action-validation. Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs.
+npm ci --no-audit --no-fund
+npm run dev
+npm run build
+npm run lint
+npm run typecheck
+node --test src/components/ui/workspace.test.mjs src/lib/moduleRegistry.test.mjs src/components/dashboard/homePreferences.test.mjs src/components/invoice/navigation.test.mjs
+Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs, plus the affected suites documented in .github/workflows/ci.yml.
 
 ## GOTCHAS
-Root package manifests belong at repository root. No npm test script. See .github/workflows/ci.yml. Direct checkout hit TLS failure here. Use GitHub PR checks. Legacy GlobalApp retired, shared country code active. Read AGENTS.md.
+Root package manifests belong at repository root. There is no npm test script. See .github/workflows/ci.yml. GitHub API access works, but the local git checkout previously failed with a TLS/network error; the current runtime has no repository working tree. Legacy GlobalApp is retired, while shared country code under src/global remains active. Read AGENTS.md and the relevant folder-level AGENTS.md before source edits.
 
 ## RESUME PROMPT
-Read AGENTS.md, docs/enterprise-ui/MASTER_PLAN.md and HANDOFF.md.  
-Continue on feature/enterprise-ui at NEXT STEP.  
-Preserve business behaviour and release work. Never merge or access live Supabase or Meta.  
-Test, update handoff and changelog, commit and push each small change.  
-Report in Hinglish with phone checks, unverified items and next step.
+Read AGENTS.md, docs/enterprise-ui/MASTER_PLAN.md and this HANDOFF.md.
+Continue on feature/enterprise-ui from NEXT STEP, preserving all owner decisions.
+Do not touch business logic, data, permissions, billing, tax, or release functionality.
+Run tests before each commit and push; never merge or deploy.
+Report in simple Hinglish with phone checks, unverified items and the next step.
