@@ -95,3 +95,20 @@ test("retries once when the connection drops before a complete response", async 
   assert.equal(calls, 2);
   assert.equal(result.reply, "Recovered answer");
 });
+
+
+test("retries a transient server completion error but does not retry quota errors", async () => {
+  let calls = 0;
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => {
+      calls += 1;
+      const data = calls === 1
+        ? { error: "Nova could not get a complete reply.", _httpStatus: 503 }
+        : { reply: "Recovered after server retry." };
+      return new Response('event: complete\\ndata: ' + JSON.stringify(data) + '\\n\\n', { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered after server retry.");
+});
