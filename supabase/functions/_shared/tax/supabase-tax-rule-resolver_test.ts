@@ -62,6 +62,24 @@ Deno.test("rule lookup selects the configured country, date window and default s
   assertEquals(outsideWindow.code, "NO_EFFECTIVE_TAX_RULE");
 });
 
+Deno.test("US state baseline rows always require manual review", async () => {
+  const us = row({ country_code: "US", jurisdiction_id: "CA", currency_code: "USD", tax_code: "ST_CA" });
+  const result = await resolveSupabaseTaxRule(fixtureDatabase([us]), {
+    countryCode: "US", jurisdictionId: "CA", invoiceDate: "2026-12-01",
+  }, false);
+  assert(!result.ok);
+  assertEquals(result.code, "US_TAX_MANUAL_REVIEW_REQUIRED");
+});
+
+Deno.test("Nova Scotia HST historical dates fail closed before the 2025-04-01 decrease", async () => {
+  const ns = row({ country_code: "CA", jurisdiction_id: "NS", currency_code: "CAD", tax_code: "HST_NS" });
+  const result = await resolveSupabaseTaxRule(fixtureDatabase([ns]), {
+    countryCode: "CA", jurisdictionId: "NS", invoiceDate: "2025-03-31",
+  }, false);
+  assert(!result.ok);
+  assertEquals(result.code, "HISTORICAL_RATE_REVIEW_REQUIRED");
+});
+
 Deno.test("destination rules do not fall back to another province or draft status", async () => {
   const records = [
     row({ country_code: "CA", jurisdiction_id: "ON", currency_code: "CAD", tax_code: "HST_ON", status: "draft" }),
