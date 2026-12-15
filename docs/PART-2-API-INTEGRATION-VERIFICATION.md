@@ -26,7 +26,6 @@ For income/take-home calculations:
   "input": {
     "countryCode": "GB",
     "income": 60000,
-    "taxYear": 2026,
     "incomePeriod": "yearly"
   }
 }
@@ -38,13 +37,13 @@ Supported country codes are IN, US, GB, AE, CA, AU and SG. `tax_rate` routes US/
 
 - **TaxAutomator:** `GET https://taxautomator.net/api/v1/rates?zip={postalCode}&date={effectiveDate}`; bearer API key. The current public provider examples document the endpoint and bearer/header authentication. The `X-Project-ID` header is marked TODO in the adapter and must be confirmed against the account's current OpenAPI contract before live use. Source: https://taxautomator.net/sales-tax-api
 - **Avatcado:** `GET https://api.avatcado.com/v1/rates?country={countryCode}`; bearer API key; normalize the `{ data, meta }` envelope. The host, query-key and auth-header are explicitly marked TODO in the adapter pending confirmation against the account's live OpenAPI contract. Rates are lookups, not item taxability determinations. Sources: https://www.avatcado.com/pricing and https://www.avatcado.com/vat-rates
-- **rel.tax:** `POST https://rel.tax/v1/calculate/{lowercaseCountryCode}` with income and the allowlisted calculation options; no API key. Source: https://rel.tax/
+- **rel.tax:** `POST https://rel.tax/v1/calculate/{lowercaseCountryCode}` with income and country-specific allowlisted options; no API key. The adapter maps the documented UK `region` and Canada `province` fields and supports documented options for US, India, UAE, Australia and Singapore. The current public OpenAPI schema does not define a historical `taxYear` request field, so the adapter rejects it rather than silently returning a current-year calculation as a historical result. Sources: https://rel.tax/ and https://rel.tax/openapi.json
 
 All provider adapters use an 8-second timeout and bounded retries for transient failures/429s. Credentials are read only inside the Edge Function using `Deno.env.get`. No secrets are committed or exposed to the browser.
 
 ## Cache and quota behavior
 
-- Cache identity is SHA-256 over canonical, normalized input plus workspace and provider. Country, region, postal code, tax year, exact income/amount and calculation options participate.
+- Cache identity is SHA-256 over canonical, normalized input plus workspace and provider. Country, region, postal code, tax year (when the provider supports it), exact income/amount and calculation options participate. rel.tax currently documents no historical tax-year input; requests that include one are rejected by its adapter.
 - A fresh row returns `HIT_FRESH`, increments hit count atomically and makes no provider call.
 - A miss/expired row claims a short refresh lease, atomically reserves monthly outbound quota, fetches and normalizes the provider response, then stores a 30-day expiry.
 - The store RPC preserves the immediately previous payload/hash and marks `value_changed`; equal canonical response hashes increment `unchanged_refresh_count` and update `last_unchanged_at`.
