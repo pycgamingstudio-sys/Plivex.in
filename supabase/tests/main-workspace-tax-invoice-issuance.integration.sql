@@ -25,6 +25,9 @@ ON CONFLICT(workspace_id) DO UPDATE SET
  tax_registration_status=excluded.tax_registration_status,tax_registration_effective_from=excluded.tax_registration_effective_from,
  tax_jurisdiction_code=NULL;
 
+SELECT set_config('request.jwt.claim.sub','55555555-5555-4555-8555-555555555551',true);
+SELECT set_config('request.jwt.claim.role','authenticated',true);
+
 INSERT INTO public.stock(workspace_id,name,quantity)
 VALUES ('workspace-tax-issue-regression','Tax issue integration item',10);
 
