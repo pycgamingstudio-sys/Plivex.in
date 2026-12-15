@@ -84,7 +84,7 @@ create table public.workspace_hr_uae_wps_batches (
   provider_code text not null,
   period date not null,
   status text not null default 'awaiting_provider_spec'
-    check (status in ('awaiting_provider_spec','awaiting_employee_payout_refs','ready_for_adapter','submitted','accepted','rejected','reconciled','cancelled')),
+    check (status in ('awaiting_provider_spec','awaiting_provider_activation','awaiting_employee_payout_refs','ready_for_adapter','submitted','accepted','rejected','reconciled','cancelled')),
   provider_spec_version text,
   employee_count integer not null default 0 check (employee_count >= 0),
   total_net numeric(16,2) not null default 0 check (total_net >= 0),
@@ -347,9 +347,10 @@ begin
       and r.provider_code=code and r.verified_at is not null
     where p.workspace_id=w and p.run_id=target_run_id and p.deleted_at is null;
   batch_status:=case
-    when provider.status<>'active' or provider.provider_spec_verified_at is null
+    when provider.provider_spec_verified_at is null
       or provider.provider_spec_verified_at<now()-interval '30 days'
       then 'awaiting_provider_spec'
+    when provider.status<>'active' then 'awaiting_provider_activation'
     when refs_total<>employee_total then 'awaiting_employee_payout_refs'
     else 'ready_for_adapter' end;
   if exists(select 1 from public.workspace_hr_uae_wps_batches
@@ -366,7 +367,7 @@ begin
     set status=excluded.status,provider_spec_version=excluded.provider_spec_version,
       employee_count=excluded.employee_count,total_net=excluded.total_net,updated_at=now()
     where public.workspace_hr_uae_wps_batches.status in
-      ('awaiting_provider_spec','awaiting_employee_payout_refs','ready_for_adapter');
+      ('awaiting_provider_spec','awaiting_provider_activation','awaiting_employee_payout_refs','ready_for_adapter');
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
     values(w,actor,'hr.uae.wps.batch.prepare','hr_uae_wps_batch',batch_id::text,batch_id,
       jsonb_build_object('run_id',target_run_id,'provider_code',code,'status',batch_status,
