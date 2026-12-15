@@ -9,12 +9,12 @@
 1. **Part 1 — PR #438:** [Zero-API Foundation & Accounting Safety](https://github.com/pycgamingstudio-sys/Plivex.in/pull/438)  
    Branch: `feat/part1-zero-api-accounting-safety`  
    Base: `main`  
-   Last audited head: `63e4e4269c3901d1c0327be3db8bade8a47baa33`  
+   Last audited head: `8688d67e706cda968a8eaabfc287af95f4f9d339`  
    State at handoff: open, Draft, not merged.
 2. **Part 2 — PR #439:** [API integration engine with DB-vault 30-day caching](https://github.com/pycgamingstudio-sys/Plivex.in/pull/439)  
    Branch: `feat/part2-api-integration-db-vault`  
    Base: `feat/part1-zero-api-accounting-safety` (intentionally depends on Part 1)  
-   Last audited head: `aa5a3106ef4d20f0dd8091b1e745cbf3f993d4a2`  
+   Last audited code head: `daad8ff1e29babd1cad0d17af7ea01efb0083234` (this handoff refresh is documentation-only)  
    State at handoff: open, Draft, not merged.
 
 **Required merge order:** merge PR #438 first after approval. Then retarget PR #439 to `main`, verify that its diff contains only Part 2 changes, rerun all required checks, and merge it only after a separate explicit approval keyword. Do not enable auto-merge.
@@ -56,7 +56,7 @@ The Part 2 provider endpoint is intentionally **not** called automatically by qu
 
 - Required server-side secret names: `TAXAUTOMATOR_API_KEY`, `TAXAUTOMATOR_PROJECT_ID`, `AVATCADO_API_KEY`. Secret values must never be committed or exposed to the browser.
 - TaxAutomator's project-ID header (`X-Project-ID` in current adapter) remains TODO pending confirmation against the account's current OpenAPI contract.
-- Avatcado host, country query key and authentication header remain TODO pending confirmation against the account's live OpenAPI contract.
+- Avatcado adapter now follows the official contract: `GET https://api.avatcado.com/v1/rates/{countryCode}`, Bearer API key, `{data, meta}` envelope. The URL builder and response normalization have unit coverage; no live account-key request has been run.
 - rel.tax public calculation contract is documented. Its current OpenAPI schema does not support historical `taxYear`; the adapter rejects that input.
 - No live provider request has been claimed or verified without the real credentials and confirmed contracts.
 
@@ -64,25 +64,24 @@ The Part 2 provider endpoint is intentionally **not** called automatically by qu
 
 ### Part 2 head `aa5a3106ef4d20f0dd8091b1e745cbf3f993d4a2`
 
-- **PASS** CI run `49464271006`: build job success; `npm run test:tax-api-integration`, architecture guards, global tests, lint, typecheck and build succeeded.
-- **PASS** disposable migration job `152268748263`: Controls bootstrap + Part 2 migration + `api-cache-vault.integration.sql`.
-- **PASS** Cloudflare branch preview check `Workers Builds: plivex-in` (preview path for `feat-part2-api-integration-db-vault`; not production).
-- Earlier combined-branch Global Foundation run `49463154772` passed the isolated Global tests, disposable migration replay, Part 2 cache-vault database helpers, and international invoice/payment/quotation/accounting business-flow checks.
-- Earlier validation run `49463154800` passed TypeScript, Deno type-check of Edge Function entrypoints, lint, membership tests and desktop/mobile browser smoke tests.
-- Earlier CodeQL run `49463154873` passed on the immediately preceding Part 2 head `a0abfbdeb15c6c41ce0af35ec4a62d11b7901df3`; the later head only changed the provider response normalizer and its test.
+- **PASS** CI run `49466081840` on code head `daad8ff1e29babd1cad0d17af7ea01efb0083234`: unit tests (including Avatcado route and response normalization), architecture guards, global tests, lint, typecheck and build succeeded.
+- **PASS** disposable migration job `152274771515`: Controls bootstrap + Part 2 cache-vault migration + expanded `api-cache-vault.integration.sql` RLS/RPC grants tests.
+- **PASS** validation run `49466081787`: TypeScript, Deno type-check of every Edge Function entrypoint, lint, membership tests and desktop/mobile browser smoke tests.
+- **PASS** CodeQL run `49466081864`: no new alerts in code changed by this PR.
+- **PASS** isolated Cloudflare PR preview run `49466081809` and Workers Builds preview check for `feat-part2-api-integration-db-vault`; no production deployment was initiated by this work.
+- **PASS** combined Global Foundation run `49465734029` on the immediately preceding Part 2 head `ff9e64d537ae4f2d5731a85befd8e93976074009`: disposable migration replay and international invoice/payment/quotation/accounting business-flow checks passed. The rerun on the final code head `daad8ff1e29babd1cad0d17af7ea01efb0083234` is pending behind an older in-progress run; Part 1's current-head Global Foundation run passed. The final Part 2 code changes since the preceding combined run are limited to the Avatcado provider URL/contract and its tests.
 
 ### Part 1 head `63e4e4269c3901d1c0327be3db8bade8a47baa33`
 
 - **PASS** CI run `49456780825`, validation run `49456780919`, Cloudflare preview and CodeQL checks.
-- **PASS** isolated Global Foundation unit/type/build job.
-- **BLOCKED — unrelated existing test:** disposable Global migration replay rerun `49456780983`, attempt 2, fails in `supabase/tests/nova-whatsapp.integration.sql` with `Second user took the number`. This is the WhatsApp test the project owner explicitly excluded from this work. It was not changed. Do not claim PR #438's full independent pipeline is green until this unrelated check is resolved by its owner or an approved pipeline decision.
-- The combined Part 2 branch's Global Foundation run `49463154772` passed its migration replay and invoice/payment/quotation/accounting checks, but that does not erase the red check on PR #438.
+- **PASS** current-head CI `49465704532`, validation `49465704456`, CodeQL `49465704531`, isolated Cloudflare preview `49465704444`, and Global Foundation `49465704459`.
+- The earlier WhatsApp test failure on the stale branch was resolved by synchronizing the branch with the already-merged upstream main commit `#437`; no new WhatsApp feature code was authored. The current-head Global Foundation migration replay, including the previously failing test batch, now passes.
 
-## Outstanding before merge-ready declaration
+## Remaining before merge approval
 
-1. Resolve or explicitly disposition the unrelated failing Part 1 WhatsApp migration test without silently bypassing it or changing WhatsApp scope.
-2. Re-run required checks on the final heads after any further commit; especially Deno quotation-tax/resolver tests, full disposable migration replay, Part 2 SQL integration, CodeQL, and browser smoke tests.
-3. Confirm provider contracts and configure the three server-side secrets before live provider operation. This is a live-integration setup requirement, not a reason to fabricate a passing provider test.
+1. The final Part 2 Global Foundation workflow run is queued behind an older in-progress run. Its immediately preceding combined-branch run passed, and the current Part 1 Global Foundation run passed. Confirm the queued final-head run when GitHub releases it.
+2. TaxAutomator's public docs confirm Bearer/API-key authentication but do not document the `X-Project-ID` header. Keep `TAXAUTOMATOR_PROJECT_ID` account-specific and unverified until the account's own OpenAPI confirms the header.
+3. Configure the three server-side secrets in the approved secret manager before live provider operation; do not paste secret values into source or chat. No live provider request has been claimed.
 4. Re-fetch both PRs and confirm exact head SHAs, base dependency and Draft state before asking for the merge keyword.
 
 ## Continuation instructions
