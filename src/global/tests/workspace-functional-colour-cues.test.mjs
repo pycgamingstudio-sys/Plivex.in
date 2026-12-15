@@ -34,5 +34,7 @@ test("approved dashboard pastels preserve distinct categories and other financia
   assert.match(sales, /from-\[#D97706\] to-\[#F59E0B\]/);
   assert.match(purchase, /from-\[#E11D48\] to-\[#F43F5E\]/);
   assert.match(purchase, /from-\[#059669\] to-\[#10B981\]/);
-  assert.match(stock, /from-\[#059669\] to-\[#10B981\]/);
+  assert.match(stock, /Quantity by unit/);
+  assert.match(stock, /min-h-\[132px\].*bg-white/);
+  assert.doesNotMatch(stock, /from-\[#059669\] to-\[#10B981\]/);
 });
