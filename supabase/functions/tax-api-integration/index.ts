@@ -79,7 +79,7 @@ class TaxAutomatorProvider implements TaxRateProvider {
 
 class AvatcadoProvider implements TaxRateProvider {
   providerKey: ProviderKey = "avatcado";
-  async fetchRate(input: NormalizedInput): Promise<ProviderResult> {
+  async fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     const apiKey = Deno.env.get("AVATCADO_API_KEY");
     if (!apiKey) throw new ProviderError("AVATCADO_NOT_CONFIGURED");
     const url = `https://api.avatcado.com/v1/rates/${encodeURIComponent(input.countryCode)}`;
