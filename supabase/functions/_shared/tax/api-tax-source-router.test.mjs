@@ -106,3 +106,23 @@ test("invalid, zero and unsupported API rates fail closed to DB fallback", async
     assert.equal(await resolveApiTaxRate({ ...input, countryCode: "CA" }), null);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test("US invoice tax requires city, county, collection obligation, nexus and product taxability", () => {
+  const valid = {
+    destinationJurisdiction: { city: "Atlanta", county: "Fulton" },
+    collectionObligationAttested: true,
+    nexusConfirmed: true,
+    productTaxabilityConfirmed: true,
+  };
+  assert.equal(hasUsInvoiceTaxConfirmations(valid), true);
+  for (const patch of [
+    { destinationJurisdiction: { county: "Fulton" } },
+    { destinationJurisdiction: { city: "Atlanta" } },
+    { collectionObligationAttested: false },
+    { nexusConfirmed: false },
+    { productTaxabilityConfirmed: false },
+  ]) {
+    assert.equal(hasUsInvoiceTaxConfirmations({ ...valid, ...patch }), false);
+  }
+  assert.equal(hasUsInvoiceTaxConfirmations({ ...valid, destinationJurisdiction: {} }), false);
+});
