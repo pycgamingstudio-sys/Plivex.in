@@ -53,7 +53,8 @@ export async function resolveApiTaxRate(input) {
   let payload;
   try { payload = await response.json(); } catch { throw new Error("TAX_API_INVALID_RESPONSE"); }
   if (payload?.ok !== true || !payload?.data?.data) throw new Error("TAX_API_INVALID_RESPONSE");
-  if (payload.degraded === true || payload.cache_status === "FALLBACK_STALE") {
+  if (payload.cache_status === "FALLBACK_STALE"
+    || (payload.degraded === true && payload.cache_status !== "FALLBACK_FRESH")) {
     throw new Error("TAX_API_CACHE_NOT_FRESH");
   }
 
