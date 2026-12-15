@@ -18,6 +18,30 @@ test("tax resolver fails closed to verified rules unless explicit draft-test mod
   assert.match(resolver, /isDraftTaxRulesAllowed\(Deno\.env\.get\("ALLOW_DRAFT_TAX_RULES"\)\)/);
 });
 
+test("US state baselines cannot be resolved as complete destination sales-tax rules", () => {
+  assert.match(resolver, /US_TAX_MANUAL_REVIEW_REQUIRED/);
+  assert.match(resolver, /if \(countryCode === "US"\)/);
+  assert.match(resolver, /local rates, product taxability, sourcing and nexus/);
+});
+
+test("Nova Scotia historical invoices fail closed before the 2025 HST reduction", () => {
+  assert.match(resolver, /HISTORICAL_RATE_REVIEW_REQUIRED/);
+  assert.match(resolver, /invoiceDate < "2025-04-01"/);
+});
+
+test("resolved tax components preserve the baseline-only classification flag", () => {
+  assert.match(resolver, /baselineOnly:c\.baselineOnly === true/);
+  assert.match(resolver, /baselineOnly:boolean/);
+});
+
+test("Canadian provincial PST/QST components use jurisdiction primary sources", () => {
+  assert.match(resolver, /CANADA_COMPONENT_SOURCES/);
+  assert.match(resolver, /bclaws\.gov\.bc\.ca/);
+  assert.match(resolver, /gov\.mb\.ca\/finance\/taxation/);
+  assert.match(resolver, /sets\.saskatchewan\.ca/);
+  assert.match(resolver, /revenuquebec\.ca/);
+});
+
 test("tax resolver scopes by country, jurisdiction and effective invoice date", () => {
   assert.match(resolver, /\.eq\("country_code", countryCode\)/);
   assert.match(resolver, /\.eq\("jurisdiction_id", jurisdictionId\)/);

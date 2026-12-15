@@ -4,6 +4,7 @@ on:
   pull_request:
     branches:
       - main
+      - feat/part1-zero-api-accounting-safety
       - feat/nova-shared-channel-runtime
       - feat/nova-whatsapp-identity-security
       - feat/nova-whatsapp-capabilities

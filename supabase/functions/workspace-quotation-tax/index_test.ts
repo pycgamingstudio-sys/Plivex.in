@@ -10,7 +10,7 @@ const countries = [
   ["SG", "SGD", "SG", "GST_STD", [900], 900],
 ] as const;
 
-Deno.test("the Main Workspace quotation entrypoint prices seven verified market fixtures and fails closed", async () => {
+Deno.test("the Main Workspace quotation entrypoint prices six verified market fixtures and keeps US on manual review", async () => {
   let requestHandler: (request: Request) => Promise<Response> | undefined;
   const originalServe = Deno.serve;
   const originalFetch = globalThis.fetch;
@@ -40,7 +40,7 @@ Deno.test("the Main Workspace quotation entrypoint prices seven verified market 
           country_code, currency_code, jurisdiction_id, tax_code, version: "test-1",
           treatment: "standard", effective_from: "2026-01-01", effective_to: null,
           reviewed_on: "2026-01-01", reviewed_by: "Fixture reviewer", source_url: "https://example.invalid/tax",
-          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps })),
+          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: true })),
         }] : [],
     };
     if (!(url.pathname in responses)) throw new Error("Unexpected test request " + url.pathname);
@@ -66,6 +66,12 @@ Deno.test("the Main Workspace quotation entrypoint prices seven verified market 
 
     for (const entry of countries) {
       market = entry;
+      if (entry[0] === "US") {
+        const manualReview = await invoke();
+        assertEquals(manualReview.status, 422);
+        assertEquals(manualReview.body.code, "US_TAX_MANUAL_REVIEW_REQUIRED");
+        continue;
+      }
       const { status, body } = await invoke();
       assertEquals(status, 200, JSON.stringify(body));
       assertEquals(body.status, "verified");
@@ -73,6 +79,7 @@ Deno.test("the Main Workspace quotation entrypoint prices seven verified market 
       assertEquals(body.total_minor, 10400 + entry[5]);
       assertEquals(body.tax_snapshot.version, "test-1");
       assertEquals(body.tax_snapshot.jurisdictionId, entry[2]);
+      assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === true), true);
       if (["CA", "US"].includes(entry[0])) {
         const prefixed = await invoke({ tax_jurisdiction_id: entry[0] + "-" + entry[2] });
         assertEquals(prefixed.body.tax_minor, entry[5]);
