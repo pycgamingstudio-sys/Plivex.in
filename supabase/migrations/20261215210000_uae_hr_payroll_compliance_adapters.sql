@@ -244,7 +244,7 @@ grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(tex
 
 
 create function public.main_workspace_hr_uae_wps_provider_create(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $wps_provider_create$
 declare actor uuid:=auth.uid(); code text:=lower(btrim(v->>'provider_code')); provider_id uuid:=coalesce(k,gen_random_uuid());
 begin
   if actor is null or not business_access.hr_permission(w,'hr.manage') then
@@ -254,7 +254,7 @@ begin
     where workspace_id=w and country_code='AE' and business_os_hr_enabled) then
     raise exception 'uae_workspace_required';
   end if;
-  if code !~ '^[a-z0-9_]{2,40} or nullif(btrim(v->>'provider_name'),'') is null
+  if length(code) not between 2 and 40 or code ~ '[^a-z0-9_]' or nullif(btrim(v->>'provider_name'),'') is null
      or v->>'integration_mode' not in ('api','sif_file') then
     raise exception 'invalid_wps_provider_configuration';
   end if;
@@ -264,12 +264,12 @@ begin
     values(w,actor,'hr.uae.wps.provider.create','hr_uae_wps_provider',provider_id::text,provider_id,
       jsonb_build_object('provider_code',code,'integration_mode',v->>'integration_mode'));
   return jsonb_build_object('ok',true,'provider_code',code,'status','unconfigured');
-end; $;
+end; $wps_provider_create$;
 revoke all on function public.main_workspace_hr_uae_wps_provider_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_wps_provider_create(text,uuid,jsonb) to authenticated;
 
 create function public.main_workspace_hr_uae_payout_ref_set(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $wps_payout_set$
 declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; code text:=lower(btrim(v->>'provider_code'));
 begin
   if actor is null or not business_access.hr_permission(w,'hr.manage') then
@@ -298,12 +298,12 @@ begin
     values(w,actor,'hr.uae.wps.payout_ref.set','hr_uae_employee_payout_ref',emp::text,k,
       jsonb_build_object('provider_code',code,'account_last4',nullif(v->>'account_last4','')));
   return jsonb_build_object('ok',true,'employee_id',emp,'verified',false);
-end; $;
+end; $wps_payout_set$;
 revoke all on function public.main_workspace_hr_uae_payout_ref_set(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_payout_ref_set(text,uuid,jsonb) to authenticated;
 
 create function public.main_workspace_hr_uae_payout_ref_verify(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $wps_payout_verify$
 declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; code text:=lower(btrim(v->>'provider_code'));
   ref_row public.workspace_hr_uae_employee_payout_refs%rowtype;
 begin
@@ -319,12 +319,12 @@ begin
     values(w,actor,'hr.uae.wps.payout_ref.verify','hr_uae_employee_payout_ref',emp::text,k,
       jsonb_build_object('provider_code',code,'account_last4',ref_row.account_last4));
   return jsonb_build_object('ok',true,'employee_id',emp,'verified',true);
-end; $;
+end; $wps_payout_verify$;
 revoke all on function public.main_workspace_hr_uae_payout_ref_verify(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_payout_ref_verify(text,uuid,jsonb) to authenticated;
 
 create function public.main_workspace_hr_uae_wps_batch_prepare(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $wps_batch_prepare$
 declare actor uuid:=auth.uid(); target_run_id uuid:=(v->>'payroll_run_id')::uuid;
   batch_id uuid:=coalesce(k,gen_random_uuid()); code text:=lower(btrim(v->>'provider_code')); run_row public.workspace_hr_payroll_runs%rowtype;
   provider public.workspace_hr_uae_wps_providers%rowtype; employee_total integer; refs_total integer;
@@ -372,7 +372,7 @@ begin
       jsonb_build_object('run_id',target_run_id,'provider_code',code,'status',batch_status,
         'employee_count',employee_total,'total_net',total_amount));
   return jsonb_build_object('ok',true,'status',batch_status,'employee_count',employee_total,'total_net',total_amount);
-end; $;
+end; $wps_batch_prepare$;
 revoke all on function public.main_workspace_hr_uae_wps_batch_prepare(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_wps_batch_prepare(text,uuid,jsonb) to authenticated;
 
