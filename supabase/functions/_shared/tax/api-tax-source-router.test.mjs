@@ -88,7 +88,7 @@ test("Canadian historical API response maps GST and QST components as baseline e
   try {
     const result = await resolveApiTaxRate({ ...input, countryCode: "CA", currencyCode: "CAD", jurisdictionId: "QC" });
     assert.equal(result.components.length, 2);
-    assert.deepEqual(result.components.map((component) => component.rateBps), [500, 998]);
+    assert.deepEqual(result.components.map((component) => component.rateBps), [500, 997.5]);
     assert.equal(result.components.every((component) => component.baselineOnly === true), true);
     assert.equal(result.cacheStatus, "MISS_REFRESHED");
   } finally { globalThis.fetch = originalFetch; }
