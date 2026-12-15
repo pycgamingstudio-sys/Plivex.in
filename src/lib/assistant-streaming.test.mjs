@@ -112,3 +112,20 @@ test("retries a transient server completion error but does not retry quota error
   assert.equal(calls, 2);
   assert.equal(result.reply, "Recovered after server retry.");
 });
+
+
+test("retries a transient HTTP 503 before the event stream starts", async () => {
+  let calls = 0;
+  const events = 'event: complete\\ndata: ' + JSON.stringify({ reply: "Recovered HTTP response." }) + '\\n\\n';
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => {
+      calls += 1;
+      return calls === 1
+        ? new Response(JSON.stringify({ error: "Temporarily unavailable" }), { status: 503 })
+        : new Response(events, { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered HTTP response.");
+});
