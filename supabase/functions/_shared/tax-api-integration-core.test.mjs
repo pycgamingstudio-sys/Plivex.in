@@ -157,9 +157,9 @@ test("incident and lease-release logging failures do not hide a stale fallback",
   assert.equal(result.degraded, true);
 });
 
-test("provider normalizer preserves an array of rate records", () => {
+test("provider normalizer preserves Avatcado array rates and metadata", () => {
   const rates = [{ jurisdiction: "GB", standard_rate: 20 }, { jurisdiction: "GB", reduced_rate: 5 }];
-  assert.deepEqual(normalizeProviderResponse("avatcado", "GB", { data: rates }), {
-    provider: "avatcado", country_code: "GB", data: rates, source_updated_at: null,
+  assert.deepEqual(normalizeProviderResponse("avatcado", "GB", { data: rates, meta: { updated_at: "2026-12-01T00:00:00Z" } }), {
+    provider: "avatcado", country_code: "GB", data: rates, source_updated_at: "2026-12-01T00:00:00Z",
   });
 });
