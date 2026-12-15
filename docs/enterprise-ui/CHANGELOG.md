@@ -17,3 +17,4 @@
 - Expand five-destination active-state routing for nested Sell, Customers, Money and Apps destinations; add focused route mapping regression coverage.
 - Complete Step 3 module-route active-state mapping and begin Step 6 navigation across Banking, invoice tabs, Reminders, WhatsApp and Admin hub.
 - Add accessible Banking section navigation, repair legacy Sales Documents/Suppliers destinations, and cover module routes and legacy URLs in Step 12 checks.
+- Correct the WhatsApp registry static assertion after CI identified its escaping mismatch; no product behavior changed.

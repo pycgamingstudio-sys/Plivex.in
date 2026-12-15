@@ -36,7 +36,7 @@ Step 7 Phase A scope is Sell then Customers only. Step 12 Phase A scope: every A
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
 ## NEXT STEP
-Step 3 is complete in source: module-registry destinations now feed the five-item shell active state and focused coverage checks every registered module route. Step 6 source navigation and Step 12 route/legacy-link static checks are implemented in this batch. Next, complete the Step 7 Sell-then-Customers PageShell rollout within Phase A and inspect hosted checks for this commit. Browser/device and signed-in role tests remain UNVERIFIED.
+Step 3 is complete in source: module-registry destinations now feed the five-item shell active state and focused coverage checks every registered module route. Step 6 source navigation and Step 12 route/legacy-link static checks are implemented. One test-only WhatsApp registry assertion is being corrected; re-run CI, preview and CodeQL before the next source batch. Browser/device and signed-in role tests remain UNVERIFIED.
 
 ## DECISIONS
 - Keep the current layout; do not ask for a layout choice.
@@ -52,7 +52,7 @@ Step 3 is complete in source: module-registry destinations now feed the five-ite
 
 ## DONE EVIDENCE
 PR #440 history confirms Step 0 audit, Step 1 design system, Step 2 module registry, Step 4 Apps and Step 5 Home commits and files listed in the status table.
-Historical checks on earlier PR heads passed; parent 56d555f had CodeQL and preview green, while the test job failed because the new Step 6 test expected quoted labels that the JSX correctly renders as text. The Edge Function typecheck and unrelated foundation failures are outside this UI-only scope. Current batch must be checked separately.
+Historical checks on earlier PR heads passed; parent 56d555f had CodeQL and preview green, while the test job failed because the new Step 6 test expected quoted labels that the JSX correctly renders as text. The Edge Function typecheck remains outside this UI-only scope. The latest CI run caught one malformed static WhatsApp-registry assertion; correcting that assertion before further source work.
 Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/820/1400px. These were previously reported; this session did not rerun them.
 
 ## UNVERIFIED / KNOWN BUGS
@@ -100,3 +100,7 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - Added static route-inventory and legacy-destination regression coverage. Admin hub cross-links, WhatsApp platform route, invoice tabs and Reminder history/settings links are asserted.
 - No workflow/business logic, permission checks, data, database, tax, billing, Nova, production or deployment changes.
 - Browser/device and signed-in role checks remain UNVERIFIED.
+
+
+## CHECK CORRECTION
+- CI on 3d8f66b reported the Step 6 test's WhatsApp registry assertion was over-escaped. Source route is present; change only the test to assert the exact registry entry. No product code change in this correction.

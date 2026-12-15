@@ -113,7 +113,7 @@ test("Step 6 destinations expose Banking sections, invoice tabs, reminders, What
   assert.match(reminders, /Reminder destinations/);
   assert.match(reminders, /Reminder history by invoice/);
   assert.match(reminders, /Auto-reminder settings/);
-  assert.match(registry, /entry\("whatsapp"[^\\n]+"\/platform\/integrations\/whatsapp-cloud"/);
+  assert.ok(registry.includes('entry("whatsapp", "connect", "WhatsApp", "/platform/integrations/whatsapp-cloud"'));
   assert.match(platform, /Admin hub destinations/);
   assert.match(platform, /\/platform\/security\/automation-approvals/);
 });
