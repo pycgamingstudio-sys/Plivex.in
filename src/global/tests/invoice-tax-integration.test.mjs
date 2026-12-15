@@ -117,8 +117,10 @@ test("US verified TaxAutomator postal rates can use automatic tax calculation on
     collectionObligationAttested:true, nexusConfirmed:true, productTaxabilityConfirmed:true,
     resolvedRule: {
       id:"US_API_TOTAL", version:"provider-api", countryCode:"US", currencyCode:"USD",
-      jurisdictionId:"CA", treatment:"standard", status:"verified", verified:true,
-      components:[{ id:"US_API_TOTAL", name:"Destination sales tax", rateBps:725, source:"TaxAutomator" }],
+      jurisdictionId:"CA", treatment:"standard", source:"TaxAutomator API",
+      effectiveFrom:"2026-11-14", reviewedOn:null, reviewedBy:null,
+      status:"verified", verified:true,
+      components:[{ id:"US_API_TOTAL", name:"Destination sales tax", rateBps:725, source:"TaxAutomator API" }],
     },
   }), profile("US", "USD"));
   assert.equal(result.ok, true, result.message || result.code);
