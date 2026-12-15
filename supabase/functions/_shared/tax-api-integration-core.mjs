@@ -103,8 +103,12 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
       await wait(200);
       const latest = await repository.read(workspaceId, providerKey, cacheKey);
       if (latest?.response_payload && latest.expires_at && new Date(latest.expires_at).getTime() > now()) {
-        if (await repository.incrementHit(workspaceId, providerKey, cacheKey)) {
-          return { ok: true, data: latest.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: latest.fetched_at, last_verified_at: latest.last_verified_at, provider: providerKey };
+        try {
+          if (await repository.incrementHit(workspaceId, providerKey, cacheKey)) {
+            return { ok: true, data: latest.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: latest.fetched_at, last_verified_at: latest.last_verified_at, provider: providerKey };
+          }
+        } catch {
+          return { ok: true, data: latest.response_payload, cache_status: "HIT_FRESH", degraded: true, warning_code: "CACHE_HIT_UPDATE_FAILED", fetched_at: latest.fetched_at, last_verified_at: latest.last_verified_at, provider: providerKey };
         }
       }
     }
@@ -126,6 +130,6 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
     const code = error instanceof CacheExecutionError ? error.code : (typeof error?.code === "string" ? error.code : "UPSTREAM_UNAVAILABLE");
     return await fallback(code, Number(error?.status || 0));
   } finally {
-    await repository.release({ workspaceId, providerKey, cacheKey, refreshToken });
+    try { await repository.release({ workspaceId, providerKey, cacheKey, refreshToken }); } catch { /* lease expiration is the recovery path */ }
   }
 }
