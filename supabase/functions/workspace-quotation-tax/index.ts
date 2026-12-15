@@ -2,6 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
 import { calculateQuotationMoney } from "../_shared/tax/quotation-tax-math.mjs";
+import { resolveApiTaxRate } from "../_shared/tax/api-tax-source-router.ts";
 
 const ORIGINS = new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app","https://plivex.pages.dev"]);
 const allowed = (origin: string | null) => !origin || ORIGINS.has(origin) || /^https:\/\/[a-z0-9-]+\.plivex\.pages\.dev$/.test(origin);
@@ -87,7 +88,27 @@ Deno.serve(async(req:Request)=>{
       return json({error:"Enter the customer state or province for this quotation"},422,origin);
     const taxCode=String(body.tax_code||"").trim();
     const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard"));
-    const resolved=await resolveSupabaseTaxRule(admin,{
+    const authorization=req.headers.get("Authorization")||"";
+    const supabaseUrl=Deno.env.get("SUPABASE_URL")||"";
+    const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
+    const apiResolution=await resolveApiTaxRate({
+      supabaseUrl,anonKey,authorization,countryCode,currencyCode,jurisdictionId,
+      invoiceDate:body.issue_date,
+      postalCode:body.tax_postal_code||body.destination_postal_code||null,
+      treatment,
+      taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
+      nexusConfirmed:body.nexus_confirmed===true,
+      productTaxabilityConfirmed:body.product_taxability_confirmed===true,
+    });
+    const resolved=apiResolution?{
+      ok:true as const,mode:"verified" as const,
+      rule:{
+        id:apiResolution.component.id,version:"provider-api",countryCode,currencyCode,jurisdictionId,
+        treatment,taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
+        effectiveFrom:body.issue_date,effectiveTo:null,source:apiResolution.component.source,
+        reviewedOn:null,reviewedBy:null,status:"verified",components:[apiResolution.component],
+      },
+    }:await resolveSupabaseTaxRule(admin,{
       countryCode,jurisdictionId,invoiceDate:body.issue_date,treatment,taxCode:taxCode||null,
     },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
     if(!resolved.ok)return json({error:resolved.message||"No effective verified tax rule is available",code:resolved.code},422,origin);
@@ -127,7 +148,7 @@ Deno.serve(async(req:Request)=>{
       countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
       effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
       treatment,components,status:resolved.mode,taxableMinor,taxMinor,totalRateBps,
-      source:resolved.rule.source,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
+      source:resolved.rule.source,apiRateSource:apiResolution?.provider||null,apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
       calculatedAt:new Date().toISOString(),
     };
     return json({ok:true,country_code:countryCode,currency_code:currencyCode,jurisdiction_id:jurisdictionId,
