@@ -35,7 +35,7 @@ export function MetricCard({ label, value, detail, group }) {
   </dl>
 }
 
-export function ModuleCard({ title, description, icon: Icon, group, to, onUnlock, lockLabel = "Available in Pro" }) {
+export function ModuleCard({ title, description, icon: Icon, group, to, state, onAction, onUnlock, lockLabel = "Available in Pro" }) {
   const content = <>
     {Icon && <Icon aria-hidden="true" size={22} />}
     <span className="min-w-0 flex-1">
@@ -45,9 +45,9 @@ export function ModuleCard({ title, description, icon: Icon, group, to, onUnlock
     {onUnlock && <Badge variant="outline" className="gap-1"><Lock aria-hidden="true" size={12} />{lockLabel}</Badge>}
   </>
   const props = { "data-module-group": group, className: "ui-panel flex w-full flex-wrap items-center gap-3 text-left" }
-  return onUnlock
-    ? <button type="button" {...props} onClick={onUnlock}>{content}</button>
-    : <Link {...props} to={to}>{content}</Link>
+  return onUnlock || onAction
+    ? <button type="button" {...props} onClick={onUnlock || onAction}>{content}</button>
+    : <Link {...props} to={to} state={state}>{content}</Link>
 }
 
 export function DataRow({ title, subtitle, value, actions }) {

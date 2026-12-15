@@ -251,7 +251,7 @@ export default function WorkspacePlatformPage() {
        <div className="flex flex-wrap items-center justify-between gap-3 p-5 sm:p-7">
          <div className="min-w-0">
            <p className={"text-[10px] font-bold uppercase tracking-[0.18em] " + groupLabelTone[activeGroup]}>Plivex workspace</p>
-           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{selectedTool?.title || (groupParam ? selectedGroupTitle : "Business tools center")}</h1>
+           <h1 className="mt-1 text-2xl font-bold tracking-tight text-slate-950 sm:text-3xl">{selectedTool?.title || (groupParam ? selectedGroupTitle : "Apps")}</h1>
            <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{selectedTool?.description || (groupParam ? "A dedicated workspace for this part of your business." : "All advanced workspace tools, organised by the job they help you complete.")}</p>
          </div>
          <div className="flex items-center gap-2">{groupParam && <Link to={toolParam ? "/platform/"+groupParam : "/platform"} className={secondary+" inline-flex items-center gap-2"}>← {toolParam ? "Category" : "All tools"}</Link>}<button type="button" className={secondary+" inline-flex items-center gap-2"} disabled={busy} onClick={()=>refresh().catch(e=>setError(e.message))}><RefreshCw className="h-4 w-4"/>Refresh data</button></div>

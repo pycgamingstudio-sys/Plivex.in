@@ -23,7 +23,11 @@ function entry(id, group, label, route, permission, keywords, card = "", plan = 
     homeCard: Boolean(card),
     cardLabel: optional ? card.slice(1) : label,
     defaultOff: optional,
-    state: ["quotations", "leads", "invoices", "crm"].includes(id) ? { initialSub: id } : undefined,
+    state: {
+      moduleId: id,
+      initialSub: ["purchaseOrders", "receipts"].includes(id) ? "purchasing" :
+        ["quotations", "leads", "invoices", "crm"].includes(id) ? id : undefined,
+    },
   }
 }
 

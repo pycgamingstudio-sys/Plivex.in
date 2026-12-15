@@ -71,6 +71,7 @@ const WorkspaceSupport = lazy(() => import("./components/workspace/WorkspaceSupp
 const WorkspaceTasks = lazy(() => import("./components/workspace/tasks/WorkspaceTasks"));
 const WorkspaceEntityConsolidation = lazy(() => import("./components/workspace/WorkspaceEntityConsolidation"));
 const DeveloperDocs = lazy(() => import("./pages/DeveloperDocs"));
+const WorkspaceApps = lazy(() => import("./pages/WorkspaceApps"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
 const NovaPage = lazy(() => import("./pages/NovaPage"));
 const Controls = lazy(() => import("./pages/Controls"));
@@ -163,7 +164,8 @@ const AuthenticatedApp = () => {
       <Route path="/workspace/sales" element={<HomeGate initialTab="sales" />} />
       <Route path="/workspace/books" element={<HomeGate initialTab="books" />} />
       <Route path="/workspace/ai" element={<HomeGate initialTab="ai" />} />
-      <Route path="/workspace/more" element={<HomeGate initialTab="more" />} />
+      <Route path="/workspace/more" element={<Navigate to="/workspace/apps" replace />} />
+      <Route path="/workspace/apps" element={<HomeGate workspaceTitle="Apps" menuSection="apps" workspacePage={<WorkspaceApps />} />} />
       <Route path="/workspace/purchase" element={<HomeGate initialTab="purchase" />} />
       <Route path="/workspace/reports" element={<HomeGate initialTab="reports" />} />
       <Route path="/workspace/crm" element={<HomeGate initialTab="crm" />} />
@@ -184,13 +186,13 @@ const AuthenticatedApp = () => {
             <Route path="/workspace/campaigns" element={<WorkspaceSection title="Campaigns" tab="crm"><WorkspaceCampaigns /></WorkspaceSection>} />
             <Route path="/workspace/pipelines" element={<WorkspaceSection title="Pipelines" tab="crm"><WorkspacePipelines /></WorkspaceSection>} />
             <Route path="/workspace/contracts" element={<WorkspaceSection title="Contracts" tab="sales"><WorkspaceContracts /></WorkspaceSection>} />
-            <Route path="/workspace/support" element={<WorkspaceSection title="Support" tab="crm"><WorkspaceSupport /></WorkspaceSection>} />
+            <Route path="/workspace/support" element={<WorkspaceSection title="Tickets" tab="crm"><WorkspaceSupport /></WorkspaceSection>} />
             <Route path="/developers" element={<WorkspaceSection title="Developer Docs"><DeveloperDocs /></WorkspaceSection>} />
             <Route path="/settings" element={<HomeGate workspaceTitle="Settings" menuSection="more" workspacePage={<GlobalFeatureGate feature="Workspace settings"><Settings /></GlobalFeatureGate>} />} />
             <Route path="/team-management" element={<HomeGate workspaceTitle="Team" menuSection="more" workspacePage={<GlobalFeatureGate feature="Team management"><WorkspaceFeatureGate feature="team"><ProTeamRoute /></WorkspaceFeatureGate></GlobalFeatureGate>} />} />
-            <Route path="/platform" element={<HomeGate workspaceTitle="Business tools" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
-            <Route path="/platform/:group" element={<HomeGate workspaceTitle="Business tools" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
-            <Route path="/platform/:group/:tool" element={<HomeGate workspaceTitle="Business tools" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
+            <Route path="/platform" element={<Navigate to="/workspace/apps" replace />} />
+            <Route path="/platform/:group" element={<HomeGate workspaceTitle="Apps" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
+            <Route path="/platform/:group/:tool" element={<HomeGate workspaceTitle="Apps" menuSection="more" workspacePage={<WorkspacePlatformPage />} />} />
             <Route path="/invoice-builder" element={<Home />} />
         <Route element={<AppLayout />}>
           <Route path="/nova" element={<NovaPage />} />

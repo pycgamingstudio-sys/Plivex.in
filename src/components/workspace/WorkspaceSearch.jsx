@@ -71,7 +71,7 @@ export default function WorkspaceSearch({ workspaceId, features, controlsAuthori
       {term.trim().length >= 2 && <div aria-live="polite" className="space-y-1 text-sm">
         {matches.map(item => <button type="button" key={item.id} disabled={!item.enabled && !item.locked}
           className="block min-h-11 w-full rounded-lg border p-2 text-left" onClick={() => openModule(item)}>
-          {item.label} <span className="text-xs">· {item.locked ? "Available in Pro" : item.enabled ? "App" : "Enable in feature library"}</span>
+          {item.label} <span className="text-xs">· {item.locked ? item.lockLabel : item.enabled ? "App" : "Enable in feature library"}</span>
         </button>)}
         {result.busy ? <p>Searching…</p> : result.error ? <p>Could not search. Try again.</p> :
           result.rows.length === 0 && matches.length === 0 ? <p>No matches you can access.</p> :

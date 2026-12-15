@@ -86,7 +86,7 @@ function EmailSettingsCard() {
       <div className="flex items-center gap-2.5">
         <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#1749D8]/10 text-[#1749D8]"><Bell className="h-4 w-4" /></span>
         <div>
-          <h2 className="text-[15px] font-bold text-foreground">Auto-Reminder & Email Settings</h2>
+          <h2 className="text-[15px] font-bold text-foreground" id="module-email" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Auto-Reminder & Email Settings</h2>
           <p className="text-[11px] text-muted-foreground">Send transactional payment reminders using the configured Brevo or Resend provider.</p>
         </div>
       </div>

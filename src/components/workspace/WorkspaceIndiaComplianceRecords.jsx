@@ -89,7 +89,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
   <WorkspaceTdsThresholdReview call={call} />
   <div className="mt-5 grid gap-4 lg:grid-cols-2">
    <form onSubmit={addTds} className="rounded-xl border p-3">
-    <h3 className="text-sm font-semibold">Create TDS deduction record</h3>
+    <h3 className="text-sm font-semibold" id="module-tds" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Create TDS deduction record</h3>
     <p className="mt-1 text-xs text-slate-500">Enter the section and rate confirmed by your accountant. Use the payment date for salary and the earlier credit or payment date for most other deductions. Record the rate confirmed by your accountant.</p>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
      <label className="text-xs text-slate-600">Deductee name<input required maxLength="200" className={field+" mt-1"} value={tds.deductee_name} onChange={e=>setTds(v=>({...v,deductee_name:e.target.value}))}/></label>
@@ -108,7 +108,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
    </form>
 
    <div className="rounded-xl border p-3">
-    <h3 className="text-sm font-semibold">Prepare IRN e-invoice payload</h3>
+    <h3 className="text-sm font-semibold" id="module-einvoice" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Prepare IRN e-invoice payload</h3>
     <p className="mt-1 text-xs text-slate-500">Requires an issued invoice, seller/buyer GSTIN, two-digit place-of-supply state, intra/inter-state supply type and HSN/SAC + UQC on every line.</p>
     <label className="mt-3 block text-xs text-slate-600">Issued invoice<select className={field+" mt-1"} value={einvoiceId} onChange={e=>setEinvoiceId(e.target.value)}><option value="">Choose invoice</option>{invoices.map(x=><option key={x.id} value={x.id}>{x.number} · {money(Math.round(Number(x.total||0)*100))}</option>)}</select></label>
     <button className={primary+" mt-3"} disabled={busy||!einvoiceId} onClick={prepareEinvoice}>Validate & prepare e-invoice</button>
@@ -116,7 +116,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
    </div>
 
    <form onSubmit={prepareEway} className="rounded-xl border p-3">
-    <h3 className="text-sm font-semibold">Prepare e-way bill</h3>
+    <h3 className="text-sm font-semibold" id="module-eway" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Prepare e-way bill</h3>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
      <label className="text-xs text-slate-600 sm:col-span-2">Issued invoice<select required className={field+" mt-1"} value={eway.invoice_id} onChange={e=>setEway(v=>({...v,invoice_id:e.target.value}))}><option value="">Choose invoice</option>{invoices.map(x=><option key={x.id} value={x.id}>{x.number}</option>)}</select></label>
      <label className="text-xs text-slate-600">Document date<input required type="date" className={field+" mt-1"} value={eway.document_date} onChange={e=>setEway(v=>({...v,document_date:e.target.value}))}/></label>

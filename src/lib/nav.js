@@ -32,7 +32,7 @@ const legacyNavItems = [
   { to: "/service-catalog", label: "Service catalog", icon: Package, roles: ["admin", "employee"] },
   { to: "/payment-logs", label: "Payment logs", icon: CreditCard, roles: ["admin", "accountant"] },
   { to: "/tax-summary", label: "Tax summary", icon: Receipt, roles: ["admin", "accountant"] },
-  { to: "/platform", label: "Business tools center", icon: ShieldCheck, roles: ["admin", "manager"] },
+  { to: "/platform", label: "Apps", icon: ShieldCheck, roles: ["admin", "manager"] },
 ];
 
 const legacyMoreItems = [

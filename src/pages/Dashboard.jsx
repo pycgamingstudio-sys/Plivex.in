@@ -1,10 +1,11 @@
+import { byModule } from "@/lib/moduleRegistry";
 import WorkspaceHeader, { GroupLinks } from "@/components/workspace/WorkspaceHeader";
 import MobileWorkspaceNav from "@/components/MobileWorkspaceNav";
 import "@/components/dashboard/dashboard-review.css";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { lazy, useState, useEffect } from "react";
 import { useLocation, useNavigate, NavLink } from "react-router-dom";
-import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, X, RefreshCw, FileText, ScrollText, Lock, BookOpen } from "lucide-react";
+import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, RefreshCw, FileText, ScrollText, Lock, BookOpen } from "lucide-react";
 import DashboardTab from "@/components/dashboard/DashboardTab";
 import Logo from "@/components/Logo";
 import SalesTab from "@/components/dashboard/SalesTab";
@@ -19,14 +20,12 @@ import ReconciliationTab from "@/components/dashboard/ReconciliationTab";
 import WelcomePopup from "@/components/WelcomePopup";
 import { seedDashboard } from "@/lib/dashboardData";
 import { navItems, MORE_NAV_ITEMS, HIDDEN_FROM_SIDEBAR } from "@/lib/nav";
-import { useDialogA11y } from "@/lib/useDialogA11y";
 import { usePaywall } from "@/lib/paywall";
 import { useAuth } from "@/lib/AuthContext";
 import { useRole, canAccessTab } from "@/lib/roles";
 import AccountProfileModal from "@/components/AccountProfileModal";
 import PresenceBeacon from "@/components/PresenceBeacon";
 import { processDueReminders } from "@/lib/reminders";
-import { APP_EDITION } from "@/api/backendClient";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
 
 const TeamManagement = lazy(() => import("./TeamManagement"));
@@ -45,21 +44,35 @@ const TABS = [
   { id: "reconciliation", label: "Reconcile", icon: RefreshCw },
 ];
 
-export default function Dashboard({ initialTab, initialSub, initialIntent, workspacePage, workspaceTitle, openMoreOnMount = false }) {
-  const { key: routeKey } = useLocation();
+export default function Dashboard({ initialTab, initialSub, initialIntent, workspacePage, workspaceTitle }) {
+  const { key: routeKey, state: routeState, pathname } = useLocation();
+  const moduleId = routeState?.moduleId;
+  const selectedModule = byModule[moduleId];
+  const currentLabel = selectedModule?.route === pathname && (workspacePage || initialTab === tab)
+    ? selectedModule.label : null;
+  useEffect(() => {
+    if (!["orders","challans","notes","tds","einvoice","eway","claims","policies","payroll","email"].includes(moduleId)) return;
+    const focus = () => {
+      const node = document.getElementById("module-" + moduleId);
+      if (!node) return false;
+      node.focus({ preventScroll: true });
+      node.scrollIntoView({ block: "start" });
+      return true;
+    };
+    if (focus()) return;
+    const observer = new MutationObserver(() => { if (focus()) observer.disconnect(); });
+    observer.observe(document.body, { childList: true, subtree: true });
+    const timer = window.setTimeout(() => observer.disconnect(), 3500);
+    return () => { observer.disconnect(); window.clearTimeout(timer); };
+  }, [moduleId, routeKey]);
   const [tab, setTab] = useState(initialTab || "dashboard");
   useEffect(() => {
     if (initialTab) setTab(initialTab);
   }, [initialTab, routeKey]);
-  useEffect(() => {
-    if (openMoreOnMount) setMoreOpen(true);
-  }, [openMoreOnMount, routeKey]);
   const [isDark, setIsDark] = useState(() => { try { return localStorage.getItem("plivex-main-workspace-theme") === "dark"; } catch { return false; } });
   const [intent, setIntent] = useState(initialIntent || null);
   useEffect(() => { setIntent(initialIntent || null); }, [initialIntent, routeKey]);
-  const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
-  const moreDialogRef = useDialogA11y(moreOpen, () => setMoreOpen(false));
   useEffect(() => {
     try { localStorage.setItem("plivex-main-workspace-theme", isDark ? "dark" : "light"); } catch { /* preference storage is optional */ }
     document.documentElement.dataset.plivexTheme = isDark ? "dark" : "light";
@@ -102,14 +115,10 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
     ...visibleTabs.filter((item) => preferredMobileTabIds.includes(item.id)).sort((a, b) => preferredMobileTabIds.indexOf(a.id) - preferredMobileTabIds.indexOf(b.id)),
     ...visibleTabs.filter((item) => !preferredMobileTabIds.includes(item.id)),
   ].slice(0, 5);
-  // HomeGate renders the visible mobile bar. Its More entry must also reach
-  // tabs beyond Home, Sales and Books, even if the fallback bar lists them.
-  const secondaryTabs = visibleTabs.filter(({ id }) => !["dashboard", "sales", "books"].includes(id));
   useEffect(() => {
     if (!workspaceFeaturesReady) return;
     if (!visibleTabs.some((item) => item.id === tab)) setTab("dashboard");
   }, [visibleTabs, tab, workspaceFeaturesReady]);
-  const hasGstrAccess = APP_EDITION === "global" || ["basic", "pro"].includes(String(plan || "").toLowerCase());
   const featureRouteEnabled = (path) => {
     if (path === "/crm" || path === "/client-database") return workspaceFeatures.includes("crm") || workspaceFeatures.includes("leads");
     if (path === "/inventory-procurement") return workspaceFeatures.includes("inventoryWorkspace");
@@ -130,7 +139,6 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
   const morePages = MORE_NAV_ITEMS.filter((i) =>
     featureRouteEnabled(i.to) && (!i.roles || i.roles.includes(role))
   );
-  const mobilePages = [...morePages, ...pages.filter((page) => !morePages.some(({ to }) => to === page.to))];
   const teamUnlocked = canAccess("team_management");
 
 
@@ -169,7 +177,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
             })}
           </div>
           <div className="mt-4 border-t border-[#E5E7EB] pt-3">
-            <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">More</p>
+            <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Shortcuts</p>
             <div className="mt-2 space-y-0.5">
               {morePages.map((p) => (
                 <NavLink key={p.to} to={p.to} className="flex items-center gap-3 rounded-lg px-3 py-2 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900">
@@ -207,7 +215,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
       </aside>
 
       <div className="md:pl-64">
-        <WorkspaceHeader title={workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
+        <WorkspaceHeader title={currentLabel || workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
           features={workspaceFeaturesReady ? workspaceFeatures : null} isDark={isDark} setIsDark={setIsDark} onCreate={go} />
         <main className="plivex-dashboard-main p-4 sm:p-6 !pb-[calc(9rem+env(safe-area-inset-bottom))] md:!pb-24">
           {workspacePage ? <>{workspacePage}</> : <>
@@ -219,7 +227,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
           {tab === "reports" && <ReportsTab />}
           {tab === "crm" && <CrmTab initialSub={initialSub} intent={intent} onConsumeIntent={consume} />}
           {tab === "stock" && <StockTab />}
-          {tab === "warehouses" && <IndiaPart4Tab user={user} />}
+          {tab === "warehouses" && <IndiaPart4Tab user={user} initialSub={initialSub} />}
           {tab === "team" && !canAccessRoute("/team-management") && <section className="rounded-2xl border border-blue-100 bg-blue-50 p-4">
             <h2 className="font-semibold">Team</h2>
             <NavLink to="/workspace/hr" className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-[#123BB0] px-3 text-sm font-semibold text-white">HR &amp; Payroll</NavLink>
@@ -241,33 +249,6 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
       <WelcomePopup userId={user?.id} planName={planName} plan={plan} planLoading={planLoading} />
       <ChatWidget />
 
-      {moreOpen && (
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4" onClick={() => setMoreOpen(false)}>
-          <section ref={moreDialogRef} role="dialog" aria-modal="true" aria-labelledby="workspace-pages-title" tabIndex={-1} className="flex max-h-[min(86dvh,760px)] w-full max-w-[560px] flex-col overflow-hidden rounded-t-2xl border border-[#E5E7EB] bg-white shadow-2xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div><h3 id="workspace-pages-title" className="text-[15px] font-bold tracking-tight text-slate-900">Workspace tools</h3><p className="mt-0.5 text-[11px] text-slate-500">Open a workspace area or explore available tools.</p></div>
-              <button type="button" onClick={() => setMoreOpen(false)} aria-label="Close workspace tools" className="rounded-lg border border-slate-200 p-2 text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900"><X className="h-4 w-4" /></button>
-            </div>
-            <div className="min-h-0 overflow-y-auto overscroll-contain p-4 sm:p-5">
-              {secondaryTabs.length > 0 && <section className="mb-5"><h4 className="mb-2 text-[10px] font-bold uppercase tracking-[0.12em] text-slate-400">More workspace tabs</h4><div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">{secondaryTabs.map((item) => <button key={item.id} type="button" onClick={() => { go(item.id); setMoreOpen(false); }} className="group flex min-h-[88px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-colors hover:border-blue-200 hover:bg-blue-50/40"><span className="flex h-8 w-8 items-center justify-center rounded-lg bg-slate-50 text-slate-600 group-hover:bg-blue-50 group-hover:text-[#123BB0]"><item.icon className="h-4 w-4" /></span><span className="text-[12px] font-semibold leading-snug text-slate-800">{item.label}</span></button>)}</div></section>}
-              <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3">
-                {mobilePages.map((p) => p.to === "/tax-summary" && !hasGstrAccess ? (
-                  <button key={p.to} onClick={() => { setMoreOpen(false); openPaywall("Tax reporting is available on eligible plans."); }} className="plivex-menu-tile group flex min-h-[104px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-all hover:-translate-y-px hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-sm">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-50 text-[#123BB0] transition-colors group-hover:bg-blue-100"><p.icon className="h-4 w-4" /></span>
-                    <span className="text-[12px] font-semibold leading-snug text-slate-800">{p.label}</span>
-                    <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[9px] font-bold text-amber-800">BASIC / PRO</span>
-                  </button>
-                ) : (
-                  <NavLink key={p.to} to={p.to} onClick={() => setMoreOpen(false)} className="plivex-menu-tile group flex min-h-[104px] flex-col items-start gap-2 rounded-xl border border-[#E5E7EB] bg-white p-3.5 text-left transition-all hover:-translate-y-px hover:border-blue-200 hover:bg-blue-50/40 hover:shadow-sm">
-                    <span className="flex h-9 w-9 items-center justify-center rounded-lg bg-slate-50 text-slate-600 transition-colors group-hover:bg-blue-50 group-hover:text-[#123BB0]"><p.icon className="h-4 w-4" /></span>
-                    <span className="text-[12px] font-semibold leading-snug text-slate-800">{p.label}</span>
-                  </NavLink>
-                ))}
-              </div>
-            </div>
-          </section>
-        </div>
-      )}
     </div>
   );
 }

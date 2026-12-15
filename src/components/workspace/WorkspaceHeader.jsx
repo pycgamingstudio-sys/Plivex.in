@@ -30,7 +30,7 @@ export function GroupLinks({ features, controlsAuthorized }) {
         <div className="ml-4 border-l pl-1">
           {items.filter(item => item.group === group.id).map(item =>
             item.locked || item.id === "billing" ?
-              <button key={item.id} className={row} type="button" onClick={() => openPaywall()}>{item.label}{item.locked && " · Available in Pro"}</button> :
+              <button key={item.id} className={row} type="button" onClick={() => openPaywall()}>{item.label}{item.locked && " · " + item.lockLabel}</button> :
               item.enabled ? <Link key={item.id} to={item.route} state={item.state} className={row}>{item.label}</Link> :
                 <span key={item.id} className="block p-3 text-sm">{item.label} · Enable in feature library</span>)}
         </div>

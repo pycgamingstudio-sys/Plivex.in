@@ -8,7 +8,7 @@ export const primaryLinks = [
   { id: "sales", to: byModule.invoices.route, label: "Sales", Icon: ReceiptText, tab: "sales" },
   { id: "customers", to: byModule.crm.route, label: "Customers", Icon: Users, tab: "crm" },
   { id: "money", to: byModule.books.route, label: "Money", Icon: Landmark, tab: "books" },
-  { id: "apps", to: "/workspace/more", label: "Apps", Icon: LayoutGrid },
+  { id: "apps", to: "/workspace/apps", label: "Apps", Icon: LayoutGrid },
 ]
 
 export default function MobileWorkspaceNav({ role, section, desktop = false }) {

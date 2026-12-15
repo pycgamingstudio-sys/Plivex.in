@@ -23,8 +23,8 @@ test("the workspace AI shortcut links to the persistent Nova page", () => {
   assert.match(app, /path="\/nova" element=\{<NovaPage/);
 });
 
-test("Business Tools is a primary destination with category and individual tool routes", () => {
-  assert.match(nav, /to: "\/platform", label: "Business tools center"/);
+test("Apps is a primary destination with category and individual tool routes", () => {
+  assert.match(nav, /to: "\/platform", label: "Apps"/);
   assert.match(app, /path="\/platform\/:group"/);
   assert.match(app, /path="\/platform\/:group\/:tool"/);
   for (const slug of ["signature-audit", "document-ocr", "whatsapp-cloud", "public-api", "gst-compliance", "bank-accounting", "analytics", "serial-traceability", "supplier-portal", "sales-documents", "recurring-invoices", "enterprise-controls"]) {
@@ -58,8 +58,14 @@ test("Plivex Nova branding is applied without removing OCR review safeguards", (
 });
 
 
-test("the Dashboard More menu includes tabs absent from its visible bottom bar and workspace shortcuts", () => {
-  assert.match(dashboard, /const secondaryTabs = visibleTabs\.filter\(\(\{ id \}\) => !\["dashboard", "sales", "books"\]\.includes\(id\)\)/);
-  assert.match(dashboard, /const mobilePages = \[\.\.\.morePages, \.\.\.pages\.filter/);
-  assert.match(dashboard, /mobilePages\.map\(\(p\) => p\.to === "\/tax-summary"/);
-});
+test("legacy menus redirect to the searchable role-filtered Apps directory", () => {
+  for (const route of ["/platform", "/workspace/more"]) {
+    assert.ok(app.includes('path="' + route + '" element={<Navigate to="/workspace/apps" replace'))
+  }
+  const apps = read("../../pages/WorkspaceApps.jsx")
+  assert.match(apps, /findModules\(term, items\)/)
+  assert.match(apps, /useModuleDirectory/)
+  assert.match(apps, /data\?\.authorized === true/)
+  assert.match(apps, /item\.locked/)
+  assert.match(apps, /openPaywall\(\)/)
+})

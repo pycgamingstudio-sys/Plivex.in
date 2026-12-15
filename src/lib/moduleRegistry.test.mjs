@@ -46,3 +46,20 @@ test("owner and local taxes require explicit context", () => {
   const limited = visibleModules({ role: "employee", canAccessRoute: () => false, canAccessTab: () => false })
   assert.equal(limited.length, 0)
 })
+
+test("shared-page links identify their own section and tab", () => {
+  const sections = {
+    WorkspaceSalesDocuments: ["orders", "challans", "notes"],
+    WorkspaceIndiaComplianceRecords: ["einvoice", "eway", "tds"],
+    WorkspaceFinancialIntelligence: ["claims"],
+    WorkspaceEnterpriseControls: ["policies"],
+    WorkspaceHR: ["payroll"],
+  }
+  for (const [name, ids] of Object.entries(sections)) {
+    const source = readFileSync("src/components/workspace/" + name + ".jsx", "utf8")
+    for (const id of ids) assert.ok(source.includes('id="module-' + byModule[id].state.moduleId + '"'), id)
+  }
+  assert.equal(byModule.purchaseOrders.state.initialSub, "purchasing")
+  assert.equal(byModule.quotations.state.initialSub, "quotations")
+  assert.equal(byModule.leads.state.initialSub, "leads")
+})
