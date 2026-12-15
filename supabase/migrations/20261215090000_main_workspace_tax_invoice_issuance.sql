@@ -139,8 +139,10 @@ begin
     or coalesce(v_tax_calculation->>'status','') <> 'calculated'
     or coalesce(v_tax_calculation->>'countryCode','') <> v_settings.country_code
     or coalesce(v_tax_calculation->>'currencyCode','') <> v_settings.currency_code
+    or nullif(v_tax_calculation->>'invoiceDate','') is null
     or coalesce(v_tax_calculation->>'invoiceDate','') <> coalesce(nullif(_data->>'issue_date',''),v_tax_calculation->>'invoiceDate')
-    or coalesce(v_tax_calculation->'ruleSnapshot'->>'ruleMode','') <> 'verified' then
+    or coalesce(v_tax_calculation->'ruleSnapshot'->>'ruleMode','') <> 'verified'
+    or coalesce(v_tax_calculation->'ruleSnapshot'->>'status','') <> 'verified' then
     raise exception using errcode='22023', message='A verified, current server tax calculation is required before issuing a tax invoice';
   end if;
   if jsonb_typeof(v_tax_calculation->'taxMinor') <> 'number'
@@ -148,7 +150,10 @@ begin
     or jsonb_typeof(v_tax_calculation->'taxableMinor') <> 'number'
     or (v_tax_calculation->>'taxMinor')::numeric <> trunc((v_tax_calculation->>'taxMinor')::numeric)
     or (v_tax_calculation->>'totalMinor')::numeric <> trunc((v_tax_calculation->>'totalMinor')::numeric)
-    or (v_tax_calculation->>'taxableMinor')::numeric <> trunc((v_tax_calculation->>'taxableMinor')::numeric) then
+    or (v_tax_calculation->>'taxableMinor')::numeric <> trunc((v_tax_calculation->>'taxableMinor')::numeric)
+    or (v_tax_calculation->>'taxMinor')::numeric > 9000000000000000
+    or (v_tax_calculation->>'totalMinor')::numeric > 9000000000000000
+    or (v_tax_calculation->>'taxableMinor')::numeric > 9000000000000000 then
     raise exception using errcode='22023', message='Tax calculation totals are invalid';
   end if;
   v_tax_minor := (v_tax_calculation->>'taxMinor')::bigint;
