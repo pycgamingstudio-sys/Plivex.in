@@ -90,11 +90,12 @@ begin
   if v_hit is distinct from false then raise exception 'Expired cache row was counted as a fresh hit'; end if;
 
   -- Monthly quota reservation is atomic and refuses a reservation at the cap.
-  if public.api_usage_monthly_reserve(v_quota_workspace,'rel_tax',2) is distinct from true
-     or public.api_usage_monthly_reserve(v_quota_workspace,'rel_tax',2) is distinct from true
-     or public.api_usage_monthly_reserve(v_quota_workspace,'rel_tax',2) is distinct from false then
-    raise exception 'Monthly API quota guard did not enforce its cap';
-  end if;
+  select public.api_usage_monthly_reserve(v_quota_workspace,'rel_tax',2) into v_claimed;
+  if v_claimed is distinct from true then raise exception 'First monthly quota reservation failed'; end if;
+  select public.api_usage_monthly_reserve(v_quota_workspace,'rel_tax',2) into v_claimed;
+  if v_claimed is distinct from true then raise exception 'Second monthly quota reservation failed'; end if;
+  select public.api_usage_monthly_reserve(v_quota_workspace,'rel_tax',2) into v_claimed;
+  if v_claimed is distinct from false then raise exception 'Monthly API quota cap was not enforced'; end if;
   select request_count into v_quota_count from public.api_usage_monthly
    where workspace_id=v_quota_workspace and provider_key='rel_tax' and month_start=date_trunc('month',now())::date;
   if v_quota_count <> 2 then raise exception 'Monthly API usage count is incorrect'; end if;
