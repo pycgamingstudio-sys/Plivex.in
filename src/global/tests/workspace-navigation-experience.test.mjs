@@ -69,3 +69,23 @@ test("legacy menus redirect to the searchable role-filtered Apps directory", () 
   assert.match(apps, /item\.locked/)
   assert.match(apps, /openPaywall\(\)/)
 })
+
+
+test("nested workspace routes keep the correct primary destination active", () => {
+  const menu = read("../../components/MobileWorkspaceNav.jsx");
+  for (const [route, destination] of [
+    ["/workspace/reminders", "sales"],
+    ["/workspace/contracts", "sales"],
+    ["/platform/operations/sales-documents", "sales"],
+    ["/workspace/pipelines", "customers"],
+    ["/workspace/support", "customers"],
+    ["/platform/finance/bank-accounting", "money"],
+    ["/workspace/reconciliation", "money"],
+    ["/workspace/tasks", "apps"],
+    ["/workspace/hr", "apps"],
+    ["/platform/integrations/whatsapp-cloud", "apps"],
+    ["/platform/security/enterprise-controls", "apps"],
+  ]) {
+    assert.ok(menu.includes('["' + route + '", "' + destination + '"]'), route);
+  }
+});

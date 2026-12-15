@@ -31,12 +31,12 @@ PR: [#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)
 
 ## IN PROGRESS
 Branch: feature/enterprise-ui. PR #440 is open and draft; latest source commit: 3a791d144493d60474c45835934255183c4e3591 (Step 3 navigation route-active mapping).
-Step 3: legacy/nested route active-state mapping committed in 3a791d1; complete end-to-end route reachability and browser verification remain. Step 6 gaps remain queued: Banking destination, WhatsApp app destination, Admin hub destination; verify invoice History/Shared links tabs and Reminders centre/history/settings are fully exposed using existing screens only.
+Step 3: nested destination active-state mapping expanded in the current batch for Reminders, Contracts, sales documents, HR, Tasks, Banking, WhatsApp, Admin hub and other existing destinations. End-to-end reachability and browser verification remain. Step 6 gaps remain queued: verify Banking tabs, WhatsApp destination, Admin hub destination, invoice History/Shared links tabs, and Reminders centre/history/settings using existing screens only.
 Step 7 Phase A scope is Sell then Customers only. Step 12 Phase A scope: every Apps/search/navigation link opens a real page and legacy URLs redirect.
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
 ## NEXT STEP
-Wait for CI build, PR preview and CodeQL to appear green on 3a791d1. Then continue remaining Step 3 gaps, followed by Step 6 gaps, each as small source commits gated by those three checks. Browser-test coverage remains UNVERIFIED.
+On the next turn, read CI build, PR preview and CodeQL results for the latest feature/enterprise-ui head. If all three are green, finish the remaining Step 3 navigation-shell reachability gaps in the existing shell and add focused route tests. Then proceed to Step 6 Banking, Invoices tabs, Reminders, WhatsApp and Admin hub. Browser-test coverage remains UNVERIFIED.
 
 ## DECISIONS
 - Keep the current layout; do not ask for a layout choice.
@@ -57,7 +57,7 @@ Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/
 
 ## UNVERIFIED / KNOWN BUGS
 - Browser-test coverage for the current navigation change is UNVERIFIED. No browser/device verification is claimed.
-- Step 3 complete navigation and Nova reachability are not verified end-to-end; current commit 3a791d1 has no CI build, PR preview or CodeQL status reported yet (combined commit status is empty).
+- Step 3 nested active-state mappings now cover the known module destinations in source and focused regression assertions; full route reachability, Nova reachability and real browser/device verification remain UNVERIFIED.
 - Step 6 Banking, WhatsApp and Admin hub remain incomplete; invoice/reminder destination exposure still needs route verification.
 - Step 7 Sell and Customers rollout is not started; all other Step 7 groups are outside Phase A.
 - Step 8 and Step 9 are LATER; Step 11 is LATER; Step 10 is CANCELLED.
