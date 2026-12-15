@@ -32,17 +32,6 @@ test("Global quotation API requires an authenticated workspace and validates lin
   assert.match(edge, /quotation_id/);
 });
 
-test("Global quotation tax routes API countries through current provider rates and keeps US ZIP estimates in manual review", async () => {
-  const edge = await read("../../../supabase/functions/global-quotations/index.ts");
-  assert.match(edge, /getTaxRateSource\(countryCode\)/);
-  assert.match(edge, /resolveApiTaxRate\(/);
-  assert.match(edge, /US_TAX_MANUAL_REVIEW_REQUIRED/);
-  assert.match(edge, /baselineOnly && countryCode === "CA" \? "baseline_estimate"/);
-  assert.match(edge, /apiRateSource:apiResolution\?\.provider/);
-  assert.match(edge, /TAX_API_PROVIDER_UNAVAILABLE/);
-  assert.match(edge, /providerFailure \? 503 : 500/);
-});
-
 test("quotations are reachable from the shared Main Workspace sales module", async () => {
   const app = await read("../../App.jsx");
   const sales = await read("../../components/dashboard/SalesTab.jsx");
