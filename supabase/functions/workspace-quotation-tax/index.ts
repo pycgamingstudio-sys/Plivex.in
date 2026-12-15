@@ -174,7 +174,10 @@ Deno.serve(async(req:Request)=>{
       status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,
       disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":shippingTaxable?"Shipping taxability was explicitly confirmed by the workspace; verify the jurisdiction's treatment.":null,
       taxableMinor,taxMinor,totalRateBps,
-      source:resolved.rule.source,apiRateSource:apiResolution?.provider||null,apiSourceUpdatedAt:apiResolution?.sourceUpdatedAt||null,
+      source:resolved.rule.source,sourceAuthority:resolved.rule.sourceAuthority||null,
+      reviewedOn:resolved.rule.reviewedOn||null,reviewedBy:resolved.rule.reviewedBy||null,
+      scope:resolved.rule.scope||null,coverage:resolved.rule.coverage||null,
+      apiRateSource:apiResolution?.provider||null,apiSourceUpdatedAt:apiResolution?.sourceUpdatedAt||null,
       apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
       calculatedAt:new Date().toISOString(),
     };
