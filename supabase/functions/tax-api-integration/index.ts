@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { buildRelTaxRequest, executeWithCache, normalizeTaxRequest } from "../_shared/tax-api-integration-core.mjs";
+import { buildRelTaxRequest, executeWithCache, normalizeTaxRequest, validateTaxApiAction } from "../_shared/tax-api-integration-core.mjs";
 
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
 type AdminClient = SupabaseClient<any, "public", any>;
@@ -201,8 +201,11 @@ Deno.serve(async (req: Request) => {
     try { body = JSON.parse(raw); } catch { return json({ error: "Invalid JSON request." }, 400, origin); }
     if (!isObject(body) || !["tax_rate","payroll_calculation"].includes(String(body.action))) return json({ error: "A supported action is required." }, 400, origin);
     const context = await authenticate(req);
+    const action = String(body.action);
     const input = normalizeTaxRequest(isObject(body.input) ? body.input : {});
-    const selected = providerFor(String(body.action), input.countryCode);
+    try { validateTaxApiAction(action, input); }
+    catch (error) { throw new ProviderError(error instanceof Error ? error.message : "INVALID_TAX_API_ACTION"); }
+    const selected = providerFor(action, input.countryCode);
     const cache = new CacheVaultService(context.admin);
     const result = await cache.execute(context.workspaceId, selected.key, input, (beforeRetry) => selected.fetcher(input, beforeRetry));
     return json(result, 200, origin);
