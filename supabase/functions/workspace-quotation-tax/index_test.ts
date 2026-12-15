@@ -73,7 +73,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
           tax_jurisdiction_id: market[2], india_supply_type: "INTRA", tax_code: market[3],
           issue_date: "2026-12-01", collection_obligation_attested:true,
           items: [{ description: "Fixture", quantity: 0.07, unit_price_minor: 150000 }],
-          discount_minor: 500, shipping_minor: 400, ...overrides,
+          discount_minor: 500, shipping_minor: 400, shipping_taxable: false, shipping_taxability_confirmed: true, ...overrides,
         }),
       }));
       if (!response) throw new Error("Quotation handler was not registered.");
@@ -110,6 +110,17 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         assertEquals(interstate.body.components[0].id, "IGST");
       }
     }
+    market = countries.find((entry) => entry[0] === "GB")!;
+    const taxableShipping = await invoke({ shipping_taxable: true });
+    assertEquals(taxableShipping.status, 200);
+    assertEquals(taxableShipping.body.taxable_minor, 10400);
+    assertEquals(taxableShipping.body.tax_minor, 2080);
+    assertEquals(taxableShipping.body.total_minor, 12480);
+    assertEquals(taxableShipping.body.tax_snapshot.shippingTaxable, true);
+    const missingShippingConfirmation = await invoke({ shipping_taxability_confirmed: false });
+    assertEquals(missingShippingConfirmation.status, 422);
+    assertEquals(missingShippingConfirmation.body.code, "SHIPPING_TAXABILITY_CONFIRMATION_REQUIRED");
+
     assertEquals((await invoke({ currency_code: "GBP" })).status, 422);
     assertEquals((await invoke({ issue_date: "2026-02-30" })).status, 400);
     assertEquals((await invoke({}, false)).status, 401);
