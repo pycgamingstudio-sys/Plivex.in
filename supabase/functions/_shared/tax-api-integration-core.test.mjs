@@ -153,13 +153,11 @@ test("each retry attempt reserves an additional monthly quota unit", async () =>
   const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z" });
   let reservations = 0;
   repo.reserveQuota = async () => ++reservations === 1;
-  const result = await executeWithCache({
+  await assert.rejects(() => executeWithCache({
     workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100,
     fetcher: async (beforeRetry) => { await beforeRetry(); return { fresh: true }; },
-  });
+  }), /MONTHLY_QUOTA_LIMIT_REACHED/);
   assert.equal(reservations, 2);
-  assert.equal(result.cache_status, "FALLBACK_STALE");
-  assert.equal(result.warning_code, "MONTHLY_QUOTA_LIMIT_REACHED");
 });
 
 test("Canadian postal codes normalize to the provider's canonical spaced format", () => {
@@ -179,8 +177,8 @@ test("fresh cached data remains available if the hit counter RPC fails", async (
   assert.equal(result.warning_code, "CACHE_HIT_UPDATE_FAILED");
   assert.equal(calls, 0);
 });
-test("incident and lease-release logging failures do not hide a stale fallback", async () => {
-  const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z" });
+test("incident and lease-release logging failures do not hide a fresh matching cache fallback", async () => {
+  const repo = fakeRepository({ response_payload: { old: true }, expires_at: new Date(Date.now() + 60000).toISOString() });
   repo.recordIncident = async () => { throw new Error("incident table unavailable"); };
   repo.release = async () => { throw new Error("release RPC unavailable"); };
   const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("offline"), { code: "UPSTREAM_UNAVAILABLE" }); } });
