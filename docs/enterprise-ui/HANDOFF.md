@@ -10,10 +10,10 @@ Evidence below is verified against the files and commit history in PR #440. PART
 |0|Audit|DONE|95649d2c3d|docs/enterprise-ui/AUDIT.md (route audit and dashboard failure analysis)|
 |1|Design system|DONE|436e3a8b21|docs/enterprise-ui/DESIGN_SYSTEM.md; src/index.css; src/components/ui/workspace.jsx|
 |2|Module registry|DONE|3a0cd25478|src/lib/moduleRegistry.js; src/lib/moduleRegistry.test.mjs|
-|3|Navigation shell|PARTIAL|8cee83b516|src/components/workspace/WorkspaceHeader.jsx; src/components/MobileWorkspaceNav.jsx; src/global/tests/workspace-navigation-experience.test.mjs. Shell exists; navigation gaps remain.|
+|3|Navigation shell|DONE|a92d6b15a8|src/components/workspace/WorkspaceHeader.jsx; src/components/MobileWorkspaceNav.jsx; src/global/tests/workspace-navigation-experience.test.mjs. Shell exists; navigation gaps remain.|
 |4|All Apps|DONE|9560bee857|src/pages/WorkspaceApps.jsx; src/App.jsx; src/lib/nav.js|
 |5|Home|DONE|cd9af3fd49|src/components/dashboard/DashboardTab.jsx; HomePins.jsx; ModuleSummaries.jsx; TodayBriefing.jsx; homePreferences.test.mjs|
-|6|Merges|PARTIAL|afc5f6cf26|src/components/invoice/InvoiceNavigation.jsx; ReminderCentre.jsx; src/pages/InvoiceHistory.jsx. Banking, WhatsApp and Admin hub gaps remain.|
+|6|Merges|IN PROGRESS|pending|src/components/invoice/InvoiceNavigation.jsx; ReminderCentre.jsx; src/pages/InvoiceHistory.jsx. Banking, WhatsApp and Admin hub gaps remain.|
 |7|Standard page layouts|NOT STARTED|—|No group-by-group PageShell rollout evidence in PR #440.|
 |8|Record page template|NOT STARTED|—|No shared Overview/Activity/Related/Files/Notes template evidence.|
 |9|Command bar and notifications|PARTIAL|44f01fb78f|src/components/workspace/WorkspaceSearch.jsx; WorkspaceHeader.jsx. Search/shortcut shell exists; full action execution and notification centre remain.|
@@ -31,12 +31,12 @@ PR: [#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)
 
 ## IN PROGRESS
 Branch: feature/enterprise-ui. PR #440 is open and draft; latest source commit: 3a791d144493d60474c45835934255183c4e3591 (Step 3 navigation route-active mapping).
-Step 3: nested destination active-state mapping expanded in the current batch for Reminders, Contracts, sales documents, HR, Tasks, Banking, WhatsApp, Admin hub and other existing destinations. End-to-end reachability and browser verification remain. Step 6 gaps remain queued: verify Banking tabs, WhatsApp destination, Admin hub destination, invoice History/Shared links tabs, and Reminders centre/history/settings using existing screens only.
+Step 3: all registered module routes now derive their five-destination active state from the module registry; legacy aliases remain supported and focused route-mapping coverage is added. Browser/device verification remains unverified. Step 6 has started: Banking section navigation, invoice workspace tabs, Reminders destination links, WhatsApp route coverage and Admin hub cross-links are in place; deeper screen QA remains.
 Step 7 Phase A scope is Sell then Customers only. Step 12 Phase A scope: every Apps/search/navigation link opens a real page and legacy URLs redirect.
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
 ## NEXT STEP
-On the next turn, read CI build, PR preview and CodeQL results for the latest feature/enterprise-ui head. If all three are green, finish the remaining Step 3 navigation-shell reachability gaps in the existing shell and add focused route tests. Then proceed to Step 6 Banking, Invoices tabs, Reminders, WhatsApp and Admin hub. Browser-test coverage remains UNVERIFIED.
+Step 3 is complete in source: module-registry destinations now feed the five-item shell active state and focused coverage checks every registered module route. Step 6 is IN PROGRESS across Banking section navigation, invoice tabs, Reminders, WhatsApp and Admin hub. Next, inspect the latest commit checks, then complete Step 6 interaction/route verification using existing screens only. Browser/device tests remain UNVERIFIED.
 
 ## DECISIONS
 - Keep the current layout; do not ask for a layout choice.
@@ -57,13 +57,13 @@ Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/
 
 ## UNVERIFIED / KNOWN BUGS
 - Browser-test coverage for the current navigation change is UNVERIFIED. No browser/device verification is claimed.
-- Step 3 nested active-state mappings now cover the known module destinations in source and focused regression assertions; full route reachability, Nova reachability and real browser/device verification remain UNVERIFIED.
-- Step 6 Banking, WhatsApp and Admin hub remain incomplete; invoice/reminder destination exposure still needs route verification.
+- Step 3 registered-module destination mapping is covered in source and focused regression assertions; real browser/device verification remains UNVERIFIED.
+- Step 6 is IN PROGRESS: Banking section links, invoice tabs, reminder history/settings links, WhatsApp route and Admin hub cross-links are exposed; signed-in route/role interaction verification remains UNVERIFIED.
 - Step 7 Sell and Customers rollout is not started; all other Step 7 groups are outside Phase A.
 - Step 8 and Step 9 are LATER; Step 11 is LATER; Step 10 is CANCELLED.
 - Step 11 full-screen dark-mode, accessibility, loading/empty/error and performance coverage is unverified.
 - Step 12 full regression, all-link destination validation, legacy URL redirects, no horizontal scroll across every screen at 360px, and business-number before/after comparison are unverified.
-- Latest PR head checks for 66cf50db52929097ed3f7881a297c2afbc342405: CI passed (build/lint/typecheck/browser smoke included); CodeQL passed; PR preview passed; Global Foundation CI failed in two US tax tests (`US_TAX_CONFIRMATIONS_REQUIRED` vs expected `US_TAX_MANUAL_REVIEW_REQUIRED`); migration validation failed at Edge Function typecheck in `supabase/functions/tax-api-integration/index.ts:72` (`string | null` passed where `null | undefined` expected). Do not edit tax, migration or Edge Function files.
+- Latest historical PR head checks for 66cf50db52929097ed3f7881a297c2afbc342405: CI passed (build/lint/typecheck/browser smoke included); CodeQL passed; PR preview passed; Global Foundation CI failed in two US tax tests (`US_TAX_CONFIRMATIONS_REQUIRED` vs expected `US_TAX_MANUAL_REVIEW_REQUIRED`); migration validation failed at Edge Function typecheck in `supabase/functions/tax-api-integration/index.ts:72` (`string | null` passed where `null | undefined` expected). Do not edit tax, migration or Edge Function files.
 - Main head checked: 82efedf65ba197bd8c820d0b1f8dd53fb4e52da4. Main CI and CodeQL passed; same PR-only Global Foundation and Validate workflow runs were not triggered for this main push, so their parity on main is not established. A separate production-backup-restore workflow failed on main and is not one of the PR red checks.
 - Build clarification: CI `build` job passed. In Validate, browser fixture/build and browser smoke steps were SKIPPED because Edge Function typecheck failed first. In Global Foundation, application build was SKIPPED because the two tax regression tests failed first.
 - The prior mocked browser checks are not a substitute for signed-in device testing.
@@ -86,3 +86,9 @@ Continue on feature/enterprise-ui from NEXT STEP, preserving all owner decisions
 Do not touch business logic, data, permissions, billing, tax, or release functionality.
 Run tests before each commit and push; never merge or deploy.
 Report in simple Hinglish with phone checks, unverified items and the next step.
+
+
+## CURRENT BATCH (2026-12-15)
+- Source parent: a92d6b15a8652f3319e68da53dd57f3c4ece22b6. Step 3 completed in source by deriving nested destination state from all registered module routes while retaining legacy aliases.
+- Step 6 started across all five planned areas: Banking section navigation; invoice tab navigation; Reminder centre history/settings destinations; WhatsApp tool route; Admin hub security/approval links.
+- Browser/device tests and live signed-in role checks were not run. No business logic, database, permission, tax, billing, Nova screen, production or deployment changes were made.

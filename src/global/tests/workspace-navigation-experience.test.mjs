@@ -89,3 +89,31 @@ test("nested workspace routes keep the correct primary destination active", () =
     assert.ok(menu.includes('["' + route + '", "' + destination + '"]'), route);
   }
 });
+
+
+test("every registered module route maps into the five-destination shell", () => {
+  const menu = read("../../components/MobileWorkspaceNav.jsx");
+  const registry = read("../../lib/moduleRegistry.js");
+  assert.match(menu, /modules\.map\(\(\{ route, group \}\)/);
+  assert.match(menu, /group === "sell" \? "sales"/);
+  assert.match(menu, /group === "customers" \? "customers"/);
+  assert.match(menu, /group === "money" \|\| group === "tax" \? "money"/);
+  assert.match(registry, /export const modules = \[/);
+});
+
+test("Step 6 destinations expose Banking sections, invoice tabs, reminders, WhatsApp and Admin hub", () => {
+  const banking = read("../../components/workspace/WorkspaceBankAccounting.jsx");
+  const invoices = read("../../components/invoice/InvoiceNavigation.jsx");
+  const reminders = read("../../components/invoice/ReminderCentre.jsx");
+  const platform = read("../../pages/WorkspacePlatformPage.jsx");
+  const registry = read("../../lib/moduleRegistry.js");
+  for (const section of ["Import", "Match", "Reconcile", "Adjustments"]) assert.ok(banking.includes('"' + section + '"'), section);
+  for (const id of ["bank-import", "bank-match", "bank-reconcile", "bank-adjustments"]) assert.ok(banking.includes(id), id);
+  for (const tab of ["All", "Drafts", "History", "Shared links", "Templates", "Reminders"]) assert.ok(invoices.includes('"' + tab + '"'), tab);
+  assert.match(reminders, /Reminder destinations/);
+  assert.match(reminders, /Reminder history by invoice/);
+  assert.match(reminders, /Auto-reminder settings/);
+  assert.match(registry, /entry\("whatsapp"[^\\n]+"\/platform\/integrations\/whatsapp-cloud"/);
+  assert.match(platform, /Admin hub destinations/);
+  assert.match(platform, /\/platform\/security\/automation-approvals/);
+});

@@ -372,7 +372,7 @@ export default function WorkspacePlatformPage() {
        {activeGroup==="finance"&&<div className="space-y-4">{toolParam==="gst-compliance"&&<WorkspaceGSTCompliance/>}{toolParam==="bank-accounting"&&<WorkspaceBankAccounting/>}{toolParam==="analytics"&&<WorkspaceAnalyticsPanel/>}</div>}
        {activeGroup==="inventory"&&<div className="space-y-4">{toolParam==="serial-traceability"&&<WorkspaceSerialTraceability/>}</div>}
        {activeGroup==="operations"&&<div className="space-y-4">{toolParam==="supplier-portal"&&<WorkspaceSupplierPortal/>}{toolParam==="sales-documents"&&<WorkspaceSalesDocuments/>}{toolParam==="recurring-invoices"&&<WorkspaceRecurringInvoices/>}</div>}
-       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}
+       {activeGroup==="security"&&<div className="space-y-4">{toolParam==="enterprise-controls"&&<><nav aria-label="Admin hub destinations" className="flex flex-wrap gap-2 rounded-xl border bg-white p-2 text-xs font-semibold"><Link className={secondary} to="/platform/security/account-security">Security & audit</Link><Link className={secondary} to="/platform/security/automation-approvals">Approval queue</Link></nav><WorkspaceEnterpriseControls/><NovaBudget workspaceId={workspaceId}/></>}
         {toolParam==="automation-approvals"&&(isAdmin
           ? <LeadApprovalQueue key={workspaceId} workspaceId={workspaceId} role={user.role} userId={user.id}/>
           : <p role="status" className="rounded-xl border bg-white p-4 text-sm text-slate-700">Ask a workspace admin or manager to open automation approvals.</p>)}

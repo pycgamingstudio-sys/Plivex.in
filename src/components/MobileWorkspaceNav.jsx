@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom"
 import { House, ReceiptText, Users, Landmark, LayoutGrid } from "lucide-react"
 import { canAccessTab } from "@/lib/roles"
-import { byModule } from "@/lib/moduleRegistry"
+import { byModule, modules } from "@/lib/moduleRegistry"
 
 export const primaryLinks = [
   { id: "home", to: "/workspace/dashboard", label: "Home", Icon: House },
@@ -13,7 +13,11 @@ export const primaryLinks = [
 
 export default function MobileWorkspaceNav({ role, section, desktop = false }) {
   const { pathname } = useLocation()
+  const moduleDestinations = modules.map(({ route, group }) => [route,
+    group === "sell" ? "sales" : group === "customers" ? "customers" :
+      group === "money" || group === "tax" ? "money" : "apps"])
   const legacyDestinations = [
+    ...moduleDestinations,
     ["/", "home"], ["/dashboard", "home"], ["/workspace/dashboard", "home"],
     ["/invoice-builder", "sales"], ["/invoice-history", "sales"],
     ["/invoice-shares", "sales"], ["/workspace/reminders", "sales"],

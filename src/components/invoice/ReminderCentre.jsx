@@ -80,10 +80,10 @@ export default function ReminderCentre({ compact = false }) {
   return <section>
     <h1 className="sr-only">Reminders</h1>
     <InvoiceNavigation />
-    <div className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-primary">
+    <nav aria-label="Reminder destinations" className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-primary">
       {canAccessRoute("/invoice-history") && <Link to="/invoice-history">Reminder history by invoice</Link>}
       {canAccessRoute("/settings") && <Link to="/settings" state={{ moduleId: "email" }}>{user?.country_code === "IN" ? "Auto-reminder settings" : "Email integrations"}</Link>}
-    </div>
+    </nav>
     {readError ? <ErrorState message="Could not load pending reminders." onRetry={() => setReload(value => value + 1)} /> :
       reminderLoading ? <p role="status">Checking reminders…</p> :
       !reminderItems.length && !reminderNotice && <p>{canConfirmReminders ? "No reminders awaiting confirmation." : "Open an invoice to review its reminder history."}</p>}

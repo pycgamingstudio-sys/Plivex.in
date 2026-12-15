@@ -15,7 +15,7 @@ export default function InvoiceNavigation() {
   const { canAccessRoute, canAccessTab } = useRole()
   const current = pathname === "/invoice-history" && new URLSearchParams(search).get("view") === "drafts"
     ? "/invoice-history?view=drafts" : ["/", "/dashboard"].includes(pathname) ? "/workspace/sales" : pathname
-  return <nav aria-label="Invoice views" className="mb-3 flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
+  return <nav aria-label="Invoice workspace tabs" className="mb-3 flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
     {views.map(([label, url]) => {
       const path = url.split("?")[0]
       if (path.startsWith("/workspace/") ? !canAccessTab("sales") : !canAccessRoute(path)) return null
