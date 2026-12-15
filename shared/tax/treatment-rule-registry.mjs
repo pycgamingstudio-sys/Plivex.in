@@ -254,6 +254,10 @@ const validDate = (value) => {
   return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 };
 
+/**
+ * @param {string} countryCode
+ * @param {{ treatment:string, taxCategoryId:string, asOfDate:string, jurisdictionId?:string | null }} options
+ */
 export function getSharedTaxTreatmentRuleSet(countryCode, { treatment, taxCategoryId, asOfDate, jurisdictionId = null } = {}) {
   const code = String(countryCode || "").toUpperCase();
   if (!validDate(asOfDate)) return { ok: false, code: "INVALID_TAX_DATE" };
