@@ -439,6 +439,12 @@ begin
      or nullif(btrim(v->>'source_title'),'') is null then
     raise exception 'pension_law_cohort_and_source_title_required';
   end if;
+  if (v->>'scheme'='gpssa_federal' and v->>'law_code' not in ('federal_law_7_1999','federal_law_57_2023'))
+    or (v->>'scheme'='abu_dhabi_pension' and v->>'law_code'<>'abu_dhabi_law')
+    or (v->>'scheme'='sharjah_pension' and v->>'law_code'<>'sharjah_law')
+    or (v->>'scheme'='gcc_extension' and v->>'law_code'<>'gcc_extension') then
+    raise exception 'pension_scheme_law_mismatch';
+  end if;
   insert into public.workspace_hr_uae_statutory_rules
     (id,workspace_id,scheme,worker_category,employer_rate,employee_rate,
      contribution_salary_min,contribution_salary_max,effective_from,effective_to,
@@ -449,9 +455,9 @@ begin
     (rid,w,v->>'scheme',v->>'worker_category',(v->>'employer_rate')::numeric,(v->>'employee_rate')::numeric,
      nullif(v->>'contribution_salary_min','')::numeric,nullif(v->>'contribution_salary_max','')::numeric,
      (v->>'effective_from')::date,nullif(v->>'effective_to','')::date,
-     v->>'source_url',checked,actor,v->>'law_code',v->>'employment_sector',
+     v->>'source_url',checked,actor,v->>'law_code',coalesce(v->>'employment_sector','private'),
      (v->>'first_insured_from')::date,nullif(v->>'first_insured_to','')::date,
-     v->>'salary_basis',coalesce(nullif(v->>'government_rate','')::numeric,0),
+     coalesce(v->>'salary_basis','basic_plus_fixed_allowances'),coalesce(nullif(v->>'government_rate','')::numeric,0),
      nullif(v->>'government_support_salary_limit','')::numeric,v->>'source_title');
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
     values(w,actor,'hr.uae.pension.rule.create','hr_uae_statutory_rule',rid::text,rid,
