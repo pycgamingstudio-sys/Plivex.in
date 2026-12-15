@@ -35,7 +35,7 @@ function fakeRepository(initialRow = null, options = {}) {
   let row = initialRow, hits = 0, reservations = 0, incidents = [], released = 0;
   return {
     get row() { return row; }, get hits() { return hits; }, get reservations() { return reservations; }, get incidents() { return incidents; }, get released() { return released; },
-    async read() { return row; }, async incrementHit() { hits++; }, async claim() { return options.claimed !== false; },
+    async read() { return row; }, async incrementHit() { hits++; return true; }, async claim() { return options.claimed !== false; },
     async reserveQuota() { reservations++; return options.quota !== false; },
     async store(args) {
       const changed = !row?.payload_hash || row.payload_hash !== args.payloadHash;
@@ -82,4 +82,13 @@ test("quota exhaustion returns stale data without upstream call", async () => {
 test("provider failure without cached payload returns a structured error", async () => {
   const repo = fakeRepository();
   await assert.rejects(() => executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("offline"), { code: "UPSTREAM_UNAVAILABLE" }); } }), /UPSTREAM_UNAVAILABLE/);
+});
+
+test("fresh-read race falls through to refresh if the atomic hit update says expired", async () => {
+  const repo = fakeRepository({ response_payload: { cached: true }, expires_at: new Date(Date.now() + 60000).toISOString() });
+  repo.incrementHit = async () => false;
+  let calls = 0;
+  const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { calls++; return { fresh: true }; } });
+  assert.equal(calls, 1);
+  assert.equal(result.cache_status, "MISS_REFRESHED");
 });

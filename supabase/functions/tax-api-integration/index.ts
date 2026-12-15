@@ -107,8 +107,9 @@ class CacheVaultService {
         return data;
       },
       async incrementHit(workspaceId: string, providerKey: ProviderKey, cacheKey: string) {
-        const { error } = await this.admin.rpc("api_cache_vault_increment_hit",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_cache_key:cacheKey});
+        const { data, error } = await this.admin.rpc("api_cache_vault_increment_hit",{p_workspace_id:workspaceId,p_provider_key:providerKey,p_cache_key:cacheKey});
         if (error) throw new ProviderError("CACHE_HIT_UPDATE_FAILED");
+        return data === true;
       },
       async claim(args: any) {
         const { data,error } = await this.admin.rpc("api_cache_vault_claim_refresh",{p_workspace_id:args.workspaceId,p_provider_key:args.providerKey,p_cache_key:args.cacheKey,p_input_hash:args.inputHash,p_refresh_token:args.refreshToken,p_lease_seconds:args.leaseSeconds});

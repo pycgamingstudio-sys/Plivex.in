@@ -75,8 +75,8 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
   const { cacheKey, inputHash } = await buildTaxCacheIdentity(workspaceId, providerKey, normalizedInput);
   const row = await repository.read(workspaceId, providerKey, cacheKey);
   if (row?.response_payload && row.expires_at && new Date(row.expires_at).getTime() > now()) {
-    await repository.incrementHit(workspaceId, providerKey, cacheKey);
-    return { ok: true, data: row.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey };
+    const incremented = await repository.incrementHit(workspaceId, providerKey, cacheKey);
+    if (incremented) return { ok: true, data: row.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey };
   }
   const refreshToken = crypto.randomUUID();
   const fallback = async (code, status = 0) => {
@@ -84,7 +84,13 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
     if (row?.response_payload) return { ok: true, data: row.response_payload, cache_status: "FALLBACK_STALE", degraded: true, stale_since: row.expires_at, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey, warning_code: code };
     throw new CacheExecutionError(code, status);
   };
-  const claimed = await repository.claim({ workspaceId, providerKey, cacheKey, inputHash, refreshToken, leaseSeconds: 30 });
+  let claimed = false;
+  try {
+    claimed = await repository.claim({ workspaceId, providerKey, cacheKey, inputHash, refreshToken, leaseSeconds: 30 });
+  } catch (error) {
+    const code = typeof error?.code === "string" ? error.code : "CACHE_REFRESH_CLAIM_FAILED";
+    return await fallback(code, Number(error?.status || 0));
+  }
   if (!claimed) {
     for (let attempt = 0; attempt < 4; attempt++) {
       await wait(200);
@@ -96,7 +102,7 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
     return await fallback("REFRESH_IN_PROGRESS");
   }
   try {
-    if (!await repository.reserveQuota(workspaceId, providerKey, quotaLimit)) return await fallback("MONTHLY_QUOTA_LIMIT_REACHED");
+    if (!await repository.reserveQuota(workspaceId, providerKey, quotaLimit)) throw new CacheExecutionError("MONTHLY_QUOTA_LIMIT_REACHED");
     const raw = await fetcher();
     const normalized = raw?.provider && raw?.country_code ? raw : normalizeProviderResponse(providerKey, normalizedInput.countryCode, raw);
     const payloadHash = await sha256Hex(normalized);
