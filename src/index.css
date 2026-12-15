@@ -658,6 +658,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 }
 .dark {
   --ui-page: #101928;
+  --ui-caption-ink: #cbd5e1;
   --ui-sell: #292d50;
   --ui-customers: #163931;
   --ui-stock: #423320;
@@ -705,7 +706,7 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   letter-spacing: -.025em;
 }
 .ui-value { font-size: var(--ui-value); font-variant-numeric: tabular-nums; }
-.ui-caption { font-size: var(--ui-caption); color: hsl(var(--muted-foreground)); }
+.ui-caption { font-size: var(--ui-caption); color: var(--ui-caption-ink, #475569); }
 .ui-page :where(a, button, input, select, textarea, [tabindex]):focus-visible,
 .ui-panel:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
 .ui-page button.bg-primary:active { background-color: var(--plivex-brand-hover); color: white; }

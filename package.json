@@ -28,6 +28,8 @@
     "test:nova-answer-quality": "node --test scripts/nova-answer-quality-evaluator.test.mjs"
   },
   "dependencies": {
+    "@fontsource-variable/inter": "5.3.2",
+    "@fontsource-variable/plus-jakarta-sans": "5.3.1",
     "@hello-pangea/dnd": "^17.0.0",
     "@hookform/resolvers": "^4.1.2",
     "@radix-ui/react-accordion": "^1.2.3",

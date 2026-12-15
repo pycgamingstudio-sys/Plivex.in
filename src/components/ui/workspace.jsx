@@ -10,11 +10,17 @@ export { Dialog, DialogContent, DialogTitle, DialogDescription, DialogTrigger, D
 export { Toast, ToastTitle, ToastDescription, ToastAction, ToastClose } from "./toast"
 export { toast, useToast } from "./use-toast"
 
-export function PageShell({ title, group, action, filters, children, as: Container = "main" }) {
+export function PageShell({ title, subtitle, icon: Icon, group, action, filters, children, as: Container = "main" }) {
   return <Container className="ui-page">
     <header data-module-group={group} className="ui-panel flex flex-wrap items-center justify-between gap-3">
-      <h1 className="ui-heading min-w-0">{title}</h1>
-      {action}
+      <div className="flex min-w-0 flex-1 items-center gap-3">
+        {Icon && <Icon className="shrink-0 text-primary" size={24} aria-hidden="true" />}
+        <div className="min-w-0">
+          <h1 className="ui-heading">{title}</h1>
+          {subtitle && <p className="ui-caption mt-1">{subtitle}</p>}
+        </div>
+      </div>
+      {action && <div className="flex min-w-0 max-w-full flex-wrap gap-2">{action}</div>}
     </header>
     {filters}
     {children}

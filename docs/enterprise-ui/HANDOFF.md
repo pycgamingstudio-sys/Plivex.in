@@ -6,7 +6,7 @@ Preserve every existing workflow and business result.
 |Step|Name|Status|Last commit|PR|
 |---|---|---|---|---|
 |0|Audit|DONE|95649d2|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|1|Design system|DONE|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|1|Design system|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |2|Registry|NOT STARTED|—|—|
 |3|Navigation|NOT STARTED|—|—|
 |4|Apps|NOT STARTED|—|—|
@@ -20,7 +20,7 @@ Preserve every existing workflow and business result.
 |12|QA|NOT STARTED|—|—|
 
 ## IN PROGRESS
-Shared UI is ready in src/components/ui/workspace.jsx and src/index.css. See DESIGN_SYSTEM.md. Remaining screens still use legacy colours and layouts.
+2e03f0f failed CI because font manifests landed under docs. This fix moves them to root and routes existing PageShell users through the shared component. Isolated Vite build passed. Check latest PR CI before further pushes. Shared UI is in src/components/ui/workspace.jsx and src/index.css. See DESIGN_SYSTEM.md. Remaining screens still use legacy colours and layouts.
 
 ## NEXT STEP
 Build the Step 2 registry from AUDIT.md, src/lib/nav and src/pages/WorkspacePlatformPage.jsx. Verify each destination and role with src/lib/roles.js. Add tests, run CI and preserve all existing authorization checks.
