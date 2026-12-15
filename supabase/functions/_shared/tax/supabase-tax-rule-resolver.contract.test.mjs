@@ -29,6 +29,11 @@ test("Nova Scotia historical invoices fail closed before the 2025 HST reduction"
   assert.match(resolver, /invoiceDate < "2025-04-01"/);
 });
 
+test("resolved tax components preserve the baseline-only classification flag", () => {
+  assert.match(resolver, /baselineOnly:c\.baselineOnly === true/);
+  assert.match(resolver, /baselineOnly:boolean/);
+});
+
 test("Canadian provincial PST/QST components use jurisdiction primary sources", () => {
   assert.match(resolver, /CANADA_COMPONENT_SOURCES/);
   assert.match(resolver, /bclaws\.gov\.bc\.ca/);
