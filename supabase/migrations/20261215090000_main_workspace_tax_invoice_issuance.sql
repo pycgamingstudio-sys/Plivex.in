@@ -12,7 +12,7 @@ declare
   v_currency text;
   v_access jsonb;
   v_multi_currency boolean := false;
-  v_issuance boolean := current_user = 'postgres' and coalesce(current_setting('plivex.invoice_issuance', true), '') = 'on';
+  v_issuance boolean := current_user IN ('postgres','supabase_admin') and coalesce(current_setting('plivex.invoice_issuance', true), '') = 'on';
 begin
   if new.currency is null then return new; end if;
   select country_code, currency_code into v_country, v_currency
