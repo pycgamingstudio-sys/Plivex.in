@@ -132,6 +132,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     assertEquals((await invoke({ issue_date: "2026-02-30" })).status, 400);
     assertEquals((await invoke({}, false)).status, 401);
     assertEquals((await invoke({ workspace_id: "other-workspace" })).status, 403);
+    market = countries.find((entry) => entry[0] === "AE")!;
     published = false;
     const missing = await invoke();
     assertEquals(missing.status, 422);
