@@ -72,3 +72,26 @@ test("preserves the last visible partial reply when the stream fails", async () 
     fetchImpl: async () => new Response(events, { headers: { "Content-Type": "text/event-stream" } }),
   }), (error) => error.message.includes("Please retry") && error.partialReply === "Partial answer");
 });
+
+
+test("retries once when the connection drops before a complete response", async () => {
+  let calls = 0;
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: { messages: [] },
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) {
+        const stream = new ReadableStream({ start(controller) {
+          controller.enqueue(new TextEncoder().encode('event: delta\\ndata: ' + JSON.stringify({ text: '{"reply":"Half answer' }) + '\\n\\n'));
+          controller.error(new TypeError("connection dropped"));
+        }});
+        return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+      }
+      const events = 'event: delta\\ndata: ' + JSON.stringify({ text: '{"reply":"Recovered answer"}' }) + '\\n\\n'
+        + 'event: complete\\ndata: ' + JSON.stringify({ reply: "Recovered answer" }) + '\\n\\n';
+      return new Response(events, { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered answer");
+});
