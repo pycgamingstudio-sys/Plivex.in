@@ -2,7 +2,7 @@
  * Offline format/checksum validators. These do not verify registration status,
  * ownership, tax eligibility, or government-record existence.
  */
-import { parseIndianGstin } from "./gstin.js";
+import { validateIndianGstin } from "./gstin.js";
 
 const result = (country, value, valid, reason, normalizedValue = value) => ({
   isValidFormat: valid, country, normalizedValue, reason,
@@ -20,20 +20,9 @@ export function validateAbn(value) {
 
 /** GSTIN checksum uses the GSTIN base-36 Luhn-style check digit. */
 export function validateGstinChecksum(value) {
-  const parsed = parseIndianGstin(value);
-  if (!parsed.ok) return result("IN", value, false, parsed.message);
-  const gstin = parsed.gstin;
-  const alphabet = "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ";
-  let factor = 2;
-  let sum = 0;
-  for (let i = gstin.length - 2; i >= 0; i -= 1) {
-    const product = alphabet.indexOf(gstin[i]) * factor;
-    sum += Math.floor(product / 36) + (product % 36);
-    factor = factor === 2 ? 1 : 2;
-  }
-  const check = alphabet[(36 - (sum % 36)) % 36];
-  const valid = check === gstin.at(-1);
-  return result("IN", gstin, valid, valid ? "GSTIN structure and checksum are valid locally." : "GSTIN checksum does not match.", gstin);
+  const checked = validateIndianGstin(value);
+  const normalized = checked.gstin || String(value ?? "").trim().toUpperCase().replace(/\s+/g, "");
+  return result("IN", normalized, checked.ok, checked.message || checked.warning, normalized);
 }
 
 const validators = Object.freeze({
@@ -70,7 +59,14 @@ const validators = Object.freeze({
 });
 
 export function validateBusinessTaxId(country, value) {
-  const code = String(country ?? "").trim().toUpperCase();
+  const rawCountry = String(country ?? "").trim().toUpperCase();
+  const aliases = Object.freeze({
+    INDIA:"IN", IN:"IN", USA:"US", "UNITED STATES":"US", US:"US",
+    UK:"GB", "UNITED KINGDOM":"GB", GB:"GB",
+    UAE:"AE", "UNITED ARAB EMIRATES":"AE", AE:"AE",
+    CANADA:"CA", CA:"CA", AUSTRALIA:"AU", AU:"AU", SINGAPORE:"SG", SG:"SG",
+  });
+  const code = aliases[rawCountry] || rawCountry;
   const validator = validators[code];
   if (!validator) return result(code || null, value, false, "Country is not supported.");
   return validator(value);
