@@ -5,8 +5,8 @@ Preserve every existing workflow and business result.
 ## STATUS TABLE
 |Step|Name|Status|Last commit|PR|
 |---|---|---|---|---|
-|0|Audit|DONE|15e44f8 + this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|1|Design system|NOT STARTED|—|—|
+|0|Audit|DONE|95649d2|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|1|Design system|DONE|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |2|Registry|NOT STARTED|—|—|
 |3|Navigation|NOT STARTED|—|—|
 |4|Apps|NOT STARTED|—|—|
@@ -20,10 +20,10 @@ Preserve every existing workflow and business result.
 |12|QA|NOT STARTED|—|—|
 
 ## IN PROGRESS
-Step 0 source and public audit in AUDIT.md. Authenticated observations remain unverified. No UI files changed yet.
+Shared UI is ready in src/components/ui/workspace.jsx and src/index.css. See DESIGN_SYSTEM.md. Remaining screens still use legacy colours and layouts.
 
 ## NEXT STEP
-Start Step 1 in src/index.css and src/components/ui. Bundle the two variable fonts, reuse existing Radix controls, add focused tests and DESIGN_SYSTEM.md. Run the commands below and check PR CI.
+Build the Step 2 registry from AUDIT.md, src/lib/nav and src/pages/WorkspacePlatformPage.jsx. Verify each destination and role with src/lib/roles.js. Add tests, run CI and preserve all existing authorization checks.
 
 ## DECISIONS
 - Owner scope in MASTER_PLAN.md applies verbatim. UI only on feature/enterprise-ui to preserve seven countries, Main Workspace, data, access, release functionality and financial results. No merge, live Supabase, Meta or secrets.
@@ -36,14 +36,14 @@ Start Step 1 in src/index.css and src/components/ui. Bundle the two variable fon
 - Follow steps in order with small tested commits, handoff, changelog and phone reports to support interruption. Stop safely on low credits.
 
 ## DONE EVIDENCE
-GitHub reports #411 merged. Branch created from 30b6e7a. 15e44f8 passed CI (including lint, typecheck, default and unified builds, browser workflows), Global Foundation CI, CodeQL, migration validation and preview. Static inventory check matched 74/74 route declarations plus 21 tool entries.
+GitHub reports #411 merged. Branch created from 30b6e7a. 15e44f8 passed CI (including lint, typecheck, default and unified builds, browser workflows), Global Foundation CI, CodeQL, migration validation and preview. 95649d2 passed all five workflows too. Step 1 isolated node tests passed 2/2. Local Chromium fixture passed 360px light/dark overflow, font loading, keyboard tab switching and Retry. Static inventory check matched 74/74 route declarations plus 21 tool entries.
 
 ## UNVERIFIED / KNOWN BUGS
 Signed-in mobile bar, deployed widget error codes, all success metrics and latest CI. Reconcile absent from tab permissions. Sales and AI link visibility mismatches. See AUDIT.md.
 
 ## COMMANDS
 npm ci --no-audit --no-fund · npm run dev · npm run build · npm run lint · npm run typecheck  
-Tests use npm run test:architecture, npm run test:membership, npm run test:workspace, npm run test:invoice-utils, npm run test:global, npm run test:assistant and npm run test:nova-action-validation. Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs.
+Run node --test src/components/ui/workspace.test.mjs. Tests use npm run test:architecture, npm run test:membership, npm run test:workspace, npm run test:invoice-utils, npm run test:global, npm run test:assistant and npm run test:nova-action-validation. Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs.
 
 ## GOTCHAS
 No npm test script. See .github/workflows/ci.yml. Direct checkout hit TLS failure here. Use GitHub PR checks. Legacy GlobalApp retired, shared country code active. Read AGENTS.md.
