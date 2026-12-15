@@ -27,16 +27,16 @@ PR: [#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)
 - ACTIVE NOW: remaining Step 3 navigation-shell gaps; remaining Step 6 merge/destination gaps; Step 7 PageShell rollout for Sell then Customers only; Step 12 route/link/legacy-URL QA.
 - LATER: Step 8 record template; Step 9 command bar and notification centre; Step 11 full polish. Step 10 Nova UI remains CANCELLED.
 - QUEUE.md is intentionally dropped. This HANDOFF.md is the only task list and must be updated after each batch.
-- In this turn, Step 3/6 source work is BLOCKED before implementation: this execution environment has no local checkout, and repository policy below forbids GitHub API file writes as a substitute for local tests. Do not claim source completion without a local test run.
+- GitHub API source commits are owner-authorized. Per-commit gate remains CI build green + PR preview green + CodeQL green. Do not proceed to the next source commit until all three are green for the current source commit.
 
 ## IN PROGRESS
-Branch: feature/enterprise-ui. PR #440 is open and draft; source head verified previously as 66cf50db52929097ed3f7881a297c2afbc342405 (re-check before next write).
-Step 3 shell exists; known remaining gap is complete end-to-end route reachability and nested-route active destination behavior verification. Step 6 gaps: Banking destination, WhatsApp app destination, Admin hub destination; verify invoice History/Shared links tabs and Reminders centre/history/settings are fully exposed using existing screens only.
+Branch: feature/enterprise-ui. PR #440 is open and draft; latest source commit: 3a791d144493d60474c45835934255183c4e3591 (Step 3 navigation route-active mapping).
+Step 3: legacy/nested route active-state mapping committed in 3a791d1; complete end-to-end route reachability and browser verification remain. Step 6 gaps remain queued: Banking destination, WhatsApp app destination, Admin hub destination; verify invoice History/Shared links tabs and Reminders centre/history/settings are fully exposed using existing screens only.
 Step 7 Phase A scope is Sell then Customers only. Step 12 Phase A scope: every Apps/search/navigation link opens a real page and legacy URLs redirect.
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
 ## NEXT STEP
-Obtain a working local checkout of feature/enterprise-ui; read AGENTS.md and relevant folder instructions; inspect the current Step 3/6 components and route registry; implement and test the Step 3/6 gap batch in small commits. Start the next independent task while hosted checks run. Do not use GitHub API file writes as a substitute for local test execution.
+Wait for CI build, PR preview and CodeQL to appear green on 3a791d1. Then continue remaining Step 3 gaps, followed by Step 6 gaps, each as small source commits gated by those three checks. Browser-test coverage remains UNVERIFIED.
 
 ## DECISIONS
 - Keep the current layout; do not ask for a layout choice.
@@ -56,9 +56,9 @@ The latest PR head had 9/9 GitHub check runs completed successfully when checked
 Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/820/1400px. These were previously reported; this session did not rerun them.
 
 ## UNVERIFIED / KNOWN BUGS
-- No local repository checkout is available in this execution environment; local tests, lint, typecheck, build and browser QA cannot currently be run here.
-- Step 3 complete navigation and Nova reachability are not verified end-to-end.
-- Step 6 Banking, WhatsApp and Admin hub remain incomplete.
+- Browser-test coverage for the current navigation change is UNVERIFIED. No browser/device verification is claimed.
+- Step 3 complete navigation and Nova reachability are not verified end-to-end; current commit 3a791d1 has no CI build, PR preview or CodeQL status reported yet (combined commit status is empty).
+- Step 6 Banking, WhatsApp and Admin hub remain incomplete; invoice/reminder destination exposure still needs route verification.
 - Step 7 Sell and Customers rollout is not started; all other Step 7 groups are outside Phase A.
 - Step 8 and Step 9 are LATER; Step 11 is LATER; Step 10 is CANCELLED.
 - Step 11 full-screen dark-mode, accessibility, loading/empty/error and performance coverage is unverified.
