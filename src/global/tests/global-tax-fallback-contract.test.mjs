@@ -118,3 +118,11 @@ test("invoice and quotation server handlers pass the selected tax category into 
   assert.match(invoice, /taxCategoryId:resolved\.rule\.taxCategoryId/);
   assert.match(quotation, /taxCategoryId:resolved\.rule\.taxCategoryId/);
 });
+
+test("main quotation requires explicit product treatment and shipping taxability", async () => {
+  const modal = await read("../../components/dashboard/sales/QuotationModal.jsx");
+  assert.match(modal, /tax_treatment_confirmed/);
+  assert.match(modal, /shipping_taxability_confirmed/);
+  assert.match(modal, /taxTreatmentConfirmed/);
+  assert.match(modal, /shippingTaxable/);
+});
