@@ -88,13 +88,14 @@ Deno.serve(async (req: Request) => {
           ? String(taxConfig.destinationJurisdiction?.state || "").trim().toUpperCase()
           : countryCode;
       const draftMode = isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES"));
+      const noTaxRequested = taxConfig.taxMode === "no_tax";
       const taxTreatment = String(taxConfig.taxTreatment || "standard").replace("standard-rated", "standard");
       // US state/postal rates are estimates only. Do not resolve or calculate
       // any US tax unless destination city/county and seller collection duty
       // are explicitly confirmed for this transaction.
       const usTaxConfirmationsPresent = countryCode !== "US" || hasUsInvoiceTaxConfirmations(taxConfig);
       const taxRateSource = getTaxRateSource(countryCode);
-      const apiResolution = taxRateSource === "api" ? await resolveApiTaxRate({
+      const apiResolution = !noTaxRequested && taxRateSource === "api" ? await resolveApiTaxRate({
         supabaseUrl: url,
         anonKey: anon,
         authorization,
@@ -108,7 +109,10 @@ Deno.serve(async (req: Request) => {
         nexusConfirmed: taxConfig.nexusConfirmed === true,
         productTaxabilityConfirmed: taxConfig.productTaxabilityConfirmed === true,
       }) : null;
-      const resolved = !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." } : apiResolution ? {
+      const resolved = noTaxRequested ? {
+        ok: true as const, mode: "verified" as const,
+        rule: { id:"no-tax-confirmation", version:"1", countryCode, currencyCode:baseCurrencyCode, jurisdictionId:taxJurisdiction, treatment:"no-tax", taxCategoryId:null, effectiveFrom:taxDate, effectiveTo:null, source:"seller-attestation", reviewedOn:null, reviewedBy:null, status:"verified", components:[] },
+      } : !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." } : apiResolution ? {
         ok: true as const,
         mode: "verified" as const,
         rule: {
@@ -132,6 +136,9 @@ Deno.serve(async (req: Request) => {
         // India invoice totals continue through the existing GST split path.
         // The selected database rule is retained in the immutable invoice snapshot.
         taxResult = { ok:true, status:"india_legacy", countryCode, ruleSnapshot:resolved.rule, ruleMode:resolved.mode };
+      } else if (noTaxRequested) {
+        taxInput.globalTax = { ...taxConfig, countryCode, taxMode:"no_tax" };
+        taxResult = calculateInvoiceGlobalTax(taxInput, taxProfile);
       } else {
         const components = resolved.rule.components;
         const baselineOnly = components.length > 0 && components.every((component: any) => component.baselineOnly === true);
@@ -312,14 +319,23 @@ Deno.serve(async (req: Request) => {
     let issueError: { code?: string; message?: string } | null = null;
     if (isNonIndiaInvoice && body?.issue_invoice === true) {
       const calculation = body?.invoice_snapshot?.globalTaxCalculation;
-      if (calculation?.ok !== true || calculation?.status !== "not_applicable") {
-        return json({ error: "This release can issue commercial invoices only after explicit no-tax confirmation. Tax invoices remain gated until their country adapter is verified." }, 409, origin);
+      if (calculation?.ok !== true || !["not_applicable","calculated"].includes(calculation?.status)) {
+        return json({ error: "Invoice issuance requires an explicit no-tax confirmation or a fully verified tax calculation. Draft-test and unverified manual calculations cannot be issued." }, 409, origin);
       }
-      const { data: issuedResult, error } = await db.rpc("save_and_issue_commercial_invoice", {
-        _data: data, _items: safeItems, _idempotency_key: body.issue_idempotency_key, _invoice_id: invoiceId,
-      });
-      issueError = error;
-      if (!error && issuedResult?.invoice?.id) saved = issuedResult.invoice;
+      if (calculation.status === "not_applicable") {
+        const { data: issuedResult, error } = await db.rpc("save_and_issue_commercial_invoice", {
+          _data: data, _items: safeItems, _idempotency_key: body.issue_idempotency_key, _invoice_id: invoiceId,
+        });
+        issueError = error;
+        if (!error && issuedResult?.invoice?.id) saved = issuedResult.invoice;
+      } else {
+        const { data: issuedResult, error } = await taxDb.rpc("save_and_issue_tax_invoice", {
+          _data: data, _items: safeItems, _idempotency_key: body.issue_idempotency_key,
+          _invoice_id: invoiceId, _actor_id: user.id,
+        });
+        issueError = error;
+        if (!error && issuedResult?.invoice?.id) saved = issuedResult.invoice;
+      }
     } else {
       const { data: savedDraft, error } = await db.rpc("save_invoice", { _data: data, _items: safeItems, _invoice_id: invoiceId });
       issueError = error;
