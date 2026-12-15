@@ -22,6 +22,7 @@ export function calculateUaeGratuity(input) {
   if (basicMonthlyWage === 0) throw new Error("BASIC_WAGE_REQUIRED");
   if (input?.workerCategory !== "expatriate") throw new Error("UAE_PENSION_OR_SPECIAL_SCHEME_REQUIRED");
   if (input?.scheme && input.scheme !== "standard") throw new Error("UAE_SPECIAL_EOS_SCHEME_REQUIRED");
+  if (!["full_time", "part_time", "job_sharing"].includes(input?.contractType)) throw new Error("CONTRACT_TYPE_REQUIRED");
   const start = dateOnly(input.serviceStart, "service_start");
   const end = dateOnly(input.serviceEnd, "service_end");
   if (end < start) throw new Error("INVALID_SERVICE_PERIOD");
@@ -115,7 +116,8 @@ export async function getCountryRulesWithCache({ countryCode, cache, fetchRules,
   if (!HR_PAYROLL_COUNTRIES.includes(cc)) throw new Error("UNSUPPORTED_PAYROLL_COUNTRY");
   const cached = await cache.get(cc);
   const fetchedAt = cached?.fetchedAt ? new Date(cached.fetchedAt).getTime() : 0;
-  const fresh = cached?.ruleSet?.status === "verified" && Number.isFinite(fetchedAt) && now() - fetchedAt < HR_RULE_CACHE_TTL_MS;
+  const cacheAge = now() - fetchedAt;
+  const fresh = cached?.ruleSet?.status === "verified" && Number.isFinite(fetchedAt) && cacheAge >= 0 && cacheAge < HR_RULE_CACHE_TTL_MS;
   if (fresh) return { ruleSet: cached.ruleSet, cacheStatus: "HIT_FRESH", finalizable: true };
   try {
     const ruleSet = await fetchRules(cc);
