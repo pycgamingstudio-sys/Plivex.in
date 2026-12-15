@@ -12,3 +12,4 @@
 - Add six editable Home pins with Stock first when available, scoped to the signed-in user and Main Workspace.
 - Move dashboard summaries to modules, add opt-in Home cards, three-line briefing, group tints and conditional attention.
 - Link existing invoice views and move reminder review into its own centre without changing the send action.
+- Record owner decisions, cancel Nova UI work, and replace stale step claims with evidence-based statuses and explicit unverified QA gaps.
