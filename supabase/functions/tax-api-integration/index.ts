@@ -86,8 +86,12 @@ class AvatcadoProvider implements TaxRateProvider {
   async fetchRate(input: NormalizedInput, beforeRetry: () => Promise<void>): Promise<ProviderResult> {
     const apiKey = Deno.env.get("AVATCADO_API_KEY");
     if (!apiKey) throw new ProviderError("AVATCADO_NOT_CONFIGURED");
-    const url = `https://api.avatcado.com/v1/rates/${encodeURIComponent(input.countryCode)}`;
-    return await requestJson(url, { method: "GET", headers: { Authorization: `Bearer ${apiKey}` } }, 2, beforeRetry);
+    // TODO(provider-contract): confirm the public API host, country query key and auth header
+    // against the account's live Avatcado OpenAPI spec before enabling live traffic.
+    const url = new URL("https://api.avatcado.com/v1/rates");
+    url.searchParams.set("country", input.countryCode);
+    if (input.region) url.searchParams.set("region", input.region);
+    return await requestJson(url.toString(), { method: "GET", headers: { Authorization: `Bearer ${apiKey}` } }, 2, beforeRetry);
   }
 }
 
