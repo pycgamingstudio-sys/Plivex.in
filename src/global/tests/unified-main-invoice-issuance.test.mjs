@@ -85,6 +85,8 @@ test("Quotation-to-invoice conversion carries the saved tax context and estimate
   assert.match(salesTab, /globalTax: qt\.taxContext \|\| draft\.globalTax/);
   assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
   assert.match(salesTab, /discountType: usePercentDiscount \? "percent" : "flat"/);
+  assert.match(salesTab, /Shipping from quotation/);
+  assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
 });
 
 test("Unified invoice sharing uses the canonical public invoice ledger for every country", () => {
