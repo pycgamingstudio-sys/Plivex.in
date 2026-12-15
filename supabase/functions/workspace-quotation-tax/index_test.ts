@@ -67,7 +67,10 @@ Deno.test("the Main Workspace quotation entrypoint prices six verified market fi
     for (const entry of countries) {
       market = entry;
       if (entry[0] === "US") {
-        const manualReview = await invoke();
+        const manualReview = await invoke({
+          tax_city:"Los Angeles", tax_county:"Los Angeles", tax_postal_code:"90012",
+          collection_obligation_attested:true, nexus_confirmed:true, product_taxability_confirmed:true,
+        });
         assertEquals(manualReview.status, 422);
         assertEquals(manualReview.body.code, "US_TAX_MANUAL_REVIEW_REQUIRED");
         continue;
