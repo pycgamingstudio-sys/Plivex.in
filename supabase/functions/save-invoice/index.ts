@@ -2,7 +2,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { calculateInvoiceGlobalTax } from "./_shared/tax/invoice-tax-integration.js";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
-import { resolveApiTaxRate } from "../_shared/tax/api-tax-source-router.mjs";
+import { hasUsInvoiceTaxConfirmations, resolveApiTaxRate } from "../_shared/tax/api-tax-source-router.mjs";
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (o: string | null) => !o || ORIGINS.has(o) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(o);
 const cors = (o: string | null) => ({ "Access-Control-Allow-Origin": o && allowed(o) ? o : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" });
@@ -92,13 +92,7 @@ Deno.serve(async (req: Request) => {
       // US state/postal rates are estimates only. Do not resolve or calculate
       // any US tax unless destination city/county and seller collection duty
       // are explicitly confirmed for this transaction.
-      const usTaxConfirmationsPresent = countryCode !== "US" || (
-        Boolean(String(taxConfig.destinationJurisdiction?.city || "").trim()) &&
-        Boolean(String(taxConfig.destinationJurisdiction?.county || "").trim()) &&
-        taxConfig.collectionObligationAttested === true &&
-        taxConfig.nexusConfirmed === true &&
-        taxConfig.productTaxabilityConfirmed === true
-      );
+      const usTaxConfirmationsPresent = countryCode !== "US" || hasUsInvoiceTaxConfirmations(taxConfig);
       const apiResolution = await resolveApiTaxRate({
         supabaseUrl: url,
         anonKey: anon,
