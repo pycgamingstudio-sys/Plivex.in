@@ -87,10 +87,13 @@ begin
   if _idempotency_key is null then raise exception using errcode='22023', message='A tax invoice issue request key is required'; end if;
   v_request_hash := md5(coalesce(_data,'{}'::jsonb)::text || '|' || coalesce(_items,'[]'::jsonb)::text);
   select workspace_id, role into v_workspace, v_role from public.profiles where id=v_user;
-  if v_workspace is null or v_role not in ('admin','manager') then
+  if v_workspace is null or coalesce(v_role::text,'') not in ('admin','manager') then
     raise exception using errcode='42501', message='Only workspace admins or managers can issue invoices';
   end if;
   select * into v_settings from public.workspace_settings where workspace_id=v_workspace;
+  if v_settings.workspace_id is null or nullif(v_settings.country_code,'') is null or nullif(v_settings.currency_code,'') is null then
+    raise exception using errcode='22023', message='Complete the canonical workspace country and currency before issuing';
+  end if;
   select * into v_profile from public.business_profile where workspace_id=v_workspace;
   perform pg_advisory_xact_lock(hashtextextended(v_workspace || ':commercial-invoice:' || _idempotency_key::text,0));
   select * into v_existing from public.invoices
@@ -140,7 +143,11 @@ begin
     or coalesce(v_tax_calculation->>'countryCode','') <> v_settings.country_code
     or coalesce(v_tax_calculation->>'currencyCode','') <> v_settings.currency_code
     or nullif(v_tax_calculation->>'invoiceDate','') is null
-    or coalesce(v_tax_calculation->>'invoiceDate','') <> coalesce(nullif(_data->>'issue_date',''),v_tax_calculation->>'invoiceDate')
+    or coalesce(v_tax_calculation->>'invoiceDate','') <> v_issue_date::text
+    or nullif(v_tax_calculation->'ruleSnapshot'->>'effectiveFrom','') is null
+    or (v_tax_calculation->'ruleSnapshot'->>'effectiveFrom')::date > v_issue_date
+    or (nullif(v_tax_calculation->'ruleSnapshot'->>'effectiveTo','') is not null
+      and (v_tax_calculation->'ruleSnapshot'->>'effectiveTo')::date < v_issue_date)
     or coalesce(v_tax_calculation->'ruleSnapshot'->>'ruleMode','') <> 'verified'
     or coalesce(v_tax_calculation->'ruleSnapshot'->>'status','') <> 'verified' then
     raise exception using errcode='22023', message='A verified, current server tax calculation is required before issuing a tax invoice';
@@ -158,7 +165,7 @@ begin
   end if;
   v_tax_minor := (v_tax_calculation->>'taxMinor')::bigint;
   v_total_minor := (v_tax_calculation->>'totalMinor')::bigint;
-  if v_tax_minor < 0 or v_total_minor < 0 then
+  if v_tax_minor < 0 or v_total_minor < 0 or v_tax_minor > v_total_minor then
     raise exception using errcode='22023', message='Tax calculation totals cannot be negative';
   end if;
   if jsonb_typeof(coalesce(_items,'null')) <> 'array' or jsonb_array_length(_items)<1 then
