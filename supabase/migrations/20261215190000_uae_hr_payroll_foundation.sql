@@ -11,6 +11,7 @@ create table public.workspace_hr_uae_profiles (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null references public.workspace_settings(workspace_id),
   employee_id uuid not null,
+  employee_code text not null,
   employment_framework text not null check (employment_framework in ('mohre_mainland','difc','adgm','other_free_zone')),
   worker_category text not null check (worker_category in ('expatriate','uae_national','gcc_national')),
   contract_type text not null check (contract_type in ('full_time','part_time','temporary','flexible')),
@@ -27,6 +28,7 @@ create table public.workspace_hr_uae_profiles (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   unique(workspace_id,employee_id),
+  unique(workspace_id,employee_code),
   foreign key(workspace_id,employee_id) references public.workspace_hr_employees(workspace_id,id)
 );
 create index hr_uae_profiles_workspace on public.workspace_hr_uae_profiles(workspace_id,hire_date);
@@ -36,6 +38,55 @@ create policy hr_uae_profile_read on public.workspace_hr_uae_profiles
  for select to authenticated using (business_access.hr_permission(workspace_id,'hr.manage'));
 revoke all on public.workspace_hr_uae_profiles from public,anon,authenticated;
 grant select on public.workspace_hr_uae_profiles to authenticated;
+
+
+-- Creates an employee record for a UAE workspace without requiring that person
+-- to have a Plivex login. Profile creation is atomic with the employee record.
+create function public.main_workspace_hr_uae_employee_create(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); cc text; employee_name text;
+begin
+  if actor is null or not exists (
+    select 1 from public.workspace_members
+    where workspace_id=w and user_id=actor and status='active'
+  ) then raise exception using errcode='42501',message='hr_access_denied'; end if;
+  if not business_access.hr_permission(w,'hr.manage') then
+    raise exception using errcode='42501',message='hr_access_denied';
+  end if;
+  select country_code into strict cc from public.workspace_settings
+    where workspace_id=w and business_os_hr_enabled;
+  if cc <> 'AE' then raise exception 'uae_workspace_required'; end if;
+  if k is null or jsonb_typeof(v) is distinct from 'object' then raise exception 'invalid_hr_employee'; end if;
+  employee_name:=nullif(btrim(v->>'name'),'');
+  if employee_name is null or nullif(btrim(v->>'employee_code'),'') is null then
+    raise exception 'employee_name_and_code_required';
+  end if;
+  if exists(select 1 from public.workspace_hr_employees where workspace_id=w and id=k) then
+    return jsonb_build_object('ok',true,'employee_id',k,'replayed',true);
+  end if;
+  insert into public.workspace_hr_employees(id,workspace_id,country_code,user_id,name,state_code,created_by)
+    values(k,w,'AE',null,employee_name,null,actor);
+  insert into public.workspace_hr_uae_profiles(
+    workspace_id,employee_id,employee_code,employment_framework,worker_category,contract_type,
+    hire_date,termination_date,basic_salary,housing_allowance,transport_allowance,
+    other_fixed_allowances,contracted_monthly_hours,full_time_monthly_hours,unpaid_absence_days,created_by
+  ) values (
+    w,k,btrim(v->>'employee_code'),v->>'employment_framework',v->>'worker_category',v->>'contract_type',
+    (v->>'hire_date')::date,nullif(v->>'termination_date','')::date,
+    (v->>'basic_salary')::numeric,coalesce(nullif(v->>'housing_allowance','')::numeric,0),
+    coalesce(nullif(v->>'transport_allowance','')::numeric,0),
+    coalesce(nullif(v->>'other_fixed_allowances','')::numeric,0),
+    coalesce(nullif(v->>'contracted_monthly_hours','')::numeric,208),
+    coalesce(nullif(v->>'full_time_monthly_hours','')::numeric,208),
+    coalesce(nullif(v->>'unpaid_absence_days','')::numeric,0),actor
+  );
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.employee.create','hr_uae_employee',k::text,k,
+      jsonb_build_object('employee_code',btrim(v->>'employee_code'),'framework',v->>'employment_framework'));
+  return jsonb_build_object('ok',true,'employee_id',k,'replayed',false);
+end; $;
+revoke all on function public.main_workspace_hr_uae_employee_create(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_employee_create(text,uuid,jsonb) to authenticated;
 
 create table public.workspace_hr_uae_pay_items (
   id uuid primary key default gen_random_uuid(),
