@@ -209,7 +209,19 @@ Deno.serve(async (req: Request) => {
     }
     return globalJson(data, action === "create" ? 201 : 200, origin);
   } catch (error) {
-    console.error("global-quotations failed", error);
-    return globalJson({ error: "Something went wrong with the Global quotation request." }, 500, origin);
+    const code = error instanceof Error ? error.message : "QUOTATION_REQUEST_FAILED";
+    console.error("global-quotations failed", { code });
+    const providerFailure = [
+      "TAX_API_PROVIDER_UNAVAILABLE","TAX_API_INVALID_RESPONSE","TAX_API_CACHE_NOT_FRESH",
+      "TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD","TAX_API_INVALID_RATE",
+      "TAX_API_RATE_NOT_FOUND_FOR_PROVINCE_DATE","TAX_API_INVALID_CANADIAN_COMPONENTS",
+      "TAX_API_CANADIAN_TOTAL_MISMATCH","MONTHLY_QUOTA_LIMIT_REACHED",
+    ].includes(code);
+    return globalJson({
+      error: providerFailure
+        ? "A current matching tax-provider result is unavailable. The quotation was not finalized with an unverified rate."
+        : "Something went wrong with the Global quotation request.",
+      code,
+    }, providerFailure ? 503 : 500, origin);
   }
 });
