@@ -32,6 +32,50 @@ revoke all on global.accounting_periods from public,anon,authenticated;
 grant select on global.accounting_periods to authenticated;
 grant all on global.accounting_periods to service_role;
 
+create table if not exists global.accounting_period_events (
+  id uuid primary key default gen_random_uuid(),
+  workspace_id uuid not null references global.workspaces(id) on delete cascade,
+  period_id uuid not null references global.accounting_periods(id) on delete restrict,
+  action text not null check(action in ('closed','reopened')),
+  actor_id uuid not null references auth.users(id) on delete restrict,
+  reason text,
+  created_at timestamptz not null default now()
+);
+create index if not exists global_accounting_period_events_period_idx
+  on global.accounting_period_events(workspace_id,period_id,created_at desc);
+alter table global.accounting_period_events enable row level security;
+drop policy if exists global_accounting_period_events_member_read on global.accounting_period_events;
+create policy global_accounting_period_events_member_read on global.accounting_period_events
+  for select to authenticated using (global.is_workspace_member(workspace_id));
+revoke all on global.accounting_period_events from public,anon,authenticated;
+grant select on global.accounting_period_events to authenticated;
+grant all on global.accounting_period_events to service_role;
+
+create or replace function global.audit_accounting_period_change()
+returns trigger language plpgsql security definer
+set search_path=pg_catalog,global
+as $function$
+declare
+  v_actor uuid;
+  v_action text;
+begin
+  v_actor:=case when tg_op='INSERT' then new.closed_by
+    when new.status='reopened' then new.reopened_by else new.closed_by end;
+  v_action:=case when new.status='reopened' then 'reopened' else 'closed' end;
+  if v_actor is null then
+    raise exception using errcode='23502',message='accounting_period_actor_required';
+  end if;
+  insert into global.accounting_period_events(workspace_id,period_id,action,actor_id,reason)
+  values(new.workspace_id,new.id,v_action,v_actor,new.close_reason);
+  return new;
+end;
+$function$;
+revoke all on function global.audit_accounting_period_change() from public,anon,authenticated;
+drop trigger if exists global_accounting_period_audit on global.accounting_periods;
+create trigger global_accounting_period_audit
+  after insert or update of status on global.accounting_periods
+  for each row execute function global.audit_accounting_period_change();
+
 create or replace function global.guard_closed_accounting_period()
 returns trigger
 language plpgsql
