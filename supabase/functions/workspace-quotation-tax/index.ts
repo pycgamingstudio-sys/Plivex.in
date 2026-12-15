@@ -162,7 +162,10 @@ Deno.serve(async(req:Request)=>{
     const taxSnapshot={
       countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
       effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-      treatment,components,status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":null,taxableMinor,taxMinor,totalRateBps,
+      treatment,components,shippingTaxable,shippingTaxabilityConfirmed:body.shipping_taxability_confirmed===true,
+      status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,
+      disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":shippingTaxable?"Shipping taxability was explicitly confirmed by the workspace; verify the jurisdiction's treatment.":null,
+      taxableMinor,taxMinor,totalRateBps,
       source:resolved.rule.source,apiRateSource:apiResolution?.provider||null,apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
       calculatedAt:new Date().toISOString(),
     };
