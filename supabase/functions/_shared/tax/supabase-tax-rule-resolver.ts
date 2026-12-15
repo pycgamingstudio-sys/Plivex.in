@@ -16,6 +16,15 @@ type TaxRuleResolution =
   | { ok:false; code:string; message:string };
 
 const COUNTRY_CURRENCY: Record<string,string> = { IN:"INR", US:"USD", GB:"GBP", AE:"AED", CA:"CAD", AU:"AUD", SG:"SGD" };
+
+// Provincial primary sources for additive Canadian components. Federal GST/HST
+// components continue to cite the CRA rate and place-of-supply guidance.
+const CANADA_COMPONENT_SOURCES: Record<string,string> = {
+  "BC:PST_BC": "https://www.bclaws.gov.bc.ca/civix/document/id/complete/statreg/12035_03",
+  "MB:RST_MB": "https://www.gov.mb.ca/finance/taxation/taxes/retail.html",
+  "SK:PST_SK": "https://sets.saskatchewan.ca/rptp/portal/footer/taxinformation/provincial-sales-tax/",
+  "QC:QST_QC": "https://www.revenuquebec.ca/en/businesses/consumption-taxes/gsthst-and-qst/basic-rules-for-applying-the-gsthst-and-qst/tables-of-gst-and-qst-rates/",
+};
 const TAX_CATEGORY_RULE_CODES: Record<string,Record<string,Record<string,string>>> = {
   GB: {
     reduced: { GB_REDUCED_DOMESTIC_FUEL_POWER: "VAT_RED" },
@@ -43,6 +52,21 @@ export async function resolveSupabaseTaxRule(
   if ((countryCode === "US" || countryCode === "CA") && !jurisdictionId) {
     return { ok:false, code:"DESTINATION_JURISDICTION_REQUIRED", message:"Select the destination state or province first." };
   }
+  // The US rows are state-level baselines, not destination-complete rates.
+  // They omit local rates, product taxability, sourcing and nexus. Keep US
+  // invoices on the explicit manual-review path until those dimensions exist.
+  if (countryCode === "US") {
+    return { ok:false, code:"US_TAX_MANUAL_REVIEW_REQUIRED", message:"US state baseline rates are not sufficient for an accurate destination-specific sales-tax calculation. Manual review is required." };
+  }
+
+  // The published Nova Scotia row contains 14% but incorrectly starts in 2020.
+  // CRA confirms the 14% HST began on 2025-04-01. Do not apply that rate to
+  // historical invoices until the immutable catalogue has a reviewed prior
+  // 15% version with the correct effective window.
+  if (countryCode === "CA" && jurisdictionId === "NS" && invoiceDate < "2025-04-01") {
+    return { ok:false, code:"HISTORICAL_RATE_REVIEW_REQUIRED", message:"The Nova Scotia HST historical rate window is incomplete in the published catalogue. Review the invoice manually." };
+  }
+
   const treatment = String(input.treatment || "standard");
   const taxCategoryId = String(input.taxCategoryId || "").trim();
   let requestedTaxCode = input.taxCode ? String(input.taxCode).trim() : null;
@@ -120,7 +144,7 @@ export async function resolveSupabaseTaxRule(
       source:first.source_url, reviewedOn:first.reviewed_on, reviewedBy:first.reviewed_by,
       status:first.status, components:components.map((c: any)=>({
         id:String(c.id), name:String(c.name || c.id), rateBps:Number(c.rateBps),
-        source:String(c.source || first.source_url || ""),
+        source:CANADA_COMPONENT_SOURCES[`${first.jurisdiction_id}:${String(c.id)}`] || String(c.source || first.source_url || ""),
       })),
     },
   };
