@@ -55,7 +55,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         body: JSON.stringify({
           action: "calculate", workspace_id: "qa-workspace", currency_code: market[1],
           tax_jurisdiction_id: market[2], india_supply_type: "INTRA", tax_code: market[3],
-          issue_date: "2026-12-01",
+          issue_date: "2026-12-01", collection_obligation_attested:true,
           items: [{ description: "Fixture", quantity: 0.07, unit_price_minor: 150000 }],
           discount_minor: 500, shipping_minor: 400, ...overrides,
         }),
