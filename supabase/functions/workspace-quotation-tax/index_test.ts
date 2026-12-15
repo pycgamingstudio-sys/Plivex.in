@@ -128,7 +128,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     const missingCategory = await invoke({ tax_category_id: "unknown-category" });
     assertEquals(missingCategory.status, 422);
     assertEquals(missingCategory.body.code, "TAX_CATEGORY_CONFIRMATION_REQUIRED");
-    assertEquals((await invoke({ currency_code: "GBP" })).status, 422);
+    assertEquals((await invoke({ currency_code: "USD" })).status, 422);
     assertEquals((await invoke({ issue_date: "2026-02-30" })).status, 400);
     assertEquals((await invoke({}, false)).status, 401);
     assertEquals((await invoke({ workspace_id: "other-workspace" })).status, 403);
