@@ -1,7 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 const origins=new Set(["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app"]);
 const allowed=(o:string|null)=>!o||origins.has(o);
-const cors=(o:string|null)=>({"Access-Control-Allow-Origin":o&&allowed(o)?o:"https://plivex.in","Vary":"Origin","Access-Control-Allow-Headers":"authorization,apikey,content-type","Access-Control-Allow-Methods":"POST,OPTIONS"});
+const cors=(o:string|null)=>({"Access-Control-Allow-Origin":o&&allowed(o)?o:"https://plivex.in","Vary":"Origin","Access-Control-Allow-Headers":"authorization,apikey,content-type,x-client-info","Access-Control-Allow-Methods":"POST,OPTIONS"});
 const json=(v:unknown,status=200,o:string|null=null)=>new Response(JSON.stringify(v),{status,headers:{...cors(o),"Content-Type":"application/json","Cache-Control":"no-store"}});
 const enc=new TextEncoder();
 const clean=(v:unknown,max=300)=>String(v??"").trim().slice(0,max);

@@ -24,7 +24,7 @@ export default function WorkspaceSupplierPortal(){
  const load=useCallback(async()=>{const d=await invoke({action:"invite.list"});setSuppliers(d.suppliers||[]);},[invoke]);
  const loadGlobalPayments=useCallback(async()=>{
   if(!user?.workspace_id){setGlobalPaymentsAvailable(false);return;}
-  try{const {data,error}=await supabase.rpc("global_list_supplier_payment_destination_status",{p_workspace_id:user.workspace_id});
+  try{const {data,error}=await supabase.rpc("global_list_supplier_payment_destination_status",{p_workspace_id:String(user.workspace_id).replace(/^WS-/i,"")});
    if(error||data?.ok!==true){setGlobalPaymentsAvailable(false);setGlobalSuppliers([]);return;}
    setGlobalPaymentsAvailable(true);setGlobalSuppliers(data.suppliers||[]);
    setPaymentForm(old=>({...old,supplierId:old.supplierId||data.suppliers?.[0]?.supplier_id||""}));

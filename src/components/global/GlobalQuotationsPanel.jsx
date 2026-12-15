@@ -86,6 +86,10 @@ export default function GlobalQuotationsPanel({ account }) {
     finally { setBusy(false); }
   }
   const selected = records.find((entry) => entry.quotation.id === selectedId) || null;
+  const clientName = (entry) => entry?.client?.name?.trim()
+    || clients.find((client) => client.id === entry?.quotation?.client_id)?.name?.trim()
+    || entry?.quotation?.client_name?.trim()
+    || "No customer";
   const totals = useMemo(() => records.reduce((sum, entry) => ({
     all: sum.all + 1,
     open: sum.open + (["draft", "sent"].includes(entry.quotation.status) ? 1 : 0),
@@ -237,7 +241,7 @@ export default function GlobalQuotationsPanel({ account }) {
               {records.map((entry) => {
                 const q = entry.quotation;
                 return <button key={q.id} type="button" onClick={() => setSelectedId(q.id)} className={`flex w-full items-center justify-between gap-3 px-4 py-4 text-left transition hover:bg-blue-50/50 ${selectedId === q.id ? "bg-blue-50" : "bg-white"}`}>
-                  <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-900">{q.quotation_number}</span><span className="mt-1 block truncate text-xs text-slate-500">{entry.client?.name || "No customer"} · {q.issue_date}</span></span>
+                  <span className="min-w-0"><span className="block truncate text-sm font-bold text-slate-900">{q.quotation_number}</span><span className="mt-1 block truncate text-xs text-slate-500">{clientName(entry)} · {q.issue_date}</span></span>
                   <span className="shrink-0 text-right"><span className="block text-sm font-bold text-slate-900">{formatMoney(q.total_including_tax_minor ?? q.total_minor, q.currency_code, locale)}</span><span className={`mt-1 inline-flex rounded-full px-2 py-1 text-[10px] font-bold capitalize ${statusTone[q.status] || statusTone.draft}`}>{q.status}</span></span>
                 </button>;
               })}
@@ -247,7 +251,7 @@ export default function GlobalQuotationsPanel({ account }) {
 
         <aside className="rounded-2xl border border-slate-200 bg-white p-4">
           {!selected ? <div className="flex min-h-48 flex-col items-center justify-center text-center"><FileText className="h-8 w-8 text-slate-300" /><p className="mt-3 text-sm font-semibold text-slate-700">Select a quotation</p><p className="mt-1 max-w-xs text-xs text-slate-500">Review details, download its PDF and manage its status here.</p></div> : <>
-            <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Quotation details</p><h2 className="mt-1 break-all text-lg font-bold text-slate-900">{selected.quotation.quotation_number}</h2><p className="mt-1 text-xs text-slate-500">{selected.client?.name || "No customer"}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${statusTone[selected.quotation.status]}`}>{selected.quotation.status}</span></div>
+            <div className="flex items-start justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Quotation details</p><h2 className="mt-1 break-all text-lg font-bold text-slate-900">{selected.quotation.quotation_number}</h2><p className="mt-1 text-xs text-slate-500">{clientName(selected)}</p></div><span className={`rounded-full px-2 py-1 text-[10px] font-bold capitalize ${statusTone[selected.quotation.status]}`}>{selected.quotation.status}</span></div>
             <div className="mt-4 space-y-2 border-y border-slate-100 py-3 text-sm">
               <div className="flex justify-between gap-3"><span className="text-slate-500">Date</span><span>{selected.quotation.issue_date}</span></div>
               <div className="flex justify-between gap-3"><span className="text-slate-500">Valid until</span><span>{selected.quotation.valid_until || "Not specified"}</span></div>
@@ -260,9 +264,9 @@ export default function GlobalQuotationsPanel({ account }) {
               onClick={() => copySecureLink(selected.quotation.id)}>Copy secure link</button>
             {selected.quotation.notes && <p className="mt-3 text-xs leading-5 text-slate-600">{selected.quotation.notes}</p>}
             <button type="button" className={secondary + " mt-4 w-full"} disabled={downloadingQuotationId === selected.quotation.id} onClick={() => downloadPdf(selected)}><Download className={`h-4 w-4 ${downloadingQuotationId === selected.quotation.id ? "animate-pulse" : ""}`} /> {downloadingQuotationId === selected.quotation.id ? "Downloading…" : "Download PDF"}</button>
-            {selected.quotation.status === "draft" && <button type="button" className={primary + " mt-2 w-full"} disabled={busy} onClick={() => changeStatus("sent")}><Send className="h-4 w-4" /> Mark as sent</button>}
+            {selected.quotation.status === "draft" && <button type="button" className={primary + " mt-2 w-full flex-nowrap whitespace-nowrap"} disabled={busy} onClick={() => changeStatus("sent")}><Send className="h-4 w-4 shrink-0" /><span className="whitespace-nowrap">Mark as sent</span></button>}
             {["draft", "sent"].includes(selected.quotation.status) && <div className="mt-2 grid grid-cols-2 gap-2"><button type="button" className={secondary} disabled={busy} onClick={() => changeStatus("accepted")}><CheckCircle2 className="h-4 w-4" /> Accept</button><button type="button" className={secondary} disabled={busy} onClick={() => changeStatus("rejected")}><XCircle className="h-4 w-4" /> Reject</button></div>}
-            {selected.quotation.status === "accepted" && <button type="button" className={primary + " mt-2 w-full"} disabled={busy} onClick={convertToInvoice}>Convert to invoice draft <ArrowRight className="h-4 w-4" /></button>}
+            {selected.quotation.status === "accepted" && <button type="button" className={primary + " mt-2 w-full flex-nowrap whitespace-nowrap"} disabled={busy} onClick={convertToInvoice}><span className="whitespace-nowrap">Convert to invoice draft</span><ArrowRight className="h-4 w-4 shrink-0" /></button>}
             {selected.quotation.status === "converted" && <p className="mt-3 rounded-xl bg-blue-50 p-3 text-xs font-medium text-blue-800">Converted successfully. Open Sales → Invoices to review the invoice draft before issuing.</p>}
             <p className="mt-3 text-[11px] leading-5 text-slate-500">A quotation is not an invoice, does not create a receivable and cannot accept payments. Its tax breakdown is a quotation estimate only.</p>
           </>}
