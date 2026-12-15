@@ -394,9 +394,10 @@ begin
     if scheme is distinct from 'not_applicable' then raise exception 'pension_not_applicable_to_worker_category'; end if;
     scheme:='not_applicable'; law:=null; insured_date:=null; registration:='not_required';
   else
-    if scheme not in ('gpssa_federal','abu_dhabi_pension','sharjah_pension','gcc_extension') then
+    if scheme is null or scheme not in ('gpssa_federal','abu_dhabi_pension','sharjah_pension','gcc_extension') then
       raise exception 'pension_scheme_required_for_eligible_worker';
     end if;
+    if law is null then raise exception 'pension_law_cohort_required'; end if;
     if (scheme='gpssa_federal' and law not in ('federal_law_7_1999','federal_law_57_2023'))
       or (scheme='abu_dhabi_pension' and law<>'abu_dhabi_law')
       or (scheme='sharjah_pension' and law<>'sharjah_law')
