@@ -210,9 +210,18 @@ begin
   select * into v_invoice from public.invoices where id=v_saved.id and workspace_id=v_workspace for update;
   v_subtotal_minor := round(v_invoice.subtotal*100)::bigint;
   v_discount_minor := round(v_invoice.discount*100)::bigint;
-  if v_total_minor <> v_subtotal_minor - v_discount_minor + v_tax_minor
-    or (v_tax_calculation->>'taxableMinor')::bigint <> v_subtotal_minor - v_discount_minor then
-    raise exception using errcode='22023', message='Tax calculation does not reconcile with the saved invoice subtotal and discount';
+  if coalesce(v_tax_calculation->>'priceMode','exclusive') = 'inclusive' then
+    if v_total_minor <> v_subtotal_minor - v_discount_minor
+      or (v_tax_calculation->>'taxableMinor')::bigint <> v_subtotal_minor - v_discount_minor - v_tax_minor then
+      raise exception using errcode='22023', message='Inclusive tax calculation does not reconcile with the saved invoice subtotal and discount';
+    end if;
+  elsif coalesce(v_tax_calculation->>'priceMode','exclusive') = 'exclusive' then
+    if v_total_minor <> v_subtotal_minor - v_discount_minor + v_tax_minor
+      or (v_tax_calculation->>'taxableMinor')::bigint <> v_subtotal_minor - v_discount_minor then
+      raise exception using errcode='22023', message='Exclusive tax calculation does not reconcile with the saved invoice subtotal and discount';
+    end if;
+  else
+    raise exception using errcode='22023', message='Invoice tax price mode is invalid';
   end if;
   v_tax_disclosure := coalesce(nullif(v_tax_calculation->>'taxDisclosure',''), 'Tax calculated from the verified country rule and recorded in this invoice snapshot.');
   if v_invoice.is_draft is distinct from true then
