@@ -41,6 +41,7 @@ create table public.workspace_hr_uae_wps_providers (
     check (status in ('unconfigured','sandbox','active','suspended')),
   provider_spec_version text,
   provider_spec_verified_at timestamptz,
+  provider_spec_verified_by uuid references auth.users(id),
   provider_spec_source_url text,
   credential_secret_ref text,
   created_by uuid not null references auth.users(id),
@@ -173,5 +174,67 @@ begin
 end; $$;
 revoke all on function public.main_workspace_hr_uae_pension_preview(text,uuid,date) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_pension_preview(text,uuid,date) to authenticated;
+
+
+-- Provider specification verification is a separate human review; activation still
+-- requires a real provider contract and credentials managed outside this table.
+create function public.main_workspace_hr_uae_wps_provider_verify(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); provider public.workspace_hr_uae_wps_providers%rowtype;
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.rules') then
+    raise exception using errcode='42501',message='hr_rule_access_denied';
+  end if;
+  select * into strict provider from public.workspace_hr_uae_wps_providers
+    where workspace_id=w and id=k for update;
+  if provider.created_by=actor then raise exception 'independent_provider_review_required'; end if;
+  if nullif(btrim(v->>'provider_spec_version'),'') is null
+     or nullif(btrim(v->>'provider_spec_source_url'),'') is null
+     or (v->>'provider_spec_source_url') !~ '^https://'
+     or nullif(btrim(v->>'review_note'),'') is null then
+    raise exception 'verified_provider_spec_version_source_and_review_required';
+  end if;
+  update public.workspace_hr_uae_wps_providers
+    set provider_spec_version=btrim(v->>'provider_spec_version'),
+        provider_spec_source_url=v->>'provider_spec_source_url',
+        provider_spec_verified_at=now(),provider_spec_verified_by=actor,
+        status='sandbox',updated_at=now()
+    where workspace_id=w and id=k;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.wps.provider.verify','hr_uae_wps_provider',k::text,k,
+      jsonb_build_object('provider_code',provider.provider_code,'mode',provider.integration_mode,
+        'spec_version',v->>'provider_spec_version','source_url',v->>'provider_spec_source_url',
+        'review_note',v->>'review_note'));
+  return jsonb_build_object('ok',true,'provider_id',k,'status','sandbox');
+end; $;
+revoke all on function public.main_workspace_hr_uae_wps_provider_verify(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_wps_provider_verify(text,uuid,jsonb) to authenticated;
+
+-- Prevent a rule author from self-approving pension/statutory rates.
+create or replace function public.main_workspace_hr_uae_statutory_rule_verify(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); r uuid:=(v->>'rule_id')::uuid;
+  rule public.workspace_hr_uae_statutory_rules%rowtype;
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.rules') then
+    raise exception using errcode='42501',message='hr_rule_access_denied';
+  end if;
+  select * into strict rule from public.workspace_hr_uae_statutory_rules
+    where workspace_id=w and id=r for update;
+  if rule.created_by=actor then raise exception 'independent_rule_review_required'; end if;
+  if rule.source_checked_at>now() or rule.source_checked_at<now()-interval '30 days'
+     or rule.source_url !~ '^https://' then
+    raise exception 'statutory_source_stale_or_invalid_recheck_required';
+  end if;
+  update public.workspace_hr_uae_statutory_rules
+    set verified_by=actor,verified_at=now()
+    where workspace_id=w and id=r;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.statutory_rule.verify','hr_uae_statutory_rule',r::text,r,
+      jsonb_build_object('scheme',rule.scheme,'source_url',rule.source_url,'law_code',rule.law_code));
+  return jsonb_build_object('ok',true,'rule_id',r,'verified',true);
+end; $;
+revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) to authenticated;
 
 commit;
