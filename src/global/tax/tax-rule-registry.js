@@ -2,10 +2,11 @@ import { TREATMENT_RULES } from "../../../shared/tax/treatment-rule-registry.mjs
 /**
  * Versioned, source-controlled tax rule catalogue for Plivex Global.
  *
- * This catalogue contains only the narrow standard-rate baselines already
- * reviewed for GB, AE, AU and SG. It is not a complete tax-law database.
- * US/CA deliberately have no national rate; India remains on its legacy GST
- * adapter. Unknown, out-of-period and jurisdiction-dependent cases fail closed.
+ * This registry contains narrow standard-rate baselines plus selected,
+ * source-backed special-treatment rules. It is not a complete tax-law database.
+ * US/CA deliberately have no automatic full-jurisdiction rule; India remains
+ * on its legacy GST adapter. Unknown, out-of-period and jurisdiction-dependent
+ * cases fail closed.
  *
  * Update policy:
  * - Add a new immutable version for every legal/rate change; never overwrite
