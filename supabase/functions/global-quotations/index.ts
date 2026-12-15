@@ -1,6 +1,5 @@
 import { authenticateGlobal, globalCorsHeaders, globalJson, isGlobalOriginAllowed } from "../_shared/global.ts";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
-import { getTaxRateSource, resolveApiTaxRate } from "../_shared/tax/api-tax-source-router.mjs";
 import { isDraftTaxRulesAllowed } from "../_shared/tax/draft-tax-policy.mjs";
 import { calculateInvoiceLineTotalsMinor, calculateInvoiceTaxMinor } from "../_shared/tax/quotation-tax-math.mjs";
 
@@ -95,38 +94,15 @@ Deno.serve(async (req: Request) => {
       if ((countryCode === "US" || countryCode === "CA") && !jurisdictionId) {
         return globalJson({ error:"Select the destination state or province for this quotation." },422,origin);
       }
-      const treatment = String(body.tax_treatment || (taxCode === "GST_0" ? "zero-rated" : taxCode === "GST_5" ? "reduced" : "standard")).replace("standard-rated", "standard");
-      if (countryCode === "US") return globalJson({
-        error:"The available US provider supplies ZIP-level estimates only. Full state, city, county and special-district tax must be reviewed before calculating a quotation tax amount.",
-        code:"US_TAX_MANUAL_REVIEW_REQUIRED",
-      },422,origin);
-      const taxRateSource = getTaxRateSource(countryCode);
-      const apiResolution = taxRateSource === "api" ? await resolveApiTaxRate({
-        supabaseUrl:Deno.env.get("SUPABASE_URL") || "",
-        anonKey:Deno.env.get("SUPABASE_ANON_KEY") || "",
-        authorization:req.headers.get("Authorization") || "",
-        countryCode,currencyCode,jurisdictionId,invoiceDate:String(body.issue_date),
-        postalCode:body.tax_postal_code || body.destination_postal_code || null,
-        treatment,
-        taxCategoryId:typeof body.tax_category === "string" ? body.tax_category : null,
-      }) : null;
-      const resolved = apiResolution ? {
-        ok:true as const,mode:"verified" as const,
-        rule:{
-          id:apiResolution.component.id,version:"provider-api",countryCode,currencyCode,jurisdictionId,
-          treatment,taxCategoryId:typeof body.tax_category === "string" ? body.tax_category : null,
-          effectiveFrom:String(body.issue_date),effectiveTo:null,source:apiResolution.component.source,
-          reviewedOn:null,reviewedBy:null,status:"verified",components:apiResolution.components,
-        },
-      } : await resolveSupabaseTaxRule(auth.admin, {
+      const resolved = await resolveSupabaseTaxRule(auth.admin, {
         countryCode, jurisdictionId, invoiceDate:String(body.issue_date),
-        treatment, taxCode:taxCode || null,
+        treatment:String(body.tax_treatment || (taxCode === "GST_0" ? "zero-rated" : taxCode === "GST_5" ? "reduced" : "standard")), taxCode:taxCode || null,
         taxCategoryId:typeof body.tax_category === "string" ? body.tax_category : null,
       }, isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
       if (!resolved.ok) return globalJson({ error:resolved.message || "No effective workspace tax rule is available.", code:resolved.code },422,origin);
 
       let components = resolved.rule.components;
-      const baselineOnly = components.length > 0 && components.every((component:any) => component.baselineOnly === true);
+      const baselineOnly = components.every((component:any) => component.baselineOnly === true);
       if (countryCode === "IN") {
         const split = String(body.india_supply_type || "").toUpperCase();
         const rateBps = components.reduce((sum: number, component: any)=>sum+component.rateBps,0);
@@ -150,17 +126,15 @@ Deno.serve(async (req: Request) => {
       taxSnapshot = {
         countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
         effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-        treatment:resolved.rule.treatment,taxCategoryId:resolved.rule.taxCategoryId,components,
-        status:baselineOnly && countryCode === "CA" ? "baseline_estimate" : resolved.mode,
+        treatment:resolved.rule.treatment,taxCategoryId:resolved.rule.taxCategoryId,components,status:resolved.mode,
         taxMinor,taxableMinor:taxable,totalRateBps,source:resolved.rule.source,
-        apiRateSource:apiResolution?.provider || null,apiCacheStatus:apiResolution?.cacheStatus || null,
-        apiCacheDegraded:apiResolution?.degraded === true,
         calculatedAt:new Date().toISOString(),
         warning:resolved.mode === "draft_test"
-          ? "Draft-test rule; not published for production tax invoice issuance."
-          : baselineOnly && countryCode === "CA"
-            ? "Canada Sales Tax API data is a baseline reference only; confirm province-specific taxability and place-of-supply treatment before issuing a tax document."
-            : null,
+          ? (countryCode === "US"
+            ? "Draft-test state baseline only; not published for production tax invoice issuance and excludes local city, county and special-district taxes."
+            : "Draft-test rule; not published for production tax invoice issuance.")
+          : countryCode === "US" ? "State-level baseline only; local city, county and special-district taxes are not included."
+          : countryCode === "CA" ? "Provincial baseline components only; product-specific place-of-supply exceptions may apply." : null,
         indiaSupplyType:countryCode === "IN" ? body.india_supply_type : null,
       };
     }
@@ -209,19 +183,7 @@ Deno.serve(async (req: Request) => {
     }
     return globalJson(data, action === "create" ? 201 : 200, origin);
   } catch (error) {
-    const code = error instanceof Error ? error.message : "QUOTATION_REQUEST_FAILED";
-    console.error("global-quotations failed", { code });
-    const providerFailure = [
-      "TAX_API_PROVIDER_UNAVAILABLE","TAX_API_INVALID_RESPONSE","TAX_API_CACHE_NOT_FRESH",
-      "TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD","TAX_API_INVALID_RATE",
-      "TAX_API_RATE_NOT_FOUND_FOR_PROVINCE_DATE","TAX_API_INVALID_CANADIAN_COMPONENTS",
-      "TAX_API_CANADIAN_TOTAL_MISMATCH","MONTHLY_QUOTA_LIMIT_REACHED",
-    ].includes(code);
-    return globalJson({
-      error: providerFailure
-        ? "A current matching tax-provider result is unavailable. The quotation was not finalized with an unverified rate."
-        : "Something went wrong with the Global quotation request.",
-      code,
-    }, providerFailure ? 503 : 500, origin);
+    console.error("global-quotations failed", error);
+    return globalJson({ error: "Something went wrong with the Global quotation request." }, 500, origin);
   }
 });
