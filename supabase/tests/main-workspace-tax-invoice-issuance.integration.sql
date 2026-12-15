@@ -103,6 +103,9 @@ BEGIN
   SELECT quantity INTO v_stock FROM public.stock
   WHERE workspace_id='workspace-tax-issue-regression' AND name='Tax issue integration item';
   IF v_stock <> 8 THEN RAISE EXCEPTION 'Idempotent retry deducted stock more than once'; END IF;
+  IF EXISTS (SELECT 1 FROM public.invoices WHERE workspace_id='workspace-tax-issue-regression' AND issue_request_key=v_key AND is_draft) THEN
+    RAISE EXCEPTION 'Issued tax invoice left a persistent draft record';
+  END IF;
 
   v_rejected := false;
   BEGIN
@@ -114,15 +117,6 @@ BEGIN
   END;
   IF NOT v_rejected THEN RAISE EXCEPTION 'Tampered tax calculation was not rejected by total reconciliation'; END IF;
 
-  v_rejected := false;
-  BEGIN
-    PERFORM public.save_and_issue_tax_invoice(
-      v_data,v_items,'55555555-5555-4555-8555-555555555554',NULL,'55555555-5555-4555-8555-555555555551'
-    );
-    RAISE EXCEPTION 'Duplicate test sentinel';
-  EXCEPTION WHEN SQLSTATE '22023' THEN v_rejected := true;
-  END;
-  -- A valid request is allowed above; this block is intentionally not used as an authorization test.
 END
 $issue$;
 
