@@ -23,11 +23,15 @@ Status: implementation branch; review and CI required. No production migration, 
 - Basic offline format validators support IN, US (EIN), GB (VAT), AE (TRN), CA (BN/program account), AU (ABN), and SG (UEN).
 - These checks do not verify registration existence, ownership, active status, tax eligibility, or legal identity.
 
-## India GST rule engine
+## India GST rule engine and existing database catalogue
 
-- `src/global/tax/india-gst-rule-engine.js` is a pure local evaluator for an exactly 88-entry versioned rule pack. It validates rule IDs, effective dates, official CBIC/GST source URLs, treatment, integer rate units, priorities, and declarative context predicates.
-- Missing, incomplete, ambiguous, or stale rules fail closed; no external API or guessed tax rate is used.
-- **Important:** the repository research specification `docs/GLOBAL-TAX-ENGINE-SPEC.md` does not contain an authoritative list of 88 India GST rules. Therefore this PR does not fabricate 88 legal rules or pretend the catalogue is populated. A source-backed 88-rule pack remains a required data/research deliverable before India automatic tax decisions can use this evaluator.
+- The production `global.tax_rule_versions` table was read-only audited on 2026-12-15: it contains **88 verified records across seven countries**, not 88 India-only rules.
+- Country distribution: US 53, CA 18, IN 8, GB 3, AE 2, AU 2, SG 2. All 88 are currently marked `verified`; no draft rows were present in this audit.
+- The existing `save-invoice` flow already resolves these database records. India invoice slabs are matched to explicit tax codes (for example `GST_5`, `GST_18`, `GST_IGST_18`); non-India invoices resolve by country, jurisdiction, treatment and invoice date. Canada provincial components are resolved as a set.
+- The 8 India records are rate/split baselines, not 88 HSN/SAC-specific legal classifications. The separate local evaluator in `india-gst-rule-engine.js` validates a supplied declarative India rule set, but is **not wired to the database resolver** and must not claim that the 88 cross-country records are its India pack.
+- The 88 database rows are versioned records, not 88 independent statutes. `verified` means they were published with an owner reviewer attestation; it is not live government registration verification or independent legal sign-off.
+- Important coverage gaps from the audit: all 53 US records cite the Tax Administrators directory and are state-level baselines, not county/city/local combined rates; Canada provincial rows currently cite the general CRA rate page rather than each province's own primary source. US invoice calculation remains in the manual path. India records do not encode HSN/SAC-specific product applicability.
+- The local evaluator validates structure and fails closed on missing/ambiguous rules. It no longer assumes that an India pack must contain exactly 88 entries. No new legal tax rates or product classifications were fabricated.
 
 ## Verification and release boundary
 
