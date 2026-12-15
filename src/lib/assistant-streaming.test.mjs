@@ -116,7 +116,7 @@ test("retries a transient server completion error but does not retry quota error
 
 test("retries a transient HTTP 503 before the event stream starts", async () => {
   let calls = 0;
-  const events = 'event: complete\\ndata: ' + JSON.stringify({ reply: "Recovered HTTP response." }) + '\\n\\n';
+  const events = 'event: complete\ndata: ' + JSON.stringify({ reply: "Recovered HTTP response." }) + '\n\n';
   const result = await streamAssistantChat({
     url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
     fetchImpl: async () => {
