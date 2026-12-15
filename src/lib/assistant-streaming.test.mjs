@@ -129,3 +129,20 @@ test("retries a transient HTTP 503 before the event stream starts", async () => 
   assert.equal(calls, 2);
   assert.equal(result.reply, "Recovered HTTP response.");
 });
+
+
+test("retries a transient SSE error event carrying a server failure status", async () => {
+  let calls = 0;
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => {
+      calls += 1;
+      const event = calls === 1
+        ? 'event: error\\ndata: ' + JSON.stringify({ error: "Temporary server error", _httpStatus: 500 }) + '\\n\\n'
+        : 'event: complete\\ndata: ' + JSON.stringify({ reply: "Recovered SSE response." }) + '\\n\\n';
+      return new Response(event, { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered SSE response.");
+});
