@@ -115,6 +115,7 @@ Deno.serve(async(req:Request)=>{
       },
     }:await resolveSupabaseTaxRule(admin,{
       countryCode,jurisdictionId,invoiceDate:body.issue_date,treatment,taxCode:taxCode||null,
+      taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
     },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
     if(!resolved.ok)return json({error:resolved.message||"No effective verified tax rule is available",code:resolved.code},422,origin);
     let components=resolved.rule.components;
