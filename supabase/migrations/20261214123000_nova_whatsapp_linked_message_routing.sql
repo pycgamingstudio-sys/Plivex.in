@@ -35,22 +35,32 @@ begin
     return null;
   end if;
 
-  -- Only consume a link code when this sender does not already have a linked
-  -- record. A repeat of the original link message must flow through as chat.
-  if operation = 'link' and not exists (
-    select 1
-    from public.nova_wa_links l
-    where l.sender_hash = sender
-      and l.state = 'linked'
-      and l.expires_at > now()
-      and exists (
-        select 1
-        from public.workspace_members m
-        where m.workspace_id = l.workspace_id
-          and m.user_id = l.created_by
-          and m.status = 'active'
-      )
-      and public.main_workspace_wa_entitled(l.workspace_id)
+  -- A linked sender repeating the original code is ordinary chat. However,
+  -- a different user's still-valid one-time code must enter review so confirm
+  -- can explicitly reject linking a number already owned by another user.
+  if operation = 'link' and (
+    not exists (
+      select 1
+      from public.nova_wa_links l
+      where l.sender_hash = sender
+        and l.state = 'linked'
+        and l.expires_at > now()
+        and exists (
+          select 1
+          from public.workspace_members m
+          where m.workspace_id = l.workspace_id
+            and m.user_id = l.created_by
+            and m.status = 'active'
+        )
+        and public.main_workspace_wa_entitled(l.workspace_id)
+    )
+    or exists (
+      select 1
+      from public.nova_wa_links pending
+      where pending.code_hash = digest
+        and pending.state = 'waiting'
+        and pending.expires_at > now()
+    )
   ) then
     if (
       select count(*)
