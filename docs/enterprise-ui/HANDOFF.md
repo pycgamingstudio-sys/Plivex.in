@@ -9,8 +9,8 @@ Preserve every existing workflow and business result.
 |1|Design system|DONE|436e3a8|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |2|Registry|DONE|3a0cd25|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |3|Navigation|IN PROGRESS|8cee83b|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|4|Apps|IN PROGRESS|9560bee + guard fix|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|5|Home|NOT STARTED|—|—|
+|4|Apps|IN PROGRESS|20e7d4b|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|5|Home|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |6|Merges|NOT STARTED|—|—|
 |7|Page layout|NOT STARTED|—|—|
 |8|Record page|NOT STARTED|—|—|
@@ -24,10 +24,13 @@ Preserve every existing workflow and business result.
 
 8cee83b browser smoke missed the Home heading after the rename. Restored h1 and updated the seven-country onboarding assertions. 9560bee failed source assertions for warehouse initialization and moved tax visibility. Restored original tax condition and warehouse default. Focused checks passed. src/pages/WorkspaceApps.jsx replaces More. /platform and /workspace/more redirect to /workspace/apps. Nested tools remain. Some tiles open a parent module. Test each in Step 12. No NOVA_UI.md at 8cee83b. Asked owner about Step 10.
 
+HomePins.jsx and homePreferences.js persist six role-filtered choices on this browser per user and workspace. Stock is first when allowed. Two preference tests and 360px change/reload test passed. No backend storage added.
+
 ## NEXT STEP
-Check Apps CI. Move DashboardTab.jsx widgets into their modules and register optional Home cards, then test role filtering, pin persistence, errors and quick actions. Keep main-workspace data reads and mutations unchanged.
+Check current CI. Move DashboardTab.jsx widgets into their modules and register optional Home cards, then test role filtering, pin persistence, errors and quick actions. Keep main-workspace data reads and mutations unchanged.
 
 ## DECISIONS
+- Device-local pins avoid changes to tables and account data. No cross-device synchronization.
 - Filter unavailable role tabs with existing canAccessTab. Keep Stock outside the five. Never simulate a workspace change using local storage.
 - Owner scope in MASTER_PLAN.md applies verbatim. UI only on feature/enterprise-ui to preserve seven countries, Main Workspace, data, access, release functionality and financial results. No merge, live Supabase, Meta or secrets.
 - Retain light Home cards, Quick actions and visibility control for continuity. Relocate only the nine specified widgets and offer them off by default to reduce clutter.

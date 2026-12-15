@@ -1,3 +1,6 @@
+import HomePins from "./HomePins";
+import { preferenceKey } from "./homePreferences";
+import { useModuleDirectory } from "@/lib/useModuleDirectory";
 import { byModule, homeModules } from "@/lib/moduleRegistry";
 import OwnerBrief from "@/components/workspace/OwnerBrief";
 import { AutomationCard } from "@/components/workspace/WorkspaceStage3Center";
@@ -41,7 +44,9 @@ const ROLE_CARD_ACCESS = {
 export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUnlocked }) {
   const isAdmin = role === "admin";
   const { user } = useAuth();
-  const { features, updateFeatures, saving: savingFeatures, error: featureError } = useWorkspaceFeatures(user?.workspace_id);
+  const { features, ready: featuresReady, updateFeatures, saving: savingFeatures, error: featureError } = useWorkspaceFeatures(user?.workspace_id);
+  const pinsKey = preferenceKey(user?.id, user?.workspace_id);
+  const directory = useModuleDirectory(featuresReady ? features : null);
   const [featureOpen, setFeatureOpen] = useState(false);
   const { limits, usage } = usePaywall();
   const [profile] = useLocalState(KEYS.businessProfile, { name: "", address: "", gstin: "", email: "", phone: "", logo: "" });
@@ -189,6 +194,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
           return <div key={item.id} className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-sm"><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-600">{item.label}</span><span className="text-[12px] font-bold tabular-nums text-slate-800">{item.used}{hasLimit ? ` / ${limit}` : " saved"}</span></div>{hasLimit && <><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${item.label} usage`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(item.used, limit)}><div className={`h-full rounded-full transition-[width] duration-300 ${percent >= 100 ? "bg-rose-500" : percent >= 80 ? "bg-amber-500" : "bg-[#123BB0]"}`} style={{ width: `${percent}%` }} /></div><p className={`mt-1.5 text-[10px] font-medium ${item.used >= limit ? "text-amber-700" : "text-slate-500"}`}>{item.used > limit ? `Limit exceeded by ${item.used - limit}` : item.used === limit ? "Plan limit reached" : `${limit - item.used} remaining this cycle`}</p></>}</div>;
         })}
       </section>
+      {pinsKey && directory.ready && <HomePins key={pinsKey} storageKey={pinsKey} items={directory.items} openPaywall={directory.openPaywall} />}
       {pct < 100 && (
       <div className="plivex-review-profile plivex-hover-lift overflow-hidden rounded-2xl border border-blue-200 bg-blue-50 p-5 text-[#123BB0] shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
