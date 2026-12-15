@@ -319,7 +319,7 @@ export function calculateInvoiceGlobalTax(invoice, workspaceProfile) {
         placeOfSupplyVerified: true, placeOfSupply: String(config.placeOfSupply).trim(),
         taxCategoryVerified: true, taxCategory: lineCategory,
         treatment: lineTreatment,
-        ...(config.resolvedRuleSource === "supabase" && config.ruleMode === "verified" && config.resolvedRule
+        ...(config.ruleMode === "verified" && config.resolvedRule?.verified === true
           ? { rule: config.resolvedRule } : {}),
         ...(lineTreatment === "reverse-charge" ? { reverseChargeEvidence: config.reverseChargeEvidence || {} } : {}),
         ...(countryCode === "CA" ? {
