@@ -176,7 +176,7 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
   }
   const refreshToken = crypto.randomUUID();
   const fallback = async (code, status = 0) => {
-    try { await repository.recordIncident({ workspaceId, providerKey, cacheKey, code, status: status || null }); } catch { /* incident logging must not block stale fallback */ }
+    try { await repository.recordIncident({ workspaceId, providerKey, cacheKey, code, status: status || null }); } catch { /* incident logging must not block a fresh matching-cache fallback */ }
     const cacheExpiresAt = row?.expires_at ? new Date(row.expires_at).getTime() : 0;
     const matchingCacheIsFresh = row?.response_payload && Number.isFinite(cacheExpiresAt) && cacheExpiresAt > now();
     if (matchingCacheIsFresh) return {
