@@ -5,7 +5,7 @@ Preserve every existing workflow and business result.
 ## STATUS TABLE
 |Step|Name|Status|Last commit|PR|
 |---|---|---|---|---|
-|0|Audit|IN PROGRESS|—|—|
+|0|Audit|DONE|15e44f8 + this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |1|Design system|NOT STARTED|—|—|
 |2|Registry|NOT STARTED|—|—|
 |3|Navigation|NOT STARTED|—|—|
@@ -20,10 +20,10 @@ Preserve every existing workflow and business result.
 |12|QA|NOT STARTED|—|—|
 
 ## IN PROGRESS
-Step 0. Write docs/enterprise-ui/AUDIT.md from src/App.jsx, active navigation, widget queries and public sources.
+Step 0 source and public audit in AUDIT.md. Authenticated observations remain unverified. No UI files changed yet.
 
 ## NEXT STEP
-Trace actual routes and guards from src/App.jsx, compare public live evidence with source, check the five widget failures and document competitor assumptions in AUDIT.md. Run CI.
+Start Step 1 in src/index.css and src/components/ui. Bundle the two variable fonts, reuse existing Radix controls, add focused tests and DESIGN_SYSTEM.md. Run the commands below and check PR CI.
 
 ## DECISIONS
 - Owner scope in MASTER_PLAN.md applies verbatim. UI only on feature/enterprise-ui to preserve seven countries, Main Workspace, data, access, release functionality and financial results. No merge, live Supabase, Meta or secrets.
@@ -36,10 +36,10 @@ Trace actual routes and guards from src/App.jsx, compare public live evidence wi
 - Follow steps in order with small tested commits, handoff, changelog and phone reports to support interruption. Stop safely on low credits.
 
 ## DONE EVIDENCE
-GitHub reports #411 merged. Branch created from 30b6e7a. No runtime changes.
+GitHub reports #411 merged. Branch created from 30b6e7a. 15e44f8 passed CI (including lint, typecheck, default and unified builds, browser workflows), Global Foundation CI, CodeQL, migration validation and preview. Static inventory check matched 74/74 route declarations plus 21 tool entries.
 
 ## UNVERIFIED / KNOWN BUGS
-Live UI, widget causes, all success metrics and branch CI pending.
+Signed-in mobile bar, deployed widget error codes, all success metrics and latest CI. Reconcile absent from tab permissions. Sales and AI link visibility mismatches. See AUDIT.md.
 
 ## COMMANDS
 npm ci --no-audit --no-fund · npm run dev · npm run build · npm run lint · npm run typecheck  
