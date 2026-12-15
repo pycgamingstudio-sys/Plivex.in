@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { canonicalJson, normalizeTaxRequest, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, executeWithCache } from "./tax-api-integration-core.mjs";
+import { canonicalJson, normalizeTaxRequest, sha256Hex, buildTaxCacheIdentity, normalizeProviderResponse, buildRelTaxRequest, executeWithCache } from "./tax-api-integration-core.mjs";
 
 test("canonical JSON sorts object keys recursively and preserves array order", () => {
   assert.equal(canonicalJson({ z: 1, a: { y: 2, x: 3 }, list: [2, 1] }), '{"a":{"x":3,"y":2},"list":[2,1],"z":1}');
@@ -28,6 +28,27 @@ test("provider response normalization unwraps data envelope", () => {
   assert.deepEqual(normalizeProviderResponse("avatcado", "GB", { data: { country_code: "GB", standard_rate: 20, updated_at: "2026-12-01T00:00:00Z" } }), {
     provider: "avatcado", country_code: "GB", data: { country_code: "GB", standard_rate: 20, updated_at: "2026-12-01T00:00:00Z" }, source_updated_at: "2026-12-01T00:00:00Z",
   });
+});
+test("rel.tax country-specific inputs are normalized into its documented body fields", () => {
+  const gb = normalizeTaxRequest({ countryCode: "GB", income: 60000, region: "Scotland", studentLoan: "plan2", vatRegistered: true });
+  assert.equal(gb.region, "scotland");
+  assert.deepEqual(buildRelTaxRequest(gb), {
+    url: "https://rel.tax/v1/calculate/gb",
+    body: { income: 60000, region: "scotland", studentLoan: "plan2", vatRegistered: true },
+  });
+  const ca = normalizeTaxRequest({ countryCode: "CA", income: 90000, province: "on", eiOptIn: true, gstRegistered: true });
+  assert.equal(ca.calculation.province, "ON");
+  assert.equal(buildRelTaxRequest(ca).body.province, "ON");
+  const inr = normalizeTaxRequest({ countryCode: "IN", income: 3000000, taxModel: "new_regime" });
+  assert.equal(buildRelTaxRequest(inr).body.taxModel, "new_regime");
+});
+test("rel.tax does not receive an undocumented historical taxYear parameter", () => {
+  const inputWithYear = normalizeTaxRequest({ countryCode: "US", income: 100000, taxYear: 2026 });
+  assert.throws(() => buildRelTaxRequest(inputWithYear), /REL_TAX_YEAR_NOT_SUPPORTED/);
+});
+test("rel.tax country-specific region and province values fail closed when invalid", () => {
+  assert.throws(() => normalizeTaxRequest({ countryCode: "GB", region: "Wales" }), /INVALID_REGION/);
+  assert.throws(() => normalizeTaxRequest({ countryCode: "CA", province: "XX" }), /INVALID_PROVINCE/);
 });
 test("SHA-256 output is a 64-character lowercase digest", async () => assert.match(await sha256Hex("plivex"), /^[a-f0-9]{64}$/));
 
