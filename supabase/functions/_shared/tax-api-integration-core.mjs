@@ -78,12 +78,16 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
   const { cacheKey, inputHash } = await buildTaxCacheIdentity(workspaceId, providerKey, normalizedInput);
   const row = await repository.read(workspaceId, providerKey, cacheKey);
   if (row?.response_payload && row.expires_at && new Date(row.expires_at).getTime() > now()) {
-    const incremented = await repository.incrementHit(workspaceId, providerKey, cacheKey);
-    if (incremented) return { ok: true, data: row.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey };
+    try {
+      const incremented = await repository.incrementHit(workspaceId, providerKey, cacheKey);
+      if (incremented) return { ok: true, data: row.response_payload, cache_status: "HIT_FRESH", degraded: false, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey };
+    } catch {
+      return { ok: true, data: row.response_payload, cache_status: "HIT_FRESH", degraded: true, warning_code: "CACHE_HIT_UPDATE_FAILED", fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey };
+    }
   }
   const refreshToken = crypto.randomUUID();
   const fallback = async (code, status = 0) => {
-    await repository.recordIncident({ workspaceId, providerKey, cacheKey, code, status: status || null });
+    try { await repository.recordIncident({ workspaceId, providerKey, cacheKey, code, status: status || null }); } catch { /* incident logging must not block stale fallback */ }
     if (row?.response_payload) return { ok: true, data: row.response_payload, cache_status: "FALLBACK_STALE", degraded: true, stale_since: row.expires_at, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey, warning_code: code };
     throw new CacheExecutionError(code, status);
   };

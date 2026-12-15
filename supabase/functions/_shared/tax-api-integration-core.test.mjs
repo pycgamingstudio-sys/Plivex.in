@@ -112,3 +112,22 @@ test("Canadian postal codes normalize to the provider's canonical spaced format"
   assert.equal(compact.postalCode, "M5V 2T6");
   assert.deepEqual(compact, spaced);
 });
+
+test("fresh cached data remains available if the hit counter RPC fails", async () => {
+  const repo = fakeRepository({ response_payload: { cached: true }, expires_at: new Date(Date.now() + 60000).toISOString() });
+  repo.incrementHit = async () => { throw new Error("counter unavailable"); };
+  let calls = 0;
+  const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { calls++; return {}; } });
+  assert.equal(result.cache_status, "HIT_FRESH");
+  assert.equal(result.degraded, true);
+  assert.equal(result.warning_code, "CACHE_HIT_UPDATE_FAILED");
+  assert.equal(calls, 0);
+});
+test("incident and lease-release logging failures do not hide a stale fallback", async () => {
+  const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z" });
+  repo.recordIncident = async () => { throw new Error("incident table unavailable"); };
+  repo.release = async () => { throw new Error("release RPC unavailable"); };
+  const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("offline"), { code: "UPSTREAM_UNAVAILABLE" }); } });
+  assert.equal(result.cache_status, "FALLBACK_STALE");
+  assert.equal(result.degraded, true);
+});
