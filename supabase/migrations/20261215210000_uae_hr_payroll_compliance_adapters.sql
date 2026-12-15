@@ -6,6 +6,8 @@ alter table public.workspace_hr_uae_profiles
   add column if not exists pension_scheme text
     check (pension_scheme is null or pension_scheme in ('gpssa_federal','abu_dhabi_pension','sharjah_pension','gcc_extension','not_applicable')),
   add column if not exists pension_first_insured_date date,
+  add column if not exists pension_law_code text
+    check (pension_law_code is null or pension_law_code in ('federal_law_7_1999','federal_law_57_2023','abu_dhabi_law','sharjah_law','gcc_extension')),
   add column if not exists pension_employment_sector text not null default 'private'
     check (pension_employment_sector in ('private','government')),
   add column if not exists pension_registration_status text not null default 'unknown'
@@ -124,13 +126,16 @@ begin
     where workspace_id=w and employee_id=e;
   if prof.worker_category not in ('uae_national','gcc_national')
      or prof.pension_scheme is null or prof.pension_scheme='not_applicable'
-     or prof.pension_first_insured_date is null then
+     or prof.pension_first_insured_date is null or prof.pension_law_code is null
+     or prof.pension_registration_status <> 'registered' then
     return jsonb_build_object('status','classification_required','employee_id',e,
       'message','Pension scheme and first-ever insured date must be confirmed before calculation.');
   end if;
   period_end := (p + interval '1 month - 1 day')::date;
   select * into rule from public.workspace_hr_uae_statutory_rules
     where workspace_id=w and scheme=prof.pension_scheme
+      and law_code=prof.pension_law_code and law_code is not null
+      and first_insured_from is not null
       and worker_category=prof.worker_category
       and employment_sector=prof.pension_employment_sector
       and effective_from<=p and (effective_to is null or effective_to>=period_end)
@@ -141,7 +146,7 @@ begin
     order by effective_from desc,verified_at desc limit 1;
   if not found then
     return jsonb_build_object('status','verified_rule_missing','employee_id',e,
-      'scheme',prof.pension_scheme,'first_insured_date',prof.pension_first_insured_date,
+      'scheme',prof.pension_scheme,'law_code',prof.pension_law_code,'first_insured_date',prof.pension_first_insured_date,
       'message','No current verified rule matches this employee cohort. Payroll must not apply a default rate.');
   end if;
   salary_basis := case rule.salary_basis
