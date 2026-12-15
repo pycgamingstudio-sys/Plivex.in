@@ -6,8 +6,8 @@ Preserve every existing workflow and business result.
 |Step|Name|Status|Last commit|PR|
 |---|---|---|---|---|
 |0|Audit|DONE|95649d2|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|1|Design system|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|2|Registry|NOT STARTED|—|—|
+|1|Design system|DONE|436e3a8|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|2|Registry|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |3|Navigation|NOT STARTED|—|—|
 |4|Apps|NOT STARTED|—|—|
 |5|Home|NOT STARTED|—|—|
@@ -20,10 +20,10 @@ Preserve every existing workflow and business result.
 |12|QA|NOT STARTED|—|—|
 
 ## IN PROGRESS
-2e03f0f failed CI because font manifests landed under docs. This fix moves them to root and routes existing PageShell users through the shared component. Isolated Vite build passed. Check latest PR CI before further pushes. Shared UI is in src/components/ui/workspace.jsx and src/index.css. See DESIGN_SYSTEM.md. Remaining screens still use legacy colours and layouts.
+Step 2. src/lib/moduleRegistry.js defines 66 entries. useModuleDirectory.js composes existing access hooks. WorkspaceSearch, Home card eligibility and legacy nav use the registry. Apps, unified navigation and widget migration are pending. Some tools currently share a parent screen.
 
 ## NEXT STEP
-Build the Step 2 registry from AUDIT.md, src/lib/nav and src/pages/WorkspacePlatformPage.jsx. Verify each destination and role with src/lib/roles.js. Add tests, run CI and preserve all existing authorization checks.
+Verify CI, then wire src/components/MobileWorkspaceNav.jsx, HomeGate.jsx, AppLayout.jsx and src/pages/Dashboard.jsx to the directory. Update src/global/tests/workspace-navigation-experience.test.mjs for owner-approved label changes. Check existing role guards and both builds.
 
 ## DECISIONS
 - Owner scope in MASTER_PLAN.md applies verbatim. UI only on feature/enterprise-ui to preserve seven countries, Main Workspace, data, access, release functionality and financial results. No merge, live Supabase, Meta or secrets.
@@ -36,17 +36,17 @@ Build the Step 2 registry from AUDIT.md, src/lib/nav and src/pages/WorkspacePlat
 - Follow steps in order with small tested commits, handoff, changelog and phone reports to support interruption. Stop safely on low credits.
 
 ## DONE EVIDENCE
-GitHub reports #411 merged. Branch created from 30b6e7a. 15e44f8 passed CI (including lint, typecheck, default and unified builds, browser workflows), Global Foundation CI, CodeQL, migration validation and preview. 95649d2 passed all five workflows too. Step 1 isolated node tests passed 2/2. Local Chromium fixture passed 360px light/dark overflow, font loading, keyboard tab switching and Retry. Static inventory check matched 74/74 route declarations plus 21 tool entries.
+GitHub reports #411 merged. Branch created from 30b6e7a. 15e44f8 passed CI (including lint, typecheck, default and unified builds, browser workflows), Global Foundation CI, CodeQL, migration validation and preview. 95649d2 passed all five workflows too. Step 1 isolated node tests passed 2/2. Local Chromium fixture passed 360px light/dark overflow, font loading, keyboard tab switching and Retry. 436e3a8 fixed the incorrect dependency paths in 2e03f0f and passed all five workflows. Registry and UI node tests passed 5/5 locally. Static inventory check matched 74/74 route declarations plus 21 tool entries.
 
 ## UNVERIFIED / KNOWN BUGS
 Signed-in mobile bar, deployed widget error codes, all success metrics and latest CI. Reconcile absent from tab permissions. Sales and AI link visibility mismatches. See AUDIT.md.
 
 ## COMMANDS
 npm ci --no-audit --no-fund · npm run dev · npm run build · npm run lint · npm run typecheck  
-Run node --test src/components/ui/workspace.test.mjs. Tests use npm run test:architecture, npm run test:membership, npm run test:workspace, npm run test:invoice-utils, npm run test:global, npm run test:assistant and npm run test:nova-action-validation. Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs.
+Run node --test src/components/ui/workspace.test.mjs src/lib/moduleRegistry.test.mjs. Tests use npm run test:architecture, npm run test:membership, npm run test:workspace, npm run test:invoice-utils, npm run test:global, npm run test:assistant and npm run test:nova-action-validation. Also run npm run verify:repo-hygiene and node scripts/verify-architecture-boundaries.mjs.
 
 ## GOTCHAS
-No npm test script. See .github/workflows/ci.yml. Direct checkout hit TLS failure here. Use GitHub PR checks. Legacy GlobalApp retired, shared country code active. Read AGENTS.md.
+Root package manifests belong at repository root. No npm test script. See .github/workflows/ci.yml. Direct checkout hit TLS failure here. Use GitHub PR checks. Legacy GlobalApp retired, shared country code active. Read AGENTS.md.
 
 ## RESUME PROMPT
 Read AGENTS.md, docs/enterprise-ui/MASTER_PLAN.md and HANDOFF.md.  

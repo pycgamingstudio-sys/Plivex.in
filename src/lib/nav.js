@@ -1,3 +1,4 @@
+import { byModule } from "./moduleRegistry";
 import {
   Users,
   BarChart3,
@@ -20,7 +21,7 @@ import {
 
 const ALL = ["admin", "employee", "accountant"];
 
-export const navItems = [
+const legacyNavItems = [
   { to: "/", label: "Invoice desk", icon: FilePenLine, roles: ALL },
   { to: "/nova", label: "Nova AI", icon: Sparkles, roles: ALL },
   { to: "/client-database", label: "Client database", icon: Users, roles: ["admin", "employee"] },
@@ -34,7 +35,7 @@ export const navItems = [
   { to: "/platform", label: "Business tools center", icon: ShieldCheck, roles: ["admin", "manager"] },
 ];
 
-export const MORE_NAV_ITEMS = [
+const legacyMoreItems = [
   // Keep the existing secondary workspace shortcuts in More.
   { to: "/client-database", label: "Client database", icon: Users, roles: ["admin", "employee"] },
   { to: "/usage-reports", label: "Usage reports", icon: BarChart3, roles: ["admin", "accountant"] },
@@ -56,3 +57,14 @@ export const HIDDEN_FROM_SIDEBAR = [
   "/client-database",
   "/usage-reports",
 ];
+// Old links keep their role lists and paths until their callers move to Apps.
+const destinations = new Map(Object.values(byModule).map(item => [item.route, item]))
+function withModule(item) {
+  const module = destinations.get(item.to)
+  if (!module || module.permission !== "route") return item
+  const canonical = Object.values(byModule).filter(entry => entry.route === item.to)
+  return canonical.length === 1 ? { ...item, label: module.label, icon: module.icon } : item
+}
+
+export const navItems = legacyNavItems.map(withModule)
+export const MORE_NAV_ITEMS = legacyMoreItems.map(withModule)

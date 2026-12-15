@@ -1,3 +1,4 @@
+import { byModule, homeModules } from "@/lib/moduleRegistry";
 import OwnerBrief from "@/components/workspace/OwnerBrief";
 import { AutomationCard } from "@/components/workspace/WorkspaceStage3Center";
 import { ImportCard } from "@/components/workspace/imports/WorkspaceImport";
@@ -132,7 +133,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
   const roleCards = ROLE_CARD_ACCESS[role] || ROLE_CARD_ACCESS.employee;
   const permanentCards = getPermanentDashboardFeatures(user?.workspace_type);
   const normalizedOrder = [...new Set([...(Array.isArray(cardOrder) ? cardOrder : []), ...DEFAULT_CARD_ORDER])];
-  const orderedCards = [...cards].sort((a, b) => normalizedOrder.indexOf(a.id) - normalizedOrder.indexOf(b.id));
+  const orderedCards = cards.filter(card => homeModules.includes(byModule[card.id])).sort((a, b) => normalizedOrder.indexOf(a.id) - normalizedOrder.indexOf(b.id));
   const moveCard = (id, direction) => setCardOrder((current) => {
     const order = [...new Set([...(Array.isArray(current) ? current : []), ...DEFAULT_CARD_ORDER])];
     const index = order.indexOf(id);

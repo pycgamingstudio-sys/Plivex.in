@@ -35,6 +35,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const invoiceAmount = (record) => amountInRecordedCurrency(record?.total, recordedCurrency(record));
   const { isAccountant, canAccessRoute } = useRole();
   const [sub, setSub] = useState(initialSub === "quotations" ? "quotations" : "invoices");
+  useEffect(() => {
+    if (initialSub) setSub(initialSub === "quotations" ? "quotations" : "invoices");
+  }, [initialSub]);
   const [invoices, setInvoices] = useState(() => loadList(KEYS.history, { includeCancelled: true }));
   const [quotations, setQuotations] = useState(() => loadList(KEYS.quotations));
   const [paylog] = useState(() => loadList(KEYS.paymentLogs));

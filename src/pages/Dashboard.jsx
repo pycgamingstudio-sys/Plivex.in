@@ -221,14 +221,14 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
           </div>
         </header>
         <main className="plivex-dashboard-main p-4 pb-24 sm:p-6 md:pb-6">
-          {workspacePage ? <>{user?.workspace_id && <div className="mb-3 flex justify-end"><WorkspaceSearch workspaceId={user.workspace_id} /></div>}{workspacePage}</> : <>
+          {workspacePage ? <>{user?.workspace_id && <div className="mb-3 flex justify-end"><WorkspaceSearch features={workspaceFeaturesReady ? workspaceFeatures : null} workspaceId={user.workspace_id} /></div>}{workspacePage}</> : <>
           {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={teamUnlocked} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}
           {tab === "books" && <BooksTab />}
           {tab === "ai" && <section className="mx-auto max-w-3xl rounded-2xl border border-violet-100 bg-white p-6 shadow-sm"><div className="flex items-center gap-2 text-lg font-bold text-slate-900"><Sparkles className="h-5 w-5 text-violet-700" />Plivex AI assistant</div><p className="mt-2 text-sm leading-6 text-slate-600">Ask business questions in Hindi or English, or use the assistant to review documents and workspace information.</p><NavLink to="/nova" className="mt-4 inline-flex rounded-xl bg-violet-700 px-4 py-2 text-sm font-semibold text-white">Open Plivex Nova</NavLink></section>}
           {tab === "reports" && <ReportsTab />}
-          {tab === "crm" && <CrmTab intent={intent} onConsumeIntent={consume} />}
+          {tab === "crm" && <CrmTab initialSub={initialSub} intent={intent} onConsumeIntent={consume} />}
           {tab === "stock" && <StockTab />}
           {tab === "warehouses" && <IndiaPart4Tab user={user} />}
           {tab === "team" && !canAccessRoute("/team-management") && <section className="rounded-2xl border border-blue-100 bg-blue-50 p-4">

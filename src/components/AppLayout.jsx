@@ -116,7 +116,7 @@ export default function AppLayout({ children }) {
             </div>
           ) : (
             <div className="flex shrink-0 items-center gap-2">
-              {user?.workspace_id && <WorkspaceSearch key={user.workspace_id} workspaceId={user.workspace_id} />}
+              {user?.workspace_id && <WorkspaceSearch features={features} controlsAuthorized={controlsAuthorized} key={user.workspace_id} workspaceId={user.workspace_id} />}
               {!isGlobal && <button type="button" onClick={() => setIsDark((value) => !value)} aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"} title={isDark ? "Switch to light theme" : "Switch to dark theme"} className="flex h-9 w-9 items-center justify-center rounded-lg border text-muted-foreground transition-colors hover:bg-secondary">{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>}
               <NavLink to="/" className="rounded-lg border px-3 py-1.5 text-[12px] font-semibold transition-colors hover:bg-secondary">← Invoice desk</NavLink>
             </div>
