@@ -86,6 +86,12 @@ export function normalizeTaxRequest(input) {
   };
 }
 
+export function buildAvatcadoRatesUrl(countryCode) {
+  const country = String(countryCode || "").trim().toUpperCase();
+  if (!["GB", "AU"].includes(country)) throw new Error("UNSUPPORTED_AVATCADO_COUNTRY");
+  return `https://api.avatcado.com/v1/rates/${country}`;
+}
+
 export function buildRelTaxRequest(input) {
   if (!input?.income) throw new Error("INCOME_REQUIRED");
   if (input.taxYear !== null && input.taxYear !== undefined) throw new Error("REL_TAX_YEAR_NOT_SUPPORTED");
