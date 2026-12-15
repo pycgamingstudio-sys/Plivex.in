@@ -91,7 +91,7 @@ export async function resolveApiTaxRate(input) {
     componentId = countryCode + "_API_STANDARD";
   }
   const rateBps = components ? components.reduce((sum, component) => sum + component.rateBps, 0) : Math.round(rate * 10000);
-  if (!Number.isSafeInteger(rateBps) || rateBps <= 0 || rateBps > 10000) return null;
+  if (!Number.isFinite(rateBps) || Math.abs(rateBps * 10 - Math.round(rateBps * 10)) > 1e-7 || rateBps <= 0 || rateBps > 10000) return null;
   const component = components ? components[0] : {
     id: componentId,
     name: countryCode === "US" ? "Destination sales tax (API rate)" : "Standard tax rate (API)",
