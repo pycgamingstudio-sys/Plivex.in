@@ -5,3 +5,4 @@
 - Add bundled typography, light and dark group tokens, shared workspace components, tests and design reference.
 - Correct root font dependency paths, unify existing PageShell callers and improve caption contrast.
 - Register 66 entries in ten groups and connect role-aware module search, legacy links and quick action eligibility.
+- Share workspace header, role-aware five destinations, desktop groups, Ctrl+K, create menu, profile actions and Nova clearance.

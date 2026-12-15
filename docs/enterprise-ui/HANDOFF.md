@@ -7,8 +7,8 @@ Preserve every existing workflow and business result.
 |---|---|---|---|---|
 |0|Audit|DONE|95649d2|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |1|Design system|DONE|436e3a8|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|2|Registry|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
-|3|Navigation|NOT STARTED|—|—|
+|2|Registry|DONE|3a0cd25|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
+|3|Navigation|IN PROGRESS|this snapshot|[#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)|
 |4|Apps|NOT STARTED|—|—|
 |5|Home|NOT STARTED|—|—|
 |6|Merges|NOT STARTED|—|—|
@@ -20,12 +20,13 @@ Preserve every existing workflow and business result.
 |12|QA|NOT STARTED|—|—|
 
 ## IN PROGRESS
-Step 2. src/lib/moduleRegistry.js defines 66 entries. useModuleDirectory.js composes existing access hooks. WorkspaceSearch, Home card eligibility and legacy nav use the registry. Apps, unified navigation and widget migration are pending. Some tools currently share a parent screen.
+Step 3. WorkspaceHeader.jsx, MobileWorkspaceNav.jsx, Dashboard.jsx and AppLayout.jsx host the shared navigation. AuthContext exposes one current membership only. Keep the workspace panel read-only until a supported switching operation exists. Notification links await Step 9. Nova and invoice editor have dedicated layouts.
 
 ## NEXT STEP
-Verify CI, then wire src/components/MobileWorkspaceNav.jsx, HomeGate.jsx, AppLayout.jsx and src/pages/Dashboard.jsx to the directory. Update src/global/tests/workspace-navigation-experience.test.mjs for owner-approved label changes. Check existing role guards and both builds.
+Replace More with a searchable directory in src/pages/WorkspaceApps.jsx powered by useModuleDirectory. Route /workspace/more and /platform to it without dropping deep links. Test nested tool access, paywall and Back.
 
 ## DECISIONS
+- Filter unavailable role tabs with existing canAccessTab. Keep Stock outside the five. Never simulate a workspace change using local storage.
 - Owner scope in MASTER_PLAN.md applies verbatim. UI only on feature/enterprise-ui to preserve seven countries, Main Workspace, data, access, release functionality and financial results. No merge, live Supabase, Meta or secrets.
 - Retain light Home cards, Quick actions and visibility control for continuity. Relocate only the nine specified widgets and offer them off by default to reduce clutter.
 - Use one #1749D8 primary with #123BB0 pressed, white canvas, soft consistent group colours per plan, red for exceptions only, no harsh gradients or coloured top edges for clarity. Bundle Jakarta headings/numbers and Inter body for consistency.
@@ -36,7 +37,7 @@ Verify CI, then wire src/components/MobileWorkspaceNav.jsx, HomeGate.jsx, AppLay
 - Follow steps in order with small tested commits, handoff, changelog and phone reports to support interruption. Stop safely on low credits.
 
 ## DONE EVIDENCE
-GitHub reports #411 merged. Branch created from 30b6e7a. 15e44f8 passed CI (including lint, typecheck, default and unified builds, browser workflows), Global Foundation CI, CodeQL, migration validation and preview. 95649d2 passed all five workflows too. Step 1 isolated node tests passed 2/2. Local Chromium fixture passed 360px light/dark overflow, font loading, keyboard tab switching and Retry. 436e3a8 fixed the incorrect dependency paths in 2e03f0f and passed all five workflows. Registry and UI node tests passed 5/5 locally. Static inventory check matched 74/74 route declarations plus 21 tool entries.
+GitHub reports #411 merged. Branch created from 30b6e7a. 15e44f8 passed CI (including lint, typecheck, default and unified builds, browser workflows), Global Foundation CI, CodeQL, migration validation and preview. 95649d2 passed all five workflows too. Step 1 isolated node tests passed 2/2. Local Chromium fixture passed 360px light/dark overflow, font loading, keyboard tab switching and Retry. 436e3a8 fixed the incorrect dependency paths in 2e03f0f and passed all five workflows. Registry and UI node tests passed 5/5 locally. 3a0cd25 passed all five workflows. Navigation subset 12/12 and mocked header fixture at 360/390/820/1400px passed overflow, Ctrl+K, dialogs and Escape. Static inventory check matched 74/74 route declarations plus 21 tool entries.
 
 ## UNVERIFIED / KNOWN BUGS
 Signed-in mobile bar, deployed widget error codes, all success metrics and latest CI. Reconcile absent from tab permissions. Sales and AI link visibility mismatches. See AUDIT.md.

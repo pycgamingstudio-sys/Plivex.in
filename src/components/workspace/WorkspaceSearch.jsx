@@ -21,6 +21,16 @@ export default function WorkspaceSearch({ workspaceId, features, controlsAuthori
   const [term, setTerm] = useState("");
   const [result, setResult] = useState({ rows: [], busy: false, error: false });
   const navigate = useNavigate();
+  useEffect(() => {
+    const shortcut = event => {
+      if (!(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== "k" || event.altKey) return;
+      if (document.querySelector('[role="dialog"]')) return;
+      event.preventDefault();
+      setOpen(true);
+    };
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, []);
   const { items, ready, openPaywall } = useModuleDirectory(features, controlsAuthorized);
   const matches = ready && term.trim().length >= 2 ? findModules(term, items).slice(0, 8) : [];
   function openModule(item) {
@@ -52,7 +62,7 @@ export default function WorkspaceSearch({ workspaceId, features, controlsAuthori
 
   return <Dialog open={open} onOpenChange={next => { setOpen(next); if (!next) setTerm(""); }}>
     <DialogTrigger asChild><button type="button" aria-label="Search workspace"
-      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border text-slate-600 hover:bg-slate-50"><Search className="h-4 w-4" /></button></DialogTrigger>
+      className="flex h-11 min-w-11 shrink-0 items-center justify-center gap-3 rounded-xl border bg-card px-2 text-sm text-foreground hover:bg-muted lg:px-4"><Search aria-hidden="true" size={18} /><span className="hidden lg:inline">Search apps and records</span><kbd className="hidden text-xs lg:inline">Ctrl K</kbd></button></DialogTrigger>
     <DialogContent aria-describedby={undefined} className="w-[calc(100%-2rem)] rounded-xl max-h-[85dvh] overflow-y-auto">
       <DialogTitle>Search workspace</DialogTitle>
       <label className="text-sm">Search by name or title

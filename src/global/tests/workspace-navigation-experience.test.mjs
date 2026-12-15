@@ -40,7 +40,7 @@ test("workspace shell has responsive desktop sidebar and a dedicated mobile prim
   assert.match(menu, /aria-label="Main workspace navigation"/);
   assert.match(homeGate, /<MobileWorkspaceNav /);
   assert.doesNotMatch(menu, /label: "AI"/);
-  for (const label of ["Home", "Sales", "Books", "More"]) assert.match(menu, new RegExp('label: "' + label + '"'));
+  for (const label of ["Home", "Sales", "Customers", "Money", "Apps"]) assert.match(menu, new RegExp('label: "' + label + '"'));
 });
 
 test("individual tool pages mount only their selected feature and load only its own data", () => {

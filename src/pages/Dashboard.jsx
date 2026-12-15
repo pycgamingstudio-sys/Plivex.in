@@ -1,9 +1,10 @@
-import WorkspaceSearch from "@/components/workspace/WorkspaceSearch";
+import WorkspaceHeader, { GroupLinks } from "@/components/workspace/WorkspaceHeader";
+import MobileWorkspaceNav from "@/components/MobileWorkspaceNav";
 import "@/components/dashboard/dashboard-review.css";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { lazy, useState, useEffect } from "react";
-import { useNavigate, NavLink } from "react-router-dom";
-import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, LayoutGrid, X, RefreshCw, FileText, ScrollText, Lock, Moon, Sun, BookOpen } from "lucide-react";
+import { useLocation, useNavigate, NavLink } from "react-router-dom";
+import { LayoutDashboard, Receipt, ShoppingCart, BarChart3, Users, UsersRound, Package, Boxes, Sparkles, Zap, X, RefreshCw, FileText, ScrollText, Lock, BookOpen } from "lucide-react";
 import DashboardTab from "@/components/dashboard/DashboardTab";
 import Logo from "@/components/Logo";
 import SalesTab from "@/components/dashboard/SalesTab";
@@ -26,7 +27,6 @@ import AccountProfileModal from "@/components/AccountProfileModal";
 import PresenceBeacon from "@/components/PresenceBeacon";
 import { processDueReminders } from "@/lib/reminders";
 import { APP_EDITION } from "@/api/backendClient";
-import { getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
 
 const TeamManagement = lazy(() => import("./TeamManagement"));
@@ -46,15 +46,17 @@ const TABS = [
 ];
 
 export default function Dashboard({ initialTab, initialSub, initialIntent, workspacePage, workspaceTitle, openMoreOnMount = false }) {
+  const { key: routeKey } = useLocation();
   const [tab, setTab] = useState(initialTab || "dashboard");
   useEffect(() => {
     if (initialTab) setTab(initialTab);
-  }, [initialTab]);
+  }, [initialTab, routeKey]);
   useEffect(() => {
     if (openMoreOnMount) setMoreOpen(true);
-  }, [openMoreOnMount]);
+  }, [openMoreOnMount, routeKey]);
   const [isDark, setIsDark] = useState(() => { try { return localStorage.getItem("plivex-main-workspace-theme") === "dark"; } catch { return false; } });
   const [intent, setIntent] = useState(initialIntent || null);
+  useEffect(() => { setIntent(initialIntent || null); }, [initialIntent, routeKey]);
   const [moreOpen, setMoreOpen] = useState(false);
   const [accountOpen, setAccountOpen] = useState(false);
   const moreDialogRef = useDialogA11y(moreOpen, () => setMoreOpen(false));
@@ -130,7 +132,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
   );
   const mobilePages = [...morePages, ...pages.filter((page) => !morePages.some(({ to }) => to === page.to))];
   const teamUnlocked = canAccess("team_management");
-  const PageTitle = workspacePage ? "div" : "h1";
+
 
   return (
     <div className={`plivex-dashboard min-h-screen bg-slate-50 text-slate-900 ${isDark ? "dark" : ""}`} data-theme={isDark ? "dark" : "light"}>
@@ -139,11 +141,18 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
           <Logo className="h-9 w-9" />
           <div><p className="text-[16px] font-bold tracking-[-0.03em]">Plivex</p><p className="text-[10px] text-slate-400">Enterprise billing</p></div>
         </div>
-        <nav className="mt-2 space-y-1 px-3">
+        <div className="px-3">
+          <MobileWorkspaceNav desktop role={role} />
+          <GroupLinks features={workspaceFeaturesReady ? workspaceFeatures : null} />
+        </div>
+        <details className="mt-3 px-3">
+          <summary className="cursor-pointer py-2 text-sm font-semibold">Workspace shortcuts</summary>
+        <nav className="mt-2 space-y-1">
           {visibleTabs.map((t) => (
             <button key={t.id} onClick={() => go(t.id)} className={`relative flex w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-[13px] font-semibold transition-colors ${tab === t.id ? "bg-[#123BB0] text-white" : "text-slate-600 hover:bg-slate-100"}`}><t.icon className="h-4 w-4" />{t.label}{t.planFeature && <PlanFeatureIcon feature={t.planFeature} />}</button>
           ))}
         </nav>
+        </details>
         <div className="mt-4 px-3">
           <p className="px-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Workspace</p>
           <div className="mt-2 space-y-0.5 pr-1">
@@ -186,7 +195,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
           {isPremium ? (
             <div className="mb-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2.5 text-[12px] font-bold text-emerald-700"><Sparkles className="h-4 w-4" />{planName} plan active</div>
           ) : (
-            <button onClick={openPaywall} className="mb-3 flex w-full items-center justify-between rounded-xl bg-gradient-to-br from-[#123BB0] to-[#0D2D8B] px-3 py-2.5 text-[12px] font-bold text-white transition-opacity hover:opacity-95">
+            <button onClick={openPaywall} className="mb-3 flex w-full items-center justify-between rounded-xl bg-primary px-3 py-2.5 text-[12px] font-bold text-white transition-opacity hover:opacity-95">
               <span className="flex items-center gap-2"><Zap className="h-4 w-4" />Get Premium</span>
             </button>
           )}
@@ -198,30 +207,10 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
       </aside>
 
       <div className="md:pl-64">
-        <header className="plivex-review-header sticky top-0 z-20 border-b border-[#E5E7EB] bg-white/90 backdrop-blur-xl">
-          <div className="flex min-w-0 items-center justify-between gap-2 px-3 py-3 sm:px-6">
-            <div className="flex min-w-0 flex-1 items-center gap-1.5 sm:gap-2"><active.icon className="h-5 w-5 shrink-0 text-[#123BB0]" /><PageTitle className="min-w-0 max-w-full break-words text-[15px] font-bold leading-tight tracking-[-0.03em] sm:text-[17px]">{workspaceTitle || active.label}</PageTitle></div>
-            <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
-              <span className="hidden rounded-full bg-slate-100 px-2.5 py-1 text-[11px] font-semibold text-slate-600 sm:inline">{`● ${planName || "Free"}`}</span>
-              <span data-testid="active-workspace-edition" className="hidden rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-900 sm:inline-flex">Workspace · {getCountryByCode(user?.country_code)?.name || "Choose country"}</span>
-              {!isAccountant && <button onClick={createInvoice} aria-label="Create new invoice" title="Create new invoice" className="flex h-11 items-center gap-1 rounded-xl bg-[#123BB0] px-2 sm:px-2.5 text-[11px] font-bold text-white hover:bg-[#0D2D8B] md:hidden">+ <span>Invoice</span></button>}
-              <button type="button" onClick={() => setIsDark((value) => !value)} aria-label={isDark ? "Switch to light theme" : "Switch to dark theme"} title={isDark ? "Switch to light theme" : "Switch to dark theme"} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] text-slate-600 hover:bg-slate-50"><span className="sr-only">{isDark ? "Light theme" : "Dark theme"}</span>{isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}</button>
-              <button onClick={() => setAccountOpen(true)} aria-label="Account" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#E5E7EB] p-0.5 hover:bg-slate-50 sm:w-auto sm:gap-2 sm:py-1 sm:pl-1 sm:pr-2.5">
-                {user?.profilePicture ? <img src={user.profilePicture} alt="avatar" className="h-7 w-7 rounded-full object-cover" /> : <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#123BB0] text-[11px] font-bold text-white">{(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}</div>}
-                <span className="hidden text-[11px] font-semibold text-slate-700 sm:inline">{user?.full_name?.split(" ")[0] || "Account"}</span>
-              </button>
-              <button type="button" onClick={() => setMoreOpen(true)} aria-haspopup="dialog" aria-expanded={moreOpen} className="flex h-11 items-center gap-1 rounded-xl border border-[#E5E7EB] px-2 text-[11px] font-bold text-slate-600 hover:bg-slate-50 md:hidden"><LayoutGrid className="h-4 w-4" /><span>More</span></button>
-            </div>
-          </div>
-          <div data-testid="mobile-workspace-identity" className="flex min-w-0 items-center gap-2 border-t border-slate-100 px-3 py-2 sm:px-6 md:hidden">
-            <Logo className="h-6 w-6" /><span aria-hidden="true" className="shrink-0 text-base">{getCountryFlag(user?.country_code) || "🌐"}</span>
-            <span className="min-w-0 flex-1 truncate text-[11px] font-semibold text-slate-700">{user?.workspace_name || "Workspace"}</span>
-            <span className="shrink-0 text-[10px] text-slate-500">{getCountryByCode(user?.country_code)?.name || "Country not set"}{user?.currency_code ? ` · ${user.currency_code}` : ""}</span>
-            <button type="button" onClick={() => openPaywall()} aria-label="Manage plan" className="min-h-11 shrink-0 rounded-lg border px-2 text-xs font-semibold text-[#123BB0]">{planName || "Free"}</button>
-          </div>
-        </header>
-        <main className="plivex-dashboard-main p-4 pb-24 sm:p-6 md:pb-6">
-          {workspacePage ? <>{user?.workspace_id && <div className="mb-3 flex justify-end"><WorkspaceSearch features={workspaceFeaturesReady ? workspaceFeatures : null} workspaceId={user.workspace_id} /></div>}{workspacePage}</> : <>
+        <WorkspaceHeader title={workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
+          features={workspaceFeaturesReady ? workspaceFeatures : null} isDark={isDark} setIsDark={setIsDark} onCreate={go} />
+        <main className="plivex-dashboard-main p-4 sm:p-6 !pb-[calc(9rem+env(safe-area-inset-bottom))] md:!pb-24">
+          {workspacePage ? <>{workspacePage}</> : <>
           {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={teamUnlocked} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}

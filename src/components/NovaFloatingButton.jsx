@@ -82,7 +82,7 @@ export default function NovaFloatingButton() {
         }
       }}
       style={position ? { left: position.left, top: position.top } : undefined}
-      className={`fixed z-[60] flex h-14 w-14 touch-none select-none items-center justify-center rounded-full bg-[#1749D8] text-white shadow-xl transition-colors hover:bg-[#123BB0] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 cursor-grab active:cursor-grabbing ${position ? "" : "bottom-20 right-4 md:bottom-5"}`}
+      className={`fixed z-[46] flex h-14 w-14 touch-none select-none items-center justify-center rounded-full bg-primary text-white shadow-xl transition-colors hover:bg-[var(--plivex-brand-hover)] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-blue-300 cursor-grab active:cursor-grabbing ${position ? "" : "bottom-[calc(5rem+env(safe-area-inset-bottom))] right-4 md:bottom-5"}`}
     >
       <Sparkles className="h-6 w-6" />
       <span className="sr-only">Open Nova</span>
