@@ -210,8 +210,8 @@ const AuthenticatedApp = () => {
           <Route path="/business-profile" element={<GlobalFeatureGate feature="Business profile"><BusinessProfile /></GlobalFeatureGate>} />
           <Route path="/client-database" element={<WorkspaceFeatureGate anyOf={["crm", "leads"]}><WorkspaceCRMPanel initialTab="clients" /></WorkspaceFeatureGate>} />
           <Route path="/crm" element={<WorkspaceFeatureGate anyOf={["crm", "leads"]}><WorkspaceCRMPanel initialTab="leads" /></WorkspaceFeatureGate>} />
-          <Route path="/sales-documents" element={<Navigate to="/dashboard" replace state={{ initialTab: "sales" }} />} />
-          <Route path="/suppliers" element={<Navigate to="/platform" replace />} />
+          <Route path="/sales-documents" element={<Navigate to="/platform/operations/sales-documents" replace />} />
+          <Route path="/suppliers" element={<Navigate to="/platform/operations/supplier-portal" replace />} />
           <Route path="/inventory-procurement" element={<WorkspaceFeatureGate feature="inventoryWorkspace"><IndiaPart4Tab user={user} /></WorkspaceFeatureGate>} />
           <Route path="/usage-reports" element={<GlobalFeatureGate feature="Usage reports"><WorkspaceFeatureGate feature="reports"><UsageReports /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/templates" element={<GlobalFeatureGate feature="Quick templates"><QuickTemplates /></GlobalFeatureGate>} />

@@ -30,13 +30,13 @@ PR: [#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)
 - GitHub API source commits are owner-authorized. Per-commit gate remains CI build green + PR preview green + CodeQL green. Do not proceed to the next source commit until all three are green for the current source commit.
 
 ## IN PROGRESS
-Branch: feature/enterprise-ui. PR #440 is open and draft; latest source commit: 3a791d144493d60474c45835934255183c4e3591 (Step 3 navigation route-active mapping).
-Step 3: all registered module routes now derive their five-destination active state from the module registry; legacy aliases remain supported and focused route-mapping coverage is added. Browser/device verification remains unverified. Step 6 has started: Banking section navigation, invoice workspace tabs, Reminders destination links, WhatsApp route coverage and Admin hub cross-links are in place; deeper screen QA remains.
+Branch: feature/enterprise-ui. PR #440 remains open and draft; current source parent before this batch: 56d555f3e4c2b9c8e282f0854cec7d19bd5b2d6b.
+Step 3: all registered module routes now derive their five-destination active state from the module registry; legacy aliases remain supported and focused route-mapping coverage is added. Browser/device verification remains unverified. Step 6: Banking section anchors now expose Import, Match, Reconcile and Adjustments; invoice tabs and Reminder history/settings links are present; WhatsApp uses its existing platform route; Admin hub links expose security and approval destinations. Step 12 route inventory and legacy canonical redirects now have focused static coverage. Signed-in role/device verification remains unverified.
 Step 7 Phase A scope is Sell then Customers only. Step 12 Phase A scope: every Apps/search/navigation link opens a real page and legacy URLs redirect.
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
 ## NEXT STEP
-Step 3 is complete in source: module-registry destinations now feed the five-item shell active state and focused coverage checks every registered module route. Step 6 is IN PROGRESS across Banking section navigation, invoice tabs, Reminders, WhatsApp and Admin hub. Next, inspect the latest commit checks, then complete Step 6 interaction/route verification using existing screens only. Browser/device tests remain UNVERIFIED.
+Step 3 is complete in source: module-registry destinations now feed the five-item shell active state and focused coverage checks every registered module route. Step 6 source navigation and Step 12 route/legacy-link static checks are implemented in this batch. Next, complete the Step 7 Sell-then-Customers PageShell rollout within Phase A and inspect hosted checks for this commit. Browser/device and signed-in role tests remain UNVERIFIED.
 
 ## DECISIONS
 - Keep the current layout; do not ask for a layout choice.
@@ -52,17 +52,17 @@ Step 3 is complete in source: module-registry destinations now feed the five-ite
 
 ## DONE EVIDENCE
 PR #440 history confirms Step 0 audit, Step 1 design system, Step 2 module registry, Step 4 Apps and Step 5 Home commits and files listed in the status table.
-The latest PR head had 9/9 GitHub check runs completed successfully when checked: CodeQL, Workers build, isolated migration replay, isolated foundation, owner-controls migration, JS/TS analysis, build, validate and isolated PR preview. This is CI evidence for that exact head only; it does not complete Step 12.
+Historical checks on earlier PR heads passed; parent 56d555f had CodeQL and preview green, while the test job failed because the new Step 6 test expected quoted labels that the JSX correctly renders as text. The Edge Function typecheck and unrelated foundation failures are outside this UI-only scope. Current batch must be checked separately.
 Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/820/1400px. These were previously reported; this session did not rerun them.
 
 ## UNVERIFIED / KNOWN BUGS
 - Browser-test coverage for the current navigation change is UNVERIFIED. No browser/device verification is claimed.
 - Step 3 registered-module destination mapping is covered in source and focused regression assertions; real browser/device verification remains UNVERIFIED.
-- Step 6 is IN PROGRESS: Banking section links, invoice tabs, reminder history/settings links, WhatsApp route and Admin hub cross-links are exposed; signed-in route/role interaction verification remains UNVERIFIED.
+- Step 6 navigation coverage: Banking Import/Match/Reconcile/Adjustments anchors, invoice tabs, Reminder history/settings, WhatsApp platform route, Admin hub security/approval links. Signed-in route/role interaction verification remains UNVERIFIED.
 - Step 7 Sell and Customers rollout is not started; all other Step 7 groups are outside Phase A.
 - Step 8 and Step 9 are LATER; Step 11 is LATER; Step 10 is CANCELLED.
 - Step 11 full-screen dark-mode, accessibility, loading/empty/error and performance coverage is unverified.
-- Step 12 full regression, all-link destination validation, legacy URL redirects, no horizontal scroll across every screen at 360px, and business-number before/after comparison are unverified.
+- Step 12 static registered-module route coverage and key legacy canonical redirects are covered; full click-through regression, 360px all-screen overflow, signed-in role checks and business-number before/after comparison remain UNVERIFIED.
 - Latest historical PR head checks for 66cf50db52929097ed3f7881a297c2afbc342405: CI passed (build/lint/typecheck/browser smoke included); CodeQL passed; PR preview passed; Global Foundation CI failed in two US tax tests (`US_TAX_CONFIRMATIONS_REQUIRED` vs expected `US_TAX_MANUAL_REVIEW_REQUIRED`); migration validation failed at Edge Function typecheck in `supabase/functions/tax-api-integration/index.ts:72` (`string | null` passed where `null | undefined` expected). Do not edit tax, migration or Edge Function files.
 - Main head checked: 82efedf65ba197bd8c820d0b1f8dd53fb4e52da4. Main CI and CodeQL passed; same PR-only Global Foundation and Validate workflow runs were not triggered for this main push, so their parity on main is not established. A separate production-backup-restore workflow failed on main and is not one of the PR red checks.
 - Build clarification: CI `build` job passed. In Validate, browser fixture/build and browser smoke steps were SKIPPED because Edge Function typecheck failed first. In Global Foundation, application build was SKIPPED because the two tax regression tests failed first.
@@ -92,3 +92,11 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - Source parent: a92d6b15a8652f3319e68da53dd57f3c4ece22b6. Step 3 completed in source by deriving nested destination state from all registered module routes while retaining legacy aliases.
 - Step 6 started across all five planned areas: Banking section navigation; invoice tab navigation; Reminder centre history/settings destinations; WhatsApp tool route; Admin hub security/approval links.
 - Browser/device tests and live signed-in role checks were not run. No business logic, database, permission, tax, billing, Nova screen, production or deployment changes were made.
+
+
+## CURRENT BATCH — Step 6 and Step 12
+- Source parent: 56d555f3e4c2b9c8e282f0854cec7d19bd5b2d6b. Added accessible in-page Banking section navigation with stable anchors for Import, Match, Reconcile and Adjustments; the adjustment anchor exists even when no statement imports are present.
+- Corrected legacy /sales-documents and /suppliers URLs to their canonical existing platform destinations.
+- Added static route-inventory and legacy-destination regression coverage. Admin hub cross-links, WhatsApp platform route, invoice tabs and Reminder history/settings links are asserted.
+- No workflow/business logic, permission checks, data, database, tax, billing, Nova, production or deployment changes.
+- Browser/device and signed-in role checks remain UNVERIFIED.

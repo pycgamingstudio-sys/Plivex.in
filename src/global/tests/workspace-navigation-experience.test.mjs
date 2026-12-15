@@ -107,7 +107,7 @@ test("Step 6 destinations expose Banking sections, invoice tabs, reminders, What
   const reminders = read("../../components/invoice/ReminderCentre.jsx");
   const platform = read("../../pages/WorkspacePlatformPage.jsx");
   const registry = read("../../lib/moduleRegistry.js");
-  for (const section of ["Import", "Match", "Reconcile", "Adjustments"]) assert.ok(banking.includes('"' + section + '"'), section);
+  for (const section of ["Import", "Match", "Reconcile", "Adjustments"]) assert.ok(banking.includes(">" + section + "</a>"), section);
   for (const id of ["bank-import", "bank-match", "bank-reconcile", "bank-adjustments"]) assert.ok(banking.includes(id), id);
   for (const tab of ["All", "Drafts", "History", "Shared links", "Templates", "Reminders"]) assert.ok(invoices.includes('"' + tab + '"'), tab);
   assert.match(reminders, /Reminder destinations/);
@@ -116,4 +116,29 @@ test("Step 6 destinations expose Banking sections, invoice tabs, reminders, What
   assert.match(registry, /entry\("whatsapp"[^\\n]+"\/platform\/integrations\/whatsapp-cloud"/);
   assert.match(platform, /Admin hub destinations/);
   assert.match(platform, /\/platform\/security\/automation-approvals/);
+});
+
+
+test("registered Apps routes resolve through a real route or the platform route handler", () => {
+  const registry = read("../../lib/moduleRegistry.js");
+  const routePaths = [...registry.matchAll(/entry\("[^"]+",\s*"[^"]+",\s*"[^"]+",\s*"([^"]+)"/g)].map(match => match[1]);
+  assert.ok(routePaths.length >= 60, "module route inventory is present");
+  for (const route of routePaths) {
+    const direct = app.includes('path="' + route + '"');
+    const platform = route.startsWith("/platform/") && app.includes('path="/platform/:group/:tool"');
+    assert.ok(direct || platform, "unhandled module route: " + route);
+  }
+});
+
+test("legacy entry points preserve useful canonical destinations", () => {
+  for (const [legacy, canonical] of [
+    ["/platform", "/workspace/apps"], ["/workspace/more", "/workspace/apps"],
+    ["/sales-documents", "/platform/operations/sales-documents"],
+    ["/suppliers", "/platform/operations/supplier-portal"],
+    ["/accounting", "/workspace/books"], ["/products", "/dashboard"],
+    ["/expenses", "/dashboard"], ["/enterprise", "/dashboard"],
+  ]) {
+    assert.ok(app.includes('path="' + legacy + '"'), "missing legacy URL: " + legacy);
+    assert.ok(app.includes('to="' + canonical + '"'), "missing canonical destination: " + canonical);
+  }
 });
