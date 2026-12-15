@@ -109,7 +109,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       number: qt.number,
       items: qt.items || draft.items,
       taxRate: qt.taxRate ?? draft.taxRate,
-      globalTax: qt.taxContext || draft.globalTax,
+      globalTax: qt.taxContext || null,
       quotationTaxEstimate: qt.taxEstimate || null,
       quotationId: qt.id || null,
       discountType: usePercentDiscount ? "percent" : "flat",
