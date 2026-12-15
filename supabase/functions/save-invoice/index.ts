@@ -162,6 +162,7 @@ Deno.serve(async (req: Request) => {
           taxResult.apiRateSource = apiResolution ? apiResolution.provider : null;
           taxResult.apiCacheStatus = apiResolution ? apiResolution.cacheStatus : null;
           taxResult.apiCacheDegraded = apiResolution ? apiResolution.degraded : false;
+          taxResult.invoiceDate = taxDate;
           taxResult.ruleSnapshot = {
             id: resolved.rule.id, version: resolved.rule.version,
             countryCode, jurisdictionId: resolved.rule.jurisdictionId,
