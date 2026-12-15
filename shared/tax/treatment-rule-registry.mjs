@@ -258,7 +258,8 @@ const validDate = (value) => {
  * @param {string} countryCode
  * @param {{ treatment:string, taxCategoryId:string, asOfDate:string, jurisdictionId?:string | null }} options
  */
-export function getSharedTaxTreatmentRuleSet(countryCode, { treatment, taxCategoryId, asOfDate, jurisdictionId = null } = {}) {
+export function getSharedTaxTreatmentRuleSet(countryCode, options = {}) {
+  const { treatment, taxCategoryId, asOfDate, jurisdictionId } = options;
   const code = String(countryCode || "").toUpperCase();
   if (!validDate(asOfDate)) return { ok: false, code: "INVALID_TAX_DATE" };
   const rule = TREATMENT_RULES.find((candidate) =>
