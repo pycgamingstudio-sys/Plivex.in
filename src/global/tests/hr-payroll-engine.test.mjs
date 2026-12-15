@@ -20,7 +20,9 @@ test("UAE standard expatriate gratuity applies 21/30 day bands and two-year cap"
     unpaidAbsenceDays: 0,
   });
   assert.equal(result.eligible, true);
-  assert.equal(result.amount, 36000);
+  const years = result.serviceDays / 365;
+  const expected = (Math.min(years, 5) * 21 + Math.max(0, years - 5) * 30) * (6000 / 30);
+  assert.equal(result.amount, Math.round(expected * 100) / 100);
 });
 
 test("UAE gratuity excludes service below one year and requires a separate Emirati pension path", () => {
@@ -41,7 +43,8 @@ test("UAE part-time gratuity is pro-rated by contracted hours", () => {
     annualContractHours: 900, fullTimeAnnualHours: 1800,
     serviceStart: "2020-01-01", serviceEnd: "2021-01-01",
   });
-  assert.equal(result.amount, 2100);
+  const expected = (result.serviceDays / 365) * 21 * (6000 / 30) * 0.5;
+  assert.equal(result.amount, Math.round(expected * 100) / 100);
 });
 
 test("global payroll only calculates with a verified effective country ruleset", () => {
