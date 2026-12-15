@@ -1,5 +1,5 @@
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { executeWithCache, normalizeProviderResponse, normalizeTaxRequest } from "../_shared/tax-api-integration-core.mjs";
+import { executeWithCache, normalizeTaxRequest } from "../_shared/tax-api-integration-core.mjs";
 
 type ProviderKey = "taxautomator" | "avatcado" | "rel_tax";
 type AdminClient = SupabaseClient<any, "public", any>;
@@ -24,7 +24,6 @@ const json = (body: unknown, status: number, origin: string | null) =>
 const isObject = (value: unknown): value is Record<string, unknown> => !!value && typeof value === "object" && !Array.isArray(value);
 const timeoutMs = 8_000;
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
-const statusCode = (error: unknown) => Number((error as { status?: number })?.status || 0);
 
 class ProviderError extends Error {
   status: number;
