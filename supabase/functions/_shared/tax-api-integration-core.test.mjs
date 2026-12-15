@@ -33,6 +33,10 @@ test("rel.tax numeric options are sent as JSON numbers", () => {
   const input = normalizeTaxRequest({ countryCode: "AE", income: "250000", expenses: "12000", weeklyHours: "38", paidDaysOff: "25" });
   assert.deepEqual(buildRelTaxRequest(input).body, { income: 250000, expenses: 12000, weeklyHours: 38, paidDaysOff: 25 });
 });
+test("rel.tax numeric options are normalized to numbers", () => {
+  const input = normalizeTaxRequest({ countryCode: "AE", income: "250000", expenses: "12000", weeklyHours: "38", paidDaysOff: "25" });
+  assert.deepEqual(buildRelTaxRequest(input).body, { income: 250000, expenses: 12000, weeklyHours: 38, paidDaysOff: 25 });
+});
 test("rel.tax country-specific inputs are normalized into its documented body fields", () => {
   const gb = normalizeTaxRequest({ countryCode: "GB", income: 60000, region: "Scotland", studentLoan: "plan2", vatRegistered: true });
   assert.equal(gb.region, "scotland");
