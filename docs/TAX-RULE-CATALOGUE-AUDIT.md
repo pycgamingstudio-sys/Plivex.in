@@ -40,16 +40,28 @@ The resolver now attributes Canadian provincial components to primary provincial
 
 The resolver also fails closed for US rows, even if a caller tries to invoke it: the 53 state-level baselines are not complete destination tax calculations. The existing invoice flow's manual US path remains unchanged.
 
+A production query also confirmed **all 88 records across all seven countries have `baselineOnly: true`** in their components. These records are rate baselines, not product/service taxability or customer eligibility decisions. The resolver now preserves this flag in returned components and invoice snapshots instead of dropping it.
+
 A historical date gap was found in Nova Scotia: the published 14% HST row begins on 2020-01-01, but CRA states the 14% rate took effect on 2025-04-01 (the prior rate was 15%). Because published rule rows are immutable, the resolver now refuses Nova Scotia invoices dated before 2025-04-01 rather than silently applying 14% to the earlier period. A reviewed historical version must be added through a future versioned publication workflow.
 
 ## Quality and coverage findings
 
 1. **US — 53 records need stronger source/coverage evidence before automatic use.** All 53 cite `https://www.taxadmin.org/state-tax-agencies`, which is a directory of state tax agencies rather than the primary state authority page establishing each specific rate. The records represent state-level baselines; they do not encode county, city, district or other local rates, product taxability, sourcing, nexus or collection obligation. A 0% state component does not prove that no local tax applies.
 2. **Canada — provincial primary sources should be attached.** The province rows use the general CRA rate page as their source URL, including rows for PST/QST. Before treating each provincial component as independently source-verified, add the relevant provincial revenue authority source and review the effective date.
-3. **India — 8 rows are not 88 India rules.** They represent rate/split baselines. They do not map HSN/SAC product categories to legal taxability, exemptions, cess, reverse-charge applicability or notification-specific effective dates. The existing flow resolves explicit selected slabs; it does not infer the correct slab from an item description.
+3. **India — 8 rows are not 88 India rules.** They represent rate/split baselines. CBIC's current rate table is HSN/SAC-specific and includes both current 12% and 28% schedule entries, plus omitted entries; the existence of a generic `GST_12` or `GST_28` baseline does not establish that rate for an arbitrary invoice item. The 56th GST Council's rate rationalisation took effect for most goods/services on 2025-09-22, with stated exceptions and subsequent notifications. The 57th meeting in October 2026 primarily recommended process/compliance reforms; recommendations must not be treated as notified tax rates. The existing invoice flow resolves the user's explicitly selected slab; it does not infer the correct slab from an item description or HSN/SAC.
 4. **Meaning of verified.** The database status is a controlled publication state with an owner reviewer identity. It must not be described as GSTN/IRS/HMRC/FTA/CRA/ATO/IRAS validation, nor as proof of seller registration or tax eligibility.
 5. **US rates remain baseline-only.** No automatic US tax calculation is permitted until official rate sources, local jurisdiction coverage, product taxability, sourcing and nexus logic are represented.
 6. **Static code catalogue differs from the database.** `src/global/tax/tax-rule-registry.js` is a narrow source-controlled fallback/catalogue and does not contain all 88 production rows. The server resolver is the current database-backed path.
+
+## India source timeline
+
+- CBIC current GST goods/services schedule: https://cbic-gst.gov.in/gst-goods-services-rates.html
+- GST Council 56th meeting recommendations (rate rationalisation): https://gstcouncil.gov.in/en/recommendations-56th-meeting-gst-council-held-new-delhi
+- Official 56th meeting FAQ: https://gstcouncil.gov.in/sites/default/files/2025-09/faq_0.pdf
+- Official CBIC Notification 01/2026-Central Tax (Rate), effective 2026-05-01: https://taxinformation.cbic.gov.in/view-pdf/1010641/ENG/Notifications
+- GST Council 57th meeting recommendations (2026-10-08): https://www.pib.gov.in/PressReleasePage.aspx?PRID=2320934
+
+The current CBIC table confirms that 12% and 28% still apply to specified HSN entries; do not remove these rate baselines globally. A product-level catalogue must instead map exact HSN/SAC entries, descriptions, exemptions, cess and effective periods from notifications. The 40% special-rate recommendation from 2025 also needs exact notified schedule applicability before it is added as a generic selectable baseline.
 
 ## Safe next steps
 
