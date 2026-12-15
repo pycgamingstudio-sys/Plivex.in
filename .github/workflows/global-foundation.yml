@@ -6,7 +6,7 @@ on:
   push:
     branches: [global-dev, feat/part9-approval-gates-unified, feat/unified-international-invoice-issuance-final, integration/stages-1-3-consolidated, feature/business-os]
   pull_request:
-    branches: [global-dev, main, integration/stages-1-3-consolidated, feat/nova-shared-channel-runtime, feat/nova-whatsapp-identity-security, feat/nova-whatsapp-capabilities]
+    branches: [global-dev, main, feat/part1-zero-api-accounting-safety, integration/stages-1-3-consolidated, feat/nova-shared-channel-runtime, feat/nova-whatsapp-identity-security, feat/nova-whatsapp-capabilities]
 
 permissions:
   contents: read
