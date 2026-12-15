@@ -61,6 +61,7 @@ test("Edge Function routes commercial and verified tax issuance through their pr
   assert.match(edge, /_actor_id: user\.id/);
   assert.match(taxMigration, /grant execute on function public\.save_and_issue_tax_invoice\(jsonb,jsonb,uuid,uuid,uuid\) to service_role/);
   assert.match(taxMigration, /revoke all on function public\.save_and_issue_tax_invoice/);
+  assert.match(taxMigration, /set_config\('request\.jwt\.claim\.sub'/);
   assert.match(taxMigration, /ruleSnapshot/);
   assert.match(taxMigration, /Tax calculation does not reconcile/);
   assert.match(taxMigration, /'taxStatus','calculated'/);
