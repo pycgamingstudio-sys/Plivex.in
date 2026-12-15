@@ -10,7 +10,7 @@
 | Directories | 116 |
 | Files under src/ | 377 |
 | Files under supabase/functions/ | 235 |
-| Top-level Edge Function index.ts entrypoints | 56 |
+| Top-level Edge Function index.ts entrypoints | 67 |
 | SQL files under supabase/migrations/ | 136 |
 | Test-named files (path/name heuristic) | 226 |
 

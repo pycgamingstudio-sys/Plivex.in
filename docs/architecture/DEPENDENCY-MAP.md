@@ -85,6 +85,22 @@ pg_cron (every six hours)
 - Frontend country/tax behavior is in `src/global/countries/`, `src/global/money/`, `src/global/localization/` and `src/global/tax/`.
 - Server invoice tax behavior is bundled under `supabase/functions/save-invoice/_shared/tax/`. Exact copies exist for several tax modules; see DUPLICATE-REVIEW.md. Do not unify frontend/server imports blindly because their runtime and deployment boundaries differ.
 
+## On-demand external tax API integration
+
+```text
+Authenticated Main Workspace user action
+  └─ tax-api-integration (verify_jwt=true; server resolves profiles.workspace_id + active workspace_members)
+       ├─ TaxAutomator (US/CA sales-tax rate lookup)
+       ├─ Avatcado (GB/AU VAT/GST rate lookup)
+       ├─ rel.tax (seven-country income/take-home calculation)
+       └─ CacheVaultService
+            ├─ api_cache_vault (workspace/provider/input SHA-256 identity, 30-day TTL)
+            ├─ api_usage_monthly (atomic per-workspace quota reservation)
+            └─ api_cache_incidents (minimal provider error telemetry)
+```
+
+**Invariant:** provider credentials and all cache/quota tables are server-only. Fresh cache hits never call providers. Expired entries refresh under an atomic lease; provider failure or quota exhaustion returns an existing stale payload with an explicit degraded marker. Avatcado rates are reference data, not product taxability rules. The TaxAutomator project-ID header remains subject to account OpenAPI confirmation.
+
 ## Direction of dependency
 
 - UI/pages may depend inward on domain modules and API adapters.

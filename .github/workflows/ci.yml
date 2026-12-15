@@ -26,6 +26,8 @@ jobs:
         run: node --test scripts/owner-health-scan.test.mjs src/lib/owner/publicAvailability.test.mjs supabase/functions/_shared/owner-controls-security.test.mjs supabase/functions/_shared/owner-controls-github.test.mjs supabase/functions/_shared/owner-controls-diagnostics.test.mjs supabase/functions/_shared/owner-controls-operations.test.mjs supabase/functions/_shared/owner-controls-root-cause.test.mjs scripts/owner-controls-scheduled-diagnostics.test.mjs supabase/functions/_shared/owner-controls-evidence.test.mjs supabase/functions/_shared/agti-source-watch-auth.test.mjs scripts/agti-source-analysis.test.mjs scripts/agti-owner-context.test.mjs tests/owner/verification-registry.test.mjs scripts/owner-controls-module-registry.test.mjs scripts/owner-controls-api-diagnostics.test.mjs scripts/owner-controls-security-diagnostics.test.mjs scripts/owner-controls-browser-scan.test.mjs supabase/functions/_shared/owner-controls-browser-evidence.test.mjs scripts/owner-controls-incident-operations.test.mjs scripts/owner-controls-nova-monitoring.test.mjs scripts/owner-controls-revenue-intelligence.test.mjs scripts/owner-country-operations-scan.test.mjs supabase/functions/_shared/owner-country-operations.test.mjs scripts/owner-controls-browser-incident-sync.test.mjs
       - name: Test isolated API transport and auth boundaries
         run: node --test src/api/transport.test.mjs src/api/auth-adapter.test.mjs
+      - name: Test tax API cache lifecycle and provider input normalization
+        run: npm run test:tax-api-integration
       - name: Enforce application architecture boundaries
         run: node scripts/verify-architecture-boundaries.mjs
       - name: Verify AI repository navigation, local imports and duplicate register
@@ -105,7 +107,10 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: Apply Controls migration and verify permissions, RLS, ingestion and incidents
+      - name: Apply Controls and Part 2 cache-vault migrations with integration tests
         env:
           PGPASSWORD: postgres
-        run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/owner-controls-migration-test.sql
+        run: |
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/owner-controls-migration-test.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261215000400_part2_api_integration_cache_vault.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/api-cache-vault.integration.sql

@@ -121,6 +121,14 @@ jobs:
           CANDIDATE_PGPORT: "5434"
         run: node scripts/verify-migration-replay.mjs
 
+      - name: Verify Part 2 API cache vault atomic database helpers
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/api-cache-vault.integration.sql
+
       - name: Apply post-manifest production migrations to disposable candidate
         env:
           PGHOST: 127.0.0.1
