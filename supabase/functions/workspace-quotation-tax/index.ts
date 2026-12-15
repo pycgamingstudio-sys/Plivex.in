@@ -87,7 +87,7 @@ Deno.serve(async(req:Request)=>{
     if(regional&&!/^[A-Z]{2}$/.test(jurisdictionId))
       return json({error:"Enter the customer state or province for this quotation"},422,origin);
     const taxCode=String(body.tax_code||"").trim();
-    const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard"));
+    const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard")).replace("standard-rated","standard");
     const authorization=req.headers.get("Authorization")||"";
     const supabaseUrl=Deno.env.get("SUPABASE_URL")||"";
     const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
