@@ -193,7 +193,8 @@ Deno.serve(async (req: Request) => {
   } catch (error) {
     const code = error instanceof ProviderError ? error.code : (error instanceof Error ? error.message : "REQUEST_FAILED");
     const status = code === "AUTH_REQUIRED" ? 401 : code === "ACCESS_DENIED" || code === "WORKSPACE_MEMBERSHIP_REQUIRED" ? 403 :
-      code === "WORKSPACE_NOT_FOUND" ? 404 : code === "SERVICE_NOT_CONFIGURED" ? 503 : 400;
+      code === "WORKSPACE_NOT_FOUND" ? 404 : code === "MONTHLY_QUOTA_LIMIT_REACHED" ? 429 :
+      code === "SERVICE_NOT_CONFIGURED" || code.startsWith("UPSTREAM_") || code.startsWith("CACHE_") || code.startsWith("QUOTA_") ? 503 : 400;
     console.error("tax_api_integration_request_failed", { code });
     return json({ ok: false, error: code, degraded: false }, status, origin);
   }
