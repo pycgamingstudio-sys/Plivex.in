@@ -93,7 +93,8 @@ Deno.serve(async (req: Request) => {
       // any US tax unless destination city/county and seller collection duty
       // are explicitly confirmed for this transaction.
       const usTaxConfirmationsPresent = countryCode !== "US" || hasUsInvoiceTaxConfirmations(taxConfig);
-      const taxRateSource = getTaxRateSource(countryCode);\n      const apiResolution = taxRateSource === "api" ? await resolveApiTaxRate({
+      const taxRateSource = getTaxRateSource(countryCode);
+      const apiResolution = taxRateSource === "api" ? await resolveApiTaxRate({
         supabaseUrl: url,
         anonKey: anon,
         authorization,
@@ -106,7 +107,7 @@ Deno.serve(async (req: Request) => {
         taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
         nexusConfirmed: taxConfig.nexusConfirmed === true,
         productTaxabilityConfirmed: taxConfig.productTaxabilityConfirmed === true,
-      });
+      }) : null;
       const resolved = !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." } : apiResolution ? {
         ok: true as const,
         mode: "verified" as const,
