@@ -40,7 +40,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
           country_code, currency_code, jurisdiction_id, tax_code, version: "test-1",
           treatment: "standard", effective_from: "2026-01-01", effective_to: null,
           reviewed_on: "2026-01-01", reviewed_by: "Fixture reviewer", source_url: "https://example.invalid/tax",
-          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: false })),
+          status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: country_code === "US" })),
         }] : [],
     };
     if (!(url.pathname in responses)) throw new Error("Unexpected test request " + url.pathname);
