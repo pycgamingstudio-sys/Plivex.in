@@ -49,6 +49,7 @@ test("US API rate requires postal code and explicit nexus and taxability confirm
     assert.equal(calls, 0);
     const result = await resolveApiTaxRate({ ...us, nexusConfirmed: true, productTaxabilityConfirmed: true });
     assert.equal(result.component.rateBps, 775);
+    assert.equal(result.component.baselineOnly, true);
     assert.equal(calls, 1);
   } finally { globalThis.fetch = originalFetch; }
 });
