@@ -89,6 +89,16 @@ Deno.serve(async (req: Request) => {
           : countryCode;
       const draftMode = isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES"));
       const taxTreatment = String(taxConfig.taxTreatment || "standard").replace("standard-rated", "standard");
+      // US state/postal rates are estimates only. Do not resolve or calculate
+      // any US tax unless destination city/county and seller collection duty
+      // are explicitly confirmed for this transaction.
+      const usTaxConfirmationsPresent = countryCode !== "US" || (
+        Boolean(String(taxConfig.destinationJurisdiction?.city || "").trim()) &&
+        Boolean(String(taxConfig.destinationJurisdiction?.county || "").trim()) &&
+        taxConfig.collectionObligationAttested === true &&
+        taxConfig.nexusConfirmed === true &&
+        taxConfig.productTaxabilityConfirmed === true
+      );
       const apiResolution = await resolveApiTaxRate({
         supabaseUrl: url,
         anonKey: anon,
@@ -103,7 +113,7 @@ Deno.serve(async (req: Request) => {
         nexusConfirmed: taxConfig.nexusConfirmed === true,
         productTaxabilityConfirmed: taxConfig.productTaxabilityConfirmed === true,
       });
-      const resolved = apiResolution ? {
+      const resolved = !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." } : apiResolution ? {
         ok: true as const,
         mode: "verified" as const,
         rule: {
