@@ -5,7 +5,7 @@ import { classifyNovaScheduledPrompt, nextNovaRunAt } from "../../shared/nova-sc
 import { normalizeNovaConfirmationResult } from "./confirmation-result.mjs";
 
 export function createPlivexNovaUiAdapter({ workspaceId, userId, countryCode }) {
-  const backend = createNovaAdapter({ workspaceId, userId });
+  const backend = createNovaAdapter({ workspaceId, userId, countryCode });
   const pending = new Map();
 
   return {
