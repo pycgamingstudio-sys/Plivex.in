@@ -209,7 +209,12 @@ begin
   if v_saved.id is null then raise exception 'Invoice draft could not be saved'; end if;
   select * into v_invoice from public.invoices where id=v_saved.id and workspace_id=v_workspace for update;
   v_subtotal_minor := round(v_invoice.subtotal*100)::bigint;
-  v_discount_minor := round(v_invoice.discount*100)::bigint;
+  v_discount_minor := case when v_invoice.discount_type = 'percent'
+    then round(v_subtotal_minor * greatest(0, v_invoice.discount) / 100)::bigint
+    else round(greatest(0, v_invoice.discount) * 100)::bigint end;
+  if v_discount_minor > v_subtotal_minor then
+    raise exception using errcode='22023', message='Invoice discount exceeds the saved subtotal';
+  end if;
   if coalesce(v_tax_calculation->>'priceMode','exclusive') = 'inclusive' then
     if v_total_minor <> v_subtotal_minor - v_discount_minor
       or (v_tax_calculation->>'taxableMinor')::bigint <> v_subtotal_minor - v_discount_minor - v_tax_minor then
