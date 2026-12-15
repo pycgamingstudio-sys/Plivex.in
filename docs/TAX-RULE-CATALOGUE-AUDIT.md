@@ -29,13 +29,27 @@ The server-side `save-invoice` flow imports `resolveSupabaseTaxRule` and reads `
 - GB, AE, AU and SG: the resolver selects the effective country/treatment row.
 - US: the code deliberately does not treat the database row as an automatic verified registry rule; it keeps the invoice in the manual calculation path.
 
+## Source-quality improvements implemented in Part 1
+
+The resolver now attributes Canadian provincial components to primary provincial sources:
+- British Columbia PST: BC Laws, Provincial Sales Tax Act, section 34 (general 7% rate).
+- Manitoba RST: Manitoba Finance, Retail Sales Tax (general 7%; calculated before GST).
+- Saskatchewan PST: Saskatchewan eTax Services / Ministry of Finance (general 6%; GST excluded from PST base).
+- Quebec QST: Revenu Québec's historical rate table (QST 9.975% since 2013-01-01).
+- Federal GST/HST components continue to use CRA's current rate and place-of-supply page.
+
+The resolver also fails closed for US rows, even if a caller tries to invoke it: the 53 state-level baselines are not complete destination tax calculations. The existing invoice flow's manual US path remains unchanged.
+
+A historical date gap was found in Nova Scotia: the published 14% HST row begins on 2020-01-01, but CRA states the 14% rate took effect on 2025-04-01 (the prior rate was 15%). Because published rule rows are immutable, the resolver now refuses Nova Scotia invoices dated before 2025-04-01 rather than silently applying 14% to the earlier period. A reviewed historical version must be added through a future versioned publication workflow.
+
 ## Quality and coverage findings
 
 1. **US — 53 records need stronger source/coverage evidence before automatic use.** All 53 cite `https://www.taxadmin.org/state-tax-agencies`, which is a directory of state tax agencies rather than the primary state authority page establishing each specific rate. The records represent state-level baselines; they do not encode county, city, district or other local rates, product taxability, sourcing, nexus or collection obligation. A 0% state component does not prove that no local tax applies.
 2. **Canada — provincial primary sources should be attached.** The province rows use the general CRA rate page as their source URL, including rows for PST/QST. Before treating each provincial component as independently source-verified, add the relevant provincial revenue authority source and review the effective date.
 3. **India — 8 rows are not 88 India rules.** They represent rate/split baselines. They do not map HSN/SAC product categories to legal taxability, exemptions, cess, reverse-charge applicability or notification-specific effective dates. The existing flow resolves explicit selected slabs; it does not infer the correct slab from an item description.
 4. **Meaning of verified.** The database status is a controlled publication state with an owner reviewer identity. It must not be described as GSTN/IRS/HMRC/FTA/CRA/ATO/IRAS validation, nor as proof of seller registration or tax eligibility.
-5. **Static code catalogue differs from the database.** `src/global/tax/tax-rule-registry.js` is a narrow source-controlled fallback/catalogue and does not contain all 88 production rows. The server resolver is the current database-backed path.
+5. **US rates remain baseline-only.** No automatic US tax calculation is permitted until official rate sources, local jurisdiction coverage, product taxability, sourcing and nexus logic are represented.
+6. **Static code catalogue differs from the database.** `src/global/tax/tax-rule-registry.js` is a narrow source-controlled fallback/catalogue and does not contain all 88 production rows. The server resolver is the current database-backed path.
 
 ## Safe next steps
 
