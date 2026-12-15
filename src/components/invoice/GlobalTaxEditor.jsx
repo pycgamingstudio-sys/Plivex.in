@@ -37,6 +37,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
       collectionObligationAttested: false,
       destinationJurisdiction: { state: "", county: "", city: "", province: "" },
       components: [{ id: "manual-tax-1", name: "", rateBps: 0 }],
+      reverseChargeEvidence: {},
     ...(invoice.globalTax || {}),
     taxDetailsConfirmed: invoice.globalTax?.taxDetailsConfirmed === true,
   };
@@ -145,6 +146,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
             {countryCode === "GB" && <option value="reduced">Reduced-rated · qualifying domestic fuel/power</option>}
             {["GB","AE","AU","SG"].includes(countryCode) && <option value="exempt">Exempt · qualifying supplies only</option>}
             {countryCode === "SG" && <option value="out-of-scope">Out of scope · qualifying overseas goods only</option>}
+            {["GB","AE"].includes(countryCode) && <option value="reverse-charge">Reverse charge · recipient accounts</option>}
           </select>
         </label>
         <label className={labelClass}>{format?.classificationLabel || "Goods/services tax category"}
@@ -161,10 +163,45 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
             {countryCode === "SG" && config.taxTreatment === "zero-rated" && <option value="SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES">Qualifying exports / international services</option>}
             {countryCode === "SG" && config.taxTreatment === "exempt" && <><option value="SG_EXEMPT_FINANCIAL_SERVICES">Qualifying exempt financial services</option><option value="SG_EXEMPT_RESIDENTIAL_PROPERTY">Qualifying residential property</option><option value="SG_EXEMPT_INVESTMENT_PRECIOUS_METALS">Qualifying investment precious metals</option></>}
             {countryCode === "SG" && config.taxTreatment === "out-of-scope" && <option value="SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS">Goods delivered from overseas to overseas</option>}
+            {countryCode === "GB" && config.taxTreatment === "reverse-charge" && <><option value="GB_REVERSE_CHARGE_CONSTRUCTION_STANDARD">Standard-rated CIS construction services</option><option value="GB_REVERSE_CHARGE_CONSTRUCTION_REDUCED">Reduced-rated CIS construction services</option></>}
+            {countryCode === "AE" && config.taxTreatment === "reverse-charge" && <><option value="AE_REVERSE_CHARGE_PRECIOUS_METALS_STONES">Qualifying precious metals / stones</option><option value="AE_REVERSE_CHARGE_ELECTRONIC_DEVICES">Qualifying electronic devices</option></>}
           </select>
         </label>
       </div>
 
+      {config.taxTreatment === "reverse-charge" && ["GB","AE"].includes(countryCode) && (
+        <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+          <p className="font-bold">Recipient evidence required — seller does not collect this tax.</p>
+          {countryCode === "GB" && <>
+            {[
+              ["recipientVatRegisteredConfirmed","Recipient VAT registration is confirmed"],
+              ["constructionIndustrySchemeConfirmed","The supply is within the Construction Industry Scheme"],
+              ["recipientNotEndUserConfirmed","Recipient is not an end user"],
+              ["supplyWithinConstructionIndustryScheme","The supply falls within the construction reverse-charge scope"],
+              ["employmentBusinessExcluded","The employment-business exclusion does not apply"],
+            ].map(([key,label]) => <label key={key} className="mt-2 flex items-start gap-2">
+              <input type="checkbox" checked={config.reverseChargeEvidence?.[key] === true} onChange={(e) => update({
+                reverseChargeEvidence:{ ...(config.reverseChargeEvidence || {}), [key]:e.target.checked },
+                taxDetailsConfirmed:false,
+              })} />
+              <span>{label}</span>
+            </label>)}
+          </>}
+          {countryCode === "AE" && <>
+            {[
+              ["recipientVatRegisteredConfirmed","Recipient VAT registration is confirmed"],
+              ["recipientIntendedResaleOrManufacture","Recipient intends resale or manufacturing use"],
+              ["recipientDeclarationReceived","Required recipient declaration has been received before supply"],
+            ].map(([key,label]) => <label key={key} className="mt-2 flex items-start gap-2">
+              <input type="checkbox" checked={config.reverseChargeEvidence?.[key] === true} onChange={(e) => update({
+                reverseChargeEvidence:{ ...(config.reverseChargeEvidence || {}), [key]:e.target.checked },
+                taxDetailsConfirmed:false,
+              })} />
+              <span>{label}</span>
+            </label>)}
+          </>}
+        </div>
+      )}
       <div className="mt-3 rounded-lg bg-muted/40 p-3 text-xs">
         <label className="flex min-h-11 cursor-pointer items-start gap-3">
           <input
