@@ -257,6 +257,8 @@ begin
     'subtotal_minor',v_subtotal_minor,
     'discount_minor',v_discount_minor,
     'tax_minor',v_tax_minor,
+    'taxValue',v_tax_minor::numeric/100,
+    'tax_value',v_tax_minor::numeric/100,
     'total_minor',v_total_minor,
     'seller',jsonb_build_object(
       'legalName',v_profile.name,'legal_name',v_profile.name,'address',v_profile.address,
