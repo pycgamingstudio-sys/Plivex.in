@@ -86,6 +86,8 @@ test("Quotation-to-invoice conversion carries the saved tax context and estimate
   assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
   assert.match(salesTab, /discountType: usePercentDiscount \? "percent" : "flat"/);
   assert.match(salesTab, /Shipping from quotation/);
+  assert.match(salesTab, /globalDraftRequestId: null/);
+  assert.match(salesTab, /id: null/);
   assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
 });
 
