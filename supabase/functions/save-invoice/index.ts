@@ -432,7 +432,19 @@ Deno.serve(async (req: Request) => {
     if (readError || !invoice) return json({ error: "Invoice saved but could not be reloaded." }, 500, origin);
     return json({ invoice }, 200, origin);
   } catch (error) {
-    console.error("save-invoice failed", error);
-    return json({ error: "Something went wrong while saving the invoice." }, 500, origin);
+    const code = error instanceof Error ? error.message : "INVOICE_SAVE_FAILED";
+    console.error("save-invoice failed", { code });
+    const providerFailure = [
+      "TAX_API_PROVIDER_UNAVAILABLE","TAX_API_INVALID_RESPONSE","TAX_API_CACHE_NOT_FRESH",
+      "TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD","TAX_API_INVALID_RATE",
+      "TAX_API_RATE_NOT_FOUND_FOR_PROVINCE_DATE","TAX_API_INVALID_CANADIAN_COMPONENTS",
+      "TAX_API_CANADIAN_TOTAL_MISMATCH","MONTHLY_QUOTA_LIMIT_REACHED",
+    ].includes(code);
+    return json({
+      error: providerFailure
+        ? "A current matching tax-provider result is unavailable. The invoice remains a draft; retry after the provider is available or review the tax manually."
+        : "Something went wrong while saving the invoice.",
+      code,
+    }, providerFailure ? 503 : 500, origin);
   }
 });
