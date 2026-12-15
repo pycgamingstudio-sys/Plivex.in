@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 const migration = readFileSync(new URL("../../../supabase/migrations/20261120043115_unified_workspace_commercial_invoice_issuance.sql", import.meta.url), "utf8");
 const taxMigration = readFileSync(new URL("../../../supabase/migrations/20261215090000_main_workspace_tax_invoice_issuance.sql", import.meta.url), "utf8");
 const edge = readFileSync(new URL("../../../supabase/functions/save-invoice/index.ts", import.meta.url), "utf8");
+const quotationModal = readFileSync(new URL("../../components/dashboard/sales/QuotationModal.jsx", import.meta.url), "utf8");
+const salesTab = readFileSync(new URL("../../components/dashboard/SalesTab.jsx", import.meta.url), "utf8");
 const home = readFileSync(new URL("../../pages/Home.jsx", import.meta.url), "utf8");
 const stores = readFileSync(new URL("../../lib/stores.js", import.meta.url), "utf8");
 const sharing = readFileSync(new URL("../../lib/invoiceShare.js", import.meta.url), "utf8");
@@ -74,6 +76,15 @@ test("Main Workspace renders issued PDF state only after server confirms issuanc
   assert.match(home, /\["not_applicable","calculated"\]\.includes\(globalTaxCalculation\.status\)/);
   assert.match(home, /globalTaxCalculation\.status === "calculated" \? "tax_invoice"/);
   assert.match(home, /const issuedInvoice = saved\.issued/);
+});
+
+test("Quotation-to-invoice conversion carries the saved tax context and estimate for fresh invoice recalculation", () => {
+  assert.match(quotationModal, /taxContext:\s*\{/);
+  assert.match(quotationModal, /destinationJurisdiction:/);
+  assert.match(quotationModal, /collectionObligationAttested:collectionAttested/);
+  assert.match(salesTab, /globalTax: qt\.taxContext \|\| draft\.globalTax/);
+  assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
+  assert.match(salesTab, /discountType: usePercentDiscount \? "percent" : "flat"/);
 });
 
 test("Unified invoice sharing uses the canonical public invoice ledger for every country", () => {
