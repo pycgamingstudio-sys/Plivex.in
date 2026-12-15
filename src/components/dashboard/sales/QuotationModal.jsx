@@ -31,6 +31,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const [collectionAttested, setCollectionAttested] = useState(false);
   const [nexusConfirmed, setNexusConfirmed] = useState(false);
   const [productTaxabilityConfirmed, setProductTaxabilityConfirmed] = useState(false);
+  const [shippingTaxable, setShippingTaxable] = useState(null);
   const [pricing, setPricing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -51,7 +52,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const total = afterDisc + tax + shipping;
 
   const pricingKey = JSON.stringify([workspaceId, countryCode, currencyCode, form.items,
-    form.taxRate, form.pctDiscount, form.flatDiscount, form.shipping, destination, supply, taxCity, taxCounty, taxPostalCode, collectionAttested, nexusConfirmed, productTaxabilityConfirmed]);
+    form.taxRate, form.pctDiscount, form.flatDiscount, form.shipping, shippingTaxable, destination, supply, taxCity, taxCounty, taxPostalCode, collectionAttested, nexusConfirmed, productTaxabilityConfirmed]);
   const currentPricing = pricing?.key === pricingKey ? pricing.result : null;
   const calculate = async () => {
     setBusy(true);
@@ -81,6 +82,8 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       const { data, error: failure } = await supabase.functions.invoke("workspace-quotation-tax", { body: {
         action: "calculate", workspace_id: workspaceId, currency_code: currencyCode, issue_date: issueDate,
         items, discount_minor: Number(discount), shipping_minor: toMinor(form.shipping),
+        shipping_taxable: Number(form.shipping) > 0 ? shippingTaxable === true : false,
+        shipping_taxability_confirmed: Number(form.shipping) <= 0 || shippingTaxable !== null,
         tax_jurisdiction_id: regional ? destination.trim().toUpperCase() : undefined,
         tax_code: isIndia ? "GST_" + form.taxRate : undefined,
         india_supply_type: isIndia ? supply : undefined,
@@ -197,6 +200,14 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
         {adv && (
           <div className="mt-2 grid gap-3 rounded-xl border border-[#E5E7EB] p-3 sm:grid-cols-2">
             <label className="block text-[12px] font-semibold text-slate-500">Shipping / handling ({currencyCode})<input type="number" className={inputCls} value={form.shipping} onChange={(e) => set("shipping", e.target.value)} placeholder="0" /></label>
+           {taxMode === "published" && shipping > 0 && <label className="block text-[12px] font-semibold text-slate-500">Shipping tax treatment
+             <select className={inputCls} value={shippingTaxable === null ? "" : shippingTaxable ? "taxable" : "not_taxable"} onChange={(e) => setShippingTaxable(e.target.value === "" ? null : e.target.value === "taxable")}>
+               <option value="">Select after checking destination rules</option>
+               <option value="taxable">Shipping is taxable</option>
+               <option value="not_taxable">Shipping is not taxable</option>
+             </select>
+             <span className="mt-1 block font-normal text-slate-500">Confirm the shipping treatment for the destination and supply; Plivex does not infer it.</span>
+           </label>
             <label className="block text-[12px] font-semibold text-slate-500">Flat discount ({currencyCode})<input type="number" className={inputCls} value={form.flatDiscount} onChange={(e) => set("flatDiscount", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Percentage discount (%)<input type="number" className={inputCls} value={form.pctDiscount} onChange={(e) => set("pctDiscount", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Bank account<select className={inputCls} value={form.bank} onChange={(e) => set("bank", e.target.value)}><option value="">Select account</option>{BANKS.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
