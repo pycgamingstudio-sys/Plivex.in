@@ -284,17 +284,18 @@ Deno.serve(async (req: Request) => {
           },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
           if (!resolved.ok) return globalJson({error:resolved.message || "No effective workspace tax rule is available.",code:resolved.code},422,origin);
           let components = resolved.rule.components;
+          const baselineOnly = components.every((component:any) => component.baselineOnly === true);
           if (countryCode === "IN") {
             const supplyType = String(tax.india_supply_type || "").toUpperCase();
             const combinedRate = components.reduce((sum:any,component:any)=>sum + Number(component.rateBps),0);
             if (supplyType === "INTRA") {
               if (combinedRate % 2 !== 0) return globalJson({error:"This GST rate cannot be split evenly into CGST and SGST."},422,origin);
               components = [
-                {id:"CGST",name:"CGST",rateBps:combinedRate/2,source:resolved.rule.source},
-                {id:"SGST",name:"SGST",rateBps:combinedRate/2,source:resolved.rule.source},
+                {id:"CGST",name:"CGST",rateBps:combinedRate/2,source:resolved.rule.source,baselineOnly},
+                {id:"SGST",name:"SGST",rateBps:combinedRate/2,source:resolved.rule.source,baselineOnly},
               ];
             } else if (supplyType === "INTER") {
-              components = [{id:"IGST",name:"IGST",rateBps:combinedRate,source:resolved.rule.source}];
+              components = [{id:"IGST",name:"IGST",rateBps:combinedRate,source:resolved.rule.source,baselineOnly}];
             } else return globalJson({error:"Choose same-state (CGST + SGST) or inter-state (IGST) supply."},422,origin);
           }
           const taxResult = calculateInvoiceTaxMinor({
