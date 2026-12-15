@@ -85,8 +85,10 @@ export async function resolveSupabaseTaxRule(
               countryCode,currencyCode:COUNTRY_CURRENCY[countryCode],jurisdictionId,
               treatment:staticRule.rule.treatment,taxCategoryId:staticRule.rule.taxCategoryId,
               effectiveFrom:staticRule.rule.effectiveFrom,effectiveTo:staticRule.rule.effectiveTo ?? null,
-              source:staticRule.rule.source,reviewedOn:staticRule.rule.reviewedOn,
-              reviewedBy:staticRule.rule.reviewedBy,status:"verified",
+              source:staticRule.rule.source,sourceAuthority:staticRule.rule.sourceAuthority,
+              scope:staticRule.rule.scope,coverage:staticRule.rule.coverage,
+              reviewedOn:staticRule.rule.reviewedOn,reviewedBy:staticRule.rule.reviewedBy,
+              status:"verified",verified:true,
               components:staticRule.rule.components.map((component: any) => ({
                 id:String(component.id),name:String(component.name || component.id),
                 rateBps:Number(component.rateBps),source:String(component.source || staticRule.rule.source),
