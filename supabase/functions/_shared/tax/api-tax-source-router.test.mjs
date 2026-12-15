@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveApiTaxRate } from "./api-tax-source-router.mjs";
+import { hasUsInvoiceTaxConfirmations } from "./api-tax-source-router.mjs";
 
 const input = {
   supabaseUrl: "https://example.supabase.co",
@@ -104,4 +105,24 @@ test("invalid, zero and unsupported API rates fail closed to DB fallback", async
     assert.equal(await resolveApiTaxRate(input), null);
     assert.equal(await resolveApiTaxRate({ ...input, countryCode: "CA" }), null);
   } finally { globalThis.fetch = originalFetch; }
+});
+
+test("US invoice tax requires city, county, collection obligation, nexus and product taxability", () => {
+  const valid = {
+    destinationJurisdiction: { city: "Atlanta", county: "Fulton" },
+    collectionObligationAttested: true,
+    nexusConfirmed: true,
+    productTaxabilityConfirmed: true,
+  };
+  assert.equal(hasUsInvoiceTaxConfirmations(valid), true);
+  for (const patch of [
+    { destinationJurisdiction: { county: "Fulton" } },
+    { destinationJurisdiction: { city: "Atlanta" } },
+    { collectionObligationAttested: false },
+    { nexusConfirmed: false },
+    { productTaxabilityConfirmed: false },
+  ]) {
+    assert.equal(hasUsInvoiceTaxConfirmations({ ...valid, ...patch }), false);
+  }
+  assert.equal(hasUsInvoiceTaxConfirmations({ ...valid, destinationJurisdiction: {} }), false);
 });

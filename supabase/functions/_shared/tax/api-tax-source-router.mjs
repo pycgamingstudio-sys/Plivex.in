@@ -1,3 +1,12 @@
+export function hasUsInvoiceTaxConfirmations(taxConfig) {
+  const jurisdiction = taxConfig?.destinationJurisdiction || {};
+  return Boolean(String(jurisdiction.city || "").trim())
+    && Boolean(String(jurisdiction.county || "").trim())
+    && taxConfig?.collectionObligationAttested === true
+    && taxConfig?.nexusConfirmed === true
+    && taxConfig?.productTaxabilityConfirmed === true;
+}
+
 /**
  * API-first tax-rate lookup for treatments that can be safely mapped.
  * Rate APIs do not establish nexus or product taxability; US use requires
