@@ -101,7 +101,7 @@ test("invalid provider rates fail closed instead of silently using a DB baseline
   }), { status: 200 });
   try {
     await assert.rejects(() => resolveApiTaxRate(input), /TAX_API_INVALID_RATE/);
-    await assert.rejects(() => resolveApiTaxRate({ ...input, countryCode: "CA" }), /CANADIAN_PROVINCE_REQUIRED/);
+    await assert.rejects(() => resolveApiTaxRate({ ...input, countryCode: "CA", jurisdictionId: "" }), /CANADIAN_PROVINCE_REQUIRED/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
