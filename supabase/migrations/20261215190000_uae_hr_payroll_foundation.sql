@@ -300,6 +300,6 @@ begin
  return jsonb_build_object('ok',true,'rule_id',r,'verified',true);
 end; $;
 revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) from public,anon,authenticated;
-grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid) to authenticated;
+grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) to authenticated;
 
 commit;
