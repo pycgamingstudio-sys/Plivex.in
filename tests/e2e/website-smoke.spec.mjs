@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import { readFileSync } from "node:fs";
 
 const publicRoutes = [
   "/",
@@ -17,6 +18,9 @@ const publicRoutes = [
   "/sign/qa-smoke-token",
   "/supplier-onboarding/qa-smoke-token",
 ];
+
+const moduleRegistrySource = readFileSync(new URL("../../src/lib/moduleRegistry.js", import.meta.url), "utf8");
+const registeredModuleRoutes = [...moduleRegistrySource.matchAll(/entry\("[^"]+",\s*"[^"]+",\s*"[^"]+",\s*"([^"]+)"/g)].map(match => match[1]);
 
 const authenticatedRoutes = [
   "/dashboard",
@@ -55,7 +59,7 @@ for (const route of publicRoutes) {
   });
 }
 
-for (const route of authenticatedRoutes) {
+for (const route of [...new Set([...authenticatedRoutes, ...registeredModuleRoutes])]) {
   test(`workspace route ${route} resolves safely for an unauthenticated visitor`, async ({ page }) => {
     const errors = [];
     page.on("pageerror", (error) => errors.push(error.message));

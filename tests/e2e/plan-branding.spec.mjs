@@ -225,3 +225,16 @@ test("Step 6 modules fit a 360px viewport without page-level horizontal overflow
     expect(overflow, "horizontal overflow on " + route).toBe(false);
   }
 });
+
+test("all registered module destinations render at 360px without page-level horizontal overflow", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const registry = readFileSync(new URL("../../src/lib/moduleRegistry.js", import.meta.url), "utf8");
+  const routes = [...registry.matchAll(/entry\("[^"]+",\s*"[^"]+",\s*"[^"]+",\s*"([^"]+)"/g)].map(match => match[1]);
+  for (const route of [...new Set(routes)]) {
+    await page.goto(route, { waitUntil: "domcontentloaded" });
+    await expect.poll(async () => (await page.locator("body").innerText()).trim().length).toBeGreaterThan(0);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 2);
+    expect(overflow, "horizontal overflow on module route " + route).toBe(false);
+  }
+});

@@ -13,7 +13,7 @@ Evidence below is verified against the files and commit history in PR #440. PART
 |3|Navigation shell|DONE|a92d6b15a8|src/components/workspace/WorkspaceHeader.jsx; src/components/MobileWorkspaceNav.jsx; src/global/tests/workspace-navigation-experience.test.mjs. Shell exists; navigation gaps remain.|
 |4|All Apps|DONE|9560bee857|src/pages/WorkspaceApps.jsx; src/App.jsx; src/lib/nav.js|
 |5|Home|DONE|cd9af3fd49|src/components/dashboard/DashboardTab.jsx; HomePins.jsx; ModuleSummaries.jsx; TodayBriefing.jsx; homePreferences.test.mjs|
-|6|Merges|IN PROGRESS|pending|src/components/invoice/InvoiceNavigation.jsx; ReminderCentre.jsx; src/pages/InvoiceHistory.jsx. Banking, WhatsApp and Admin hub gaps remain.|
+|6|Merges|DONE|82f1025805|src/components/invoice/InvoiceNavigation.jsx; ReminderCentre.jsx; src/pages/InvoiceHistory.jsx. Banking, WhatsApp and Admin hub gaps remain.|
 |7|Standard page layouts|NOT STARTED|—|No group-by-group PageShell rollout evidence in PR #440.|
 |8|Record page template|NOT STARTED|—|No shared Overview/Activity/Related/Files/Notes template evidence.|
 |9|Command bar and notifications|PARTIAL|44f01fb78f|src/components/workspace/WorkspaceSearch.jsx; WorkspaceHeader.jsx. Search/shortcut shell exists; full action execution and notification centre remain.|
@@ -31,7 +31,7 @@ PR: [#440](https://github.com/pycgamingstudio-sys/Plivex.in/pull/440)
 
 ## IN PROGRESS
 Branch: feature/enterprise-ui. PR #440 remains open and draft; current source parent before this batch: 56d555f3e4c2b9c8e282f0854cec7d19bd5b2d6b.
-Step 3: all registered module routes now derive their five-destination active state from the module registry; legacy aliases remain supported and focused route-mapping coverage is added. Browser/device verification remains unverified. Step 6: Banking exposes Import/Match/Reconcile/Adjustments; invoice tabs persist across Sales, History and Shared links; Reminders exposes history/settings; WhatsApp has its dedicated route; Admin hub links expose Business profile, Workspace settings, Plan & billing, Security, Enterprise controls, Approval queue and Help center. Step 12 has registered-module route inventory, legacy canonical redirects, expanded route smoke coverage and 360px E2E checks.
+Step 3: all registered module routes now derive their five-destination active state from the module registry; legacy aliases remain supported and focused route-mapping coverage is added. Browser/device verification remains unverified. Step 6: Banking exposes Import/Match/Reconcile/Adjustments; invoice tabs persist across Sales, History and Shared links; Reminders exposes history/settings; WhatsApp has its dedicated route; Admin hub links expose Business profile, Workspace settings, Plan & billing, Security, Enterprise controls, Approval queue and Help center. Step 12 has registered-module route inventory, legacy canonical redirects and expanded route smoke coverage; current batch adds 360px E2E coverage for every registered module destination.
 Step 7 Phase A scope is Sell then Customers only. Step 12 Phase A scope: every Apps/search/navigation link opens a real page and legacy URLs redirect.
 Step 8, 9 and 11 are LATER; Step 10 is CANCELLED.
 
@@ -58,7 +58,7 @@ Earlier handoff records 21 focused checks and mocked Chromium checks at 360/390/
 ## UNVERIFIED / KNOWN BUGS
 - Browser-test coverage for the current navigation change is UNVERIFIED. No browser/device verification is claimed.
 - Step 3 registered-module destination mapping is covered in source and focused regression assertions; real browser/device verification remains UNVERIFIED.
-- Step 6 navigation coverage: Banking Import/Match/Reconcile/Adjustments anchors, invoice tabs on Sales/History/Shared links, Reminder history/settings, WhatsApp platform route, Admin hub destinations. Mocked E2E navigation and 360px overflow checks are added; real account/device testing remains UNVERIFIED.
+- Step 6 navigation coverage: Banking Import/Match/Reconcile/Adjustments anchors, invoice tabs on Sales/History/Shared links, Reminder history/settings, WhatsApp platform route, Admin hub destinations. Mocked E2E navigation and 360px checks across all Step 6 modules passed on the previous checked commit; real account/device testing remains UNVERIFIED.
 - Step 7 Sell and Customers rollout is not started; all other Step 7 groups are outside Phase A.
 - Step 8 and Step 9 are LATER; Step 11 is LATER; Step 10 is CANCELLED.
 - Step 11 full-screen dark-mode, accessibility, loading/empty/error and performance coverage is unverified.
@@ -119,3 +119,9 @@ Report in simple Hinglish with phone checks, unverified items and the next step.
 - Simplify the mocked Reminder destination URL assertion to avoid an over-escaped regular-expression delimiter.
 
 - E2E navigation check now selects the visible invoice tab bar because Sales renders responsive desktop/mobile navigation copies; the page-level route behavior itself passed until strict locator resolution.
+
+
+## CURRENT BATCH — Full module route viewport coverage
+- Source parent: 82f1025805be36ffa4c4f05ddd94ee307b693adf. Step 6 CI and CodeQL passed; isolated PR preview succeeded. The only failed hosted workflows are the excluded US tax baseline tests and existing tax-api-integration Edge Function typecheck.
+- Expand Step 12 route smoke to derive every registered module route from moduleRegistry; add a signed-in mocked 360px viewport sweep across all unique registered destinations.
+- No product logic, data, permissions, billing, tax, ledger, Nova, production or deployment changes.
