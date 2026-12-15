@@ -242,4 +242,133 @@ end; $$;
 revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid,jsonb) to authenticated;
 
+
+create function public.main_workspace_hr_uae_wps_provider_create(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); code text:=lower(btrim(v->>'provider_code'));
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.manage') then
+    raise exception using errcode='42501',message='hr_access_denied';
+  end if;
+  if not exists(select 1 from public.workspace_settings
+    where workspace_id=w and country_code='AE' and business_os_hr_enabled) then
+    raise exception 'uae_workspace_required';
+  end if;
+  if code !~ '^[a-z0-9_]{2,40} or nullif(btrim(v->>'provider_name'),'') is null
+     or v->>'integration_mode' not in ('api','sif_file') then
+    raise exception 'invalid_wps_provider_configuration';
+  end if;
+  insert into public.workspace_hr_uae_wps_providers(id,workspace_id,provider_code,provider_name,integration_mode,created_by)
+    values(coalesce(k,gen_random_uuid()),w,code,btrim(v->>'provider_name'),v->>'integration_mode',actor);
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.wps.provider.create','hr_uae_wps_provider',coalesce(k,gen_random_uuid())::text,k,
+      jsonb_build_object('provider_code',code,'integration_mode',v->>'integration_mode'));
+  return jsonb_build_object('ok',true,'provider_code',code,'status','unconfigured');
+end; $;
+revoke all on function public.main_workspace_hr_uae_wps_provider_create(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_wps_provider_create(text,uuid,jsonb) to authenticated;
+
+create function public.main_workspace_hr_uae_payout_ref_set(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; code text:=lower(btrim(v->>'provider_code'));
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.manage') then
+    raise exception using errcode='42501',message='hr_access_denied';
+  end if;
+  if not exists(select 1 from public.workspace_hr_uae_profiles where workspace_id=w and employee_id=emp) then
+    raise exception 'uae_employee_required';
+  end if;
+  if not exists(select 1 from public.workspace_hr_uae_wps_providers
+    where workspace_id=w and provider_code=code and status in ('sandbox','active')
+      and provider_spec_verified_at is not null
+      and provider_spec_verified_at>=now()-interval '30 days') then
+    raise exception 'verified_wps_provider_required';
+  end if;
+  if nullif(btrim(v->>'provider_employee_ref'),'') is null then
+    raise exception 'provider_employee_reference_required';
+  end if;
+  insert into public.workspace_hr_uae_employee_payout_refs
+    (workspace_id,employee_id,provider_code,provider_employee_ref,account_last4,created_by)
+  values(w,emp,code,btrim(v->>'provider_employee_ref'),nullif(v->>'account_last4',''),actor)
+  on conflict(workspace_id,employee_id,provider_code) do update
+    set provider_employee_ref=excluded.provider_employee_ref,
+        account_last4=excluded.account_last4,verified_at=null,
+        created_by=actor,created_at=now();
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.wps.payout_ref.set','hr_uae_employee_payout_ref',emp::text,k,
+      jsonb_build_object('provider_code',code,'account_last4',nullif(v->>'account_last4','')));
+  return jsonb_build_object('ok',true,'employee_id',emp,'verified',false);
+end; $;
+revoke all on function public.main_workspace_hr_uae_payout_ref_set(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_payout_ref_set(text,uuid,jsonb) to authenticated;
+
+create function public.main_workspace_hr_uae_payout_ref_verify(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; code text:=lower(btrim(v->>'provider_code'));
+  ref_row public.workspace_hr_uae_employee_payout_refs%rowtype;
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.rules') then
+    raise exception using errcode='42501',message='hr_rule_access_denied';
+  end if;
+  select * into strict ref_row from public.workspace_hr_uae_employee_payout_refs
+    where workspace_id=w and employee_id=emp and provider_code=code for update;
+  if ref_row.created_by=actor then raise exception 'independent_payout_ref_review_required'; end if;
+  update public.workspace_hr_uae_employee_payout_refs set verified_at=now()
+    where workspace_id=w and employee_id=emp and provider_code=code;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.wps.payout_ref.verify','hr_uae_employee_payout_ref',emp::text,k,
+      jsonb_build_object('provider_code',code,'account_last4',ref_row.account_last4));
+  return jsonb_build_object('ok',true,'employee_id',emp,'verified',true);
+end; $;
+revoke all on function public.main_workspace_hr_uae_payout_ref_verify(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_payout_ref_verify(text,uuid,jsonb) to authenticated;
+
+create function public.main_workspace_hr_uae_wps_batch_prepare(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); run_id uuid:=(v->>'payroll_run_id')::uuid;
+  code text:=lower(btrim(v->>'provider_code')); run_row public.workspace_hr_payroll_runs%rowtype;
+  provider public.workspace_hr_uae_wps_providers%rowtype; employee_total integer; refs_total integer;
+  batch_status text; total_amount numeric(16,2);
+begin
+  if actor is null or not business_access.hr_permission(w,'hr.manage') then
+    raise exception using errcode='42501',message='hr_access_denied';
+  end if;
+  select * into strict run_row from public.workspace_hr_payroll_runs
+    where workspace_id=w and id=run_id and country_code='AE' and deleted_at is null for update;
+  if run_row.status<>'finalized' then raise exception 'finalized_uae_payroll_required'; end if;
+  select * into strict provider from public.workspace_hr_uae_wps_providers
+    where workspace_id=w and provider_code=code;
+  select count(*),coalesce(sum(net),0) into employee_total,total_amount
+    from public.workspace_hr_payslips where workspace_id=w and run_id=run_id and deleted_at is null;
+  if employee_total=0 then raise exception 'payroll_has_no_payslips'; end if;
+  select count(*) into refs_total from public.workspace_hr_payslips p
+    join public.workspace_hr_uae_employee_payout_refs r
+      on r.workspace_id=p.workspace_id and r.employee_id=p.employee_id
+      and r.provider_code=code and r.verified_at is not null
+    where p.workspace_id=w and p.run_id=run_id and p.deleted_at is null;
+  batch_status:=case
+    when provider.status<>'active' or provider.provider_spec_verified_at is null
+      or provider.provider_spec_verified_at<now()-interval '30 days'
+      then 'awaiting_provider_spec'
+    when refs_total<>employee_total then 'awaiting_employee_payout_refs'
+    else 'ready_for_adapter' end;
+  insert into public.workspace_hr_uae_wps_batches
+    (id,workspace_id,payroll_run_id,provider_code,period,status,provider_spec_version,
+     employee_count,total_net,created_by)
+  values(coalesce(k,gen_random_uuid()),w,run_id,code,run_row.period,batch_status,
+    provider.provider_spec_version,employee_total,total_amount,actor)
+  on conflict(workspace_id,payroll_run_id,provider_code) do update
+    set status=excluded.status,provider_spec_version=excluded.provider_spec_version,
+      employee_count=excluded.employee_count,total_net=excluded.total_net,updated_at=now()
+    where public.workspace_hr_uae_wps_batches.status in
+      ('awaiting_provider_spec','awaiting_employee_payout_refs','ready_for_adapter');
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+    values(w,actor,'hr.uae.wps.batch.prepare','hr_uae_wps_batch',coalesce(k,gen_random_uuid())::text,k,
+      jsonb_build_object('run_id',run_id,'provider_code',code,'status',batch_status,
+        'employee_count',employee_total,'total_net',total_amount));
+  return jsonb_build_object('ok',true,'status',batch_status,'employee_count',employee_total,'total_net',total_amount);
+end; $;
+revoke all on function public.main_workspace_hr_uae_wps_batch_prepare(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_wps_batch_prepare(text,uuid,jsonb) to authenticated;
+
 commit;
