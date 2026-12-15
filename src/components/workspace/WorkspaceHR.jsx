@@ -46,10 +46,11 @@ export default function WorkspaceHR(){
    const out=Object.fromEntries(queries.map(([k],i)=>[k,rows[i].data||[]]));
    out.uaeDocuments=rows[queries.length].data||[];
    out.uaePayItems=rows[queries.length+1].data||[];
-   setCountry(rows[queries.length+2].data?.country_code||"");
-   out.uaeProfiles=rows[queries.length+3].data||[];
-   out.members=(rows[queries.length+4].data||[]).map(m=>({id:m.user_id,name:m.name}));
-   const accounts=rows[queries.length+5].data||[];
+   out.uaeRules=rows[queries.length+2].data||[];
+   setCountry(rows[queries.length+3].data?.country_code||"");
+   out.uaeProfiles=rows[queries.length+4].data||[];
+   out.members=(rows[queries.length+5].data||[]).map(m=>({id:m.user_id,name:m.name}));
+   const accounts=rows[queries.length+6].data||[];
    out.expenses=accounts.filter(a=>a.account_type==="expense");out.liabilities=accounts.filter(a=>a.account_type==="liability");
    out.kinds=["PF","ESI","PT","TDS"].map(id=>({id,name:id}));setData(out);
   });return()=>{live=false;};
