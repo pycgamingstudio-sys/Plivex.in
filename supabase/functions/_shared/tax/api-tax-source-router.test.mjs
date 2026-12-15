@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { resolveApiTaxRate } from "./api-tax-source-router.mjs";
+import { hasUsInvoiceTaxConfirmations } from "./api-tax-source-router.mjs";
 
 const input = {
   supabaseUrl: "https://example.supabase.co",
