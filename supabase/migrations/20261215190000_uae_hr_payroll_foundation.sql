@@ -208,4 +208,61 @@ end; $;
 revoke all on function public.main_workspace_hr_uae_payroll_preview(text,uuid,date) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_payroll_preview(text,uuid,date) to authenticated;
 
+
+create table public.workspace_hr_uae_documents (
+ id uuid primary key default gen_random_uuid(),
+ workspace_id text not null references public.workspace_settings(workspace_id),
+ employee_id uuid not null,
+ document_type text not null check(document_type in ('passport','emirates_id','residence_visa','work_permit','labour_contract','medical_insurance','other')),
+ issue_date date,
+ expiry_date date,
+ issuing_authority text,
+ status text not null default 'active' check(status in ('active','expired','renewal_in_progress','cancelled')),
+ notes text,
+ created_by uuid not null references auth.users(id),
+ created_at timestamptz not null default now(),
+ foreign key(workspace_id,employee_id) references public.workspace_hr_employees(workspace_id,id),
+ check(expiry_date is null or issue_date is null or expiry_date>=issue_date)
+);
+create index hr_uae_documents_expiry on public.workspace_hr_uae_documents(workspace_id,expiry_date);
+alter table public.workspace_hr_uae_documents enable row level security;
+create policy hr_uae_documents_read on public.workspace_hr_uae_documents for select to authenticated
+ using(business_access.hr_permission(workspace_id,'hr.manage'));
+revoke all on public.workspace_hr_uae_documents from public,anon,authenticated;
+grant select on public.workspace_hr_uae_documents to authenticated;
+
+create function public.main_workspace_hr_uae_pay_item_create(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; item_id uuid:=coalesce(k,gen_random_uuid());
+begin
+ if actor is null or not business_access.hr_permission(w,'hr.manage') then raise exception using errcode='42501',message='hr_access_denied'; end if;
+ if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE' and business_os_hr_enabled) then raise exception 'uae_workspace_required'; end if;
+ if not exists(select 1 from public.workspace_hr_uae_profiles where workspace_id=w and employee_id=emp) then raise exception 'uae_employee_required'; end if;
+ insert into public.workspace_hr_uae_pay_items(workspace_id,employee_id,effective_from,effective_to,item_type,code,amount,taxable_or_wage_treatment,note,created_by)
+ values(w,emp,(v->>'effective_from')::date,nullif(v->>'effective_to','')::date,v->>'item_type',btrim(v->>'code'),
+  (v->>'amount')::numeric,coalesce(v->>'taxable_or_wage_treatment','requires_review'),nullif(v->>'note',''),actor);
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+ values(w,actor,'hr.uae.pay_item.create','hr_uae_pay_item',item_id::text,item_id,jsonb_build_object('employee_id',emp,'item_type',v->>'item_type'));
+ return jsonb_build_object('ok',true,'item_id',item_id);
+end; $;
+revoke all on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) to authenticated;
+
+create function public.main_workspace_hr_uae_document_create(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; doc_id uuid:=coalesce(k,gen_random_uuid());
+begin
+ if actor is null or not business_access.hr_permission(w,'hr.manage') then raise exception using errcode='42501',message='hr_access_denied'; end if;
+ if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE' and business_os_hr_enabled) then raise exception 'uae_workspace_required'; end if;
+ if not exists(select 1 from public.workspace_hr_uae_profiles where workspace_id=w and employee_id=emp) then raise exception 'uae_employee_required'; end if;
+ insert into public.workspace_hr_uae_documents(id,workspace_id,employee_id,document_type,issue_date,expiry_date,issuing_authority,status,notes,created_by)
+ values(doc_id,w,emp,v->>'document_type',nullif(v->>'issue_date','')::date,nullif(v->>'expiry_date','')::date,
+  nullif(v->>'issuing_authority',''),coalesce(v->>'status','active'),nullif(v->>'notes',''),actor);
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+ values(w,actor,'hr.uae.document.create','hr_uae_document',doc_id::text,doc_id,jsonb_build_object('employee_id',emp,'document_type',v->>'document_type'));
+ return jsonb_build_object('ok',true,'document_id',doc_id);
+end; $;
+revoke all on function public.main_workspace_hr_uae_document_create(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_document_create(text,uuid,jsonb) to authenticated;
+
 commit;
