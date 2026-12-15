@@ -4,8 +4,8 @@ begin;
 alter table public.invoices
   add column if not exists round_off_value numeric(18,4) not null default 0;
 
-insert into public.accounting_accounts(workspace_id,code,name,account_type,normal_balance,is_active)
-select w.workspace_id,'4190','Invoice Round-Off','revenue','credit',true
+insert into public.accounting_accounts(id,workspace_id,code,name,account_type,normal_balance,is_active)
+select gen_random_uuid(),w.workspace_id,'4190','Invoice Round-Off','revenue','credit',true
 from public.workspace_settings w
 on conflict (workspace_id,code) do nothing;
 
@@ -14,8 +14,8 @@ returns trigger language plpgsql security definer
 set search_path=pg_catalog,public
 as $function$
 begin
-  insert into public.accounting_accounts(workspace_id,code,name,account_type,normal_balance,is_active)
-  values(new.workspace_id,'4190','Invoice Round-Off','revenue','credit',true)
+  insert into public.accounting_accounts(id,workspace_id,code,name,account_type,normal_balance,is_active)
+  values(gen_random_uuid(),new.workspace_id,'4190','Invoice Round-Off','revenue','credit',true)
   on conflict(workspace_id,code) do nothing;
   return new;
 end;
