@@ -7,6 +7,9 @@ const migrationPath = new URL("../../supabase/migrations/20261215190000_uae_hr_p
 test("UAE HR schema supports non-login employees and explicitly separates employment frameworks", async () => {
   const sql = await readFile(migrationPath, "utf8");
   assert.match(sql, /alter column user_id drop not null/i);
+  assert.match(sql, /main_workspace_hr_uae_employee_create/);
+  assert.match(sql, /employee_code text not null/);
+  assert.match(sql, /employee_name,null,actor/);
   assert.match(sql, /'mohre_mainland','difc','adgm','other_free_zone'/);
   assert.match(sql, /'expatriate','uae_national','gcc_national'/);
   assert.match(sql, /workspace_hr_uae_statutory_rules/);
