@@ -69,7 +69,7 @@ test("assistant-chat supports real SSE deltas and final action envelope", () => 
   assert.match(source, /accept[\s\S]{0,80}text\/event-stream/);
   assert.match(source, /onTextChunk:\s*onTextChunk\s*\?/);
   assert.match(source, /\(chunk\)\s*=>\s*send\("delta",\s*\{\s*text:\s*chunk\s*\}\)/);
-  assert.match(source, /send\("complete",\s*data\)/);
+  assert.match(source, /send\("complete",[\s\S]{0,300}_httpStatus:\s*response\.status/);
   assert.match(source, /streamHeaders\.set\("Content-Type",\s*"text\/event-stream/);
 });
 
