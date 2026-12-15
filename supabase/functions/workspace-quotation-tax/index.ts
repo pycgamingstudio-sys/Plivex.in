@@ -96,7 +96,8 @@ Deno.serve(async(req:Request)=>{
     const authorization=req.headers.get("Authorization")||"";
     const supabaseUrl=Deno.env.get("SUPABASE_URL")||"";
     const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
-    const taxRateSource=getTaxRateSource(countryCode);\n    const apiResolution=taxRateSource==="api"?await resolveApiTaxRate({
+    const taxRateSource=getTaxRateSource(countryCode);
+    const apiResolution=taxRateSource==="api"?await resolveApiTaxRate({
       supabaseUrl,anonKey,authorization,countryCode,currencyCode,jurisdictionId,
       invoiceDate:body.issue_date,
       postalCode:body.tax_postal_code||body.destination_postal_code||null,
@@ -104,7 +105,7 @@ Deno.serve(async(req:Request)=>{
       taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
       nexusConfirmed:body.nexus_confirmed===true,
       productTaxabilityConfirmed:body.product_taxability_confirmed===true,
-    });
+    }):null;
     const resolved=apiResolution?{
       ok:true as const,mode:"verified" as const,
       rule:{
