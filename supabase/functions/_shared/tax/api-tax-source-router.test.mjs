@@ -45,7 +45,7 @@ test("US API rate requires postal code and explicit nexus and taxability confirm
   };
   try {
     const us = { ...input, countryCode: "US", jurisdictionId: "GA", postalCode: "30301" };
-    assert.equal(await resolveApiTaxRate(us), null);
+    await assert.rejects(() => resolveApiTaxRate(us), /US_TAX_PROVIDER_INPUT_REQUIRED/);
     assert.equal(calls, 0);
     const result = await resolveApiTaxRate({ ...us, nexusConfirmed: true, productTaxabilityConfirmed: true });
     assert.equal(result.component.rateBps, 775);
@@ -53,17 +53,14 @@ test("US API rate requires postal code and explicit nexus and taxability confirm
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("stale cache response can be used and is explicitly marked degraded", async () => {
+test("provider stale-cache responses are rejected instead of used for tax calculation", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
     ok: true, provider: "avatcado", cache_status: "FALLBACK_STALE", degraded: true,
     data: { source_updated_at: "2026-11-01T00:00:00Z", data: { standard_rate: 0.1, effective_from: "2026-01-01", effective_to: "2027-01-01" } },
   }), { status: 200 });
   try {
-    const result = await resolveApiTaxRate({ ...input, countryCode: "AU", currencyCode: "AUD" });
-    assert.equal(result.component.rateBps, 1000);
-    assert.equal(result.cacheStatus, "FALLBACK_STALE");
-    assert.equal(result.degraded, true);
+    await assert.rejects(() => resolveApiTaxRate({ ...input, countryCode: "AU", currencyCode: "AUD" }), /TAX_API_CACHE_NOT_FRESH/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -95,15 +92,15 @@ test("Canadian historical API response maps GST and QST components as baseline e
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test("invalid, zero and unsupported API rates fail closed to DB fallback", async () => {
+test("invalid provider rates fail closed instead of silently using a DB baseline", async () => {
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => new Response(JSON.stringify({
     ok: true, provider: "avatcado", cache_status: "HIT_FRESH", degraded: false,
     data: { source_updated_at: null, data: { standard_rate: 0 } },
   }), { status: 200 });
   try {
-    assert.equal(await resolveApiTaxRate(input), null);
-    assert.equal(await resolveApiTaxRate({ ...input, countryCode: "CA" }), null);
+    await assert.rejects(() => resolveApiTaxRate(input), /TAX_API_INVALID_RATE/);
+    await assert.rejects(() => resolveApiTaxRate({ ...input, countryCode: "CA" }), /CANADIAN_PROVINCE_REQUIRED/);
   } finally { globalThis.fetch = originalFetch; }
 });
 
