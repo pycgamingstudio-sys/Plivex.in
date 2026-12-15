@@ -265,4 +265,41 @@ end; $;
 revoke all on function public.main_workspace_hr_uae_document_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_document_create(text,uuid,jsonb) to authenticated;
 
+
+create function public.main_workspace_hr_uae_statutory_rule_create(w text,k uuid,v jsonb)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); rid uuid:=coalesce(k,gen_random_uuid()); checked timestamptz:=(v->>'source_checked_at')::timestamptz;
+begin
+ if actor is null or not business_access.hr_permission(w,'hr.rules') then raise exception using errcode='42501',message='hr_rule_access_denied'; end if;
+ if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE' and business_os_hr_enabled) then raise exception 'uae_workspace_required'; end if;
+ if checked is null or checked>now() or checked<now()-interval '30 days' then raise exception 'statutory_source_must_be_checked_within_30_days'; end if;
+ if (v->>'source_url') !~ '^https://' then raise exception 'https_statutory_source_required'; end if;
+ insert into public.workspace_hr_uae_statutory_rules(id,workspace_id,scheme,worker_category,employer_rate,employee_rate,
+  contribution_salary_min,contribution_salary_max,effective_from,effective_to,source_url,source_checked_at,created_by)
+ values(rid,w,v->>'scheme',v->>'worker_category',(v->>'employer_rate')::numeric,(v->>'employee_rate')::numeric,
+  nullif(v->>'contribution_salary_min','')::numeric,nullif(v->>'contribution_salary_max','')::numeric,
+  (v->>'effective_from')::date,nullif(v->>'effective_to','')::date,v->>'source_url',checked,actor);
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+ values(w,actor,'hr.uae.statutory_rule.create','hr_uae_statutory_rule',rid::text,rid,
+  jsonb_build_object('scheme',v->>'scheme','worker_category',v->>'worker_category','effective_from',v->>'effective_from'));
+ return jsonb_build_object('ok',true,'rule_id',rid,'verified',false);
+end; $;
+revoke all on function public.main_workspace_hr_uae_statutory_rule_create(text,uuid,jsonb) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_statutory_rule_create(text,uuid,jsonb) to authenticated;
+
+create function public.main_workspace_hr_uae_statutory_rule_verify(w text,r uuid)
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+declare actor uuid:=auth.uid(); rule public.workspace_hr_uae_statutory_rules%rowtype;
+begin
+ if actor is null or not business_access.hr_permission(w,'hr.rules') then raise exception using errcode='42501',message='hr_rule_access_denied'; end if;
+ select * into strict rule from public.workspace_hr_uae_statutory_rules where workspace_id=w and id=r for update;
+ if rule.source_checked_at>now() or rule.source_checked_at<now()-interval '30 days' then raise exception 'statutory_source_stale_recheck_required'; end if;
+ update public.workspace_hr_uae_statutory_rules set verified_by=actor,verified_at=now() where id=r;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
+ values(w,actor,'hr.uae.statutory_rule.verify','hr_uae_statutory_rule',r::text,r,jsonb_build_object('scheme',rule.scheme,'source_url',rule.source_url));
+ return jsonb_build_object('ok',true,'rule_id',r,'verified',true);
+end; $;
+revoke all on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_statutory_rule_verify(text,uuid) to authenticated;
+
 commit;
