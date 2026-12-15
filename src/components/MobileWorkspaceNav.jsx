@@ -13,11 +13,12 @@ export const primaryLinks = [
 
 export default function MobileWorkspaceNav({ role, section, desktop = false }) {
   const { pathname } = useLocation()
-  const active = primaryLinks.find(item => item.to === pathname)?.id ||
+  const active = primaryLinks.find(item => item.to === pathname ||
+    (item.to !== "/" && pathname.startsWith(item.to + "/")))?.id ||
     ({ "/": "home", "/dashboard": "home", "/invoice-builder": "sales", "/invoice-history": "sales",
       "/invoice-shares": "sales", "/client-database": "customers", "/crm": "customers",
       "/payment-logs": "money", "/workspace/pipelines": "customers", "/workspace/support": "customers",
-      "/workspace/campaigns": "customers" })[pathname] || (section === "more" ? "apps" : section || "apps")
+      "/workspace/campaigns": "customers", "/nova": "apps" })[pathname] || (section === "more" ? "apps" : section || "apps")
   const items = primaryLinks.filter(item => !item.tab || canAccessTab(role, item.tab))
   return <nav aria-label="Main workspace navigation" className={desktop ? "hidden space-y-1 md:block" :
     "plivex-review-mobile-menu fixed inset-x-0 bottom-0 z-[45] grid border-t bg-card md:hidden"}
