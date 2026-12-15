@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { INDIA_GST_EXPECTED_RULE_COUNT, validateIndiaGstRulePack, evaluateIndiaGstRules } from "../tax/india-gst-rule-engine.js";
+import { INDIA_GST_RULE_SET_MAX_COUNT, validateIndiaGstRulePack, evaluateIndiaGstRules } from "../tax/india-gst-rule-engine.js";
 
-const makePack = () => Array.from({ length:INDIA_GST_EXPECTED_RULE_COUNT }, (_, index) => ({
+const makePack = () => Array.from({ length:2 }, (_, index) => ({
   id:"TEST-RULE-" + String(index + 1).padStart(2,"0"),
   version:"test-v1", countryCode:"IN", currencyCode:"INR",
   effectiveFrom:"2026-04-01", effectiveTo:null,
@@ -13,10 +13,10 @@ const makePack = () => Array.from({ length:INDIA_GST_EXPECTED_RULE_COUNT }, (_, 
   when:[{field:"supplyType",op:"eq",value:index === 0 ? "interstate" : "never"}],
 }));
 
-test("requires exactly 88 unique source-backed rules and rejects incomplete packs", () => {
-  assert.equal(INDIA_GST_EXPECTED_RULE_COUNT, 88);
+test("validates a non-empty source-backed India rule set without assuming a global database row count", () => {
+  assert.equal(INDIA_GST_RULE_SET_MAX_COUNT, 5000);
   assert.equal(validateIndiaGstRulePack(makePack()).ok, true);
-  assert.equal(validateIndiaGstRulePack(makePack().slice(0,87)).code, "INDIA_GST_RULE_COUNT_REQUIRED");
+  assert.equal(validateIndiaGstRulePack([]).code, "INDIA_GST_RULE_SET_REQUIRED");
 });
 
 test("evaluates a unique matching local rule and calculates integer minor-unit tax", () => {
