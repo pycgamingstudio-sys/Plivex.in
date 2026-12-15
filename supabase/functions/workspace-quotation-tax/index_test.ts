@@ -122,6 +122,12 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     assertEquals(missingShippingConfirmation.status, 422);
     assertEquals(missingShippingConfirmation.body.code, "SHIPPING_TAXABILITY_CONFIRMATION_REQUIRED");
 
+    const reverseChargeQuote = await invoke({
+      tax_treatment:"reverse-charge", tax_category_id:"GB_REVERSE_CHARGE_CONSTRUCTION_STANDARD",
+    });
+    assertEquals(reverseChargeQuote.status, 422);
+    assertEquals(reverseChargeQuote.body.code, "REVERSE_CHARGE_QUOTATION_REVIEW_REQUIRED");
+
     const missingTreatmentConfirmation = await invoke({ tax_treatment_confirmed: false });
     assertEquals(missingTreatmentConfirmation.status, 422);
     assertEquals(missingTreatmentConfirmation.body.code, "TAX_TREATMENT_CONFIRMATION_REQUIRED");
