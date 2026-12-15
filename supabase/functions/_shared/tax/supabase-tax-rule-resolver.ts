@@ -129,6 +129,9 @@ export async function resolveSupabaseTaxRule(
   if (!components.length || components.some((c: any) => !Number.isFinite(c.rateBps) || c.rateBps < 0 || c.rateBps > 10000)) {
     return { ok:false, code:"INVALID_TAX_COMPONENTS", message:"The selected tax rule has invalid components." };
   }
+  if (countryCode === "US" && components.some((component: any) => component.baselineOnly === true)) {
+    return { ok:false, code:"US_TAX_MANUAL_REVIEW_REQUIRED", message:"US state baseline rows are estimates only. A verified destination-specific provider rate is required before calculating or issuing tax." };
+  }
   const totalRateBps = components.reduce((sum: number, component: any) => sum + Number(component.rateBps), 0);
   if (totalRateBps > 10000) return { ok:false, code:"COMBINED_RATE_OUT_OF_RANGE", message:"Combined jurisdiction tax rate is outside supported limits." };
   return {
