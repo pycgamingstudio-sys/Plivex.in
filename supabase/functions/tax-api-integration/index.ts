@@ -174,7 +174,7 @@ function providerFor(action: string, country: string): { key: ProviderKey; fetch
   }
   if (["GB","AU"].includes(country)) {
     const provider: TaxRateProvider = new AvatcadoProvider();
-    return { key: provider.providerKey, fetcher: (input) => provider.fetchRate(input) };
+    return { key: provider.providerKey, fetcher: (input, beforeRetry) => provider.fetchRate(input, beforeRetry) };
   }
   throw new ProviderError("TAX_RATE_PROVIDER_NOT_CONFIGURED_FOR_COUNTRY");
 }
