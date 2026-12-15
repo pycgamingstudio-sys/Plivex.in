@@ -40,6 +40,9 @@ test("UAE compliance adapters fail closed without provider specs or cohort-match
   assert.match(sql, /main_workspace_hr_uae_payout_ref_set/);
   assert.match(sql, /main_workspace_hr_uae_payout_ref_verify/);
   assert.match(sql, /main_workspace_hr_uae_wps_batch_prepare/);
+  assert.match(sql, /main_workspace_hr_uae_pension_profile_set/);
+  assert.match(sql, /main_workspace_hr_uae_pension_rule_create/);
+  assert.match(sql, /awaiting_provider_activation/);
   assert.match(sql, /integration_mode in \('api','sif_file'\)/);
   assert.match(sql, /provider_spec_verified_at/);
   assert.match(sql, /independent_provider_review_required/);
