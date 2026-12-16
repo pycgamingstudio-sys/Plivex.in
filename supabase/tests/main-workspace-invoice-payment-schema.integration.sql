@@ -18,6 +18,14 @@ BEGIN
   END IF;
 
   IF NOT EXISTS (
+    SELECT 1 FROM pg_constraint
+    WHERE conrelid='public.invoices'::regclass
+      AND conname='invoices_amount_paid_minor_within_total'
+  ) THEN
+    RAISE EXCEPTION 'Invoice paid balance must be constrained to the invoice total';
+  END IF;
+
+  IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns
     WHERE table_schema='public' AND table_name='invoice_payments'
       AND column_name='invoice_id' AND data_type='uuid'
@@ -67,6 +75,13 @@ BEGIN
     OR has_function_privilege('authenticated','public.main_workspace_record_invoice_payment(uuid,text,uuid,bigint,text,date,text,text,text,uuid)','EXECUTE')
     OR NOT has_function_privilege('service_role','public.main_workspace_record_invoice_payment(uuid,text,uuid,bigint,text,date,text,text,text,uuid)','EXECUTE') THEN
     RAISE EXCEPTION 'Invoice payment RPC must be service-role-only';
+  END IF;
+
+  IF has_table_privilege('authenticated','public.invoice_payments','INSERT')
+    OR has_table_privilege('authenticated','public.invoice_payments','UPDATE')
+    OR has_table_privilege('authenticated','public.invoice_payments','DELETE')
+    OR has_table_privilege('anon','public.invoice_payments','SELECT') THEN
+    RAISE EXCEPTION 'Invoice payment table must be read-only for authenticated clients and unavailable to anon';
   END IF;
 END
 $invoice_payment_schema$;
