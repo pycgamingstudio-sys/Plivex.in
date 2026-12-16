@@ -5,6 +5,11 @@ begin;
 alter table public.invoices
   add column if not exists amount_paid_minor bigint not null default 0;
 
+-- Preserve pre-ledger server Paid statuses as a paid balance without fabricating historical payment rows.
+update public.invoices
+set amount_paid_minor=round(coalesce(total,0) * 100)::bigint
+where status='Paid' and amount_paid_minor=0 and coalesce(total,0)>0;
+
 do $constraints$
 begin
   if not exists (
@@ -15,6 +20,15 @@ begin
     alter table public.invoices
       add constraint invoices_amount_paid_minor_nonnegative
       check (amount_paid_minor >= 0);
+  end if;
+  if not exists (
+    select 1 from pg_constraint
+    where conrelid='public.invoices'::regclass
+      and conname='invoices_amount_paid_minor_within_total'
+  ) then
+    alter table public.invoices
+      add constraint invoices_amount_paid_minor_within_total
+      check (amount_paid_minor <= round(coalesce(total,0) * 100)::bigint);
   end if;
 end
 $constraints$;
