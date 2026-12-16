@@ -4,7 +4,8 @@
 **Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
 **Branch:** `feat/part1-seven-country-tax-foundation`  
 **Part 1 verified commit:** `6c4f944b44db8f3f722e73263b74db0fb94616e7`  
-**Status:** Part 1 source and required checks are complete. Part 2 implementation is prepared on stacked PR #451 and awaits its branch-head checks. Part 3 has not started.
+**Part 2 verified code commit:** `7565b3e7fa1a1d2c692d449f2c277daa86e88c8a`  
+**Status:** Parts 1 and 2 source and required checks are complete. PR #450 and PR #455 remain Draft/unmerged and are not live. Part 3 has not started.
 
 ## Scope boundary
 
@@ -70,9 +71,10 @@ These are explicit capability boundaries, not claims that the provider datasets 
 
 ## PART 2 — Unified invoice + quotation Tax Summary confirmation
 
-Implemented on the stacked Part 2 branch:
+Implemented and verified on the Part 2 branch:
 
-- Added an explicit **Confirm Tax Summary & Issue Invoice** action to the Main Workspace invoice tax editor. It is enabled only after the correct tax/no-tax confirmation and required document validation.
+- Added a **Calculate Tax Summary** step that resolves tax through the existing server-side country API/internal engine and workspace-isolated 30-day cache. The server result powers the visible summary.
+- Added an explicit **Confirm Tax Summary & Issue Invoice** action. It is enabled only while the confirmed inputs still match the current server preview and the user has completed the required tax/no-tax attestation.
 - The confirmation calls the existing canonical `save-invoice` Edge Function, which re-resolves tax server-side and uses the existing atomic, idempotent tax/commercial invoice RPC. A failed resolution leaves the document as a draft.
 - Removed automatic issuance from download/share actions. Those actions preserve draft status until explicit Tax Summary confirmation; an already-issued invoice reuses the existing issuance key and server result.
 - After successful issuance, the UI uses the persisted server invoice tax snapshot for the final preview/PDF instead of relying on the editable client preview.
