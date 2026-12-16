@@ -69,7 +69,7 @@ test("assistant-chat supports real SSE deltas and final action envelope", () => 
   assert.match(source, /accept[\s\S]{0,80}text\/event-stream/);
   assert.match(source, /onTextChunk:\s*onTextChunk\s*\?/);
   assert.match(source, /\(chunk\)\s*=>\s*send\("delta",\s*\{\s*text:\s*chunk\s*\}\)/);
-  assert.match(source, /send\("complete",\s*data\)/);
+  assert.match(source, /send\("complete",[\s\S]{0,300}_httpStatus:\s*response\.status/);
   assert.match(source, /streamHeaders\.set\("Content-Type",\s*"text\/event-stream/);
 });
 
@@ -106,4 +106,14 @@ test("simple Nova turns prefer the fast Gemini fallback model and simplified JSO
   assert.match(source, /simplifySchema:\s*requestPolicy\.requestClass\s*===\s*"simple"/);
   assert.match(source, /metricContext\.provider\s*=\s*routed\.provider/);
   assert.match(source, /metricContext\.model\s*=\s*routed\.model/);
+});
+
+
+test("assistant-chat keeps SSE connections alive and uses workspace settings for invoice country", () => {
+  const source = readFileSync(entrypoint, "utf8");
+  assert.ok(source.includes('encoder.encode(": keepalive\\n\\n")'), "SSE heartbeat must use valid comment line endings");
+  assert.match(source, /streamHeartbeatTimer = setInterval/);
+  assert.match(source, /liveContext\.summaries\?\.workspaceSettings/);
+  assert.match(source, /profile\.currency_code \|\| countryCurrency\[workspaceCountryCode\]/);
+  assert.doesNotMatch(source, /text\(profile\.country_code \|\| "IN", 2\)/);
 });
