@@ -116,6 +116,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
           reference: body.reference || null,
           notes: body.notes || null,
           idempotency_key: body.idempotency_key,
+          invoice: { number: "INV-GB-PAY-001", client_name: "Payment Test Customer" },
         };
         recordedPayments.push(payment);
         const status = paidMinor >= 12000 ? "Paid" : "Pending";
@@ -626,6 +627,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByText("Partially Paid", { exact: true })).toBeVisible();
       await expect(page.getByText("£80.00", { exact: true })).toBeVisible();
 
+      await page.goto("/invoice-history", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText("INV-GB-PAY-001", { exact: true })).toBeVisible();
+      await expect(page.getByText("Partially Paid", { exact: true })).toBeVisible();
+      await expect(page.getByText("£80.00", { exact: true })).toBeVisible();
+
+      await page.goto("/workspace/sales", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText("INV-GB-PAY-001", { exact: true })).toBeVisible();
       await page.setViewportSize({ width: 393, height: 852 });
       await page.getByRole("button", { name: "Record payment" }).click();
       const mobilePaymentDialog = page.getByRole("dialog", { name: "Record payment received" });
@@ -636,6 +644,11 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       expect(paymentRequests[1].amount_minor).toBe(8000);
       await expect(page.getByText("Paid", { exact: true })).toBeVisible();
       expect(recordedPayments).toHaveLength(2);
+
+      await page.goto("/payment-logs", { waitUntil: "domcontentloaded" });
+      await expect(page.getByRole("heading", { name: "Recorded invoice payments" })).toBeVisible();
+      await expect(page.getByText("INV-GB-PAY-001 · Payment Test Customer", { exact: true })).toBeVisible();
+      await expect(page.getByText("£120.00", { exact: true })).toBeVisible();
       await page.setViewportSize({ width: 1365, height: 900 });
         rule: { countryCode: "GB", status: "verified", version: "fixture-1" },
         taxMinor: 2500, totalMinor: 15000,
