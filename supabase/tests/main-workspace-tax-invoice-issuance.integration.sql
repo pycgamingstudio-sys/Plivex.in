@@ -8,6 +8,9 @@ INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,r
 VALUES ('55555555-5555-4555-8555-555555555551','authenticated','authenticated','tax-issue-test@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now())
 ON CONFLICT (id) DO NOTHING;
 
+-- Profile role/workspace fields are server-owned; seed this disposable fixture as service_role.
+SELECT set_config('request.jwt.claim.role','service_role',true);
+
 INSERT INTO public.profiles(id,workspace_id,role)
 VALUES ('55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression','admin')
 ON CONFLICT (id) DO UPDATE SET workspace_id=excluded.workspace_id,role='admin';
