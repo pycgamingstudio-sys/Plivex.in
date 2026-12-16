@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
     let sent = 0, cancelled = 0, failed = 0, skipped = 0;
     for (const event of dueEvents || []) {
       const { data: invoice, error: invoiceError } = await admin.from("invoices")
-        .select("id,workspace_id,status,is_draft,reminder_enabled,reminder_hold,reminder_schedule_version,reminder_language,number,client_name,client_email,business_name,currency,total,due_date")
+        .select("id,workspace_id,status,is_draft,reminder_enabled,reminder_hold,reminder_schedule_version,reminder_language,number,client_name,client_email,business_name,currency,total,amount_paid_minor,due_date")
         .eq("id", event.invoice_id).eq("workspace_id", event.workspace_id).maybeSingle();
 
       if (invoiceError) {
@@ -72,7 +72,9 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      if (!invoice || !invoice.reminder_enabled || invoice.reminder_hold || invoice.is_draft ||
+      const totalMinor = Math.round(Number(invoice?.total || 0) * 100);
+      const remainingMinor = Math.max(0, totalMinor - Number(invoice?.amount_paid_minor || 0));
+      if (!invoice || remainingMinor <= 0 || !invoice.reminder_enabled || invoice.reminder_hold || invoice.is_draft ||
           ["Paid", "Cancelled"].includes(invoice.status) ||
           Number(invoice.reminder_schedule_version || 0) !== Number(event.schedule_version || 0)) {
         const { error: cancelError } = await admin.from("invoice_reminder_events")
@@ -105,7 +107,7 @@ Deno.serve(async (req: Request) => {
 
       const hindi = invoice.reminder_language === "hi";
       const locale = localeForCurrency(String(invoice.currency || ""));
-      const amount = Number(invoice.total || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const amount = (remainingMinor / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const currency = invoice.currency === "INR" ? "₹" : String(invoice.currency || "₹");
       const due = dateLabel(invoice.due_date || "", locale);
       const stageLabels: Record<string, string> = {
