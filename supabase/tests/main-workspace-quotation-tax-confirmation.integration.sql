@@ -8,7 +8,7 @@ DECLARE
   v_missing text;
   v_rls boolean;
   v_index boolean;
-  v_policy_roles text;
+  v_policy_check text;
   v_key_type text;
 BEGIN
   SELECT string_agg(required.column_name, ', ' ORDER BY required.column_name)
@@ -51,16 +51,18 @@ BEGIN
     RAISE EXCEPTION 'Workspace-scoped unique quotation confirmation key index is missing or malformed';
   END IF;
 
-  SELECT array_to_string(roles, ',') INTO v_policy_roles
+  SELECT coalesce(qual, '') || ' ' || coalesce(with_check, '')
+    INTO v_policy_check
   FROM pg_policies
   WHERE schemaname='public' AND tablename='quotations'
-    AND policyname='quotations rw' AND cmd='ALL';
-  IF v_policy_roles IS NULL
-    OR v_policy_roles NOT LIKE '%admin%'
-    OR v_policy_roles NOT LIKE '%manager%'
-    OR v_policy_roles NOT LIKE '%employee%'
-    OR v_policy_roles LIKE '%accountant%' THEN
-    RAISE EXCEPTION 'Quotation RLS role policy changed unexpectedly: %', v_policy_roles;
+    AND policyname='quotations rw' AND cmd='ALL'
+    AND 'authenticated' = ANY(roles);
+  IF v_policy_check IS NULL
+    OR v_policy_check NOT LIKE '%admin%'
+    OR v_policy_check NOT LIKE '%manager%'
+    OR v_policy_check NOT LIKE '%employee%'
+    OR v_policy_check LIKE '%accountant%' THEN
+    RAISE EXCEPTION 'Quotation RLS role policy changed unexpectedly: %', v_policy_check;
   END IF;
 END
 $quotation_tax_confirmation$;
