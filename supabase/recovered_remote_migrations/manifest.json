@@ -3,7 +3,7 @@
   "captured_at": "2026-11-14",
   "source": "read-only SELECT from supabase_migrations.schema_migrations (version,name,statements)",
   "remote_ledger_entries": 52,
-  "local_migration_files": 220,
+  "local_migration_files": 296,
   "exact_version_matches": 0,
   "basename_matches": [
     {
@@ -553,7 +553,9 @@
     "20261215000100_part1_global_accounting_period_locks_and_reversals.sql",
     "20261215000200_part1_invoice_roundoff_ledger_posting.sql",
     "20261215000300_part1_global_invoice_roundoff_posting.sql",
-    "20261215000400_part2_api_integration_cache_vault.sql"
+    "20261215000400_part2_api_integration_cache_vault.sql",
+    "20261216000100_main_workspace_quotation_tax_confirmation.sql",
+    "20261216000200_main_workspace_invoice_payment_ledger.sql"
   ],
   "notes": [
     "Quotation security migration applied to production as version 20261126001219; the local filename is aligned to that applied version.",
@@ -832,5 +834,5 @@
   "recovered_missing_sources_count": 37,
   "recovered_drift_variants_count": 4,
   "recovered_historical_sources_count": 39,
-  "local_inventory_updated_at": "2026-11-29"
+  "local_inventory_updated_at": "2026-12-16"
 }
