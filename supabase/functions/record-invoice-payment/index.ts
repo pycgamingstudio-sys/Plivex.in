@@ -67,7 +67,7 @@ async function authenticate(req: Request, body: Record<string, unknown>) {
   if (!member) throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
 
   const role = String(member.role || profile?.role || "");
-  if (!["admin", "manager", "accountant"].includes(role)) {
+  if (!["admin", "manager"].includes(role)) {
     throw new Error("PAYMENT_PERMISSION_REQUIRED");
   }
   return { admin, user: authData.user, workspaceId };
