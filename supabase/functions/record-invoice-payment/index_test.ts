@@ -35,10 +35,7 @@ globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     return Response.json({ id: userId, email: "payment-test@example.test" });
   }
   if (url.pathname === "/rest/v1/profiles") {
-    return Response.json({ workspace_id: "workspace-payment-test", role: "admin" });
-  }
-  if (url.pathname === "/rest/v1/workspace_members") {
-    return Response.json({ role: memberRole, status: "active" });
+    return Response.json({ workspace_id: "workspace-payment-test", role: memberRole });
   }
   if (url.pathname === "/rest/v1/rpc/main_workspace_record_invoice_payment" && method === "POST") {
     const rawBody = init?.body ?? (request ? await request.clone().text() : "{}");
