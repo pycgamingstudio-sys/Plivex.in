@@ -181,7 +181,7 @@ begin
   if upper(p_currency_code) <> v_currency then
     return jsonb_build_object('ok',false,'reason','invalid_currency');
   end if;
-  if p_payment_date < v_invoice.issue_date or p_payment_date > current_date then
+  if p_payment_date < v_invoice.issue_date or p_payment_date > current_date + 1 then
     return jsonb_build_object('ok',false,'reason','invalid_payment_date');
   end if;
 
