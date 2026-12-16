@@ -87,12 +87,9 @@ Deno.serve(async(req:Request)=>{
     if(regional&&!/^[A-Z]{2}$/.test(jurisdictionId))
       return json({error:"Enter the customer state or province for this quotation"},422,origin);
     if(countryCode==="US"&&(!String(body.tax_county||"").trim()||!String(body.tax_city||"").trim()
+      ||!String(body.tax_postal_code||body.destination_postal_code||"").trim()
       ||body.collection_obligation_attested!==true||body.nexus_confirmed!==true||body.product_taxability_confirmed!==true))
-      return json({error:"US tax estimates require destination county and city plus explicit nexus, product-taxability and collection-obligation confirmations",code:"US_TAX_CONFIRMATIONS_REQUIRED"},422,origin);
-    // The connected TaxAutomator endpoint returns a ZIP-level estimate, not a
-    // complete city/county/special-district determination. Keep US tax in manual
-    // review until a provider can resolve the full destination jurisdiction.
-    if(countryCode==="US")return json({error:"The available US provider supplies ZIP-level estimates only. Full state, city, county and special-district tax must be reviewed before calculating a tax amount.",code:"US_TAX_MANUAL_REVIEW_REQUIRED"},422,origin);
+      return json({error:"US tax estimates require destination city, county and ZIP plus explicit nexus, product-taxability and collection-obligation confirmations",code:"US_TAX_CONFIRMATIONS_REQUIRED"},422,origin);
     if(countryCode==="CA"&&body.collection_obligation_attested!==true)
       return json({error:"Confirm the GST/HST collection obligation for the selected destination province",code:"COLLECTION_OBLIGATION_ATTESTATION_REQUIRED"},422,origin);
     if(body.shipping_minor>0 && (typeof body.shipping_taxable!=="boolean" || body.shipping_taxability_confirmed!==true))
@@ -177,6 +174,11 @@ Deno.serve(async(req:Request)=>{
       source:resolved.rule.source,sourceAuthority:resolved.rule.sourceAuthority||null,
       reviewedOn:resolved.rule.reviewedOn||null,reviewedBy:resolved.rule.reviewedBy||null,
       scope:resolved.rule.scope||null,coverage:resolved.rule.coverage||null,
+      destinationJurisdiction:countryCode==="US"?{
+        state:jurisdictionId,city:String(body.tax_city||"").trim(),
+        county:String(body.tax_county||"").trim(),
+        postalCode:String(body.tax_postal_code||body.destination_postal_code||"").trim(),
+      }:null,
       apiRateSource:apiResolution?.provider||null,apiSourceUpdatedAt:apiResolution?.sourceUpdatedAt||null,
       apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
       calculatedAt:new Date().toISOString(),
