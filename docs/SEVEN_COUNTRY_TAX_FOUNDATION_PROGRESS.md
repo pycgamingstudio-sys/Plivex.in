@@ -3,7 +3,7 @@
 **Issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
 **Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
 **Branch:** `feat/part1-seven-country-tax-foundation`  
-**Latest reviewed branch commit:** `28d2150ec8f9db52196803e351c9f65507bcf16d`  
+**Latest reviewed branch commit:** `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7`  
 **Status:** Part 1 remains in progress. Parts 2 and 3 have not been started.
 
 ## Scope boundary
@@ -29,13 +29,13 @@ Part 1 reuses these merged implementations. The current branch only adds the rem
 - Provider failures, malformed responses, invalid rates and out-of-effective-period rates fail closed rather than silently using an unrelated database baseline.
 - Provider responses retain source-updated timestamps and effective-date windows in invoice/quotation tax snapshots.
 - US ZIP-level TaxAutomator rates are explicitly marked as estimates and are not marked independently verified.
-- Quotation calculations now use the external provider route for standard-rate GB/AU/CA estimates, while IN/AE/SG remain on their internal/database routes.
+- Quotation calculations use the existing provider route for GB/AU/CA and now also accept the TaxAutomator US ZIP-level estimate when destination city/county/ZIP plus nexus, product-taxability and collection-obligation confirmations are present. US quotations are explicitly labelled `baseline_estimate`; this is not full city/county/special-district determination. IN/AE/SG remain on their internal/database routes.
 - Quotation tax calculation requires an explicit product/service tax-category confirmation for non-India countries.
 - Shipping taxability is an explicit choice when shipping is non-zero. Taxable shipping is included in the taxable base; non-taxable shipping is added after tax. The selected treatment is persisted in the snapshot.
 - The quotation UI exposes only the currently source-backed narrow category set. Reverse-charge quotations are blocked because the quotation estimate path does not yet calculate recipient-side tax separately.
 - The shared, source-controlled treatment registry is now consumed by both frontend and Edge Function code. Main invoice rules can resolve selected GB/AE/AU/SG special treatments, including exempt, GST-free, out-of-scope and supported reverse-charge categories.
 - Invoice UI now collects country-specific reverse-charge evidence for supported GB/AE categories and displays recipient-side tax separately from the seller's payable total.
-- Regression tests were added/updated for cache expiry, fresh matching-cache fallback, provider date windows, treatment/category confirmation, taxable shipping and special treatment mappings.
+- Regression tests were added/updated for cache expiry, fresh matching-cache fallback, provider date windows, treatment/category confirmation, US ZIP estimate gating and destination snapshot, taxable shipping and special treatment mappings.
 
 ## Read-only production audit
 
@@ -66,7 +66,7 @@ These are real coverage/data/provider gaps, not UI tasks that can safely be hidd
 
 ## Verification and release boundary
 
-- Latest reviewed branch head `28d2150ec8f9db52196803e351c9f65507bcf16d`: CI, Global Foundation CI, migration validation, CodeQL and isolated PR preview all completed successfully on 2026-12-15 (workflow runs 49574463449, 49574463097, 49574463155, 49574463147 and 49574463244).
+- Earlier reviewed head `28d2150ec8f9db52196803e351c9f65507bcf16d` passed CI, Global Foundation CI, migration validation, CodeQL and isolated PR preview. The newer US quotation estimate and confirmation changes at `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7` require their own completed checks.
 - No production migration, Edge Function deployment, merge or production data change has been performed.
 - No provider secrets or secret values were changed.
 - PR #450 remains Draft.
