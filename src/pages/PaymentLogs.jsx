@@ -28,6 +28,8 @@ export default function PaymentLogs() {
   useEffect(() => {
     let active = true;
     if (!user?.workspace_id) { setInvoicePayments([]); setInvoicePaymentsLoading(false); return () => { active = false; }; }
+    setInvoicePaymentsLoading(true);
+    setInvoicePaymentsError("");
     supabase.from("invoice_payments")
       .select("id,invoice_id,amount_minor,currency_code,payment_date,method,reference,notes,invoice:invoices(number,client_name)")
       .eq("workspace_id", user.workspace_id)
