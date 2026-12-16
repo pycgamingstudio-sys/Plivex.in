@@ -48,6 +48,21 @@ test("Sales and payment logs show server-backed balances and distinguish local n
   assert.match(logs, /Legacy device-local notes only/);
 });
 
+test("invoice history and payment reminders use the remaining balance", () => {
+  const history = read("../../../src/pages/InvoiceHistory.jsx");
+  const sweep = read("../../../supabase/functions/sweep-invoice-reminders/index.ts");
+  const confirm = read("../../../supabase/functions/confirm-payment-reminder/index.ts");
+  const settings = read("../../../supabase/functions/set-invoice-reminder/index.ts");
+  assert.match(history, /amountPaidMinor/);
+  assert.match(history, /balanceDue/);
+  assert.match(history, /Partially Paid/);
+  assert.match(history, /recorded payments/);
+  assert.match(sweep, /amount_paid_minor/);
+  assert.match(sweep, /remainingMinor \/ 100/);
+  assert.match(confirm, /remainingMinor\/100/);
+  assert.match(settings, /remainingMinor <= 0/);
+});
+
 test("payment migration is in the local migration replay manifest and CI runs its tests", () => {
   const manifest = JSON.parse(read("../../../supabase/recovered_remote_migrations/manifest.json"));
   const workflow = read("../../../.github/workflows/global-foundation.yml");
