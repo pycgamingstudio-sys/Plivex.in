@@ -111,11 +111,10 @@ begin
     return jsonb_build_object('ok',false,'reason','invalid_payment');
   end if;
 
-  select wm.role::text into v_role
-  from public.workspace_members wm
-  where wm.workspace_id=p_workspace_id
-    and wm.user_id=p_user_id
-    and wm.status='active'
+  select p.role::text into v_role
+  from public.profiles p
+  where p.id=p_user_id
+    and p.workspace_id=p_workspace_id
   limit 1;
 
   if v_role is null then
