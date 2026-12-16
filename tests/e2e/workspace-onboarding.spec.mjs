@@ -657,9 +657,6 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByText("INV-GB-PAY-001 · Payment Test Customer", { exact: true })).toBeVisible();
       await expect(page.getByText("£120.00", { exact: true })).toBeVisible();
       await page.setViewportSize({ width: 1365, height: 900 });
-        rule: { countryCode: "GB", status: "verified", version: "fixture-1" },
-        taxMinor: 2500, totalMinor: 15000,
-      });
       await page.goto("/client-database");
       await expect(page.getByText("CRM Fixture Customer", { exact: true })).toBeVisible();
       await page.getByRole("button", { name: "Tasks", exact: true }).click();
