@@ -1486,7 +1486,7 @@ Deno.serve(async (req: Request) => {
         };
         // Keep idle SSE connections alive while workspace data or the model is loading.
         streamHeartbeatTimer = setInterval(() => {
-          try { controller.enqueue(encoder.encode(": keepalive\\n\\n")); }
+          try { controller.enqueue(encoder.encode(": keepalive\n\n")); }
           catch { if (streamHeartbeatTimer !== null) clearInterval(streamHeartbeatTimer); streamHeartbeatTimer = null; }
         }, 15000);
         void (async () => {
