@@ -98,7 +98,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       }
       const respond = json => route.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
       if (path === "/auth/v1/user") return respond(user);
-      if (path === "/functions/v1/list-invoices") return respond({ invoices: paymentInvoices });
+      if (path === "/functions/v1/list-invoices") return respond({ invoices: submission ? paymentInvoices : [] });
       if (path === "/rest/v1/invoice_payments") return respond(recordedPayments);
       if (path === "/functions/v1/record-invoice-payment") {
         const body = request.postDataJSON();
