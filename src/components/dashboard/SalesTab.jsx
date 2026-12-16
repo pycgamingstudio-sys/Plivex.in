@@ -118,7 +118,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       quotationTaxEstimate: qt.taxEstimate || null,
       quotationId: qt.id || null,
       discountType: usePercentDiscount ? "percent" : "flat",
-      discount: usePercentDiscount ? Number(qt.pctDiscount) : Number(qt.flatDiscount || 0),
+      discount: usePercentDiscount ? Number(qt.pctDiscount) : Number(qt.flatDiscount ?? (Number(qt.taxEstimate?.discountMinor || 0) / 100)),
       notes: [draft.notes, qt.notes, shippingNote].filter(Boolean).join("\n"),
     });
     navigate("/invoice-builder");
@@ -234,7 +234,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const saveQuotation = (qt) => {
     if (!requestAction()) return;
     const next = [qt, ...quotations];
-    setQuotations(next); saveList(KEYS.quotations, next); setQOpen(false);
+    setQuotations(next); saveList(KEYS.quotations, next, { sync: false }); setQOpen(false);
     trackStaffAction({ label: `Quotation ${qt.number} created for ${qt.clientName}`, type: "quotation" });
   };
   const requestSignature = async record => {

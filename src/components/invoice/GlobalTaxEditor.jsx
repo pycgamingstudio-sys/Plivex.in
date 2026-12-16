@@ -17,7 +17,7 @@ const INDIA_PLACES = [
   ["36","Telangana"],["37","Andhra Pradesh"],["38","Ladakh"],["97","Other Territory"],
 ];
 
-export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile, calculation, allowNoTax = true, serverResolved = false }) {
+export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile, calculation, allowNoTax = true, serverResolved = false, onConfirmTaxSummary, taxConfirmationBusy = false, documentStatus = "draft" }) {
   const countryCode = workspaceProfile?.countryCode || "";
   const format = getTaxInvoiceFormat(countryCode);
   const gstinInfo = countryCode === "IN" ? parseIndianGstin(workspaceProfile?.registrationNumber || "") : null;
@@ -65,6 +65,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
   const currency = invoice.currency || workspaceProfile?.currencyCode || "";
   const manual = !serverResolved && selectedMode === "manual" && config.taxMode !== "no_tax";
   const noTax = allowNoTax && config.taxMode === "no_tax";
+  const canConfirmTaxSummary = !serverResolved && calculation?.ok === true && ["not_applicable", "calculated"].includes(calculation.status) && (noTax ? config.noTaxConfirmed === true : config.taxDetailsConfirmed === true);
 
   return (
     <section className="rounded-xl border bg-card p-4 sm:p-5" data-testid="global-tax-editor">
@@ -218,6 +219,15 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
           />
           <span className="leading-relaxed">I confirm the saved registration details and the invoice's place of supply and tax category are accurate for this transaction.</span>
         </label>
+      </div>
+
+      <div className="mt-4 rounded-xl border border-primary/20 bg-primary/[0.035] p-3">
+        <button type="button" data-testid="button-confirm-tax-summary-issue" onClick={onConfirmTaxSummary}
+          disabled={!canConfirmTaxSummary || taxConfirmationBusy || documentStatus === "issued" || typeof onConfirmTaxSummary !== "function"}
+          className="min-h-11 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
+          {taxConfirmationBusy ? "Confirming tax and issuing…" : documentStatus === "issued" ? "Tax Summary Confirmed · Invoice Issued" : "Confirm Tax Summary & Issue Invoice"}
+        </button>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">Plivex re-checks the tax on the server and issues the final invoice exactly once. A failed check leaves the document as a draft.</p>
       </div>
 
       {(isUS || isCA) && (

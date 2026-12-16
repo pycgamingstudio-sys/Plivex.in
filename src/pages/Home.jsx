@@ -191,6 +191,7 @@ export default function Home() {
   const [manualShareBusy, setManualShareBusy] = useState(false);
   const pdfSharing = usePdfShare();
   const [pdfDownloading, setPdfDownloading] = useState(false);
+  const [taxConfirmationBusy, setTaxConfirmationBusy] = useState(false);
 
   useEffect(() => {
     const countryCode = String(workspaceTaxProfile?.countryCode || "").trim().toUpperCase();
@@ -285,6 +286,9 @@ export default function Home() {
   const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
   const globalTaxCalculation = useMemo(() => {
     if (!effectiveWorkspaceTaxProfile || activeWorkspaceCountry === "IN" || !activeWorkspaceCountry) return null;
+    if (invoice.documentStatus === "issued" && invoice.invoiceSnapshot?.globalTaxCalculation?.ok === true) {
+      return invoice.invoiceSnapshot.globalTaxCalculation;
+    }
     return calculateInvoiceGlobalTax(invoice, effectiveWorkspaceTaxProfile);
   }, [invoice, effectiveWorkspaceTaxProfile, activeWorkspaceCountry]);
   const invoiceForPreview = useMemo(() => ({
@@ -384,6 +388,32 @@ export default function Home() {
     });
     return savedInvoice;
   };
+  const confirmTaxSummary = async () => {
+    if (taxConfirmationBusy || !isGlobalWorkspace) return;
+    if (!requireValid()) return;
+    if (globalTaxCalculation?.ok !== true || !["not_applicable","calculated"].includes(globalTaxCalculation.status)) {
+      notify("Tax Summary is not ready for issuance. Complete the required tax details first.", "error");
+      return;
+    }
+    setTaxConfirmationBusy(true);
+    try {
+      const saved = await recordInvoice({ issueInvoice: true });
+      if (!saved?.issued) throw new Error("The server did not confirm invoice issuance. Your document remains a draft.");
+      setInvoice((current) => ({
+        ...current,
+        id: saved.id,
+        number: saved.number || current.number,
+        documentStatus: "issued",
+        documentType: globalTaxCalculation.status === "calculated" ? "tax_invoice" : "commercial_invoice",
+        invoiceSnapshot: saved.invoiceSnapshot || current.invoiceSnapshot,
+      }));
+      notify(`${globalTaxCalculation.status === "calculated" ? "Tax invoice" : "Commercial invoice"} ${saved.number || ""} issued successfully.`);
+    } catch (error) {
+      notify(error?.message || "Tax confirmation failed. The invoice remains a draft.", "error");
+    } finally {
+      setTaxConfirmationBusy(false);
+    }
+  };
   const recordActivity = (label, type = "action") => pushItem(KEYS.activity, { id: genId("act"), type, label, date: new Date().toISOString() });
   const filename = `Plivex_${(invoice.number || "INV-000").replace(/[^a-zA-Z0-9]+/g, "-").replace(/^-+|-+$/g, "")}.pdf`;
   const renderPdfDocument = async () => {
@@ -451,8 +481,7 @@ export default function Home() {
       notify("Preparing invoice PDF… please wait.", "info", 0);
       const isGlobalDraft = isGlobalWorkspace;
       if (isGlobalDraft) {
-        const canIssueInvoice = globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status);
-        const saved = await recordInvoice({ issueInvoice: canIssueInvoice });
+        const saved = await recordInvoice({ issueInvoice: invoice.documentStatus === "issued" });
         setInvoice((current) => ({
           ...current,
           id: saved.id,
@@ -565,7 +594,7 @@ export default function Home() {
     try {
       // Persist first: the server assigns the official invoice number and deducts stock
       // exactly once. This prevents WhatsApp sharing from creating an unsaved invoice.
-      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status) });
+      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && invoice.documentStatus === "issued" });
       if (!savedInvoice?.id) throw new Error("Invoice could not be saved. Please try again.");
       const shareLink = await createInvoiceShareLink(savedInvoice.id);
       setInvoice((current) => ({
@@ -633,7 +662,7 @@ export default function Home() {
     if (!requireValid({ allowGlobalDraftExport: isGlobalWorkspace })) return;
     setManualShareBusy(true);
     try {
-      const saved = await recordInvoice();
+      const saved = await recordInvoice({ issueInvoice: isGlobalWorkspace && invoice.documentStatus === "issued" });
       if (!saved?.id) throw new Error("Save the invoice before sharing it.");
       setInvoice(current => ({ ...current, id: saved.id, number: saved.number || current.number }));
       const { url } = await createInvoiceShareLink(saved.id);
@@ -655,7 +684,7 @@ export default function Home() {
     notify("Saving invoice and preparing PDF…", "info", 0);
     try {
       const result = await pdfSharing.start("invoice", async () => {
-        const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status) });
+        const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && invoice.documentStatus === "issued" });
         if (!savedInvoice?.id) throw new Error("Invoice could not be saved. Please try again.");
         setInvoice((current) => ({
           ...current,
@@ -708,7 +737,7 @@ export default function Home() {
     setManualShareBusy(true);
     notify("Saving invoice and preparing PDF…", "info", 0);
     try {
-      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && globalTaxCalculation?.ok === true && ["not_applicable","calculated"].includes(globalTaxCalculation.status) });
+      const savedInvoice = await recordInvoice({ issueInvoice: isGlobalWorkspace && invoice.documentStatus === "issued" });
       if (!savedInvoice?.id) throw new Error("Invoice could not be saved. Please try again.");
       const shareLink = await createInvoiceShareLink(savedInvoice.id);
       if (savedInvoice?.number && savedInvoice.number !== invoice.number) {
@@ -761,7 +790,7 @@ export default function Home() {
           <div className="mb-6 hidden items-end justify-between gap-4 md:flex fade-up"><div><p className="font-mono-ui text-[10px] uppercase tracking-[0.18em] text-primary">The fast billing desk</p><h2 className="mt-1 text-[29px] font-bold tracking-[-0.06em]">Make it official<span className="font-display ml-1 font-normal italic text-primary">.</span></h2><p className="mt-1 text-[12px] text-muted-foreground">Your next professional invoice is already taking shape.</p></div><div className="flex items-center gap-2 text-[11px] text-muted-foreground"><Zap className="h-3.5 w-3.5 text-accent-foreground" />Built for the two-minute window</div></div>
           <div className="mb-4 rounded-2xl border border-border bg-card p-3.5 shadow-[0_1px_2px_rgba(15,23,42,.025)]"><div className="flex items-center justify-between text-xs"><span className="font-semibold">Invoices this month</span><span className="font-bold">{Number(usage.invoices_monthly ?? usage.invoices ?? 0)}/{Number(limits.invoices_monthly ?? limits.invoices ?? 30)}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${Number(usage.invoices_monthly ?? usage.invoices ?? 0) >= Number(limits.invoices_monthly ?? limits.invoices ?? 30) ? "bg-rose-500" : Number(usage.invoices_monthly ?? usage.invoices ?? 0) / Number(limits.invoices_monthly ?? limits.invoices ?? 30) >= 0.8 ? "bg-amber-500" : "bg-primary"}`} style={{ width: `${Math.min(100, Number(usage.invoices_monthly ?? usage.invoices ?? 0) / Number(limits.invoices_monthly ?? limits.invoices ?? 30) * 100)}%` }} /></div>{Number(usage.invoices_monthly ?? usage.invoices ?? 0) / Number(limits.invoices_monthly ?? limits.invoices ?? 30) >= 0.8 && <p className="mt-1.5 text-[11px] text-amber-600">{Number(usage.invoices_monthly ?? usage.invoices ?? 0) >= Number(limits.invoices_monthly ?? limits.invoices ?? 30) ? "Plan limit reached" : "Usage limit warning"}</p>}{Number(usage.invoices_monthly ?? usage.invoices ?? 0) >= Number(limits.invoices_monthly ?? limits.invoices ?? 30) && <button onClick={() => openPaywall("Invoice limit reached for your current plan.")} className="mt-2 rounded-lg bg-primary px-3 py-1.5 text-xs font-bold text-primary-foreground">Upgrade</button>}</div><div className="mb-4 flex rounded-xl border border-border bg-card p-1 shadow-sm xl:hidden"><button data-testid="tab-edit-mobile" onClick={() => setMobileTab("edit")} className={`min-h-10 flex-1 rounded-lg py-2 text-xs font-bold transition-colors ${mobileTab === "edit" ? "bg-secondary text-primary shadow-sm" : "text-muted-foreground"}`}><FilePenLine className="mr-1.5 inline h-3.5 w-3.5" />Edit invoice</button><button data-testid="tab-preview-mobile" onClick={() => setMobileTab("preview")} className={`min-h-10 flex-1 rounded-lg py-2 text-xs font-bold transition-colors ${mobileTab === "preview" ? "bg-secondary text-primary shadow-sm" : "text-muted-foreground"}`}><FileText className="mr-1.5 inline h-3.5 w-3.5" />Preview</button></div>
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(340px,430px)_minmax(0,1fr)] xl:gap-7">
-            <div className={`${mobileTab === "preview" ? "hidden xl:block" : "block"} min-w-0 fade-up fade-up-delay-1`}><InvoiceEditor invoice={invoiceForPreview} setInvoice={setInvoice} user={user} workspaceTaxProfile={effectiveWorkspaceTaxProfile} globalTaxCalculation={globalTaxCalculation} errors={errors} onClearError={(key) => setErrors((current) => { if (!current[key]) return current; const next = { ...current }; delete next[key]; return next; })} onToast={notify} onSignature={() => setSignatureOpen(true)} canAccess={canAccess} onLocked={() => openPaywall("This feature requires an upgrade.")} design={activeDesign} /></div>
+            <div className={`${mobileTab === "preview" ? "hidden xl:block" : "block"} min-w-0 fade-up fade-up-delay-1`}><InvoiceEditor invoice={invoiceForPreview} setInvoice={setInvoice} user={user} workspaceTaxProfile={effectiveWorkspaceTaxProfile} globalTaxCalculation={globalTaxCalculation} onConfirmTaxSummary={confirmTaxSummary} taxConfirmationBusy={taxConfirmationBusy} errors={errors} onClearError={(key) => setErrors((current) => { if (!current[key]) return current; const next = { ...current }; delete next[key]; return next; })} onToast={notify} onSignature={() => setSignatureOpen(true)} canAccess={canAccess} onLocked={() => openPaywall("This feature requires an upgrade.")} design={activeDesign} /></div>
             <div className={`${mobileTab === "edit" ? "hidden xl:block" : "block"} min-w-0 xl:sticky xl:top-[86px] fade-up fade-up-delay-2`}><div className="mb-3 flex items-center justify-between px-1"><div><p className="font-mono-ui text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Live preview</p><p className="mt-0.5 text-[12px] text-muted-foreground">A4 · print-ready · {invoice.currency}</p></div></div><div className="paper-grid min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-[#eeedf4] p-2 shadow-inner dark:border-slate-700 dark:bg-[#1e1d2a] sm:p-3 xl:max-h-[calc(100dvh-170px)] xl:overflow-y-auto">{workspaceTaxProfileLoading ? <div className="p-8 text-center text-sm text-muted-foreground">Loading verified Workspace currency…</div> : activeWorkspaceCountry && SUPPORTED_CURRENCIES.some((entry) => entry.code === effectiveWorkspaceTaxProfile?.currencyCode) ? <InvoicePreview invoice={invoiceForPreview} design={activeDesign} /> : <div role="status" className="p-8 text-center text-sm text-muted-foreground">Workspace country or base currency could not be verified. Your saved invoice data is preserved. Refresh Workspace settings before exporting.</div>}</div></div>
           </div>
         </main>
