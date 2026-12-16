@@ -43,7 +43,7 @@ test("Sales and payment logs show server-backed balances and distinguish local n
   assert.match(sales, /functions\.invoke\("record-invoice-payment"/);
   assert.match(sales, /Partially Paid/);
   assert.match(sales, /remainingAmountFor\(it\)/);
-  assert.match(sales, /it\.isServerIssued && statusOf\(it\)/);
+  assert.match(sales, /it\.isServerIssued && remainingAmountFor\(it\) > 0 && statusOf\(it\) !== "Paid"/);
   assert.match(logs, /Recorded invoice payments/);
   assert.match(logs, /Legacy device-local notes only/);
 });
