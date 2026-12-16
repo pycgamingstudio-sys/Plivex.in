@@ -111,7 +111,7 @@ test("simple Nova turns prefer the fast Gemini fallback model and simplified JSO
 
 test("assistant-chat keeps SSE connections alive and uses workspace settings for invoice country", () => {
   const source = readFileSync(entrypoint, "utf8");
-  assert.match(source, /keepalive/);
+  assert.ok(source.includes('encoder.encode(": keepalive\\n\\n")'), "SSE heartbeat must use valid comment line endings");
   assert.match(source, /streamHeartbeatTimer = setInterval/);
   assert.match(source, /liveContext\.summaries\?\.workspaceSettings/);
   assert.match(source, /profile\.currency_code \|\| countryCurrency\[workspaceCountryCode\]/);
