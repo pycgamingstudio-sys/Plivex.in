@@ -17,8 +17,12 @@ const quotationPdf = read("../../lib/quotationPdf.js");
 
 test("invoice Tax Summary Confirm is the only action that initiates final issuance", () => {
   assert.match(taxEditor, /button-confirm-tax-summary-issue/);
+  assert.match(taxEditor, /Calculate Tax Summary/);
   assert.match(taxEditor, /Confirm Tax Summary & Issue Invoice/);
   assert.match(invoiceEditor, /onConfirmTaxSummary/);
+  assert.match(home, /const resolveTaxSummary = async/);
+  assert.match(home, /recordInvoice\(\{ issueInvoice: false, refreshTax: true \}\)/);
+  assert.match(home, /taxPreviewReady/);
   assert.match(home, /const confirmTaxSummary = async/);
   assert.match(home, /recordInvoice\(\{ issueInvoice: true \}\)/);
   assert.match(home, /documentStatus: "issued"/);
@@ -26,6 +30,7 @@ test("invoice Tax Summary Confirm is the only action that initiates final issuan
   assert.doesNotMatch(home, /issueInvoice: isGlobalWorkspace && globalTaxCalculation\?\.ok === true/);
   assert.match(saveEdge, /save_and_issue_tax_invoice/);
   assert.match(saveEdge, /issue_idempotency_key/);
+  assert.match(stores, /forceRefresh/);
 });
 
 test("quotation confirmation re-resolves tax and persists a server-owned snapshot", () => {
