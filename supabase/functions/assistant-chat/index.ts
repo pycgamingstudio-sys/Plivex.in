@@ -1161,13 +1161,16 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const enrichedActions = candidateActions.map((candidate: any) => {
       if (candidate?.type !== "create_invoice" || !candidate.payload || typeof candidate.payload !== "object") return candidate;
       const payload = candidate.payload;
-      const profile = liveContext.business && typeof liveContext.business === "object" ? liveContext.business : {};
+      const profile = {
+        ...(liveContext.business && typeof liveContext.business === "object" ? liveContext.business : {}),
+        ...(liveContext.summaries?.workspaceSettings && typeof liveContext.summaries.workspaceSettings === "object" ? liveContext.summaries.workspaceSettings : {}),
+      };
       const clientRecord = (liveContext.records?.clients || []).find((row: any) => String(row?.name || "").trim().toLowerCase() === String(payload.client_name || "").trim().toLowerCase()) || {};
       const items = Array.isArray(payload.items) ? payload.items.slice(0, 100) : [];
-      const workspaceCountryCode = text(profile.country_code || "IN", 2).toUpperCase();
+      const workspaceCountryCode = text(profile.country_code || "", 2).toUpperCase();
       const countryCurrency: Record<string, string> = { IN: "INR", US: "USD", GB: "GBP", AE: "AED", CA: "CAD", AU: "AUD", SG: "SGD" };
       const explicitCurrency = String(currentUserText || "").match(/\\b(INR|USD|EUR|GBP|AED|CAD|AUD|SGD)\\b/i);
-      const requestedCurrency = explicitCurrency ? explicitCurrency[1].toUpperCase() : (countryCurrency[workspaceCountryCode] || text(payload.currency || payload.invoice_snapshot?.currency || "INR", 3).toUpperCase());
+      const requestedCurrency = explicitCurrency ? explicitCurrency[1].toUpperCase() : text(profile.currency_code || countryCurrency[workspaceCountryCode] || payload.currency || payload.invoice_snapshot?.currency || "", 3).toUpperCase();
       const isGlobalWorkspace = workspaceCountryCode !== "IN";
       const rawGlobalTax = payload.invoice_snapshot?.globalTax && typeof payload.invoice_snapshot.globalTax === "object" ? payload.invoice_snapshot.globalTax : {};
       const rawDestination = rawGlobalTax.destinationJurisdiction && typeof rawGlobalTax.destinationJurisdiction === "object" ? rawGlobalTax.destinationJurisdiction : {};
@@ -1475,11 +1478,17 @@ Deno.serve(async (req: Request) => {
     streamHeaders.set("Vary", "Origin");
     streamHeaders.set("Access-Control-Allow-Headers", "authorization, x-client-info, apikey, content-type, accept, x-supabase-api-version, x-supabase-client-platform, x-supabase-client-platform-version, x-supabase-client-runtime, x-supabase-client-runtime-version");
     streamHeaders.set("Access-Control-Allow-Methods", "POST, OPTIONS");
+    let streamHeartbeatTimer: ReturnType<typeof setInterval> | null = null;
     const streamBody = new ReadableStream({
       start(controller) {
         const send = (event: string, payload: unknown) => {
           try { controller.enqueue(encoder.encode("event: " + event + "\ndata: " + JSON.stringify(payload) + "\n\n")); } catch { /* client disconnected */ }
         };
+        // Keep idle SSE connections alive while workspace data or the model is loading.
+        streamHeartbeatTimer = setInterval(() => {
+          try { controller.enqueue(encoder.encode(": keepalive\\n\\n")); }
+          catch { if (streamHeartbeatTimer !== null) clearInterval(streamHeartbeatTimer); streamHeartbeatTimer = null; }
+        }, 15000);
         void (async () => {
           let status = 500;
           try {
@@ -1491,6 +1500,8 @@ Deno.serve(async (req: Request) => {
             console.error("Assistant stream failed", error);
             send("error", { error: "Assistant response stream failed. Please retry.", _httpStatus: 500 });
           } finally {
+            if (streamHeartbeatTimer !== null) clearInterval(streamHeartbeatTimer);
+            streamHeartbeatTimer = null;
             const finishedAt = Date.now();
             const metric = createAssistantRequestMetric({
               requestId, startedAt, finishedAt, status, ttftMs: metricContext.ttftMs,
@@ -1500,6 +1511,10 @@ Deno.serve(async (req: Request) => {
             try { controller.close(); } catch { /* already closed */ }
           }
         })();
+      },
+      cancel() {
+        if (streamHeartbeatTimer !== null) clearInterval(streamHeartbeatTimer);
+        streamHeartbeatTimer = null;
       },
     });
     return new Response(streamBody, { headers: streamHeaders });
