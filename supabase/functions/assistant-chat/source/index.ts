@@ -1437,7 +1437,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const verifiedResponse = verifyNovaResponse({ reply, pendingActionCount: pendingActions.length });
     reply = verifiedResponse.reply;
     // WIRE-4: cards/tables/charts and follow-up suggestions are derived only from the verified RLS-filtered workspace context, never from model-generated figures.
-    const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, globalBusinessContext, currencyCode: profile.currency_code || "INR", operationsReview });
+    const novaUi = buildNovaResponseBlocks({ userText: String(latestUserText), liveContext, globalBusinessContext, currencyCode: liveContext?.summaries?.workspaceSettings?.currency_code || liveContext?.business?.currency_code || profile.currency_code || "UNKNOWN", operationsReview });
     return json({
       reply,
       blocks: novaUi.blocks,
