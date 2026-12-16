@@ -397,7 +397,7 @@ export function useLocalState(key, fallback) {
 
 const invoiceSignature = invoiceSaveSignature;
 
-export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
+export async function saveInvoiceToServer(inv, { issueInvoice = false, forceRefresh = false } = {}) {
   const workspaceCountry = String(inv.workspaceCountryCode || "").trim().toUpperCase();
   const isGlobalWorkspaceInvoice = Boolean(workspaceCountry && workspaceCountry !== "IN");
   const workspaceCurrency = String(inv.workspaceCurrencyCode || "").trim().toUpperCase();
@@ -421,7 +421,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   }
   const signatureKey = issueInvoice ? `${sig}:issued` : sig;
   const already = _savedSignatures.get(signatureKey);
-  if (already) return already; // same invoice downloaded or shared again: do not create a duplicate
+  if (already && !forceRefresh) return already; // same invoice downloaded or shared again: do not create a duplicate
   const payload = {
     ...(typeof inv.id === "string" && /^[0-9a-f-]{36}$/i.test(inv.id) ? { invoiceId: inv.id } : {}),
     items: (inv.items || []).map((i) => ({
