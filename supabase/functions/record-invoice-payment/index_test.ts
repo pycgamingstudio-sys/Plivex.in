@@ -135,6 +135,19 @@ Deno.test("payment recording rejects malformed amounts and workspace mismatch", 
   assertEquals(rpcCalls, before);
 });
 
+Deno.test("payment recording restricts cross-origin requests to Plivex origins", async () => {
+  const allowed = await handleRequest(new Request("https://fixture.supabase.co/functions/v1/record-invoice-payment", {
+    method: "OPTIONS", headers: { Origin: "https://plivex.in" },
+  }));
+  assertEquals(allowed.headers.get("Access-Control-Allow-Origin"), "https://plivex.in");
+  const denied = await handleRequest(new Request("https://fixture.supabase.co/functions/v1/record-invoice-payment", {
+    method: "POST", headers: { Origin: "https://untrusted.example", "Content-Type": "application/json" },
+    body: JSON.stringify(validBody),
+  }));
+  assertEquals(denied.status, 403);
+  assertEquals((await denied.json()).error, "ORIGIN_NOT_ALLOWED");
+});
+
 Deno.test("payment recording handles OPTIONS preflight", async () => {
   const response = await handleRequest(new Request("https://fixture.supabase.co/functions/v1/record-invoice-payment", { method: "OPTIONS" }));
   assertEquals(response.status, 200);
