@@ -17,7 +17,7 @@ const INDIA_PLACES = [
   ["36","Telangana"],["37","Andhra Pradesh"],["38","Ladakh"],["97","Other Territory"],
 ];
 
-export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile, calculation, allowNoTax = true, serverResolved = false, onConfirmTaxSummary, taxConfirmationBusy = false, documentStatus = "draft" }) {
+export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile, calculation, allowNoTax = true, serverResolved = false, onResolveTaxSummary, taxResolutionBusy = false, taxPreviewReady = false, onConfirmTaxSummary, taxConfirmationBusy = false, documentStatus = "draft" }) {
   const countryCode = workspaceProfile?.countryCode || "";
   const format = getTaxInvoiceFormat(countryCode);
   const gstinInfo = countryCode === "IN" ? parseIndianGstin(workspaceProfile?.registrationNumber || "") : null;
@@ -65,7 +65,9 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
   const currency = invoice.currency || workspaceProfile?.currencyCode || "";
   const manual = !serverResolved && selectedMode === "manual" && config.taxMode !== "no_tax";
   const noTax = allowNoTax && config.taxMode === "no_tax";
-  const canConfirmTaxSummary = !serverResolved && calculation?.ok === true && ["not_applicable", "calculated"].includes(calculation.status) && (noTax ? config.noTaxConfirmed === true : config.taxDetailsConfirmed === true);
+  const hasTaxAttestation = noTax ? config.noTaxConfirmed === true : config.taxDetailsConfirmed === true;
+  const canResolveTaxSummary = !serverResolved && hasTaxAttestation && typeof onResolveTaxSummary === "function";
+  const canConfirmTaxSummary = !serverResolved && taxPreviewReady && calculation?.ok === true && ["not_applicable", "calculated"].includes(calculation.status) && hasTaxAttestation;
 
   return (
     <section className="rounded-xl border bg-card p-4 sm:p-5" data-testid="global-tax-editor">
@@ -222,12 +224,13 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
       </div>
 
       <div className="mt-4 rounded-xl border border-primary/20 bg-primary/[0.035] p-3">
-        <button type="button" data-testid="button-confirm-tax-summary-issue" onClick={onConfirmTaxSummary}
-          disabled={!canConfirmTaxSummary || taxConfirmationBusy || documentStatus === "issued" || typeof onConfirmTaxSummary !== "function"}
+        <button type="button" data-testid="button-confirm-tax-summary-issue"
+          onClick={taxPreviewReady ? onConfirmTaxSummary : onResolveTaxSummary}
+          disabled={(!taxPreviewReady && !canResolveTaxSummary) || (taxPreviewReady && !canConfirmTaxSummary) || taxResolutionBusy || taxConfirmationBusy || documentStatus === "issued"}
           className="min-h-11 w-full rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground disabled:cursor-not-allowed disabled:opacity-50">
-          {taxConfirmationBusy ? "Confirming tax and issuing…" : documentStatus === "issued" ? "Tax Summary Confirmed · Invoice Issued" : "Confirm Tax Summary & Issue Invoice"}
+          {taxResolutionBusy ? "Calculating tax from the provider…" : taxConfirmationBusy ? "Confirming tax and issuing…" : documentStatus === "issued" ? "Tax Summary Confirmed · Invoice Issued" : taxPreviewReady ? "Confirm Tax Summary & Issue Invoice" : "Calculate Tax Summary"}
         </button>
-        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">Plivex re-checks the tax on the server and issues the final invoice exactly once. A failed check leaves the document as a draft.</p>
+        <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{taxPreviewReady ? "Review the server-resolved amount and source above, then confirm to issue the invoice. A failed final check leaves the document as a draft." : "Plivex resolves the current tax through the selected country API or internal rule engine. The invoice remains a draft until you review and confirm the returned Tax Summary."}</p>
       </div>
 
       {(isUS || isCA) && (
