@@ -44,7 +44,7 @@ async function authenticate(req:Request,workspaceId:string){
   ]);
   if(settingsError||memberError||businessError||!settings)throw new Error("WORKSPACE_ACCESS_UNAVAILABLE");
   const role=String(member?.role||profile.role||"");
-  if(!["owner","admin","manager","accountant","employee"].includes(role))throw new Error("QUOTATION_PERMISSION_REQUIRED");
+  if(!["admin","manager","employee"].includes(role))throw new Error("QUOTATION_PERMISSION_REQUIRED");
   if(!member&&!(settings.created_by===user.id&&role==="admin"))throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
   return {admin,user,settings,business,role};
 }
