@@ -23,11 +23,6 @@ INSERT INTO public.profiles(id,email,full_name,role,workspace_id)
 VALUES ('55555555-5555-4555-8555-555555555553','tax-issue-employee@example.test','Tax Issue Employee','employee','workspace-tax-issue-regression')
 ON CONFLICT(id) DO UPDATE SET role='employee',workspace_id='workspace-tax-issue-regression';
 
-INSERT INTO public.workspace_members(membership_key,workspace_id,owner_id,user_id,name,email,role,status)
-VALUES
- ('workspace-tax-issue-regression:owner','workspace-tax-issue-regression','55555555-5555-4555-8555-555555555551','55555555-5555-4555-8555-555555555551','Tax Issue Regression','tax-issue-regression@example.test','admin','active'),
- ('workspace-tax-issue-regression:employee','workspace-tax-issue-regression','55555555-5555-4555-8555-555555555551','55555555-5555-4555-8555-555555555553','Tax Issue Employee','tax-issue-employee@example.test','employee','active');
-
 INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 VALUES ('workspace-tax-issue-regression','GB','en-GB','GBP','55555555-5555-4555-8555-555555555551')
 ON CONFLICT(workspace_id) DO UPDATE SET country_code='GB',locale_code='en-GB',currency_code='GBP';
