@@ -5,15 +5,19 @@ BEGIN;
 
 -- Supply a real disposable auth identity for the workspace_settings.created_by FK.
 INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
-VALUES ('55555555-5555-4555-8555-555555555551','authenticated','authenticated','tax-issue-test@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now())
+VALUES
+ ('55555555-5555-4555-8555-555555555551','authenticated','authenticated','tax-issue-test@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now()),
+ ('55555555-5555-4555-8555-555555555560','authenticated','authenticated','tax-issue-employee@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now())
 ON CONFLICT (id) DO NOTHING;
 
--- Profile role/workspace fields are server-owned; seed this disposable fixture as service_role.
+-- Profile role/workspace fields are server-owned; seed disposable fixtures as service_role.
 SELECT set_config('request.jwt.claim.role','service_role',true);
 
 INSERT INTO public.profiles(id,workspace_id,role)
-VALUES ('55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression','admin')
-ON CONFLICT (id) DO UPDATE SET workspace_id=excluded.workspace_id,role='admin';
+VALUES
+ ('55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression','admin'),
+ ('55555555-5555-4555-8555-555555555560','workspace-tax-issue-regression','employee')
+ON CONFLICT (id) DO UPDATE SET workspace_id=excluded.workspace_id,role=excluded.role;
 
 INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 VALUES ('workspace-tax-issue-regression','GB','en-GB','GBP','55555555-5555-4555-8555-555555555551')
@@ -197,15 +201,11 @@ BEGIN
     RAISE EXCEPTION 'Future-dated payment was not rejected: %',v_payment_future;
   END IF;
 
-  UPDATE public.profiles SET role='employee'
-  WHERE id='55555555-5555-4555-8555-555555555551';
   v_payment_forbidden := public.main_workspace_record_invoice_payment(
-    '55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression',v_invoice_id,
+    '55555555-5555-4555-8555-555555555560','workspace-tax-issue-regression',v_invoice_id,
     1000,'GBP',current_date,'bank_transfer','UTR-TEST-EMP','Employee attempt',
     '55555555-5555-4555-8555-555555555557'
   );
-  UPDATE public.profiles SET role='admin'
-  WHERE id='55555555-5555-4555-8555-555555555551';
   IF v_payment_forbidden->>'reason' <> 'forbidden' THEN
     RAISE EXCEPTION 'Read-only employee role was allowed to record an invoice payment: %',v_payment_forbidden;
   END IF;
