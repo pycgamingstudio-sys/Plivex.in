@@ -555,3 +555,88 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   );
 }
 
+
+
+function RecordPaymentModal({ invoice, currency, paid, remaining, loading, onClose, onSave }) {
+  const localToday = new Date(Date.now() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+  const [form, setForm] = useState({
+    amount: Number(remaining || 0).toFixed(2),
+    date: localToday,
+    method: "bank_transfer",
+    reference: "",
+    notes: "",
+  });
+  const [idempotencyKey, setIdempotencyKey] = useState(() => crypto.randomUUID());
+  const dialogRef = useDialogA11y(true, onClose);
+  const update = (key, value) => {
+    setForm((current) => ({ ...current, [key]: value }));
+    setIdempotencyKey(crypto.randomUUID());
+  };
+  const amount = Number(form.amount);
+  const valid = Number.isFinite(amount) && amount > 0 && amount <= remaining && Boolean(form.date) && Boolean(form.method);
+
+  return (
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
+      <form ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="record-payment-title" tabIndex={-1}
+        onSubmit={(event) => { event.preventDefault(); if (valid && !loading) onSave(form, idempotencyKey); }}
+        onClick={(event) => event.stopPropagation()}
+        className="max-h-[min(88dvh,720px)] w-full max-w-[460px] overflow-y-auto overscroll-contain rounded-2xl border border-[#E5E7EB] bg-white p-5 text-slate-900 shadow-xl">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <p className="font-mono-ui text-[10px] uppercase tracking-wider text-[#1749D8]">{invoice.number || "Invoice"}</p>
+            <h3 id="record-payment-title" className="mt-1 text-lg font-bold">Record payment received</h3>
+            <p className="mt-1 text-[12px] text-slate-500">{invoice.clientName || "Client"} · {currency}</p>
+          </div>
+          <button type="button" onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100" aria-label="Close payment dialog"><X className="h-4 w-4" /></button>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 rounded-xl border border-slate-100 bg-slate-50 p-3 text-[11px]">
+          <div><p className="text-slate-500">Invoice total</p><p className="mt-0.5 font-bold text-slate-900">{money2(invoice.total, currency)}</p></div>
+          <div><p className="text-slate-500">Already received</p><p className="mt-0.5 font-bold text-emerald-700">{money2(paid, currency)}</p></div>
+          <div className="col-span-2 border-t border-slate-200 pt-2"><p className="text-slate-500">Remaining balance</p><p className="mt-0.5 text-base font-bold text-slate-900">{money2(remaining, currency)}</p></div>
+        </div>
+
+        <div className="mt-4 grid gap-3">
+          <label className="block text-[12px] font-semibold text-slate-700">
+            Amount received ({currency})
+            <input autoFocus type="number" min="0.01" max={remaining} step="0.01" required value={form.amount}
+              onChange={(event) => update("amount", event.target.value)} className={inputCls} />
+          </label>
+          <div className="grid grid-cols-2 gap-3">
+            <label className="block text-[12px] font-semibold text-slate-700">
+              Payment date
+              <input type="date" max={localToday} required value={form.date} onChange={(event) => update("date", event.target.value)} className={inputCls} />
+            </label>
+            <label className="block text-[12px] font-semibold text-slate-700">
+              Method
+              <select value={form.method} onChange={(event) => update("method", event.target.value)} className={inputCls}>
+                <option value="bank_transfer">Bank transfer</option>
+                <option value="cash">Cash</option>
+                <option value="card">Card</option>
+                <option value="upi">UPI</option>
+                <option value="cheque">Cheque</option>
+                <option value="other">Other</option>
+              </select>
+            </label>
+          </div>
+          <label className="block text-[12px] font-semibold text-slate-700">
+            Reference (optional)
+            <input maxLength={160} value={form.reference} onChange={(event) => update("reference", event.target.value)} placeholder="Transaction or cheque reference" className={inputCls} />
+          </label>
+          <label className="block text-[12px] font-semibold text-slate-700">
+            Notes (optional)
+            <textarea maxLength={1000} rows={2} value={form.notes} onChange={(event) => update("notes", event.target.value)} className={inputCls} placeholder="Add a short internal note" />
+          </label>
+        </div>
+
+        <p className="mt-3 text-[11px] leading-relaxed text-slate-500">This records a payment already received. It does not charge the customer or change the issued tax snapshot.</p>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" onClick={onClose} disabled={loading} className="min-h-10 rounded-lg border border-slate-200 px-4 text-[12px] font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">Cancel</button>
+          <button type="submit" disabled={!valid || loading} className="inline-flex min-h-10 items-center gap-2 rounded-lg bg-[#1749D8] px-4 text-[12px] font-bold text-white hover:bg-[#123BB0] disabled:cursor-not-allowed disabled:opacity-50">
+            {loading ? "Saving payment…" : "Save payment"}
+          </button>
+        </div>
+      </form>
+    </div>
+  );
+}
