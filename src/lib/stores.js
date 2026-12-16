@@ -422,6 +422,10 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false, forceRefr
   const signatureKey = issueInvoice ? `${sig}:issued` : sig;
   const already = _savedSignatures.get(signatureKey);
   if (already && !forceRefresh) return already; // same invoice downloaded or shared again: do not create a duplicate
+  const invoiceSnapshot = { ...invoiceToSave, design: String(invoiceToSave.design || "classic") };
+  for (const key of ["id", "number", "invoiceSnapshot", "documentStatus", "documentType", "document_status", "document_type", "globalTaxCalculation", "total", "taxValue"]) {
+    delete invoiceSnapshot[key];
+  }
   const payload = {
     ...(typeof inv.id === "string" && /^[0-9a-f-]{36}$/i.test(inv.id) ? { invoiceId: inv.id } : {}),
     items: (inv.items || []).map((i) => ({
@@ -442,7 +446,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false, forceRefr
     issue_date: dateOrNull(inv.issueDate) || new Date().toISOString().slice(0, 10),
     due_date: dateOrNull(inv.dueDate),
     currency, notes: str(inv.notes), terms: str(inv.terms),
-    invoice_snapshot: invoiceToSave && typeof invoiceToSave === "object" ? { ...invoiceToSave, design: String(invoiceToSave.design || "classic") } : null,
+    invoice_snapshot: invoiceToSave && typeof invoiceToSave === "object" ? invoiceSnapshot : null,
   };
   const res = await api.functions.invoke("saveInvoice", payload);
   const saved = res?.data?.invoice;
