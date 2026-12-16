@@ -77,6 +77,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let gstImport;
     let role = "admin";
     const workspaceId = `WS-${user.id.toUpperCase()}`;
+    if (countryCode === "GB") {
+    }
     await page.route(`${apiOrigin}/**`, async route => {
       const request = route.request();
       const path = new URL(request.url()).pathname;
