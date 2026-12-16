@@ -54,7 +54,7 @@ There are **68 top-level function entrypoints**. A folder name is an externally 
 | `phonepe-return` | Payments | platform default — no override |
 | `phonepe-webhook` | Payments | platform default — no override |
 | `ping-presence` | Team & access | platform default — no override |
-| `record-invoice-payment` | Sales & documents | true — explicit; validates workspace membership and admin/manager payment permission before service-only RPC |
+| `record-invoice-payment` | Sales & documents | true — explicit; validates the authenticated workspace profile and admin/manager payment permission before service-only RPC |
 | `platform-tax-publisher` | Tax | true — explicit |
 | `tax-api-integration` | Tax & compliance | true — explicit; resolves authenticated Main Workspace membership in-handler |
 | `reset-workspace-country` | Workspace & operations | platform default — no override |
