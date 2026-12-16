@@ -66,7 +66,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
 
   useEffect(() => {
     let active = true;
-    if (!user?.workspace_id) { setPaymentRows([]); return () => { active = false; }; }
+    if (!user?.workspace_id || !["admin", "manager", "accountant"].includes(role)) { setPaymentRows([]); return () => { active = false; }; }
     supabase.from("invoice_payments")
       .select("id,invoice_id,amount_minor,currency_code,payment_date,method,reference,notes,created_at")
       .eq("workspace_id", user.workspace_id)
@@ -78,7 +78,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         setPaymentRows(Array.isArray(data) ? data : []);
       });
     return () => { active = false; };
-  }, [user?.workspace_id]);
+  }, [user?.workspace_id, role]);
 
   const amountPaidFor = (it) => {
     const ledgerMinor = paymentRows.filter((payment) => payment.invoice_id === it.id)
@@ -101,7 +101,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       id: payment.id, date: payment.payment_date, method: payment.method, status: "paid",
       amount: Number(payment.amount_minor || 0) / 100, currency: payment.currency_code,
     }));
-    return saved.length ? saved : (it.isServerIssued ? [] : legacyPaylog.filter((log) => log.invoiceNumber === it.number));
+    return saved.length ? saved : (it.isServerIssued || role === "employee" ? [] : legacyPaylog.filter((log) => log.invoiceNumber === it.number));
   };
 
   const filteredInv = useMemo(() => invoices.filter((it) => {
