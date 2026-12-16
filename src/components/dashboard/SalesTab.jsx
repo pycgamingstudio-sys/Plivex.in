@@ -126,7 +126,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const rows = paginate(list, page);
   const pages = totalPages(list);
 
-  const cancelInv = (id) => { const record = invoices.find((item) => item.id === id); if (!record || !window.confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`)) return; setInvoices(removeItem(KEYS.history, id)); setExpanded(null); };
+  const cancelInv = (id) => { const record = invoices.find((item) => item.id === id); if (!record) return; if (amountPaidFor(record) > 0) { toast({ title: "Invoice has recorded payments", description: "Create a credit or correction document instead of cancelling an invoice with payments.", variant: "destructive" }); return; } if (!window.confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`)) return; setInvoices(removeItem(KEYS.history, id)); setExpanded(null); };
   const delQuo = (id) => { const record = quotations.find((item) => item.id === id); if (!window.confirm(`Delete quotation ${record?.number || ""} for ${record?.clientName || "this client"}? This cannot be undone.`)) return; setQuotations(removeItem(KEYS.quotations, id)); setExpanded(null); };
   const sendReminder = async (it) => {
     const clients = loadList(KEYS.clients);
@@ -378,7 +378,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <SummaryCard label="Total Invoiced" value={totalInvoiced} gradient="bg-gradient-to-br from-[#1749D8] to-[#123BB0]" icon={ReceiptIcon} badge={`${invoices.length} inv`} />
         <SummaryCard label="Paid" value={totalPaid} gradient="bg-gradient-to-br from-[#059669] to-[#10B981]" icon={CheckCircle2} badge={`${paidCount} paid`} />
-        <SummaryCard label="Pending" value={totalPending} gradient="bg-gradient-to-br from-[#D97706] to-[#F59E0B]" icon={Clock} badge={`${pendingCount} due`} />
+        <SummaryCard label="Outstanding" value={totalPending} gradient="bg-gradient-to-br from-[#D97706] to-[#F59E0B]" icon={Clock} badge={`${pendingCount} due`} />
         <SummaryCard label="Quotations" value={String(totalQuotes)} gradient="bg-gradient-to-br from-[#2563EB] to-[#3B82F6]" icon={FileText} badge="quotes" />
       </div>
 
@@ -405,7 +405,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
               <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className={`${inputCls} w-auto`}>
                 <option value="all">All status</option>
                 <option value="Paid">Paid</option>
+                <option value="Partially Paid">Partially Paid</option>
                 <option value="Pending">Pending</option>
+                <option value="Cancelled">Cancelled</option>
               </select>
             )}
             <button onClick={resetFilters} className="flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-2.5 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Reset</button>
