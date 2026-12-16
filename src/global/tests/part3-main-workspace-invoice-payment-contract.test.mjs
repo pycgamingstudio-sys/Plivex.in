@@ -24,6 +24,7 @@ test("Main Workspace invoice payment ledger is isolated from legacy Global ledge
   assert.doesNotMatch(sales, /global_record_invoice_payment|global\.invoice_payments/);
   assert.doesNotMatch(logs, /global_record_invoice_payment|global\.invoice_payments/);
   assert.match(stores, /amountPaidMinor: num\(r\.amount_paid_minor\)/);
+  assert.match(stores, /isServerIssued: Boolean\(r\.id\)/);
 });
 
 test("invoice payment endpoint validates user membership and uses only the service RPC", () => {
@@ -42,6 +43,7 @@ test("Sales and payment logs show server-backed balances and distinguish local n
   assert.match(sales, /functions\.invoke\("record-invoice-payment"/);
   assert.match(sales, /Partially Paid/);
   assert.match(sales, /remainingAmountFor\(it\)/);
+  assert.match(sales, /it\.isServerIssued && statusOf\(it\)/);
   assert.match(logs, /Recorded invoice payments/);
   assert.match(logs, /Legacy device-local notes only/);
 });
