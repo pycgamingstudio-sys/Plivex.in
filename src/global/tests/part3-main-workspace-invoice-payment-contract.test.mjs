@@ -63,6 +63,16 @@ test("invoice history and payment reminders use the remaining balance", () => {
   assert.match(settings, /remainingMinor <= 0/);
 });
 
+test("browser coverage exercises partial-to-paid invoice payments on desktop and mobile", () => {
+  const e2e = read("../../../tests/e2e/workspace-onboarding.spec.mjs");
+  assert.match(e2e, /Record payment received/);
+  assert.match(e2e, /amount_minor\)\.toBe\(4000\)/);
+  assert.match(e2e, /toHaveValue\("80\.00"\)/);
+  assert.match(e2e, /\/invoice-history/);
+  assert.match(e2e, /\/payment-logs/);
+  assert.match(e2e, /width: 393, height: 852/);
+});
+
 test("payment migration is in the local migration replay manifest and CI runs its tests", () => {
   const manifest = JSON.parse(read("../../../supabase/recovered_remote_migrations/manifest.json"));
   const workflow = read("../../../.github/workflows/global-foundation.yml");
