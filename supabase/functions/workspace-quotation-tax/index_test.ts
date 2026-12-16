@@ -17,6 +17,9 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
   const originalEnv = Deno.env.get;
   let market: typeof countries[number] = countries[0];
   let published = true;
+  let memberRole = "admin";
+  let savedQuotation: Record<string, unknown> | null = null;
+  let quotationInsertCount = 0;
   Deno.serve = ((handler: typeof requestHandler) => {
     requestHandler = handler;
   }) as typeof Deno.serve;
@@ -26,14 +29,14 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     SUPABASE_SERVICE_ROLE_KEY: "fixture-service",
     ALLOW_DRAFT_TAX_RULES: "false",
   } as Record<string, string>)[name];
-  globalThis.fetch = (input: RequestInfo | URL) => {
+  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     const [country_code, currency_code, jurisdiction_id, tax_code, rates] = market;
     const responses: Record<string, unknown> = {
       "/auth/v1/user": { id: "fixture-user", email: "test@example.invalid", aud: "authenticated" },
       "/rest/v1/profiles": { workspace_id: "qa-workspace", role: "admin" },
       "/rest/v1/workspace_settings": { workspace_id: "qa-workspace", country_code, currency_code },
-      "/rest/v1/workspace_members": { role: "admin", status: "active" },
+      "/rest/v1/workspace_members": { role: memberRole, status: "active" },
       "/rest/v1/business_profile": { country_code },
       "/rest/v1/tax_rule_versions": published &&
         url.searchParams.get("jurisdiction_id") === "eq." + jurisdiction_id ? [{
@@ -43,6 +46,15 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
           status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: country_code === "US" })),
         }] : [],
     };
+    if (url.pathname === "/rest/v1/quotations") {
+      if (String(init?.method || "GET").toUpperCase() === "POST") {
+        const values = JSON.parse(String(init?.body || "{}"));
+        quotationInsertCount += 1;
+        savedQuotation = { id: "fixture-quotation-id", ...values };
+        return Promise.resolve(Response.json(savedQuotation, { status: 201 }));
+      }
+      return Promise.resolve(Response.json(savedQuotation ? [savedQuotation] : []));
+    }
     if (url.pathname.endsWith("/functions/v1/tax-api-integration")) {
       if (country_code === "US") return Promise.resolve(Response.json({
         ok: true, provider: "taxautomator", cache_status: "MISS_REFRESHED", degraded: false,
@@ -185,6 +197,59 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     const missing = await invoke();
     assertEquals(missing.status, 422);
     assertEquals(missing.body.code, "NO_EFFECTIVE_TAX_RULE");
+
+    published = true;
+    market = countries.find((entry) => entry[0] === "GB")!;
+    const confirmation = {
+      action: "confirm",
+      quotation_number: "QTN-ABC12345",
+      client_name: "Fixture Client",
+      client_email: "BILLING@EXAMPLE.TEST",
+      document_items: [{ id: "line-1", description: "Fixture", quantity: 0.07, rate: 1500 }],
+      tax_context: { countryCode: "GB", taxTreatment: "standard" },
+      terms: "Net 15",
+      notes: "Confirmed fixture",
+      bank: "",
+      signature: "",
+      design: "classic",
+      confirmation_key: "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",
+    };
+    const confirmed = await invoke(confirmation);
+    assertEquals(confirmed.status, 200, JSON.stringify(confirmed.body));
+    assertEquals(confirmed.body.ok, true);
+    assertEquals(confirmed.body.duplicate, false);
+    assertEquals(confirmed.body.quotation.total, 124);
+    assertEquals(confirmed.body.quotation.tax_estimate.taxMinor, 2000);
+    assertEquals(confirmed.body.quotation.tax_estimate.totalMinor, 12400);
+    assertEquals(confirmed.body.quotation.status, "sent");
+    assertEquals(quotationInsertCount, 1);
+
+    const retry = await invoke(confirmation);
+    assertEquals(retry.status, 200);
+    assertEquals(retry.body.duplicate, true);
+    assertEquals(quotationInsertCount, 1);
+
+    const changedConfirmation = await invoke({ ...confirmation, terms: "Net 30" });
+    assertEquals(changedConfirmation.status, 409);
+    assertEquals(quotationInsertCount, 1);
+
+    const mismatchedDocument = await invoke({
+      ...confirmation,
+      confirmation_key: "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
+      document_items: [{ id: "line-1", description: "Fixture", quantity: 0.07, rate: 1499 }],
+    });
+    assertEquals(mismatchedDocument.status, 422);
+    assertEquals(quotationInsertCount, 1);
+
+    memberRole = "accountant";
+    const deniedRole = await invoke({
+      ...confirmation,
+      confirmation_key: "cccccccc-cccc-4ccc-8ccc-cccccccccccc",
+    });
+    assertEquals(deniedRole.status, 403);
+    assertEquals(deniedRole.body.error, "QUOTATION_PERMISSION_REQUIRED");
+    assertEquals(quotationInsertCount, 1);
+    memberRole = "admin";
   } finally {
     Deno.serve = originalServe;
     Deno.env.get = originalEnv;
