@@ -48,6 +48,11 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
 
     let submission;
     let quotation;
+    const paymentInvoiceId = "99999999-1234-4999-8999-999999999999";
+    let paymentInvoices = [];
+    let recordedPayments = [];
+    let paymentRequests = [];
+    let paidMinor = 0;
     const tasks = [];
     const attendance=[];
     const hrRuns=[{id:"eeeeeeee-0000-4000-8000-000000000001",period:"2026-01-01",status:"draft"}];
@@ -84,6 +89,42 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       }
       const respond = json => route.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
       if (path === "/auth/v1/user") return respond(user);
+      if (path === "/functions/v1/list-invoices") return respond({ invoices: paymentInvoices });
+      if (path === "/rest/v1/invoice_payments") return respond(recordedPayments);
+      if (path === "/functions/v1/record-invoice-payment") {
+        const body = request.postDataJSON();
+        paymentRequests.push(body);
+        if (body.workspace_id !== workspaceId || body.invoice_id !== paymentInvoiceId || body.currency_code !== currency) {
+          return respond({ ok: false, error: "WORKSPACE_MISMATCH" });
+        }
+        const existing = recordedPayments.find((payment) => payment.idempotency_key === body.idempotency_key);
+        if (existing) return respond({
+          ok: true, duplicate: true, payment: existing,
+          invoice: { id: paymentInvoiceId, number: "INV-GB-PAY-001", status: paidMinor >= 12000 ? "Paid" : "Pending",
+            currency: "GBP", total: 120, amount_paid_minor: paidMinor, invoice_snapshot: {} },
+        });
+        paidMinor += Number(body.amount_minor || 0);
+        const payment = {
+          id: "payment-fixture-" + (recordedPayments.length + 1),
+          invoice_id: paymentInvoiceId,
+          amount_minor: Number(body.amount_minor),
+          currency_code: "GBP",
+          payment_date: body.payment_date,
+          method: body.method,
+          reference: body.reference || null,
+          notes: body.notes || null,
+          idempotency_key: body.idempotency_key,
+        };
+        recordedPayments.push(payment);
+        const status = paidMinor >= 12000 ? "Paid" : "Pending";
+        paymentInvoices = paymentInvoices.map((invoice) => invoice.id === paymentInvoiceId
+          ? { ...invoice, amount_paid_minor: paidMinor, status } : invoice);
+        return respond({
+          ok: true, duplicate: false, payment,
+          invoice: { id: paymentInvoiceId, number: "INV-GB-PAY-001", status, currency: "GBP",
+            total: 120, amount_paid_minor: paidMinor, invoice_snapshot: {} },
+        });
+      }
       if (path === "/rest/v1/profiles") return respond(submission ? {
         id: user.id, role, workspace_id: workspaceId, full_name: submission.businessName,
         trial_expires_at: new Date(Date.now() + 24 * 3600_000).toISOString(),
@@ -541,6 +582,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }
 
     if (countryCode === "GB") {
+      paymentInvoices = [{
+        id: paymentInvoiceId, workspace_id: workspaceId, number: "INV-GB-PAY-001",
+        is_draft: false, status: "Pending", total: 120, currency: "GBP",
+        amount_paid_minor: 0, issue_date: "2026-12-15", due_date: "2026-12-30",
+        client_name: "Payment Test Customer", client_email: "payments@example.invalid",
+        business_name: "Fixture GB Business", invoice_snapshot: {}, items: [],
+      }];
       await page.goto("/quotations", { waitUntil: "domcontentloaded" });
       await page.getByRole("button", { name: "New quotation", exact: true }).click();
       await page.getByRole("textbox", { name: "Client name" }).fill("Quotation Test Customer");
@@ -558,6 +606,35 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(save).toBeEnabled();
       await save.click();
       await expect.poll(() => quotation?.tax_estimate).toMatchObject({
+        rule: { countryCode: "GB", status: "verified", version: "fixture-1" },
+        taxMinor: 2500, totalMinor: 15000,
+      });
+
+      await page.goto("/workspace/sales", { waitUntil: "domcontentloaded" });
+      await expect(page.getByText("INV-GB-PAY-001", { exact: true })).toBeVisible({ timeout: 15_000 });
+      await page.getByRole("button", { name: "Record payment" }).click();
+      const paymentDialog = page.getByRole("dialog", { name: "Record payment received" });
+      await expect(paymentDialog).toBeVisible();
+      await paymentDialog.getByLabel("Amount received (GBP)").fill("40");
+      await paymentDialog.getByLabel("Method").selectOption("bank_transfer");
+      await paymentDialog.getByRole("button", { name: "Save payment" }).click();
+      await expect.poll(() => paymentRequests.length).toBe(1);
+      expect(paymentRequests[0].amount_minor).toBe(4000);
+      expect(paymentRequests[0].idempotency_key).toMatch(/^[0-9a-f-]{36}$/i);
+      await expect(page.getByText("Partially Paid", { exact: true })).toBeVisible();
+      await expect(page.getByText("£80.00", { exact: true })).toBeVisible();
+
+      await page.setViewportSize({ width: 393, height: 852 });
+      await page.getByRole("button", { name: "Record payment" }).click();
+      const mobilePaymentDialog = page.getByRole("dialog", { name: "Record payment received" });
+      await expect(mobilePaymentDialog).toBeVisible();
+      await expect(mobilePaymentDialog.getByLabel("Amount received (GBP)")).toHaveValue("80.00");
+      await mobilePaymentDialog.getByRole("button", { name: "Save payment" }).click();
+      await expect.poll(() => paymentRequests.length).toBe(2);
+      expect(paymentRequests[1].amount_minor).toBe(8000);
+      await expect(page.getByText("Paid", { exact: true })).toBeVisible();
+      expect(recordedPayments).toHaveLength(2);
+      await page.setViewportSize({ width: 1365, height: 900 });
         rule: { countryCode: "GB", status: "verified", version: "fixture-1" },
         taxMinor: 2500, totalMinor: 15000,
       });
