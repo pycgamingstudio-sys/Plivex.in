@@ -1,18 +1,22 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 
-const corsHeaders = {
-  "Access-Control-Allow-Origin": "*",
+const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
+const allowedOrigin = (origin: string | null) => !origin || ORIGINS.has(origin)
+  || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(origin);
+const corsHeaders = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && allowedOrigin(origin) ? origin : "https://plivex.in",
+  "Vary": "Origin",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-};
+});
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
 const isValidDate = (value: string) => DATE_RE.test(value) && !Number.isNaN(Date.parse(value)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
-const json = (status: number, body: Record<string, unknown>) =>
+const json = (status: number, body: Record<string, unknown>, origin: string | null = null) =>
   new Response(JSON.stringify(body), {
     status,
-    headers: { ...corsHeaders, "Content-Type": "application/json" },
+    headers: { ...corsHeaders(origin), "Content-Type": "application/json", "Cache-Control": "no-store" },
   });
 
 function errorStatus(code: string) {
@@ -65,14 +69,16 @@ async function authenticate(req: Request, body: Record<string, unknown>) {
 }
 
 export async function handleRequest(req: Request) {
-  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
-  if (req.method !== "POST") return json(405, { ok: false, error: "METHOD_NOT_ALLOWED" });
+  const origin = req.headers.get("origin");
+  if (!allowedOrigin(origin)) return json(403, { ok: false, error: "ORIGIN_NOT_ALLOWED" }, origin);
+  if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders(origin) });
+  if (req.method !== "POST") return json(405, { ok: false, error: "METHOD_NOT_ALLOWED" }, origin);
 
   let body: Record<string, unknown>;
   try {
     const value = await req.json();
     if (!value || typeof value !== "object" || Array.isArray(value)) {
-      return json(400, { ok: false, error: "INVALID_PAYMENT" });
+      return json(400, { ok: false, error: "INVALID_PAYMENT" }, origin);
     }
     body = value as Record<string, unknown>;
   } catch {
@@ -125,12 +131,12 @@ export async function handleRequest(req: Request) {
         IDEMPOTENCY_CONFLICT: "IDEMPOTENCY_CONFLICT",
         INVALID_PAYMENT: "INVALID_PAYMENT",
       } as Record<string, string>)[reason] || "PAYMENT_RECORDING_FAILED";
-      return json(errorStatus(code), { ok: false, error: code, details: data });
+      return json(errorStatus(code), { ok: false, error: code, details: data }, origin);
     }
-    return json(200, data as Record<string, unknown>);
+    return json(200, data as Record<string, unknown>, origin);
   } catch (error) {
     const code = error instanceof Error ? error.message : "PAYMENT_RECORDING_FAILED";
-    return json(errorStatus(code), { ok: false, error: code });
+    return json(errorStatus(code), { ok: false, error: code }, origin);
   }
 }
 
