@@ -29,7 +29,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     SUPABASE_SERVICE_ROLE_KEY: "fixture-service",
     ALLOW_DRAFT_TAX_RULES: "false",
   } as Record<string, string>)[name];
-  globalThis.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
+  globalThis.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = new URL(input instanceof Request ? input.url : input);
     const [country_code, currency_code, jurisdiction_id, tax_code, rates] = market;
     const responses: Record<string, unknown> = {
@@ -47,8 +47,11 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         }] : [],
     };
     if (url.pathname === "/rest/v1/quotations") {
-      if (String(init?.method || "GET").toUpperCase() === "POST") {
-        const values = JSON.parse(String(init?.body || "{}"));
+      const request = input instanceof Request ? input : null;
+      const method = String(init?.method || request?.method || "GET").toUpperCase();
+      if (method === "POST") {
+        const rawBody = init?.body ?? (request ? await request.clone().text() : "{}");
+        const values = JSON.parse(String(rawBody));
         quotationInsertCount += 1;
         savedQuotation = { id: "fixture-quotation-id", ...values };
         return Promise.resolve(Response.json(savedQuotation, { status: 201 }));
