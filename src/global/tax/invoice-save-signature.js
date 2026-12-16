@@ -21,6 +21,5 @@ export function invoiceSaveSignature(inv) {
     inv.business?.address,
     inv.globalTax || null,
     inv.globalTaxProfileSnapshot || null,
-    inv.globalTaxCalculation || null,
   ]);
 }
