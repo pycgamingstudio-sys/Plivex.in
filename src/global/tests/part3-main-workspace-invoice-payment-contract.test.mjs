@@ -67,9 +67,9 @@ test("payment migration is in the local migration replay manifest and CI runs it
   const manifest = JSON.parse(read("../../../supabase/recovered_remote_migrations/manifest.json"));
   const workflow = read("../../../.github/workflows/global-foundation.yml");
   assert.ok(manifest.local_only_files.includes("20261216000200_main_workspace_invoice_payment_ledger.sql"));
-  assert.ok(manifest.local_only_files.includes("20261215090000_main_workspace_tax_invoice_issuance.sql"));
   assert.equal(manifest.local_migration_files, manifest.basename_matches.length + manifest.local_only_files.length);
   assert.match(workflow, /record-invoice-payment\/index_test\.ts/);
   assert.match(workflow, /main-workspace-invoice-payment-schema\.integration\.sql/);
   assert.match(workflow, /main-workspace-tax-invoice-issuance\.integration\.sql/);
+  assert.match(workflow, /20261215090000_main_workspace_tax_invoice_issuance\.sql/);
 });
