@@ -3,12 +3,24 @@
 **Issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
 **Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
 **Branch:** `feat/part1-seven-country-tax-foundation`  
-**Latest reviewed branch commit:** `620dc3f74004e956d9078409a8db8feb49871471`  
+**Latest reviewed branch commit:** `28d2150ec8f9db52196803e351c9f65507bcf16d`  
 **Status:** Part 1 remains in progress. Parts 2 and 3 have not been started.
 
 ## Scope boundary
 
 This work is only invoice + quotation tax for IN, US, GB, AE, CA, AU and SG. UAE HR & Payroll remains a separate five-part project; PR #446 and its branch have not been changed.
+
+## Reused existing Plivex tax work — do not rebuild
+
+- **PR #441 (merged):** documented TaxAutomator ZIP/effective-date request contract and tests.
+- **PR #442 (merged):** shared API-first router, workspace-isolated cache vault, 30-day refresh lifecycle, quota/incident handling, TaxAutomator (US), Avatcado (GB/AU), Canada Sales Taxes API v3 (CA), and internal routing for IN/AE/SG.
+- **PR #443 (merged):** US invoice confirmation gates for city, county, nexus, product taxability and collection obligation.
+- **PR #444 (merged):** server-side atomic invoice issuance boundary, immutable snapshots, provenance and reconciliation checks.
+- **PR #368 (merged):** official tax-source watch across the seven countries; source changes create review candidates and do not auto-publish rates.
+- **PR #379 (merged):** seven-country regression monitor and explicit degraded country capability reporting.
+- **Existing India GST path:** keep the current GST slab, intra/inter-state split, HSN/SAC and UQC handling. The separate `india-gst-rule-engine.js` is not wired into the canonical save-invoice flow and has no published HSN/SAC rule pack; do not pretend it is active or replace the established GST path.
+
+Part 1 reuses these merged implementations. The current branch only adds the remaining shared treatment, quotation input, cache-fallback and snapshot-safeguard changes; it is not a replacement tax engine.
 
 ## Implemented on the Part 1 branch
 
@@ -54,7 +66,7 @@ These are real coverage/data/provider gaps, not UI tasks that can safely be hidd
 
 ## Verification and release boundary
 
-- CI, migration validation, CodeQL and the isolated PR preview are being run on the branch. Do not treat an in-progress run as PASS.
+- Latest reviewed branch head `28d2150ec8f9db52196803e351c9f65507bcf16d`: CI, Global Foundation CI, migration validation, CodeQL and isolated PR preview all completed successfully on 2026-12-15 (workflow runs 49574463449, 49574463097, 49574463155, 49574463147 and 49574463244).
 - No production migration, Edge Function deployment, merge or production data change has been performed.
 - No provider secrets or secret values were changed.
 - PR #450 remains Draft.
