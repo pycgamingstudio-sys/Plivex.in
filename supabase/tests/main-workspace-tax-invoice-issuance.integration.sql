@@ -3,6 +3,15 @@
 -- The caller supplies a verified server-calculated tax snapshot; no hosted DB is touched.
 BEGIN;
 
+-- Supply a real disposable auth identity for the workspace_settings.created_by FK.
+INSERT INTO auth.users(id,aud,role,email,encrypted_password,email_confirmed_at,raw_app_meta_data,raw_user_meta_data,created_at,updated_at)
+VALUES ('55555555-5555-4555-8555-555555555551','authenticated','authenticated','tax-issue-test@example.test','',now(),'{}'::jsonb,'{}'::jsonb,now(),now())
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO public.profiles(id,workspace_id,role)
+VALUES ('55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression','admin')
+ON CONFLICT (id) DO UPDATE SET workspace_id=excluded.workspace_id,role='admin';
+
 INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 VALUES ('workspace-tax-issue-regression','GB','en-GB','GBP','55555555-5555-4555-8555-555555555551')
 ON CONFLICT(workspace_id) DO UPDATE SET country_code='GB',locale_code='en-GB',currency_code='GBP';
@@ -78,6 +87,7 @@ DECLARE
   v_payment_conflict jsonb;
   v_payment_overpay jsonb;
   v_payment_wrong_currency jsonb;
+  v_payment_future jsonb;
   v_payment_forbidden jsonb;
   v_payment_final jsonb;
   v_payment_count integer;
@@ -173,6 +183,15 @@ BEGIN
   );
   IF v_payment_wrong_currency->>'reason' <> 'invalid_currency' THEN
     RAISE EXCEPTION 'Payment in a different currency was not rejected: %',v_payment_wrong_currency;
+  END IF;
+
+  v_payment_future := public.main_workspace_record_invoice_payment(
+    '55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression',v_invoice_id,
+    1000,'GBP',current_date+1,'bank_transfer','UTR-TEST-FUTURE','Future payment date',
+    '55555555-5555-4555-8555-555555555559'
+  );
+  IF v_payment_future->>'reason' <> 'invalid_payment_date' THEN
+    RAISE EXCEPTION 'Future-dated payment was not rejected: %',v_payment_future;
   END IF;
 
   UPDATE public.profiles SET role='employee'
