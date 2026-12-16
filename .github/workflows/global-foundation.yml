@@ -219,6 +219,18 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215090000_main_workspace_tax_invoice_issuance.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-tax-invoice-issuance.integration.sql
 
+      - name: Verify Main Workspace quotation tax confirmation schema, RLS and migration idempotency
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261216000100_main_workspace_quotation_tax_confirmation.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261216000100_main_workspace_quotation_tax_confirmation.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-quotation-tax-confirmation.integration.sql
+
       - name: Run Main Workspace recurring invoice integration tests
         env:
           PGHOST: 127.0.0.1
