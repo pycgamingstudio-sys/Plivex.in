@@ -621,7 +621,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       });
 
       await page.goto("/workspace/sales", { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("INV-GB-PAY-001", { exact: true })).toBeVisible({ timeout: 15_000 });
+      await expect(page.getByText("INV-GB-PAY-001", { exact: true }).first()).toBeVisible({ timeout: 15_000 });
       await page.getByRole("button", { name: "Record payment" }).click();
       const paymentDialog = page.getByRole("dialog", { name: "Record payment received" });
       await expect(paymentDialog).toBeVisible();
