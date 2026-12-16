@@ -59,7 +59,7 @@ create policy invoice_payments_read
   for select to authenticated
   using (public.has_ws_role(
     workspace_id,
-    array['admin'::public.app_role,'manager'::public.app_role,'employee'::public.app_role,'accountant'::public.app_role]
+    array['admin'::public.app_role,'manager'::public.app_role,'accountant'::public.app_role]
   ));
 
 revoke all on public.invoice_payments from public, anon;
