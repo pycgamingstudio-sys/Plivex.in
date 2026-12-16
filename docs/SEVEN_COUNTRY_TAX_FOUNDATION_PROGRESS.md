@@ -3,8 +3,8 @@
 **Issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
 **Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
 **Branch:** `feat/part1-seven-country-tax-foundation`  
-**Latest reviewed branch commit:** `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7`  
-**Status:** Part 1 implementation is prepared within the owner-approved provider capability boundary; final check evidence is tracked below. Parts 2 and 3 have not been started.
+**Part 1 verified commit:** `6c4f944b44db8f3f722e73263b74db0fb94616e7`  
+**Status:** Part 1 source and required checks are complete. Part 2 implementation is prepared on stacked PR #451 and awaits its branch-head checks. Part 3 has not started.
 
 ## Scope boundary
 
@@ -68,6 +68,20 @@ The owner has explicitly accepted using each selected provider's available respo
 
 These are explicit capability boundaries, not claims that the provider datasets are exhaustive tax-law databases. The application must keep estimates visibly distinct from independently verified final tax. The owner has accepted this provider-supported level for Part 1.
 
+## PART 2 — Unified invoice + quotation Tax Summary confirmation
+
+Implemented on the stacked Part 2 branch:
+
+- Added an explicit **Confirm Tax Summary & Issue Invoice** action to the Main Workspace invoice tax editor. It is enabled only after the correct tax/no-tax confirmation and required document validation.
+- The confirmation calls the existing canonical `save-invoice` Edge Function, which re-resolves tax server-side and uses the existing atomic, idempotent tax/commercial invoice RPC. A failed resolution leaves the document as a draft.
+- Removed automatic issuance from download/share actions. Those actions preserve draft status until explicit Tax Summary confirmation; an already-issued invoice reuses the existing issuance key and server result.
+- After successful issuance, the UI uses the persisted server invoice tax snapshot for the final preview/PDF instead of relying on the editable client preview.
+- Added an explicit **Confirm Tax Summary & Save Quotation** action. It re-resolves tax through the existing country API/internal engine and persists the finalized quotation, tax snapshot, customer email, lines, shipping/discount context and document details server-side.
+- Quotation confirmation uses a workspace-scoped unique confirmation key plus a canonical fingerprint. Safe retries return the same quotation; changed payloads cannot reuse the same key.
+- Quotation confirmation does not create or issue an invoice. Conversion remains a separate, explicit user action.
+- Persisted tax context is restored from the saved quotation so later quotation-to-invoice conversion retains destination/treatment and the exact discount/shipping amount. Quotation PDFs show the provider estimate disclosure.
+- Added migration `20261216000100_main_workspace_quotation_tax_confirmation.sql` and regression contract tests.
+
 ## Verification and release boundary
 
 - Earlier reviewed head `28d2150ec8f9db52196803e351c9f65507bcf16d` passed CI, Global Foundation CI, migration validation, CodeQL and isolated PR preview. The newer US quotation estimate and confirmation changes at `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7` require their own completed checks.
@@ -76,4 +90,4 @@ These are explicit capability boundaries, not claims that the provider datasets 
 - PR #450 remains Draft.
 - Part 2 and Part 3 remain untouched.
 
-Part 1 must not be marked complete until the remaining blockers above have verified evidence and the required checks pass.
+Part 1 is complete at commit `6c4f944b44db8f3f722e73263b74db0fb94616e7`; CI, Global Foundation CI, migration validation, CodeQL and isolated Cloudflare preview all passed. PR #450 remains Draft/unmerged and no production migration or Edge Function deployment was performed. Part 2 implementation is in PR #451 and is not complete until its latest-head CI, Global Foundation CI, migration validation, CodeQL and isolated preview all pass. Part 3 remains not started.
