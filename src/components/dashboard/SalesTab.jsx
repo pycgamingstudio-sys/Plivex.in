@@ -493,7 +493,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
                               <div>
                                 <p className="mb-2 text-[10px] font-bold uppercase tracking-wider text-slate-400">Payment history</p>
                                 {logs.length === 0 ? (
-                                  <p className="rounded-lg bg-white px-3 py-2 text-[11px] text-slate-400">No payments recorded yet.</p>
+                                  <p className="rounded-lg bg-white px-3 py-2 text-[11px] text-slate-400">{statusOf(it) === "Paid" && it.isServerIssued ? "Marked paid before the payment ledger was introduced; transaction details are unavailable." : "No payments recorded yet."}</p>
                                 ) : (
                                   <div className="space-y-1.5">
                                     {logs.map((l) => (
