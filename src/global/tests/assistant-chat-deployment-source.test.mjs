@@ -107,3 +107,13 @@ test("simple Nova turns prefer the fast Gemini fallback model and simplified JSO
   assert.match(source, /metricContext\.provider\s*=\s*routed\.provider/);
   assert.match(source, /metricContext\.model\s*=\s*routed\.model/);
 });
+
+
+test("assistant-chat keeps SSE connections alive and uses workspace settings for invoice country", () => {
+  const source = readFileSync(entrypoint, "utf8");
+  assert.match(source, /: keepalive\\\\n\\\\n/);
+  assert.match(source, /streamHeartbeatTimer = setInterval/);
+  assert.match(source, /liveContext\.summaries\?\.workspaceSettings/);
+  assert.match(source, /profile\.currency_code \|\| countryCurrency\[workspaceCountryCode\]/);
+  assert.doesNotMatch(source, /text\(profile\.country_code \|\| "IN", 2\)/);
+});
