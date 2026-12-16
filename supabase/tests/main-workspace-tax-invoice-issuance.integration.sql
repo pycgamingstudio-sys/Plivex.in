@@ -190,7 +190,7 @@ BEGIN
 
   v_payment_future := public.main_workspace_record_invoice_payment(
     '55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression',v_invoice_id,
-    1000,'GBP',current_date+1,'bank_transfer','UTR-TEST-FUTURE','Future payment date',
+    1000,'GBP',current_date+2,'bank_transfer','UTR-TEST-FUTURE','Future payment date',
     '55555555-5555-4555-8555-555555555559'
   );
   IF v_payment_future->>'reason' <> 'invalid_payment_date' THEN
