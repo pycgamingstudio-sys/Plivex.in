@@ -21,6 +21,7 @@ import { DEFAULT_DESIGN_ID, isPremiumDesign } from "@/components/invoice/designs
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { backend } from "@/api/backendClient";
 import { calculateInvoiceGlobalTax, resolveInvoiceCurrencyForWorkspace } from "@/global/tax/invoice-tax-integration.js";
+import { invoiceSaveSignature } from "@/global/tax/invoice-save-signature.js";
 import { getCountryByCode } from "@/global/countries/country-registry.js";
 import { getBillingForCountry, formatPlanPrice } from "@/global/billing/pricing.js";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
@@ -192,6 +193,8 @@ export default function Home() {
   const pdfSharing = usePdfShare();
   const [pdfDownloading, setPdfDownloading] = useState(false);
   const [taxConfirmationBusy, setTaxConfirmationBusy] = useState(false);
+  const [taxResolutionBusy, setTaxResolutionBusy] = useState(false);
+  const [taxPreviewSignature, setTaxPreviewSignature] = useState("");
 
   useEffect(() => {
     const countryCode = String(workspaceTaxProfile?.countryCode || "").trim().toUpperCase();
@@ -284,13 +287,22 @@ export default function Home() {
   const effectiveWorkspaceTaxProfile = workspaceTaxProfile;
   const activeWorkspaceCountry = String(effectiveWorkspaceTaxProfile?.countryCode || "").trim().toUpperCase();
   const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
+  const taxInputSignature = useMemo(
+    () => invoiceSaveSignature({ ...invoice, globalTaxProfileSnapshot: effectiveWorkspaceTaxProfile }),
+    [invoice, effectiveWorkspaceTaxProfile],
+  );
+  const taxPreviewReady = Boolean(
+    invoice.invoiceSnapshot?.globalTaxCalculation?.ok === true
+    && taxPreviewSignature === taxInputSignature,
+  );
   const globalTaxCalculation = useMemo(() => {
     if (!effectiveWorkspaceTaxProfile || activeWorkspaceCountry === "IN" || !activeWorkspaceCountry) return null;
     if (invoice.documentStatus === "issued" && invoice.invoiceSnapshot?.globalTaxCalculation?.ok === true) {
       return invoice.invoiceSnapshot.globalTaxCalculation;
     }
+    if (taxPreviewReady) return invoice.invoiceSnapshot.globalTaxCalculation;
     return calculateInvoiceGlobalTax(invoice, effectiveWorkspaceTaxProfile);
-  }, [invoice, effectiveWorkspaceTaxProfile, activeWorkspaceCountry]);
+  }, [invoice, effectiveWorkspaceTaxProfile, activeWorkspaceCountry, taxPreviewReady]);
   const invoiceForPreview = useMemo(() => ({
     ...invoice,
     ...(invoice.documentStatus === "issued" && invoice.invoiceSnapshot && typeof invoice.invoiceSnapshot === "object"
@@ -309,7 +321,7 @@ export default function Home() {
     workspaceCurrencyCode: effectiveWorkspaceTaxProfile?.currencyCode || "",
     workspaceLocaleCode: effectiveWorkspaceTaxProfile?.localeCode || "",
     ...(isGlobalWorkspace ? {
-      globalTax: { ...(invoice.globalTax || {}), countryCode: activeWorkspaceCountry, mode: globalTaxCalculation?.mode || (["US", "CA"].includes(activeWorkspaceCountry) ? "manual" : (invoice.globalTax?.mode || "automatic")) },
+      globalTax: { ...(invoice.globalTax || {}), countryCode: activeWorkspaceCountry, mode: invoice.globalTax?.mode || (["US", "CA"].includes(activeWorkspaceCountry) ? "manual" : "automatic") },
       globalTaxCalculation,
       globalTaxProfileSnapshot: effectiveWorkspaceTaxProfile,
     } : {}),
@@ -378,7 +390,7 @@ export default function Home() {
     }
     return valid;
   };
-  const recordInvoice = async ({ issueInvoice = false } = {}) => {
+  const recordInvoice = async ({ issueInvoice = false, refreshTax = false } = {}) => {
     const total = computeTotal(invoiceForPreview);
     const taxValue = globalTaxCalculation?.ok && globalTaxCalculation.status !== "india_legacy"
       ? globalTaxCalculation.taxMinor / 100
@@ -393,7 +405,7 @@ export default function Home() {
           total,
           taxValue,
         }
-      : await saveInvoiceToServer({ ...invoiceForPreview, total, taxValue }, { issueInvoice });
+      : await saveInvoiceToServer({ ...invoiceForPreview, total, taxValue }, { issueInvoice, forceRefresh: refreshTax });
     await refreshAccessStatus();
     const isGlobalDraft = isGlobalWorkspace && !savedInvoice.issued;
     trackStaffAction({
@@ -405,11 +417,49 @@ export default function Home() {
     });
     return savedInvoice;
   };
+  const resolveTaxSummary = async () => {
+    if (taxResolutionBusy || taxConfirmationBusy || !isGlobalWorkspace) return;
+    if (!requireValid({ allowGlobalDraftExport: true })) return;
+    const taxConfig = invoice.globalTax || {};
+    const noTax = taxConfig.taxMode === "no_tax";
+    if (noTax ? taxConfig.noTaxConfirmed !== true : taxConfig.taxDetailsConfirmed !== true) {
+      notify("Confirm the tax registration, treatment and place-of-supply details first.", "error");
+      return;
+    }
+    setTaxResolutionBusy(true);
+    try {
+      const saved = await recordInvoice({ issueInvoice: false, refreshTax: true });
+      const serverCalculation = saved?.invoiceSnapshot?.globalTaxCalculation;
+      setInvoice((current) => ({
+        ...current,
+        id: saved.id,
+        number: saved.number || current.number,
+        documentStatus: "draft",
+        documentType: "draft_invoice",
+        invoiceSnapshot: saved.invoiceSnapshot || current.invoiceSnapshot,
+      }));
+      setTaxPreviewSignature(taxInputSignature);
+      if (serverCalculation?.ok !== true) {
+        throw new Error(serverCalculation?.message || "The server could not resolve a tax summary for this invoice. It remains a draft.");
+      }
+      notify("Tax Summary calculated by the server. Review it, then confirm to issue the invoice.");
+    } catch (error) {
+      notify(error?.message || "Tax calculation failed. The invoice remains a draft.", "error");
+    } finally {
+      setTaxResolutionBusy(false);
+    }
+  };
   const confirmTaxSummary = async () => {
-    if (taxConfirmationBusy || !isGlobalWorkspace) return;
-    if (!requireValid()) return;
-    if (globalTaxCalculation?.ok !== true || !["not_applicable","calculated"].includes(globalTaxCalculation.status)) {
-      notify("Tax Summary is not ready for issuance. Complete the required tax details first.", "error");
+    if (taxConfirmationBusy || taxResolutionBusy || !isGlobalWorkspace) return;
+    if (!requireValid({ allowGlobalDraftExport: true })) return;
+    const taxConfig = invoice.globalTax || {};
+    const noTax = taxConfig.taxMode === "no_tax";
+    if (noTax ? taxConfig.noTaxConfirmed !== true : taxConfig.taxDetailsConfirmed !== true) {
+      notify("Confirm the tax registration, treatment and place-of-supply details first.", "error");
+      return;
+    }
+    if (!taxPreviewReady || globalTaxCalculation?.ok !== true || !["not_applicable","calculated"].includes(globalTaxCalculation.status)) {
+      notify("Calculate the current server Tax Summary before issuing this invoice.", "error");
       return;
     }
     setTaxConfirmationBusy(true);
@@ -809,7 +859,7 @@ export default function Home() {
           <div className="grid min-w-0 items-start gap-4 xl:grid-cols-[minmax(340px,430px)_minmax(0,1fr)] xl:gap-7">
             <div className={`${mobileTab === "preview" ? "hidden xl:block" : "block"} min-w-0 fade-up fade-up-delay-1 ${invoice.documentStatus === "issued" ? "pointer-events-none" : ""}`}>
               {invoice.documentStatus === "issued" && <p className="mb-3 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-900">This invoice has been issued and is locked. Start a new invoice to make changes.</p>}
-              <InvoiceEditor invoice={invoiceForPreview} setInvoice={setInvoice} user={user} workspaceTaxProfile={effectiveWorkspaceTaxProfile} globalTaxCalculation={globalTaxCalculation} onConfirmTaxSummary={confirmTaxSummary} taxConfirmationBusy={taxConfirmationBusy} errors={errors} onClearError={(key) => setErrors((current) => { if (!current[key]) return current; const next = { ...current }; delete next[key]; return next; })} onToast={notify} onSignature={() => setSignatureOpen(true)} canAccess={canAccess} onLocked={() => openPaywall("This feature requires an upgrade.")} design={activeDesign} /></div>
+              <InvoiceEditor invoice={invoiceForPreview} setInvoice={setInvoice} user={user} workspaceTaxProfile={effectiveWorkspaceTaxProfile} globalTaxCalculation={globalTaxCalculation} onResolveTaxSummary={resolveTaxSummary} taxResolutionBusy={taxResolutionBusy} taxPreviewReady={taxPreviewReady} onConfirmTaxSummary={confirmTaxSummary} taxConfirmationBusy={taxConfirmationBusy} errors={errors} onClearError={(key) => setErrors((current) => { if (!current[key]) return current; const next = { ...current }; delete next[key]; return next; })} onToast={notify} onSignature={() => setSignatureOpen(true)} canAccess={canAccess} onLocked={() => openPaywall("This feature requires an upgrade.")} design={activeDesign} /></div>
             <div className={`${mobileTab === "edit" ? "hidden xl:block" : "block"} min-w-0 xl:sticky xl:top-[86px] fade-up fade-up-delay-2`}><div className="mb-3 flex items-center justify-between px-1"><div><p className="font-mono-ui text-[10px] uppercase tracking-[0.16em] text-muted-foreground">Live preview</p><p className="mt-0.5 text-[12px] text-muted-foreground">A4 · print-ready · {invoice.currency}</p></div></div><div className="paper-grid min-w-0 overflow-hidden rounded-2xl border border-slate-200 bg-[#eeedf4] p-2 shadow-inner dark:border-slate-700 dark:bg-[#1e1d2a] sm:p-3 xl:max-h-[calc(100dvh-170px)] xl:overflow-y-auto">{workspaceTaxProfileLoading ? <div className="p-8 text-center text-sm text-muted-foreground">Loading verified Workspace currency…</div> : activeWorkspaceCountry && SUPPORTED_CURRENCIES.some((entry) => entry.code === effectiveWorkspaceTaxProfile?.currencyCode) ? <InvoicePreview invoice={invoiceForPreview} design={activeDesign} /> : <div role="status" className="p-8 text-center text-sm text-muted-foreground">Workspace country or base currency could not be verified. Your saved invoice data is preserved. Refresh Workspace settings before exporting.</div>}</div></div>
           </div>
         </main>
