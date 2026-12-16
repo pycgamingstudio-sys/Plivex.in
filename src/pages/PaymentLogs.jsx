@@ -60,7 +60,7 @@ export default function PaymentLogs() {
   };
 
   return (
-    <PageShell icon={CreditCard} title="Payment logs" subtitle="Track payments received and outstanding." action={<button onClick={() => setAdding(true)} className={btnPrimary}><Plus className="h-3.5 w-3.5" />Log payment</button>}>
+    <PageShell icon={CreditCard} title="Payment logs" subtitle="Verified invoice payments plus legacy device-local notes." action={<button onClick={() => setAdding(true)} className={btnPrimary}><Plus className="h-3.5 w-3.5" />Add manual note</button>}>
       <section className="rounded-xl border bg-card p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
@@ -90,12 +90,12 @@ export default function PaymentLogs() {
           <p className="mt-1 text-[11px] text-muted-foreground">Legacy device-local notes only. They do not change an invoice balance or payment status.</p>
         </div>
       <div className="grid gap-3 sm:grid-cols-3">
-        <Stat label="Received" value={money(stats.paid)} tone="emerald" />
-        <Stat label="Pending" value={stats.pending} tone="amber" />
-        <Stat label="Failed" value={stats.failed} tone="red" />
+        <Stat label="Manual received" value={money(stats.paid)} tone="emerald" />
+        <Stat label="Manual pending" value={stats.pending} tone="amber" />
+        <Stat label="Manual failed" value={stats.failed} tone="red" />
       </div>
       {logs.length === 0 ? (
-        <div className="rounded-xl border border-dashed bg-card p-10 text-center text-[13px] text-muted-foreground">No payments logged yet.</div>
+        <div className="rounded-xl border border-dashed bg-card p-10 text-center text-[13px] text-muted-foreground">No manual notes logged yet.</div>
       ) : (
         <div className="rounded-xl border bg-card divide-y">
           {logs.map((l) => (
