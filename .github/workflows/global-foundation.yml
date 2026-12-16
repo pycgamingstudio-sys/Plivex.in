@@ -222,6 +222,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261216000200_main_workspace_invoice_payment_ledger.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261216000200_main_workspace_invoice_payment_ledger.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-invoice-payment-schema.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215090000_main_workspace_tax_invoice_issuance.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-tax-invoice-issuance.integration.sql
 
       - name: Run Main Workspace recurring invoice integration tests
