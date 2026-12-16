@@ -120,12 +120,18 @@ Deno.serve(async (req: Request) => {
           taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
         }, draftMode)
         : null;
-      const resolvedFromApi = Boolean(apiResolution && (!apiIsBaselineOnly || !registryResolution?.ok));
+      // Canada provider rows are explicitly baseline estimates, but they are
+      // still the current provider result and should be retained as such rather
+      // than silently replaced by the older static province baseline.
+      const useApiResolution = Boolean(apiResolution && (
+        !apiIsBaselineOnly || countryCode === "CA" || !registryResolution?.ok
+      ));
+      const resolvedFromApi = useApiResolution;
       const resolved = noTaxRequested ? {
         ok: true as const, mode: "verified" as const,
         rule: { id:"no-tax-confirmation", version:"1", countryCode, currencyCode:baseCurrencyCode, jurisdictionId:taxJurisdiction, treatment:"no-tax", taxCategoryId:null, effectiveFrom:taxDate, effectiveTo:null, source:"seller-attestation", reviewedOn:null, reviewedBy:null, status:"verified", components:[] },
       } : !usTaxConfirmationsPresent ? { ok: false as const, code: "US_TAX_CONFIRMATIONS_REQUIRED", message: "US tax requires destination city and county plus explicit nexus, product-taxability and collection-obligation confirmations." }
-        : apiResolution && !apiIsBaselineOnly ? {
+        : apiResolution && useApiResolution ? {
           ok: true as const,
           mode: "verified" as const,
           rule: {
@@ -146,7 +152,7 @@ Deno.serve(async (req: Request) => {
             id: apiResolution.component.id, version: "provider-api-baseline",
             countryCode, currencyCode: baseCurrencyCode, jurisdictionId: taxJurisdiction,
             treatment: taxTreatment, taxCategoryId: typeof taxConfig.taxCategory === "string" ? taxConfig.taxCategory : null,
-            effectiveFrom: taxDate, effectiveTo: null, source: apiResolution.component.source,
+            effectiveFrom: apiResolution.effectiveFrom || taxDate, effectiveTo: apiResolution.effectiveTo || null, source: apiResolution.component.source,
             reviewedOn: null, reviewedBy: null, status: "verified",
             components: apiResolution.components,
           },
@@ -174,7 +180,7 @@ Deno.serve(async (req: Request) => {
           baselineOnly,
           ruleMode: resolved.mode,
           resolvedRule: useVerifiedRegistryRule ? { ...resolved.rule, verified: true } : null,
-          apiRateVerified: countryCode === "US" && String(apiResolution?.provider || "").toLowerCase() === "taxautomator",
+          apiRateVerified: countryCode === "US" && !apiIsBaselineOnly && String(apiResolution?.provider || "").toLowerCase() === "taxautomator",
           taxMode: "taxable",
           taxTreatment: resolved.rule.treatment || taxConfig.taxTreatment || "standard",
           taxCategory: taxConfig.taxCategory || taxConfig.taxCode || null,
@@ -183,6 +189,9 @@ Deno.serve(async (req: Request) => {
         taxResult = calculateInvoiceGlobalTax(taxInput, taxProfile);
         if (taxResult.ok) {
           taxResult.apiRateSource = resolvedFromApi ? apiResolution?.provider : null;
+          taxResult.apiSourceUpdatedAt = resolvedFromApi ? apiResolution?.sourceUpdatedAt : null;
+          taxResult.apiEffectiveFrom = resolvedFromApi ? apiResolution?.effectiveFrom : null;
+          taxResult.apiEffectiveTo = resolvedFromApi ? apiResolution?.effectiveTo : null;
           taxResult.apiCacheStatus = resolvedFromApi ? apiResolution?.cacheStatus : null;
           taxResult.apiCacheDegraded = resolvedFromApi ? apiResolution?.degraded : false;
           taxResult.invoiceDate = taxDate;
@@ -432,7 +441,19 @@ Deno.serve(async (req: Request) => {
     if (readError || !invoice) return json({ error: "Invoice saved but could not be reloaded." }, 500, origin);
     return json({ invoice }, 200, origin);
   } catch (error) {
-    console.error("save-invoice failed", error);
-    return json({ error: "Something went wrong while saving the invoice." }, 500, origin);
+    const code = error instanceof Error ? error.message : "INVOICE_SAVE_FAILED";
+    console.error("save-invoice failed", { code });
+    const providerFailure = [
+      "TAX_API_PROVIDER_UNAVAILABLE","TAX_API_INVALID_RESPONSE","TAX_API_CACHE_NOT_FRESH",
+      "TAX_API_RATE_OUTSIDE_EFFECTIVE_PERIOD","TAX_API_INVALID_RATE",
+      "TAX_API_RATE_NOT_FOUND_FOR_PROVINCE_DATE","TAX_API_INVALID_CANADIAN_COMPONENTS",
+      "TAX_API_CANADIAN_TOTAL_MISMATCH","MONTHLY_QUOTA_LIMIT_REACHED",
+    ].includes(code);
+    return json({
+      error: providerFailure
+        ? "A current matching tax-provider result is unavailable. The invoice remains a draft; retry after the provider is available or review the tax manually."
+        : "Something went wrong while saving the invoice.",
+      code,
+    }, providerFailure ? 503 : 500, origin);
   }
 });

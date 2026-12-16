@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { ChevronDown, Paperclip, PenLine, X } from "lucide-react";
-import { KEYS, genId, loadState } from "@/lib/stores";
+import { KEYS, loadState } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent } from "@/lib/dashboardData";
 import { supabase } from "@/api/backendClient";
@@ -17,6 +17,36 @@ function toMinor(value) {
 }
 
 const BANKS = ["HDFC Bank · 501000123456789", "ICICI Bank · 623400987654321", "State Bank of India · 30012345678901", "Axis Bank · 910000456789012"];
+const TAX_CATEGORY_OPTIONS = {
+  GB: [
+    { id: "standard-rated", treatment: "standard", label: "Standard-rated goods / services" },
+    { id: "GB_REDUCED_DOMESTIC_FUEL_POWER", treatment: "reduced", label: "Reduced-rated domestic fuel / power" },
+    { id: "GB_ZERO_RATED_BOOKS_PRINTED_MATTER", treatment: "zero-rated", label: "Zero-rated books / printed matter" },
+    { id: "GB_ZERO_RATED_CHILDRENS_CLOTHING", treatment: "zero-rated", label: "Zero-rated children's clothing" },
+    { id: "GB_EXEMPT_ELIGIBLE_BODY_EDUCATION", treatment: "exempt", label: "Exempt qualifying education by eligible body" },
+  ],
+  AE: [
+    { id: "standard-rated", treatment: "standard", label: "Standard-rated supply" },
+    { id: "AE_ZERO_RATED_EXPORTS", treatment: "zero-rated", label: "Qualifying zero-rated exports" },
+    { id: "AE_ZERO_RATED_QUALIFYING_HEALTHCARE", treatment: "zero-rated", label: "Qualifying zero-rated healthcare" },
+    { id: "AE_ZERO_RATED_QUALIFYING_EDUCATION", treatment: "zero-rated", label: "Qualifying zero-rated education" },
+    { id: "AE_EXEMPT_FINANCIAL_SERVICES", treatment: "exempt", label: "Exempt qualifying financial services" },
+  ],
+  CA: [{ id: "standard-rated", treatment: "standard", label: "Standard-rated supply (baseline estimate only)" }],
+  AU: [
+    { id: "standard-rated", treatment: "standard", label: "Standard-rated supply" },
+    { id: "AU_GST_FREE_BASIC_FOOD", treatment: "gst-free", label: "GST-free basic food" },
+    { id: "AU_INPUT_TAXED_FINANCIAL_SERVICES", treatment: "exempt", label: "Input-taxed financial services" },
+  ],
+  SG: [
+    { id: "standard-rated", treatment: "standard", label: "Standard-rated supply" },
+    { id: "SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES", treatment: "zero-rated", label: "Qualifying zero-rated exports / international services" },
+    { id: "SG_EXEMPT_FINANCIAL_SERVICES", treatment: "exempt", label: "Exempt financial services" },
+    { id: "SG_EXEMPT_RESIDENTIAL_PROPERTY", treatment: "exempt", label: "Exempt residential property" },
+    { id: "SG_EXEMPT_INVESTMENT_PRECIOUS_METALS", treatment: "exempt", label: "Exempt investment precious metals" },
+    { id: "SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS", treatment: "out-of-scope", label: "Out-of-scope overseas-to-overseas goods" },
+  ],
+};
 
 export default function QuotationModal({ onClose, onSave, workspaceId, currencyCode, countryCode, canPremiumDesigns, onLockedDesign }) {
   const isIndia = countryCode === "IN";
@@ -31,9 +61,14 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const [collectionAttested, setCollectionAttested] = useState(false);
   const [nexusConfirmed, setNexusConfirmed] = useState(false);
   const [productTaxabilityConfirmed, setProductTaxabilityConfirmed] = useState(false);
+  const [taxCategoryId, setTaxCategoryId] = useState("standard-rated");
+  const [taxTreatment, setTaxTreatment] = useState("standard");
+  const [taxTreatmentConfirmed, setTaxTreatmentConfirmed] = useState(false);
+  const [shippingTaxable, setShippingTaxable] = useState(null);
   const [pricing, setPricing] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const confirmationRef = useRef({ key: "", fingerprint: "", number: "" });
   const regional = ["US", "CA"].includes(countryCode);
   const [selectedDesign, setSelectedDesign] = useState(() => loadState(KEYS.draft, {})?.design || "classic");
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
@@ -51,7 +86,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const total = afterDisc + tax + shipping;
 
   const pricingKey = JSON.stringify([workspaceId, countryCode, currencyCode, form.items,
-    form.taxRate, form.pctDiscount, form.flatDiscount, form.shipping, destination, supply, taxCity, taxCounty, taxPostalCode, collectionAttested, nexusConfirmed, productTaxabilityConfirmed]);
+    form.taxRate, form.pctDiscount, form.flatDiscount, form.shipping, shippingTaxable, taxCategoryId, taxTreatment, taxTreatmentConfirmed, destination, supply, taxCity, taxCounty, taxPostalCode, collectionAttested, nexusConfirmed, productTaxabilityConfirmed]);
   const currentPricing = pricing?.key === pricingKey ? pricing.result : null;
   const calculate = async () => {
     setBusy(true);
@@ -81,6 +116,8 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       const { data, error: failure } = await supabase.functions.invoke("workspace-quotation-tax", { body: {
         action: "calculate", workspace_id: workspaceId, currency_code: currencyCode, issue_date: issueDate,
         items, discount_minor: Number(discount), shipping_minor: toMinor(form.shipping),
+        shipping_taxable: Number(form.shipping) > 0 ? shippingTaxable === true : false,
+        shipping_taxability_confirmed: Number(form.shipping) <= 0 || shippingTaxable !== null,
         tax_jurisdiction_id: regional ? destination.trim().toUpperCase() : undefined,
         tax_code: isIndia ? "GST_" + form.taxRate : undefined,
         india_supply_type: isIndia ? supply : undefined,
@@ -90,7 +127,9 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
         collection_obligation_attested: ["US", "CA"].includes(countryCode) ? collectionAttested : undefined,
         nexus_confirmed: countryCode === "US" ? nexusConfirmed : undefined,
         product_taxability_confirmed: countryCode === "US" ? productTaxabilityConfirmed : undefined,
-        tax_category_id: undefined,
+        tax_treatment: isIndia ? undefined : taxTreatment,
+        tax_category_id: isIndia ? undefined : taxCategoryId,
+        tax_treatment_confirmed: isIndia ? undefined : taxTreatmentConfirmed,
       } });
       if (failure) {
         const details = await failure.context?.clone?.()?.json().catch(() => null);
@@ -104,36 +143,72 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       setBusy(false);
     }
   };
-  const save = () => {
-    if (!form.clientName.trim() || (taxMode === "published" && !currentPricing)) return;
-    onSave({
-      id: genId("quo"), number: `QTN-${String(Date.now()).slice(-4)}`, clientName: form.clientName,
-      clientEmail: form.clientEmail, date: currentPricing?.issueDate || new Date().toISOString().slice(0, 10),
-      total: currentPricing ? currentPricing.total_minor / 100 : total, currency: currencyCode,
-      countryCode, status: "sent", taxRate: currentPricing ? currentPricing.tax_rate_bps / 100 : isIndia ? Number(form.taxRate) : 0,
-      taxEstimate: currentPricing ? {
-        rule: currentPricing.tax_snapshot, subtotalMinor: currentPricing.subtotal_minor,
-        discountMinor: currentPricing.discount_minor, shippingMinor: currentPricing.shipping_minor,
-        taxMinor: currentPricing.tax_minor, totalMinor: currentPricing.total_minor,
-      } : null,
-      taxContext: taxMode === "published" ? {
-        countryCode, mode:"automatic", taxMode:"taxable", priceMode:"exclusive",
-        taxTreatment:"standard", taxCategory:"standard-rated",
-        taxCode:isIndia ? "GST_" + form.taxRate : null,
-        indiaSupplyType:isIndia ? supply : null,
-        destinationJurisdiction:countryCode === "US"
-          ? { state:destination.trim().split("-").pop().toUpperCase(), city:taxCity.trim(), county:taxCounty.trim(), postalCode:taxPostalCode.trim() }
-          : countryCode === "CA" ? { province:destination.trim().split("-").pop().toUpperCase() } : {},
-        collectionObligationAttested:collectionAttested,
-        nexusConfirmed, productTaxabilityConfirmed,
-        placeOfSupply:regional ? destination.trim() : "",
-        placeOfSupplyConfirmed:false, taxCategoryConfirmed:false,
-        registrationConfirmed:false, taxDetailsConfirmed:false,
-      } : null,
-      items: form.items, shipping, flatDiscount: flatDisc, pctDiscount: Number(form.pctDiscount) || 0,
-      terms: form.terms, bank: form.bank, notes: form.notes, attachmentName: form.attachmentName, signature: form.signature,
-      design: selectedDesign, business: loadState(KEYS.businessProfile, {}) || {},
-    });
+  const save = async () => {
+    if (!form.clientName.trim() || !currentPricing || busy) return;
+    const taxContext = {
+      countryCode, mode:"automatic", taxMode:"taxable", priceMode:"exclusive",
+      taxTreatment:currentPricing.tax_snapshot?.treatment || taxTreatment,
+      taxCategory:taxCategoryId,taxCategoryConfirmed:taxTreatmentConfirmed,
+      taxCode:isIndia ? "GST_" + form.taxRate : null,
+      indiaSupplyType:isIndia ? supply : null,
+      destinationJurisdiction:countryCode === "US"
+        ? { state:destination.trim().split("-").pop().toUpperCase(), city:taxCity.trim(), county:taxCounty.trim(), postalCode:taxPostalCode.trim() }
+        : countryCode === "CA" ? { province:destination.trim().split("-").pop().toUpperCase() } : {},
+      collectionObligationAttested:collectionAttested,
+      nexusConfirmed, productTaxabilityConfirmed,
+      placeOfSupply:regional ? destination.trim() : "",
+      placeOfSupplyConfirmed:false, registrationConfirmed:false, taxDetailsConfirmed:false,
+    };
+    const documentItems = form.items.map(item => ({
+      id:item.id, description:item.description.trim(), quantity:Number(item.quantity), rate:Number(item.rate),
+    }));
+    const fingerprint = JSON.stringify([workspaceId,pricingKey,currentPricing.issueDate,form.clientName.trim(),form.clientEmail.trim(),documentItems,form.terms,form.notes,form.bank,form.signature,selectedDesign]);
+    if (!confirmationRef.current.key || confirmationRef.current.fingerprint !== fingerprint) {
+      confirmationRef.current = { key:crypto.randomUUID(), fingerprint, number:`QTN-${crypto.randomUUID().slice(0,8).toUpperCase()}` };
+    }
+    setBusy(true);
+    setError("");
+    try {
+      const { data, error: failure } = await supabase.functions.invoke("workspace-quotation-tax", { body: {
+        action:"confirm", workspace_id:workspaceId, currency_code:currencyCode,
+        issue_date:currentPricing.issueDate,
+        items:form.items.map(item=>({description:item.description.trim(),quantity:Number(item.quantity),unit_price_minor:toMinor(item.rate)})),
+        discount_minor:currentPricing.discount_minor, shipping_minor:currentPricing.shipping_minor,
+        shipping_taxable:shippingTaxable===true, shipping_taxability_confirmed:shipping<=0||shippingTaxable!==null,
+        tax_jurisdiction_id:regional?destination.trim().toUpperCase():undefined,
+        tax_code:isIndia?"GST_"+form.taxRate:undefined, india_supply_type:isIndia?supply:undefined,
+        tax_city:countryCode==="US"?taxCity.trim():undefined, tax_county:countryCode==="US"?taxCounty.trim():undefined,
+        tax_postal_code:taxPostalCode.trim()||undefined,
+        collection_obligation_attested:["US","CA"].includes(countryCode)?collectionAttested:undefined,
+        nexus_confirmed:countryCode==="US"?nexusConfirmed:undefined,
+        product_taxability_confirmed:countryCode==="US"?productTaxabilityConfirmed:undefined,
+        tax_treatment:isIndia?undefined:taxTreatment, tax_category_id:isIndia?undefined:taxCategoryId,
+        tax_treatment_confirmed:isIndia?undefined:taxTreatmentConfirmed,
+        quotation_number:confirmationRef.current.number, client_name:form.clientName.trim(),
+        client_email:form.clientEmail.trim(), document_items:documentItems, tax_context:taxContext,
+        terms:form.terms, notes:form.notes, bank:form.bank, signature:form.signature,
+        design:selectedDesign, confirmation_key:confirmationRef.current.key,
+      } });
+      if (failure) {
+        const details = await failure.context?.clone?.()?.json().catch(() => null);
+        throw new Error(details?.error || failure.message);
+      }
+      const row=data?.quotation;
+      if(!data?.ok||!row?.id||!row?.tax_estimate) throw new Error("The server did not finalize the quotation tax summary.");
+      onSave({
+        id:row.id, number:row.number, clientName:row.client_name, clientEmail:row.client_email||form.clientEmail,
+        date:row.date, total:Number(row.total), currency:row.currency_code, countryCode, status:row.status,
+        taxRate:Number(row.tax_rate), taxEstimate:row.tax_estimate, taxContext:row.tax_estimate?.taxContext||taxContext,
+        items:Array.isArray(row.items)?row.items:documentItems, shipping, flatDiscount:flatDisc,
+        pctDiscount:Number(form.pctDiscount)||0, terms:row.terms||form.terms, bank:row.bank||form.bank,
+        notes:row.notes||form.notes, attachmentName:form.attachmentName, signature:row.signature||form.signature,
+        design:row.design||selectedDesign, business:loadState(KEYS.businessProfile,{})||{},
+      });
+    } catch (failure) {
+      setError(failure.message||"Could not confirm and save quotation.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
@@ -179,11 +254,29 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
               <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={nexusConfirmed} onChange={e => setNexusConfirmed(e.target.checked)} /> Seller nexus confirmed</label>
               <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={productTaxabilityConfirmed} onChange={e => setProductTaxabilityConfirmed(e.target.checked)} /> Product taxability confirmed</label>
               <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={collectionAttested} onChange={e => setCollectionAttested(e.target.checked)} /> Collection obligation confirmed</label>
+              <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={taxTreatmentConfirmed} onChange={e => { setTaxTreatmentConfirmed(e.target.checked); setPricing(null); }} /> Standard sales-tax treatment confirmed</label>
             </>}
             {countryCode === "CA" && <label className="flex items-center gap-2 text-xs text-slate-600"><input type="checkbox" checked={collectionAttested} onChange={e => setCollectionAttested(e.target.checked)} /> GST/HST collection obligation confirmed</label>}
+            {!isIndia && countryCode !== "US" && <div className="rounded-lg border border-slate-200 p-2">
+              <label className="block text-xs font-semibold text-slate-600">Product / service tax category
+                <select className={inputCls} value={taxCategoryId} onChange={(e) => {
+                  const selected = (TAX_CATEGORY_OPTIONS[countryCode] || []).find((option) => option.id === e.target.value);
+                  setTaxCategoryId(e.target.value);
+                  setTaxTreatment(selected?.treatment || "standard");
+                  setTaxTreatmentConfirmed(false);
+                  setPricing(null);
+                }}>
+                  {(TAX_CATEGORY_OPTIONS[countryCode] || []).map((option) => <option key={option.id} value={option.id}>{option.label}</option>)}
+                </select>
+              </label>
+              <label className="mt-2 flex items-start gap-2 text-xs text-slate-600">
+                <input type="checkbox" checked={taxTreatmentConfirmed} onChange={(e) => { setTaxTreatmentConfirmed(e.target.checked); setPricing(null); }} />
+                I confirm every quotation line matches the selected tax category.
+              </label>
+            </div>}
             {isIndia && <label className="text-xs font-semibold text-slate-600">Place of supply<select className={inputCls} value={supply} onChange={e => setSupply(e.target.value)}><option value="">Choose supply type</option><option value="INTRA">Same state (CGST + SGST)</option><option value="INTER">Interstate (IGST)</option></select></label>}
             <p className="text-xs text-slate-600">Confirm the applicable tax and destination before invoicing.{countryCode === "US" && " Local sales tax may apply."}</p>
-            <button type="button" className={btnGhost} disabled={busy || !workspaceId || (regional && !destination.trim()) || (isIndia && !supply) || (countryCode === "US" && (!taxCity.trim() || !taxCounty.trim() || !taxPostalCode.trim() || !nexusConfirmed || !productTaxabilityConfirmed || !collectionAttested)) || (countryCode === "CA" && !collectionAttested)} onClick={calculate}>{busy ? "Calculating…" : "Calculate tax estimate"}</button>
+            <button type="button" className={btnGhost} disabled={busy || !workspaceId || (regional && !destination.trim()) || (isIndia && !supply) || (countryCode === "US" && (!taxCity.trim() || !taxCounty.trim() || !taxPostalCode.trim() || !nexusConfirmed || !productTaxabilityConfirmed || !collectionAttested || !taxTreatmentConfirmed)) || (countryCode === "CA" && !collectionAttested) || (!isIndia && countryCode !== "US" && taxMode === "published" && !taxTreatmentConfirmed) || (taxMode === "published" && shipping > 0 && shippingTaxable === null)} onClick={calculate}>{busy ? "Calculating…" : "Calculate tax estimate"}</button>
           </>}
           {currentPricing?.components?.length > 0 && <div className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600"><p className="font-semibold">Tax components</p>{currentPricing.components.map((component) => <div key={component.id} className="flex justify-between gap-2"><span>{component.name} ({(component.rateBps / 100).toFixed(2)}%)</span><span>{money2((currentPricing.taxable_minor * component.rateBps / 10000) / 100, currencyCode)}</span></div>)}</div>}
           {currentPricing?.tax_snapshot?.disclosure && <p className="text-xs text-amber-700">{currentPricing.tax_snapshot.disclosure}</p>}
@@ -197,6 +290,14 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
         {adv && (
           <div className="mt-2 grid gap-3 rounded-xl border border-[#E5E7EB] p-3 sm:grid-cols-2">
             <label className="block text-[12px] font-semibold text-slate-500">Shipping / handling ({currencyCode})<input type="number" className={inputCls} value={form.shipping} onChange={(e) => set("shipping", e.target.value)} placeholder="0" /></label>
+           {taxMode === "published" && shipping > 0 && <label className="block text-[12px] font-semibold text-slate-500">Shipping tax treatment
+             <select className={inputCls} value={shippingTaxable === null ? "" : shippingTaxable ? "taxable" : "not_taxable"} onChange={(e) => setShippingTaxable(e.target.value === "" ? null : e.target.value === "taxable")}>
+               <option value="">Select after checking destination rules</option>
+               <option value="taxable">Shipping is taxable</option>
+               <option value="not_taxable">Shipping is not taxable</option>
+             </select>
+             <span className="mt-1 block font-normal text-slate-500">Confirm the shipping treatment for the destination and supply; Plivex does not infer it.</span>
+           </label>}
             <label className="block text-[12px] font-semibold text-slate-500">Flat discount ({currencyCode})<input type="number" className={inputCls} value={form.flatDiscount} onChange={(e) => set("flatDiscount", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Percentage discount (%)<input type="number" className={inputCls} value={form.pctDiscount} onChange={(e) => set("pctDiscount", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Bank account<select className={inputCls} value={form.bank} onChange={(e) => set("bank", e.target.value)}><option value="">Select account</option>{BANKS.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
@@ -214,7 +315,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
           {shipping > 0 && <div className="flex justify-between text-slate-500"><span>Shipping</span><span>{money2(shipping, currencyCode)}</span></div>}
           <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold"><span className="text-slate-700">Total</span><span className="text-[#6D28D9]">{taxMode === "published" && !currentPricing ? "—" : money2(currentPricing ? currentPricing.total_minor / 100 : total, currencyCode)}</span></div>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} disabled={busy || (taxMode === "published" && !currentPricing)} className={btnAccent}>Save quotation</button></div>
+        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} disabled={busy || !form.clientName.trim() || (taxMode === "published" && !currentPricing)} className={btnAccent}>{busy ? "Confirming…" : "Confirm Tax Summary & Save Quotation"}</button></div>
       </div>
     </div>
   );

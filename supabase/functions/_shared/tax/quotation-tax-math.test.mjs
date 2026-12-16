@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { calculateInvoiceLineTotalsMinor, calculateInvoiceTaxMinor } from "./quotation-tax-math.mjs";
+import { calculateInvoiceLineTotalsMinor, calculateInvoiceTaxMinor, calculateQuotationMoney } from "./quotation-tax-math.mjs";
 
 test("line totals use exact minor-unit rounding for fractional quantities", () => {
   const result = calculateInvoiceLineTotalsMinor([
@@ -79,4 +79,29 @@ test("rejects duplicate components, excessive combined rates and unsupported pre
     taxableMinor: 10000,
     components: [{ id: "GST", rateBps: 500.25 }],
   }).code, "INVALID_TAX_COMPONENT");
+});
+
+test("quotation shipping is included in the taxable base only after explicit jurisdiction review", () => {
+  const input = {
+    items: [{ quantity: 1, unit_price_minor: 10000 }],
+    discountMinor: 0, shippingMinor: 1000,
+    components: [{ id: "VAT", rateBps: 1000 }],
+  };
+  const nonTaxable = calculateQuotationMoney({ ...input, shippingTaxable: false });
+  assert.equal(nonTaxable.taxableMinor, 10000);
+  assert.equal(nonTaxable.taxMinor, 1000);
+  assert.equal(nonTaxable.totalMinor, 12000);
+
+  const taxable = calculateQuotationMoney({ ...input, shippingTaxable: true });
+  assert.equal(taxable.taxableMinor, 11000);
+  assert.equal(taxable.taxMinor, 1100);
+  assert.equal(taxable.totalMinor, 12100);
+});
+
+test("quotation shipping taxability must be an explicit boolean", () => {
+  assert.throws(() => calculateQuotationMoney({
+    items: [{ quantity: 1, unit_price_minor: 10000 }],
+    discountMinor: 0, shippingMinor: 1000,
+    shippingTaxable: "yes", components: [{ id: "VAT", rateBps: 1000 }],
+  }), /invalid_quotation_money_inputs/);
 });

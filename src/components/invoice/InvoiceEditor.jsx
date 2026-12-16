@@ -46,7 +46,7 @@ function SectionCard({ icon: Icon, title, eyebrow, children, action }) {
   );
 }
 
-function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalTaxCalculation, errors, onClearError, onToast, onSignature, canAccess = () => true, onLocked = () => {}, design }) {
+function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalTaxCalculation, errors, onClearError, onToast, onSignature, onResolveTaxSummary, taxResolutionBusy = false, taxPreviewReady = false, onConfirmTaxSummary, taxConfirmationBusy = false, canAccess = () => true, onLocked = () => {}, design }) {
   const stockItems = loadList(KEYS.stock);
   const activeWorkspaceCountry = workspaceTaxProfile?.countryCode || user?.country_code || "";
   const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
@@ -127,7 +127,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
       </SectionCard>
       <SectionCard icon={Scissors} eyebrow="Tune the total" title="Tax & discount">
         {isGlobalWorkspace ? (
-          <GlobalTaxEditor invoice={invoice} setInvoice={setInvoice} workspaceProfile={workspaceTaxProfile} calculation={globalTaxCalculation} />
+          <GlobalTaxEditor invoice={invoice} setInvoice={setInvoice} workspaceProfile={workspaceTaxProfile} calculation={globalTaxCalculation} onResolveTaxSummary={onResolveTaxSummary} taxResolutionBusy={taxResolutionBusy} taxPreviewReady={taxPreviewReady} onConfirmTaxSummary={onConfirmTaxSummary} taxConfirmationBusy={taxConfirmationBusy} documentStatus={invoice.documentStatus || "draft"} />
         ) : (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Default GST rate"><div className="relative"><select data-testid="input-tax-rate" className={inputClass} value={invoice.taxRate} onChange={(e) => { const rate = Number(e.target.value); setInvoice((old) => ({ ...old, taxRate: rate, items: old.items.map((item) => ({ ...item, gstRate: rate })) })); }}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></div></Field>

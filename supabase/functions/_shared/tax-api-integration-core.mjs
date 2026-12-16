@@ -176,8 +176,14 @@ export async function executeWithCache({ workspaceId, providerKey, normalizedInp
   }
   const refreshToken = crypto.randomUUID();
   const fallback = async (code, status = 0) => {
-    try { await repository.recordIncident({ workspaceId, providerKey, cacheKey, code, status: status || null }); } catch { /* incident logging must not block stale fallback */ }
-    if (row?.response_payload) return { ok: true, data: row.response_payload, cache_status: "FALLBACK_STALE", degraded: true, stale_since: row.expires_at, fetched_at: row.fetched_at, last_verified_at: row.last_verified_at, provider: providerKey, warning_code: code };
+    try { await repository.recordIncident({ workspaceId, providerKey, cacheKey, code, status: status || null }); } catch { /* incident logging must not block a fresh matching-cache fallback */ }
+    const cacheExpiresAt = row?.expires_at ? new Date(row.expires_at).getTime() : 0;
+    const matchingCacheIsFresh = row?.response_payload && Number.isFinite(cacheExpiresAt) && cacheExpiresAt > now();
+    if (matchingCacheIsFresh) return {
+      ok: true, data: row.response_payload, cache_status: "FALLBACK_FRESH", degraded: true,
+      fetched_at: row.fetched_at, last_verified_at: row.last_verified_at,
+      provider: providerKey, warning_code: code,
+    };
     throw new CacheExecutionError(code, status);
   };
   let claimed = false;

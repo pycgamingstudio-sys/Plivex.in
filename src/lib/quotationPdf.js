@@ -55,7 +55,7 @@ export async function createQuotationPdfBlob(quotation) {
     taxMode: "single",
     discountType: "fixed",
     discount: discountValue,
-    notes: quotation.notes || "",
+    notes: [quotation.notes, estimate?.rule?.disclosure, estimate?.rule?.warning].filter(Boolean).join("\n"),
     terms: quotation.terms || "",
     signature: quotation.signature || "",
     globalTax: null,

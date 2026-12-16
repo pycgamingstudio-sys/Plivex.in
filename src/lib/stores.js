@@ -124,8 +124,8 @@ const MAPPERS = {
     toDb: (i) => ({ name: str(i.name), phone: str(i.phone), email: str(i.email), company: str(i.company), source: str(i.source), requirement: str(i.requirement), value: num(i.value), stage: str(i.stage), score: Math.max(0, Math.min(100, num(i.score))), next_follow_up_at: i.nextFollowUpAt || null, owner_id: i.ownerId || null }),
   },
   quotations: {
-    toUi: (r) => ({ id: r.id, number: str(r.number), clientName: str(r.client_name), date: str(r.date).slice(0, 10), total: num(r.total), currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(), status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null, countryCode: r.tax_estimate?.rule?.countryCode || "", shipping: num(r.tax_estimate?.shippingMinor) / 100, items: Array.isArray(r.items) ? r.items : [] }),
-    toDb: (i) => ({ number: str(i.number), client_name: str(i.clientName), date: dateOrNull(i.date), total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate), ...(i.taxEstimate ? { tax_estimate: i.taxEstimate } : {}), items: Array.isArray(i.items) ? i.items : [] }),
+    toUi: (r) => ({ id: r.id, number: str(r.number), clientName: str(r.client_name), clientEmail: str(r.client_email), date: str(r.date).slice(0, 10), total: num(r.total), currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(), status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null, taxContext: r.tax_estimate?.taxContext || null, countryCode: r.tax_estimate?.rule?.countryCode || "", shipping: num(r.tax_estimate?.shippingMinor) / 100, notes: str(r.notes), terms: str(r.terms), bank: str(r.bank), signature: str(r.signature), design: str(r.design) || "classic", items: Array.isArray(r.items) ? r.items : [] }),
+    toDb: (i) => ({ number: str(i.number), client_name: str(i.clientName), client_email: str(i.clientEmail), date: dateOrNull(i.date), total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate), ...(i.taxEstimate ? { tax_estimate: { ...i.taxEstimate, taxContext: i.taxContext || i.taxEstimate.taxContext || null } } : {}), items: Array.isArray(i.items) ? i.items : [], notes: str(i.notes), terms: str(i.terms), bank: str(i.bank), signature: str(i.signature), design: str(i.design) || "classic" }),
   },
 };
 const RECORD_KEYS = Object.keys(MAPPERS); // everything except invoices (history) and the profile
@@ -151,7 +151,7 @@ const invoiceToUi = (r) => {
   }));
   return {
     id: r.id, number: str(r.number), clientName: str(r.client_name), clientEmail: str(r.client_email), businessName: str(r.business_name),
-    invoiceSnapshot: r.invoice_snapshot && typeof r.invoice_snapshot === "object" ? r.invoice_snapshot : null,
+    invoiceSnapshot: r.invoice_snapshot && typeof r.invoice_snapshot === "object" ? r.invoice_snapshot : null, taxValue: num(r.tax_value),
     total: num(r.total), cgst: num(r.cgst), sgst: num(r.sgst), igst: num(r.igst), taxValue: num(r.tax_value), subtotal: num(r.subtotal),
     issueDate: str(r.issue_date).slice(0, 10), dueDate: str(r.due_date).slice(0, 10), createdDate: str(r.created_at), currency: r.currency || str(r.invoice_snapshot?.currency).toUpperCase() || "",
     itemCount: items.length, taxMode: r.tax_mode || "split", taxRate: num(r.tax_rate), discountType: r.discount_type || "percent", discount: num(r.discount), notes: str(r.notes), terms: str(r.terms), status: r.status || "Pending", isDraft: !!r.is_draft,
@@ -397,7 +397,7 @@ export function useLocalState(key, fallback) {
 
 const invoiceSignature = invoiceSaveSignature;
 
-export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
+export async function saveInvoiceToServer(inv, { issueInvoice = false, forceRefresh = false } = {}) {
   const workspaceCountry = String(inv.workspaceCountryCode || "").trim().toUpperCase();
   const isGlobalWorkspaceInvoice = Boolean(workspaceCountry && workspaceCountry !== "IN");
   const workspaceCurrency = String(inv.workspaceCurrencyCode || "").trim().toUpperCase();
@@ -421,7 +421,15 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   }
   const signatureKey = issueInvoice ? `${sig}:issued` : sig;
   const already = _savedSignatures.get(signatureKey);
-  if (already) return already; // same invoice downloaded or shared again: do not create a duplicate
+  if (already && !forceRefresh) return already; // same invoice downloaded or shared again: do not create a duplicate
+  const invoiceSnapshot = { ...invoiceToSave, design: String(invoiceToSave.design || "classic") };
+  // Only the server-authoritative non-India tax workflow strips derived response
+  // fields from its request fingerprint. The established India GST snapshot stays intact.
+  if (isGlobalWorkspaceInvoice) {
+    for (const key of ["id", "number", "invoiceSnapshot", "documentStatus", "documentType", "document_status", "document_type", "globalTaxCalculation", "total", "taxValue"]) {
+      delete invoiceSnapshot[key];
+    }
+  }
   const payload = {
     ...(typeof inv.id === "string" && /^[0-9a-f-]{36}$/i.test(inv.id) ? { invoiceId: inv.id } : {}),
     items: (inv.items || []).map((i) => ({
@@ -442,14 +450,14 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
     issue_date: dateOrNull(inv.issueDate) || new Date().toISOString().slice(0, 10),
     due_date: dateOrNull(inv.dueDate),
     currency, notes: str(inv.notes), terms: str(inv.terms),
-    invoice_snapshot: invoiceToSave && typeof invoiceToSave === "object" ? { ...invoiceToSave, design: String(invoiceToSave.design || "classic") } : null,
+    invoice_snapshot: invoiceToSave && typeof invoiceToSave === "object" ? invoiceSnapshot : null,
   };
   const res = await api.functions.invoke("saveInvoice", payload);
   const saved = res?.data?.invoice;
   if (!saved?.id) throw new Error("The invoice could not be saved.");
   const ui = invoiceToUi(saved);
   cache.history = [ui, ...cache.history.filter((i) => i.id !== ui.id)];
-  const result = { id: ui.id, number: ui.number, issued: !ui.isDraft && isGlobalWorkspaceInvoice };
+  const result = { id: ui.id, number: ui.number, issued: !ui.isDraft && isGlobalWorkspaceInvoice, invoiceSnapshot: ui.invoiceSnapshot, total: ui.total, taxValue: ui.taxValue };
   _savedSignatures.set(signatureKey, result);
   refreshKey("stock"); // the server may have reduced stock
   return result;

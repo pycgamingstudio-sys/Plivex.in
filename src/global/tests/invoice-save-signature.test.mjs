@@ -59,7 +59,7 @@ test("changing workspace registration or jurisdiction invalidates the invoice sa
   assert.notEqual(invoiceSaveSignature(base), invoiceSaveSignature(changed));
 });
 
-test("changing the calculated tax snapshot invalidates the invoice save cache key", () => {
+test("server-derived tax preview changes do not invalidate the invoice input signature", () => {
   const changed = {
     ...base,
     globalTaxCalculation: {
@@ -68,7 +68,7 @@ test("changing the calculated tax snapshot invalidates the invoice save cache ke
       totalMinor: 11750,
     },
   };
-  assert.notEqual(invoiceSaveSignature(base), invoiceSaveSignature(changed));
+  assert.equal(invoiceSaveSignature(base), invoiceSaveSignature(changed));
 });
 
 test("changing India HSN/SAC invalidates the invoice save cache key", () => {
