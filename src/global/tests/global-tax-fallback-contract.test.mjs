@@ -130,4 +130,6 @@ test("main quotation requires explicit product treatment and shipping taxability
   assert.match(modal, /shipping_taxability_confirmed/);
   assert.match(modal, /taxTreatmentConfirmed/);
   assert.match(modal, /shippingTaxable/);
+  assert.match(modal, /Standard sales-tax treatment confirmed/);
+  assert.match(modal, /!taxTreatmentConfirmed/);
 });
