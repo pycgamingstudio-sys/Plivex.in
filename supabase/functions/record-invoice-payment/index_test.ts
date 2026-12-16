@@ -77,12 +77,14 @@ Deno.test("payment recording requires a valid bearer token", async () => {
   assertEquals((await response.json()).error, "AUTH_REQUIRED");
 });
 
-Deno.test("payment recording denies employee role before RPC", async () => {
-  memberRole = "employee";
+Deno.test("payment recording denies employee and read-only accountant roles before RPC", async () => {
   const before = rpcCalls;
-  const response = await handleRequest(request(validBody));
-  assertEquals(response.status, 403);
-  assertEquals((await response.json()).error, "PAYMENT_PERMISSION_REQUIRED");
+  for (const role of ["employee", "accountant"]) {
+    memberRole = role;
+    const response = await handleRequest(request(validBody));
+    assertEquals(response.status, 403);
+    assertEquals((await response.json()).error, "PAYMENT_PERMISSION_REQUIRED");
+  }
   assertEquals(rpcCalls, before);
   memberRole = "admin";
 });
