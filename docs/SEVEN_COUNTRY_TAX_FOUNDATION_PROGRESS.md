@@ -4,7 +4,7 @@
 **Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
 **Branch:** `feat/part1-seven-country-tax-foundation`  
 **Latest reviewed branch commit:** `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7`  
-**Status:** Part 1 remains in progress. Parts 2 and 3 have not been started.
+**Status:** Part 1 implementation is prepared within the owner-approved provider capability boundary; final check evidence is tracked below. Parts 2 and 3 have not been started.
 
 ## Scope boundary
 
@@ -53,16 +53,20 @@ The current production `global.tax_rule_versions` table contains 88 rows. Every 
 
 The 53 US rows are not a verified full state/city/county/special-district tax catalogue. The deployed TaxAutomator route is ZIP-level estimation and cannot independently determine nexus, product taxability, exemptions or remittance. The 18 Canadian rows are baseline-only and the current Canada Sales Tax API dataset is not an authoritative, independently verified product/jurisdiction tax source.
 
-## Remaining blockers before Part 1 can be complete
+## Owner-approved provider capability boundary
 
-1. **USA:** full-address state, county, city and special-district calculation is not available from the current ZIP-level provider. Final tax issuance must remain blocked for unresolved local jurisdiction or nexus.
-2. **Canada:** province/territory rates exist as baseline estimates only. Product/category applicability, province-specific components, effective windows and authoritative source verification remain incomplete.
-3. **India:** the current Main Workspace path still relies on the legacy manually selected GST-rate adapter. A source-backed, effective-dated HSN/SAC rule pack is not loaded and verified end-to-end.
-4. **All countries:** production database rule rows are currently flagged baseline-only. The new source-controlled special-treatment rules are branch code, not yet published production rule versions.
-5. **Compliance evidence:** country-specific registration, collection-obligation, place-of-supply, discount, shipping, rounding and historical-date coverage still need end-to-end acceptance evidence across all seven countries.
-6. **Release parity:** this branch has not been merged. No production migration or Edge Function deployment has been performed, so the proposed source changes are not live.
+The owner has explicitly accepted using each selected provider's available response granularity: no additional street-by-street or every-city lookup layer is required.
 
-These are real coverage/data/provider gaps, not UI tasks that can safely be hidden by a default rate. They must remain fail-closed until authoritative data and an approved provider capability are available.
+- **USA:** use the existing TaxAutomator ZIP-level estimate. It remains labelled `baseline_estimate`; city/county/special-district determination is not claimed. Existing seller collection-duty, nexus and product-taxability confirmations remain required.
+- **Canada:** use the existing Canada Sales Taxes API v3 response and the current province/territory mapping. Provider/baseline-only components remain disclosed as estimates; do not fabricate additional rates.
+- **UK and Australia:** retain the existing Avatcado API route and its returned effective-dated rates.
+- **India:** preserve the existing GST invoice path, including intra/inter-state handling and existing HSN/SAC/UQC inputs. Do not replace it with the unconnected standalone rule engine.
+- **UAE and Singapore:** retain Plivex's existing internal/database tax path and the currently source-backed special treatments.
+- **Registration:** registration data is business-supplied and optional at the generic form level. An unregistered workspace can use the commercial-invoice/no-tax path where it is not required to collect tax; tax applicability and required registration remain transaction/jurisdiction decisions, not a universal VAT-number field.
+- **Tax calculation:** discount, taxable shipping, minor-unit rounding and treatment components are calculated server-side and captured in the immutable tax snapshot. Frontend amounts remain previews.
+- **Cache and fallback:** the existing workspace-isolated 30-day cache is reused. Only a fresh matching request may be used during provider outage; stale, mismatched or malformed provider data fails closed.
+
+These are explicit capability boundaries, not claims that the provider datasets are exhaustive tax-law databases. The application must keep estimates visibly distinct from independently verified final tax. The owner has accepted this provider-supported level for Part 1.
 
 ## Verification and release boundary
 
