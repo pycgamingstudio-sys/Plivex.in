@@ -635,12 +635,12 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByText("£80.00", { exact: true })).toBeVisible();
 
       await page.goto("/invoice-history", { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("INV-GB-PAY-001", { exact: true })).toBeVisible();
+      await expect(page.getByText("INV-GB-PAY-001", { exact: true }).first()).toBeVisible();
       await expect(page.getByText("Partially Paid", { exact: true })).toBeVisible();
       await expect(page.getByText("£80.00", { exact: true })).toBeVisible();
 
       await page.goto("/workspace/sales", { waitUntil: "domcontentloaded" });
-      await expect(page.getByText("INV-GB-PAY-001", { exact: true })).toBeVisible();
+      await expect(page.getByText("INV-GB-PAY-001", { exact: true }).first()).toBeVisible();
       await page.setViewportSize({ width: 393, height: 852 });
       await page.getByRole("button", { name: "Record payment" }).click();
       const mobilePaymentDialog = page.getByRole("dialog", { name: "Record payment received" });
