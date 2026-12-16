@@ -216,7 +216,6 @@ jobs:
           PGPORT: "5434"
         run: |
           set -euo pipefail
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215090000_main_workspace_tax_invoice_issuance.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261216000100_main_workspace_quotation_tax_confirmation.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261216000100_main_workspace_quotation_tax_confirmation.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-quotation-tax-confirmation.integration.sql
