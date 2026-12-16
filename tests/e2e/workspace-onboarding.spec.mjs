@@ -251,10 +251,27 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         const payload = request.postDataJSON();
         const subtotal = payload.items.reduce((sum, item) => sum + item.unit_price_minor * item.quantity, 0);
         const tax = subtotal / 5;
+        const rule = { countryCode, version: "fixture-1", status: "verified" };
+        if (payload.action === "confirm") {
+          const taxEstimate = {
+            rule, subtotalMinor: subtotal, discountMinor: payload.discount_minor,
+            shippingMinor: payload.shipping_minor, taxMinor: tax, totalMinor: subtotal + tax,
+            taxContext: payload.tax_context, confirmationFingerprint: "fixture-confirmation",
+          };
+          quotation = {
+            id: "bbbbbbbb-1234-4bbb-8bbb-bbbbbbbbbbbb", number: payload.quotation_number,
+            client_name: payload.client_name, client_email: payload.client_email,
+            date: payload.issue_date, total: (subtotal + tax) / 100, currency_code: currency,
+            status: "sent", tax_rate: 20, tax_estimate: taxEstimate, items: payload.document_items,
+            terms: payload.terms, notes: payload.notes, bank: payload.bank,
+            signature: payload.signature, design: payload.design,
+          };
+          return respond({ ok: true, duplicate: false, quotation });
+        }
         return respond({
           ok: true, status: "verified", subtotal_minor: subtotal, discount_minor: 0, shipping_minor: 0,
           tax_minor: tax, tax_rate_bps: 2000, total_minor: subtotal + tax,
-          tax_snapshot: { countryCode, version: "fixture-1", status: "verified" },
+          tax_snapshot: rule,
         });
       }
       if (path === "/functions/v1/workspace-records") {
