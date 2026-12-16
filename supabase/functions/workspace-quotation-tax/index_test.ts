@@ -44,6 +44,12 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         }] : [],
     };
     if (url.pathname.endsWith("/functions/v1/tax-api-integration")) {
+      if (country_code === "US") return Promise.resolve(Response.json({
+        ok: true, provider: "taxautomator", cache_status: "MISS_REFRESHED", degraded: false,
+        data: { source_updated_at: "2026-12-01T00:00:00Z", data: {
+          total_rate: 0.0725, effective_period: "[2026-01-01,2027-01-01)",
+        } },
+      }));
       if (country_code === "CA") return Promise.resolve(Response.json({
         ok: true, provider: "canada_sales_tax", cache_status: "MISS_REFRESHED", degraded: false,
         data: { source_updated_at: "2026-12-01T00:00:00Z", data: [{
@@ -84,12 +90,23 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     for (const entry of countries) {
       market = entry;
       if (entry[0] === "US") {
-        const manualReview = await invoke({
+        const missingPostal = await invoke({
+          tax_city:"Los Angeles", tax_county:"Los Angeles",
+          collection_obligation_attested:true, nexus_confirmed:true, product_taxability_confirmed:true,
+        });
+        assertEquals(missingPostal.status, 422);
+        assertEquals(missingPostal.body.code, "US_TAX_CONFIRMATIONS_REQUIRED");
+        const usEstimate = await invoke({
           tax_city:"Los Angeles", tax_county:"Los Angeles", tax_postal_code:"90012",
           collection_obligation_attested:true, nexus_confirmed:true, product_taxability_confirmed:true,
         });
-        assertEquals(manualReview.status, 422);
-        assertEquals(manualReview.body.code, "US_TAX_MANUAL_REVIEW_REQUIRED");
+        assertEquals(usEstimate.status, 200, JSON.stringify(usEstimate.body));
+        assertEquals(usEstimate.body.status, "baseline_estimate");
+        assertEquals(usEstimate.body.tax_minor, 725);
+        assertEquals(usEstimate.body.tax_snapshot.apiRateSource, "taxautomator");
+        assertEquals(usEstimate.body.tax_snapshot.destinationJurisdiction.city, "Los Angeles");
+        assertEquals(usEstimate.body.tax_snapshot.destinationJurisdiction.county, "Los Angeles");
+        assertEquals(usEstimate.body.tax_snapshot.destinationJurisdiction.postalCode, "90012");
         continue;
       }
       const { status, body } = await invoke();
