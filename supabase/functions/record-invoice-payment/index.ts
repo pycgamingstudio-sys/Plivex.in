@@ -57,17 +57,7 @@ async function authenticate(req: Request, body: Record<string, unknown>) {
     throw new Error("WORKSPACE_MISMATCH");
   }
 
-  const { data: member, error: memberError } = await admin
-    .from("workspace_members")
-    .select("role,status")
-    .eq("workspace_id", workspaceId)
-    .eq("user_id", authData.user.id)
-    .eq("status", "active")
-    .maybeSingle();
-  if (memberError) throw new Error("WORKSPACE_ACCESS_UNAVAILABLE");
-  if (!member) throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
-
-  const role = String(member.role || profile?.role || "");
+  const role = String(profile?.role || "");
   if (!["admin", "manager"].includes(role)) {
     throw new Error("PAYMENT_PERMISSION_REQUIRED");
   }
