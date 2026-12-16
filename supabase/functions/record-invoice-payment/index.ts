@@ -82,7 +82,7 @@ export async function handleRequest(req: Request) {
     }
     body = value as Record<string, unknown>;
   } catch {
-    return json(400, { ok: false, error: "INVALID_PAYMENT" });
+    return json(400, { ok: false, error: "INVALID_PAYMENT" }, origin);
   }
 
   const invoiceId = String(body.invoice_id || "");
@@ -99,7 +99,7 @@ export async function handleRequest(req: Request) {
     || !isValidDate(paymentDate)
     || !method || method.length > 80 || reference.length > 160
     || notes.length > 1000 || !UUID_RE.test(idempotencyKey)) {
-    return json(400, { ok: false, error: "INVALID_PAYMENT" });
+    return json(400, { ok: false, error: "INVALID_PAYMENT" }, origin);
   }
 
   try {
