@@ -41,7 +41,7 @@ test("quotation confirmation re-resolves tax and persists a server-owned snapsho
   assert.match(quotationEdge, /confirmationFingerprint/);
   assert.match(quotationEdge, /tax_confirmation_key/);
   assert.match(quotationEdge, /!\["admin","manager","employee"\]\.includes\(role\)/);
-  assert.doesNotMatch(quotationEdge, /"accountant"\]\s*\.includes\(role\)/);
+  assert.doesNotMatch(quotationEdge, /"accountant"/);
   assert.match(quotationEdge, /taxEstimate=\{rule:taxSnapshot/);
   assert.match(quotationMigration, /quotations_workspace_tax_confirmation_key_uq/);
   assert.match(quotationMigration, /add column if not exists client_email text/);
