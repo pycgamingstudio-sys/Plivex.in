@@ -3,8 +3,8 @@
 **Issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
 **Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
 **Branch:** `feat/part1-seven-country-tax-foundation`  
-**Latest reviewed branch commit:** `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7`  
-**Status:** Part 1 implementation is prepared within the owner-approved provider capability boundary; final check evidence is tracked below. Parts 2 and 3 have not been started.
+**Part 1 verified commit:** `6c4f944b44db8f3f722e73263b74db0fb94616e7`  
+**Status:** Part 1 is complete in source and all required branch-head checks passed. PR #450 remains Draft and is not merged or live. Parts 2 and 3 are separate stacked work.
 
 ## Scope boundary
 
@@ -68,12 +68,16 @@ The owner has explicitly accepted using each selected provider's available respo
 
 These are explicit capability boundaries, not claims that the provider datasets are exhaustive tax-law databases. The application must keep estimates visibly distinct from independently verified final tax. The owner has accepted this provider-supported level for Part 1.
 
-## Verification and release boundary
+## Part 1 verification and release boundary
 
-- Earlier reviewed head `28d2150ec8f9db52196803e351c9f65507bcf16d` passed CI, Global Foundation CI, migration validation, CodeQL and isolated PR preview. The newer US quotation estimate and confirmation changes at `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7` require their own completed checks.
-- No production migration, Edge Function deployment, merge or production data change has been performed.
-- No provider secrets or secret values were changed.
-- PR #450 remains Draft.
-- Part 2 and Part 3 remain untouched.
+At commit `6c4f944b44db8f3f722e73263b74db0fb94616e7`, the following required checks all completed successfully:
 
-Part 1 must not be marked complete until the remaining blockers above have verified evidence and the required checks pass.
+- CI — PASS.
+- Global Foundation CI — PASS.
+- Migration branch validation — PASS.
+- CodeQL Security Analysis — PASS.
+- Dedicated Cloudflare PR preview build/deploy — PASS.
+
+The preview is isolated and is not production. No production migration, production Edge Function deployment, merge, production data change or provider-secret change has been performed. PR #450 remains Draft/unmerged. This completes Part 1's source and verification scope; release remains separate.
+
+Part 2 is tracked independently in PR #451, stacked on this Part 1 branch. Part 3 remains not started.
