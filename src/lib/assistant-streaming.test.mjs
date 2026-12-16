@@ -146,3 +146,8 @@ test("retries a transient SSE error event carrying a server failure status", asy
   assert.equal(calls, 2);
   assert.equal(result.reply, "Recovered SSE response.");
 });
+
+
+test("ignores SSE keepalive comments without treating them as message data", () => {
+  assert.deepEqual(parseAssistantSseBlock(": keepalive"), { event: "message", data: "" });
+});
