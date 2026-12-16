@@ -162,7 +162,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
     const documentItems = form.items.map(item => ({
       id:item.id, description:item.description.trim(), quantity:Number(item.quantity), rate:Number(item.rate),
     }));
-    const fingerprint = JSON.stringify([workspaceId,pricingKey,form.clientName.trim(),form.clientEmail.trim(),documentItems,form.terms,form.notes,form.bank,form.signature,selectedDesign]);
+    const fingerprint = JSON.stringify([workspaceId,pricingKey,currentPricing.issueDate,form.clientName.trim(),form.clientEmail.trim(),documentItems,form.terms,form.notes,form.bank,form.signature,selectedDesign]);
     if (!confirmationRef.current.key || confirmationRef.current.fingerprint !== fingerprint) {
       confirmationRef.current = { key:crypto.randomUUID(), fingerprint, number:`QTN-${crypto.randomUUID().slice(0,8).toUpperCase()}` };
     }
