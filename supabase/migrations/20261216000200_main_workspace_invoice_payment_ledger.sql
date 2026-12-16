@@ -23,7 +23,7 @@ begin
   ) then
     alter table public.invoices
       add constraint invoices_amount_paid_minor_within_total
-      check (amount_paid_minor <= round(coalesce(total,0) * 100)::bigint);
+      check (amount_paid_minor <= greatest(round(coalesce(total,0) * 100)::bigint,0));
   end if;
 end
 $constraints$;
