@@ -72,3 +72,82 @@ test("preserves the last visible partial reply when the stream fails", async () 
     fetchImpl: async () => new Response(events, { headers: { "Content-Type": "text/event-stream" } }),
   }), (error) => error.message.includes("Please retry") && error.partialReply === "Partial answer");
 });
+
+
+test("retries once when the connection drops before a complete response", async () => {
+  let calls = 0;
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: { messages: [] },
+    fetchImpl: async () => {
+      calls += 1;
+      if (calls === 1) {
+        const stream = new ReadableStream({ start(controller) {
+          controller.enqueue(new TextEncoder().encode('event: delta\ndata: ' + JSON.stringify({ text: '{"reply":"Half answer' }) + '\n\n'));
+          controller.error(new TypeError("connection dropped"));
+        }});
+        return new Response(stream, { headers: { "Content-Type": "text/event-stream" } });
+      }
+      const events = 'event: delta\ndata: ' + JSON.stringify({ text: '{"reply":"Recovered answer"}' }) + '\n\n'
+        + 'event: complete\ndata: ' + JSON.stringify({ reply: "Recovered answer" }) + '\n\n';
+      return new Response(events, { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered answer");
+});
+
+
+test("retries a transient server completion error but does not retry quota errors", async () => {
+  let calls = 0;
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => {
+      calls += 1;
+      const data = calls === 1
+        ? { error: "Nova could not get a complete reply.", _httpStatus: 503 }
+        : { reply: "Recovered after server retry." };
+      return new Response('event: complete\ndata: ' + JSON.stringify(data) + '\n\n', { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered after server retry.");
+});
+
+
+test("retries a transient HTTP 503 before the event stream starts", async () => {
+  let calls = 0;
+  const events = 'event: complete\ndata: ' + JSON.stringify({ reply: "Recovered HTTP response." }) + '\n\n';
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => {
+      calls += 1;
+      return calls === 1
+        ? new Response(JSON.stringify({ error: "Temporarily unavailable" }), { status: 503 })
+        : new Response(events, { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered HTTP response.");
+});
+
+
+test("retries a transient SSE error event carrying a server failure status", async () => {
+  let calls = 0;
+  const result = await streamAssistantChat({
+    url: "https://example.test", anonKey: "anon", accessToken: "token", body: {},
+    fetchImpl: async () => {
+      calls += 1;
+      const event = calls === 1
+        ? 'event: error\ndata: ' + JSON.stringify({ error: "Temporary server error", _httpStatus: 500 }) + '\n\n'
+        : 'event: complete\ndata: ' + JSON.stringify({ reply: "Recovered SSE response." }) + '\n\n';
+      return new Response(event, { headers: { "Content-Type": "text/event-stream" } });
+    },
+  });
+  assert.equal(calls, 2);
+  assert.equal(result.reply, "Recovered SSE response.");
+});
+
+
+test("ignores SSE keepalive comments without treating them as message data", () => {
+  assert.deepEqual(parseAssistantSseBlock(": keepalive"), { event: "message", data: "" });
+});
