@@ -8,6 +8,7 @@ const corsHeaders = {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+const isValidDate = (value: string) => DATE_RE.test(value) && !Number.isNaN(Date.parse(value)) && new Date(`${value}T00:00:00.000Z`).toISOString().slice(0, 10) === value;
 const json = (status: number, body: Record<string, unknown>) =>
   new Response(JSON.stringify(body), {
     status,
@@ -99,7 +100,7 @@ export async function handleRequest(req: Request) {
 
   if (!UUID_RE.test(invoiceId) || !Number.isSafeInteger(amountMinor) || amountMinor <= 0
     || amountMinor > 9000000000000000 || !/^[A-Z]{3}$/.test(currencyCode)
-    || !DATE_RE.test(paymentDate) || Number.isNaN(Date.parse(paymentDate))
+    || !isValidDate(paymentDate)
     || !method || method.length > 80 || reference.length > 160
     || notes.length > 1000 || !UUID_RE.test(idempotencyKey)) {
     return json(400, { ok: false, error: "INVALID_PAYMENT" });
