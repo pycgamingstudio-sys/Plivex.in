@@ -66,8 +66,8 @@ BEGIN
   IF v_policy IS NULL
     OR v_policy NOT LIKE '%admin%'
     OR v_policy NOT LIKE '%manager%'
-    OR v_policy NOT LIKE '%employee%'
-    OR v_policy NOT LIKE '%accountant%' THEN
+    OR v_policy NOT LIKE '%accountant%'
+    OR v_policy LIKE '%employee%' THEN
     RAISE EXCEPTION 'Invoice payment read policy is missing the expected workspace roles: %',v_policy;
   END IF;
 
