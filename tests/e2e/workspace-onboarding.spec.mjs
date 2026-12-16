@@ -78,6 +78,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     let role = "admin";
     const workspaceId = `WS-${user.id.toUpperCase()}`;
     if (countryCode === "GB") {
+      paymentInvoices = [{
+        id: paymentInvoiceId, workspace_id: workspaceId, number: "INV-GB-PAY-001",
+        is_draft: false, status: "Pending", total: 120, currency: "GBP",
+        amount_paid_minor: 0, issue_date: "2026-12-15", due_date: "2026-12-30",
+        client_name: "Payment Test Customer", client_email: "payments@example.invalid",
+        business_name: "Fixture GB Business", invoice_snapshot: {}, items: [],
+      }];
     }
     await page.route(`${apiOrigin}/**`, async route => {
       const request = route.request();
