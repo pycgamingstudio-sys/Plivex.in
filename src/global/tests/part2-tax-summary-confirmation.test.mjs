@@ -37,7 +37,7 @@ test("quotation confirmation re-resolves tax and persists a server-owned snapsho
   assert.match(quotationModal, /action:"confirm"/);
   assert.match(quotationModal, /Confirm Tax Summary & Save Quotation/);
   assert.match(quotationModal, /confirmationRef\.current\.key/);
-  assert.match(quotationEdge, /admin\.from\("quotations"\)\.insert\(values\)/);
+  assert.match(quotationEdge, /authClient\.from\("quotations"\)\.insert\(values\)/);
   assert.match(quotationEdge, /confirmationFingerprint/);
   assert.match(quotationEdge, /tax_confirmation_key/);
   assert.match(quotationEdge, /!\["admin","manager","employee"\]\.includes\(role\)/);
