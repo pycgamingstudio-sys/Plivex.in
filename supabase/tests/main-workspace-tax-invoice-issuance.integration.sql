@@ -3,26 +3,6 @@
 -- The caller supplies a verified server-calculated tax snapshot; no hosted DB is touched.
 BEGIN;
 
-SET LOCAL session_replication_role = replica;
-INSERT INTO auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
-VALUES ('55555555-5555-4555-8555-555555555551','tax-issue-regression@example.test','{}'::jsonb,'{}'::jsonb)
-ON CONFLICT(id) DO NOTHING;
-SET LOCAL session_replication_role = origin;
-
-INSERT INTO public.profiles(id,email,full_name,role,workspace_id)
-VALUES ('55555555-5555-4555-8555-555555555551','tax-issue-regression@example.test','Tax Issue Regression','admin','workspace-tax-issue-regression')
-ON CONFLICT(id) DO UPDATE SET role='admin',workspace_id='workspace-tax-issue-regression';
-
-SET LOCAL session_replication_role = replica;
-INSERT INTO auth.users(id,email,raw_user_meta_data,raw_app_meta_data)
-VALUES ('55555555-5555-4555-8555-555555555553','tax-issue-employee@example.test','{}'::jsonb,'{}'::jsonb)
-ON CONFLICT(id) DO NOTHING;
-SET LOCAL session_replication_role = origin;
-
-INSERT INTO public.profiles(id,email,full_name,role,workspace_id)
-VALUES ('55555555-5555-4555-8555-555555555553','tax-issue-employee@example.test','Tax Issue Employee','employee','workspace-tax-issue-regression')
-ON CONFLICT(id) DO UPDATE SET role='employee',workspace_id='workspace-tax-issue-regression';
-
 INSERT INTO public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
 VALUES ('workspace-tax-issue-regression','GB','en-GB','GBP','55555555-5555-4555-8555-555555555551')
 ON CONFLICT(workspace_id) DO UPDATE SET country_code='GB',locale_code='en-GB',currency_code='GBP';
@@ -195,11 +175,15 @@ BEGIN
     RAISE EXCEPTION 'Payment in a different currency was not rejected: %',v_payment_wrong_currency;
   END IF;
 
+  UPDATE public.profiles SET role='employee'
+  WHERE id='55555555-5555-4555-8555-555555555551';
   v_payment_forbidden := public.main_workspace_record_invoice_payment(
-    '55555555-5555-4555-8555-555555555553','workspace-tax-issue-regression',v_invoice_id,
+    '55555555-5555-4555-8555-555555555551','workspace-tax-issue-regression',v_invoice_id,
     1000,'GBP',current_date,'bank_transfer','UTR-TEST-EMP','Employee attempt',
     '55555555-5555-4555-8555-555555555557'
   );
+  UPDATE public.profiles SET role='admin'
+  WHERE id='55555555-5555-4555-8555-555555555551';
   IF v_payment_forbidden->>'reason' <> 'forbidden' THEN
     RAISE EXCEPTION 'Read-only employee role was allowed to record an invoice payment: %',v_payment_forbidden;
   END IF;
