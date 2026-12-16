@@ -169,7 +169,11 @@ Deno.serve(async(req:Request)=>{
       treatment,taxCategoryId:taxCategoryId||null,taxTreatmentConfirmed:body.tax_treatment_confirmed===true,
       components,shippingTaxable,shippingTaxabilityConfirmed:body.shipping_taxability_confirmed===true,
       status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,
-      disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":shippingTaxable?"Shipping taxability was explicitly confirmed by the workspace; verify the jurisdiction's treatment.":null,
+      disclosure:baselineEstimate
+        ?countryCode==="US"
+          ?"TaxAutomator ZIP-level estimate only; city/county/special-district rates and product taxability are not independently determined by this provider."
+          :"Baseline provider/database rate only; local and product-specific tax treatment may be incomplete."
+        :shippingTaxable?"Shipping taxability was explicitly confirmed by the workspace; verify the jurisdiction's treatment.":null,
       taxableMinor,taxMinor,totalRateBps,
       source:resolved.rule.source,sourceAuthority:resolved.rule.sourceAuthority||null,
       reviewedOn:resolved.rule.reviewedOn||null,reviewedBy:resolved.rule.reviewedBy||null,
