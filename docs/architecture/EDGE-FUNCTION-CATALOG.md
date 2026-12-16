@@ -7,7 +7,7 @@ There are **68 top-level function entrypoints**. A folder name is an externally 
 ## Entry points and gateway JWT configuration
 
 - `verify_jwt = false` is explicitly configured for nine handlers. Each has a documented handler-level authentication contract; see comments in `supabase/config.toml` and the handler itself.
-- `verify_jwt = true` is explicit for eleven handlers.
+- `verify_jwt = true` is explicit for twelve handlers.
 - All remaining functions have no per-function override in `supabase/config.toml`; the Supabase platform default applies. This table does not replace inspection of the deployed project configuration.
 
 | Function | Area | Gateway JWT |
