@@ -30,7 +30,7 @@ test("Main Workspace invoice payment ledger is isolated from legacy Global ledge
 test("invoice payment endpoint validates user membership and uses only the service RPC", () => {
   const edge = read("../../../supabase/functions/record-invoice-payment/index.ts");
   assert.match(edge, /authClient\.auth\.getUser\(\)/);
-  assert.match(edge, /from\("workspace_members"\)/);
+  assert.match(edge, /from\("profiles"\)/);
   assert.match(edge, /!\["admin", "manager"\]\.includes\(role\)/);
   assert.match(edge, /rpc\("main_workspace_record_invoice_payment"/);
   assert.doesNotMatch(edge, /from\("invoice_payments"\)\.insert/);
