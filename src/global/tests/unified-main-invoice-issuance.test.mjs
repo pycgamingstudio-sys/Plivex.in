@@ -82,7 +82,7 @@ test("Main Workspace renders issued PDF state only after server confirms issuanc
 });
 
 test("Quotation-to-invoice conversion carries the saved tax context and estimate for fresh invoice recalculation", () => {
-  assert.match(quotationModal, /taxContext: taxMode === "published" \? \{/);
+  assert.match(quotationModal, /const taxContext = \{/);\n  assert.match(quotationModal, /tax_context:taxContext/);
   assert.match(quotationModal, /destinationJurisdiction:/);
   assert.match(quotationModal, /collectionObligationAttested:collectionAttested/);
   assert.match(salesTab, /globalTax: qt\.taxContext \|\| null/);
