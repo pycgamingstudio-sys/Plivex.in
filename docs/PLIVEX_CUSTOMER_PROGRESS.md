@@ -70,6 +70,9 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Added CSV export with field quoting and spreadsheet-formula neutralization.
 - Added the same client filters and export action to both the dashboard CRM and Workspace CRM client views.
 - Added Workspace CRM customer 360 disclosure with contact details, linked leads, direct email/call actions, ticket navigation, and customer task visibility.
+- Added a new workspace-scoped client activity timeline migration with note/call/email/meeting/task/follow-up types, due dates, completion timestamps, creator attribution, composite client/workspace foreign key, indexes, and role-based RLS.
+- Added activity timeline logging and follow-up completion UI inside Customer 360.
+- Added linked invoice and quotation summaries plus a Create invoice handoff from the canonical client record.
 - Added duplicate checks to both client forms.
 - Routed Workspace CRM client create/update through the authenticated `workspace-records` Edge Function instead of direct table writes.
 - Added workspace-scoped server-side duplicate validation for client create/update, using normalized email, phone digits, and contact/company matching. Existing record is excluded during edits.
@@ -78,13 +81,14 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 ### Part 2 verification status
 - [x] Production client schema inspected; existing supported fields retained (no speculative schema expansion).
 - [x] Client directory filtering, sorting, and CSV export implemented in both CRM surfaces.
-- [x] Customer 360 details and related lead links implemented in Workspace CRM.
-- [x] Workspace-scoped server-side duplicate guard added to the existing authenticated records API.
-- [x] Pure helper behavior manually exercised with Node assertions (filtering, sorting, CSV quoting/formula neutralization).
-- [ ] Full repository Node test suite not yet executed in this environment.
-- [ ] Vite production build, ESLint, TypeScript checks, and browser acceptance not yet executed.
-- [ ] Supabase Edge Function deployment and production behavior not yet verified; no production function was deployed by this branch work.
-- [ ] Invoice/quotation/customer-portal relationship contract still needs a deeper end-to-end review before Part 2 can be closed.
+- [x] Customer 360 details, related leads, linked invoice/quotation summaries, and Create invoice handoff implemented in Workspace CRM.
+- [x] Workspace-scoped server-side duplicate guard added to the authenticated records API; ambiguous matches are rejected.
+- [x] Client activity timeline schema, RLS policies, and logging/completion UI added on the feature branch.
+- [x] Pure helper behavior manually exercised with Node assertions (filtering, sorting, CSV quoting/formula neutralization, and duplicate matching).
+- [ ] Latest branch head still requires full CI rerun after the activity timeline and duplicate-match changes.
+- [ ] Browser acceptance of the new Clients flows and the new migration on a disposable database is still required.
+- [ ] Supabase Edge Function deployment and production behavior are not verified; no production function or migration was deployed by this branch work.
+- [ ] Invoice/quotation stable-ID linking for every country and Customer Portal identity reconciliation still need end-to-end review before Part 2 can be closed.
 
 ### 2026-12-17 — Branch and benchmark baseline
 - Created `feat/customer-ultimate` from `main` at `280aed3740da593efe01692c3afe6d5f27105d9e`.
