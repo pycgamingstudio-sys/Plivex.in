@@ -48,6 +48,7 @@ export default function BooksTab() {
   const locale = user?.locale_code || "en-IN";
   const [from, setFrom] = useState(firstDayOfMonth);
   const [to, setTo] = useState(isoToday);
+  const [showZeroBalances, setShowZeroBalances] = useState(false);
   const [accounts, setAccounts] = useState([]);
   const [entries, setEntries] = useState([]);
   const [summary, setSummary] = useState(null);
@@ -199,6 +200,11 @@ export default function BooksTab() {
   const incomeStatement = Array.isArray(summary?.income_statement) ? summary.income_statement : [];
   const balanceSheet = Array.isArray(summary?.balance_sheet) ? summary.balance_sheet : [];
   const cashBankMovement = Array.isArray(summary?.cash_bank_movement) ? summary.cash_bank_movement : [];
+  const hasAmount = (...values) => values.some((value) => Math.abs(Number(value) || 0) >= 0.0001);
+  const visibleTrialBalance = showZeroBalances ? trialBalance : trialBalance.filter((row) => hasAmount(row.debit_balance, row.credit_balance));
+  const visibleIncomeStatement = showZeroBalances ? incomeStatement : incomeStatement.filter((row) => hasAmount(row.revenue, row.expenses, row.net_profit));
+  const visibleBalanceSheet = showZeroBalances ? balanceSheet : balanceSheet.filter((row) => hasAmount(row.assets, row.liabilities, row.total_equity));
+  const visibleCashBankMovement = showZeroBalances ? cashBankMovement : cashBankMovement.filter((row) => hasAmount(row.cash_bank_increase));
 
   return (
     <div className="space-y-5">
@@ -274,6 +280,8 @@ export default function BooksTab() {
         <div className="mr-auto"><h3 className="text-sm font-bold text-slate-900">Report period</h3><p className="mt-1 text-xs text-slate-500">Posted journal entries only. Each currency is reported separately.</p></div>
         <label className="grid gap-1 text-[11px] font-semibold text-slate-600">From<input type="date" value={from} max={to} onChange={(event) => setFrom(event.target.value)} className="min-h-9 rounded-lg border border-slate-200 px-2 text-xs" /></label>
         <label className="grid gap-1 text-[11px] font-semibold text-slate-600">To<input type="date" value={to} min={from} onChange={(event) => setTo(event.target.value)} className="min-h-9 rounded-lg border border-slate-200 px-2 text-xs" /></label>
+        <label className="flex min-h-9 items-center gap-2 text-[11px] font-semibold text-slate-600"><input type="checkbox" checked={showZeroBalances} onChange={(event) => setShowZeroBalances(event.target.checked)} />Show zero-value rows</label>
+        <button type="button" onClick={() => { setFrom(firstDayOfMonth()); setTo(isoToday()); }} disabled={loading} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50">Reset period</button>
         <button type="button" onClick={load} disabled={loading} className="inline-flex min-h-9 items-center gap-1 rounded-lg border border-slate-200 px-3 text-xs font-semibold text-slate-700 disabled:opacity-50"><RefreshCw className={"h-3.5 w-3.5 " + (loading ? "animate-spin" : "")} />Refresh</button>
       </section>
 
@@ -281,19 +289,19 @@ export default function BooksTab() {
         <>
           <div className="grid gap-3 md:grid-cols-2">
             <Section title="Profit & loss" icon={TrendingUp}>
-              {incomeStatement.length ? <div className="space-y-3">{incomeStatement.map((row) => <div key={row.currency_code} className="grid grid-cols-3 gap-2 text-xs"><div><p className="text-slate-500">Revenue</p><p className="mt-1 font-semibold text-slate-900">{money(row.revenue, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Expenses</p><p className="mt-1 font-semibold text-slate-900">{money(row.expenses, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Net profit</p><p className={"mt-1 font-bold " + (Number(row.net_profit) >= 0 ? "text-emerald-700" : "text-rose-700")}>{money(row.net_profit, row.currency_code, locale)}</p></div></div>)}</div> : <p className="text-xs text-slate-500">No posted income or expense journals in this period.</p>}
+              {visibleIncomeStatement.length ? <div className="space-y-3">{visibleIncomeStatement.map((row) => <div key={row.currency_code} className="grid grid-cols-3 gap-2 text-xs"><div><p className="text-slate-500">Revenue</p><p className="mt-1 font-semibold text-slate-900">{money(row.revenue, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Expenses</p><p className="mt-1 font-semibold text-slate-900">{money(row.expenses, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Net profit</p><p className={"mt-1 font-bold " + (Number(row.net_profit) >= 0 ? "text-emerald-700" : "text-rose-700")}>{money(row.net_profit, row.currency_code, locale)}</p></div></div>)}</div> : <p className="text-xs text-slate-500">No posted income or expense journals in this period.</p>}
             </Section>
             <Section title="Balance sheet" icon={Scale}>
-              {balanceSheet.length ? <div className="space-y-3">{balanceSheet.map((row) => <div key={row.currency_code} className="grid grid-cols-2 gap-2 text-xs"><div><p className="text-slate-500">Assets</p><p className="mt-1 font-semibold">{money(row.assets, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Liabilities</p><p className="mt-1 font-semibold">{money(row.liabilities, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Equity incl. current earnings</p><p className="mt-1 font-semibold">{money(row.total_equity, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Balance difference</p><p className={"mt-1 font-bold " + (Math.abs(Number(row.balance_difference)) < 0.0001 ? "text-emerald-700" : "text-amber-700")}>{money(row.balance_difference, row.currency_code, locale)}</p></div></div>)}</div> : <p className="text-xs text-slate-500">No posted balance-sheet entries through the report end date.</p>}
+              {visibleBalanceSheet.length ? <div className="space-y-3">{visibleBalanceSheet.map((row) => <div key={row.currency_code} className="grid grid-cols-2 gap-2 text-xs"><div><p className="text-slate-500">Assets</p><p className="mt-1 font-semibold">{money(row.assets, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Liabilities</p><p className="mt-1 font-semibold">{money(row.liabilities, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Equity incl. current earnings</p><p className="mt-1 font-semibold">{money(row.total_equity, row.currency_code, locale)}</p></div><div><p className="text-slate-500">Balance difference</p><p className={"mt-1 font-bold " + (Math.abs(Number(row.balance_difference)) < 0.0001 ? "text-emerald-700" : "text-amber-700")}>{money(row.balance_difference, row.currency_code, locale)}</p></div></div>)}</div> : <p className="text-xs text-slate-500">No posted balance-sheet entries through the report end date.</p>}
             </Section>
           </div>
 
           <Section title="Trial balance" icon={Scale}>
-            {trialBalance.length ? <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="border-b border-slate-100 text-slate-500"><th className="py-2 pr-3">Account</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Currency</th><th className="py-2 pr-3 text-right">Debit balance</th><th className="py-2 text-right">Credit balance</th></tr></thead><tbody>{trialBalance.map((row) => <tr key={row.account_id + row.currency_code} className="border-b border-slate-50"><td className="py-2 pr-3"><strong>{row.code}</strong> · {row.name}</td><td className="py-2 pr-3 capitalize">{row.account_type}</td><td className="py-2 pr-3">{row.currency_code}</td><td className="py-2 pr-3 text-right tabular-nums">{money(row.debit_balance, row.currency_code, locale)}</td><td className="py-2 text-right tabular-nums">{money(row.credit_balance, row.currency_code, locale)}</td></tr>)}</tbody></table></div> : <p className="text-xs text-slate-500">No posted journal entries are available for the trial balance yet.</p>}
+            {visibleTrialBalance.length ? <div className="overflow-x-auto"><table className="w-full min-w-[650px] text-left text-xs"><thead><tr className="border-b border-slate-100 text-slate-500"><th className="py-2 pr-3">Account</th><th className="py-2 pr-3">Type</th><th className="py-2 pr-3">Currency</th><th className="py-2 pr-3 text-right">Debit balance</th><th className="py-2 text-right">Credit balance</th></tr></thead><tbody>{visibleTrialBalance.map((row) => <tr key={row.account_id + row.currency_code} className="border-b border-slate-50"><td className="py-2 pr-3"><strong>{row.code}</strong> · {row.name}</td><td className="py-2 pr-3 capitalize">{row.account_type}</td><td className="py-2 pr-3">{row.currency_code}</td><td className="py-2 pr-3 text-right tabular-nums">{money(row.debit_balance, row.currency_code, locale)}</td><td className="py-2 text-right tabular-nums">{money(row.credit_balance, row.currency_code, locale)}</td></tr>)}</tbody></table></div> : <p className="text-xs text-slate-500">No posted journal entries are available for the trial balance yet.</p>}
           </Section>
 
           <Section title="Cash & bank movement" icon={BookOpen}>
-            {cashBankMovement.length ? <div className="flex flex-wrap gap-3">{cashBankMovement.map((row) => <div key={row.currency_code} className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-[11px] text-slate-500">{row.currency_code} movement</p><p className="mt-1 text-base font-bold text-slate-900">{money(row.cash_bank_increase, row.currency_code, locale)}</p></div>)}</div> : <p className="text-xs text-slate-500">No posted movement in the Cash on Hand and Bank Account control accounts for this period.</p>}
+            {visibleCashBankMovement.length ? <div className="flex flex-wrap gap-3">{visibleCashBankMovement.map((row) => <div key={row.currency_code} className="rounded-xl bg-slate-50 px-4 py-3"><p className="text-[11px] text-slate-500">{row.currency_code} movement</p><p className="mt-1 text-base font-bold text-slate-900">{money(row.cash_bank_increase, row.currency_code, locale)}</p></div>)}</div> : <p className="text-xs text-slate-500">No posted movement in the Cash on Hand and Bank Account control accounts for this period.</p>}
           </Section>
         </>
       )}
