@@ -35,6 +35,8 @@ test("CRM client and lead mutations remain scoped to the active workspace", () =
 
 const clientPanel = readFileSync(new URL("../../components/workspace/WorkspaceCRMPanel.jsx", import.meta.url), "utf8");
 const dashboardCrm = readFileSync(new URL("../../components/dashboard/CrmTab.jsx", import.meta.url), "utf8");
+const quotationModal = readFileSync(new URL("../../components/dashboard/sales/QuotationModal.jsx", import.meta.url), "utf8");
+const storesSource = readFileSync(new URL("../../lib/stores.js", import.meta.url), "utf8");
 const workspaceRecords = readFileSync(new URL("../../../supabase/functions/workspace-records/index.ts", import.meta.url), "utf8");
 const workspaceRecordsValidation = readFileSync(new URL("../../../supabase/functions/workspace-records/validation.mjs", import.meta.url), "utf8");
 const clientActivityMigration = readFileSync(new URL("../../../supabase/migrations/20261217120000_customer_activity_timeline.sql", import.meta.url), "utf8");
@@ -99,4 +101,16 @@ test("Workspace Clients can log and complete real customer activities", () => {
   assert.match(clientPanel, /Log activity/);
   assert.match(clientPanel, /completeClientActivity/);
   assert.match(clientPanel, /created_by:user\.id/);
+});
+
+test("customer-origin quotations persist the canonical client ID end to end", () => {
+  assert.ok(quotationModal.includes("clientId: initialClient?.id || null"));
+  assert.ok(quotationModal.includes("await onSave"));
+  assert.ok(clientPanel.includes('table:"quotations"'));
+  assert.ok(clientPanel.includes("client_id:quotation.clientId"));
+  assert.ok(clientPanel.includes("Create quotation"));
+  assert.ok(storesSource.includes("clientId: r.client_id || null"));
+  assert.ok(storesSource.includes("client_id: i.clientId || null"));
+  assert.ok(workspaceRecords.includes('"client_id"'));
+  assert.ok(clientPanel.includes("quotations.filter(q=>q.client_id===c.id)"));
 });
