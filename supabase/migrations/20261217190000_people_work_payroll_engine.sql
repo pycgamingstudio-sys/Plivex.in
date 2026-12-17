@@ -142,4 +142,39 @@ end; $uae_payroll_calculate$;
 revoke all on function public.main_workspace_hr_uae_payroll_calculate(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_payroll_calculate(text,uuid,jsonb) to authenticated;
 
+create or replace function business_access.guard_uae_payroll_currency_on_run()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public,business_access as $uae_currency_run$
+declare workspace_country text; workspace_currency text;
+begin
+ if new.country_code='AE' then
+  select country_code,currency_code into workspace_country,workspace_currency
+   from public.workspace_settings where workspace_id=new.workspace_id;
+  if workspace_country is distinct from 'AE' or workspace_currency is distinct from 'AED' then
+   raise exception 'uae_payroll_requires_aed_workspace_currency';
+  end if;
+ end if;
+ return new;
+end; $uae_currency_run$;
+
+create or replace function business_access.lock_uae_payroll_workspace_currency()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public,business_access as $uae_currency_settings$
+begin
+ if old.country_code='AE'
+   and (new.country_code is distinct from old.country_code or new.currency_code is distinct from old.currency_code)
+   and exists(select 1 from public.workspace_hr_payroll_runs r where r.workspace_id=old.workspace_id and r.country_code='AE') then
+  raise exception 'uae_payroll_currency_locked_by_history';
+ end if;
+ return new;
+end; $uae_currency_settings$;
+
+drop trigger if exists hr_uae_payroll_currency_guard on public.workspace_hr_payroll_runs;
+create trigger hr_uae_payroll_currency_guard
+before insert or update of country_code,status on public.workspace_hr_payroll_runs
+for each row execute function business_access.guard_uae_payroll_currency_on_run();
+
+drop trigger if exists hr_uae_payroll_workspace_currency_lock on public.workspace_settings;
+create trigger hr_uae_payroll_workspace_currency_lock
+before update of country_code,currency_code on public.workspace_settings
+for each row execute function business_access.lock_uae_payroll_workspace_currency();
+
 commit;
