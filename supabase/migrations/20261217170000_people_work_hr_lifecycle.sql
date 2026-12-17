@@ -77,10 +77,8 @@ create index workspace_hr_shifts_active on public.workspace_hr_shifts(workspace_
 alter table public.workspace_hr_shifts enable row level security;
 create policy hr_shifts_read on public.workspace_hr_shifts for select to authenticated
  using(active and (business_access.hr_permission(workspace_id,'hr.manage') or exists(
-  select 1 from public.workspace_hr_shift_assignments a
-  join public.workspace_hr_employees e on e.workspace_id=a.workspace_id and e.id=a.employee_id
-  where a.workspace_id=workspace_hr_shifts.workspace_id and a.shift_id=workspace_hr_shifts.id
-   and e.user_id=auth.uid() and e.deleted_at is null)));
+  select 1 from public.workspace_members m where m.workspace_id=workspace_hr_shifts.workspace_id
+   and m.user_id=auth.uid() and m.status='active')));
 revoke all on public.workspace_hr_shifts from public,anon,authenticated;
 grant select on public.workspace_hr_shifts to authenticated;
 
@@ -284,7 +282,7 @@ begin
  when 'shift' then
   insert into public.workspace_hr_shifts(id,workspace_id,name,starts_at,ends_at,timezone,break_minutes,days_of_week,created_by)
   values(k,w,btrim(v->>'name'),(v->>'starts_at')::time,(v->>'ends_at')::time,
-   coalesce(nullif(v->>'timezone',''),(select coalesce(timezone_name,'UTC') from public.workspace_settings where workspace_id=w)),
+   coalesce(nullif(v->>'timezone',''),'UTC'),
    coalesce(nullif(v->>'break_minutes','')::smallint,0),
    coalesce(string_to_array(v->>'days_of_week',',')::smallint[],array[1,2,3,4,5]::smallint[]),actor);
  when 'shift_assign' then
