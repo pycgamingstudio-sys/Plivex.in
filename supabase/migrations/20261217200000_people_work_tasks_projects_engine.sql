@@ -263,7 +263,7 @@ begin
     insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
       values(p_workspace_id,v_actor,'tasks.project.'||p_action,
         case when p_action like '%milestone%' then 'project_milestone' else 'task_dependency' end,
-        coalesce(v_milestone,v_task)::text,
+        coalesce(v_milestone,v_task,v_project)::text,
         coalesce(v_result,'{}'::jsonb));
   end if;
   return jsonb_build_object('ok',true,'changed',v_changed,'data',v_result);
