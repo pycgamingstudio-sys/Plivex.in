@@ -38,7 +38,7 @@ async function certificate(record: any) {
   paragraph(record.title,17); paragraph(record.body);
   pdf.addPage(); y=22;
   paragraph("Electronic signature certificate",16);
-  paragraph(consent); paragraph("Signed by "+record.signature_name+" ("+record.signer_email+")");
+  paragraph(consent); paragraph("Service limitation: this is an electronic consent and audit-trail record, not a qualified eIDAS, Aadhaar eSign, DSC or government-certified signing service. Verify local legal requirements before relying on it."); paragraph("Signed by "+record.signature_name+" ("+record.signer_email+")");
   paragraph("UTC time: "+record.signed_at); paragraph("Revision: "+record.revision);
   paragraph("Document SHA-256: "+record.document_hash);
   paragraph("Request: "+record.id); paragraph("IP audit hash: "+record.ip_hash);
