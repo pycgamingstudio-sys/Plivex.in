@@ -6,7 +6,7 @@ export function isIsoCalendarDate(value) {
 }
 
 const normalize = (value) => String(value ?? "").trim().toLowerCase();
-const phoneDigits = (value) => String(value ?? "").replace(/\\D/g, "");
+const phoneDigits = (value) => String(value ?? "").replace(/\D/g, "");
 
 export function findClientDuplicate(existingClients, candidate, excludeId = null) {
   const email = normalize(candidate?.email);
