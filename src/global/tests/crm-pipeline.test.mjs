@@ -75,3 +75,9 @@ test("Workspace customer 360 is connected to invoices and quotations by stable c
   assert.match(clientPanel, /Create invoice/);
   assert.match(clientPanel, /navigate\("\/invoice-builder"\)/);
 });
+
+test("client write controls follow the live clients table role policy", () => {
+  assert.match(clientPanel, /canManageClients=\["admin","manager"\]\.includes\(user\?\.role\)/);
+  assert.match(clientPanel, /if\(!canManageClients\)\{setError/);
+  assert.match(clientPanel, /canManageClients&&/);
+});
