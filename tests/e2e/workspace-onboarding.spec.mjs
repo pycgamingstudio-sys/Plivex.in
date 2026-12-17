@@ -467,6 +467,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByLabel("New audience name").fill("Retail launch audience");
       await page.getByRole("button",{name:"Save audience"}).click();
       await expect(page.getByText("Saved audiences (1)")).toBeVisible();
+      await page.getByText("Create message template", { exact: true }).click();
       await page.getByLabel("Template name", { exact: true }).fill("Retail launch template");
       await page.getByLabel("Subject").fill("Retail launch");
       await page.getByLabel("Message").fill("New collection available.");
