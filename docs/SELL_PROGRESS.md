@@ -1,0 +1,86 @@
+# Sell Module — Progress & Verification Log
+
+Repository: `pycgamingstudio-sys/Plivex.in`  
+Working branch: `feat/sales-ultimate-completion`  
+Scope: Plivex **Sell** tab and the sales-document workflows explicitly listed below.  
+Merge policy: keep all work on this branch; do not merge before Part 10 is complete and the full verification gate passes.
+
+## Product boundary
+
+Sell is the real tab name. Preserve existing working capabilities; improve them in place. Build for freelancers, solo operators, small businesses, shops, distributors and wholesalers. Do not change the Tax Engine, tax rules, tax calculation behavior, tax migrations or tax production services. Sales documents may continue to consume existing tax snapshots/APIs without changing their tax logic.
+
+## 10-part delivery plan
+
+| Part | Scope | Status |
+|---|---|---|
+| 1 | Full Sell audit, route/module map, architecture risks, baseline navigation repair and verification plan | **Audit complete; CI verification pending** |
+| 2 | Items & Services catalogue, variants/units, pricing, customer-specific rates and stock-aware selection | Not started |
+| 3 | Quotations: create, revise, approve, share, expiry, convert and follow-up lifecycle | Not started |
+| 4 | Sales Orders: quote conversion, order lifecycle, fulfilment links, customer communication and safe transactional writes | Not started |
+| 5 | Invoices: complete invoice-desk lifecycle, drafts/issue/history, payment status and sharing; preserve Tax Engine | Not started |
+| 6 | Delivery Challans and fulfilment: reservations, partial dispatch, receipt, tracking and stock reconciliation | Not started |
+| 7 | Credit Notes and Debit Notes: source-invoice linkage, balance controls, issue/reversal and audit trail | Not started |
+| 8 | Invoice Reminders: schedules, manual confirmation, delivery outcomes, retries and customer follow-up | Not started |
+| 9 | Contracts and E-Sign: templates, versions, approvals, signer flow, expiry and evidence | Not started |
+| 10 | End-to-end Sell integration, premium responsive UI/UX, accessibility, security, performance and complete regression verification | Not started |
+
+UI/UX quality is a cross-cutting requirement in every Part, not deferred until Part 10. Part 10 performs the final system-wide polish and acceptance run.
+
+## Part 1 — confirmed module and route map
+
+| Capability | Current implementation entry point | Audit notes |
+|---|---|---|
+| Sell home / invoice desk | `/workspace/sales` → `HomeGate(initialTab="sales")` → `src/pages/Home.jsx` | Invoice creation, preview, draft/issue, PDF and share flows live here. |
+| Quotations | `/quotations` redirects to dashboard Sales → Quotations | Quotation management is inside the invoice/sales desk, not a standalone route. Sales Orders currently read eligible quotations and link a source quotation. |
+| Invoice history | `/invoice-history` → `src/pages/InvoiceHistory.jsx` | All, drafts, final and reminder-history filters; invoice preview/download/share and reminder controls. |
+| Shared invoice links | `/invoice-shares` → `src/pages/InvoiceShareManagement.jsx` | Feature-gated route; shared-link navigation is part of invoice navigation. |
+| Invoice templates | `/templates` → `src/pages/QuickTemplates.jsx` | Feature-gated template route. |
+| Reminders | `/workspace/reminders` → `ReminderCentre` | Confirmation-first sending for due reminder events; history is also shown in Invoice History. |
+| Sales Orders | `WorkspaceSalesDocuments` | Create, confirm/cancel, quote link, invoice link and item-level fulfilment visibility. |
+| Delivery Challans | `WorkspaceSalesDocuments` + `WorkspaceFulfilment` | Dispatch metadata, stock reservation/availability, dispatch and received transitions. |
+| Credit / Debit Notes | `WorkspaceSalesDocuments` | Source invoice, taxable/tax breakdown, draft-to-issued transition. Existing tax engine is out of scope. |
+| Recurring invoices | `WorkspaceRecurringInvoices` | Uses an issued source invoice; schedule generates reviewable drafts and does not auto-issue or auto-send. |
+| Contracts / E-Sign | `/workspace/contracts` → `WorkspaceContracts` | Templates, contract versions, approval request and signing-link retrieval after approval. UI explicitly warns that legal requirements vary by country/document type. |
+
+CRM pipelines, marketing campaigns and support tickets currently route under the Customers/CRM area, not the Sell tab. They are not silently being reclassified as Sell modules; this project keeps the scope on the Sell tab and the sales-document flows above.
+
+## Part 1 — confirmed findings and work recorded
+
+1. **Invoice navigation regression fixed on this branch.** The prior navigation incorrectly routed “All” to `/workspace/reminders`, routed “History” to reminder history, and omitted the dedicated “Reminders” tab. Restored the intended destinations:
+   - All → `/workspace/sales`
+   - Drafts → `/invoice-history?view=drafts`
+   - History → `/invoice-history`
+   - Shared links → `/invoice-shares`
+   - Templates → `/templates`
+   - Reminders → `/workspace/reminders`
+2. Updated `src/global/tests/workspace-navigation-experience.test.mjs` to assert the correct destinations and prevent the same regression.
+3. **Sales Order atomicity risk:** creating an order, setting addresses and linking a quotation are currently separate RPC calls. A later failure can leave an order created without the requested secondary data. Part 4 must make this a safe transactional server operation or provide an idempotent recoverable workflow.
+4. **Delivery Challan atomicity risk:** challan creation and dispatch metadata are separate RPC calls. Part 6 must prevent incomplete records or make recovery deterministic.
+5. **Stale callback dependency risk:** `WorkspaceSalesDocuments.load` references role-derived `canHandleChallans` and workspace currency but its callback dependency list currently contains only `workspaceId`. Part 4/6 must correct and test role/currency changes without changing permissions.
+6. **Invoice payment collection gap:** the invoice desk currently reports that payment-provider collection is not connected in its issue/export feedback. Part 5 must assess existing provider integrations and accurately expose payment status/collection capability; do not claim collection is enabled unless verified.
+7. **E-sign boundary:** signature request creation is approval-gated; the signing link is only retrieved after a separate approver action. Preserve that approval boundary and validate expiry, signer identity and evidence.
+8. **Tax boundary:** invoice code imports existing global tax integration. No tax implementation, calculation or migration is to be modified by this Sell project.
+9. **Workspace isolation:** inspected Sell reads are generally scoped by `workspace_id`; each mutation/RPC still needs server-side role, workspace ownership and audit verification in the relevant Part. Frontend role hiding alone is not a security boundary.
+10. **Existing PR #462 is draft.** Its description says migration replay is required before readiness and that its migrations have not been applied to production. This Sell branch must not treat a preview deployment as proof of production migration/deployment.
+
+## Verification ledger
+
+| Check | Result |
+|---|---|
+| Branch exists | PASS — `feat/sales-ultimate-completion` |
+| Sell route/module source inspection | PASS — route map above |
+| Invoice navigation correction | PASS — committed on this branch |
+| Navigation regression assertions updated | PASS — committed on this branch |
+| Local test execution | PENDING — no local runner was executed in this audit step |
+| Branch CI / browser tests | PENDING — verify after branch workflow reports |
+| Migration replay / production parity | PENDING — no production migration applied or claimed |
+| Tax Engine untouched by Part 1 | PASS — no tax source, tax migration or tax service changed |
+
+## Change history
+
+- `8ff2ba6` — restore intended invoice navigation destinations.
+- `71c7351` — update navigation regression assertions.
+
+## Part 1 acceptance
+
+The Sell surface and its current modules/routes have been mapped, cross-cutting risks recorded, and the known invoice-navigation regression repaired with a regression assertion. Part 1 remains **CI-pending** until the branch checks are observed. Do not mark the Part fully verified or merge based only on source inspection.
