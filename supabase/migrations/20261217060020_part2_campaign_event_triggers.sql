@@ -77,7 +77,8 @@ create trigger marketing_deal_won after insert or update on public.workspace_sal
 select cron.schedule('plivex-marketing-invoice-overdue-events','15 * * * *','select public.main_workspace_marketing_sweep_overdue_invoices()');
 create unique index if not exists marketing_provider_id_unique on public.workspace_marketing_messages(provider_id) where provider_id is not null;
 create or replace function public.main_workspace_marketing_bounce(p_provider_id text,p_reason text)
-returns boolean language plpgsql security definer set search_path=pg_catalog,public as $
+returns boolean language plpgsql security definer set search_path=pg_catalog,public as $$
+
 declare m public.workspace_marketing_messages%rowtype;
 begin
  if nullif(btrim(p_provider_id),'') is null then return false; end if;
@@ -93,7 +94,7 @@ begin
  insert into public.workspace_audit_events(workspace_id,action,entity_type,entity_id,metadata)
   values(m.workspace_id,'marketing.provider_suppressed','campaign_message',m.id::text,jsonb_build_object('reason',left(coalesce(p_reason,''),200)));
  return true;
-end $;
+end $$;
 revoke all on function public.main_workspace_marketing_bounce(text,text) from public,anon,authenticated;
 grant execute on function public.main_workspace_marketing_bounce(text,text) to service_role;
 CREATE OR REPLACE FUNCTION public.global_customer_portal_list_all()
