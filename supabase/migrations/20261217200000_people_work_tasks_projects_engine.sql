@@ -221,6 +221,7 @@ begin
     v_result:=jsonb_build_object('id',v_milestone);
   elsif p_action='add_dependency' then
     if not v_manage then return jsonb_build_object('ok',false,'reason','Only a task manager can manage dependencies'); end if;
+    perform pg_advisory_xact_lock(hashtextextended('workspace-task-dependencies:'||p_workspace_id,0));
     v_task:=(p_values->>'task_id')::uuid;
     v_depends:=(p_values->>'depends_on_task_id')::uuid;
     if v_task=v_depends or not exists(select 1 from public.workspace_tasks
@@ -249,6 +250,7 @@ begin
     v_result:=jsonb_build_object('task_id',v_task,'depends_on_task_id',v_depends);
   elsif p_action='remove_dependency' then
     if not v_manage then return jsonb_build_object('ok',false,'reason','Only a task manager can manage dependencies'); end if;
+    perform pg_advisory_xact_lock(hashtextextended('workspace-task-dependencies:'||p_workspace_id,0));
     v_task:=(p_values->>'task_id')::uuid;
     v_depends:=(p_values->>'depends_on_task_id')::uuid;
     update public.workspace_task_dependencies set deleted_at=now(),updated_at=now()
