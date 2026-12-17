@@ -175,13 +175,19 @@ begin
   for v_open in select id,status from public.workspace_tasks
     where workspace_id=v_work and project_id=v_project and deleted_at is null and status<>'done'
   loop
-    perform public.main_workspace_task_command(v_work,'set_status',
+    v_result:=public.main_workspace_task_command(v_work,'set_status',
       jsonb_build_object('task_id',v_open.id,'previous_status',v_open.status,'status','done'),gen_random_uuid());
+    if v_result->>'ok' is distinct from 'true' then
+      raise exception 'Could not complete task % before archive: %',v_open.id,v_result;
+    end if;
   end loop;
-  if public.main_workspace_project_execution(v_work,'archive_project',
-    jsonb_build_object('project_id',v_project),gen_random_uuid())->>'ok' is distinct from 'true'
+  v_result:=public.main_workspace_project_execution(v_work,'archive_project',
+    jsonb_build_object('project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true'
     or exists(select 1 from public.workspace_projects where workspace_id=v_work and id=v_project and deleted_at is null) then
-    raise exception 'Completed project could not be archived';
+    raise exception 'Completed project could not be archived: %, remaining tasks: %',v_result,
+      (select jsonb_agg(jsonb_build_object('id',id,'status',status)) from public.workspace_tasks
+        where workspace_id=v_work and project_id=v_project and deleted_at is null and status<>'done');
   end if;
 end;
 $project_execution_test$;
