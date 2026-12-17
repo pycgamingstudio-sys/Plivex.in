@@ -352,7 +352,12 @@ begin
   raise exception 'WPS metadata must not claim readiness before provider activation: %',batch_result;
  end if;
  perform set_config('request.jwt.claim.sub',staff_id::text,true);
- if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id and employee_id=expat_id)
+ if auth.uid() is distinct from staff_id then raise exception 'employee self-service JWT subject mismatch: %',auth.uid(); end if;
+ if not exists(select 1 from public.workspace_hr_employees e where e.workspace_id=w and e.id=expat_id and e.user_id=staff_id)
+  then raise exception 'linked employee identity is not visible to its own account'; end if;
+ if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id and p.employee_id=expat_id and p.published_at is not null)
+  then raise exception 'published UAE payslip fixture is missing'; end if;
+ if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id and p.employee_id=expat_id)
   then raise exception 'linked employee cannot read their own published payslip'; end if;
  perform set_config('request.jwt.claim.sub',colleague_id::text,true);
  if exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id)
