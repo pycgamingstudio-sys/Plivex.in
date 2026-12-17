@@ -251,6 +251,9 @@ begin
   insert into public.workspace_hr_departments(id,workspace_id,name,code,created_by)
   values(k,w,btrim(v->>'name'),nullif(upper(btrim(v->>'code')),''),actor);
  when 'employee_profile' then
+  if coalesce(nullif(v->>'employment_status',''),'active') not in ('active','probation') then
+   raise exception 'invalid_initial_employment_status';
+  end if;
   if linked_user is not null and not exists(select 1 from public.workspace_members m
    where m.workspace_id=w and m.user_id=linked_user and m.status='active') then raise exception 'active_member_required'; end if;
   insert into public.workspace_hr_employees(
@@ -263,6 +266,7 @@ begin
    nullif(btrim(v->>'work_phone'),''),dept,nullif(v->>'manager_employee_id','')::uuid,actor);
  when 'employee_update' then
   if emp is null then raise exception 'employee_required'; end if;
+  if v->>'employment_status'='terminated' then raise exception 'use_employee_terminate_command'; end if;
   if linked_user is not null and not exists(select 1 from public.workspace_members m
    where m.workspace_id=w and m.user_id=linked_user and m.status='active') then raise exception 'active_member_required'; end if;
   update public.workspace_hr_employees e set
