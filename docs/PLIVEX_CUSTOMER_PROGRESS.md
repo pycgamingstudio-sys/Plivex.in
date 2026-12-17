@@ -109,6 +109,7 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Added deterministic, explainable lead scoring using six visible data signals: email (15), phone (20), company (15), requirement (20), potential value (20), and scheduled next follow-up (10). The score is a completeness/qualification heuristic, not a prediction or AI probability.
 - Lead cards now show the earned scoring signals and score breakdown; the same scoring helper is used when saving leads.
 - Added lead views for all leads, the current user's leads, unassigned leads, overdue follow-ups, and high-score leads (70+), while preserving workspace/RLS visibility.
+- Added admin-controlled lead reassignment using the existing authenticated `getWorkspaceTeam` directory; only active workspace members can be selected, and non-admin users retain existing lead ownership. The owner is shown on each lead card.
 - Wired the existing `lost_reason` field into lead creation/editing and stage changes. A reason is required before a lead can enter a lost stage, and the reason is visible in the selected lead record.
 - Preserved duplicate-contact review, canonical client linking, existing atomic lead-to-client conversion, owner assignment at creation, currency, source attribution, follow-up scheduling, activity completion, and reminder opt-out.
 - Added unit tests for scoring weights, earned/missing factors, lead filters, overdue handling, and source-level UI contracts.
