@@ -58,7 +58,7 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
       if (problem || !result?.ok) throw new Error(result?.reason || problem?.message || "Could not save this project change.");
       retries.current.delete(retryKey);
       setNotice("Project updated.");
-      await refresh();
+      if (action !== "archive_project") await refresh();
       onChanged?.();
       return true;
     } catch (problem) {
