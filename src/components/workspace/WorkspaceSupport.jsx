@@ -139,8 +139,8 @@ export default function WorkspaceSupport() {
       <summary className="cursor-pointer font-semibold">Intake channels</summary>
       <ul className="list-disc pt-2 pl-5">
         <li>Portal form · verified customers can submit tickets.</li>
-        <li>Email · PENDING CREDENTIALS and inbound verification.</li>
-        <li>WhatsApp · PENDING CREDENTIALS and inbound verification.</li>
+        <li>Email · Not connected. Configure the provider and verify inbound delivery before enabling this channel.</li>
+        <li>WhatsApp · Not connected. Configure the provider and complete webhook verification before enabling this channel.</li>
       </ul>
       <Link to="/platform" className="text-violet-700 underline">Open integration settings</Link>
     </details>
@@ -161,9 +161,9 @@ export default function WorkspaceSupport() {
       </form>
     </details>}
     {loading ? <p role="status">Loading tickets…</p> : !tickets.length ? <p>No visible tickets.</p> :
-      <ul className="space-y-2">{tickets.map(ticket => <li key={ticket.id} className="rounded-xl border p-3">
+      <ul className="space-y-2">{[...tickets].sort((a,b)=>({urgent:0,high:1,normal:2,low:3}[a.priority]??4)-({urgent:0,high:1,normal:2,low:3}[b.priority]??4) || Date.parse(a.sla_due_at)-Date.parse(b.sla_due_at)).map(ticket => <li key={ticket.id} className="rounded-xl border p-3">
         <button type="button" onClick={() => { setReply(""); setSelect(ticket.id); }} className="text-left font-semibold text-violet-700">{ticket.subject}</button>
-        <p className="text-xs text-slate-600">{ticket.status} · {ticket.priority} · {ticket.channel} · SLA {new Date(ticket.sla_due_at).toLocaleString()}</p>
+        <p className="text-xs text-slate-600">Ticket TKT-{ticket.id.slice(0,8).toUpperCase()} · {({open:"Open",waiting:"Waiting on Customer",resolved:"Resolved"})[ticket.status]||ticket.status} · Priority: {({urgent:"Urgent",high:"High",normal:"Normal",low:"Low"})[ticket.priority]||ticket.priority} · {ticket.channel} · SLA {new Date(ticket.sla_due_at).toLocaleString()}</p>
         {ticket.status !== "resolved" && Date.parse(ticket.sla_due_at) < Date.now() && <p className="text-xs font-semibold text-red-700">Past SLA</p>}
       </li>)}</ul>}
     {selected && <section className="space-y-3 rounded-xl border bg-white p-3" aria-label="Ticket details">
@@ -174,9 +174,11 @@ export default function WorkspaceSupport() {
           setError("");
         } catch { setDetailError("Could not copy the Nova prompt."); }
       }}>Copy Nova prompt</Button>
+      <p className="text-sm font-semibold">Ticket ID: TKT-{selected.id.slice(0,8).toUpperCase()}</p>
       <label>Status<select className={field} value={selected.status} disabled={busy}
         onChange={e => command("set_status", { ticket_id: selected.id, status: e.target.value })}>
-        {["open","waiting","resolved"].map(value => <option key={value}>{value}</option>)}</select></label>
+        <option value="open">Open</option><option value="waiting">Waiting on Customer</option><option value="resolved">Resolved</option></select></label>
+      <p className="text-xs text-slate-500">This workspace currently persists Open, Waiting on Customer and Resolved. In Progress and Closed need a schema and command migration before they can be enabled safely.</p>
       {canManage && <>
         <label>Ticket priority<select className={field} value={selected.priority} disabled={busy}
           onChange={e => command("set_priority", { ticket_id: selected.id, priority: e.target.value })}>

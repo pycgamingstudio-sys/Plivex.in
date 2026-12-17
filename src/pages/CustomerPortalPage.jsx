@@ -66,9 +66,12 @@ export default function CustomerPortalPage() {
           <div>
             <div className="text-xs font-bold uppercase tracking-[0.18em] text-[#123BB0]">Plivex customer portal</div>
             <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Your business documents</h1>
-            {isAuthenticated && <p className="mt-1 text-sm text-slate-500">Signed in as {user?.email || "verified customer"}</p>}
+            {isAuthenticated && <p className="mt-1 text-sm text-slate-600">Signed in account: <strong>{user?.email || "Email unavailable"}</strong></p>}
           </div>
-          {isAuthenticated && <button type="button" onClick={() => logout?.()} className={outline}>Sign out</button>}
+          {isAuthenticated && <div className="flex flex-wrap items-center gap-2">
+            <Link to="/workspace" className={outline}>← Return to workspace</Link>
+            <button type="button" onClick={() => logout?.()} className={outline}>Sign out</button>
+          </div>}
         </header>
 
         {error && <div role="alert" className="mb-4 rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800">{error}</div>}
@@ -76,7 +79,8 @@ export default function CustomerPortalPage() {
         {!isAuthenticated ? <div className={panel}><Link className="font-semibold text-[#123BB0] underline" to="/login?returnTo=%2Fcustomer-portal">Sign in with your verified customer email</Link></div> : loading ? <div role="status" className={panel}>Loading your documents…</div> :
           workspaces.length === 0 ? <div className={panel}>
             <h2 className="font-semibold">No customer portal access</h2>
-            <p className="mt-2 text-sm text-slate-500">No business has granted document access to this verified account yet. Ask the business to connect your verified email to its customer record.</p>
+            <p className="mt-2 text-sm text-slate-500">No active business document-access grant was found for <strong>{user?.email || "this account"}</strong>. Ask the workspace administrator to connect this verified email to the correct customer record.</p>
+            <div className="mt-3 flex flex-wrap gap-2"><Link to="/workspace/clients" className={outline}>Workspace admin: open Clients</Link><Link to="/workspace" className={outline}>Return to workspace</Link></div>
           </div> :
           <div className="space-y-6">
             {workspaces.map((workspace) => {
@@ -84,7 +88,7 @@ export default function CustomerPortalPage() {
               const invoices = docs.invoices || [];
               const quotations = docs.quotations || [];
               return <section key={workspace.workspace_id + ":" + workspace.client_id} className="space-y-4">
-                <h2 className="text-lg font-bold">{workspace.workspace_name}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">{workspace.workspace_name}</h2><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Access granted to {user?.email}</span></div>
                 <CustomerSupportPortal key={workspace.client_id} portalWorkspace={workspace.workspace_id} clientId={workspace.client_id} />
                 <div className={panel}>
                   <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Invoices</h3><span className="text-xs text-slate-500">{invoices.length} records</span></div>

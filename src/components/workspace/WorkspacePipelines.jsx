@@ -11,8 +11,22 @@ const panel="space-y-3 rounded-xl border bg-white p-4";
 const baseStages=[{name:"New",kind:"open",probability:10},{name:"Proposal",kind:"open",probability:50},{name:"Won",kind:"won",probability:100},{name:"Lost",kind:"lost",probability:0}];
 const baseScoring={email:15,phone:20,company:15,requirement:20,value:20,followup:10};
 const money=(value,currency)=>currency?new Intl.NumberFormat(undefined,{style:"currency",currency}).format(Number(value || 0)):"Currency missing";
+const stageLabel=stage=>stage?.kind==="won"?"Won (100%)":stage?.kind==="lost"?"Lost (0%)":stage?.name || "Open";
+function scenarioRows(deals=[]){
+  const currencies=new Map();
+  for(const deal of deals.filter(item=>item.kind==="open")){
+    const code=deal.currency_code || "Unknown";
+    const row=currencies.get(code)||{currency_code:code,pipeline:0,weighted:0,commit:0,best_case:0,deals:0};
+    const value=Number(deal.value)||0, probability=Math.max(0,Math.min(100,Number(deal.probability)||0));
+    row.pipeline+=value;row.weighted+=value*probability/100;row.deals+=1;
+    if(probability>=80)row.commit+=value*probability/100;
+    if(probability>=50)row.best_case+=value*probability/100;
+    currencies.set(code,row);
+  }
+  return [...currencies.values()].sort((a,b)=>a.currency_code.localeCompare(b.currency_code));
+}
 function Forecast({report}) {
-  return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<p>No deals in this forecast.</p>;
+  return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<div><p>No open deals are available for this forecast yet.</p><Link className="mt-2 inline-flex rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white" to="/workspace">Open workspace to add a lead</Link></div>;
 }
 export function ForecastCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
@@ -91,15 +105,17 @@ export default function WorkspacePipelines() {
           p_close:f.get("close")||null,p_reason:f.get("reason")||null,p_owner:f.get("owner")||null,p_rotate:f.has("rotate")});}}>
         <h2 className="font-semibold">Update deal</h2>
         <label>Existing lead<select required name="lead" defaultValue={params.get("lead")||""} className={field}><option value="">Choose a lead</option>{state.leads.map(l=><option key={l.id} value={l.id}>{l.name}</option>)}</select></label>
-        <label>Deal stage<select name="stage" className={field}>{pipeline.stages.map(s=><option key={s.name}>{s.name}</option>)}</select></label>
+        <label>Deal stage<select name="stage" className={field}>{pipeline.stages.map(s=><option key={s.name} value={s.name}>{stageLabel(s)}</option>)}</select></label>
         <label>Win probability %<input name="probability" type="number" min={0} max={100} className={field} placeholder="Use stage default"/></label>
         <label>Expected close date<input name="close" type="date" className={field}/></label><label>Lost reason<input name="reason" maxLength={240} className={field}/></label>
         <label>Owner<select name="owner" className={field}><option value="">Keep current owner</option>{members.map(m=><option key={m.user_id} value={m.user_id}>{m.name}</option>)}</select></label>
         <label className="block"><input type="checkbox" name="rotate"/> Assign next person in rotation</label><Button disabled={busy}>Save deal</Button></form>}
-      <section className={panel}><h2 className="font-semibold">Weighted sales forecast</h2><p>Open deal value × win probability, grouped by currency.</p><Forecast report={report}/>
-        {report.deals?.map(d=><p key={d.lead_id}>{d.name} · {d.stage} · {money(d.value,d.currency_code)} × {d.probability}% · score {d.score}{d.expected_close?" · due "+d.expected_close:""}</p>)}</section>
+      <section className={panel}><h2 className="font-semibold">Weighted sales forecast</h2><p>Formula: deal value × win probability ÷ 100. Currency totals remain separate; no exchange-rate conversion is implied.</p><Forecast report={report}/>
+        {scenarioRows(report.deals).length>0 && <div className="mt-3 space-y-3">{scenarioRows(report.deals).map(row=><article key={row.currency_code} className="rounded-lg border bg-slate-50 p-3"><h3 className="font-semibold">{row.currency_code}</h3><div className="mt-2 grid gap-2 sm:grid-cols-3"><p><span className="block text-xs text-slate-500">Commit (80%+ probability)</span><strong>{money(row.commit,row.currency_code)}</strong></p><p><span className="block text-xs text-slate-500">Best Case (50%+ probability)</span><strong>{money(row.best_case,row.currency_code)}</strong></p><p><span className="block text-xs text-slate-500">Pipeline (all open deal value)</span><strong>{money(row.pipeline,row.currency_code)}</strong></p></div></article>)}</div>}
+        {report.deals?.map(d=><p key={d.lead_id}>{d.name} · {d.kind==="won"?"Won (100%)":d.kind==="lost"?"Lost (0%)":d.stage} · {money(d.value,d.currency_code)} × {d.probability}% · score {d.score}{d.expected_close?" · due "+d.expected_close:""}</p>)}
+        {report.deals?.some(d=>d.kind==="open" && d.expected_close && d.expected_close<new Date().toISOString().slice(0,10)) && <aside className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>Deal risk alerts</strong>{report.deals.filter(d=>d.kind==="open" && d.expected_close && d.expected_close<new Date().toISOString().slice(0,10)).map(d=><p key={d.lead_id}>{d.name}: expected close date passed ({d.expected_close}). Review the next action.</p>)}</aside>}</section>
       <section className={panel}><h2>Forecast by salesperson</h2>{!report.owners?.length?<p>No assigned deals.</p>:report.owners.map(r=><p key={String(r.owner_id)+r.currency_code}>{owner(r.owner_id)} · {money(r.weighted,r.currency_code)} · {r.deals} deals</p>)}</section>
       {pipeline && <section className={panel}><h2>Funnel conversion</h2>{state.funnel.map(r=><p key={r.stage}>{r.stage} · {r.entered} of {r.total} deals reached this stage ({r.total?Math.round(r.entered*100/r.total):0}%)</p>)}</section>}
-      <section className={panel}><h2>Lost reasons</h2>{!report.losses?.length?<p>No lost deals.</p>:report.losses.map(r=><p key={r.lost_reason}>{r.lost_reason} · {r.deals}</p>)}</section>
+      <section className={panel}><h2>Lost reasons</h2>{!report.losses?.length?<div><p>No lost deals recorded.</p><Link className="mt-2 inline-flex text-sm font-semibold text-blue-700 underline" to="/workspace">Open CRM workspace</Link></div>:report.losses.map(r=><p key={r.lost_reason}>{r.lost_reason} · {r.deals}</p>)}</section>
     </>}</PageShell>;
 }
