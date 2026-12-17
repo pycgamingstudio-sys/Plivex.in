@@ -49,9 +49,11 @@ begin
  if not exists(select 1 from public.workspace_hr_employees where workspace_id=w and id=non_login_emp and user_id is null and department_id=dept)
   then raise exception 'non-login employee profile was not created'; end if;
  perform public.main_workspace_hr_lifecycle_command(w,'shift',shift_id,
-  jsonb_build_object('name','QA Day Shift','starts_at','09:00','ends_at','17:00','timezone','Asia/Kolkata','break_minutes',30,'days_of_week','1,2,3,4,5'));
+  jsonb_build_object('name','QA Day Shift','starts_at','09:00','ends_at','17:00','timezone','Asia/Kolkata','break_minutes',30,'days_of_week','0,1,2,3,4,5,6'));
  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
   jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on','2026-01-01','ends_on','2026-12-31'));
+ perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
+  jsonb_build_object('employee_id',emp,'shift_id',shift_id,'starts_on',(current_date-1)::text,'ends_on',(current_date+1)::text));
  begin
   perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
    jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on','2026-06-01','ends_on','2026-12-31'));
@@ -101,6 +103,8 @@ begin
  perform set_config('request.jwt.claim.sub',staff,true);
  if exists(select id from public.workspace_hr_payslips where run_id=rid) then raise exception 'draft payslip exposed';end if;
  perform public.main_workspace_hr_command(w,'check_in',gen_random_uuid(),'{}');
+ if not exists(select 1 from public.workspace_hr_attendance where workspace_id=w and employee_id=emp and shift_assignment_id is not null)
+  then raise exception 'attendance check-in was not linked to the active shift'; end if;
  perform public.main_workspace_hr_command(w,'check_out',gen_random_uuid(),'{}');
  perform set_config('request.jwt.claim.sub',actor::text,true);
  req:=public.main_workspace_hr_command(w,'request',gen_random_uuid(),jsonb_build_object('run',rid));
