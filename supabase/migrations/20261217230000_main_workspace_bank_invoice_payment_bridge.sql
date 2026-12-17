@@ -1,6 +1,15 @@
 -- Connect imported bank credits to the canonical Main Workspace invoice receipt ledger.
 begin;
 
+-- Existing bank allocation routines already use partially_matched; permit that state explicitly.
+create unique index if not exists bank_statement_transactions_workspace_id_id_uq
+  on public.bank_statement_transactions(workspace_id,id);
+alter table public.bank_statement_transactions
+  drop constraint if exists bank_statement_transactions_status_check;
+alter table public.bank_statement_transactions
+  add constraint bank_statement_transactions_status_check
+  check(status in ('unmatched','suggested','matched','partially_matched','excluded'));
+
 create table if not exists public.main_workspace_bank_invoice_allocations (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
