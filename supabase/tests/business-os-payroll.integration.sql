@@ -213,9 +213,12 @@ end; $$;
 reset role;
 do $immutable$
 begin
+ begin
   update public.workspace_hr_payslips set net=0 where run_id=current_setting('test.payroll_run')::uuid;
   raise exception 'final payslip was editable';
- exception when raise_exception then if sqlerrm<>'finalized_payroll_is_immutable' then raise;end if;end;
+ exception when raise_exception then
+  if sqlerrm<>'finalized_payroll_is_immutable' then raise; end if;
+ end;
 end; $immutable$;
 reset role;
 set local role authenticated;
