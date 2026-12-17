@@ -104,7 +104,7 @@ test("canonical invoices link to one verified workspace CRM client without direc
   assert.ok(canonicalSave.includes("customer_link_warning"));
   assert.ok(customerInvoiceLinkMigration.includes("security definer"));
   assert.ok(customerInvoiceLinkMigration.includes("public.has_ws_role"));
-  assert.ok(customerInvoiceLinkMigration.includes("foreign key"));
+  assert.ok(customerInvoiceLinkMigration.includes("c.workspace_id = p_workspace_id"));
   assert.ok(customerInvoiceLinkMigration.includes("regexp_replace"));
   assert.ok(customerInvoiceLinkMigration.includes("update public.invoices"));
 });
