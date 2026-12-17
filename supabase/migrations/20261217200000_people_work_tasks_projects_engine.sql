@@ -183,10 +183,12 @@ begin
     v_task:=(p_values->>'task_id')::uuid;
     v_depends:=(p_values->>'depends_on_task_id')::uuid;
     if v_task=v_depends or not exists(select 1 from public.workspace_tasks
-      where workspace_id=p_workspace_id and id=v_task and deleted_at is null)
+      where workspace_id=p_workspace_id and id=v_task and deleted_at is null and project_id is not null)
       or not exists(select 1 from public.workspace_tasks
-      where workspace_id=p_workspace_id and id=v_depends and deleted_at is null) then
-      return jsonb_build_object('ok',false,'reason','Both tasks must exist in this workspace and be different');
+      where workspace_id=p_workspace_id and id=v_depends and deleted_at is null
+        and project_id=(select t.project_id from public.workspace_tasks t
+          where t.workspace_id=p_workspace_id and t.id=v_task and t.deleted_at is null)) then
+      return jsonb_build_object('ok',false,'reason','Both tasks must belong to the same active project and be different');
     end if;
     if exists(with recursive chain(id) as (
       select v_depends
