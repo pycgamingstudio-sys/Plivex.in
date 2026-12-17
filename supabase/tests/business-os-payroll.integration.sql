@@ -40,7 +40,6 @@ insert into public.workspace_members(membership_key,workspace_id,user_id,owner_i
  ('qa-uae-approver','qa-uae','eeeeeeee-0000-4000-8000-000000000002','eeeeeeee-0000-4000-8000-000000000007','business-task-staff@example.test','Task staff','admin','active'),
  ('qa-uae-accountant','qa-uae','eeeeeeee-0000-4000-8000-000000000004','eeeeeeee-0000-4000-8000-000000000007','hr-accountant@example.test','QA Accountant','accountant','active'),
  ('qa-uae-staff','qa-uae','eeeeeeee-0000-4000-8000-000000000005','eeeeeeee-0000-4000-8000-000000000007','hr-staff@example.test','QA Employee','employee','active'),
- ('qa-uae-colleague','qa-uae','eeeeeeee-0000-4000-8000-000000000006','eeeeeeee-0000-4000-8000-000000000007','hr-colleague@example.test','Other employee','employee','active'),
  ('qa-uae-reviewer','qa-uae','eeeeeeee-0000-4000-8000-000000000008','eeeeeeee-0000-4000-8000-000000000007','qa-uae-reviewer@example.test','UAE QA reviewer','accountant','active')
 on conflict do nothing;
 
@@ -223,7 +222,7 @@ declare
  accountant_id uuid:='eeeeeeee-0000-4000-8000-000000000004';
  reviewer_id uuid:='eeeeeeee-0000-4000-8000-000000000008';
  staff_id uuid:='eeeeeeee-0000-4000-8000-000000000005';
- colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000006';
+ colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000008';
  expat_id uuid:=gen_random_uuid(); national_id uuid:=gen_random_uuid();
  run_id uuid:=gen_random_uuid(); provider_id uuid:=gen_random_uuid(); rule_id uuid:=gen_random_uuid();
  pay_item_id uuid:=gen_random_uuid();
