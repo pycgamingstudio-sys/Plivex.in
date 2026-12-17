@@ -104,6 +104,10 @@ export default function WorkspaceHRManagement() {
   const employeeName = (id) => data?.employees?.find((employee) => employee.id === id)?.name || "Employee";
   const leaveTypeName = (id) => data?.leaveTypes?.find((type) => type.id === id)?.name || "Leave";
   const shiftName = (id) => data?.shifts?.find((shift) => shift.id === id)?.name || "Shift";
+  const attendanceShiftName = (assignmentId) => {
+    const assignment = data?.shiftAssignments?.find((item) => item.id === assignmentId);
+    return assignment ? shiftName(assignment.shift_id) : "";
+  };
 
   const command = async (rpc, cmd, values = {}) => {
     const stamp = JSON.stringify([workspaceId, rpc, cmd, values]);
@@ -353,7 +357,7 @@ export default function WorkspaceHRManagement() {
         <div className="mt-3 space-y-2">
           {data.attendance.slice(0, 30).map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 border-b pb-2 text-sm last:border-0">
             <span className="font-medium">{employeeName(item.employee_id)}</span>
-            <span className="text-slate-600">{new Date(item.checked_in).toLocaleString()} – {item.checked_out ? new Date(item.checked_out).toLocaleString() : "Currently checked in"}</span>
+            <span className="text-slate-600">{new Date(item.checked_in).toLocaleString()} – {item.checked_out ? new Date(item.checked_out).toLocaleString() : "Currently checked in"}{item.shift_assignment_id ? ` · ${attendanceShiftName(item.shift_assignment_id)}` : ""}</span>
           </div>)}
           {!data.attendance.length && <p className="text-sm text-slate-500">No attendance records yet.</p>}
         </div>
