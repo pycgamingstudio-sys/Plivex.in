@@ -12,13 +12,14 @@
    - It returns only approved suppliers, scoped to the current workspace, with the minimum fields required by the PO composer.
    - The PO composer no longer asks the user to type an unverified supplier name.
 
-2. **Multi-line purchase order composer**
+2. **Multi-line purchase order and goods receipt**
    - Replaced the single-product PO form with repeatable product lines.
-   - Each line captures product, quantity and unit cost.
-   - Shows per-line totals and a live order total.
-   - Supports up to 200 lines at the database boundary.
+   - Each PO line captures product, quantity and unit cost; the composer shows line totals and a live order total.
+   - Supports up to 200 PO lines at the database boundary.
    - Captures supplier reference, expected delivery and internal notes.
    - The order register now shows line count and calculated order value.
+   - Upgraded Goods Received from one PO line per receipt to a multi-line GRN against one PO and receiving warehouse.
+   - Each receipt line supports partial quantities, batch/lot and expiry details; duplicate line selection is prevented in the UI and over-receipt remains server-guarded.
 
 3. **Supplier identity and idempotent PO RPC**
    - Added nullable `supplier_id`, `idempotency_key` and `request_fingerprint` columns to Main Workspace `public.purchase_orders`.
