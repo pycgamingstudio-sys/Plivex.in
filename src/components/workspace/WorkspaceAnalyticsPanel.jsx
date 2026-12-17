@@ -54,7 +54,7 @@ export default function WorkspaceAnalyticsPanel(){
  const save=()=>run(async()=>{await rpc("main_workspace_save_custom_report",{p_workspace_id:workspaceId,p_report_name:reportName,p_metrics:metrics,p_group_by:groupBy,p_date_window_days:Number(days)});setReportName("");},"Custom report saved.");
  const deleteReport=id=>run(()=>rpc("main_workspace_delete_custom_report",{p_workspace_id:workspaceId,p_report_id:id}),"Saved report deleted.");
  const saveScenario=()=>run(async()=>{
-  const result=await rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"save_scenario",p_values:scenarioDraft});
+  const result=await rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"save_scenario",p_values:{...scenarioDraft,...(selectedScenario?{id:selectedScenario}:{})}});
   setSelectedScenario(result.id);
  },"Forecast scenario saved.");
  const deleteScenario=id=>run(()=>rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"delete_scenario",p_values:{id}}),"Forecast scenario deleted.");
@@ -116,7 +116,7 @@ export default function WorkspaceAnalyticsPanel(){
    <p className="mt-1 text-xs text-slate-500">Adjust collections, supplier dues and operating expenses independently. These are planning assumptions, not changes to accounting records.</p>
    <div className="mt-3 grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
     <div className="space-y-2">
-     <label className="block text-xs">Saved scenario<select className={input+" mt-1"} value={selectedScenario} onChange={event=>setSelectedScenario(event.target.value)}><option value="">Baseline (no adjustments)</option>{plans.scenarios.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+     <label className="block text-xs">Saved scenario<select className={input+" mt-1"} value={selectedScenario} onChange={event=>{const id=event.target.value;setSelectedScenario(id);const item=plans.scenarios.find(row=>row.id===id);if(item)setScenarioDraft({name:item.name,receivables_adjustment_pct:String(item.receivables_adjustment_pct),payables_adjustment_pct:String(item.payables_adjustment_pct),expenses_adjustment_pct:String(item.expenses_adjustment_pct)});}}><option value="">Baseline (no adjustments)</option>{plans.scenarios.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
      <form className="space-y-2" onSubmit={event=>{event.preventDefault();saveScenario();}}>
       <label className="block text-xs">Scenario name<input className={input+" mt-1"} required minLength={2} maxLength={80} value={scenarioDraft.name} onChange={event=>setScenarioDraft({...scenarioDraft,name:event.target.value})}/></label>
       {[
