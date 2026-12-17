@@ -80,6 +80,7 @@ test("quotation commercial snapshot migration adds constrained workspace persist
   assert.match(quotationMigration, /pct_discount between 0 and 100/);
   assert.match(quotationMigration, /design in \('classic','modern','minimal','executive','elegant'\)/);
   assert.match(quotationMigration, /octet_length\(tax_context::text\) <= 16000/);
+  assert.match(quotationMigration, /add column if not exists client_email/);
 });
 
 test("new quotations remain drafts and never display fabricated payment accounts", () => {
