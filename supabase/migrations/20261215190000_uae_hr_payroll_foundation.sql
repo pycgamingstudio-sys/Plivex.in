@@ -234,19 +234,32 @@ revoke all on public.workspace_hr_uae_documents from public,anon,authenticated;
 grant select on public.workspace_hr_uae_documents to authenticated;
 
 create function public.main_workspace_hr_uae_pay_item_create(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
 declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; item_id uuid:=coalesce(k,gen_random_uuid());
+  effective_start date:=(v->>'effective_from')::date; effective_end date:=nullif(v->>'effective_to','')::date;
+  item_kind text:=v->>'item_type'; item_code text:=btrim(v->>'code'); item_amount numeric:=(v->>'amount')::numeric;
+  wage_treatment text:=coalesce(v->>'taxable_or_wage_treatment','requires_review'); item_note text:=nullif(v->>'note','');
+  existing public.workspace_hr_uae_pay_items%rowtype;
 begin
  if actor is null or not business_access.hr_permission(w,'hr.manage') then raise exception using errcode='42501',message='hr_access_denied'; end if;
  if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE' and business_os_hr_enabled) then raise exception 'uae_workspace_required'; end if;
  if not exists(select 1 from public.workspace_hr_uae_profiles where workspace_id=w and employee_id=emp) then raise exception 'uae_employee_required'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(w||':uae_pay_item:'||item_id::text,0));
+ select * into existing from public.workspace_hr_uae_pay_items where id=item_id;
+ if found then
+  if existing.workspace_id<>w or existing.employee_id<>emp or existing.effective_from<>effective_start
+    or existing.effective_to is distinct from effective_end or existing.item_type<>item_kind
+    or existing.code<>item_code or existing.amount<>item_amount
+    or existing.taxable_or_wage_treatment<>wage_treatment or existing.note is distinct from item_note
+    or existing.created_by<>actor then raise exception 'hr_pay_item_idempotency_conflict'; end if;
+  return jsonb_build_object('ok',true,'item_id',item_id,'replayed',true);
+ end if;
  insert into public.workspace_hr_uae_pay_items(id,workspace_id,employee_id,effective_from,effective_to,item_type,code,amount,taxable_or_wage_treatment,note,created_by)
- values(item_id,w,emp,(v->>'effective_from')::date,nullif(v->>'effective_to','')::date,v->>'item_type',btrim(v->>'code'),
-  (v->>'amount')::numeric,coalesce(v->>'taxable_or_wage_treatment','requires_review'),nullif(v->>'note',''),actor);
+ values(item_id,w,emp,effective_start,effective_end,item_kind,item_code,item_amount,wage_treatment,item_note,actor);
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
- values(w,actor,'hr.uae.pay_item.create','hr_uae_pay_item',item_id::text,item_id,jsonb_build_object('employee_id',emp,'item_type',v->>'item_type'));
- return jsonb_build_object('ok',true,'item_id',item_id);
-end; $$;
+ values(w,actor,'hr.uae.pay_item.create','hr_uae_pay_item',item_id::text,item_id,jsonb_build_object('employee_id',emp,'item_type',item_kind));
+ return jsonb_build_object('ok',true,'item_id',item_id,'replayed',false);
+end; $;
 revoke all on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) to authenticated;
 
