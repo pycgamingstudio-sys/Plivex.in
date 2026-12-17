@@ -25,7 +25,8 @@ insert into public.workspace_settings(workspace_id,country_code,locale_code,curr
  ('qa-uae','AE','en-AE','AED','eeeeeeee-0000-4000-8000-000000000001');
 insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,status,started_at,expires_at) values
  ('eeeeeeee-0000-4000-8000-000000000001','business-task-owner@example.test','qa-contracts','pro','pro','active',now()-interval '1 day',now()+interval '1 year'),
- ('eeeeeeee-0000-4000-8000-000000000003','business-task-outsider@example.test','qa-contract-other','pro','pro','active',now()-interval '1 day',now()+interval '1 year');
+ ('eeeeeeee-0000-4000-8000-000000000003','business-task-outsider@example.test','qa-contract-other','pro','pro','active',now()-interval '1 day',now()+interval '1 year'),
+ ('eeeeeeee-0000-4000-8000-000000000001','business-task-owner@example.test','qa-uae','pro','pro','active',now()-interval '1 day',now()+interval '1 year');
 insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
  select workspace_id||id::text,workspace_id,id,case when workspace_id='qa-contracts'
    then 'eeeeeeee-0000-4000-8000-000000000001'::uuid else id end,email,full_name,role,'active'
