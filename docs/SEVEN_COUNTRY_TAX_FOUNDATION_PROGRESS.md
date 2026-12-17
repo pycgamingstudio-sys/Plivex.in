@@ -97,17 +97,34 @@ Implemented and verified on the Part 2 branch:
 
 **Status: in progress.** Work began on `feat/part3-tax-integration-release-readiness`, based on the verified Part 2 head `8349dfcb939bd581d23e10fae2916b618e4ac5ac`.
 
-### Production baseline — read-only evidence (2026-12-16)
+### Production baseline — read-only evidence (refreshed 2026-12-17)
 
-- The Plivex Supabase project is active and healthy.
-- Production `save-invoice` is deployed as version **41**. Its deployed entrypoint source does not exactly match the Part 2 branch source.
-- Production `workspace-quotation-tax` is deployed as version **7**. Its deployed entrypoint accepts only `action: "calculate"`; it does not contain the Part 2 `confirm` action. Its deployed source does not match the Part 2 branch.
-- The production migration ledger does **not** contain `20261216000100_main_workspace_quotation_tax_confirmation`.
-- Production `public.quotations` does not yet contain `client_email`, `notes`, `terms`, `bank`, `signature`, `design`, or `tax_confirmation_key`. The migration in the Part 2 branch is therefore a release prerequisite.
-- RLS is enabled on production `public.quotations` and `public.invoices`. The current `quotations rw` policy allows `admin`, `manager`, and `employee`. The Part 2 quotation Edge Function had a broader manual role allowlist that also included `accountant`; because it writes with the service role, that could bypass the narrower table policy.
-- Part 3 has corrected the quotation Edge Function allowlist to match the existing quotation RLS policy (`admin`, `manager`, `employee`) and added focused tests for that permission boundary.
+- Production Supabase project is active and healthy.
+- Production Edge Functions: `save-invoice` v41; `workspace-quotation-tax` v7; `set-invoice-reminder` v32; `confirm-payment-reminder` v29; `sweep-invoice-reminders` v30.
+- Production `workspace-quotation-tax` v7 still accepts only `action: "calculate"`; it does not contain Part 2's `confirm` action.
+- Production `save-invoice` v41 source does not exactly match the Part 2 branch source.
+- Production does not have a deployed `record-invoice-payment` Edge Function.
+- Production migration ledger does **not** contain `20261216000100_main_workspace_quotation_tax_confirmation` or `20261216000200_main_workspace_invoice_payment_ledger`.
+- Production `public.quotations` is missing `client_email`, `notes`, `terms`, `bank`, `signature`, `design`, and `tax_confirmation_key`.
+- Production `public.invoices` is missing `amount_paid_minor`; production has no `public.invoice_payments` table. The legacy `global.*` payment ledger is not a substitute for the Main Workspace table.
+- RLS is enabled on production `public.quotations` and `public.invoices`. The current quotation policy permits `admin`, `manager`, and `employee`; Part 3's quotation function now writes through the authenticated workspace client and respects that policy.
+- This is a source/deployment parity finding, not permission to deploy. Production schema and functions remain unchanged until a separately approved release.
 
-This is a source/deployment parity finding, not permission to deploy. The production service remains on its existing versions and schema until a separately approved release.
+### Seven-country provider capability matrix
+
+| Country | Calculation path | Verified scope / limitation |
+|---|---|---|
+| India (IN) | Existing India GST path | Preserved; no replacement with the international API router. |
+| United States (US) | TaxAutomator API | ZIP-level estimate only. It does not independently determine full city/county/special-district tax or product taxability; nexus, collection obligation and product-taxability confirmations remain required. |
+| United Kingdom (GB) | Avatcado API | Provider-supported standard-rate response; do not infer unsupported special/local treatment. |
+| United Arab Emirates (AE) | Existing Plivex internal tax engine | Internal VAT path; no new provider introduced. |
+| Canada (CA) | Canada Sales Taxes API v3 | Baseline-only province/territory components; not represented as independently verified complete local tax determination. |
+| Australia (AU) | Avatcado API | Provider-supported standard-rate response; do not infer unsupported special/local treatment. |
+| Singapore (SG) | Existing Plivex internal tax engine | Internal GST path; no new provider introduced. |
+
+- API-first cache remains workspace-isolated with the existing 30-day refresh lifecycle; Part 3 does not create a second cache.
+- The provider response is used within its declared scope. No street-level precision or unsupported jurisdictional coverage is invented.
+- VAT/GST registration validation remains country- and legal-obligation-specific; it is not a universal registration requirement for every workspace.
 
 ### Part 3 changes started
 
@@ -130,6 +147,31 @@ This is a source/deployment parity finding, not permission to deploy. The produc
 - Reconcile migration order and idempotency, RLS and role permissions, deployed function versions/source parity, and production migration ledger.
 - Run the applicable lint, typecheck, build, unit, integration, security, migration-validation, CI and browser workflows; record exact run links and outcomes. Do not mark unavailable live/provider checks as passed.
 - Produce the final country/provider capability matrix, migration/function release manifest, verified test evidence, blockers and release steps.
+
+## Part 3 release manifest
+
+**Source branch:** `feat/part3-tax-integration-release-readiness`  
+**Canonical PR:** [#456](https://github.com/pycgamingstudio-sys/Plivex.in/pull/456), Draft, stacked on Part 2 branch `feat/part2-tax-summary-confirmation`.
+
+**Database migrations**
+- `20261216000100_main_workspace_quotation_tax_confirmation.sql`
+- `20261216000200_main_workspace_invoice_payment_ledger.sql`
+
+**Edge Functions**
+- `workspace-quotation-tax` — adds explicit `confirm` action; calculate remains preview-only.
+- `record-invoice-payment` — new authenticated, service-RPC-backed payment endpoint.
+- `save-invoice` — Part 2 tax-summary issuance integration.
+- `set-invoice-reminder`, `confirm-payment-reminder`, `sweep-invoice-reminders` — remaining-balance awareness.
+
+**Frontend / document surfaces**
+- `GlobalTaxEditor.jsx`, `Home.jsx`, `QuotationModal.jsx`, `SalesTab.jsx`, `InvoiceHistory.jsx`, `PaymentLogs.jsx`, `quotationPdf.js`, and the existing invoice PDF/share path.
+
+**Release gates**
+- Apply migrations in order only after Part 1 and Part 2 are merged and the production backup/rollback plan is confirmed.
+- Deploy the exact reviewed Edge Function source versions, including the new payment function, only after all current-head checks pass.
+- Verify production migration ledger, schema, RLS, Edge Function source/version parity, and the seven-country smoke matrix after deployment.
+- Keep US ZIP-level and Canada baseline-only disclosures visible in final documents.
+- No production deployment, merge, data mutation or secrets change has been performed in Part 3.
 
 ## Release boundary
 
