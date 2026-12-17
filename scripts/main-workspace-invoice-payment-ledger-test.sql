@@ -35,8 +35,18 @@ on conflict (id) do update set total=excluded.total,status='Pending',is_draft=fa
 
 set request.jwt.claim.sub='00000000-0000-4000-8000-000000000011';
 do $invoice_payment_ledger$
-declare v_result jsonb; v_duplicate jsonb; v_overpay jsonb;
+declare v_result jsonb; v_duplicate jsonb; v_overpay jsonb; v_invalid jsonb;
 begin
+ v_invalid:=public.main_workspace_record_invoice_payment(
+  'payment-test-workspace','20000000-0000-4000-8000-000000000011',1.001,'INR',current_date,'cash','','',
+  '30000000-0000-4000-8000-000000000010');
+ if v_invalid->>'reason'<>'invalid_payment' then raise exception 'fractional minor-unit payment was accepted: %',v_invalid; end if;
+ update public.profiles set role='employee' where id='00000000-0000-4000-8000-000000000011';
+ v_invalid:=public.main_workspace_record_invoice_payment(
+  'payment-test-workspace','20000000-0000-4000-8000-000000000011',1,'INR',current_date,'cash','','',
+  '30000000-0000-4000-8000-000000000014');
+ if v_invalid->>'reason'<>'forbidden' then raise exception 'employee role unexpectedly recorded a payment: %',v_invalid; end if;
+ update public.profiles set role='accountant' where id='00000000-0000-4000-8000-000000000011';
  v_result:=public.main_workspace_record_invoice_payment(
   'payment-test-workspace','20000000-0000-4000-8000-000000000011',40,'INR',current_date,'bank_transfer','UTR-001','First instalment',
   '30000000-0000-4000-8000-000000000011');
