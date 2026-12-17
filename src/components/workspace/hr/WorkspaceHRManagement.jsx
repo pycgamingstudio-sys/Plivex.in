@@ -354,6 +354,19 @@ export default function WorkspaceHRManagement() {
           {myEmployee && <div className="flex gap-2"><Button className={buttonClass} disabled={busy} onClick={() => void command("main_workspace_hr_command", "check_in")}>Check in</Button><Button variant="outline" className={buttonClass} disabled={busy} onClick={() => void command("main_workspace_hr_command", "check_out")}>Check out</Button></div>}
         </div>
         {!myEmployee && !canManage && <p className="mt-2 text-sm text-slate-500">Your HR profile is not linked yet. Ask an HR administrator to link your employee record to your Plivex account.</p>}
+        {canManage && <details className="mt-3 rounded-lg border border-slate-200 p-3">
+          <summary className="cursor-pointer text-sm font-medium">Record attendance for an employee</summary>
+          <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(event) => submitForm(event, "main_workspace_hr_lifecycle_command", "attendance_record", (values) => ({
+            employee_id: values.employee_id,
+            checked_in: new Date(values.checked_in).toISOString(),
+            checked_out: values.checked_out ? new Date(values.checked_out).toISOString() : "",
+          }))}>
+            <label className={label}>Employee<select name="employee_id" className={field} required><option value="">Select employee</option>{data.employees.filter((employee) => employee.employment_status !== "terminated").map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
+            <label className={label}>Check-in time<input name="checked_in" type="datetime-local" className={field} required /></label>
+            <label className={label}>Check-out time (optional)<input name="checked_out" type="datetime-local" className={field} /></label>
+            <div className="sm:col-span-3"><Button className={buttonClass} disabled={busy}>Save attendance record</Button></div>
+          </form>
+        </details>}
         <div className="mt-3 space-y-2">
           {data.attendance.slice(0, 30).map((item) => <div key={item.id} className="flex flex-wrap justify-between gap-2 border-b pb-2 text-sm last:border-0">
             <span className="font-medium">{employeeName(item.employee_id)}</span>
