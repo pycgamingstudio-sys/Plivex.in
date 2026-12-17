@@ -111,8 +111,13 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
     event.preventDefault();
     const form = event.currentTarget;
     const values = Object.fromEntries([...new FormData(form)].filter(([, value]) => value !== ""));
-    const result = await call(rpc, values);
-    if (result) form.reset();
+    const stamp = JSON.stringify([rpc, values]);
+    if (!keys.current.has(stamp)) keys.current.set(stamp, crypto.randomUUID());
+    const result = await call(rpc, values, keys.current.get(stamp));
+    if (result) {
+      keys.current.delete(stamp);
+      form.reset();
+    }
   };
 
   const previewEmployee = async (employeeId, pension = false) => {
