@@ -307,7 +307,7 @@ begin
  when 'document' then
   if emp is null then raise exception 'employee_required'; end if;
   storage_key:=v->>'storage_path';
-  if storage_key is null or left(storage_key,length(w||'/'||emp::text||'/'))<>w||'/'||emp::text||'/' or position('..' in storage_key)>0 then
+  if storage_key is null or left(storage_key,length(w||'/'||emp::text||'/'))<>(w||'/'||emp::text||'/') or position('..' in storage_key)>0 then
    raise exception 'invalid_document_storage_path';
   end if;
   if not exists(select 1 from storage.objects o where o.bucket_id='workspace-hr-documents' and o.name=storage_key) then
