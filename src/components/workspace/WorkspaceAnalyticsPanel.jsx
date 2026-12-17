@@ -57,7 +57,7 @@ export default function WorkspaceAnalyticsPanel(){
   const result=await rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"save_scenario",p_values:{...scenarioDraft,...(selectedScenario?{id:selectedScenario}:{})}});
   setSelectedScenario(result.id);
  },"Forecast scenario saved.");
- const deleteScenario=id=>run(()=>rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"delete_scenario",p_values:{id}}),"Forecast scenario deleted.");
+ const deleteScenario=id=>run(async()=>{await rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"delete_scenario",p_values:{id}});if(selectedScenario===id)setSelectedScenario("");},"Forecast scenario deleted.");
  const saveTarget=()=>run(()=>rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"save_target",p_values:{...targetDraft,month:targetDraft.month+"-01"}}),"Monthly cash target saved.");
  const scenarioRows=applyCashflowScenario(forecast.rows,plans.scenarios.find(item=>item.id===selectedScenario)||null,plans.targets);
  const forecastCurrencies=[...new Set(forecast.rows.map(row=>row.currency))].sort();
@@ -130,7 +130,7 @@ export default function WorkspaceAnalyticsPanel(){
     </div>
     <form className="space-y-2" onSubmit={event=>{event.preventDefault();saveTarget();}}>
      <strong className="text-xs">Monthly net cash target</strong>
-     <label className="block text-xs">Month<input className={input+" mt-1"} type="month" required value={targetDraft.month} onChange={event=>setTargetDraft({...targetDraft,month:event.target.value})}/></label>
+     <label className="block text-xs">Month<input className={input+" mt-1"} type="month" min={forecast.rows[0]?.month?.slice(0,7)} max={forecast.rows[forecast.rows.length-1]?.month?.slice(0,7)} required value={targetDraft.month} onChange={event=>setTargetDraft({...targetDraft,month:event.target.value})}/></label>
      <label className="block text-xs">Currency<select className={input+" mt-1"} required value={targetDraft.currency_code} onChange={event=>setTargetDraft({...targetDraft,currency_code:event.target.value})}><option value="">Choose forecast currency</option>{forecastCurrencies.map(code=><option key={code}>{code}</option>)}</select></label>
      <label className="block text-xs">Target net cash<input className={input+" mt-1"} type="number" step="0.0001" required value={targetDraft.target_net} onChange={event=>setTargetDraft({...targetDraft,target_net:event.target.value})}/></label>
      <button className={button} disabled={busy||!forecastCurrencies.length}>Save / update target</button>
