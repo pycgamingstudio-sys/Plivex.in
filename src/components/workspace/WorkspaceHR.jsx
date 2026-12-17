@@ -9,21 +9,14 @@ import WorkspaceHRManagement from "@/components/workspace/hr/WorkspaceHRManageme
 const panel="space-y-3 rounded-xl border bg-white p-4";
 const field="block w-full rounded-lg border p-2";
 const controls={
- employee:["Add employee",["user","Team member","members"],["name","Employee name"],["state","State code"]],
- contract:["Employment contract",["employee","Employee","employees"],["from","Start date","date"],["to","End date","date",true]],
  salary:["Salary structure",["employee","Employee","employees"],["from","Effective date","date"],["gross","Monthly gross","number"],["pf_base","PF assessment base","number"],["esi_base","ESI assessment base","number"]],
- leave_type:["Leave type",["name","Leave type name"]],
- holiday:["Holiday",["day","Holiday date","date"],["name","Holiday name"]],
- leave:["Request leave",["type","Leave type","types"],["from","First day","date"],["to","Last day","date"]],
  rule:["Draft payroll rule",["kind","Component","kinds"],["employee","Employee for salary TDS","employees",true],["state","State for PT or *"],["from","Effective from","date"],["to","Effective through","date"],
    ["employee_rate","Employee rate as a decimal","number"],["employer_rate","Employer rate as a decimal","number"],["fixed","Fixed deduction","number"],["floor","Minimum gross","number"],["limit","Upper gross limit (exclusive)","number",true],["cap","Contribution base cap","number",true],["evidence","Source and calculation reference"]],
  run:["Draft payroll run",["period","First day of payroll month","date"],["expense_account","Salary expense account","expenses"],["wages_account","Wages payable account","liabilities"],["statutory_account","Statutory payable account","liabilities"]],
  adjust:["Payroll adjustment",["run","Draft run","runs"],["employee","Employee","employees"],["amount","Adjustment amount","number"],["reason","Reason"]],
 };
 const queries=[
- ["employees","workspace_hr_employees","id,name,user_id,state_code"],["types","workspace_hr_leave_types","id,name"],
- ["attendance","workspace_hr_attendance","id,employee_id,checked_in,checked_out"],["leave","workspace_hr_leave_requests","id,employee_id,starts_on,ends_on,status"],
- ["holidays","workspace_hr_holidays","id,name,day"],["rules","workspace_hr_rules","id,kind,assessment_employee,state_code,starts_on,ends_on,employee_rate,employer_rate,fixed_amount,wage_floor,wage_limit,base_cap,evidence,verified_at"],
+ ["employees","workspace_hr_employees","id,name,user_id,state_code"],["rules","workspace_hr_rules","id,kind,assessment_employee,state_code,starts_on,ends_on,employee_rate,employer_rate,fixed_amount,wage_floor,wage_limit,base_cap,evidence,verified_at"],
  ["runs","workspace_hr_payroll_runs","id,period,status,journal_id"],["slips","workspace_hr_payslips","id,run_id,employee_id,gross,deductions,employer_cost,net,breakdown,published_at"],
 ];
 export function PayrollCard({ home = false, onRetry } = {}){
@@ -62,16 +55,12 @@ export function WorkspacePayroll(){
      <option value="">Select</option>{data[type].map(o=><option key={o.id} value={o.id}>{o.name||o.period||o.id}</option>)}</select>:
      <input name={key} className={field} type={type||"text"} step={type==="number"?"any":undefined} required={!optional}/>}</label>)}
    <Button disabled={busy}>Save {label.toLowerCase()}</Button></form></details>;};
- return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Team HR and payroll</h1>
+ return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1>
   {error&&<p role="alert">{error} <button onClick={()=>refresh(x=>x+1)}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
   {!data?<p>Loading HR records…</p>:<>
-   <section className={panel}><h2>Attendance</h2><Button disabled={busy} onClick={()=>run("check_in")}>Check in</Button> <Button disabled={busy} onClick={()=>run("check_out")}>Check out</Button>
-    {!data.attendance.length?<p>No attendance recorded.</p>:data.attendance.map(a=><p key={a.id}>{new Date(a.checked_in).toLocaleString()} · {a.checked_out?new Date(a.checked_out).toLocaleString():"Checked in"}</p>)}</section>
-   {form("leave")}<section className={panel}><h2>Leave and holidays</h2>{!data.leave.length&&<p>No leave requests.</p>}{data.leave.map(l=><p key={l.id}>{l.starts_on} – {l.ends_on} · {l.status}
-    {l.status==="requested"&&["approved","rejected"].map(status=><button className="ml-3 underline" key={status} disabled={busy} onClick={()=>run("decide_leave",{id:l.id,status})}>{status==="approved"?"Approve":"Reject"}</button>)}</p>)}{data.holidays.map(h=><p key={h.id}>{h.day} · {h.name}</p>)}</section>
    <section className={panel}><h2>Payslips</h2>{!data.slips.length?<p>No payslips available.</p>:data.slips.filter(s=>!params.get("employee") || params.get("employee")===s.employee_id).map(s=><details key={s.id}><summary>{data.employees.find(e=>e.id===s.employee_id)?.name} · net {user?.currency_code} {s.net} · {s.published_at?"Published":"Review"}</summary><p>Gross {s.gross} · deductions {s.deductions} · employer contribution {s.employer_cost}</p>
      {["PF","ESI","PT","TDS"].map(kind=><p key={kind}>{kind} · employee {s.breakdown[kind]?.employee} · employer {s.breakdown[kind]?.employer}</p>)}</details>)}</section>
-   <details className={panel}><summary>HR setup</summary>{["employee","contract","salary","leave_type","holiday","rule","run","adjust"].map(form)}</details>
+   <details className={panel}><summary>Payroll setup</summary>{["salary","rule","run","adjust"].map(form)}</details>
    <section className={panel}><h2 id="module-payroll" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Payroll rules</h2>{!data.rules.length&&<p>No rules configured. An accountant must verify India rules before calculation.</p>}
     {data.rules.map(r=><details key={r.id}><summary>{r.kind} · {r.state_code} · {r.verified_at?"Verified":"Draft"}</summary>
      <p>{r.starts_on} – {r.ends_on} · employee rate {r.employee_rate} · employer rate {r.employer_rate} · fixed {r.fixed_amount}</p><p>Gross range {r.wage_floor} to {r.wage_limit??"unlimited"} · contribution base cap {r.base_cap??"none"} · assessment {r.assessment_employee||"general"}</p><p>{r.evidence}</p>
