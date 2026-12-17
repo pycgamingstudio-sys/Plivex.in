@@ -9,10 +9,12 @@ import {Rich} from './markdown';
 import {Blocks} from './blocks';
 import NovaHome from './NovaHome';
 import './nova.css';
+import { useToast } from "@/components/ui/use-toast";
 const uid=()=>crypto.randomUUID();
 const BrandMark = () => <PlanLogo className="nv-logo" defaultSrc="/favicon.svg" />;
 type Props={adapter:NovaAdapter;onInvoiceDesk:()=>void;onBack:()=>void;onWhatsApp?:()=>void;userName?:string;workspaceChip?:string};
 export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,userName,workspaceChip}:Props){
+  const { toast } = useToast();
   const [chats,setChats]=useState<Chat[]>([]);const [cur,setCur]=useState<Chat>(()=>({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[]}));
   const [q,setQ]=useState('');const [remoteResults,setRemoteResults]=useState<Array<{conversation_id:string;message_id:string;title:string;snippet:string}>>([]);const [text,setText]=useState('');const [files,setFiles]=useState<File[]>([]);
   const [busy,setBusy]=useState(false);const [menu,setMenu]=useState(false);const [panel,setPanel]=useState(false);const [feedbackByMessage,setFeedbackByMessage]=useState<Record<string,string>>({});const [feedbackPromptId,setFeedbackPromptId]=useState("");const [feedbackReasonByMessage,setFeedbackReasonByMessage]=useState<Record<string,"incorrect"|"incomplete"|"unclear"|"not_relevant"|"other">>({});
@@ -60,7 +62,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,u
   function regen(id:string){const i=cur.messages.findIndex(m=>m.id===id);if(i<1||busy)return;run({...cur,messages:cur.messages.slice(0,i)},[]);}
   function saveEdit(){if(!editing||busy)return;const i=cur.messages.findIndex(m=>m.id===editing.id);const t=editing.text.trim();if(i<0||!t)return;setEditing(null);run({...cur,messages:[...cur.messages.slice(0,i),{...cur.messages[i],text:t}]},[]);}
   function voice(){
-    const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR)return alert('Voice input is not supported in this browser.');
+    const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR){toast({title:"Voice input unavailable",description:"Voice input is not supported in this browser.",variant:"destructive"});return;}
     const r=new SR();r.lang=settings.voiceLang;r.interimResults=false;r.onstart=()=>setListening(true);r.onend=()=>setListening(false);
     r.onresult=(e:any)=>setText(t=>(t+' '+e.results[0][0].transcript).trim());r.start();
   }
@@ -72,7 +74,7 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,u
       await adapter.submitFeedback({conversationId:cur.id,messageId,feedback,reasonCode});
       setFeedbackByMessage(current=>({...current,[messageId]:feedback}));
       setFeedbackPromptId("");
-    }catch(e){alert(String((e as Error).message||"Feedback could not be saved."));}
+    }catch(e){toast({title:"Feedback could not be saved",description:String((e as Error).message||"Please try again."),variant:"destructive"});}
   }
   const addResult=(b:Block)=>setCur(c=>{const n={...c,messages:[...c.messages,{id:uid(),role:'nova' as const,text:'',blocks:[b]}]};persist(n);if(b.type==='status'&&b.ok)loadOv();return n;});
   const newChat=()=>{setCur({id:uid(),title:'New chat',updatedAt:Date.now(),messages:[],projectId:proj||undefined});setView('chat');setMenu(false);};

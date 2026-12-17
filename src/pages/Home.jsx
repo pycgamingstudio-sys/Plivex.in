@@ -14,6 +14,7 @@ import { KEYS, pushItem, genId, deductStockForInvoice, loadState, removeState, t
 import { useAuth } from "@/lib/AuthContext";
 import { usePaywall } from "@/lib/paywall";
 import { createInvoiceShareLink } from "@/lib/invoiceShare";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 import { trackStaffAction } from "@/lib/staffTracking";
 import PresenceBeacon from "@/components/PresenceBeacon";
 import Logo from "@/components/Logo";
@@ -78,6 +79,7 @@ function useStored(key, fallback, resetMarker) {
 function Sidebar({ onNew, onPricing }) {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { prompt } = useBrandedDialog();
   const regionalBilling = getBillingForCountry(user?.country_code);
   const regionalLocale = getCountryByCode(user?.country_code)?.locales?.[0] || "en";
   const regionalPricingText = !user?.country_code
@@ -641,7 +643,7 @@ export default function Home() {
         await navigator.clipboard.writeText(url);
         notify("Secure invoice link copied.");
       } catch {
-        window.prompt("Copy this secure invoice link", url);
+        await prompt("Copy this secure invoice link", { title: "Copy secure invoice link", defaultValue: url, confirmLabel: "Done", required: false });
       }
     } catch (error) {
       notify(error?.message || "Could not create the secure link.", "error");

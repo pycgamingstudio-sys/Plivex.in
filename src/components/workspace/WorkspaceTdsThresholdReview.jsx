@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const emptyRule = { rule_key: "", effective_from: "", effective_until: "", official_source: "", rate_bps: "", single_threshold_minor: "", annual_threshold_minor: "", alert_bps: "", threshold_is_inclusive: false, calculation_basis: "transaction" };
 const labelText = { rule_key: "Rule code", effective_from: "Effective from", effective_until: "Effective through", official_source: "Official source and eligible deductee class", rate_bps: "Rate (basis points)", single_threshold_minor: "Single transaction threshold (paise)", annual_threshold_minor: "Annual threshold (paise)", alert_bps: "Alert fraction (basis points)" };
@@ -13,6 +14,7 @@ export default function WorkspaceTdsThresholdReview({ call }) {
   const [result, setResult] = useState(null);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const { confirm } = useBrandedDialog();
   const run = async (operation, payload) => call("tds_threshold", { operation, input: payload });
   useEffect(() => {
     let active = true;
@@ -53,8 +55,8 @@ export default function WorkspaceTdsThresholdReview({ call }) {
     {data?.rules?.map(row => <div key={row.id} className="rounded-xl bg-white p-2">
       <p><strong>{row.rule_key}</strong> · {row.effective_from} to {row.effective_until} · {row.verified_at ? "Verified" : "Draft"}</p>
       <p>{row.official_source} · Rate {row.rate_bps / 100}% · {row.calculation_basis.replaceAll("_", " ")}</p>
-      {!row.verified_at && <button className={button} type="button" disabled={busy} onClick={() => {
-        if (window.confirm("Have you independently verified this rule, its thresholds, rate and effective dates?")) submit("verify", {rule_id: row.id});
+      {!row.verified_at && <button className={button} type="button" disabled={busy} onClick={async () => {
+        if (await confirm("Have you independently verified this rule, its thresholds, rate and effective dates?", { title: "Verify tax rule?", confirmLabel: "Verify rule" })) submit("verify", {rule_id: row.id});
       }}>Verify rule</button>}
     </div>)}
     <form className="grid gap-2 sm:grid-cols-3" onSubmit={event => { event.preventDefault(); submit("preview", input); }}>
