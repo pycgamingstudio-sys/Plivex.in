@@ -331,4 +331,13 @@ begin
   then raise exception 'colleague can read another employee payslip'; end if;
 end; $uae_test$;
 reset role;
+do $uae_currency$
+begin
+ begin
+  update public.workspace_settings set currency_code='USD' where workspace_id='qa-uae';
+  raise exception 'UAE payroll workspace currency was changed after payroll history existed';
+ exception when raise_exception then
+  if sqlerrm<>'uae_payroll_currency_locked_by_history' then raise; end if;
+ end;
+end; $uae_currency$;
 rollback;
