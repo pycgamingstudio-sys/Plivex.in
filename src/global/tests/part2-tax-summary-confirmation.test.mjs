@@ -51,6 +51,8 @@ test("quotation confirmation re-resolves tax and persists a server-owned snapsho
   assert.match(stores, /taxContext: r\.tax_estimate\?\.taxContext/);
   assert.match(sales, /saveList\(KEYS\.quotations, next, \{ sync: false \}\)/);
   assert.match(quotationPdf, /estimate\?\.rule\?\.disclosure/);
+  assert.match(quotationPdf, /estimate \? estimate\.totalMinor \/ 100/);
+  assert.match(quotationPdf, /estimate \? estimate\.discountMinor \/ 100/);
 });
 
 test("quotation Tax Summary confirmation never creates or issues an invoice", () => {
