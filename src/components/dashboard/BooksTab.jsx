@@ -75,7 +75,7 @@ export default function BooksTab() {
       const [chartResult, journalResult, reportResult] = await Promise.all([
         supabase.rpc("main_workspace_list_bank_data", { p_workspace_id: workspaceId }),
         supabase.rpc("main_workspace_list_journal_entries", { p_workspace_id: workspaceId }),
-        supabase.rpc("main_workspace_accounting_summary", { p_workspace_id: workspaceId, p_from: from, p_to: to }),
+        supabase.rpc("main_workspace_accounting_summary_with_zero_rows", { p_workspace_id: workspaceId, p_from: from, p_to: to, p_include_zero: showZeroBalances }),
       ]);
       if (chartResult.error) throw chartResult.error;
       if (journalResult.error) throw journalResult.error;
