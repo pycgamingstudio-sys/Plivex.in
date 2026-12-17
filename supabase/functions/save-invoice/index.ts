@@ -370,37 +370,33 @@ Deno.serve(async (req: Request) => {
       return json({ error: issueError?.message || "Could not save invoice." }, status, origin);
     }
 
-    // Keep non-India invoice drafts connected to the canonical CRM customer record.
-    if (countryCode !== "IN" && body?.issue_invoice !== true) {
-      const client = body?.invoice_snapshot?.client && typeof body.invoice_snapshot.client === "object"
-        ? body.invoice_snapshot.client : {};
-      const clientName = String(body.client_name || client.name || client.company || "").trim().slice(0, 160);
-      const clientEmail = String(body.client_email || client.email || "").trim().toLowerCase().slice(0, 254);
-      const clientPhone = String(client.phone || "").trim().slice(0, 40);
-      if (clientName) {
-        let clientId: string | null = null;
-        let clientQuery = db.from("clients").select("id").eq("workspace_id", userProfile.workspace_id);
-        if (clientEmail) clientQuery = clientQuery.eq("email", clientEmail);
-        else if (clientPhone) clientQuery = clientQuery.eq("phone", clientPhone).eq("name", clientName);
-        else clientQuery = clientQuery.eq("name", clientName);
-        const { data: existingClient, error: clientLookupError } = await clientQuery.limit(1).maybeSingle();
-        if (clientLookupError) return json({ error: "Customer record could not be checked. The invoice remains a draft." }, 500, origin);
-        clientId = existingClient?.id || null;
-        if (!clientId) {
-          const { data: createdClient, error: clientCreateError } = await db.from("clients").insert({
-            workspace_id: userProfile.workspace_id,
-            name: clientName,
-            email: clientEmail || null,
-            phone: clientPhone || null,
-            gstin: String(client.gstin || "").trim().slice(0, 80) || null,
-            address: String(client.address || "").trim().slice(0, 1000),
-          }).select("id").single();
-          if (clientCreateError || !createdClient?.id) return json({ error: "Customer record could not be saved. The invoice remains a draft." }, 500, origin);
-          clientId = createdClient.id;
-        }
-        const { error: linkClientError } = await db.from("invoices").update({ client_id: clientId })
-          .eq("id", saved.id).eq("workspace_id", userProfile.workspace_id).eq("is_draft", true);
-        if (linkClientError) return json({ error: "Invoice draft saved, but its customer link could not be synchronized." }, 500, origin);
+    let customerLinkWarning: string | null = null;
+    const client = body?.invoice_snapshot?.client && typeof body.invoice_snapshot.client === "object"
+      ? body.invoice_snapshot.client : {};
+    const clientName = String(body.client_name || client.name || client.company || "").trim().slice(0, 160);
+    if (clientName) {
+      const clientPayload = {
+        name: clientName,
+        company: String(client.company || "").trim().slice(0, 160),
+        email: String(body.client_email || client.email || "").trim().toLowerCase().slice(0, 254),
+        phone: String(client.phone || "").trim().slice(0, 40),
+        gstin: String(client.gstin || "").trim().slice(0, 80),
+        address: String(client.address || "").trim().slice(0, 1000),
+      };
+      const { data: linkResult, error: linkClientError } = await db.rpc("main_workspace_link_invoice_client", {
+        p_workspace_id: userProfile.workspace_id,
+        p_invoice_id: saved.id,
+        p_client: clientPayload,
+        p_create_if_missing: countryCode !== "IN" && body?.issue_invoice !== true,
+      });
+      if (linkClientError) {
+        customerLinkWarning = "Invoice saved, but its CRM customer link could not be synchronized.";
+      } else if (linkResult?.reason === "duplicate_client_conflict") {
+        customerLinkWarning = "Invoice saved, but multiple CRM clients match these details. Resolve the duplicate client records before linking.";
+      } else if (linkResult?.ok !== true) {
+        customerLinkWarning = "Invoice saved, but its CRM customer link could not be verified.";
+      } else if (linkResult?.linked !== true) {
+        customerLinkWarning = "Invoice saved, but no matching CRM client was found. Add the customer in Clients to connect its history.";
       }
     }
 
@@ -430,7 +426,7 @@ Deno.serve(async (req: Request) => {
     const { data: invoice, error: readError } = await db.from("invoices").select("*,invoice_items(*)")
       .eq("id", saved.id).maybeSingle();
     if (readError || !invoice) return json({ error: "Invoice saved but could not be reloaded." }, 500, origin);
-    return json({ invoice }, 200, origin);
+    return json({ invoice, customer_link_warning: customerLinkWarning }, 200, origin);
   } catch (error) {
     console.error("save-invoice failed", error);
     return json({ error: "Something went wrong while saving the invoice." }, 500, origin);
