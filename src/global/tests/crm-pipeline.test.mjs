@@ -37,6 +37,7 @@ const clientPanel = readFileSync(new URL("../../components/workspace/WorkspaceCR
 const dashboardCrm = readFileSync(new URL("../../components/dashboard/CrmTab.jsx", import.meta.url), "utf8");
 const workspaceRecords = readFileSync(new URL("../../../supabase/functions/workspace-records/index.ts", import.meta.url), "utf8");
 const workspaceRecordsValidation = readFileSync(new URL("../../../supabase/functions/workspace-records/validation.mjs", import.meta.url), "utf8");
+const clientActivityMigration = readFileSync(new URL("../../../supabase/migrations/20261217120000_customer_activity_timeline.sql", import.meta.url), "utf8");
 
 test("Clients directory provides real filters, sorting and safe export in both CRM surfaces", () => {
   for (const source of [clientPanel, dashboardCrm]) {
@@ -80,4 +81,22 @@ test("client write controls follow the live clients table role policy", () => {
   assert.match(clientPanel, /canManageClients=\["admin","manager"\]\.includes\(user\?\.role\)/);
   assert.match(clientPanel, /if\(!canManageClients\)\{setError/);
   assert.match(clientPanel, /canManageClients&&/);
+});
+
+test("client activity timeline migration is workspace-scoped, client-linked and RLS protected", () => {
+  assert.match(clientActivityMigration, /create table if not exists public\.workspace_client_activities/);
+  assert.match(clientActivityMigration, /foreign key \(workspace_id, client_id\)/);
+  assert.match(clientActivityMigration, /alter table public\.workspace_client_activities enable row level security/);
+  assert.match(clientActivityMigration, /has_ws_role\(workspace_id/);
+  assert.match(clientActivityMigration, /created_by = auth\.uid\(\)/);
+});
+
+test("Workspace Clients can log and complete real customer activities", () => {
+  assert.match(clientPanel, /from\("workspace_client_activities"\)\.select/);
+  assert.match(clientPanel, /from\("workspace_client_activities"\)\.insert/);
+  assert.match(clientPanel, /from\("workspace_client_activities"\)\.update/);
+  assert.match(clientPanel, /Activity timeline/);
+  assert.match(clientPanel, /Log activity/);
+  assert.match(clientPanel, /completeClientActivity/);
+  assert.match(clientPanel, /created_by:user\.id/);
 });
