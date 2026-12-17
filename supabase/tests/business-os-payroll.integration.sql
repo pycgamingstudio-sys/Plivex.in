@@ -233,7 +233,7 @@ declare
  expat_id uuid:=gen_random_uuid(); national_id uuid:=gen_random_uuid();
  run_id uuid:=gen_random_uuid(); provider_id uuid:=gen_random_uuid(); rule_id uuid:=gen_random_uuid();
  pay_item_id uuid:=gen_random_uuid();
- request_result jsonb; result jsonb; batch_result jsonb;
+ request_result jsonb; result jsonb; batch_result jsonb; review_queue jsonb;
 begin
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  perform public.main_workspace_hr_uae_employee_create(w,expat_id,jsonb_build_object(
@@ -317,6 +317,12 @@ begin
  perform set_config('request.jwt.claim.sub',reviewer_id::text,true);
  perform public.main_workspace_hr_uae_payout_ref_verify(w,gen_random_uuid(),jsonb_build_object('employee_id',expat_id,'provider_code','qa_bank'));
  perform public.main_workspace_hr_uae_payout_ref_verify(w,gen_random_uuid(),jsonb_build_object('employee_id',national_id,'provider_code','qa_bank'));
+ if not public.main_workspace_hr_can_review(w) then raise exception 'HR rule reviewer permission check failed'; end if;
+ review_queue:=public.main_workspace_hr_uae_review_queue(w);
+ if jsonb_array_length(review_queue->'providers')<>1 or jsonb_array_length(review_queue->'payout_refs')<>2
+  or review_queue::text like '%credential_secret_ref%' or review_queue::text like '%provider_employee_ref%' then
+  raise exception 'UAE compliance review queue exposed an invalid or over-broad data set: %',review_queue;
+ end if;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  batch_result:=public.main_workspace_hr_uae_wps_batch_prepare(w,gen_random_uuid(),jsonb_build_object(
   'payroll_run_id',run_id,'provider_code','qa_bank'));
