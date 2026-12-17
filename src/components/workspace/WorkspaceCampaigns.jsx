@@ -87,6 +87,13 @@ export default function WorkspaceCampaigns(){
       return;
     }
     run(cmd,values);};
+  const reviewAutomationEvent=async(id,decision)=>{
+    setBusy(true);setError("");setNotice("");
+    try{const {data:r,error:issue}=await supabase.rpc("main_workspace_marketing_review_event",{w:ws,p_event:id,p_decision:decision});
+      if(issue||!r?.ok)throw new Error(r?.reason||issue?.message||"Could not update the trigger event.");
+      refresh(x=>x+1);setNotice(decision==="processed"?"Trigger event marked reviewed. No message was sent.":"Trigger event skipped.");
+    }catch(problem){setError(friendlyError(problem.message));}finally{setBusy(false);}
+  };
   const options=(list)=>list.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
   const channel=<label>Channel<select name="channel" className={field}><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="sms" disabled>SMS — provider not connected</option></select></label>;
   const visibleAudiences=(data?.audiences||[]).filter(a=>[a.name,a.company_filter].join(" ").toLowerCase().includes(audienceSearch.toLowerCase()));
@@ -136,15 +143,18 @@ export default function WorkspaceCampaigns(){
           </ul>
         </div>
         {current.status==="draft" && <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Event-triggered campaign rules</summary>
-          <p className="mt-2 text-xs text-slate-500">Lead created, deal won and invoice overdue events are captured automatically. Each event enters a review queue; it does not bypass customer consent, provider checks or campaign approval.</p>
+          <p className="mt-2 text-xs text-slate-500">Lead created, deal won and invoice overdue events are captured automatically. Review or skip each event; reviewing it does not send a message or bypass consent, provider checks or campaign approval.</p>
           <form onSubmit={submit("automation_rule")} className="mt-3 flex flex-wrap items-end gap-2">
             <label>Trigger<select name="trigger_type" className={field}><option value="lead_created">Lead created</option><option value="deal_won">Deal won</option><option value="invoice_overdue">Invoice overdue</option></select></label>
             <Button disabled={busy}>Add trigger rule</Button>
           </form>
           <ul className="mt-3 space-y-1 text-sm">{data.automation_rules.filter(rule=>rule.campaign_id===selected).map(rule=><li key={rule.id}>{({lead_created:"Lead created",deal_won:"Deal won",invoice_overdue:"Invoice overdue"})[rule.trigger_type]} · {rule.enabled?"Enabled":"Disabled"}</li>)}</ul>
-          <div className="mt-3 border-t pt-2"><strong>Triggered events awaiting review</strong>
+          <div className="mt-3 border-t pt-2"><strong>Triggered events and review queue</strong>
             {data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).length===0?<p className="text-xs text-slate-500">No events captured yet.</p>:
-              data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).slice(0,20).map(event=><p key={event.id} className="text-xs">{event.event_type.replaceAll("_"," ")} · {event.source_entity_id.slice(0,8)} · {event.status}</p>)}
+              <div className="mt-2 space-y-2">{data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).slice(0,20).map(event=><div key={event.id} className="rounded-lg border bg-white p-2 text-xs">
+                <p>{event.event_type.replaceAll("_"," ")} · {event.source_entity_id.slice(0,8)} · {event.status}</p>
+                {event.status==="pending_review"&&<div className="mt-2 flex gap-2"><button type="button" className="font-semibold text-blue-700 underline" disabled={busy} onClick={()=>reviewAutomationEvent(event.id,"processed")}>Mark reviewed</button><button type="button" className="font-semibold text-slate-600 underline" disabled={busy} onClick={()=>reviewAutomationEvent(event.id,"skipped")}>Skip event</button></div>}
+              </div>)}</div>}
           </div>
         </details>}
         {current.status==="draft" && <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">A/B testing</summary>
