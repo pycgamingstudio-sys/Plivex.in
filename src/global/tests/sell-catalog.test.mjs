@@ -116,7 +116,7 @@ test("credit and debit notes export their persisted breakdown and allow draft ca
 
 test("invoice templates are workspace-backed and protected by invoice permissions", () => {
   assert.match(stores, /templates:\s*\{/);
-  assert.match(records, /templates: \["name","tax_rate","currency_code","notes","terms"\]/);
+  assert.match(records, /templates: \["name","tax_rate","display_currency","notes","terms"\]/);
   assert.match(records, /templates: "workspace_invoice_templates"/);
   assert.match(templateMigration, /enable row level security/);
   assert.match(templateMigration, /main_workspace_user_has_permission\(workspace_id,auth\.uid\(\),'invoice\.read'\)/);
