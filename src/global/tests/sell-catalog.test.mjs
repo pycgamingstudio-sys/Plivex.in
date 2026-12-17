@@ -11,6 +11,7 @@ const registry = read("../../lib/moduleRegistry.js");
 const quotation = read("../../components/dashboard/sales/QuotationModal.jsx");
 const salesDocuments = read("../../components/workspace/WorkspaceSalesDocuments.jsx");
 const invoiceEditor = read("../../components/invoice/InvoiceEditor.jsx");
+const notePdf = read("../../lib/creditDebitNotePdf.js");
 
 test("Sell Items & Services composes the canonical workspace stock and service records", () => {
   assert.match(page, /import StockTab from "@\/components\/dashboard\/StockTab"/);
@@ -97,4 +98,16 @@ test("interrupted delivery-challan details can be recovered before dispatch", ()
   assert.match(salesDocuments, /main_workspace_set_delivery_challan_dispatch_details/);
   assert.match(salesDocuments, /Save dispatch details/);
   assert.match(salesDocuments, /disabled=\{busy\|\|!String\(c\.delivery_address\|\|""\)\.trim\(\)\}/);
+});
+
+test("credit and debit notes export their persisted breakdown and allow draft cancellation", () => {
+  assert.match(salesDocuments, /createCreditDebitNotePdfBlob/);
+  assert.match(salesDocuments, /downloadNote/);
+  assert.match(salesDocuments, /Cancel draft/);
+  assert.match(salesDocuments, /main_workspace_create_credit_debit_note_v2/);
+  assert.match(notePdf, /documentTitle: title/);
+  assert.match(notePdf, /note\.taxable_amount/);
+  assert.match(notePdf, /note\.tax_amount/);
+  assert.match(notePdf, /Source invoice/);
+  assert.match(notePdf, /note tax breakdown is invalid/);
 });
