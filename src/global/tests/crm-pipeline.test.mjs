@@ -124,3 +124,15 @@ test("Dashboard Clients use the authenticated workspace records adapter instead 
   assert.match(dashboardCrm, /clientsLoading/);
   assert.match(dashboardCrm, /setClients\(\(current\) => current\.filter/);
 });
+
+test("lead management exposes explainable scoring, useful filters and required loss reasons", () => {
+  const leadManagement = readFileSync(new URL("../crm/lead-management.js", import.meta.url), "utf8");
+  assert.match(clientPanel, /filterWorkspaceLeads/);
+  assert.match(clientPanel, /scoreLead/);
+  assert.match(clientPanel, /Filter leads/);
+  assert.match(clientPanel, /lost_reason:isLost\?lostReason:null/);
+  assert.match(clientPanel, /A lost reason is required/);
+  assert.match(clientPanel, /Reason for loss/);
+  assert.match(leadManagement, /export function scoreLead/);
+  assert.match(leadManagement, /export function filterWorkspaceLeads/);
+});
