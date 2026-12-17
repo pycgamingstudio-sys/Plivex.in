@@ -14,10 +14,11 @@ test("CRM exposes the full six-stage opportunity pipeline and searchable lead gr
 });
 
 test("CRM lead creation persists owner, workspace, currency, score and next follow-up", () => {
-  for (const field of ["workspace_id:workspaceId", "owner_id:user.id", "currency_code:currency", "next_follow_up_at:", "score,"]) {
+  for (const field of ["workspace_id:workspaceId", "currency_code:currency", "next_follow_up_at:", "score,"]) {
     assert.ok(source.includes(field), `missing lead field: ${field}`);
   }
   assert.match(source, /const score=scoreLead\(/);
+  assert.match(source, /owner_id:isWorkspaceAdmin\?/);
 });
 
 test("CRM activity timeline supports calls, email, meetings, notes and follow-up completion", () => {
