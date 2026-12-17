@@ -87,4 +87,94 @@ $function$;
 revoke all on function public.main_workspace_list_stock_counts(text) from public,anon;
 grant execute on function public.main_workspace_list_stock_counts(text) to authenticated;
 
+create or replace function public.main_workspace_approve_stock_count(
+  p_workspace_id text,p_count_id uuid,p_reason text
+) returns jsonb language plpgsql security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+  v_user uuid:=auth.uid();
+  v_count public.inventory_stock_counts%rowtype;
+  v_line record;
+  v_changed integer:=0;
+  v_stale jsonb;
+begin
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  if nullif(btrim(p_reason),'') is null then
+    return jsonb_build_object('ok',false,'reason','approval_reason_required');
+  end if;
+  select * into v_count from public.inventory_stock_counts
+   where workspace_id=p_workspace_id and id=p_count_id for update;
+  if not found or v_count.status<>'submitted' then
+    return jsonb_build_object('ok',false,'reason','stock_count_not_submitted');
+  end if;
+  if exists(
+    select 1 from public.inventory_stock_count_lines
+    where workspace_id=p_workspace_id and count_id=p_count_id and counted_quantity is null
+  ) then
+    return jsonb_build_object('ok',false,'reason','count_lines_incomplete');
+  end if;
+
+  -- Lock every counted stock row before comparing the original snapshot. If stock
+  -- changed while the count was in progress, reject approval instead of overwriting
+  -- receipts, sales or transfers posted after the physical count began.
+  perform 1
+  from public.inventory_stock_count_lines l
+  join public.stock s on s.workspace_id=l.workspace_id and s.id=l.stock_id
+  where l.workspace_id=p_workspace_id and l.count_id=p_count_id
+  order by l.stock_id
+  for update of s;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+    'stock_id',l.stock_id,
+    'stock_name',s.name,
+    'snapshot_quantity',l.system_quantity,
+    'current_quantity',s.quantity
+  ) order by s.name,l.stock_id),'[]'::jsonb)
+  into v_stale
+  from public.inventory_stock_count_lines l
+  join public.stock s on s.workspace_id=l.workspace_id and s.id=l.stock_id
+  where l.workspace_id=p_workspace_id and l.count_id=p_count_id
+    and s.quantity is distinct from l.system_quantity;
+
+  if jsonb_array_length(v_stale)>0 then
+    return jsonb_build_object(
+      'ok',false,
+      'reason','stock_changed_since_count_started',
+      'stale_lines',v_stale
+    );
+  end if;
+
+  perform set_config('plivex.inventory_movement_type','stock_count_adjustment',true);
+  perform set_config('plivex.inventory_reason',left(btrim(p_reason),500),true);
+  perform set_config('plivex.inventory_source_type','stock_count',true);
+  perform set_config('plivex.inventory_source_id',p_count_id::text,true);
+
+  for v_line in
+    select l.stock_id,l.counted_quantity,s.quantity
+    from public.inventory_stock_count_lines l
+    join public.stock s on s.id=l.stock_id and s.workspace_id=l.workspace_id
+    where l.workspace_id=p_workspace_id and l.count_id=p_count_id
+    order by l.stock_id
+    for update of s
+  loop
+    if v_line.quantity is distinct from v_line.counted_quantity then
+      update public.stock set quantity=v_line.counted_quantity,updated_at=now()
+       where workspace_id=p_workspace_id and id=v_line.stock_id;
+      v_changed:=v_changed+1;
+    end if;
+  end loop;
+
+  update public.inventory_stock_counts set status='approved',approved_by=v_user,
+    approved_at=now(),approval_reason=left(btrim(p_reason),500)
+   where workspace_id=p_workspace_id and id=p_count_id;
+  return jsonb_build_object('ok',true,'status','approved','adjusted_items',v_changed);
+end;
+$function$;
+
+revoke all on function public.main_workspace_approve_stock_count(text,uuid,text) from public,anon;
+grant execute on function public.main_workspace_approve_stock_count(text,uuid,text) to authenticated;
+
 commit;
