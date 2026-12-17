@@ -3,11 +3,13 @@ import { backend as db } from '@/api/backendClient';
 import { useState } from 'react';
 
 import { membershipRequestError } from '@/components/team/teamResponse';
+import { useBrandedDialog } from '@/components/ui/branded-dialog';
 
 export default function useTeamActions(refetch) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [invitation, setInvitation] = useState(null);
+  const { confirm } = useBrandedDialog();
   const run = async (operation, payload, success) => {
     setBusy(true); setError('');
     try {
@@ -28,6 +30,6 @@ export default function useTeamActions(refetch) {
     busy, error, invitation, clearError: () => setError(''),
     addMember: details => run('sendTeamInvite', { to: details.email, name: details.name, role: details.role, workspaceName: 'Plivex' }, result => setInvitation({ email: result.sentTo, code: result.code, warning: result.warning, emailSent: result.emailSent })),
     updateRole: (member, role) => run('manageWorkspaceMember', { memberId: member.id, action: 'changeRole', role }),
-    removeMember: member => window.confirm(`Remove ${member.name} from the workspace?`) && run('manageWorkspaceMember', { memberId: member.id, action: 'remove' }),
+    removeMember: async member => (await confirm(`Remove ${member.name} from the workspace?`, { title: "Remove workspace member?", confirmLabel: "Remove member", destructive: true })) ? run('manageWorkspaceMember', { memberId: member.id, action: 'remove' }) : false,
   };
 }

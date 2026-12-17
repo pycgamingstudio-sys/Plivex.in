@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
 import { CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
 import { supabase } from "@/api/backendClient";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 export default function PlatformTaxPublisherCard() {
   const [authorized, setAuthorized] = useState(false);
   const [checking, setChecking] = useState(true);
   const [publishing, setPublishing] = useState(false);
   const [result, setResult] = useState(null);
+  const { confirm } = useBrandedDialog();
 
   const checkAccess = useCallback(async () => {
     setChecking(true);
@@ -23,8 +25,9 @@ export default function PlatformTaxPublisherCard() {
   useEffect(() => { checkAccess(); }, [checkAccess]);
 
   const publish = async () => {
-    const accepted = window.confirm(
-      "Publish all currently eligible draft tax rules across Plivex's supported countries? The server will validate each rule. Rules that fail validation will remain drafts."
+    const accepted = await confirm(
+      "Publish all currently eligible draft tax rules across Plivex's supported countries? The server will validate each rule. Rules that fail validation will remain drafts.",
+      { title: "Publish eligible tax rules?", confirmLabel: "Publish rules" }
     );
     if (!accepted) return;
     setPublishing(true);

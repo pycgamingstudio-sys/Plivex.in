@@ -1,6 +1,7 @@
 import { Link, useSearchParams } from "react-router-dom";
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 import { useAuth } from "@/lib/AuthContext";
 import { CheckCircle2, Clock3, Copy, FileLock2, Link2, Pause, Play, RefreshCw, Trash2, UploadCloud, Webhook } from "lucide-react";
 
@@ -61,6 +62,7 @@ export function AutomationCard(){
 export default function WorkspaceStage3Center({ section }) {
   const [params]=useSearchParams();
   const { user } = useAuth();
+  const { confirm } = useBrandedDialog();
   const [integrations, setIntegrations] = useState([]);
   const [rules, setRules] = useState([]);
   const [leadQualification, setLeadQualification] = useState(false);
@@ -230,12 +232,14 @@ export default function WorkspaceStage3Center({ section }) {
       ? `Storage cleanup: ${result.completed} completed, ${result.failed} still pending.`
       : `Storage cleanup completed for ${result.completed} queued file(s).`);
   });
-  const setSupplierShare = (document) => run(async () => {
+  const setSupplierShare = async (document) => {
     const shared = !document.supplier_portal_shared;
-    if (shared && !window.confirm("Share this file version with the approved supplier’s verified account?")) return;
-    const result = await invoke({ action: "vault.supplier-share", documentId: document.id, shared });
-    setNotice(result.shared ? "File shared with the supplier." : "Supplier access removed.");
-  });
+    if (shared && !(await confirm("Share this file version with the approved supplier’s verified account?", { title: "Share with supplier?", confirmLabel: "Share file" }))) return;
+    return run(async () => {
+      const result = await invoke({ action: "vault.supplier-share", documentId: document.id, shared });
+      setNotice(result.shared ? "File shared with the supplier." : "Supplier access removed.");
+    });
+  };
   const setDocumentHold = (document, legalHold) => run(async () => {
     if (legalHold && legalHoldReason.trim().length < 3) throw new Error("Enter a reason of at least 3 characters for the legal hold.");
     await invoke({ action: "vault.legal_hold", documentId: document.id, legalHold, reason: legalHold ? legalHoldReason : "Released by workspace administrator" });
