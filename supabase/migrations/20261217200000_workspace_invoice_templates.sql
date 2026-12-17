@@ -17,6 +17,25 @@ create table public.workspace_invoice_templates (
 create index workspace_invoice_templates_workspace_created
   on public.workspace_invoice_templates(workspace_id,created_at desc);
 
+create or replace function public.main_workspace_invoice_template_guard()
+returns trigger
+language plpgsql
+set search_path=pg_catalog,public
+as $
+begin
+  if new.workspace_id is distinct from old.workspace_id
+     or new.created_by is distinct from old.created_by then
+    raise exception 'invoice_template_identity_immutable' using errcode='42501';
+  end if;
+  new.updated_at := now();
+  return new;
+end;
+$;
+
+create trigger workspace_invoice_templates_identity_guard
+  before update on public.workspace_invoice_templates
+  for each row execute function public.main_workspace_invoice_template_guard();
+
 alter table public.workspace_invoice_templates enable row level security;
 revoke all on public.workspace_invoice_templates from public,anon,authenticated;
 grant select,insert,update,delete on public.workspace_invoice_templates to authenticated;
