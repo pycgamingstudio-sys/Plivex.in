@@ -2,7 +2,7 @@ import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { useAuth } from "@/lib/AuthContext";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet } from "lucide-react";
+import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet, Download } from "lucide-react";
 import ClientRiskBadge from "@/components/ClientRiskBadge";
 import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
@@ -11,7 +11,7 @@ import { paginate, totalPages } from "@/lib/paging";
 import { usePaywall } from "@/lib/paywall";
 import SummaryCard from "@/components/dashboard/SummaryCard";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
-import { findDuplicateClient, appendLeadTimeline } from "@/global/crm/client-directory.js";
+import { findDuplicateClient, appendLeadTimeline, filterAndSortClients, toClientCsv } from "@/global/crm/client-directory.js";
 import { supabase } from "@/api/backendClient";
 import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 import { useToast } from "@/components/ui/use-toast";
@@ -57,6 +57,8 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const [clientModal, setClientModal] = useState(null);
   const [leadModal, setLeadModal] = useState(false);
   const [q, setQ] = useState("");
+  const [clientFilter, setClientFilter] = useState("all");
+  const [clientSort, setClientSort] = useState("recent");
   const [leadQuery, setLeadQuery] = useState("");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
@@ -119,10 +121,19 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   };
   const invoiceFor = (c) => { localStorage.setItem(KEYS.pendingClient, JSON.stringify({ name: c.name, company: c.company, email: c.email, phone: c.phone, gstin: c.gstin, address: c.address })); navigate("/invoice-builder"); };
 
-  const filteredClients = useMemo(() => clients.filter((c) => {
-    const hay = `${c.name} ${c.company} ${c.email} ${c.phone} ${c.gstin}`.toLowerCase();
-    return !q || hay.includes(q.toLowerCase());
-  }), [clients, q]);
+  const filteredClients = useMemo(() => filterAndSortClients(clients, q, clientFilter, clientSort), [clients, q, clientFilter, clientSort]);
+  const exportClients = () => {
+    if (!filteredClients.length) return;
+    const blob = new Blob(["\\uFEFF", toClientCsv(filteredClients)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "plivex-clients-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
   const rows = paginate(filteredClients, page);
   const pages = totalPages(filteredClients);
 
@@ -158,7 +169,12 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search clients…" aria-label="Search clients" className={`${inputCls} pl-9`} />
             </div>
-            <button onClick={() => setClientModal({ ...blankClient })} className={btnAccent}><Plus className="h-3.5 w-3.5" />Add client</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Filter clients" value={clientFilter} onChange={(e) => { setClientFilter(e.target.value); setPage(1); }} className={`${inputCls} w-auto min-w-32`}><option value="all">All clients</option><option value="companies">Companies</option><option value="individuals">Individuals</option><option value="with-email">With email</option><option value="with-phone">With phone</option></select>
+              <select aria-label="Sort clients" value={clientSort} onChange={(e) => { setClientSort(e.target.value); setPage(1); }} className={`${inputCls} w-auto min-w-36`}><option value="recent">Recently added</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option></select>
+              <button type="button" disabled={!filteredClients.length} onClick={exportClients} className={btnGhost}><Download className="h-3.5 w-3.5" />Export CSV</button>
+              <button onClick={() => setClientModal({ ...blankClient })} className={btnAccent}><Plus className="h-3.5 w-3.5" />Add client</button>
+            </div>
           </div>
 
           {filteredClients.length === 0 ? (
@@ -311,8 +327,8 @@ function ClientModal({ value, onClose, onSave, registrationLabel = "Tax registra
           <label className="block text-[12px] font-semibold text-slate-500">Contact / Client Name<input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Client name" /></label>
           <label className="block text-[12px] font-semibold text-slate-500">Company Name<input className={inputCls} value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Company" /></label>
           <label className="block text-[12px] font-semibold text-slate-500">Email<input className={inputCls} value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="email@client.com" /></label>
-          <label className="block text-[12px] font-semibold text-slate-500">Phone<input className={inputCls} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91" /></label>
-          <label className="block text-[12px] font-semibold text-slate-500">{registrationLabel}<input className={inputCls} value={form.gstin} onChange={(e) => set("gstin", e.target.value)} placeholder="22AAAAA0000A1Z5" /></label>
+          <label className="block text-[12px] font-semibold text-slate-500">Phone<input className={inputCls} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+country code" /></label>
+          <label className="block text-[12px] font-semibold text-slate-500">{registrationLabel}<input className={inputCls} value={form.gstin} onChange={(e) => set("gstin", e.target.value)} placeholder={registrationLabel === "GSTIN" ? "22AAAAA0000A1Z5" : "Enter tax registration number"} /></label>
         </div>
         <label className="mt-3 block text-[12px] font-semibold text-slate-500">Address<textarea className={`${inputCls} min-h-[64px]`} value={form.address} onChange={(e) => set("address", e.target.value)} /></label>
         <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={() => onSave(form)} className={btnAccent}>Save client</button></div>
