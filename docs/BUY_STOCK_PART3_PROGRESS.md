@@ -9,6 +9,7 @@
 - Adds the Stock Counts & Reconciliation UI to the existing Inventory & Procurement workspace.
 - Supports creating a count for an active warehouse, entering and saving physical quantities, submitting complete counts, and manager/admin approval with a required reason.
 - Approval uses the existing database transaction which updates stock quantities and captures the resulting stock-count adjustment movements in the inventory ledger.
+- Hardens approval against stale count snapshots: it locks all counted stock rows and refuses to post if quantities changed after the count was opened, preventing intervening receipts/sales/transfers from being overwritten.
 - Adds workspace-composite warehouse and stock foreign keys as NOT VALID constraints. New writes are protected without forcing an unreviewed migration failure on legacy rows.
 
 ## Safety boundaries
