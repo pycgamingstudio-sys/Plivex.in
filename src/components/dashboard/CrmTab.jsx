@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet, Download } from "lucide-react";
 import ClientRiskBadge from "@/components/ClientRiskBadge";
-import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
+import { KEYS, loadList, saveList, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent, subPill, Empty } from "@/lib/dashboardData";
 import { paginate, totalPages } from "@/lib/paging";
@@ -88,7 +88,6 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
       .finally(() => { if (active) setClientsLoading(false); });
     return () => { active = false; };
   }, [user?.workspace_id]);
-  const persistClients = (n) => setClients(n);
   const deleteClient = async (client) => {
     if (!canManageClients) { toast({ title: "Permission required", description: "Only workspace admins and managers can delete clients.", variant: "destructive" }); return; }
     if (!(await confirm("Delete client " + client.name + "? This cannot be undone.", { title: "Delete client?", destructive: true }))) return;
