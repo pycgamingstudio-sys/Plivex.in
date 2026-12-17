@@ -4,7 +4,7 @@
 **Repository:** `pycgamingstudio-sys/Plivex.in`
 **Working branch:** `feat/buy-stock-ultimate` (legacy branch name; product scope is People & Work)
 **Audit date:** 2026-12-17
-**Status:** Parts 1–4 implementation and verification passed. Part 5 Tasks & Projects implementation is committed to the working branch; its migration replay, SQL integration, lint, typecheck, build, CodeQL, preview and browser checks are pending. PR #465 remains Draft and unmerged.
+**Status:** Parts 1–5 implementation and verification passed on working branch head `7c39ac5620801ac93a01b04b16a56ad4fd89b29e`. PR #465 remains Draft and unmerged pending owner acceptance.
 
 ## Product boundary
 
@@ -198,10 +198,12 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Project archive is a soft archive and is blocked until all active project tasks are Done. No restore workflow is included yet.
 
 ### Verification state
-- New additive migration: committed; replay and SQL integration checks pending.
-- SQL coverage added for milestone creation/status, dependency creation, cycle rejection, authenticated RLS reads, non-manager denial, cross-workspace denial, project rename and safe archive.
-- CI, lint, typecheck, application build, CodeQL, preview and desktop/mobile browser checks: pending on the latest Part 5 head.
-- No production migration, task/project data mutation, deployment or merge is claimed.
+- New additive migration replay: PASS in isolated PostgreSQL Global Foundation CI.
+- SQL integration: PASS for milestone creation/status, dependency creation, cycle rejection, authenticated RLS reads, non-manager denial, cross-workspace denial, employee-only workload, project rename and safe archive.
+- `npm run test:global`, lint, typecheck, application build and unified build: PASS.
+- CodeQL: PASS. Isolated PR preview deployment: PASS (dedicated preview Worker only).
+- Migration-branch validation and desktop/mobile browser smoke tests: PASS. CI public and mocked-authenticated Playwright workflows: PASS.
+- No production migration, task/project data mutation, production deployment or merge is claimed.
 
 ## Delivery plan
 
