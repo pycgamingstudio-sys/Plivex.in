@@ -163,8 +163,8 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                 <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="w-8 px-3 py-2.5" />
-                    <th className="px-3 py-2.5">Name</th>
-                    <th className="px-3 py-2.5">Company</th>
+                    <th className="px-3 py-2.5">Contact / Client Name</th>
+                    <th className="px-3 py-2.5">Company Name</th>
                     <th className="px-3 py-2.5">Contact</th>
                     <th className="px-3 py-2.5">{registrationLabel}</th>
                     <th className="px-3 py-2.5 text-right">Actions</th>
