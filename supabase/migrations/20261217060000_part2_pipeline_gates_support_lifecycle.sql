@@ -234,8 +234,8 @@ begin
       and (created_by=v_actor or assignee=v_actor or v_manage) for update;
     if not found then return jsonb_build_object('ok',false,'reason','Ticket unavailable'); end if;
     if p_action='set_status' then
-      v_status:=p_values->>'status';
-      if v_status is null or v_status not in ('open','in_progress','waiting','resolved','closed') then
+      v_status:=lower(btrim(coalesce(p_values->>'status','')));
+      if not (v_status = any(array['open','in_progress','waiting','resolved','closed']::text[])) then
         return jsonb_build_object('ok',false,'reason','Choose a ticket status');
       end if;
       update public.workspace_support_tickets set status=v_status,updated_at=now()
