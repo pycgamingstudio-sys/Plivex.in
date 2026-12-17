@@ -22,17 +22,7 @@ CREATE OR REPLACE FUNCTION public.main_workspace_user_has_permission(
   p_workspace_id text, p_user_id uuid, p_permission text
 )
 RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-  SELECT p_permission IN ('invoice.read','invoice.write')
-$$;
-
-CREATE OR REPLACE FUNCTION public.main_workspace_user_can_access_scope(
-  p_workspace_id text, p_user_id uuid, p_scope text, p_scope_id text
-)
-RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,public AS $$
-  SELECT EXISTS (
-    SELECT 1 FROM public.profiles
-    WHERE id=p_user_id AND workspace_id=p_workspace_id
-  )
+  SELECT p_permission IN ('invoice.read','invoice.write') AND EXISTS (SELECT 1 FROM public.profiles WHERE id=p_user_id AND workspace_id=p_workspace_id)
 $$;
 
 INSERT INTO auth.users(id) VALUES
