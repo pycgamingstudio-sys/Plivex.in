@@ -135,22 +135,26 @@ begin
           and business_access.business_task_link_visible(p_workspace_id,p.linked_entity_type,p.linked_entity_id)
       ),'[]'::jsonb),
       'workload',coalesce((select jsonb_agg(jsonb_build_object(
-        'user_id',m.user_id,'name',m.name,
-        'open_tasks',count(t.id) filter(where t.status<>'done'),
-        'doing_tasks',count(t.id) filter(where t.status='doing'),
-        'overdue_tasks',count(t.id) filter(where t.status<>'done' and t.due_date < (now() at time zone
-          case s.country_code when 'IN' then 'Asia/Kolkata' when 'US' then 'America/New_York'
-          when 'GB' then 'Europe/London' when 'AE' then 'Asia/Dubai' when 'CA' then 'America/Toronto'
-          when 'AU' then 'Australia/Sydney' when 'SG' then 'Asia/Singapore' else 'UTC' end)::date)
-      ) order by count(t.id) filter(where t.status<>'done') desc,m.name)
-        from public.workspace_members m
-        join public.workspace_settings s on s.workspace_id=m.workspace_id
-        left join public.workspace_tasks t on t.workspace_id=m.workspace_id and t.assignee=m.user_id
-          and t.deleted_at is null and (v_project is null or t.project_id=v_project)
-          and business_access.business_task_link_visible(p_workspace_id,t.linked_entity_type,t.linked_entity_id)
-        where m.workspace_id=p_workspace_id and m.status='active'
-          and (v_manage or m.user_id=v_actor)
-        group by m.user_id,m.name,s.country_code
+        'user_id',w.user_id,'name',w.name,'open_tasks',w.open_tasks,
+        'doing_tasks',w.doing_tasks,'overdue_tasks',w.overdue_tasks
+      ) order by w.open_tasks desc,w.name)
+        from (
+          select m.user_id,m.name,
+            count(t.id) filter(where t.status<>'done') as open_tasks,
+            count(t.id) filter(where t.status='doing') as doing_tasks,
+            count(t.id) filter(where t.status<>'done' and t.due_date < (now() at time zone
+              case s.country_code when 'IN' then 'Asia/Kolkata' when 'US' then 'America/New_York'
+              when 'GB' then 'Europe/London' when 'AE' then 'Asia/Dubai' when 'CA' then 'America/Toronto'
+              when 'AU' then 'Australia/Sydney' when 'SG' then 'Asia/Singapore' else 'UTC' end)::date) as overdue_tasks
+          from public.workspace_members m
+          join public.workspace_settings s on s.workspace_id=m.workspace_id
+          left join public.workspace_tasks t on t.workspace_id=m.workspace_id and t.assignee=m.user_id
+            and t.deleted_at is null and (v_project is null or t.project_id=v_project)
+            and business_access.business_task_link_visible(p_workspace_id,t.linked_entity_type,t.linked_entity_id)
+          where m.workspace_id=p_workspace_id and m.status='active'
+            and (v_manage or m.user_id=v_actor)
+          group by m.user_id,m.name,s.country_code
+        ) w
       ),'[]'::jsonb)
     ) into v_result;
     return jsonb_build_object('ok',true,'data',v_result);
