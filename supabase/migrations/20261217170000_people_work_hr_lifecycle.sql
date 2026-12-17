@@ -349,4 +349,11 @@ end; $$;
 revoke all on function public.main_workspace_hr_lifecycle_command(text,text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_lifecycle_command(text,text,uuid,jsonb) to authenticated;
 
+create function public.main_workspace_hr_can_manage(w text)
+returns boolean language sql stable security definer set search_path=pg_catalog,public as $hr_can_manage$
+ select business_access.hr_permission(w,'hr.manage');
+$hr_can_manage$;
+revoke all on function public.main_workspace_hr_can_manage(text) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_can_manage(text) to authenticated;
+
 commit;
