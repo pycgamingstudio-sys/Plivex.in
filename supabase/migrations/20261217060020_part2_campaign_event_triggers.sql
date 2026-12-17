@@ -160,4 +160,131 @@ begin
 end;
 $function$
 
+CREATE OR REPLACE FUNCTION public.global_customer_portal_list(p_workspace_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'global'
+AS $function$
+declare v_user uuid:=auth.uid(); v_client_id uuid; v_invoices jsonb; v_quotations jsonb;
+begin
+ if v_user is null or p_workspace_id is null then return jsonb_build_object('ok',false,'reason','unauthenticated'); end if;
+ if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
+   return jsonb_build_object('ok',false,'reason','verified_email_required');
+ end if;
+ select client_id into v_client_id from global.customer_portal_access
+ where workspace_id=p_workspace_id and user_id=v_user and revoked_at is null
+ order by granted_at desc limit 1;
+ if v_client_id is null then return jsonb_build_object('ok',false,'reason','customer_access_not_granted'); end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id',i.id,'invoice_number',i.invoice_number,'status',i.status,'currency_code',i.currency_code,
+   'issue_date',i.issue_date,'due_date',i.due_date,'subtotal_minor',i.subtotal_minor,
+   'discount_minor',i.discount_minor,'tax_minor',i.tax_minor,'total_minor',i.total_minor,
+   'amount_paid_minor',i.amount_paid_minor,
+   'items',(select coalesce(jsonb_agg(jsonb_build_object('description',ii.description,'quantity',ii.quantity,
+     'unit_price_minor',ii.unit_price_minor,'discount_minor',ii.discount_minor,'tax_minor',ii.tax_minor,
+     'line_total_minor',ii.line_total_minor) order by ii.sort_order),'[]'::jsonb)
+     from global.invoice_items ii where ii.workspace_id=i.workspace_id and ii.invoice_id=i.id)
+ ) order by i.issue_date desc),'[]'::jsonb)
+ into v_invoices from global.invoices i
+ where i.workspace_id=p_workspace_id and i.client_id=v_client_id and i.status in ('issued','partially_paid','paid','overdue');
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id',q.id,'quotation_number',q.quotation_number,'status',q.status,'currency_code',q.currency_code,
+   'issue_date',q.issue_date,'valid_until',q.valid_until,'subtotal_minor',q.subtotal_minor,
+   'discount_minor',q.discount_minor,'total_minor',q.total_minor,
+   'items',(select coalesce(jsonb_agg(jsonb_build_object('description',qi.description,'quantity',qi.quantity,
+     'unit_price_minor',qi.unit_price_minor,'discount_minor',qi.discount_minor,'line_total_minor',qi.line_total_minor)
+     order by qi.sort_order),'[]'::jsonb) from global.quotation_items qi
+     where qi.workspace_id=q.workspace_id and qi.quotation_id=q.id)
+ ) order by q.issue_date desc),'[]'::jsonb)
+ into v_quotations from global.quotations q
+ where q.workspace_id=p_workspace_id and q.client_id=v_client_id and q.status in ('sent','accepted','rejected','expired');
+ return jsonb_build_object('ok',true,'invoices',v_invoices,'quotations',v_quotations);
+end;
+$function$
+
+CREATE OR REPLACE FUNCTION public.main_workspace_support_portal(p_portal_workspace uuid, p_client uuid, p_action text, p_values jsonb, p_key uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare
+  v_actor uuid:=auth.uid();
+  v_workspace text;
+  v_id uuid;
+  v_ticket public.workspace_support_tickets%rowtype;
+  v_payload jsonb;
+  v_list jsonb;
+begin
+  if v_actor is null or not exists(select 1 from auth.users where id=v_actor and email_confirmed_at is not null)
+    or not exists(select 1 from global.customer_portal_access
+    where workspace_id=p_portal_workspace and client_id=p_client and user_id=v_actor and revoked_at is null for share) then
+    return jsonb_build_object('ok',false,'reason','Customer portal access denied');
+  end if;
+  -- Two identity stores can have the same email. Only a verified portal grant
+  -- identifies the customer. Never match or link a staff CRM row by email.
+  select workspace_id into v_workspace from public.workspace_settings where business_os_support_enabled and
+    (legacy_global_workspace_id=p_portal_workspace or (legacy_global_workspace_id is null and workspace_id=p_portal_workspace::text))
+    order by (legacy_global_workspace_id is not null) desc limit 1;
+  if v_workspace is null then return jsonb_build_object('ok',false,'reason','Support is unavailable for this business'); end if;
+  if p_action='list' then
+    select coalesce(jsonb_agg(jsonb_build_object('id',t.id,'subject',t.subject,'status',t.status,'created_at',t.created_at) order by t.created_at desc),'[]')
+    into v_list from (select id,subject,status,created_at from public.workspace_support_tickets
+      where workspace_id=v_workspace and portal_workspace_id=p_portal_workspace and portal_client_id=p_client
+        and channel='portal' and deleted_at is null order by created_at desc,id limit 100) t;
+    return jsonb_build_object('ok',true,'tickets',v_list);
+  end if;
+  if jsonb_typeof(p_values) is distinct from 'object' or octet_length(p_values::text)>20000 then
+    return jsonb_build_object('ok',false,'reason','Invalid support request');
+  end if;
+  if p_action='create' then
+    if p_key is null or coalesce(length(btrim(p_values->>'body')),0) not between 1 and 6000 then
+      return jsonb_build_object('ok',false,'reason','Add a message before sending');
+    end if;
+    v_payload:=jsonb_build_array(p_portal_workspace,p_client,btrim(p_values->>'subject'),btrim(p_values->>'body'));
+    perform pg_advisory_xact_lock(hashtextextended(v_workspace||':portal-support:'||v_actor::text,0));
+    select * into v_ticket from public.workspace_support_tickets where workspace_id=v_workspace and request_key=p_key;
+    if found then
+      if v_ticket.created_by<>v_actor or v_ticket.request_payload is distinct from v_payload or v_ticket.deleted_at is not null then
+        return jsonb_build_object('ok',false,'reason','Ticket retry changed');
+      end if;
+      return jsonb_build_object('ok',true,'id',v_ticket.id,'duplicate',true);
+    end if;
+    if (select count(*) from public.workspace_support_tickets where workspace_id=v_workspace and channel='portal'
+        and created_by=v_actor and created_at>=now()-interval '1 day')>=20 then
+      return jsonb_build_object('ok',false,'reason','Daily ticket limit reached');
+    end if;
+    insert into public.workspace_support_tickets(workspace_id,portal_workspace_id,portal_client_id,subject,channel,
+      sla_due_at,created_by,request_key,request_payload)
+    values(v_workspace,p_portal_workspace,p_client,btrim(p_values->>'subject'),'portal',now()+interval '48 hours',v_actor,p_key,v_payload)
+    returning id into v_id;
+    insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id)
+      values(v_workspace,v_actor,'support.portal_ticket_created','support_ticket',v_id::text);
+    perform business_access.insert_support_message(v_workspace,v_id,p_key,v_actor,'customer',false,p_values->>'body');
+    return jsonb_build_object('ok',true,'id',v_id);
+  end if;
+  if p_action is null or p_action not in ('thread','reply') then
+    return jsonb_build_object('ok',false,'reason','Unsupported portal action');
+  end if;
+  select * into v_ticket from public.workspace_support_tickets where workspace_id=v_workspace and id=(p_values->>'ticket_id')::uuid
+    and portal_workspace_id=p_portal_workspace and portal_client_id=p_client and channel='portal' and deleted_at is null for update;
+  if not found then return jsonb_build_object('ok',false,'reason','Ticket unavailable'); end if;
+  if p_action='reply' then
+    if p_key is null or v_ticket.status='resolved' then return jsonb_build_object('ok',false,'reason','This ticket cannot accept a reply'); end if;
+    if business_access.insert_support_message(v_workspace,v_ticket.id,p_key,v_actor,'customer',false,p_values->>'body') then
+      update public.workspace_support_tickets set status='open',updated_at=now() where workspace_id=v_workspace and id=v_ticket.id;
+    end if;
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('id',m.id,'body',m.body,'sender_type',m.sender_type,'created_at',m.created_at)
+    order by m.created_at,m.id),'[]') into v_list
+  from (select id,body,sender_type,created_at from public.workspace_support_messages
+    where workspace_id=v_workspace and ticket_id=v_ticket.id and not is_internal and deleted_at is null
+    order by created_at desc,id limit 200) m;
+  return jsonb_build_object('ok',true,'messages',v_list);
+exception when invalid_text_representation or check_violation or not_null_violation or invalid_parameter_value or unique_violation then
+  return jsonb_build_object('ok',false,'reason','Check the ticket details and try again');
+end;
+$function$
+
 commit;

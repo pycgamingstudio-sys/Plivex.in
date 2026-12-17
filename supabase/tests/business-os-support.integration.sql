@@ -1,11 +1,11 @@
 \set ON_ERROR_STOP on
 begin;
 set local session_replication_role=replica;
-insert into auth.users(id,email) values
- ('eeeeeeee-0000-4000-8000-000000000011','support-owner@example.test'),
- ('eeeeeeee-0000-4000-8000-000000000012','support-customer-a@example.test'),
- ('eeeeeeee-0000-4000-8000-000000000013','support-customer-b@example.test'),
- ('eeeeeeee-0000-4000-8000-000000000014','support-other-owner@example.test');
+insert into auth.users(id,email,email_confirmed_at) values
+ ('eeeeeeee-0000-4000-8000-000000000011','support-owner@example.test',now()),
+ ('eeeeeeee-0000-4000-8000-000000000012','support-customer-a@example.test',now()),
+ ('eeeeeeee-0000-4000-8000-000000000013','support-customer-b@example.test',now()),
+ ('eeeeeeee-0000-4000-8000-000000000014','support-other-owner@example.test',now());
 set local session_replication_role=origin;
 select set_config('request.jwt.claim.role','service_role',true);
 insert into public.profiles(id,role,workspace_id,email,full_name) values
