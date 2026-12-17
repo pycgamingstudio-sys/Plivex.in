@@ -169,7 +169,7 @@ begin
   if has_table_privilege('authenticated','public.workspace_cashflow_targets','INSERT') then
     raise exception 'Authenticated clients must not directly write forecast targets';
   end if;
-end $;
+end $$;
 
 rollback;
 select 'PASS partial receipts, supplier balances, currency separation, sealed workspace scope and expense coverage';
