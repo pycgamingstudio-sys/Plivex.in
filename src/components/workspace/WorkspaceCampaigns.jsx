@@ -41,6 +41,7 @@ export default function WorkspaceCampaigns(){
   const [selectedAudience,setSelectedAudience]=useState("");
   const [selectedExperiment,setSelectedExperiment]=useState("");
   const keys=useRef(new Map());
+  useEffect(()=>{setProviderBlocked(false);},[selected]);
   useEffect(()=>{let live=true;if(!ws)return;
     const requests=sources.map(([name,cols])=>supabase.from("workspace_marketing_"+name).select(cols).eq("workspace_id",ws).order("created_at",{ascending:false}).limit(200));
     requests.push(supabase.from("clients").select("id,name,company,email,phone").eq("workspace_id",ws).order("name").limit(500));
@@ -62,7 +63,7 @@ export default function WorkspaceCampaigns(){
       keys.current.delete(fingerprint);
       if(cmd==="preview")setPreview(r);
       else {if(cmd==="draft")setParams({campaign:r.id});if(cmd==="audience")setSelectedAudience(r.id);if(cmd==="experiment")setSelectedExperiment(r.id);refresh(x=>x+1);setNotice(cmd==="queue"?"Approved campaign queued. Delivery is pending.":"Saved.");}
-    }catch(issue){if(cmd==="request")setProviderBlocked(true);setError(friendlyError(issue.message));}finally{setBusy(false);}
+    }catch(issue){setError(friendlyError(issue.message));}finally{setBusy(false);}
   };
   const submit=cmd=>e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));
     if(cmd==="draft")values.schedule=new Date(values.schedule).toISOString();
