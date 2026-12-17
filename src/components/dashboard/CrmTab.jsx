@@ -77,7 +77,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     let active = true;
     if (!user?.workspace_id) { setClients([]); setClientsLoading(false); return () => { active = false; }; }
     setClientsLoading(true);
-    api.functions.invoke("workspaceRecords", { body: { table: "clients", action: "list" } })
+    api.functions.invoke("workspaceRecords", { table: "clients", action: "list" })
       .then(({ data, error }) => {
         if (error) throw error;
         if (active) setClients(Array.isArray(data?.records) ? data.records : []);
@@ -92,7 +92,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const deleteClient = async (client) => {
     if (!canManageClients) { toast({ title: "Permission required", description: "Only workspace admins and managers can delete clients.", variant: "destructive" }); return; }
     if (!(await confirm("Delete client " + client.name + "? This cannot be undone.", { title: "Delete client?", destructive: true }))) return;
-    const { data, error } = await api.functions.invoke("workspaceRecords", { body: { table: "clients", action: "delete", id: client.id } });
+    const { data, error } = await api.functions.invoke("workspaceRecords", { table: "clients", action: "delete", id: client.id });
     if (error || !data?.ok) { toast({ title: "Client could not be deleted", description: error?.message || data?.error || "Please try again.", variant: "destructive" }); return; }
     setClients((current) => current.filter((item) => item.id !== client.id));
     toast({ title: "Client deleted", description: "The workspace client record was removed." });
@@ -105,7 +105,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     if (findDuplicateClient(clients, entry, clientModal?.id)) { toast({ title: "Possible duplicate client", description: "A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate.", variant: "destructive" }); return; }
     if (!requestAction()) return;
     const values = { name: entry.name.trim(), company: entry.company?.trim() || null, email: entry.email?.trim() || null, phone: entry.phone?.trim() || null, gstin: entry.gstin?.trim().toUpperCase() || null, address: entry.address?.trim() || null };
-    const { data, error } = await api.functions.invoke("workspaceRecords", { body: { table: "clients", action: clientModal.id ? "update" : "create", ...(clientModal.id ? { id: clientModal.id } : {}), values } });
+    const { data, error } = await api.functions.invoke("workspaceRecords", { table: "clients", action: clientModal.id ? "update" : "create", ...(clientModal.id ? { id: clientModal.id } : {}), values });
     if (error || !data?.record?.id) { toast({ title: "Client could not be saved", description: error?.message || data?.error || "The workspace did not return a saved client.", variant: "destructive" }); return; }
     setClients((current) => clientModal.id
       ? current.map((client) => client.id === clientModal.id ? data.record : client)
