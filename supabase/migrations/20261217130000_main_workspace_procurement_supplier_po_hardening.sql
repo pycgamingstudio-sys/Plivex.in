@@ -73,16 +73,17 @@ begin
     return jsonb_build_object('ok',false,'reason','invalid_purchase_order');
   end if;
 
-  if p_supplier_id is not null then
-    select * into v_supplier
-    from public.suppliers
-    where workspace_id=v_workspace and id=p_supplier_id and status='approved';
-    if not found then
-      return jsonb_build_object('ok',false,'reason','approved_supplier_required');
-    end if;
-    if lower(btrim(v_supplier.supplier_name))<>lower(btrim(p_supplier_name)) then
-      return jsonb_build_object('ok',false,'reason','supplier_identity_mismatch');
-    end if;
+  if p_supplier_id is null then
+    return jsonb_build_object('ok',false,'reason','approved_supplier_required');
+  end if;
+  select * into v_supplier
+  from public.suppliers
+  where workspace_id=v_workspace and id=p_supplier_id and status='approved';
+  if not found then
+    return jsonb_build_object('ok',false,'reason','approved_supplier_required');
+  end if;
+  if lower(btrim(v_supplier.supplier_name))<>lower(btrim(p_supplier_name)) then
+    return jsonb_build_object('ok',false,'reason','supplier_identity_mismatch');
   end if;
 
   v_fingerprint:=md5(jsonb_build_object(
