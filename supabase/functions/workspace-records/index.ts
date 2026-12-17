@@ -42,7 +42,6 @@ const validateQuotationValues = (value: unknown) => {
     if (row[field] !== undefined && (!Number.isFinite(Number(row[field])) || Number(row[field]) < 0)) return `Invalid quotation amount: ${field}.`;
   }
   if (row.pct_discount !== undefined && Number(row.pct_discount) > 100) return "Quotation percentage discount cannot exceed 100%.";
-  if (row.status !== undefined && !["draft", "sent", "accepted", "rejected", "expired", "converted"].includes(String(row.status))) return "Invalid quotation status.";
   if (row.design !== undefined && !["classic", "modern", "minimal", "executive", "elegant"].includes(String(row.design))) return "Unsupported quotation design.";
   for (const field of ["tax_context", "tax_estimate"]) {
     const maxBytes = field === "tax_estimate" ? 12000 : 16000;
