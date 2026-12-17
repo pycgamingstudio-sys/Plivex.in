@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet } from "lucide-react";
 import ClientRiskBadge from "@/components/ClientRiskBadge";
-import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey } from "@/lib/stores";
+import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent, subPill, Empty } from "@/lib/dashboardData";
 import { paginate, totalPages } from "@/lib/paging";
@@ -13,6 +13,7 @@ import SummaryCard from "@/components/dashboard/SummaryCard";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
 import { findDuplicateClient, appendLeadTimeline } from "@/global/crm/client-directory.js";
 import { supabase } from "@/api/backendClient";
+import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 
 const STAGES = ["New Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
 const blankClient = { name: "", company: "", email: "", phone: "", gstin: "", address: "" };
@@ -40,7 +41,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const recordedLeadAmount = (lead) => /^[A-Z]{3}$/.test(String(lead?.currencyCode || "").trim().toUpperCase())
     ? money2(lead.value, String(lead.currencyCode).trim().toUpperCase())
     : "Currency not recorded";
-  const { requestAction } = usePaywall();
+  const { requestAction, canAccess, openPaywall } = usePaywall();
   const [sub, setSub] = useState(initialSub === "leads" ? "leads" : "clients");
   useEffect(() => {
     if (initialSub) setSub(initialSub === "leads" ? "leads" : "clients");
@@ -55,6 +56,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
   const [convertingLeadId, setConvertingLeadId] = useState("");
+  const [quotationLead, setQuotationLead] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -97,7 +99,9 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     if (!user?.workspace_id || !lead?.id || convertingLeadId) return;
     setConvertingLeadId(lead.id);
     try {
-      const { data, error } = await supabase.rpc("main_workspace_convert_lead_to_client", { p_workspace_id: user.workspace_id, p_lead_id: lead.id });
+      const persistedId = await persistedRecordId(lead.id);
+      if (!persistedId) throw new Error("This lead is still syncing. Wait a moment and try again.");
+      const { data, error } = await supabase.rpc("main_workspace_convert_lead_to_client", { p_workspace_id: user.workspace_id, p_lead_id: persistedId });
       if (error) throw error;
       if (data?.ok !== true) throw new Error(data?.reason || "Lead could not be converted to a customer.");
       const [nextClients, nextLeads] = await Promise.all([refreshWorkspaceKey(KEYS.clients), refreshWorkspaceKey(KEYS.leads)]);
@@ -266,7 +270,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                         <p className="mt-1 text-[12px] font-bold text-[#1749D8]">{recordedLeadAmount(l)}</p>
                         {l.stage === "Lost" && l.lostReason && <p className="mt-1 rounded-md bg-rose-50 px-2 py-1 text-[10px] text-rose-700">Lost reason: {l.lostReason}</p>}
                         {Array.isArray(l.activityTimeline) && l.activityTimeline.length > 0 && <details className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5"><summary className="cursor-pointer text-[10px] font-semibold text-slate-600">Activity history · {l.activityTimeline.length}</summary><ol className="mt-2 space-y-1.5">{l.activityTimeline.slice(-5).reverse().map((event, index) => <li key={String(event.at || index) + "-" + index} className="text-[10px] text-slate-500"><span className="font-semibold text-slate-700">{event.label || event.type}</span><span className="ml-1">{event.at ? new Date(event.at).toLocaleString() : ""}</span>{event.reason && <p className="text-rose-700">Reason: {event.reason}</p>}</li>)}</ol></details>}
-                        {stage === "Won" && <div className="mt-2 flex flex-wrap gap-1"><button type="button" disabled={convertingLeadId === l.id} onClick={() => convertWonLeadToCustomer(l)} className="rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 disabled:opacity-50">{convertingLeadId === l.id ? "Converting…" : "Convert to customer"}</button><button type="button" onClick={() => invoiceFor(l)} className="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-semibold text-blue-700">Create invoice</button></div>}
+                        {stage === "Won" && <div className="mt-2 flex flex-wrap gap-1"><button type="button" disabled={convertingLeadId === l.id} onClick={() => convertWonLeadToCustomer(l)} className="rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 disabled:opacity-50">{convertingLeadId === l.id ? "Converting…" : "Convert to customer"}</button><button type="button" onClick={() => invoiceFor(l)} className="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-semibold text-blue-700">Create invoice</button><button type="button" onClick={() => setQuotationLead(l)} className="rounded-md bg-indigo-50 px-2 py-1 text-[9px] font-semibold text-indigo-700">Create quotation</button></div>}
                         <div className="mt-2 flex flex-wrap gap-1">
                           {STAGES.filter((s) => s !== stage).map((s) => <button key={s} onClick={() => moveLead(l.id, s)} className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600 hover:bg-slate-200">→ {s}</button>)}
                           <button onClick={() => { if (window.confirm("Delete lead " + l.name + "? This cannot be undone.")) persistLeads(removeItem(KEYS.leads, l.id)); }} className="rounded-md bg-red-50 px-2 py-1 text-[9px] font-semibold text-red-500 hover:bg-red-100" aria-label={"Delete lead " + l.name}>Delete</button>
@@ -284,6 +288,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
 
       {clientModal && <ClientModal value={clientModal} onClose={() => setClientModal(null)} onSave={saveClient} registrationLabel={registrationLabel} />}
       {leadModal && <LeadModal currencyCode={currencyCode} onClose={() => setLeadModal(false)} onSave={saveLead} />}
+      {quotationLead && <QuotationModal workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} initialClient={quotationLead} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs require an eligible plan.")} onClose={() => setQuotationLead(null)} onSave={(quotation) => { if (!requestAction()) return; saveList(KEYS.quotations, [quotation, ...loadList(KEYS.quotations)]); setQuotationLead(null); window.alert("Quotation created for " + quotation.clientName + "."); }} />}
     </div>
   );
 }
