@@ -58,6 +58,18 @@ test("quotations can select saved products and services without changing the tax
   assert.match(quotation, /workspace-quotation-tax/);
 });
 
+test("quotation workspace mapper preserves customer, commercial terms, discounts and presentation after reload", () => {
+  for (const field of ["client_email", "business_name", "shipping", "flat_discount", "pct_discount", "payment_instructions", "terms", "notes", "attachment_name", "signature", "design", "tax_context"]) {
+    assert.ok(records.includes(field), "workspace-records field: " + field);
+    assert.ok(stores.includes(field), "workspace mapper field: " + field);
+  }
+  assert.match(stores, /clientEmail: str\(r\.client_email\)/);
+  assert.match(stores, /terms: str\(r\.terms\)/);
+  assert.match(stores, /taxContext: r\.tax_context/);
+  assert.match(records, /validateQuotationValues/);
+  assert.match(records, /pct_discount.*100/);
+});
+
 test("new quotations remain drafts and never display fabricated payment accounts", () => {
   assert.match(quotation, /status: "draft"/);
   assert.match(quotation, /QTN-\$\{new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/);
