@@ -8,10 +8,11 @@ import { Button } from "@/components/ui/button";
 
 const field="block w-full rounded-lg border p-2 text-sm";
 const panel="space-y-3 rounded-xl border bg-white p-4";
-const baseStages=[{name:"New",kind:"open",probability:10},{name:"Proposal",kind:"open",probability:50},{name:"Won",kind:"won",probability:100},{name:"Lost",kind:"lost",probability:0}];
+const baseStages=[{name:"New",kind:"open",probability:10,required_fields:[]},{name:"Proposal",kind:"open",probability:50,required_fields:[]},{name:"Won",kind:"won",probability:100,required_fields:[]},{name:"Lost",kind:"lost",probability:0,required_fields:[]}];
 const baseScoring={email:15,phone:20,company:15,requirement:20,value:20,followup:10};
 const money=(value,currency)=>currency?new Intl.NumberFormat(undefined,{style:"currency",currency}).format(Number(value || 0)):"Currency missing";
-const stageLabel=stage=>stage?.kind==="won"?"Won (100%)":stage?.kind==="lost"?"Lost (0%)":stage?.name || "Open";
+const stageLabel=stage=>stage?.kind==="won" || /stage.*three.*one.*one.*100.*probability/i.test(stage?.name||"")?"Won (100%)":stage?.kind==="lost"?"Lost (0%)":stage?.name || "Open";
+const stageGateFields=[["email","Email"],["phone","Phone"],["company","Company"],["requirement","Requirement"],["value","Positive deal value"],["next_follow_up_at","Next follow-up date"]];
 function scenarioRows(deals=[]){
   const currencies=new Map();
   for(const deal of deals.filter(item=>item.kind==="open")){
@@ -51,13 +52,14 @@ function PipelineEditor({pipeline,members,onSave,busy}) {
       p_scoring:Object.fromEntries(Object.keys(baseScoring).map(k=>[k,Number(f.get("score-"+k))])),p_pool:f.getAll("member"),p_capture:f.has("capture")},id);
   }}>
     <label>Pipeline name<input required maxLength={80} className={field} name="name" defaultValue={pipeline?.name}/></label>
-    {steps.map((stage,i)=><fieldset key={i} className="grid gap-2 sm:grid-cols-3"><legend>Stage {i+1}</legend>
+    {steps.map((stage,i)=><fieldset key={i} className="grid gap-2 sm:grid-cols-3"><legend>{stageLabel(stage)}</legend>
       <label>Stage name<input className={field} required maxLength={48} value={stage.name} onChange={e=>update(i,{name:e.target.value})}/></label>
       <label>Outcome<select className={field} value={stage.kind} onChange={e=>update(i,{kind:e.target.value})}><option value="open">Open</option><option value="won">Won</option><option value="lost">Lost</option></select></label>
       <label>Default probability %<input className={field} type="number" min={0} max={100} required value={stage.probability} onChange={e=>update(i,{probability:Number(e.target.value)})}/></label>
+      <div className="sm:col-span-3"><p className="mb-1 text-xs font-semibold text-slate-600">Required before entering this stage</p><div className="grid grid-cols-2 gap-2 sm:grid-cols-3">{stageGateFields.map(([key,label])=><label key={key} className="flex items-center gap-2 text-xs"><input type="checkbox" checked={(stage.required_fields||[]).includes(key)} onChange={e=>update(i,{required_fields:e.target.checked?[...(stage.required_fields||[]),key]:(stage.required_fields||[]).filter(item=>item!==key)})}/>{label}</label>)}</div></div>
       {i>0 && <button type="button" onClick={()=>setSteps(items=>items.filter((_,k)=>i!==k))}>Remove stage {i+1}</button>}
     </fieldset>)}
-    <Button type="button" onClick={()=>setSteps(v=>[...v,{name:"",kind:"open",probability:0}])}>Add stage</Button>
+    <Button type="button" onClick={()=>setSteps(v=>[...v,{name:"",kind:"open",probability:0,required_fields:[]}])}>Add stage</Button>
     <fieldset><legend>Lead scoring points</legend><div className="grid grid-cols-2 gap-2">{Object.keys(baseScoring).map(k=><label key={k}>{k}<input className={field} type="number" min={0} max={99} required name={"score-"+k} defaultValue={pipeline?.scoring?.[k] ?? baseScoring[k]}/></label>)}</div></fieldset>
     <fieldset><legend>Rotate assignments between</legend>{members.map(m=><label key={m.user_id} className="block"><input type="checkbox" name="member" value={m.user_id} defaultChecked={pipeline?.assignment_pool?.includes(m.user_id)}/> {m.name}</label>)}</fieldset>
     <label className="block"><input type="checkbox" name="capture" defaultChecked={Boolean(pipeline?.capture_key)}/> Enable public lead form</label>
@@ -71,17 +73,26 @@ export default function WorkspacePipelines() {
   useEffect(()=>{
     if(!ws)return;let live=true;setState({loading:true});setError("");
     Promise.all([supabase.from("workspace_sales_pipelines").select("id,name,stages,scoring,assignment_pool,capture_key").eq("workspace_id",ws).order("name"),
-      supabase.from("leads").select("id,name").eq("workspace_id",ws).order("name").limit(500),
+      supabase.from("leads").select("id,name,email,phone,company,requirement,value,next_follow_up_at").eq("workspace_id",ws).order("name").limit(500),
       supabase.from("workspace_members").select("user_id,name").eq("workspace_id",ws).eq("status","active"),
       supabase.rpc("main_workspace_pipeline_report",{p_workspace:ws,p_pipeline:selected}),
       selected?supabase.rpc("main_workspace_pipeline_funnel",{p_workspace:ws,p_pipeline:selected}):{data:[]},
-    ]).then(([p,l,m,r,f])=>{if(!live)return;
-      if([p,l,m,r,f].some(x=>x.error))setError("Could not load pipeline records. Check your access or retry.");
-      setState({pipelines:p.data||[],leads:l.data||[],members:m.data||[],report:r.data||{},funnel:f.data||[]});});
+      supabase.from("lead_activities").select("lead_id,activity_type,body,created_at,created_by").eq("workspace_id",ws).eq("activity_type","stage_change").order("created_at",{ascending:false}).limit(50),
+      supabase.from("workspace_sales_deals").select("lead_id,stage,expected_close,updated_at,pipeline_id").eq("workspace_id",ws).is("deleted_at",null).limit(500),
+    ]).then(([p,l,m,r,f,h,d])=>{if(!live)return;
+      if([p,l,m,r,f,h,d].some(x=>x.error))setError("Could not load pipeline records. Check your access or retry.");
+      setState({pipelines:p.data||[],leads:l.data||[],members:m.data||[],report:r.data||{},funnel:f.data||[],history:h.data||[],deals:d.data||[]});});
     return ()=>{live=false;};
   },[ws,selected,refresh]);
   const keys=useRef(new Map());
   const save=async (rpc,values,next)=>{
+    if(rpc==="main_workspace_save_deal"){
+      const stage=pipelineForSave?.stages?.find(item=>item.name===values.p_stage);
+      const lead=state.leads?.find(item=>item.id===values.p_lead);
+      const missing=(stage?.required_fields||[]).filter(key=>key==="value"?!(Number(lead?.value)>0):!String(lead?.[key]??"").trim());
+      if(missing.length){setError("This stage requires: "+missing.map(key=>stageGateFields.find(item=>item[0]===key)?.[1]||key).join(", ")+". Complete the lead details before moving the deal.");return;}
+      if(stage?.kind==="lost" && !String(values.p_reason||"").trim()){setError("Add a Lost reason before closing this deal as Lost.");return;}
+    }
     const key=JSON.stringify([ws,rpc,values]);
     if(rpc==="main_workspace_save_deal"){if(!keys.current.has(key))keys.current.set(key,crypto.randomUUID());values.p_key=keys.current.get(key); }
     setBusy(true);setError("");setNotice("");
@@ -90,7 +101,10 @@ export default function WorkspacePipelines() {
       if(next)setParams({pipeline:next});setNotice("Saved.");setRefresh(v=>v+1);
     }catch(issue){setError(issue.message || "Could not save.");}finally{setBusy(false);}
   };
-  const pipeline=state.pipelines?.find(p=>p.id===selected), members=state.members||[],report=state.report||{};
+  const pipeline=state.pipelines?.find(p=>p.id===selected), pipelineForSave=pipeline, members=state.members||[],report=state.report||{};
+  const leadName=id=>state.leads?.find(item=>item.id===id)?.name||"Lead";
+  const today=new Date().toISOString().slice(0,10);
+  const riskDeals=(state.deals||[]).filter(d=>(!selected||d.pipeline_id===selected) && (d.expected_close && d.expected_close<today || d.updated_at && Date.parse(d.updated_at)<Date.now()-14*86400000));
   const owner=id=>members.find(m=>m.user_id===id)?.name || "Unassigned";
   const embeddable=pipeline?.capture_key && window.location.origin+"/lead-form/"+pipeline.capture_key;
   return <PageShell title="Sales pipelines" subtitle="Manage stages, deals and conversion forecasts." group="customers">
@@ -110,6 +124,8 @@ export default function WorkspacePipelines() {
         <label>Expected close date<input name="close" type="date" className={field}/></label><label>Lost reason<input name="reason" maxLength={240} className={field}/></label>
         <label>Owner<select name="owner" className={field}><option value="">Keep current owner</option>{members.map(m=><option key={m.user_id} value={m.user_id}>{m.name}</option>)}</select></label>
         <label className="block"><input type="checkbox" name="rotate"/> Assign next person in rotation</label><Button disabled={busy}>Save deal</Button></form>}
+      {riskDeals.length>0 && <section className={panel}><h2 className="font-semibold">Deal risk and stagnation alerts</h2>{riskDeals.map(d=><p key={d.lead_id}>{leadName(d.lead_id)} · {d.expected_close&&d.expected_close<today?"Expected close date passed":"No stage update for 14+ days"} · Last update {new Date(d.updated_at).toLocaleDateString()}</p>)}</section>}
+      {pipeline && <section className={panel}><h2 className="font-semibold">Stage-change audit history</h2>{!state.history?.length?<p>No stage changes recorded yet.</p>:state.history.slice(0,30).map(item=><p key={item.created_at+item.lead_id}>{leadName(item.lead_id)} · {item.body} · {new Date(item.created_at).toLocaleString()}</p>)}</section>}
       <section className={panel}><h2 className="font-semibold">Weighted sales forecast</h2><p>Formula: deal value × win probability ÷ 100. Currency totals remain separate; no exchange-rate conversion is implied.</p><Forecast report={report}/>
         {scenarioRows(report.deals).length>0 && <div className="mt-3 space-y-3">{scenarioRows(report.deals).map(row=><article key={row.currency_code} className="rounded-lg border bg-slate-50 p-3"><h3 className="font-semibold">{row.currency_code}</h3><div className="mt-2 grid gap-2 sm:grid-cols-3"><p><span className="block text-xs text-slate-500">Commit (80%+ probability)</span><strong>{money(row.commit,row.currency_code)}</strong></p><p><span className="block text-xs text-slate-500">Best Case (50%+ probability)</span><strong>{money(row.best_case,row.currency_code)}</strong></p><p><span className="block text-xs text-slate-500">Pipeline (all open deal value)</span><strong>{money(row.pipeline,row.currency_code)}</strong></p></div></article>)}</div>}
         {report.deals?.map(d=><p key={d.lead_id}>{d.name} · {d.kind==="won"?"Won (100%)":d.kind==="lost"?"Lost (0%)":d.stage} · {money(d.value,d.currency_code)} × {d.probability}% · score {d.score}{d.expected_close?" · due "+d.expected_close:""}</p>)}
