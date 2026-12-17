@@ -2,9 +2,11 @@ import PageShell from "@/components/PageShell";
 import { useCallback,useEffect,useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
-import { KEYS, loadList } from "@/lib/stores";
+import { KEYS, loadList, loadState } from "@/lib/stores";
+import { createCreditDebitNotePdfBlob } from "@/lib/creditDebitNotePdf";
+import { downloadPdfFile } from "@/lib/pdfFileActions";
 import WorkspaceFulfilment from "./WorkspaceFulfilment.jsx";
-import { ClipboardList,PackageCheck,ReceiptText,Plus,Trash2 } from "lucide-react";
+import { ClipboardList,PackageCheck,ReceiptText,Plus,Trash2,Download } from "lucide-react";
 
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
@@ -21,7 +23,7 @@ export default function WorkspaceSalesDocuments(){
  const [challanDetails,setChallanDetails]=useState({deliveryAddress:"",transporterName:"",transporterId:"",vehicleNumber:"",trackingReference:""});const [challanQuantities,setChallanQuantities]=useState({});
  const [challanOrder,setChallanOrder]=useState("");
  const [noteForm,setNoteForm]=useState({invoiceId:"",type:"credit",reason:"",amount:""});
- const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
+ const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");const [downloadingNoteId,setDownloadingNoteId]=useState("");
  const [orderKey,setOrderKey]=useState(()=>crypto.randomUUID());const [noteKey,setNoteKey]=useState(()=>crypto.randomUUID());const [challanKeys,setChallanKeys]=useState({});
  const load=useCallback(async()=>{
   if(!workspaceId)return;
@@ -51,6 +53,7 @@ export default function WorkspaceSalesDocuments(){
  const noteTaxable=noteTaxRate>0?Number((noteGross/(1+noteTaxRate)).toFixed(4)):Number(noteGross.toFixed(4));
  const noteTax=Number((noteGross-noteTaxable).toFixed(2));
  const createNote=async e=>{e.preventDefault();if(noteForm.type==="credit"&&noteGross>remainingCredit){setError("Credit note amount exceeds the remaining invoice balance.");return;}const ok=await run(()=>rpc("main_workspace_create_credit_debit_note_v2",{p_workspace_id:workspaceId,p_invoice_id:noteForm.invoiceId,p_note_type:noteForm.type,p_reason:noteForm.reason,p_taxable_amount:noteTaxable,p_tax_amount:noteTax,p_idempotency_key:noteKey}),"Credit/debit note draft created with source-invoice tax breakdown.");if(ok)setNoteKey(crypto.randomUUID());};
+ const downloadNote=async note=>{const invoice=invoices.find(item=>item.id===note.invoice_id);if(!invoice){setError("The source invoice could not be loaded. Refresh the Sell workspace and retry.");return;}setDownloadingNoteId(note.id);setError("");setNotice("");try{const business=loadState(KEYS.businessProfile,{})||{};const blob=await createCreditDebitNotePdfBlob({note,invoice,business});const filename=`Plivex_${note.note_type==="credit"?"Credit_Note":"Debit_Note"}_${String(note.note_number||"NOTE").replace(/[^a-zA-Z0-9]+/g,"-")}.pdf`;downloadPdfFile(blob,filename);setNotice(`${note.note_type==="credit"?"Credit":"Debit"} note PDF prepared.`);}catch(failure){setError(failure.message||"Could not prepare the note PDF.");}finally{setDownloadingNoteId("");}};
  const addItem=()=>setOrderForm(v=>({...v,items:[...v.items,blankItem()]}));
  const setItem=(idx,key,value)=>setOrderForm(v=>({...v,items:v.items.map((item,i)=>i===idx?{...item,[key]:value}:item)}));
  const selectService=(idx,id)=>{const service=serviceItems.find(item=>item.id===id);if(!service)return;setOrderForm(v=>({...v,items:v.items.map((item,i)=>i===idx?{...item,description:service.name,unitPrice:String(service.rate??0),stockId:""}:item)}));};
@@ -90,7 +93,7 @@ export default function WorkspaceSalesDocuments(){
     <button className={button+" sm:col-span-2"} disabled={busy||!noteForm.invoiceId}>Create note draft</button>
    </form>}
    {!canCreateNotes&&<p className="mt-3 text-xs text-slate-500">Creating credit/debit notes requires admin, manager or accountant access.</p>}
-   <div className="mt-4 space-y-2">{notes.map(n=><div key={n.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{n.note_number} · {n.note_type==="credit"?"Credit note":"Debit note"} · Invoice {n.invoice_number} · {n.currency_code} {n.amount} (Taxable {n.taxable_amount||n.amount} + Tax {n.tax_amount||0}) · {n.status} · {n.created_at?new Date(n.created_at).toLocaleDateString():"—"}</span>{n.status==="draft"&&canCreateNotes&&<button className={outline} disabled={busy} onClick={()=>status("credit_debit_note",n.id,"issued","Note issued and audit recorded.")}>Issue note</button>}</div>)}{!notes.length&&<p className="text-xs text-slate-500">No credit/debit notes yet.</p>}</div>
+   <div className="mt-4 space-y-2">{notes.map(n=><div key={n.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span className="min-w-0 flex-1">{n.note_number} · {n.note_type==="credit"?"Credit note":"Debit note"} · Invoice {n.invoice_number} · {n.currency_code} {n.amount} (Taxable {n.taxable_amount||n.amount} + Tax {n.tax_amount||0}) · {n.status} · {n.created_at?new Date(n.created_at).toLocaleDateString():"—"}</span><div className="flex flex-wrap gap-2"><button type="button" className={outline} disabled={Boolean(downloadingNoteId)} onClick={()=>downloadNote(n)}><Download className="mr-1 inline h-3.5 w-3.5"/>{downloadingNoteId===n.id?"Preparing…":"PDF"}</button>{n.status==="draft"&&canCreateNotes&&<><button type="button" className={outline} disabled={busy} onClick={()=>status("credit_debit_note",n.id,"issued","Note issued and audit recorded.")}>Issue note</button><button type="button" className={outline} disabled={busy} onClick={()=>status("credit_debit_note",n.id,"cancelled","Draft note cancelled.")}>Cancel draft</button></>}</div></div>)}{!notes.length&&<p className="text-xs text-slate-500">No credit/debit notes yet.</p>}</div>
   </section>
   {(error||notice)&&<p role={error?"alert":"status"} className={"rounded-lg p-3 text-sm "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-800")}>{error||notice}</p>}
  </PageShell>;
