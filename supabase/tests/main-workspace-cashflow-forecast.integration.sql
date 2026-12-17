@@ -76,6 +76,9 @@ declare
   ageing jsonb;
   supplier_id constant text := 'f0123456-1000-4000-8000-000000000004';
   supplier_row jsonb;
+  plan jsonb;
+  scenario_id uuid;
+  target_id uuid;
 begin
   forecast:=public.main_workspace_cashflow_forecast('cccccccc-cccc-4ccc-8ccc-cccccccccccc');
   select value into cad from jsonb_array_elements(forecast->'forecast')
@@ -123,7 +126,48 @@ begin
   if public.main_workspace_party_balance_aging('dddddddd-dddd-4ddd-8ddd-dddddddddddd')->>'ok' is distinct from 'false' then
     raise exception 'Cross-workspace ageing request must be denied';
   end if;
-end $$;
+
+  plan:=public.main_workspace_forecast_plan(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc','save_scenario',
+    jsonb_build_object('name','Conservative','receivables_adjustment_pct',-10,
+      'payables_adjustment_pct',10,'expenses_adjustment_pct',15));
+  if plan->>'ok' is distinct from 'true' then raise exception 'Scenario save failed: %',plan; end if;
+  scenario_id:=(plan->>'id')::uuid;
+
+  plan:=public.main_workspace_forecast_plan(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc','save_target',
+    jsonb_build_object('month',date_trunc('month',current_date)::date,
+      'currency_code','CAD','target_net',25));
+  if plan->>'ok' is distinct from 'true' then raise exception 'Target save failed: %',plan; end if;
+  target_id:=(plan->>'id')::uuid;
+
+  plan:=public.main_workspace_forecast_plan(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc','save_target',
+    jsonb_build_object('month',date_trunc('month',current_date)::date,
+      'currency_code','CAD','target_net',30));
+  if plan->>'ok' is distinct from 'true' or (select count(*) from public.workspace_cashflow_targets
+    where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and month=date_trunc('month',current_date)::date and currency_code='CAD')<>1 then
+    raise exception 'Target update must upsert the same month and currency';
+  end if;
+
+  plan:=public.main_workspace_forecast_plan(
+    'cccccccc-cccc-4ccc-8ccc-cccccccccccc','list','{}'::jsonb);
+  if not (plan->'scenarios' @> jsonb_build_array(jsonb_build_object('id',scenario_id))) then
+    raise exception 'Saved scenario is missing from the workspace plan list';
+  end if;
+  if not (plan->'targets' @> jsonb_build_array(jsonb_build_object('id',target_id,'target_net',30))) then
+    raise exception 'Saved target is missing or has the wrong value';
+  end if;
+  if public.main_workspace_forecast_plan(
+    'dddddddd-dddd-4ddd-8ddd-dddddddddddd','save_scenario',
+    jsonb_build_object('name','Forbidden','receivables_adjustment_pct',0,
+      'payables_adjustment_pct',0,'expenses_adjustment_pct',0))->>'reason' is distinct from 'forbidden' then
+    raise exception 'Cross-workspace forecast plan write must be denied';
+  end if;
+  if has_table_privilege('authenticated','public.workspace_cashflow_targets','INSERT') then
+    raise exception 'Authenticated clients must not directly write forecast targets';
+  end if;
+end $;
 
 rollback;
 select 'PASS partial receipts, supplier balances, currency separation, sealed workspace scope and expense coverage';
