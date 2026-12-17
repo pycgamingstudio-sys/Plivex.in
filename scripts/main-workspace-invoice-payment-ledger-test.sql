@@ -48,6 +48,7 @@ on conflict (id) do update set total=excluded.total,status='Pending',is_draft=fa
 
 \i supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql
 \i supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql
+\i supabase/migrations/20261217240000_main_workspace_invoice_payment_reversals.sql
 
 insert into public.invoices(id,workspace_id,number,status,is_draft,total,currency)
 values ('20000000-0000-4000-8000-000000000012','payment-test-workspace','INV-BANK-001','Pending',false,80,'INR')
@@ -58,7 +59,7 @@ on conflict (id) do update set amount=80,status='unmatched',direction='credit',c
 
 set request.jwt.claim.sub='00000000-0000-4000-8000-000000000011';
 do $invoice_payment_ledger$
-declare v_result jsonb; v_duplicate jsonb; v_overpay jsonb; v_invalid jsonb; v_bank jsonb; v_bank_duplicate jsonb; v_bank_over jsonb;
+declare v_result jsonb; v_duplicate jsonb; v_overpay jsonb; v_invalid jsonb; v_bank jsonb; v_bank_duplicate jsonb; v_bank_over jsonb; v_reversal jsonb; v_reversal_duplicate jsonb; v_reversal_over jsonb;
 begin
  v_invalid:=public.main_workspace_record_invoice_payment(
   'payment-test-workspace','20000000-0000-4000-8000-000000000011',1.001,'INR',current_date,'cash','','',
@@ -140,6 +141,37 @@ begin
  end if;
  if (select status from public.invoices where id='20000000-0000-4000-8000-000000000011')<>'Paid' then
    raise exception 'invoice status did not update after full payment';
+ end if;
+ update public.profiles set role='employee' where id='00000000-0000-4000-8000-000000000011';
+ v_reversal:=public.main_workspace_reverse_invoice_payment(
+  'payment-test-workspace',(v_result->'payment'->>'id')::uuid,10,current_date,'Customer overpayment correction','REFUND-001',
+  '30000000-0000-4000-8000-000000000018');
+ if v_reversal->>'reason'<>'forbidden' then raise exception 'employee role unexpectedly reversed a payment: %',v_reversal; end if;
+ update public.profiles set role='accountant' where id='00000000-0000-4000-8000-000000000011';
+ v_reversal:=public.main_workspace_reverse_invoice_payment(
+  'payment-test-workspace',(v_result->'payment'->>'id')::uuid,20,current_date,'Customer overpayment correction','REFUND-001',
+  '30000000-0000-4000-8000-000000000018');
+ if coalesce((v_reversal->>'ok')::boolean,false) is not true or (v_reversal->>'outstanding_amount')::numeric<>20
+   or v_reversal->>'invoice_status'<>'Pending' then
+  raise exception 'partial payment reversal did not reopen the outstanding balance: %',v_reversal;
+ end if;
+ v_reversal_duplicate:=public.main_workspace_reverse_invoice_payment(
+  'payment-test-workspace',(v_result->'payment'->>'id')::uuid,20,current_date,'Customer overpayment correction','REFUND-001',
+  '30000000-0000-4000-8000-000000000018');
+ if coalesce((v_reversal_duplicate->>'duplicate')::boolean,false) is not true then
+  raise exception 'payment reversal idempotent retry failed: %',v_reversal_duplicate;
+ end if;
+ v_reversal_over:=public.main_workspace_reverse_invoice_payment(
+  'payment-test-workspace',(v_result->'payment'->>'id')::uuid,41,current_date,'Excess reversal attempt','REFUND-002',
+  '30000000-0000-4000-8000-000000000019');
+ if v_reversal_over->>'reason'<>'reversal_exceeds_unreversed_payment' then
+  raise exception 'reversal beyond original receipt was not rejected: %',v_reversal_over;
+ end if;
+ v_result:=public.main_workspace_record_invoice_payment(
+  'payment-test-workspace','20000000-0000-4000-8000-000000000011',20,'INR',current_date,'cash','CASH-003','Replacement receipt',
+  '30000000-0000-4000-8000-000000000020');
+ if v_result->>'invoice_status'<>'Paid' or (v_result->>'outstanding_amount')::numeric<>0 then
+  raise exception 'new receipt after reversal did not restore invoice balance: %',v_result;
  end if;
  begin
   update public.invoices set status='Pending' where id='20000000-0000-4000-8000-000000000011';
