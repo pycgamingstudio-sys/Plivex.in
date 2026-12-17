@@ -32,3 +32,26 @@ test("CRM client and lead mutations remain scoped to the active workspace", () =
   assert.match(source, /\.eq\("id",lead\.id\)/);
   assert.match(source, /\.eq\("id",client\.id\)/);
 });
+
+const clientPanel = readFileSync(new URL("../../components/workspace/WorkspaceCRMPanel.jsx", import.meta.url), "utf8");
+const dashboardCrm = readFileSync(new URL("../../components/dashboard/CrmTab.jsx", import.meta.url), "utf8");
+
+test("Clients directory provides real filters, sorting and safe export in both CRM surfaces", () => {
+  for (const source of [clientPanel, dashboardCrm]) {
+    assert.match(source, /filterAndSortClients/);
+    assert.match(source, /toClientCsv/);
+    assert.match(source, /Export CSV/);
+    assert.match(source, /companies/);
+    assert.match(source, /individuals/);
+    assert.match(source, /name-asc/);
+  }
+});
+
+test("Workspace Clients preserve tenant scoping and expose a customer 360 view", () => {
+  assert.match(clientPanel, /\.eq\("workspace_id",workspaceId\)/);
+  assert.match(clientPanel, /Customer 360/);
+  assert.match(clientPanel, /leads\.filter\(l=>l\.client_id===c\.id\)/);
+  assert.match(clientPanel, /findDuplicateClient\(clients,f,f\.id\|\|null\)/);
+  assert.match(clientPanel, /mailto:/);
+  assert.match(clientPanel, /tel:/);
+});
