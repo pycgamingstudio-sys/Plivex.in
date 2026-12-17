@@ -6,7 +6,7 @@ const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text
 const primary="rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 
-export default function WorkspaceInventoryCounts({user,warehouses=[]}){
+export default function WorkspaceInventoryCounts({user,warehouses=[],stock=[]}){
  const workspaceId=user?.workspace_id;
  const [counts,setCounts]=useState([]);
  const [selectedId,setSelectedId]=useState("");
@@ -14,6 +14,7 @@ export default function WorkspaceInventoryCounts({user,warehouses=[]}){
  const [warehouseId,setWarehouseId]=useState("");
  const [countNumber,setCountNumber]=useState("COUNT-"+new Date().toISOString().slice(0,10).replaceAll("-","")+"-"+String(Date.now()).slice(-4));
  const [approvalReason,setApprovalReason]=useState("");
+ const hasCountableStock=stock.some(item=>item.warehouse_id===warehouseId);
  const [creating,setCreating]=useState(false);
  const [busy,setBusy]=useState(false);
  const [error,setError]=useState("");
@@ -33,13 +34,12 @@ export default function WorkspaceInventoryCounts({user,warehouses=[]}){
  const selected=counts.find(item=>item.id===selectedId)||counts[0]||null;
  const lines=selected?.lines||[];
  const complete=lines.length>0&&lines.every(line=>line.counted_quantity!==null&&line.counted_quantity!==undefined);
- const variance=useMemo(()=>lines.reduce((sum,line)=>sum+(line.counted_quantity==null?0:Number(line.variance_quantity)||0),0),[lines]);
-
+ 
  useEffect(()=>{
   if(!selected)return;
   setSelectedId(selected.id);
   setLineValues(Object.fromEntries((selected.lines||[]).map(line=>[line.stock_id,line.counted_quantity==null?"":String(line.counted_quantity)])));
- },[selected?.id,selected?.status,selected?.lines?.length]);
+ },[selected?.id,selected?.status,selected?.lines]);
 
  const call=async(name,args)=>{
   const {data,error}=await supabase.rpc(name,args);
@@ -83,9 +83,9 @@ export default function WorkspaceInventoryCounts({user,warehouses=[]}){
   {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-xs text-red-700">{error}</p>}
   {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-xs text-emerald-800">{notice}</p>}
   {creating&&<form onSubmit={create} className="grid gap-2 rounded-xl border border-blue-100 bg-blue-50/40 p-3 sm:grid-cols-[1fr_1fr_auto]">
-   <label className="text-xs font-semibold text-slate-600">Warehouse<select required className={field+" mt-1"} value={warehouseId} onChange={e=>setWarehouseId(e.target.value)}><option value="">Select active warehouse</option>{warehouses.filter(w=>w.is_active).map(w=><option key={w.id} value={w.id}>{w.name} · {w.code}</option>)}</select></label>
+   <label className="text-xs font-semibold text-slate-600">Warehouse<select required className={field+" mt-1"} value={warehouseId} onChange={e=>setWarehouseId(e.target.value)}><option value="">Select active warehouse</option>{warehouses.filter(w=>w.is_active&&stock.some(item=>item.warehouse_id===w.id)).map(w=><option key={w.id} value={w.id}>{w.name} · {w.code}</option>)}</select></label>
    <label className="text-xs font-semibold text-slate-600">Count reference<input required maxLength={80} className={field+" mt-1"} value={countNumber} onChange={e=>setCountNumber(e.target.value)}/></label>
-   <button className={primary+" self-end"} disabled={busy||!warehouseId||!countNumber.trim()}>Create count</button>
+   <button className={primary+" self-end"} disabled={busy||!warehouseId||!hasCountableStock||!countNumber.trim()}>Create count</button>
   </form>}
   <div className="grid gap-3 lg:grid-cols-[minmax(220px,0.8fr)_minmax(0,2fr)]">
    <div className="space-y-2">
