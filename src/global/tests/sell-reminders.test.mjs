@@ -37,6 +37,12 @@ test("automatic reminders create a versioned five-stage schedule and cancel it w
   assert.match(scheduler, /attempt_count/);
 });
 
+test("legacy invoice reminder uses the server-configured provider without transmitting stored SMTP credentials", () => {
+  assert.match(salesTab, /amount: Number\(it\.total\)/);
+  assert.match(salesTab, /currency: recordedCurrency\(it\)/);
+  assert.doesNotMatch(salesTab, /appPassword|senderEmail/);
+});
+
 test("Sales invoice-card reminder action opens the email dialog before sending", () => {
   assert.match(salesTab, /status === "Pending" && <button onClick=\{\(\) => openReminder\(it\)\}/);
   assert.doesNotMatch(salesTab, /status === "Pending" && <button onClick=\{\(\) => sendReminder\(it\)\}/);
