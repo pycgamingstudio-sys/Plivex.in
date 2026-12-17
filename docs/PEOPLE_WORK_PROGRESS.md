@@ -138,6 +138,16 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Existing payroll command, approvals, payslip publication and accounting posting logic are preserved behind the separate payroll route.
 - Automatic leave accrual/balance calculations, statutory employment-law determinations and payroll statutory calculations are not invented in this HR Part. Those require reviewed country-specific policy sources and are not represented as available.
 - The HR workspace is a functional employee/attendance/leave foundation; external time-clock integrations and automated document-expiry notifications are not claimed.
+- Payroll actions are now isolated under /workspace/payroll; employee, attendance, leave and contract workflows live under /workspace/hr.
+- The HR manager interface uses a server-verified permission lookup rather than guessing from the user's profile role. Employee document reads are scoped to active registered documents and the linked employee.
+- Termination closes active employment contracts and shift assignments and blocks new attendance, leave and shift assignments for terminated employees.
+
+**Verification evidence (latest code head bb76b3a5c02d4bc76263f2be06787c4846fc4167):**
+- PostgreSQL Global Foundation migration replay and business-os-payroll.integration.sql: PASS, including HR authorization, direct-write denial, private document access, non-login employees, login linking, shift/leave overlap and termination lifecycle.
+- CodeQL and PR preview workflows: PASS.
+- Application CI (global tests, membership tests, lint, typecheck, app build and unified build): PASS on UI revision 011a800d; no frontend changes were made after that revision.
+- Desktop/mobile browser smoke tests: PASS on UI revision 011a800d; subsequent commits were limited to HR SQL migration/integration-test hardening.
+- No production deployment or live employee data changes.
 
 ### Part 3 verification state
 - Source and additive migration committed to the working branch.
