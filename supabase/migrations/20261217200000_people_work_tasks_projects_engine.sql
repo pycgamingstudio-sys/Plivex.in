@@ -262,7 +262,8 @@ begin
   if v_changed then
     insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
       values(p_workspace_id,v_actor,'tasks.project.'||p_action,
-        case when p_action like '%milestone%' then 'project_milestone' else 'task_dependency' end,
+        case when p_action like '%milestone%' then 'project_milestone'
+          when p_action in ('rename_project','archive_project') then 'project' else 'task_dependency' end,
         coalesce(v_milestone,v_task,v_project)::text,
         coalesce(v_result,'{}'::jsonb));
   end if;
