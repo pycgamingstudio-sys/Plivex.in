@@ -31,7 +31,7 @@ export function PayrollCard({ home = false, onRetry } = {}){
  useEffect(()=>{let live=true;if(user?.workspace_id)supabase.from("workspace_hr_payroll_runs").select("id,period,status").eq("workspace_id",user.workspace_id).neq("status","finalized").order("period").limit(3).then(x=>{if(live)set(x);});return()=>{live=false;};},[user?.workspace_id]);
  if (r?.error && home) return null;
   if (r?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
-  return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/payroll?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<Link to="/workspace/payroll" className="text-violet-700 underline">Attendance, leave and payslips</Link></section>;
+  return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/payroll?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<div className="flex flex-wrap gap-3"><Link to="/workspace/payroll" className="text-violet-700 underline">Open Payroll workspace</Link><Link to="/workspace/hr" className="text-violet-700 underline">Human Resources</Link></div></section>;
 }
 export function WorkspacePayroll(){
  const {user}=useAuth(), ws=user?.workspace_id;const [params]=useSearchParams();
