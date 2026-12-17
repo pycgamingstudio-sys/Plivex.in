@@ -83,6 +83,10 @@ begin
   jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-01','ends_on','2026-04-03'));
  perform set_config('request.jwt.claim.sub',staff,true);
  if public.main_workspace_hr_can_manage(w) then raise exception 'non-HR employee received HR manage permission'; end if;
+ if not business_access.hr_employee_document_access(w||'/'||emp::text||'/private-linked.pdf')
+  or business_access.hr_employee_document_access(w||'/'||non_login_emp::text||'/private-non-login.pdf') then
+  raise exception 'employee document access helper violated employee ownership';
+ end if;
  select count(*) into storage_visible from storage.objects where bucket_id='workspace-hr-documents';
  select count(*) into docs_visible from public.workspace_hr_employee_documents where workspace_id=w;
  select count(*) into own_docs from public.workspace_hr_employee_documents where workspace_id=w and employee_id=emp;
