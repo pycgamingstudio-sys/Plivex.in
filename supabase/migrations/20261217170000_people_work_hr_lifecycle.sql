@@ -224,7 +224,7 @@ create function public.main_workspace_hr_lifecycle_command(w text,cmd text,k uui
 returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
 declare
  actor uuid:=auth.uid(); cc text; old jsonb; fingerprint text; emp uuid; dept uuid;
- linked_user uuid; saved_id uuid; storage_key text; result jsonb;
+ linked_user uuid; storage_key text; result jsonb; term_date date;
 begin
  if actor is null or not exists(select 1 from public.workspace_members m
   where m.workspace_id=w and m.user_id=actor and m.status='active')
@@ -290,8 +290,19 @@ begin
   if emp is null then raise exception 'employee_required'; end if;
   update public.workspace_hr_employees set employment_status='terminated',
    termination_date=coalesce(nullif(v->>'termination_date','')::date,current_date),updated_at=now()
-   where workspace_id=w and id=emp and deleted_at is null and employment_status<>'terminated';
+   where workspace_id=w and id=emp and deleted_at is null and employment_status<>'terminated'
+   returning termination_date into term_date;
   if not found then raise exception 'employee_unavailable_or_terminated'; end if;
+  update public.workspace_hr_employment_contracts set ends_on=term_date,updated_at=now()
+   where workspace_id=w and employee_id=emp and deleted_at is null and starts_on<=term_date
+    and (ends_on is null or ends_on>term_date);
+  update public.workspace_hr_employment_contracts set deleted_at=now(),updated_at=now()
+   where workspace_id=w and employee_id=emp and deleted_at is null and starts_on>term_date;
+  update public.workspace_hr_shift_assignments set ends_on=term_date,updated_at=now()
+   where workspace_id=w and employee_id=emp and deleted_at is null and starts_on<=term_date
+    and (ends_on is null or ends_on>term_date);
+  update public.workspace_hr_shift_assignments set deleted_at=now(),updated_at=now()
+   where workspace_id=w and employee_id=emp and deleted_at is null and starts_on>term_date;
  when 'document' then
   if emp is null then raise exception 'employee_required'; end if;
   storage_key:=v->>'storage_path';
