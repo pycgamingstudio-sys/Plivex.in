@@ -321,6 +321,10 @@ begin
   end if;
   insert into public.workspace_hr_leave_requests(id,workspace_id,country_code,employee_id,leave_type_id,starts_on,ends_on,created_by)
   values(k,w,cc,emp,(v->>'leave_type_id')::uuid,(v->>'starts_on')::date,(v->>'ends_on')::date,actor);
+ when 'attendance_record' then
+  if emp is null then raise exception 'employee_required'; end if;
+  insert into public.workspace_hr_attendance(id,workspace_id,country_code,employee_id,checked_in,checked_out,created_by)
+  values(k,w,cc,emp,(v->>'checked_in')::timestamptz,nullif(v->>'checked_out','')::timestamptz,actor);
  when 'attendance_adjust' then
   update public.workspace_hr_attendance set
    checked_in=(v->>'checked_in')::timestamptz,
