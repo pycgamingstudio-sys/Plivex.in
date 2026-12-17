@@ -14,6 +14,7 @@ const invoiceEditor = read("../../components/invoice/InvoiceEditor.jsx");
 const notePdf = read("../../lib/creditDebitNotePdf.js");
 const quickTemplates = read("../../pages/QuickTemplates.jsx");
 const templateMigration = read("../../../supabase/migrations/20261217200000_workspace_invoice_templates.sql");
+const quotationMigration = read("../../../supabase/migrations/20261217210000_workspace_quotation_commercial_snapshot.sql");
 
 test("Sell Items & Services composes the canonical workspace stock and service records", () => {
   assert.match(page, /import StockTab from "@\/components\/dashboard\/StockTab"/);
@@ -68,6 +69,15 @@ test("quotation workspace mapper preserves customer, commercial terms, discounts
   assert.match(stores, /taxContext: r\.tax_context/);
   assert.match(records, /validateQuotationValues/);
   assert.match(records, /pct_discount.*100/);
+});
+
+test("quotation commercial snapshot migration adds constrained workspace persistence columns", () => {
+  for (const column of ["client_email", "business_name", "shipping", "flat_discount", "pct_discount", "payment_instructions", "terms", "attachment_name", "signature", "design", "tax_context"]) {
+    assert.match(quotationMigration, new RegExp("add column if not exists " + column));
+  }
+  assert.match(quotationMigration, /pct_discount between 0 and 100/);
+  assert.match(quotationMigration, /design in \('classic','modern','minimal','executive','elegant'\)/);
+  assert.match(quotationMigration, /octet_length\(tax_context::text\) <= 16000/);
 });
 
 test("new quotations remain drafts and never display fabricated payment accounts", () => {
