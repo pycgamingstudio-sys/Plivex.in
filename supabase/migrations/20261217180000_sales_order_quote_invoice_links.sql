@@ -1,6 +1,9 @@
 begin;
 alter table public.sales_orders
- add column if not exists source_quotation_id uuid;
+ add column if not exists source_quotation_id uuid,
+ add column if not exists shipping_amount numeric(20,4) not null default 0,
+ add column if not exists discount_amount numeric(20,4) not null default 0,
+ add column if not exists adjustments_amount numeric(20,4) not null default 0;
 create unique index if not exists sales_orders_workspace_source_quotation_uq
  on public.sales_orders(workspace_id,source_quotation_id) where source_quotation_id is not null;
 
@@ -26,7 +29,10 @@ grant select on public.sales_order_invoice_links to authenticated;
 create or replace function public.main_workspace_link_sales_order_quotation(
  p_workspace_id text,p_sales_order_id uuid,p_quotation_id uuid
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
-declare v_user uuid:=auth.uid();v_order public.sales_orders%rowtype;v_quote public.quotations%rowtype;v_other uuid;
+declare
+ v_user uuid:=auth.uid();v_order public.sales_orders%rowtype;v_quote public.quotations%rowtype;
+ v_other uuid;v_tax_total numeric(20,4);v_shipping numeric(20,4);v_discount numeric(20,4);
+ v_total numeric(20,4);v_adjustments numeric(20,4);
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
   return jsonb_build_object('ok',false,'reason','forbidden');
@@ -45,11 +51,19 @@ begin
  end if;
  select id into v_other from public.sales_orders where workspace_id=p_workspace_id and source_quotation_id=p_quotation_id and id<>p_sales_order_id limit 1;
  if v_other is not null then return jsonb_build_object('ok',false,'reason','quotation_already_converted','sales_order_id',v_other); end if;
+ v_tax_total:=coalesce((v_quote.tax_estimate->>'taxMinor')::numeric/100,round(v_order.subtotal*coalesce(v_quote.tax_rate,0)/100,2));
+ v_shipping:=coalesce((v_quote.tax_estimate->>'shippingMinor')::numeric/100,0);
+ v_discount:=coalesce((v_quote.tax_estimate->>'discountMinor')::numeric/100,0);
+ v_total:=coalesce((v_quote.tax_estimate->>'totalMinor')::numeric/100,v_quote.total);
+ v_adjustments:=round(v_total-v_order.subtotal-v_tax_total,2);
  update public.sales_orders set source_quotation_id=p_quotation_id,
   client_id=coalesce(client_id,v_quote.client_id),client_name=coalesce(nullif(btrim(v_quote.client_name),''),client_name),
-  updated_at=now()
+  tax_total=v_tax_total,total=v_total,shipping_amount=v_shipping,discount_amount=v_discount,
+  adjustments_amount=v_adjustments,updated_at=now()
  where workspace_id=p_workspace_id and id=p_sales_order_id;
- return jsonb_build_object('ok',true,'sales_order_id',p_sales_order_id,'quotation_id',p_quotation_id);
+ return jsonb_build_object('ok',true,'sales_order_id',p_sales_order_id,'quotation_id',p_quotation_id,
+  'tax_total',v_tax_total,'shipping_amount',v_shipping,'discount_amount',v_discount,
+  'adjustments_amount',v_adjustments,'total',v_total);
 end $$;
 revoke all on function public.main_workspace_link_sales_order_quotation(text,uuid,uuid) from public,anon;
 grant execute on function public.main_workspace_link_sales_order_quotation(text,uuid,uuid) to authenticated;
@@ -90,7 +104,7 @@ AS $function$
 declare v_user uuid:=auth.uid();v_rows jsonb;v_challans jsonb;v_notes jsonb;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role,'storekeeper'::app_role]) then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
- select coalesce(jsonb_agg(jsonb_build_object('id',so.id,'order_number',so.order_number,'client_name',so.client_name,'client_id',so.client_id,'source_quotation_id',so.source_quotation_id,'quotation_number',(select q.number from public.quotations q where q.workspace_id=p_workspace_id and q.id=so.source_quotation_id),'linked_invoices',(select coalesce(jsonb_agg(jsonb_build_object('id',i.id,'number',i.number,'status',i.status,'total',i.total,'currency',i.currency) order by i.created_at desc),'[]'::jsonb) from public.sales_order_invoice_links link join public.invoices i on i.workspace_id=link.workspace_id and i.id=link.invoice_id where link.workspace_id=p_workspace_id and link.sales_order_id=so.id),'currency_code',so.currency_code,'status',so.status,'order_date',so.order_date,'expected_date',so.expected_date,'billing_address',so.billing_address,'shipping_address',so.shipping_address,'subtotal',so.subtotal,'tax_total',so.tax_total,'total',so.total,'created_at',so.created_at,'items',(select coalesce(jsonb_agg(jsonb_build_object(
+ select coalesce(jsonb_agg(jsonb_build_object('id',so.id,'order_number',so.order_number,'client_name',so.client_name,'client_id',so.client_id,'source_quotation_id',so.source_quotation_id,'shipping_amount',so.shipping_amount,'discount_amount',so.discount_amount,'adjustments_amount',so.adjustments_amount,'quotation_number',(select q.number from public.quotations q where q.workspace_id=p_workspace_id and q.id=so.source_quotation_id),'linked_invoices',(select coalesce(jsonb_agg(jsonb_build_object('id',i.id,'number',i.number,'status',i.status,'total',i.total,'currency',i.currency) order by i.created_at desc),'[]'::jsonb) from public.sales_order_invoice_links link join public.invoices i on i.workspace_id=link.workspace_id and i.id=link.invoice_id where link.workspace_id=p_workspace_id and link.sales_order_id=so.id),'currency_code',so.currency_code,'status',so.status,'order_date',so.order_date,'expected_date',so.expected_date,'billing_address',so.billing_address,'shipping_address',so.shipping_address,'subtotal',so.subtotal,'tax_total',so.tax_total,'total',so.total,'created_at',so.created_at,'items',(select coalesce(jsonb_agg(jsonb_build_object(
   'id',si.id,'stock_id',si.stock_id,'description',si.description,'quantity',si.quantity,'unit_price',si.unit_price,'tax_rate',si.tax_rate,'line_subtotal',si.line_subtotal,'line_tax',si.line_tax,'line_total',si.line_total,
   'delivered_quantity',coalesce((select sum(dci.quantity) from public.delivery_challan_items dci join public.delivery_challans dc
     on dc.workspace_id=dci.workspace_id and dc.id=dci.delivery_challan_id
