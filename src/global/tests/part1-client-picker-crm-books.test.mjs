@@ -26,7 +26,7 @@ test("CRM prevents duplicate clients and exposes country-aware registration labe
 test("lead lost reason and activity timeline are persisted through the workspace records allowlist", async () => {
   const mapper = await read("src/lib/stores.js");
   const edge = await read("supabase/functions/workspace-records/index.ts");
-  const migration = await read("supabase/migrations/20261217000100_main_workspace_crm_lost_reason_timeline.sql");
+  const migration = await read("supabase/migrations/20261217043222_main_workspace_crm_lost_reason_timeline.sql");
   assert.match(mapper, /lost_reason/);
   assert.match(mapper, /activity_timeline/);
   assert.match(edge, /"lost_reason","activity_timeline"/);
@@ -44,7 +44,7 @@ test("Books supports a date-period reset and explicit zero-value rows", async ()
   assert.match(books, /Show zero-value rows/);
   assert.match(books, /Reset period/);
   assert.match(books, /main_workspace_accounting_summary_with_zero_rows/);
-  const zeroMigration = await read("supabase/migrations/20261217000200_main_workspace_accounting_zero_rows.sql");
+  const zeroMigration = await read("supabase/migrations/20261217043234_main_workspace_accounting_zero_rows.sql");
   assert.match(zeroMigration, /p_include_zero boolean default false/i);
   assert.match(zeroMigration, /main_workspace_accounting_summary\(p_workspace_id,p_from,p_to\)/i);
   assert.match(zeroMigration, /accounting_accounts/);
