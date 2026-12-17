@@ -55,6 +55,9 @@ begin
  result:=jsonb_build_object('ok',true,'id',k);
  case cmd
  when 'audience' then
+  if exists(select 1 from public.workspace_marketing_audiences where workspace_id=w and deleted_at is null and lower(name)=lower(btrim(v->>'name'))) then
+    raise exception 'audience_name_already_exists';
+  end if;
   insert into public.workspace_marketing_audiences(id,workspace_id,country_code,name,company_filter,created_by)
   values(k,w,cc,btrim(v->>'name'),coalesce(btrim(v->>'company'),''),actor);
  when 'template' then

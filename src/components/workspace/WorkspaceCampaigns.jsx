@@ -88,6 +88,7 @@ export default function WorkspaceCampaigns(){
   const channel=<label>Channel<select name="channel" className={field}><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="sms" disabled>SMS — provider not connected</option></select></label>;
   const visibleAudiences=(data?.audiences||[]).filter(a=>[a.name,a.company_filter].join(" ").toLowerCase().includes(audienceSearch.toLowerCase()));
   const friendlyError=message=>{
+    if(message?.includes("audience_name_already_exists"))return "An audience with this name already exists in this workspace. Select the saved audience instead of creating a duplicate.";
     if(message?.includes("customer_contact_required"))return "The selected customer does not have a contact for this channel. Add the email or phone number to the customer record and try again.";
     if(message?.includes("approved_whatsapp_template_required"))return "This WhatsApp template is not approved by the messaging provider yet. Keep the campaign in Draft until provider approval is recorded.";
     if(message?.includes("recipient_count_outside_daily_cap")||message?.includes("daily_cap_reached"))return "The audience has no eligible recipients or exceeds the workspace daily sending limit. Review consent, filters and the daily cap.";
