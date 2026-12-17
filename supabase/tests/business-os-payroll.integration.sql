@@ -9,7 +9,8 @@ insert into auth.users(id,email) values
  ('eeeeeeee-0000-4000-8000-000000000004','hr-accountant@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000005','hr-staff@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000003','business-task-outsider@example.test'),
- ('eeeeeeee-0000-4000-8000-000000000007','qa-uae-owner@example.test')
+ ('eeeeeeee-0000-4000-8000-000000000007','qa-uae-owner@example.test'),
+ ('eeeeeeee-0000-4000-8000-000000000008','qa-uae-reviewer@example.test')
 on conflict(id) do nothing;
 set local session_replication_role=origin;
 select set_config('request.jwt.claim.role','service_role',true);
@@ -20,7 +21,8 @@ insert into public.profiles(id,role,workspace_id,email,full_name) values
  ('eeeeeeee-0000-4000-8000-000000000004','accountant','qa-contracts','hr-accountant@example.test','QA Accountant'),
  ('eeeeeeee-0000-4000-8000-000000000005','employee','qa-contracts','hr-staff@example.test','QA Employee'),
  ('eeeeeeee-0000-4000-8000-000000000003','admin','qa-contract-other','business-task-outsider@example.test','Outside owner'),
- ('eeeeeeee-0000-4000-8000-000000000007','admin','qa-uae','qa-uae-owner@example.test','UAE QA owner');
+ ('eeeeeeee-0000-4000-8000-000000000007','admin','qa-uae','qa-uae-owner@example.test','UAE QA owner'),
+ ('eeeeeeee-0000-4000-8000-000000000008','accountant','qa-uae','qa-uae-reviewer@example.test','UAE QA reviewer');
 insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by) values
  ('qa-contracts','IN','en-IN','INR','eeeeeeee-0000-4000-8000-000000000001'),
  ('qa-contract-other','SG','en-SG','SGD','eeeeeeee-0000-4000-8000-000000000003'),
@@ -38,7 +40,8 @@ insert into public.workspace_members(membership_key,workspace_id,user_id,owner_i
  ('qa-uae-approver','qa-uae','eeeeeeee-0000-4000-8000-000000000002','eeeeeeee-0000-4000-8000-000000000007','business-task-staff@example.test','Task staff','admin','active'),
  ('qa-uae-accountant','qa-uae','eeeeeeee-0000-4000-8000-000000000004','eeeeeeee-0000-4000-8000-000000000007','hr-accountant@example.test','QA Accountant','accountant','active'),
  ('qa-uae-staff','qa-uae','eeeeeeee-0000-4000-8000-000000000005','eeeeeeee-0000-4000-8000-000000000007','hr-staff@example.test','QA Employee','employee','active'),
- ('qa-uae-colleague','qa-uae','eeeeeeee-0000-4000-8000-000000000006','eeeeeeee-0000-4000-8000-000000000007','hr-colleague@example.test','Other employee','employee','active')
+ ('qa-uae-colleague','qa-uae','eeeeeeee-0000-4000-8000-000000000006','eeeeeeee-0000-4000-8000-000000000007','hr-colleague@example.test','Other employee','employee','active'),
+ ('qa-uae-reviewer','qa-uae','eeeeeeee-0000-4000-8000-000000000008','eeeeeeee-0000-4000-8000-000000000007','qa-uae-reviewer@example.test','UAE QA reviewer','accountant','active')
 on conflict do nothing;
 
 insert into public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active) values
@@ -218,6 +221,7 @@ declare
  w text:='qa-uae'; owner_id uuid:='eeeeeeee-0000-4000-8000-000000000007';
  approver_id uuid:='eeeeeeee-0000-4000-8000-000000000002';
  accountant_id uuid:='eeeeeeee-0000-4000-8000-000000000004';
+ reviewer_id uuid:='eeeeeeee-0000-4000-8000-000000000008';
  staff_id uuid:='eeeeeeee-0000-4000-8000-000000000005';
  colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000006';
  expat_id uuid:=gen_random_uuid(); national_id uuid:=gen_random_uuid();
@@ -258,12 +262,13 @@ begin
  exception when raise_exception then
   if sqlerrm not like 'verified_pension_rule_required_for_employee%' then raise; end if;
  end;
+ perform set_config('request.jwt.claim.sub',accountant_id::text,true);
  perform public.main_workspace_hr_uae_pension_rule_create(w,rule_id,jsonb_build_object(
   'scheme','gpssa_federal','law_code','federal_law_57_2023','worker_category','uae_national',
   'employment_sector','private','first_insured_from','2020-01-01','employee_rate',0.05,'employer_rate',0.10,
   'government_rate',0,'salary_basis','basic_only','effective_from','2026-01-01','source_title','Synthetic QA pension source',
   'source_url','https://example.test/qa-pension-law','source_checked_at',now()::text));
- perform set_config('request.jwt.claim.sub',accountant_id::text,true);
+ perform set_config('request.jwt.claim.sub',reviewer_id::text,true);
  perform public.main_workspace_hr_uae_statutory_rule_verify(w,gen_random_uuid(),jsonb_build_object('rule_id',rule_id));
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  result:=public.main_workspace_hr_uae_payroll_calculate(w,gen_random_uuid(),jsonb_build_object('run',run_id));
@@ -289,7 +294,7 @@ begin
  end if;
  perform public.main_workspace_hr_uae_wps_provider_create(w,provider_id,jsonb_build_object(
   'provider_code','qa_bank','provider_name','QA Bank','integration_mode','sif_file'));
- perform set_config('request.jwt.claim.sub',accountant_id::text,true);
+ perform set_config('request.jwt.claim.sub',reviewer_id::text,true);
  perform public.main_workspace_hr_uae_wps_provider_verify(w,provider_id,jsonb_build_object(
   'provider_spec_version','qa-v1','provider_spec_source_url','https://example.test/qa-provider-spec',
   'review_note','Independent QA specification review'));
@@ -298,7 +303,7 @@ begin
   'employee_id',expat_id,'provider_code','qa_bank','provider_employee_ref','QA-EXP-001','account_last4','1234'));
  perform public.main_workspace_hr_uae_payout_ref_set(w,gen_random_uuid(),jsonb_build_object(
   'employee_id',national_id,'provider_code','qa_bank','provider_employee_ref','QA-NAT-001','account_last4','5678'));
- perform set_config('request.jwt.claim.sub',accountant_id::text,true);
+ perform set_config('request.jwt.claim.sub',reviewer_id::text,true);
  perform public.main_workspace_hr_uae_payout_ref_verify(w,gen_random_uuid(),jsonb_build_object('employee_id',expat_id,'provider_code','qa_bank'));
  perform public.main_workspace_hr_uae_payout_ref_verify(w,gen_random_uuid(),jsonb_build_object('employee_id',national_id,'provider_code','qa_bank'));
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
