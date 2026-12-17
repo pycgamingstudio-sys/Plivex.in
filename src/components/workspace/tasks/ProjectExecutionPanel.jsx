@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "@/api/backendClient";
 
 const field = "block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm";
@@ -18,7 +18,7 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
     if (projectId && !projects.some(project => project.id === projectId)) setProjectId(projects[0]?.id || "");
   }, [projects, projectId]);
 
-  const refresh = async () => {
+  const refresh = useCallback(async () => {
     if (!workspaceId || !projectId) return;
     setLoading(true);
     setError("");
@@ -40,9 +40,9 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
     } finally {
       setLoading(false);
     }
-  };
+  }, [workspaceId, projectId]);
 
-  useEffect(() => { refresh(); }, [workspaceId, projectId]);
+  useEffect(() => { refresh(); }, [refresh]);
 
   const command = async (action, values) => {
     if (!workspaceId) return false;
@@ -123,12 +123,9 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
               onClick={() => command("remove_dependency", { task_id: item.task_id, depends_on_task_id: item.depends_on_task_id })}>Remove</button>}
           </div>) : <p className="text-sm text-slate-500">No dependencies defined.</p>}
           {canManage && <form onSubmit={dependencySubmit} className="grid gap-2 rounded-lg border p-2">
-            <label className="text-sm">Task<input type="hidden" name="task_id" value={tasks[0]?.id || ""} />
-              <select className={field} required value={undefined} onChange={event => {
-                const input = event.currentTarget.form.elements.namedItem("task_id");
-                if (input) input.value = event.target.value;
-              }}><option value="">Choose task</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}</select>
-            </label>
+            <label className="text-sm">Task<select name="task_id" className={field} required defaultValue="">
+              <option value="">Choose task</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
+            </select></label>
             <label className="text-sm">Depends on<select name="depends_on_task_id" className={field} required defaultValue="">
               <option value="">Choose prerequisite</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
             </select></label>
