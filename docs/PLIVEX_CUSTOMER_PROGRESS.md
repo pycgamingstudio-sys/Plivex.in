@@ -9,7 +9,7 @@ Complete the existing Customer tab in one isolated feature branch. Preserve work
 - Base commit: `280aed3740da593efe01692c3afe6d5f27105d9e` (main at branch creation)
 - One branch for all six execution parts.
 - Keep implementation commits and this log on the same branch.
-- No intermediate merge to `main`; create a final PR only after all seven modules and cross-module acceptance tests are complete.
+- No intermediate merge to `main`. A draft PR may be used for CI/preview validation while work continues; keep it draft until all seven modules and cross-module acceptance tests are complete.
 - Production data and deployed functions are not changed as part of ordinary branch implementation. Production rollout requires separate migration/function verification.
 
 ## Six-part delivery map
