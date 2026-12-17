@@ -23,6 +23,7 @@ alter table public.quotations
   add column if not exists status text not null default 'draft',
   add column if not exists tax_rate numeric(7,4) not null default 0,
   add column if not exists items jsonb not null default '[]'::jsonb,
+  add column if not exists notes text,
   add column if not exists tax_estimate jsonb,
   add column if not exists currency_code text not null default 'INR',
   add column if not exists created_at timestamptz not null default now();
