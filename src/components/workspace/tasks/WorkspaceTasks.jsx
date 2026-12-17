@@ -217,7 +217,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       </select></label>}
       <Button type="submit" disabled={busy || !workspaceId}>Create task</Button>
     </form>
-    {!linked && <ProjectExecutionPanel projects={projects} workspaceId={workspaceId} canManage={canAssign} />}
+    {!linked && <ProjectExecutionPanel projects={projects} workspaceId={workspaceId} canManage={canAssign} onChanged={() => { setPage(0); setVersion(current => current + 1); }} />}
     {canAssign && !linked && <details className="task-surface task-project rounded-xl border p-3">
       <summary className="cursor-pointer font-semibold">New project</summary>
       <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async event => {
