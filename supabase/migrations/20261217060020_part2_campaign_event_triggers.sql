@@ -96,4 +96,68 @@ begin
 end $;
 revoke all on function public.main_workspace_marketing_bounce(text,text) from public,anon,authenticated;
 grant execute on function public.main_workspace_marketing_bounce(text,text) to service_role;
+CREATE OR REPLACE FUNCTION public.global_customer_portal_list_all()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'global'
+AS $function$
+declare v_user uuid:=auth.uid();v_workspaces jsonb;
+begin
+ if v_user is null then return jsonb_build_object('ok',false,'reason','unauthenticated'); end if;
+ if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
+   return jsonb_build_object('ok',false,'reason','verified_email_required');
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'workspace_id',a.workspace_id,'client_id',a.client_id,
+   'workspace_name',coalesce(nullif(bp.display_name,''),nullif(bp.legal_name,''),w.name),
+   'documents',public.global_customer_portal_list(a.workspace_id)
+ ) order by coalesce(nullif(bp.display_name,''),nullif(bp.legal_name,''),w.name)),'[]'::jsonb)
+ into v_workspaces
+ from (select distinct workspace_id,client_id from global.customer_portal_access
+   where user_id=v_user and revoked_at is null) a
+ join global.workspaces w on w.id=a.workspace_id
+ left join global.business_profiles bp on bp.workspace_id=w.id;
+ return jsonb_build_object('ok',true,'workspaces',v_workspaces);
+end;
+$function$
+
+CREATE OR REPLACE FUNCTION public.global_customer_portal_respond_to_quotation(p_workspace_id uuid, p_quotation_id uuid, p_response text, p_message text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'global'
+AS $function$
+declare v_user uuid:=auth.uid(); v_client_id uuid; v_quote global.quotations%rowtype;
+ v_new_status text;
+begin
+ if v_user is null or p_workspace_id is null or p_quotation_id is null
+   or p_response not in ('accept','reject') or length(coalesce(p_message,''))>2000 then
+  return jsonb_build_object('ok',false,'reason','invalid_response');
+ end if;
+ if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
+   return jsonb_build_object('ok',false,'reason','verified_email_required');
+ end if;
+ select client_id into v_client_id from global.customer_portal_access
+ where workspace_id=p_workspace_id and user_id=v_user and revoked_at is null limit 1;
+ if v_client_id is null then return jsonb_build_object('ok',false,'reason','customer_access_not_granted'); end if;
+ select * into v_quote from global.quotations where workspace_id=p_workspace_id and id=p_quotation_id
+  and client_id=v_client_id for update;
+ if not found then return jsonb_build_object('ok',false,'reason','quotation_not_found'); end if;
+ if v_quote.status<>'sent' then return jsonb_build_object('ok',false,'reason','quotation_not_open'); end if;
+ if v_quote.valid_until is not null and v_quote.valid_until<current_date then
+  update global.quotations set status='expired',updated_at=now() where workspace_id=p_workspace_id and id=p_quotation_id;
+  return jsonb_build_object('ok',false,'reason','quotation_expired');
+ end if;
+ v_new_status:=case when p_response='accept' then 'accepted' else 'rejected' end;
+ update global.quotations set status=v_new_status,updated_at=now()
+ where workspace_id=p_workspace_id and id=p_quotation_id and status='sent';
+ if not found then return jsonb_build_object('ok',false,'reason','quotation_not_open'); end if;
+ insert into global.customer_portal_events(workspace_id,client_id,quotation_id,actor_user_id,event_type,message)
+ values(p_workspace_id,v_client_id,p_quotation_id,v_user,
+  case when p_response='accept' then 'quotation_accepted' else 'quotation_rejected' end,nullif(trim(p_message),''));
+ return jsonb_build_object('ok',true,'status',v_new_status,'responded_at',now());
+end;
+$function$
+
 commit;
