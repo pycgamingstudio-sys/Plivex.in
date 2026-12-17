@@ -79,7 +79,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     <h2 className="font-semibold">Warehouse fulfilment</h2>
     <p className="mt-1 text-xs text-slate-600">Reserve and ship stock by warehouse. Use a separate order reference from any delivery challan that already reserves these units.</p>
     <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={create}>
-      <label className="text-xs">Warehouse<select value={warehouseId} required className={field} onChange={event => setWarehouseId(event.target.value)}>
+      <label className="text-xs">Warehouse<select value={warehouseId} required className={field} onChange={event => {setWarehouseId(event.target.value);setSelectedStockId("");}}>
         <option value="">Choose warehouse</option>
         {warehouses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
