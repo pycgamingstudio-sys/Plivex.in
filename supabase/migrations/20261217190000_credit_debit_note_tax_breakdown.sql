@@ -49,10 +49,10 @@ begin
  if abs(v_amount-(p_taxable_amount+p_tax_amount))>0.02 then
   return jsonb_build_object('ok',false,'reason','invalid_note_amount');
  end if;
- v_fingerprint:=encode(pg_catalog.sha256(convert_to(jsonb_build_object(
+ v_fingerprint:=md5(jsonb_build_object(
   'invoice_id',p_invoice_id,'note_type',p_note_type,'reason',btrim(p_reason),
   'taxable_amount',p_taxable_amount,'tax_amount',p_tax_amount
- )::text,'UTF8')),'hex');
+ )::text);
  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||p_idempotency_key::text,0));
  select * into v_note from public.credit_debit_notes where workspace_id=p_workspace_id and idempotency_key=p_idempotency_key for update;
  if found then
