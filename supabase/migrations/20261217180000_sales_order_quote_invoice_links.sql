@@ -18,6 +18,11 @@ create table if not exists public.sales_order_invoice_links (
 );
 create index if not exists sales_order_invoice_links_invoice_idx
  on public.sales_order_invoice_links(workspace_id,invoice_id);
+
+-- Add note tax columns before the sales-document list RPC selects them.
+alter table public.credit_debit_notes
+ add column if not exists taxable_amount numeric(20,4) not null default 0,
+ add column if not exists tax_amount numeric(20,4) not null default 0;
 alter table public.sales_order_invoice_links enable row level security;
 drop policy if exists sales_order_invoice_links_workspace_read on public.sales_order_invoice_links;
 create policy sales_order_invoice_links_workspace_read on public.sales_order_invoice_links
