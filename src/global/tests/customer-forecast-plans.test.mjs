@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const migration = await readFile(new URL("../../supabase/migrations/20261217183000_customer_forecast_scenarios.sql", import.meta.url), "utf8");
+const migration = await readFile(new URL("../../../supabase/migrations/20261217183000_customer_forecast_scenarios.sql", import.meta.url), "utf8");
 const panel = await readFile(new URL("../../components/workspace/WorkspaceAnalyticsPanel.jsx", import.meta.url), "utf8");
 
 test("forecast plans are workspace scoped, role gated and not directly client writable", () => {
