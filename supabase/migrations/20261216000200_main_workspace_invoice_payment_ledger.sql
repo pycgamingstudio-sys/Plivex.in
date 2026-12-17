@@ -5,6 +5,32 @@ begin;
 alter table public.invoices
   add column if not exists amount_paid_minor bigint not null default 0;
 
+-- Payment balances and issued invoice status are server-owned. Only the service-role
+-- payment/issuance functions may change them; draft and local-only records remain unaffected.
+create or replace function public.guard_main_workspace_invoice_payment_fields()
+returns trigger
+language plpgsql
+set search_path = pg_catalog, public
+as $function$
+begin
+  if old.is_draft is distinct from true
+    and coalesce(auth.role(), '') <> 'service_role'
+    and (
+      new.amount_paid_minor is distinct from old.amount_paid_minor
+      or new.status is distinct from old.status
+    ) then
+    raise exception using errcode='42501', message='INVOICE_PAYMENT_FIELDS_SERVER_ONLY';
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists main_workspace_invoice_payment_fields_guard on public.invoices;
+create trigger main_workspace_invoice_payment_fields_guard
+before update on public.invoices
+for each row execute function public.guard_main_workspace_invoice_payment_fields();
+
+
 do $constraints$
 begin
   if not exists (
