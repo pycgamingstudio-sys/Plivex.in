@@ -164,7 +164,7 @@ begin
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata) values(p_workspace,auth.uid(),'crm.deal_updated','deal',deal::text,p_key,jsonb_build_object('fingerprint',fingerprint,'pipeline',p_pipeline,'lead',p_lead,'stage',p_stage,'probability',prob,'owner',actual_owner));
  return deal;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_support_command(p_workspace_id text, p_action text, p_values jsonb, p_key uuid)
  RETURNS jsonb
@@ -296,7 +296,7 @@ begin
 exception when invalid_text_representation or check_violation or not_null_violation or invalid_parameter_value then
   return jsonb_build_object('ok',false,'reason','Check the ticket details and try again');
 end;
-$function$
+$function$;
 
 create or replace function public.main_workspace_support_sla_sweep()
 returns integer language plpgsql security definer set search_path=pg_catalog,public as $$
