@@ -8,7 +8,7 @@ const label = "block space-y-1 text-sm font-medium";
 
 function monthStart() {
   const now = new Date();
-  return new Date(now.getFullYear(), now.getMonth(), 1).toISOString().slice(0, 10);
+  return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-01`;
 }
 
 export default function WorkspaceUAEPayroll({ workspaceId }) {
@@ -30,7 +30,16 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
       return;
     }
     if (permission.data !== true) {
-      setData({ canManage: false });
+      const [settings, slips] = await Promise.all([
+        supabase.from("workspace_settings").select("country_code,currency_code").eq("workspace_id", workspaceId).maybeSingle(),
+        supabase.from("workspace_hr_payslips").select("id,run_id,employee_id,gross,deductions,employer_cost,net,breakdown,published_at,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
+      ]);
+      if (settings.error || slips.error || settings.data?.country_code !== "AE") {
+        setError(settings.error?.message || slips.error?.message || "Could not load your UAE payslips.");
+        setData(null);
+        return;
+      }
+      setData({ canManage: false, currency: settings.data.currency_code || "AED", slips: slips.data || [] });
       return;
     }
     const requests = await Promise.all([
@@ -44,8 +53,9 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
       supabase.from("workspace_hr_uae_wps_providers").select("id,provider_code,provider_name,integration_mode,status,provider_spec_version,provider_spec_verified_at").eq("workspace_id", workspaceId).limit(100),
       supabase.from("workspace_hr_uae_employee_payout_refs").select("employee_id,provider_code,provider_employee_ref,account_last4,verified_at").eq("workspace_id", workspaceId).limit(1000),
       supabase.from("workspace_hr_uae_wps_batches").select("id,payroll_run_id,provider_code,period,status,employee_count,total_net").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
+      supabase.from("workspace_hr_payslips").select("id,run_id,employee_id,gross,deductions,employer_cost,net,breakdown,published_at,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(1000),
     ]);
-    const [settings, employees, profiles, payItems, rules, runs, accounts, providers, payoutRefs, batches] = requests;
+    const [settings, employees, profiles, payItems, rules, runs, accounts, providers, payoutRefs, batches, slips] = requests;
     const failed = requests.some((result) => result.error);
     if (failed) {
       setError(requests.find((result) => result.error)?.error?.message || "Could not load UAE payroll data.");
@@ -69,6 +79,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
       providers: providers.data || [],
       payoutRefs: payoutRefs.data || [],
       batches: batches.data || [],
+      slips: slips.data || [],
       canManage: true,
     });
   }, [workspaceId]);
@@ -131,6 +142,16 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
 
   if (!data) return <section className={panel}><h2 className="font-semibold">UAE Payroll</h2><p>{error || "Loading UAE payroll…"}</p><Button variant="outline" onClick={() => refresh((value) => value + 1)}>Retry</Button></section>;
 
+  if (!data.canManage) return <section className={panel}>
+    <h2 className="text-lg font-semibold">My UAE payslips</h2>
+    {!data.slips.length && <p className="text-sm text-slate-500">No published payslips are available.</p>}
+    {data.slips.map((slip) => <details key={slip.id} className="border-t pt-2 text-sm">
+      <summary>{slip.breakdown?.period || `Payroll run ${slip.run_id.slice(0, 8)}`} · {data.currency} {slip.net}</summary>
+      <p>Gross {data.currency} {slip.gross} · deductions {data.currency} {slip.deductions} · employer contribution {data.currency} {slip.employer_cost}</p>
+      <p>Published {slip.published_at ? new Date(slip.published_at).toLocaleDateString() : "Not published"}</p>
+    </details>)}
+  </section>;
+
   const employeeName = (id) => data.employees.find((employee) => employee.id === id)?.name || data.profiles.find((profile) => profile.employee_id === id)?.employee_code || id;
   const employeeOptions = data.profiles.map((profile) => ({ ...profile, name: data.employees.find((employee) => employee.id === profile.employee_id)?.name || profile.employee_code }));
 
@@ -188,7 +209,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
         <h3 className="font-semibold">Pension cohort and verified rule catalogue</h3>
         <p className="text-sm text-slate-600">Pension rates are never guessed. A rule must match scheme, law cohort, worker category, employment sector, first-insured date and effective period, and be independently verified against a recent HTTPS source.</p>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_pension_profile_set")}>
-          <label className={label}>Employee<select name="employee_id" className={field} required><option value="">Select employee</option>{employeeOptions.map((employee) => <option key={employee.employee_id} value={employee.employee_id}>{employee.name} · {employee.worker_category}</option>)}</select></label>
+          <label className={label}>Employee<select name="employee_id" className={field} required><option value="">Select employee</option>{employeeOptions.filter((employee) => employee.worker_category !== "expatriate").map((employee) => <option key={employee.employee_id} value={employee.employee_id}>{employee.name} · {employee.worker_category}</option>)}</select></label>
           <label className={label}>Pension scheme<select name="pension_scheme" className={field}><option value="gpssa_federal">GPSSA federal</option><option value="abu_dhabi_pension">Abu Dhabi pension</option><option value="sharjah_pension">Sharjah pension</option><option value="gcc_extension">GCC extension</option><option value="not_applicable">Not applicable</option></select></label>
           <label className={label}>Law cohort<select name="pension_law_code" className={field}><option value="federal_law_7_1999">Federal Law 7/1999</option><option value="federal_law_57_2023">Federal Law 57/2023</option><option value="abu_dhabi_law">Abu Dhabi law</option><option value="sharjah_law">Sharjah law</option><option value="gcc_extension">GCC extension</option></select></label>
           <label className={label}>First-ever insured date<input name="pension_first_insured_date" type="date" className={field} /></label>
@@ -218,6 +239,16 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
           <Button disabled={busy}>Save pension rule draft</Button>
         </form>
         <div className="space-y-2 border-t pt-3 text-sm">{data.rules.map((rule) => <div key={rule.id}><p className="font-medium">{rule.scheme.replaceAll("_", " ")} · {rule.law_code} · {rule.verified_at ? "Verified" : "Draft"}</p><p>{rule.worker_category} · {rule.employment_sector} · {rule.effective_from} to {rule.effective_to || "open"} · {rule.employee_rate}/{rule.employer_rate}</p><p className="break-all">{rule.source_title} · {rule.source_url}</p>{!rule.verified_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_pension_rule_verify", { rule_id: rule.id })}>Verify rule independently</Button>}</div>)}</div>
+      </section>
+
+      <section className={panel}>
+        <h3 className="font-semibold">Payslips</h3>
+        {!data.slips.length && <p className="text-sm text-slate-500">No UAE payslips yet.</p>}
+        {data.slips.map((slip) => <details key={slip.id} className="border-t pt-2 text-sm">
+          <summary>{employeeName(slip.employee_id)} · {slip.breakdown?.period || "Payroll run"} · {data.currency} {slip.net} · {slip.published_at ? "Published" : "Review"}</summary>
+          <p>Gross {data.currency} {slip.gross} · deductions {data.currency} {slip.deductions} · employer contribution {data.currency} {slip.employer_cost}</p>
+          <p>Basic {data.currency} {slip.breakdown?.basic_salary} · variable earnings {data.currency} {slip.breakdown?.variable_earnings} · employee pension {data.currency} {slip.breakdown?.employee_pension}</p>
+        </details>)}
       </section>
 
       <section className={panel}>
