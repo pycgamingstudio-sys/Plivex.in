@@ -110,7 +110,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       return;
     }
     if (!/^[A-Z]{3}$/.test(recordedCurrency(it))) {
-      toast({ title: "Invoice currency unavailable", description: "Review the saved invoice currency before sending a payment reminder.", variant: "destructive" });
+      toast({ title: "Invoice currency unavailable", description: "This invoice has no recorded currency. Review it before sending a payment reminder.", variant: "destructive" });
       return;
     }
     const es = loadState("invoicepulse:emailSettings", {});
