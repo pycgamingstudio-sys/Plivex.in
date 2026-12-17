@@ -631,12 +631,12 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect.poll(() => paymentRequests.length).toBe(1);
       expect(paymentRequests[0].amount_minor).toBe(4000);
       expect(paymentRequests[0].idempotency_key).toMatch(/^[0-9a-f-]{36}$/i);
-      await expect(page.getByText("Partially Paid", { exact: true })).toBeVisible();
+      await expect(page.getByText("Partially Paid", { exact: true }).first()).toBeVisible();
       await expect(page.getByText("£80.00", { exact: true })).toBeVisible();
 
       await page.goto("/invoice-history", { waitUntil: "domcontentloaded" });
       await expect(page.getByText("INV-GB-PAY-001", { exact: true }).first()).toBeVisible();
-      await expect(page.getByText("Partially Paid", { exact: true })).toBeVisible();
+      await expect(page.getByText("Partially Paid", { exact: true }).first()).toBeVisible();
       await expect(page.getByText("£80.00", { exact: true })).toBeVisible();
 
       await page.goto("/workspace/sales", { waitUntil: "domcontentloaded" });
