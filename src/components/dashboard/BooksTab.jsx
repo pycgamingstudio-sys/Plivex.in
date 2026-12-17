@@ -205,6 +205,10 @@ export default function BooksTab() {
   const visibleIncomeStatement = showZeroBalances ? incomeStatement : incomeStatement.filter((row) => hasAmount(row.revenue, row.expenses, row.net_profit));
   const visibleBalanceSheet = showZeroBalances ? balanceSheet : balanceSheet.filter((row) => hasAmount(row.assets, row.liabilities, row.total_equity));
   const visibleCashBankMovement = showZeroBalances ? cashBankMovement : cashBankMovement.filter((row) => hasAmount(row.cash_bank_increase));
+  const visibleEntries = entries.filter((entry) => {
+    const date = String(entry.entry_date || "").slice(0, 10);
+    return date && (!from || date >= from) && (!to || date <= to);
+  });
 
   return (
     <div className="space-y-5">
@@ -306,15 +310,15 @@ export default function BooksTab() {
         </>
       )}
 
-      <Section title="Journal register" icon={FileText} action={<span className="text-[11px] text-slate-500">Latest {entries.length} entries</span>}>
-        {entries.length ? <div className="space-y-2">{entries.map((entry) => <article key={entry.id} className="rounded-xl border border-slate-100 p-3">
+      <Section title="Journal register" icon={FileText} action={<span className="text-[11px] text-slate-500">{visibleEntries.length} entries in period</span>}>
+        {visibleEntries.length ? <div className="space-y-2">{visibleEntries.map((entry) => <article key={entry.id} className="rounded-xl border border-slate-100 p-3">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div className="min-w-0"><p className="text-xs font-bold text-slate-900">{entry.entry_number} · {entry.description}</p><p className="mt-1 text-[11px] text-slate-500">{entry.entry_date} · {entry.currency_code} · {entry.status}</p></div>
             <div className="text-right"><p className="text-xs font-semibold">{money(entry.debits, entry.currency_code, locale)}</p><p className="text-[10px] text-slate-500">Debits / credits</p></div>
           </div>
           {Array.isArray(entry.lines) && <div className="mt-2 space-y-1 border-t border-slate-100 pt-2">{entry.lines.map((line, index) => <div key={entry.id + "-" + index} className="flex flex-wrap justify-between gap-2 text-[11px] text-slate-600"><span>{line.account_name}</span><span>{line.debit > 0 ? "Dr " + money(line.debit, entry.currency_code, locale) : "Cr " + money(line.credit, entry.currency_code, locale)}</span></div>)}</div>}
           {entry.status === "draft" && <div className="mt-3 flex justify-end"><button type="button" disabled={postingId === entry.id} onClick={() => postJournal(entry.id)} className="inline-flex min-h-8 items-center gap-1 rounded-lg bg-emerald-700 px-3 text-xs font-semibold text-white disabled:opacity-50">{postingId === entry.id ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <CheckCircle2 className="h-3.5 w-3.5" />}Post journal</button></div>}
-        </article>)}</div> : <p className="text-xs text-slate-500">No journal entries yet. Create a balanced draft to begin your accounting ledger.</p>}
+        </article>)}</div> : <p className="text-xs text-slate-500">No journal entries in this reporting period. Adjust the dates or create a balanced draft.</p>}
       </Section>
       <p className="text-[11px] leading-5 text-slate-500">Draft journals are excluded from all reports. Posted entries are append-only through the current workflow. Currency totals are never converted or combined automatically. Cash & bank movement is a control-account movement, not a full cash-flow statement.</p>
     </div>
