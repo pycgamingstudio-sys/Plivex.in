@@ -52,7 +52,19 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
   const stockItems = loadList(KEYS.stock);
   const serviceItems = loadList(KEYS.services);
   const variantParentIds = new Set(stockItems.filter((item) => item.variantOf).map((item) => item.variantOf));
-  const invoiceSelectableStock = stockItems.filter((item) => !item.variantOf && !variantParentIds.has(item.id));
+  const skuByProductName = new Map();
+  const ambiguousProductNames = new Set();
+  stockItems.forEach((item) => {
+    const name = String(item.name || "").trim().toLowerCase();
+    if (!name) return;
+    const sku = String(item.sku || "").trim().toLowerCase();
+    if (skuByProductName.has(name) && skuByProductName.get(name) !== sku) ambiguousProductNames.add(name);
+    else skuByProductName.set(name, sku);
+  });
+  const invoiceSelectableStock = stockItems.filter((item) => {
+    const name = String(item.name || "").trim().toLowerCase();
+    return !item.variantOf && !variantParentIds.has(item.id) && !ambiguousProductNames.has(name);
+  });
   const [savedClients, setSavedClients] = useState(() => loadList(KEYS.clients));
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const matchingClients = searchWorkspaceClients(savedClients, invoice.client.name, 6);
@@ -130,6 +142,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
                     {invoiceSelectableStock.length > 0 && <optgroup label="Products">{invoiceSelectableStock.map((product) => <option key={product.id} value={`stock:${product.id}`}>{product.name}{product.sku ? ` · ${product.sku}` : ""} · {invoice.currency} {Number(product.price || 0).toFixed(2)}</option>)}</optgroup>}
                     {serviceItems.length > 0 && <optgroup label="Services">{serviceItems.map((service) => <option key={service.id} value={`service:${service.id}`}>{service.name} · {invoice.currency} {Number(service.rate || 0).toFixed(2)}</option>)}</optgroup>}
                   </select>
+                  {ambiguousProductNames.size>0&&<p className="mb-2 text-[11px] text-amber-700">Products with the same name but different SKUs are hidden because invoice stock allocation currently matches by product name.</p>}
                   <Field label="" error={errors[`item.${item.id}.description`]}>
                     {isGlobalWorkspace ? <input value={item.description} onChange={(event) => { updateItem(item.id, "description", event.target.value); onClearError(`item.${item.id}.description`); }} placeholder="Product or service description" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} /> : <HSNAutocomplete value={item.description} onChange={(v) => { updateItem(item.id, "description", v); onClearError(`item.${item.id}.description`); }} onSelect={(s) => { updateItem(item.id, "description", s.description); updateItem(item.id, "gstRate", s.gst_rate); updateItem(item.id, "hsnSac", s.hsn_code); onToast(`HSN ${s.hsn_code} · ${s.gst_rate}% applied`); }} placeholder="Item name — type to search HSN" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} style={{ flex: "1 1 auto", minHeight: "42px", width: "100%" }} />}
                   </Field>
