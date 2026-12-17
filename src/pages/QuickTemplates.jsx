@@ -5,6 +5,7 @@ import { useDialogA11y } from "@/lib/useDialogA11y";
 import { LayoutTemplate, Plus, Trash2, ArrowRight, X } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import PageShell from "@/components/PageShell";
+import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { KEYS, loadList, saveList, genId, loadState, saveState } from "@/lib/stores";
 import { inputCls, btnPrimary, btnGhost } from "@/lib/ui";
 import { useBrandedDialog } from "@/components/ui/branded-dialog";
@@ -28,7 +29,8 @@ export default function QuickTemplates() {
   };
 
   return (
-    <PageShell icon={LayoutTemplate} title="Quick templates" subtitle="Pre-filled designs for invoices you send often." action={<button onClick={() => setAdding(true)} className={btnPrimary}><Plus className="h-3.5 w-3.5" />New template</button>}>
+    <PageShell icon={LayoutTemplate} title="Quick templates" subtitle="Pre-filled designs for invoices you send often." group="sell" action={<button onClick={() => setAdding(true)} className={btnPrimary}><Plus className="h-3.5 w-3.5" />New template</button>}>
+      <InvoiceNavigation />
       {templates.length === 0 ? (
         <div className="rounded-xl border border-dashed bg-card p-10 text-center text-[13px] text-muted-foreground">No templates yet. Create one for recurring invoice layouts.</div>
       ) : (
