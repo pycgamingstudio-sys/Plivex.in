@@ -226,6 +226,7 @@ declare
  colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000006';
  expat_id uuid:=gen_random_uuid(); national_id uuid:=gen_random_uuid();
  run_id uuid:=gen_random_uuid(); provider_id uuid:=gen_random_uuid(); rule_id uuid:=gen_random_uuid();
+ pay_item_id uuid:=gen_random_uuid();
  request_result jsonb; result jsonb; batch_result jsonb;
 begin
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
@@ -246,9 +247,13 @@ begin
  perform public.main_workspace_hr_uae_pension_profile_set(w,gen_random_uuid(),jsonb_build_object(
   'employee_id',national_id,'pension_scheme','gpssa_federal','pension_law_code','federal_law_57_2023',
   'pension_first_insured_date','2024-01-01','pension_registration_status','registered','pension_employment_sector','private'));
- perform public.main_workspace_hr_uae_pay_item_create(w,gen_random_uuid(),jsonb_build_object(
+ result:=public.main_workspace_hr_uae_pay_item_create(w,pay_item_id,jsonb_build_object(
   'employee_id',expat_id,'effective_from','2026-01-15','effective_to','2026-01-15',
   'item_type','earning','code','QA_OVERTIME','amount',500,'taxable_or_wage_treatment','requires_review'));
+ result:=public.main_workspace_hr_uae_pay_item_create(w,pay_item_id,jsonb_build_object(
+  'employee_id',expat_id,'effective_from','2026-01-15','effective_to','2026-01-15',
+  'item_type','earning','code','QA_OVERTIME','amount',500,'taxable_or_wage_treatment','requires_review'));
+ if result->>'replayed'<>'true' then raise exception 'UAE pay item retry was not idempotent'; end if;
  perform public.main_workspace_hr_uae_pay_item_create(w,gen_random_uuid(),jsonb_build_object(
   'employee_id',expat_id,'effective_from','2026-01-15','effective_to','2026-01-15',
   'item_type','deduction','code','QA_ADVANCE','amount',100,'taxable_or_wage_treatment','requires_review'));
