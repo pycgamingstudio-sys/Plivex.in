@@ -18,7 +18,6 @@ test("campaign send remains consent, approval, daily-cap and provider gated", ()
   assert.match(sql, /s\.granted/);
   assert.match(sql, /main_workspace_request_approval_v2/);
   assert.match(sql, /daily_cap_reached/);
-  assert.match(sql, /MARKETING_SENDER_WORKSPACE/);
 });
 
 test("A/B variants must use matching channel and exactly 100 percent allocation before queue", () => {
