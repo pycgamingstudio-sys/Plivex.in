@@ -11,6 +11,7 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [confirmArchive, setConfirmArchive] = useState(false);
   const retries = useRef(new Map());
 
   useEffect(() => {
@@ -123,10 +124,15 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
           </label>
           <button disabled={busy} className="rounded-lg border px-3 py-2 text-sm">Save name</button>
         </form>
-        <button type="button" disabled={busy} className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700"
-          onClick={() => { if (window.confirm("Archive this project? All tasks must be complete first.")) command("archive_project", { project_id: projectId }); }}>
-          Archive project
-        </button>
+        {!confirmArchive ? <button type="button" disabled={busy} className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700"
+          onClick={() => setConfirmArchive(true)}>Archive project</button> :
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm project archive">
+            <span className="text-xs text-slate-600">Active tasks must all be Done.</span>
+            <button type="button" disabled={busy} className="rounded-lg bg-red-700 px-3 py-2 text-sm text-white"
+              onClick={() => { setConfirmArchive(false); command("archive_project", { project_id: projectId }); }}>Confirm archive</button>
+            <button type="button" disabled={busy} className="rounded-lg border px-3 py-2 text-sm"
+              onClick={() => setConfirmArchive(false)}>Cancel</button>
+          </div>}
       </div>}
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-2">
