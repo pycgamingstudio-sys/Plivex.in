@@ -267,9 +267,9 @@ begin
  if result->>'status'<>'review' or result->>'employee_count'<>'2' then
   raise exception 'UAE payroll calculation did not include both eligible employees: %',result;
  end if;
- if not exists(select 1 from public.workspace_hr_payslips where workspace_id=w and run_id=run_id
+ if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id
    and employee_id=expat_id and gross=11500 and deductions=100 and net=11400 and employer_cost=0)
-  or not exists(select 1 from public.workspace_hr_payslips where workspace_id=w and run_id=run_id
+  or not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id
    and employee_id=national_id and gross=10000 and deductions=500 and net=9500 and employer_cost=1000) then
   raise exception 'UAE payroll pay item or verified pension calculation is incorrect';
  end if;
@@ -281,7 +281,7 @@ begin
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  perform public.main_workspace_hr_command(w,'finalize',gen_random_uuid(),jsonb_build_object('run',run_id));
  if not exists(select 1 from public.workspace_hr_payroll_runs where workspace_id=w and id=run_id and status='finalized' and journal_id is not null)
-  or not exists(select 1 from public.workspace_hr_payslips where workspace_id=w and run_id=run_id and published_at is not null) then
+  or not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id and published_at is not null) then
   raise exception 'UAE payroll did not finalize, post accounting, and publish payslips';
  end if;
  perform public.main_workspace_hr_uae_wps_provider_create(w,provider_id,jsonb_build_object(
@@ -305,10 +305,10 @@ begin
   raise exception 'WPS metadata must not claim readiness before provider activation: %',batch_result;
  end if;
  perform set_config('request.jwt.claim.sub',staff_id::text,true);
- if not exists(select 1 from public.workspace_hr_payslips where workspace_id=w and run_id=run_id and employee_id=expat_id)
+ if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id and employee_id=expat_id)
   then raise exception 'linked employee cannot read their own published payslip'; end if;
  perform set_config('request.jwt.claim.sub',colleague_id::text,true);
- if exists(select 1 from public.workspace_hr_payslips where workspace_id=w and run_id=run_id)
+ if exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id)
   then raise exception 'colleague can read another employee payslip'; end if;
 end; $;
 reset role;
