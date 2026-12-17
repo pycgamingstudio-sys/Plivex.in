@@ -60,7 +60,7 @@ begin
     0
   ));
 
-  select array_agg(match.id order by match.created_at desc) into v_matches
+  select array_agg(matched_client.id order by matched_client.created_at desc) into v_matches
   from (
     select c.id, c.created_at
     from public.clients c
@@ -73,7 +73,7 @@ begin
       )
     order by c.created_at desc
     limit 2
-  ) match;
+  ) matched_client;
 
   if coalesce(array_length(v_matches, 1), 0) > 1 then
     return jsonb_build_object('ok', false, 'reason', 'duplicate_client_conflict');
