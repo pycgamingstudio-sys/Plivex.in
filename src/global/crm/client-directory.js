@@ -33,3 +33,45 @@ export function appendLeadTimeline(lead, event, now = new Date().toISOString()) 
   const history = Array.isArray(lead?.activityTimeline) ? lead.activityTimeline : [];
   return [...history, { at: now, ...event }].slice(-100);
 }
+export function toClientCsv(clients) {
+  const columns = [
+    ["Client name", "name"],
+    ["Company", "company"],
+    ["Email", "email"],
+    ["Phone", "phone"],
+    ["Tax registration", "gstin"],
+    ["Address", "address"],
+  ];
+  const cell = (value) => {
+    const raw = String(value ?? "");
+    const safe = /^[\s]*[=+@-]/.test(raw) ? "'" + raw : raw;
+    return '"' + safe.replace(/"/g, '""') + '"';
+  };
+  return [
+    columns.map(([label]) => cell(label)).join(","),
+    ...(Array.isArray(clients) ? clients : []).map((client) =>
+      columns.map(([, key]) => cell(client?.[key])).join(",")
+    ),
+  ].join("\r\n");
+}
+
+export function filterAndSortClients(clients, query = "", filter = "all", sort = "recent") {
+  const needle = normalizeClientValue(query);
+  const filtered = (Array.isArray(clients) ? clients : []).filter((client) => {
+    const haystack = [client?.name, client?.company, client?.email, client?.phone, client?.gstin, client?.address]
+      .map(normalizeClientValue).join(" ");
+    if (needle && !haystack.includes(needle)) return false;
+    if (filter === "companies" && !normalizeClientValue(client?.company)) return false;
+    if (filter === "individuals" && normalizeClientValue(client?.company)) return false;
+    if (filter === "with-email" && !normalizeClientValue(client?.email)) return false;
+    if (filter === "with-phone" && !digits(client?.phone)) return false;
+    return true;
+  });
+  return filtered.sort((a, b) => {
+    if (sort === "name-asc") return normalizeClientValue(a?.name).localeCompare(normalizeClientValue(b?.name));
+    if (sort === "name-desc") return normalizeClientValue(b?.name).localeCompare(normalizeClientValue(a?.name));
+    const dateA = Date.parse(a?.created_at || "");
+    const dateB = Date.parse(b?.created_at || "");
+    return (Number.isFinite(dateB) ? dateB : 0) - (Number.isFinite(dateA) ? dateA : 0);
+  });
+}
