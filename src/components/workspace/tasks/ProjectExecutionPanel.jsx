@@ -153,10 +153,10 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
           </div>) : <p className="text-sm text-slate-500">No dependencies defined.</p>}
           {canManage && <form onSubmit={dependencySubmit} className="grid gap-2 rounded-lg border p-2">
             <label className="text-sm">Task<select name="task_id" className={field} required defaultValue="">
-              <option value="">Choose task</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
+              <option value="">Choose task</option>{tasks.slice(0, 200).map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
             </select></label>
             <label className="text-sm">Depends on<select name="depends_on_task_id" className={field} required defaultValue="">
-              <option value="">Choose prerequisite</option>{tasks.map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
+              <option value="">Choose prerequisite</option>{tasks.slice(0, 200).map(task => <option key={task.id} value={task.id}>{task.title}</option>)}
             </select></label>
             <button disabled={busy || tasks.length < 2} className="rounded-lg bg-slate-900 px-3 py-2 text-sm text-white">Add dependency</button>
           </form>}
