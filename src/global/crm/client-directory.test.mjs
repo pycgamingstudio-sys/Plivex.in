@@ -35,6 +35,7 @@ test("lead timeline appends lifecycle events and caps retained history", () => {
 });
 
 import { filterAndSortClients, toClientCsv } from "./client-directory.js";
+import { findClientDuplicate } from "../../../supabase/functions/workspace-records/validation.mjs";
 
 test("client directory filtering supports companies, individuals and contact completeness", () => {
   const records = [
@@ -63,4 +64,15 @@ test("client CSV export quotes fields and neutralizes spreadsheet formulas", () 
   assert.ok(csv.includes('"\'=HYPERLINK(""https://example.com"")"'));
   assert.ok(csv.includes('"Acme, Inc."'));
   assert.ok(csv.includes('"12 ""Main"" St"'));
+});
+
+test("server-side client duplicate validation ignores the current record and catches normalized matches", () => {
+  const existing = [
+    { id: "1", name: "Alex Morgan", company: "Northwind", email: "alex@northwind.test", phone: "+44 7700 900123" },
+    { id: "2", name: "Priya Shah", company: "Contoso", email: "priya@contoso.test", phone: "+91 98765 43210" },
+  ];
+  assert.equal(findClientDuplicate(existing, { name: "Other", email: " ALEX@NORTHWIND.TEST " }).id, "1");
+  assert.equal(findClientDuplicate(existing, { name: "Other", phone: "+44-7700-900123" }).id, "1");
+  assert.equal(findClientDuplicate(existing, { name: "alex morgan", company: "northwind" }).id, "1");
+  assert.equal(findClientDuplicate(existing, { name: "Alex Morgan", company: "Northwind" }, "1"), null);
 });
