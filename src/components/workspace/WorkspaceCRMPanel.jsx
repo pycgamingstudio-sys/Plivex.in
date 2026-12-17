@@ -41,8 +41,8 @@ export default function WorkspaceCRMPanel({initialTab="leads"}){
    supabase.from("clients").select("id,name,company,email,phone,gstin,address,created_at").eq("workspace_id",workspaceId).order("created_at",{ascending:false}).limit(500),
    supabase.from("leads").select("id,name,phone,email,company,source,requirement,value,stage,score,next_follow_up_at,owner_id,client_id,currency_code,created_at").eq("workspace_id",workspaceId).order("created_at",{ascending:false}).limit(500),
    supabase.from("lead_activities").select("id,lead_id,activity_type,body,due_at,completed_at,reminder_opt_out,created_by,created_at").eq("workspace_id",workspaceId).order("created_at",{ascending:false}).limit(1000),
-   supabase.from("invoices").select("id,number,client_id,client_name,issue_date,total,currency,status,is_draft,created_at").eq("workspace_id",workspaceId).order("issue_date",{ascending:false}).limit(1000),
-   supabase.from("quotations").select("id,number,client_id,client_name,date,total,currency_code,status,created_at").eq("workspace_id",workspaceId).order("date",{ascending:false}).limit(1000),
+   supabase.from("invoices").select("id,number,client_id,client_name,issue_date,total,currency,status,is_draft,created_at").eq("workspace_id",workspaceId).not("client_id","is",null).order("issue_date",{ascending:false}).limit(1000),
+   supabase.from("quotations").select("id,number,client_id,client_name,date,total,currency_code,status,created_at").eq("workspace_id",workspaceId).not("client_id","is",null).order("date",{ascending:false}).limit(1000),
    supabase.rpc("main_workspace_list_crm_stages",{p_workspace_id:workspaceId})
   ]);
   for(const x of [c,l,a,invoiceResult,quotationResult])if(x.error)throw x.error;setClients(c.data||[]);setLeads(l.data||[]);setActivities(a.data||[]);setInvoices(invoiceResult.data||[]);setQuotations(quotationResult.data||[]);if(stageResult.data?.ok){const records=stageResult.data.stages||[];const configured=records.map(v=>v.name);if(configured.length){setStages(configured);setStageRecords(records);}}
