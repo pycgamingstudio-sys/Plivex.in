@@ -6,6 +6,7 @@ import { supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { overdueTasks, taskStatuses, todayForWorkspace } from "./taskModel.mjs";
+import ProjectExecutionPanel from "./ProjectExecutionPanel.jsx";
 
 const field = "block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm";
 const taskColumns = "id,title,description,status,priority,due_date,assignee,project_id,linked_entity_type,linked_entity_id";
@@ -209,6 +210,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       </select></label>}
       <Button type="submit" disabled={busy || !workspaceId}>Create task</Button>
     </form>
+    {!linked && <ProjectExecutionPanel projects={projects} workspaceId={workspaceId} canManage={canAssign} />}
     {canAssign && !linked && <details className="task-surface task-project rounded-xl border p-3">
       <summary className="cursor-pointer font-semibold">New project</summary>
       <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async event => {
