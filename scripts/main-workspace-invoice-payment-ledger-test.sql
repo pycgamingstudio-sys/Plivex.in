@@ -35,7 +35,7 @@ returns boolean language sql stable security definer set search_path=pg_catalog,
  select exists(select 1 from public.profiles where id=auth.uid() and workspace_id=p_workspace_id and role=any(p_roles))
 $$;
 insert into auth.users(id) values ('00000000-0000-4000-8000-000000000011') on conflict do nothing;
-insert into public.workspace_settings(id,workspace_id) values ('10000000-0000-4000-8000-000000000011','payment-test-workspace') on conflict do nothing;
+insert into public.workspace_settings(id,workspace_id) values ('10000000-0000-4000-8000-000000000011','payment-test-workspace') on conflict (id) do update set workspace_id=excluded.workspace_id;
 insert into public.profiles(id,workspace_id,role) values ('00000000-0000-4000-8000-000000000011','payment-test-workspace','accountant') on conflict (id) do update set workspace_id=excluded.workspace_id,role=excluded.role;
 insert into public.invoices(id,workspace_id,number,status,is_draft,total,currency)
 values ('20000000-0000-4000-8000-000000000011','payment-test-workspace','INV-PAY-001','Pending',false,100,'INR')
