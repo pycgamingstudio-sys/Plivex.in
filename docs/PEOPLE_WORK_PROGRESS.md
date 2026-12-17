@@ -4,7 +4,7 @@
 **Repository:** `pycgamingstudio-sys/Plivex.in`
 **Working branch:** `feat/buy-stock-ultimate` (legacy branch name; product scope is People & Work)
 **Audit date:** 2026-12-17
-**Status:** Part 1 audit recorded; Part 2 Team & Roles verified in CI; Part 3 HR implementation in progress.
+**Status:** Part 1 audit recorded; Part 2 Team & Roles verified; Part 3 HR and Part 4 Payroll implementation committed; current-head database/browser verification pending.
 
 ## Product boundary
 
@@ -45,9 +45,9 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - HR/payroll must be separated into clear workflows while sharing the canonical employee and employment records.
 
 ### Payroll
-- Draft PR #446, **UAE HR & Payroll foundation and compliance adapters**, is open and Draft. It must be treated as work-in-progress, not shipped functionality.
+- Draft PR #446, **UAE HR & Payroll foundation and compliance adapters**, is open and Draft. Its UAE schema/adapters are being integrated into People & Work PR #465; neither PR is shipped functionality.
 - PR #446 describes employee foundation, employment frameworks, effective-dated pay items, document expiry, limited gratuity preview, pension cohort classification and provider-neutral WPS preparation metadata.
-- PR #446 explicitly lists unfinished areas: attendance-based payroll, shifts, leave accrual/encashment, statutory overtime, final settlement, payroll approvals/accounting, employee self-service and verified payroll provider coverage outside UAE.
+- The UAE foundation's original unfinished areas included attendance-based payroll, shifts, leave accrual/encashment, statutory overtime, final settlement, payroll approvals/accounting, employee self-service and verified provider coverage outside UAE. Part 4 now adds UAE payroll run calculation, shared approvals/accounting and employee payslip access; remaining gaps are listed below.
 - WPS preparation is metadata-only; it does not generate a compliant SIF file or transmit wages. Pension calculations fail closed when a reviewed, current rule is absent. No unverified statutory rate or provider capability may be invented.
 - A country-aware payroll engine must not reuse invoice-tax APIs as employee payroll law or payroll provider coverage.
 
@@ -142,12 +142,34 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - The HR manager interface uses a server-verified permission lookup rather than guessing from the user's profile role. Employee document reads are scoped to active registered documents and the linked employee.
 - Termination closes active employment contracts and shift assignments and blocks new attendance, leave and shift assignments for terminated employees.
 
-**Verification evidence (latest code head bb76b3a5c02d4bc76263f2be06787c4846fc4167):**
-- PostgreSQL Global Foundation migration replay and business-os-payroll.integration.sql: PASS, including HR authorization, direct-write denial, private document access, non-login employees, login linking, shift/leave overlap and termination lifecycle.
-- CodeQL and PR preview workflows: PASS.
-- Application CI (global tests, membership tests, lint, typecheck, app build and unified build): PASS on UI revision 011a800d; no frontend changes were made after that revision.
-- Desktop/mobile browser smoke tests: PASS on UI revision 011a800d; subsequent commits were limited to HR SQL migration/integration-test hardening.
-- No production deployment or live employee data changes.
+### Part 3 verification state
+- Source and additive migration committed to the working branch.
+- The earlier assistant status report called Part 3 verified, but the progress ledger still marked verification pending. This ledger is authoritative until the current-head migration replay, HR/payroll integration, CodeQL, build and browser checks all pass.
+- No production migration, live employee data mutation, Storage upload against production, deployment or merge is claimed.
+
+## Part 4 — Payroll
+
+### Delivered in source
+- Preserved the existing India monthly payroll command, approval and accounting path as a country-specific engine. India rules remain workspace-configured and must be verified by an accountant; no statutory rates are seeded or guessed.
+- Routed the payroll workspace by country: India keeps its own payroll forms; UAE receives a separate UAE payroll operations surface; unsupported countries show a clear disabled state instead of reusing another country's calculations.
+- Integrated the UAE employee, employment-framework, effective-dated pay-item, pension-cohort and provider-readiness data model from the earlier UAE draft work.
+- Added a UAE monthly payroll run creation and calculation RPC. It requires an active full-period employment contract and a UAE payroll profile for every active UAE employee in the period; it fails closed for missing profiles, partial-period employment and unsupported worker categories.
+- Included basic salary, fixed allowances, period-effective earnings/deductions and manually entered overtime items. For UAE/GCC nationals, payroll requires a current independently verified pension rule matching scheme, law cohort, employment sector and first-insured date. Expatriate pension is not guessed.
+- Reused the shared payroll approval request and finalization path, then posts the payroll journal through the existing accounting ledger and publishes employee payslips.
+- Added UAE manager payroll operations for employee profiles, variable pay items, pension classification/rule review, payroll runs, payslips and provider readiness; employees without HR manager permission can read only their own published payslips.
+- Added stable retry handling for UAE pay-item creation and a PostgreSQL integration scenario covering calculations, missing-rule fail-closed behavior, independent rule review, approval, balanced accounting, payslip privacy and WPS readiness state.
+
+### Payroll boundaries that remain explicit
+- India calculation is a configurable flat-rule foundation; full progressive TDS/slab regimes, every state-specific professional-tax rule, current statutory source synchronization and attendance/leave-driven payroll are not claimed.
+- UAE attendance adjustments, paid/unpaid leave accrual/encashment, legally calculated overtime, partial-period proration, final settlement and framework-specific gratuity settlement are not part of the UAE payroll run. The gratuity amount is an illustrative preview only for MOHRE mainland full-time employees, not a final settlement.
+- UAE WPS is provider-readiness metadata only. No SIF file is generated and no wages are transmitted. A real approved provider contract, credentials, current provider specification, certification and activation are still required.
+- US, UK, Canada, Australia and Singapore payroll calculations remain disabled until their country-specific employee payroll rules and integrations are reviewed and implemented. Invoice-tax rules are not substituted for payroll law.
+- No country is labelled payroll-compliant solely because a workspace country is selected.
+
+### Part 4 verification state
+- Source, UI routing, additive migrations, and test fixtures are committed to the working branch.
+- Static payroll tests, lint, typecheck and application build have passed on an earlier head; the latest PostgreSQL replay and end-to-end integration tests must pass before Part 4 is called verified.
+- No production payroll run, production journal, live payslip publication, provider activation, WPS transmission, deployment or merge is claimed.
 
 ### Part 3 verification state
 - Source and additive migration committed to the working branch.
@@ -160,8 +182,8 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 |---|---|---|
 | 1 | Audit all five modules, architecture, current PRs, risks and integration map | Audit recorded; no unsupported live/production claims |
 | 2 | Team & Roles | Member lifecycle, role/permission boundaries, invitations, audit and responsive UX |
-| 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations — implementation committed; CI verification pending |
-| 4 | Payroll | Country-aware payroll core, compensation, deductions, approvals, payslips, accounting and compliance capability gates |
+| 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations — implementation committed; current-head verification pending |
+| 4 | Payroll | India/UAE country-separated calculation paths, compensation, verified pension cohorts, approvals, payslips, accounting and fail-closed country gates — implementation committed; current-head verification pending |
 | 5 | Tasks & Projects | Projects, boards/lists, planning, assignments, workload, milestones, record links, collaboration and reporting |
 | 6 | Approvals | Unified workflow, policies, multi-level routing, delegation, escalation, evidence and decision audit |
 | 7 | Cross-module integration | Verified employee/member, payroll/accounting, tasks/records, approvals and notification integrations |
