@@ -1,0 +1,67 @@
+-- Disposable PostgreSQL integration test for the Main Workspace invoice payment ledger.
+create schema if not exists auth;
+create table if not exists auth.users(id uuid primary key);
+create role authenticated;
+create role anon;
+create role service_role;
+create type public.app_role as enum ('admin','manager','employee','accountant');
+create table if not exists public.workspace_settings(id uuid primary key default gen_random_uuid(),workspace_id text unique not null);
+create table if not exists public.profiles(id uuid primary key,workspace_id text,role public.app_role);
+create table if not exists public.invoices(
+ id uuid primary key,workspace_id text not null,number text not null,status text not null default 'Pending',
+ is_draft boolean not null default false,total numeric(18,4) not null,currency text not null,updated_at timestamptz not null default now(),
+ unique(workspace_id,id)
+);
+create table if not exists public.workspace_audit_events(
+ id uuid primary key default gen_random_uuid(),workspace_id text not null,actor_id uuid,action text,entity_type text,entity_id text,metadata jsonb
+);
+create or replace function auth.uid() returns uuid language sql stable as $$
+ select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
+$$;
+create or replace function public.has_ws_role(p_workspace_id text,p_roles public.app_role[])
+returns boolean language sql stable security definer set search_path=pg_catalog,public as $$
+ select exists(select 1 from public.profiles where id=auth.uid() and workspace_id=p_workspace_id and role=any(p_roles))
+$$;
+insert into auth.users(id) values ('00000000-0000-4000-8000-000000000011') on conflict do nothing;
+insert into public.workspace_settings(id,workspace_id) values ('10000000-0000-4000-8000-000000000011','payment-test-workspace') on conflict do nothing;
+insert into public.profiles(id,workspace_id,role) values ('00000000-0000-4000-8000-000000000011','payment-test-workspace','accountant') on conflict (id) do update set workspace_id=excluded.workspace_id,role=excluded.role;
+insert into public.invoices(id,workspace_id,number,status,is_draft,total,currency)
+values ('20000000-0000-4000-8000-000000000011','payment-test-workspace','INV-PAY-001','Pending',false,100,'INR')
+on conflict (id) do update set total=excluded.total,status='Pending',is_draft=false,currency='INR';
+
+\i supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql
+
+set request.jwt.claim.sub='00000000-0000-4000-8000-000000000011';
+do $invoice_payment_ledger$
+declare v_result jsonb; v_duplicate jsonb; v_overpay jsonb;
+begin
+ v_result:=public.main_workspace_record_invoice_payment(
+  'payment-test-workspace','20000000-0000-4000-8000-000000000011',40,'INR',current_date,'bank_transfer','UTR-001','First instalment',
+  '30000000-0000-4000-8000-000000000011');
+ if coalesce((v_result->>'ok')::boolean,false) is not true or (v_result->>'outstanding_amount')::numeric<>60 then
+   raise exception 'partial payment failed: %',v_result;
+ end if;
+ if v_result->>'invoice_status'<>'Pending' then raise exception 'partial payment must keep invoice pending'; end if;
+ v_duplicate:=public.main_workspace_record_invoice_payment(
+  'payment-test-workspace','20000000-0000-4000-8000-000000000011',40,'INR',current_date,'bank_transfer','UTR-001','First instalment',
+  '30000000-0000-4000-8000-000000000011');
+ if coalesce((v_duplicate->>'duplicate')::boolean,false) is not true then raise exception 'idempotent retry created a second payment'; end if;
+ v_overpay:=public.main_workspace_record_invoice_payment(
+  'payment-test-workspace','20000000-0000-4000-8000-000000000011',61,'INR',current_date,'cash','','',
+  '30000000-0000-4000-8000-000000000012');
+ if v_overpay->>'reason'<>'payment_exceeds_outstanding' then raise exception 'overpayment was not rejected: %',v_overpay; end if;
+ v_result:=public.main_workspace_record_invoice_payment(
+  'payment-test-workspace','20000000-0000-4000-8000-000000000011',60,'INR',current_date,'upi','UPI-002','Final instalment',
+  '30000000-0000-4000-8000-000000000013');
+ if v_result->>'invoice_status'<>'Paid' or (v_result->>'outstanding_amount')::numeric<>0 then
+   raise exception 'final payment did not close invoice: %',v_result;
+ end if;
+ if (select count(*) from public.main_workspace_invoice_payments where invoice_id='20000000-0000-4000-8000-000000000011')<>2 then
+   raise exception 'payment ledger should contain exactly two successful entries';
+ end if;
+ if (select status from public.invoices where id='20000000-0000-4000-8000-000000000011')<>'Paid' then
+   raise exception 'invoice status did not update after full payment';
+ end if;
+end;
+$invoice_payment_ledger$;
+select 'Main Workspace invoice payment ledger integration tests passed' as result;
