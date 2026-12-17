@@ -92,6 +92,8 @@ test("invoice lines can reuse saved products and services without overriding tax
   assert.match(invoiceEditor, /Choose saved product or service/);
   assert.match(invoiceEditor, /variantParentIds/);
   assert.match(invoiceEditor, /invoiceSelectableStock/);
+  assert.match(invoiceEditor, /ambiguousProductNames/);
+  assert.match(invoiceEditor, /different SKUs are hidden/);
   assert.doesNotMatch(invoiceEditor, /gstRate:\s*record\.|taxRate:\s*record\./);
 });
 
