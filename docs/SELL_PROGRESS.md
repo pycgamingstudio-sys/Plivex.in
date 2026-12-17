@@ -2,86 +2,157 @@
 
 Repository: `pycgamingstudio-sys/Plivex.in`  
 Working branch: `feat/sales-ultimate-completion`  
-Scope: Plivex **Sell** tab and the sales-document workflows explicitly listed below.  
-Merge policy: keep all work on this branch; do not merge before Part 10 is complete and the full verification gate passes.
+Draft PR: [#463](https://github.com/pycgamingstudio-sys/Plivex.in/pull/463)  
+Base: `feat/clients-part2-fixes-part3-sales-clm` (stacked on existing draft Sales lifecycle work)
 
 ## Product boundary
 
-Sell is the real tab name. Preserve existing working capabilities; improve them in place. Build for freelancers, solo operators, small businesses, shops, distributors and wholesalers. Do not change the Tax Engine, tax rules, tax calculation behavior, tax migrations or tax production services. Sales documents may continue to consume existing tax snapshots/APIs without changing their tax logic.
+The tab is named **Sell**. Preserve existing working capabilities and improve them in place. Target freelancers, solo operators, small businesses, shops, distributors and wholesalers. Do not change the Tax Engine, tax rules, tax calculations, tax migrations or production tax services. Sales documents may consume existing tax snapshots/APIs without changing tax behavior.
+
+Do not merge until all 10 Parts pass the final acceptance gate. Do not claim production deployment from branch or preview checks.
 
 ## 10-part delivery plan
 
-| Part | Scope | Status |
+| Part | Scope | Implementation |
 |---|---|---|
-| 1 | Full Sell audit, route/module map, architecture risks, baseline navigation repair and verification plan | **Implementation complete; final CI verification pending** |
-| 2 | Items & Services catalogue, variants/units, pricing, customer-specific rates and stock-aware selection | **Implementation complete; final CI verification pending** |
-| 3 | Quotations: create, revise, approve, share, expiry, convert and follow-up lifecycle | **Core improvements implemented; lifecycle verification pending** |
-| 4 | Sales Orders: quote conversion, order lifecycle, fulfilment links, customer communication and safe transactional writes | **Implementation complete; verification pending** |
-| 5 | Invoices: complete invoice-desk lifecycle, drafts/issue/history, payment status and sharing; preserve Tax Engine | **Catalogue integration implemented; invoice lifecycle verification in progress** |
-| 6 | Delivery Challans and fulfilment: reservations, partial dispatch, receipt, tracking and stock reconciliation | **Draft recovery implemented; verification pending** |
-| 7 | Credit Notes and Debit Notes: source-invoice linkage, balance controls, issue/reversal and audit trail | **PDF export and draft cancellation implemented; verification pending** |
-| 8 | Invoice Reminders: schedules, manual confirmation, delivery outcomes, retries and customer follow-up | **Provider parity fix implemented; verification pending** |
-| 9 | Contracts and E-Sign: templates, versions, approvals, signer flow, expiry and evidence | **Approval UX, certificate access and signer disclosures implemented; verification pending** |
-| 10 | End-to-end Sell integration, premium responsive UI/UX, accessibility, security, performance and complete regression verification | **Integration implementation recorded; final CI/browser verification pending** |
+| 1 | Full Sell audit, route/module map, architecture risks and baseline navigation repair | Complete; final CI pending |
+| 2 | Items & Services catalogue, stock-aware product selection and reusable services | Complete; final CI pending |
+| 3 | Quotations: draft/send lifecycle, catalogue reuse, safe numbering and payment instructions | Core fixes complete; final CI pending |
+| 4 | Sales Orders: quote conversion, catalogue reuse, lifecycle and partial-save recovery | Complete; final CI pending |
+| 5 | Invoices: catalogue reuse, draft/issue/history/share integration | Catalogue integration complete; final CI pending |
+| 6 | Delivery Challans: reservations, dispatch details and recoverable drafts | Complete; final CI pending |
+| 7 | Credit/Debit Notes: source invoice, saved tax breakdown, issue/cancel and PDF | Complete; final CI pending |
+| 8 | Invoice Reminders: schedule, manual confirmation, provider parity and retry behavior | Provider fix complete; final CI pending |
+| 9 | Contracts & E-Sign: templates, approvals, signer flow, expiry and certificate evidence | Safeguards complete; final CI pending |
+| 10 | End-to-end integration, premium responsive UI/UX, accessibility, security and regression verification | Implementation recorded; final CI/browser gate pending |
 
-UI/UX quality is a cross-cutting requirement in every Part, not deferred until Part 10. Part 10 performs the final system-wide polish and acceptance run.
+UI/UX is a cross-cutting requirement in every Part, not only Part 10.
 
-## Part 1 — confirmed module and route map
+## Part 1 — Sell module map
 
-| Capability | Current implementation entry point | Audit notes |
+| Capability | Entry point | Verified notes |
 |---|---|---|
-| Sell home / invoice desk | `/workspace/sales` → `HomeGate(initialTab="sales")` → `src/pages/Home.jsx` | Invoice creation, preview, draft/issue, PDF and share flows live here. |
-| Quotations | `/quotations` redirects to dashboard Sales → Quotations | Quotation management is inside the invoice/sales desk, not a standalone route. Sales Orders currently read eligible quotations and link a source quotation. |
-| Invoice history | `/invoice-history` → `src/pages/InvoiceHistory.jsx` | All, drafts, final and reminder-history filters; invoice preview/download/share and reminder controls. |
-| Shared invoice links | `/invoice-shares` → `src/pages/InvoiceShareManagement.jsx` | Feature-gated route; shared-link navigation is part of invoice navigation. |
-| Invoice templates | `/templates` → `src/pages/QuickTemplates.jsx` | Currently browser-local persistence; not workspace/server-backed. |
-| Items & services | `/service-catalog` → `src/pages/ServiceCatalog.jsx` | Currently service-only and browser-local persistence; no server-backed shared item/service master was found in this entry point. |
-| Reminders | `/workspace/reminders` → `ReminderCentre` | Confirmation-first sending for due reminder events; history is also shown in Invoice History. |
-| Sales Orders | `WorkspaceSalesDocuments` | Create, confirm/cancel, quote link, invoice link and item-level fulfilment visibility. |
-| Delivery Challans | `WorkspaceSalesDocuments` + `WorkspaceFulfilment` | Dispatch metadata, stock reservation/availability, dispatch and received transitions. |
-| Credit / Debit Notes | `WorkspaceSalesDocuments` | Source invoice, taxable/tax breakdown, draft-to-issued transition. Existing tax engine is out of scope. |
-| Recurring invoices | `WorkspaceRecurringInvoices` | Uses an issued source invoice; schedule generates reviewable drafts and does not auto-issue or auto-send. |
-| Contracts / E-Sign | `/workspace/contracts` → `WorkspaceContracts` | Templates, contract versions, approval request and signing-link retrieval after approval. UI explicitly warns that legal requirements vary by country/document type. |
+| Sell home / invoice desk | `/workspace/sales` → `src/pages/Home.jsx` | Invoice creation, preview, draft/issue, PDF and share workflows. |
+| Quotations | `/quotations` redirects to Sales → Quotations | Quotation workflow is integrated into the invoice/sales desk. |
+| Invoice history | `/invoice-history` → `src/pages/InvoiceHistory.jsx` | All, drafts, final and reminder-history filters. |
+| Shared invoice links | `/invoice-shares` → `src/pages/InvoiceShareManagement.jsx` | Secure link activity and revocation. |
+| Invoice templates | `/templates` → `src/pages/QuickTemplates.jsx` | Now workspace-shared; legacy device templates can be imported. |
+| Items & Services | `/service-catalog` → `src/pages/ServiceCatalog.jsx` | Unified product/stock and service experience. |
+| Reminders | `/workspace/reminders` → `ReminderCentre` | Confirmation queue; schedule history also appears in Invoice History. |
+| Sales Orders | `WorkspaceSalesDocuments` | Create, confirm/cancel, quote/invoice links and item fulfilment. |
+| Delivery Challans | `WorkspaceSalesDocuments` + `WorkspaceFulfilment` | Stock reservation, dispatch and receipt transitions. |
+| Credit / Debit Notes | `WorkspaceSalesDocuments` | Source invoice, saved taxable/tax breakdown, draft and issue lifecycle. |
+| Recurring invoices | `WorkspaceRecurringInvoices` | Generates reviewable drafts; does not auto-issue or auto-collect. |
+| Contracts / E-Sign | `/workspace/contracts` → `WorkspaceContracts` | Versioned contract drafts, approval-gated signing and certificate storage. |
 
-CRM pipelines, marketing campaigns and support tickets currently route under the Customers/CRM area, not the Sell tab. They are not silently being reclassified as Sell modules; this project keeps the scope on the Sell tab and the sales-document flows above.
+CRM pipelines, marketing campaigns and support tickets remain in Customers/CRM, not Sell. This project does not silently move other tabs into Sell.
 
-## Part 1 — confirmed findings and work recorded
+## Part 1 — audit findings and fixes
 
-1. **Invoice navigation regression fixed on this branch.** The prior navigation incorrectly routed “All” to `/workspace/reminders`, routed “History” to reminder history, and omitted the dedicated “Reminders” tab. Restored the intended destinations:
-   - All → `/workspace/sales`
-   - Drafts → `/invoice-history?view=drafts`
-   - History → `/invoice-history`
-   - Shared links → `/invoice-shares`
-   - Templates → `/templates`
-   - Reminders → `/workspace/reminders`
-2. Updated `src/global/tests/workspace-navigation-experience.test.mjs` to assert the correct destinations and prevent the same regression.
-3. **Sales Order partial-save recovery:** order creation, address save and quotation linking are separate RPC calls, but the creation RPC is idempotent and the draft remains recoverable. Part 4 adds a draft-detail recovery panel to update addresses and attach an eligible quotation without creating a duplicate. This is a recoverable workflow, not a single database transaction.
-4. **Delivery Challan partial-save recovery:** challan creation and dispatch metadata are separate RPC calls. Part 6 adds a draft-challan recovery panel that can safely save the missing dispatch details after a partial failure; dispatch remains disabled until a delivery address is present.
-5. **Resolved in Part 4:** `WorkspaceSalesDocuments.load` now includes `canHandleChallans` in its callback dependencies so role changes re-evaluate the stock-availability read. Currency is used by the render/form layer and is not a dependency of that loader.
-6. **Invoice payment collection gap:** the invoice desk currently reports that payment-provider collection is not connected in its issue/export feedback. Part 5 must assess existing provider integrations and accurately expose payment status/collection capability; do not claim collection is enabled unless verified.
-7. **E-sign boundary:** signature request creation is approval-gated; the signing link is only retrieved after a separate approver action. Preserve that approval boundary and validate expiry, signer identity and evidence.
-8. **Tax boundary:** invoice code imports existing global tax integration. No tax implementation, calculation or migration is to be modified by this Sell project.
-9. **Workspace isolation:** inspected Sell reads are generally scoped by `workspace_id`; each mutation/RPC still needs server-side role, workspace ownership and audit verification in the relevant Part. Frontend role hiding alone is not a security boundary.
-10. **Catalogue composition gap:** `ServiceCatalog` uses the workspace-backed `services` mapper in `src/lib/stores.js`; stock uses the separate workspace-backed `stock` mapper with SKU, barcode, variant, image, quantity, unit, price and low-stock fields. The Sell screen currently exposes services only, while the existing inventory record is separate. Part 2 must unify discovery/selection without creating a duplicate product or stock source.\n11. **Template persistence gap:** `QuickTemplates` likewise reads/writes `KEYS.templates` in browser storage. Verify and move to workspace-scoped server persistence while preserving users’ existing local templates through a safe migration/import path.\n12. **E-sign duplication:** `WorkspaceContracts` has an approval-gated contract signature workflow, while the Operations/Integrations area separately exposes invoice signing links with its own one-time-link and audit claims. Part 9 must map both paths, remove duplication only after compatibility review, and clearly distinguish a basic electronic signature from jurisdiction-specific qualified signatures.\n13. **Existing PR #462 is draft.** Its description says migration replay is required before readiness and that its migrations have not been applied to production. This Sell branch must not treat a preview deployment as proof of production migration/deployment.
+1. Fixed invoice navigation: All → `/workspace/sales`; Drafts → `/invoice-history?view=drafts`; History → `/invoice-history`; Shared links → `/invoice-shares`; Templates → `/templates`; Reminders → `/workspace/reminders`.
+2. Updated `src/global/tests/workspace-navigation-experience.test.mjs` to prevent the navigation regression.
+3. Sales Order creation, address save and quotation linking remain separate RPCs. The create RPC is idempotent; Part 4 adds recovery controls so an existing draft can be completed without creating a duplicate.
+4. Delivery Challan creation and dispatch-detail save remain separate RPCs. Part 6 adds a draft recovery panel and blocks dispatch until a delivery address exists.
+5. Corrected the `WorkspaceSalesDocuments.load` callback dependency to include role-derived `canHandleChallans`.
+6. Invoice payment-provider collection is not connected in the existing invoice-desk flow. The UI must not claim payment collection is active unless an actual provider flow is verified.
+7. E-sign requests are approval-gated and tied to a specific contract version/hash. Preserve the independent approval boundary.
+8. Tax Engine files, tax rules, tax calculations, tax migrations and production tax services are out of scope and were not changed.
 
-## Part 2 — implementation recorded\n\n1. Reworked `/service-catalog` into a unified Sell Items & Services screen with accessible Products & Stock / Services tabs, responsive service cards, service search, validation and clear empty states.\n2. Reused the existing `StockTab` for product CRUD, SKU/barcode, variants, images, units, quantity and low-stock controls. No second product table, inventory RPC or stock movement implementation was introduced.\n3. Confirmed both `stock` and `services` are existing workspace-backed records in `src/lib/stores.js` and the authenticated `workspace-records` Edge Function. Service data is not browser-only.\n4. Added saved product/service selection to quotation lines. Selecting a catalogue record fills the description and workspace-currency rate; manual edits detach the saved catalogue reference. The quotation tax calculation request shape and tax engine were not changed.\n5. Added `src/global/tests/sell-catalog.test.mjs` to cover shared catalogue composition, workspace-backed records, product capability reuse, rate validation and quotation selection.\n\n## Additional audit findings\n\n- **Resolved in Part 3:** removed hard-coded example bank account numbers and replaced them with optional manual payment instructions; the UI explicitly asks users to enter only verified business details.\n- `WorkspaceSalesDocuments.load` still has a dependency list that omits role-derived `canHandleChallans` and currency. This is recorded for the Sales Orders / Delivery Challan parts; it has not been changed in Part 2.\n\n## Part 3 — quotation workflow improvements recorded\n\n1. New quotations now start as **Draft**, rather than being marked Sent before the user has shared them. The existing explicit status control remains available for the user to mark a quotation as sent after sharing.\n2. Replaced four fabricated bank-account examples with an optional payment-instructions field. No unverified bank details are presented as real business data.\n3. Replaced the four-digit timestamp quotation number with a date plus random UUID fragment to reduce collisions between quotations created close together.\n4. Retained the Part 2 product/service catalogue selector in quotation lines; saved catalogue references remain metadata on the quotation line and are not passed into the existing tax calculation payload.\n5. No Tax Engine files, tax calculation code, tax migrations or tax production services were changed.\n\n## Part 4 — Sales Order workflow improvements recorded\n\n1. Sales Order line items can now reuse saved services from the workspace catalogue; the existing stock selector remains the canonical inventory link. Selecting a service fills its description and rate; selecting a stock item fills its available description and, when returned by the stock-availability source, its price.\n2. Draft Sales Orders now expose a recovery panel to edit billing/shipping addresses and link an eligible quotation after a partial multi-step save. These actions update the existing draft and do not create a second order.\n3. Corrected the `WorkspaceSalesDocuments.load` callback dependency to include the role-derived challan permission.\n4. Existing server-side role checks, idempotency fingerprint and stock ownership validation remain the write boundary. No new inventory model or tax calculation was introduced.\n5. Added regression assertions for catalogue reuse, role-dependent loading and interrupted draft recovery.\n\n## Part 5 — invoice catalogue integration recorded\n\n1. Invoice line items now offer saved product and service selection from the existing Main Workspace catalogue. Selecting a record fills the description and workspace-currency rate while preserving the invoice's existing tax fields and calculations.\n2. Invoice stock allocation currently matches products by name in the canonical server workflow. To avoid silently selecting a variant family that cannot be distinguished by that workflow, the invoice picker excludes variant rows and parent products that have variants. The inventory manager remains the source of truth for all variants.\n3. Added regression coverage for product/service selection and variant-safe filtering.\n4. Existing invoice save/issue APIs, official server invoice numbering, draft persistence, PDF and sharing paths remain unchanged. Payment-provider collection is still accurately disclosed as not connected in the current invoice-desk flow; no provider integration is claimed.\n5. No Tax Engine code, tax snapshots, tax rules, tax migrations or tax services were changed.\n\n## Part 6 — Delivery Challan recovery improvements recorded\n\n1. Draft challans now expose a recovery panel to edit delivery address, transporter name/ID, vehicle number and tracking/LR reference. It calls the existing workspace-scoped dispatch-details RPC for the existing challan, so a retry does not create another challan.\n2. The Dispatch action is disabled until a delivery address has been saved, matching the server-side requirement and preventing avoidable failed transitions.\n3. Existing stock reservations, idempotent challan creation, dispatch/received status transitions and role checks remain on the server. No inventory movement or tax logic was replaced.\n4. Added regression coverage for interrupted challan-detail recovery and the delivery-address dispatch guard.\n\n## Part 7 — Credit & Debit Note lifecycle improvements recorded\n\n1. Added a dedicated PDF export helper using the shared Plivex invoice document design. The PDF identifies the correct Credit Note / Debit Note, source invoice, saved taxable amount, saved tax amount, total and current lifecycle status. It validates the persisted breakdown rather than recalculating tax.\n2. Added a PDF action for each note and a Cancel Draft action for draft notes. Existing server-side issue/cancel transitions and audit events remain authoritative.\n3. Existing `main_workspace_create_credit_debit_note_v2` still validates the source invoice, checks the source tax ratio, locks the invoice and enforces remaining credit balance. No tax function or tax calculation was changed.\n4. Added regression coverage for note PDF content, saved breakdown use and draft cancellation.\n\n## Part 8 — Invoice Reminder reliability improvement recorded\n\n1. Fixed a provider mismatch: reminder setup and the automatic scheduler accepted both Resend and Brevo, but the manual confirmation Edge Function supported Resend only. Manual confirmation now uses the same provider selection, supports Brevo's SMTP API, and sends Resend's event-scoped idempotency key.\n2. Kept the workspace role check, workspace-scoped event/invoice lookup, atomic `sending` claim, due-date guard, unpaid-invoice guard and retry/failure recording.\n3. Added regression tests for provider parity, idempotent Resend requests, workspace scoping, the five-stage versioned schedule and explicit confirmation/history surfaces.\n4. Automatic reminders remain schedule-driven only when the user enables them and the email provider secrets are configured. No claim is made that an unconfigured provider can send.\n\n## Part 9 — Contracts & E-Sign reliability recorded\n\n1. The Contracts screen now offers the signing-link action only after the request status is `pending` (approval released). `awaiting_approval` clearly tells the user that a separate authorised approver must act first.\n2. Added a secure certificate download action for signed requests. The `workspace-platform` Edge Function verifies the workspace, `document.read` permission, contract category, legal hold and signed request relationship; it creates a 60-second private-vault signed URL and records an audit event.\n3. Removed the `{{workspace_id}}` template substitution so internal workspace identifiers are not placed in customer-facing contracts. Only `{{today}}` and `{{business_name}}` remain supported.\n4. The public signer page now displays signer identity, email, expiry, the electronic-signature scope notice and the current ASCII/PDF font limitation. Non-ASCII contract versions are reviewable but cannot be submitted until embedded-font support is available; the page no longer mislabels that case as an expired link.\n5. The archived signature certificate now carries the same legal-scope disclosure. It remains an electronic-consent/audit record, not a qualified eIDAS, Aadhaar eSign, DSC or government-certified signing claim.\n6. Added regression coverage for separate approval, signer disclosures, short-lived certificate access, workspace permissions and template privacy.\n\n## Part 10 — Sell integration and shared template foundation recorded\n\n1. Invoice templates now persist in `workspace_invoice_templates` with workspace isolation and `invoice.read` / `invoice.write` RLS policies. The existing workspace-records API exposes the new table through an explicit table-name mapping.\n2. `QuickTemplates` now reads/writes workspace records, validates template names, tax percentage and currency, and supports importing legacy device-local templates. Original local copies are removed only after all imported records are confirmed persisted; failed imports retain the originals and can be retried.\n3. Invoice History, Items & Services, Quick Templates and Shared Document Links now use the Sell page-shell group consistently. Quick Templates includes the same invoice navigation tabs; Shared Document Links uses the shared PageShell and English enterprise copy.\n4. The final Sell route set remains under the existing feature/role gates; the branch does not alter the Tax Engine or the product-wide workspace model.\n5. Added regression coverage for workspace template RLS, record mapping and legacy import.\n\n## Verification ledger
+## Part 2 — Items & Services
+
+1. Reworked `/service-catalog` into accessible Products & Stock / Services tabs.
+2. Reused the existing workspace-backed `StockTab` for SKU, barcode, variants, images, units, quantities and low-stock controls; no duplicate inventory table or stock movement engine was created.
+3. Services continue to use the existing workspace-backed `services` records.
+4. Added search, responsive service cards, empty states and service-rate validation.
+5. Added saved product/service selection to quotation lines.
+
+## Part 3 — Quotations
+
+1. New quotations start as Draft rather than being marked Sent before the user shares them.
+2. Replaced fabricated sample bank-account numbers with optional manual payment instructions; the UI asks for verified business details only.
+3. Replaced the four-digit timestamp quotation number with a date plus random UUID fragment to reduce collisions.
+4. Quotation lines can select saved products and services; catalogue references remain metadata and are not added to the tax calculation payload.
+5. Existing quotation tax calculation contract remains unchanged.
+
+## Part 4 — Sales Orders
+
+1. Sales Order lines can reuse saved services; the existing stock selector remains the canonical inventory link.
+2. Selecting a service fills description and rate. Selecting a stock item fills description and price when the stock-availability source returns a price.
+3. Draft Sales Orders have a recovery panel to edit billing/shipping addresses and link an eligible quotation after a partial save. It updates the existing draft.
+4. Existing server-side roles, idempotency fingerprint and stock ownership validation remain authoritative.
+5. Corrected the role-dependent loader callback dependency.
+
+## Part 5 — Invoices
+
+1. Invoice line items can select saved products and services from the Main Workspace catalogue.
+2. Selection fills description and workspace-currency rate without changing invoice tax fields or calculations.
+3. The current invoice stock-allocation workflow matches products by name. The picker excludes variant rows and parent products that have variants to avoid ambiguous variant selection.
+4. Existing invoice save/issue APIs, official server invoice numbering, draft persistence, PDF and sharing paths remain unchanged.
+5. Payment-provider collection remains accurately disclosed as not connected in the current invoice-desk flow.
+
+## Part 6 — Delivery Challans
+
+1. Draft challans have a recovery panel for delivery address, transporter name/ID, vehicle number and tracking/LR reference.
+2. Recovery updates the existing challan through the existing workspace-scoped RPC.
+3. Dispatch is disabled until a delivery address is saved.
+4. Existing server-side stock reservations, idempotent creation, role checks and dispatch/received transitions remain intact.
+
+## Part 7 — Credit & Debit Notes
+
+1. Added PDF export using the shared Plivex invoice document design.
+2. The PDF uses the persisted taxable amount, tax amount, total, note type and source invoice; it validates the stored breakdown rather than recalculating tax.
+3. Added PDF download and Cancel Draft actions.
+4. Existing server-side source-invoice validation, source tax-ratio checks, invoice locking, remaining credit balance and audit events remain authoritative.
+
+## Part 8 — Invoice Reminders
+
+1. Fixed provider mismatch: setup and automatic scheduling supported Resend and Brevo, but manual confirmation supported Resend only.
+2. Manual confirmation now supports Brevo's SMTP API and sends the event-scoped Resend idempotency key.
+3. Preserved workspace-scoped event/invoice lookup, role checks, atomic sending claim, due-date guard, unpaid-invoice guard and retry/failure recording.
+4. Added regression coverage for provider parity and the five-stage versioned schedule.
+
+## Part 9 — Contracts & E-Sign
+
+1. The signing-link action appears only after the request is pending approval release; awaiting approval is shown clearly.
+2. Added an audited 60-second private-vault signed URL for signed certificates. The Edge Function verifies workspace, `document.read`, contract category, legal hold and the signed-request relationship.
+3. Removed internal `workspace_id` substitution from signer-facing contract templates.
+4. Public signer view shows signer identity, email, expiry and legal-scope disclosure.
+5. The current signing PDF supports ASCII text only. Non-ASCII documents can be reviewed but not signed until embedded-font support is available; this limitation is shown clearly.
+6. The certificate PDF discloses that this is an electronic-consent/audit record, not a qualified eIDAS, Aadhaar eSign, DSC or government-certified signing service.
+
+## Part 10 — Integration and shared templates
+
+1. Added `workspace_invoice_templates` with workspace isolation and `invoice.read` / `invoice.write` RLS policies.
+2. Added an explicit `workspace-records` table-name mapping and a server-backed `templates` store mapper.
+3. Quick Templates now persist to the Main Workspace and are available across signed-in devices.
+4. Existing device-local templates are preserved and can be imported. The old local copies are removed only after every imported record is confirmed persisted; failed imports keep the originals for retry.
+5. Invoice History, Items & Services, Quick Templates and Shared Document Links use the Sell page-shell group consistently. Quick Templates uses the shared invoice navigation.
+6. Added regression tests for template RLS, API mapping and legacy import.
+
+## Verification ledger
 
 | Check | Result |
 |---|---|
-| Branch exists | PASS — `feat/sales-ultimate-completion` |
-| Sell route/module source inspection | PASS — route map above |
-| Invoice navigation correction | PASS — committed on this branch |
-| Navigation regression assertions updated | PASS — committed on this branch |
-| Local test execution | PENDING — CI ran repository test suites; targeted Sell tests still need direct confirmation |
-| Branch CI / browser tests | PENDING — run 50046131137 executed `test:global` successfully on earlier code; latest Parts 3–9 commits need a fresh full run |
-| Migration replay / production parity | PENDING — no production migration applied or claimed |
-| Tax Engine untouched by Part 1 | PASS — no tax source, tax migration or tax service changed |
+| Dedicated branch | PASS — `feat/sales-ultimate-completion` |
+| Sell route/module source audit | PASS — route map above |
+| Invoice navigation regression | Implemented with regression assertion |
+| Sell catalogue, quotation, order, invoice, challan, note, reminder, contract and template tests | Included in `npm run test:global`; latest run pending |
+| Last completed global test run | 1,065 / 1,066 passed; one outdated role assertion failed after note-action UI changed. The assertion was corrected. |
+| Current full CI / browser verification | PENDING — rerun after the corrected assertion and latest Part 10 changes |
+| Migration replay / production parity | PENDING — no production migration or deployment is claimed |
+| Tax Engine untouched | PASS — no Tax Engine source, rule, migration or production service changed |
 
 ## Change history
 
-- `8ff2ba6` — restore intended invoice navigation destinations.
-- `71c7351` — update navigation regression assertions.
+- Invoice navigation repair and regression assertion.
+- Unified Items & Services screen and catalogue selection in quotations, orders and invoices.
+- Quotation draft status, collision-resistant numbering and verified payment instructions.
+- Recoverable draft Sales Orders and Delivery Challans.
+- Credit/Debit Note PDF export and draft cancellation.
+- Resend/Brevo manual reminder parity.
+- Approval-gated E-Sign UX, audited certificate retrieval and signer disclosures.
+- Workspace-shared invoice templates with legacy local import.
 
-## Part 1 acceptance
+## Merge gate
 
-The Sell surface and its current modules/routes have been mapped, cross-cutting risks recorded, and the known invoice-navigation regression repaired with a regression assertion. Part 1 implementation is complete; its final CI/browser acceptance remains pending. Part 2 implementation is recorded above; `test:global` passed on its code commit, with full latest-branch checks pending. Parts 3 and 4 implementation is recorded above; Part 5 invoice catalogue integration, Part 6 challan recovery and Part 7 Credit/Debit Note PDF/cancellation and Part 8 reminder provider parity and Part 9 contract/e-sign safeguards are recorded above. Latest Parts 3–9 changes require a fresh full verification run. Continue to Part 10 on this branch without merging.
+Part 1–10 implementation is recorded above. One outdated test assertion found in the first full run was corrected. The latest full CI, typecheck, lint, build and browser verification must all pass before this branch is merged. No production deployment is claimed.
