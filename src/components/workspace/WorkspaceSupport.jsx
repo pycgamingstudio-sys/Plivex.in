@@ -25,7 +25,7 @@ export function SupportCard({ home = false, onRetry } = {}) {
     let current = true;
     if (!user?.workspace_id) return;
     const count = () => supabase.from("workspace_support_tickets").select("id", { head: true, count: "exact" })
-      .eq("workspace_id", user.workspace_id).neq("status", "resolved");
+      .eq("workspace_id", user.workspace_id).neq("status", "resolved").neq("status", "closed");
     Promise.all([count(), count().lt("sla_due_at", new Date().toISOString())]).then(([open, breach]) => {
       if (current) setCounts({ open: open.count, breach: breach.count, error: open.error || breach.error });
     });
@@ -52,6 +52,7 @@ export default function WorkspaceSupport() {
   const [tickets, setTickets] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [members, setMembers] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [context, setContext] = useState({ messages: [], tags: [], invoices: [], orders: [], customer: null });
   const [reply, setReply] = useState("");
   const [revision, setRevision] = useState(0);
@@ -75,12 +76,14 @@ export default function WorkspaceSupport() {
       query.order("sla_due_at").limit(200),
       supabase.from("workspace_support_canned_replies").select("id,title,body").eq("workspace_id",workspaceId).order("title"),
       canManage ? supabase.from("workspace_members").select("name,user_id").eq("workspace_id",workspaceId).eq("status","active") : Promise.resolve({ data: [] }),
-    ]).then(([items, responses, staff]) => {
+      canManage ? supabase.from("clients").select("id,name,company").eq("workspace_id",workspaceId).order("name").limit(500) : Promise.resolve({ data: [] }),
+    ]).then(([items, responses, staff, clientRows]) => {
       if (!active) return;
-      if (items.error || responses.error) setError("Could not load support tickets.");
+      if (items.error || responses.error || clientRows.error) setError("Could not load support tickets or customer choices.");
       setTickets(items.data || []);
       setTemplates(responses.data || []);
       setMembers(staff.data || []);
+      setCustomers(clientRows.data || []);
       setLoading(false);
     });
     return () => { active = false; };
@@ -153,8 +156,9 @@ export default function WorkspaceSupport() {
       <Link to="/platform" className="text-violet-700 underline">Open integration settings</Link>
     </details>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    <form onSubmit={simpleForm("create_ticket", { customer_id: customerId || null })} className="grid gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2">
+    <form onSubmit={simpleForm("create_ticket")} className="grid gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2">
       <label>Subject<input required name="subject" maxLength={160} className={field} /></label>
+      {canManage ? <label>Customer (optional)<select name="customer_id" defaultValue={customerId || ""} className={field}><option value="">No customer linked</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.name}{customer.company?" · "+customer.company:""}</option>)}</select></label> : customerId && <input type="hidden" name="customer_id" value={customerId}/ >}
       <label>Priority<select name="priority" defaultValue="normal" className={field}>
         {["low", "normal", "high", "urgent"].map(priority => <option key={priority}>{priority}</option>)}</select></label>
       <label className="sm:col-span-2">Initial note<textarea name="body" maxLength={6000} className={field} /></label>
