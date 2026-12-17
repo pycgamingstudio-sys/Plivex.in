@@ -6,7 +6,7 @@ const migration = await readFile(new URL("../../../supabase/migrations/202612171
 const panel = await readFile(new URL("../../components/workspace/WorkspaceAnalyticsPanel.jsx", import.meta.url), "utf8");
 
 test("forecast plans are workspace scoped, role gated and not directly client writable", () => {
-  assert.match(migration, /has_ws_role\(\s*p_workspace_id,array\['admin'::app_role,'manager'::app_role,'accountant'::app_role\]/);
+  assert.match(migration, /has_ws_role\(\s*p_workspace_id,array\['admin'::public\.app_role,'manager'::public\.app_role,'accountant'::public\.app_role\]/);
   assert.match(migration, /revoke all on public\.workspace_cashflow_scenarios,public\.workspace_cashflow_targets from public,anon,authenticated/);
   assert.match(migration, /unique\(workspace_id,month,currency_code\)/);
   assert.match(migration, /workspace_id=p_workspace_id/);
