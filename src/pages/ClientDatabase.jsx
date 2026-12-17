@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { useToast } from "@/components/ui/use-toast";
 import { useDialogA11y } from "@/lib/useDialogA11y";
 import { Users, Plus, Pencil, Trash2, X } from "lucide-react";
 import PageShell from "@/components/PageShell";
@@ -13,6 +14,7 @@ const blank = { name: "", company: "", email: "", phone: "", gstin: "", address:
 
 export default function ClientDatabase() {
   const { user } = useAuth();
+  const { toast } = useToast();
   const countryExperience = getCountryExperience(user?.country_code);
   const isIndiaWorkspace = user?.country_code === "IN";
   const registrationLabel = isIndiaWorkspace ? "GSTIN" : (countryExperience?.business.registrationLabel || "Tax registration number");
@@ -22,9 +24,9 @@ export default function ClientDatabase() {
   const [editing, setEditing] = useState(null);
   const persist = (next) => { setClients(next); saveList(KEYS.clients, next); };
   const save = (entry) => {
-    if (!entry.name.trim()) { window.alert("Enter a contact or client name."); return; }
-    if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { window.alert("Enter a valid client email address."); return; }
-    if (findDuplicateClient(clients, entry, editing?.id)) { window.alert("A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate."); return; }
+    if (!entry.name.trim()) { toast({ title: "Contact name required", description: "Enter a contact or client name.", variant: "destructive" }); return; }
+    if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { toast({ title: "Invalid email address", description: "Enter a valid client email address.", variant: "destructive" }); return; }
+    if (findDuplicateClient(clients, entry, editing?.id)) { toast({ title: "Possible duplicate client", description: "A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate.", variant: "destructive" }); return; }
     if (!editing?.id && Number.isFinite(remaining("clients")) && remaining("clients") <= 0) { openPaywall("Client limit reached for your current plan."); return; }
     const next = editing?.id ? clients.map((c) => (c.id === editing.id ? { ...entry, id: editing.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
     persist(next); setEditing(null);

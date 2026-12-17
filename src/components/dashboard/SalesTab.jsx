@@ -52,6 +52,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
+  const [confirmDialog, setConfirmDialog] = useState(null);
+  const [reminderDialog, setReminderDialog] = useState(null);
   const [downloadingId, setDownloadingId] = useState(null);
   const sharing = usePdfShare();
   const { toast } = useToast();
@@ -83,21 +85,43 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const rows = paginate(list, page);
   const pages = totalPages(list);
 
-  const cancelInv = (id) => { const record = invoices.find((item) => item.id === id); if (!record || !window.confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`)) return; setInvoices(removeItem(KEYS.history, id)); setExpanded(null); };
-  const delQuo = (id) => { const record = quotations.find((item) => item.id === id); if (!window.confirm(`Delete quotation ${record?.number || ""} for ${record?.clientName || "this client"}? This cannot be undone.`)) return; setQuotations(removeItem(KEYS.quotations, id)); setExpanded(null); };
-  const sendReminder = async (it) => {
-    const clients = loadList(KEYS.clients);
-    const match = clients.find((c) => (c.name || "").toLowerCase() === (it.clientName || "").toLowerCase());
-    const email = (match && match.email) || window.prompt(`Enter client email to send a payment reminder for ${it.clientName || it.number}:`);
-    if (!email) return;
-    if (!/^[A-Z]{3}$/.test(recordedCurrency(it))) { alert("This invoice has no recorded currency. Review it before sending a payment reminder."); return; }
+  const askConfirm = (title, description, action) => setConfirmDialog({ title, description, action });
+  const cancelInv = (id) => {
+    const record = invoices.find((item) => item.id === id);
+    if (!record) return;
+    askConfirm("Cancel invoice?", `Invoice ${record.number || ""} will be marked Cancelled and retained for tax and audit records.`, () => {
+      setInvoices(removeItem(KEYS.history, id)); setExpanded(null);
+    });
+  };
+  const delQuo = (id) => {
+    const record = quotations.find((item) => item.id === id);
+    if (!record) return;
+    askConfirm("Delete quotation?", `Quotation ${record.number || ""} for ${record.clientName || "this client"} will be deleted. This cannot be undone.`, () => {
+      setQuotations(removeItem(KEYS.quotations, id)); setExpanded(null);
+    });
+  };
+  const openReminder = (record) => {
+    const match = loadList(KEYS.clients).find((c) => (c.name || "").toLowerCase() === (record.clientName || "").toLowerCase());
+    setReminderDialog({ record, email: match?.email || "" });
+  };
+  const sendReminder = async (it, email) => {
+    if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      toast({ title: "Enter a valid client email", description: "Choose or enter the email address linked to this client.", variant: "destructive" });
+      return;
+    }
+    if (!/^[A-Z]{3}$/.test(recordedCurrency(it))) {
+      toast({ title: "Invoice currency unavailable", description: "Review the saved invoice currency before sending a payment reminder.", variant: "destructive" });
+      return;
+    }
     const es = loadState("invoicepulse:emailSettings", {});
     try {
-      await db.functions.invoke("sendPaymentReminder", { to: email, clientName: it.clientName, invoiceNumber: it.number, amount: invoiceAmount(it), dueDate: it.dueDate, senderEmail: es.senderEmail, appPassword: es.appPassword });
-      alert("Payment reminder sent to " + email);
+      const { error } = await db.functions.invoke("sendPaymentReminder", { to: email, clientName: it.clientName, invoiceNumber: it.number, amount: invoiceAmount(it), dueDate: it.dueDate, senderEmail: es.senderEmail, appPassword: es.appPassword });
+      if (error) throw error;
+      setReminderDialog(null);
+      toast({ title: "Payment reminder sent", description: `Sent to ${email}.` });
     } catch (e) {
       const msg = e?.response?.data?.error || e?.message || "Failed to send reminder";
-      alert("Reminder failed: " + msg);
+      toast({ title: "Reminder could not be sent", description: msg, variant: "destructive" });
     }
   };
   const convert = (qt) => {
@@ -221,7 +245,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
 
   const printQuotation = async (qt) => {
     const printWindow = window.open("", "_blank");
-    if (!printWindow) { alert("Allow pop-ups to open the quotation PDF for printing."); return; }
+    if (!printWindow) { toast({ title: "Print preview blocked", description: "Allow pop-ups for Plivex to open the quotation PDF." }); return; }
     try {
       const blob = await getQuotationPdf(qt);
       const url = URL.createObjectURL(blob);
@@ -229,7 +253,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       window.setTimeout(() => URL.revokeObjectURL(url), 120000);
     } catch (error) {
       printWindow.close();
-      alert(error?.message || "Could not prepare the quotation for printing.");
+      toast({ title: "Could not prepare quotation for printing", description: error?.message || "Please try again.", variant: "destructive" });
     }
   };
   const saveQuotation = (qt) => {
@@ -240,7 +264,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   };
   const requestSignature = async record => {
     const id = await persistedRecordId(record.id);
-    if (!id) { alert("Save this record online before requesting a signature."); return; }
+    if (!id) { toast({ title: "Save this record online first", description: "A signature request can only be created for an online record.", variant: "destructive" }); return; }
     const params = new URLSearchParams({source:sub === "invoices" ? "invoice" : "quotation",id});
     navigate("/workspace/contracts?" + params);
   };
@@ -249,16 +273,15 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const toggleStatus = (it) => {
     const currentStatus = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft");
     const nextStatus = sub === "invoices" ? (currentStatus === "Paid" ? "Pending" : "Paid") : (currentStatus === "Sent" ? "Draft" : "Sent");
-    if (!window.confirm(`Change ${sub === "invoices" ? "invoice" : "quotation"} ${it.number || ""} from ${currentStatus} to ${nextStatus}?`)) return;
-    if (sub === "invoices") {
-      const next = nextStatus;
-      const updated = invoices.map((x) => (x.id === it.id ? { ...x, status: next } : x));
-      setInvoices(updated); saveList(KEYS.history, updated);
-    } else {
-      const next = nextStatus.toLowerCase();
-      const updated = quotations.map((x) => (x.id === it.id ? { ...x, status: next } : x));
-      setQuotations(updated); saveList(KEYS.quotations, updated);
-    }
+    askConfirm("Change document status?", `Change ${sub === "invoices" ? "invoice" : "quotation"} ${it.number || ""} from ${currentStatus} to ${nextStatus}?`, () => {
+      if (sub === "invoices") {
+        const updated = invoices.map((x) => (x.id === it.id ? { ...x, status: nextStatus } : x));
+        setInvoices(updated); saveList(KEYS.history, updated);
+      } else {
+        const updated = quotations.map((x) => (x.id === it.id ? { ...x, status: nextStatus.toLowerCase() } : x));
+        setQuotations(updated); saveList(KEYS.quotations, updated);
+      }
+    });
   };
 
   const paidCount = invoices.filter((it) => statusOf(it) === "Paid").length;
@@ -337,7 +360,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         {list.length === 0 ? (
           <div className="flex flex-col items-center px-5 py-10 text-center"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-50 text-[#1749D8]"><ReceiptIcon className="h-5 w-5" /></span><h3 className="mt-3 text-[14px] font-bold text-slate-900">{activeFilterCount ? "No matching records" : sub === "invoices" ? "No invoices yet" : "No quotations yet"}</h3><p className="mt-1 max-w-sm text-[12px] leading-relaxed text-slate-600">{activeFilterCount ? "Try adjusting your search or filters to find the record you need." : sub === "invoices" ? "Create your first invoice to start tracking sales and payments." : "Create a quotation to share an estimate with your client."}</p><div className="mt-4 flex flex-wrap justify-center gap-2">{activeFilterCount > 0 && <button onClick={resetFilters} className="min-h-9 rounded-lg border border-slate-200 px-3 py-2 text-[11px] font-semibold text-slate-700 hover:bg-slate-50">Clear filters</button>}{!activeFilterCount && (sub === "invoices" ? !isAccountant && <button onClick={() => navigate("/invoice-builder")} className={btnAccent}><Plus className="h-3.5 w-3.5" />Create invoice</button> : <button onClick={() => setQOpen(true)} className={btnAccent}><Plus className="h-3.5 w-3.5" />Create quotation</button>)}</div></div>
         ) : (
-          <div className="hidden overflow-x-auto md:block">
+          <div className="hidden">
             <table className="w-full min-w-[640px] text-left text-[12px]">
               <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                 <tr>
@@ -373,7 +396,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
                               <>
                                 <button onClick={() => setView(it)} title="View invoice" className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="View invoice"><Eye className="h-3.5 w-3.5" /></button>
                                 {documentActions(it)}
-                              {statusOf(it) === "Pending" && <button onClick={() => sendReminder(it)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-[#1749D8] hover:bg-slate-50" aria-label="Send payment reminder"><Bell className="h-3.5 w-3.5" /></button>}
+                              {statusOf(it) === "Pending" && <button onClick={() => openReminder(it)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-[#1749D8] hover:bg-slate-50" aria-label="Send payment reminder"><Bell className="h-3.5 w-3.5" /></button>}
                               </>
                             ) : (
                               <>
@@ -430,7 +453,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
           </div>
         )}
 
-        {list.length > 0 && <div className="space-y-2.5 p-3 md:hidden">{rows.map((it) => { const open = expanded === it.id; const logs = paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date, dateLocale)}</span><button onClick={() => toggleStatus(it)} title="Change status" className={statusBadge(status) + " cursor-pointer"}>{status}</button></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status === "Pending" && <button onClick={() => sendReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700">{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}{sub === "invoices" ? "Cancel invoice" : "Delete quotation"}</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="text-slate-700">{dateLabel(log.date, dateLocale)} · {log.method || "—"}</span><span className={statusBadge(log.status === "paid" ? "Paid" : "Pending")}>{log.status}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
+        {list.length > 0 && <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map((it) => { const open = expanded === it.id; const logs = paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date, dateLocale)}</span><button onClick={() => toggleStatus(it)} title="Change status" className={statusBadge(status) + " cursor-pointer"}>{status}</button></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status === "Pending" && <button onClick={() => sendReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700">{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}{sub === "invoices" ? "Cancel invoice" : "Delete quotation"}</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="text-slate-700">{dateLabel(log.date, dateLocale)} · {log.method || "—"}</span><span className={statusBadge(log.status === "paid" ? "Paid" : "Pending")}>{log.status}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
 
         <div className="flex items-center justify-between border-t border-[#E5E7EB] px-4 py-3 text-[11px] text-slate-500">
           <span>{list.length} record{list.length !== 1 ? "s" : ""}</span>
@@ -461,6 +484,29 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         </div>
       )}
 
+      {confirmDialog && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4" onClick={() => setConfirmDialog(null)}>
+        <section role="dialog" aria-modal="true" aria-labelledby="sales-confirm-title" className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={event => event.stopPropagation()}>
+          <h2 id="sales-confirm-title" className="text-base font-bold text-slate-900">{confirmDialog.title}</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">{confirmDialog.description}</p>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700" onClick={() => setConfirmDialog(null)}>Cancel</button>
+            <button type="button" className="min-h-10 rounded-lg bg-rose-600 px-3 text-sm font-semibold text-white" onClick={() => { const action = confirmDialog.action; setConfirmDialog(null); action?.(); }}>Confirm</button>
+          </div>
+        </section>
+      </div>}
+      {reminderDialog && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4" onClick={() => setReminderDialog(null)}>
+        <form role="dialog" aria-modal="true" aria-labelledby="reminder-title" className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); sendReminder(reminderDialog.record, reminderDialog.email); }}>
+          <h2 id="reminder-title" className="text-base font-bold text-slate-900">Send payment reminder</h2>
+          <p className="mt-1 text-sm text-slate-600">Invoice {reminderDialog.record.number} · {reminderDialog.record.clientName}</p>
+          <label className="mt-4 block text-sm font-medium text-slate-700">Client email
+            <input type="email" required value={reminderDialog.email} onChange={event => setReminderDialog(current => ({ ...current, email: event.target.value }))} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" placeholder="accounts@example.com" />
+          </label>
+          <div className="mt-5 flex justify-end gap-2">
+            <button type="button" className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700" onClick={() => setReminderDialog(null)}>Cancel</button>
+            <button type="submit" className="min-h-10 rounded-lg bg-[#1749D8] px-3 text-sm font-semibold text-white">Send reminder</button>
+          </div>
+        </form>
+      </div>}
       <PdfShareDialog sharing={sharing} />
       {qOpen && <QuotationModal onClose={() => setQOpen(false)} onSave={saveQuotation} workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs are available on eligible plans.")} />}
     </div>
