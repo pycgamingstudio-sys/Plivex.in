@@ -45,8 +45,9 @@ const validateQuotationValues = (value: unknown) => {
   if (row.status !== undefined && !["draft", "sent", "accepted", "rejected", "expired", "converted"].includes(String(row.status))) return "Invalid quotation status.";
   if (row.design !== undefined && !["classic", "modern", "minimal", "executive", "elegant"].includes(String(row.design))) return "Unsupported quotation design.";
   for (const field of ["tax_context", "tax_estimate"]) {
+    const maxBytes = field === "tax_estimate" ? 12000 : 16000;
     if (row[field] !== undefined && row[field] !== null &&
-      (typeof row[field] !== "object" || Array.isArray(row[field]) || new TextEncoder().encode(JSON.stringify(row[field])).length > 16000)) {
+      (typeof row[field] !== "object" || Array.isArray(row[field]) || new TextEncoder().encode(JSON.stringify(row[field])).length > maxBytes)) {
       return `Invalid quotation ${field.replace("_", " ")}.`;
     }
   }
