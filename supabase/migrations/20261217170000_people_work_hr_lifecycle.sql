@@ -173,22 +173,22 @@ on conflict(id) do update set public=false,file_size_limit=10485760,
 
 create policy hr_document_objects_read on storage.objects for select to authenticated
  using(bucket_id='workspace-hr-documents' and (
-  business_access.hr_permission((storage.foldername(name))[1],'hr.manage')
+  public.main_workspace_hr_can_manage(split_part(name,'/',1))
   or exists(select 1 from public.workspace_hr_employee_documents d
    join public.workspace_hr_employees e on e.workspace_id=d.workspace_id and e.id=d.employee_id
-   where d.workspace_id=(storage.foldername(name))[1] and d.employee_id::text=(storage.foldername(name))[2]
+   where d.workspace_id=split_part(name,'/',1) and d.employee_id::text=split_part(name,'/',2)
     and d.storage_path=name and d.deleted_at is null and e.user_id=auth.uid() and e.deleted_at is null)));
 create policy hr_document_objects_insert on storage.objects for insert to authenticated
  with check(bucket_id='workspace-hr-documents'
-  and business_access.hr_permission((storage.foldername(name))[1],'hr.manage')
+  and public.main_workspace_hr_can_manage(split_part(name,'/',1))
   and exists(select 1 from public.workspace_hr_employees e
-   where e.workspace_id=(storage.foldername(name))[1] and e.id::text=(storage.foldername(name))[2]
+   where e.workspace_id=split_part(name,'/',1) and e.id::text=split_part(name,'/',2)
     and e.deleted_at is null));
 create policy hr_document_objects_update on storage.objects for update to authenticated
- using(bucket_id='workspace-hr-documents' and business_access.hr_permission((storage.foldername(name))[1],'hr.manage'))
- with check(bucket_id='workspace-hr-documents' and business_access.hr_permission((storage.foldername(name))[1],'hr.manage'));
+ using(bucket_id='workspace-hr-documents' and public.main_workspace_hr_can_manage(split_part(name,'/',1)))
+ with check(bucket_id='workspace-hr-documents' and public.main_workspace_hr_can_manage(split_part(name,'/',1)));
 create policy hr_document_objects_delete on storage.objects for delete to authenticated
- using(bucket_id='workspace-hr-documents' and business_access.hr_permission((storage.foldername(name))[1],'hr.manage'));
+ using(bucket_id='workspace-hr-documents' and public.main_workspace_hr_can_manage(split_part(name,'/',1)));
 
 create or replace function business_access.guard_hr_shift_assignment_overlap()
 returns trigger language plpgsql set search_path=pg_catalog,public as $$
