@@ -306,7 +306,7 @@ async function syncProfile(next) {
 }
 
 export function loadLegacyList(key) {
-  try { const value = localStorage.getItem(tenantKey(key)); return value ? JSON.parse(value) : []; } catch { return []; }
+  try { const value = localStorage.getItem(tenantKey(key)); const parsed = value ? JSON.parse(value) : []; return Array.isArray(parsed) ? parsed : []; } catch { return []; }
 }
 export function clearLegacyList(key) {
   try { localStorage.removeItem(tenantKey(key)); } catch { /* best effort */ }
