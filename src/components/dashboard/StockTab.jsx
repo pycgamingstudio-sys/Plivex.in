@@ -7,6 +7,8 @@ import { inputCls, btnGhost } from "@/lib/ui";
 import { btnAccent, Empty } from "@/lib/dashboardData";
 import SummaryCard from "@/components/dashboard/SummaryCard";
 import { usePaywall } from "@/lib/paywall";
+import { useToast } from "@/components/ui/use-toast";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const DEFAULT_LOW = 5;
 const UNITS = ["units", "pcs", "kg", "g", "quintal", "ton", "litre", "ml", "metre", "cm", "feet", "inch", "sq ft", "box", "carton", "packet", "bag", "bottle", "dozen", "pair", "set", "roll", "bundle", "hour", "service"];
@@ -15,6 +17,8 @@ const blank = { name: "", sku: "", barcode: "", variantOf: "", variantLabel: "",
 export default function StockTab() {
   const { limits, usage, remaining, openPaywall } = usePaywall();
   const { user } = useAuth();
+  const { toast } = useToast();
+  const { confirm } = useBrandedDialog();
   const [imageUrls, setImageUrls] = useState({});
   const currencyCode = user?.currency_code || "INR";
   const [items, setItems] = useState(() => loadList(KEYS.stock));
@@ -44,26 +48,26 @@ export default function StockTab() {
 
   const isLow = (p) => (Number(p.quantity) || 0) <= (p.lowStock === "" || p.lowStock === null || p.lowStock === undefined ? DEFAULT_LOW : Number(p.lowStock));
 
-  const remove = (id) => { const product = items.find((item) => item.id === id); if (!product || !window.confirm("Delete product " + product.name + "? This cannot be undone.")) return; setItems((prev) => prev.filter((p) => p.id !== id)); };
+  const remove = async (id) => { const product = items.find((item) => item.id === id); if (!product || !(await confirm("Delete product " + product.name + "? This cannot be undone.", { title: "Delete product?", destructive: true }))) return; setItems((prev) => prev.filter((p) => p.id !== id)); };
   const save = async (entry) => {
-    if (!entry.name.trim()) { window.alert("Enter a product name."); return; }
+    if (!entry.name.trim()) { toast({ title: "Product name required", description: "Enter a product name.", variant: "destructive" }); return; }
     const quantity = Number(entry.quantity);
     const price = Number(entry.price || 0);
     const lowStock = Number(entry.lowStock);
-    if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(lowStock) || lowStock < 0) { window.alert("Quantity, price and low-stock threshold must be valid non-negative numbers."); return; }
+    if (!Number.isFinite(quantity) || quantity < 0 || !Number.isFinite(price) || price < 0 || !Number.isFinite(lowStock) || lowStock < 0) { toast({ title: "Invalid stock values", description: "Quantity, price and low-stock threshold must be valid non-negative numbers.", variant: "destructive" }); return; }
     const normalizeCode = (value) => String(value || "").trim().toLowerCase();
     const duplicate = items.find((item) => item.id !== (editTarget && editTarget.id) && ((normalizeCode(entry.sku) && normalizeCode(item.sku) === normalizeCode(entry.sku)) || (normalizeCode(entry.barcode) && normalizeCode(item.barcode) === normalizeCode(entry.barcode))));
-    if (duplicate) { window.alert("This SKU or barcode is already assigned to another product."); return; }
+    if (duplicate) { toast({ title: "Duplicate SKU or barcode", description: "This SKU or barcode is already assigned to another product.", variant: "destructive" }); return; }
     if (!editTarget && Number.isFinite(remaining("stock")) && remaining("stock") <= 0) { openPaywall("Stock item limit reached for your current plan."); return; }
     const { imageFile, ...product } = entry;
     let imagePath = product.imagePath || editTarget?.imagePath || "";
     if (imageFile) {
-      if (!["image/jpeg", "image/png", "image/webp"].includes(imageFile.type) || imageFile.size > 3 * 1024 * 1024) { window.alert("Choose a JPG, PNG or WebP image no larger than 3 MB."); return; }
-      if (!user?.workspace_id || !user?.id) { window.alert("Sign in again before uploading a product image."); return; }
+      if (!["image/jpeg", "image/png", "image/webp"].includes(imageFile.type) || imageFile.size > 3 * 1024 * 1024) { toast({ title: "Invalid product image", description: "Choose a JPG, PNG or WebP image no larger than 3 MB.", variant: "destructive" }); return; }
+      if (!user?.workspace_id || !user?.id) { toast({ title: "Sign-in required", description: "Sign in again before uploading a product image.", variant: "destructive" }); return; }
       const extension = imageFile.type === "image/png" ? "png" : imageFile.type === "image/webp" ? "webp" : "jpg";
       const path = `${user.workspace_id}/${user.id}/${crypto.randomUUID()}.${extension}`;
       const { error } = await supabase.storage.from("product-images").upload(path, imageFile, { upsert: false, contentType: imageFile.type });
-      if (error) { window.alert(error.message || "Could not upload the product image."); return; }
+      if (error) { toast({ title: "Image upload failed", description: error.message || "Could not upload the product image.", variant: "destructive" }); return; }
       imagePath = path;
     }
     const saved = { ...product, imagePath, quantity };

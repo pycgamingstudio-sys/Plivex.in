@@ -2,11 +2,13 @@ import { useState } from "react";
 import { Upload, CheckCircle2, XCircle, BarChart3, AlertTriangle } from "lucide-react";
 import { parseCSVStatement, reconcileTransactions, applyReconciliationMatches } from "@/lib/reconciliation";
 import { money2 } from "@/lib/dashboardData";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 export default function ReconciliationTab() {
   const [result, setResult] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const { confirm } = useBrandedDialog();
 
   const handleFile = (e) => {
     const file = e.target.files?.[0];
@@ -72,7 +74,7 @@ export default function ReconciliationTab() {
           </div>
 
           <div className="rounded-2xl border border-[#E5E7EB] bg-white shadow-sm overflow-hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3"><div><p className="text-[12px] font-bold text-slate-900">Transaction review</p><p className="text-[10px] text-slate-500">Review each suggested match before applying it.</p></div><button type="button" disabled={!result.matched || result.applied > 0} onClick={() => { if (!window.confirm(`Apply ${result.matched} suggested match(es)? This will mark the linked invoice or expense as Paid.`)) return; setResult(applyReconciliationMatches(result)); }} className="rounded-lg bg-blue-700 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{result.applied > 0 ? `Applied ${result.applied}` : "Apply suggested matches"}</button></div>
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E5E7EB] px-4 py-3"><div><p className="text-[12px] font-bold text-slate-900">Transaction review</p><p className="text-[10px] text-slate-500">Review each suggested match before applying it.</p></div><button type="button" disabled={!result.matched || result.applied > 0} onClick={async () => { if (!(await confirm(`Apply ${result.matched} suggested match(es)? This will mark the linked invoice or expense as Paid.`, { title: "Apply suggested matches?" }))) return; setResult(applyReconciliationMatches(result)); }} className="rounded-lg bg-blue-700 px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50">{result.applied > 0 ? `Applied ${result.applied}` : "Apply suggested matches"}</button></div>
             <div className="divide-y divide-[#E5E7EB]">
               {result.entries.map((tx, i) => (
                 <div key={i} className="flex items-center justify-between px-4 py-3">

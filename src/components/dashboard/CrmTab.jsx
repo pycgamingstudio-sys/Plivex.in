@@ -14,6 +14,8 @@ import { getCountryExperience } from "@/global/countries/country-experience.js";
 import { findDuplicateClient, appendLeadTimeline } from "@/global/crm/client-directory.js";
 import { supabase } from "@/api/backendClient";
 import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
+import { useToast } from "@/components/ui/use-toast";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const STAGES = ["New Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
 const blankClient = { name: "", company: "", email: "", phone: "", gstin: "", address: "" };
@@ -35,6 +37,8 @@ const formatCurrencyTotals = (records, currencyCode) => {
 
 export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const { user } = useAuth();
+  const { toast } = useToast();
+  const { confirm, prompt } = useBrandedDialog();
   const currencyCode = user?.currency_code || "INR";
   const locale = user?.locale_code || "en-IN";
   const countryExperience = getCountryExperience(user?.country_code);
@@ -68,18 +72,18 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const persistClients = (n) => { setClients(n); saveList(KEYS.clients, n); };
   const persistLeads = (n) => { setLeads(n); saveList(KEYS.leads, n); };
   const saveClient = (entry) => {
-    if (!entry.name.trim()) { window.alert("Enter a contact or client name."); return; }
-    if (entry.email && !(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim()))) { window.alert("Enter a valid client email address."); return; }
-    if (findDuplicateClient(clients, entry, clientModal?.id)) { window.alert("A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate."); return; }
+    if (!entry.name.trim()) { toast({ title: "Contact name required", description: "Enter a contact or client name.", variant: "destructive" }); return; }
+    if (entry.email && !(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim()))) { toast({ title: "Invalid client email", description: "Enter a valid client email address.", variant: "destructive" }); return; }
+    if (findDuplicateClient(clients, entry, clientModal?.id)) { toast({ title: "Possible duplicate client", description: "A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate.", variant: "destructive" }); return; }
     if (!requestAction()) return;
     const n = clientModal.id ? clients.map((c) => (c.id === clientModal.id ? { ...entry, id: clientModal.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
     persistClients(n); setClientModal(null);
   };
   const saveLead = (entry) => {
-    if (!entry.name.trim()) { window.alert("Enter a lead name."); return; }
-    if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { window.alert("Enter a valid lead email address."); return; }
-    if (entry.value !== "" && (!Number.isFinite(Number(entry.value)) || Number(entry.value) < 0)) { window.alert("Lead value must be a valid non-negative amount."); return; }
-    if (entry.nextFollowUpAt && Number.isNaN(new Date(entry.nextFollowUpAt).getTime())) { window.alert("Choose a valid follow-up date and time."); return; }
+    if (!entry.name.trim()) { toast({ title: "Lead name required", description: "Enter a lead name.", variant: "destructive" }); return; }
+    if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { toast({ title: "Invalid lead email", description: "Enter a valid lead email address.", variant: "destructive" }); return; }
+    if (entry.value !== "" && (!Number.isFinite(Number(entry.value)) || Number(entry.value) < 0)) { toast({ title: "Invalid lead value", description: "Lead value must be a valid non-negative amount.", variant: "destructive" }); return; }
+    if (entry.nextFollowUpAt && Number.isNaN(new Date(entry.nextFollowUpAt).getTime())) { toast({ title: "Invalid follow-up date", description: "Choose a valid follow-up date and time.", variant: "destructive" }); return; }
     if (!requestAction()) return;
     const score = Math.min(100, (entry.email.trim() ? 15 : 0) + (entry.phone.trim() ? 20 : 0)
       + (entry.company.trim() ? 15 : 0) + (entry.requirement.trim() ? 20 : 0)
@@ -89,10 +93,12 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     persistLeads([{ ...entry, currencyCode, nextFollowUpAt, score, id: genId("lead"), stage: "New Lead", value: Number(entry.value) || 0, lostReason: "", activityTimeline: [{ at: createdAt, type: "created", label: "Lead created in CRM" }] }, ...leads]);
     setLeadModal(false);
   };
-  const moveLead = (id, stage) => {
+  const moveLead = async (id, stage) => {
     const lead = leads.find((item) => item.id === id);
     if (!lead || lead.stage === stage) return;
-    const lostReason = stage === "Lost" ? (window.prompt("Lost reason (optional):") || "").trim().slice(0, 500) : lead.lostReason || "";
+    const reason = stage === "Lost" ? await prompt("Lost reason (optional):", { title: "Mark lead as Lost", defaultValue: lead.lostReason || "", required: false, confirmLabel: "Save stage" }) : lead.lostReason || "";
+    if (reason === null) return;
+    const lostReason = String(reason).trim().slice(0, 500);
     const activityTimeline = appendLeadTimeline(lead, { type: "stage_changed", label: "Stage changed from " + lead.stage + " to " + stage, fromStage: lead.stage, toStage: stage, ...(stage === "Lost" ? { reason: lostReason } : {}) });
     persistLeads(leads.map((item) => item.id === id ? { ...item, stage, lostReason, activityTimeline } : item));
   };
@@ -107,8 +113,8 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
       if (data?.ok !== true) throw new Error(data?.reason || "Lead could not be converted to a customer.");
       const [nextClients, nextLeads] = await Promise.all([refreshWorkspaceKey(KEYS.clients), refreshWorkspaceKey(KEYS.leads)]);
       setClients(nextClients || []); setLeads(nextLeads || []);
-      window.alert(data.duplicate ? "This lead was already linked to an existing customer." : "Lead converted to customer successfully.");
-    } catch (error) { window.alert(error?.message || "Could not convert this lead. Please try again."); }
+      toast({ title: data.duplicate ? "Lead already linked" : "Lead converted", description: data.duplicate ? "This lead was already linked to an existing customer." : "Lead converted to customer successfully." });
+    } catch (error) { toast({ title: "Lead conversion failed", description: error?.message || "Could not convert this lead. Please try again.", variant: "destructive" }); }
     finally { setConvertingLeadId(""); }
   };
   const invoiceFor = (c) => { localStorage.setItem(KEYS.pendingClient, JSON.stringify({ name: c.name, company: c.company, email: c.email, phone: c.phone, gstin: c.gstin, address: c.address })); navigate("/invoice-builder"); };
@@ -194,7 +200,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                             <div className="flex items-center justify-end gap-1.5">
                               <button onClick={() => invoiceFor(c)} className="inline-flex items-center gap-1 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-[#123BB0]"><ArrowRight className="h-3 w-3" />Invoice</button>
                               <button onClick={() => setClientModal({ ...c })} className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>
-                              <button onClick={() => { if (window.confirm("Delete client " + c.name + "? This cannot be undone.")) persistClients(removeItem(KEYS.clients, c.id)); }} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete client"><Trash2 className="h-3.5 w-3.5" /></button>
+                              <button onClick={async () => { if (await confirm("Delete client " + c.name + "? This cannot be undone.", { title: "Delete client?", destructive: true })) persistClients(removeItem(KEYS.clients, c.id)); }} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete client"><Trash2 className="h-3.5 w-3.5" /></button>
                             </div>
                           </td>
                         </tr>
@@ -233,7 +239,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                 return <article key={client.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5">
                   <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{client.name}</p><p className="mt-0.5 text-[10px] text-slate-500">{client.company || "Individual client"}</p><p className="mt-1 break-all text-[10px] text-slate-500">{client.email || "No email"}{client.phone ? " · " + client.phone : ""}</p></div><button type="button" onClick={() => setExpanded(clientOpen ? null : client.id)} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600">{clientOpen ? "Hide details" : "Details"}</button></div>
                   {clientOpen && <div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Invoice history · {clientInvoices.length}</p>{clientInvoices.length ? clientInvoices.slice(0, 5).map((invoice) => <div key={invoice.id} className="flex items-center justify-between gap-2 border-b border-slate-200 py-2 text-[10px] last:border-0"><span className="text-slate-600">{invoice.number} · {invoice.issueDate || "—"}</span><strong className="text-slate-800">{money2(invoice.total, invoice.currency || currencyCode)}</strong></div>) : <p className="mt-2 text-[11px] text-slate-500">No invoices recorded.</p>}{client.address && <p className="mt-2 text-[10px] text-slate-500">{client.address}</p>}</div>}
-                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => invoiceFor(client)} className="min-h-9 rounded-lg bg-[#1749D8] px-3 text-[11px] font-bold text-white">Create invoice</button><button type="button" onClick={() => setClientModal({ ...client })} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-700">Edit</button><button type="button" onClick={() => { if (window.confirm("Delete client " + client.name + "? This cannot be undone.")) persistClients(removeItem(KEYS.clients, client.id)); }} className="min-h-9 rounded-lg border border-rose-100 px-3 text-[11px] font-semibold text-rose-700">Delete</button></div>
+                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => invoiceFor(client)} className="min-h-9 rounded-lg bg-[#1749D8] px-3 text-[11px] font-bold text-white">Create invoice</button><button type="button" onClick={() => setClientModal({ ...client })} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-700">Edit</button><button type="button" onClick={async () => { if (await confirm("Delete client " + client.name + "? This cannot be undone.", { title: "Delete client?", destructive: true })) persistClients(removeItem(KEYS.clients, client.id)); }} className="min-h-9 rounded-lg border border-rose-100 px-3 text-[11px] font-semibold text-rose-700">Delete</button></div>
                 </article>;
               })}
             </div>
@@ -274,7 +280,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                         {stage === "Won" && <div className="mt-2 flex flex-wrap gap-1"><button type="button" disabled={convertingLeadId === l.id} onClick={() => convertWonLeadToCustomer(l)} className="rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 disabled:opacity-50">{convertingLeadId === l.id ? "Converting…" : "Convert to customer"}</button><button type="button" onClick={() => invoiceFor(l)} className="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-semibold text-blue-700">Create invoice</button><button type="button" onClick={() => setQuotationLead(l)} className="rounded-md bg-indigo-50 px-2 py-1 text-[9px] font-semibold text-indigo-700">Create quotation</button></div>}
                         <div className="mt-2 flex flex-wrap gap-1">
                           {STAGES.filter((s) => s !== stage).map((s) => <button key={s} onClick={() => moveLead(l.id, s)} className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600 hover:bg-slate-200">→ {s}</button>)}
-                          <button onClick={() => { if (window.confirm("Delete lead " + l.name + "? This cannot be undone.")) persistLeads(removeItem(KEYS.leads, l.id)); }} className="rounded-md bg-red-50 px-2 py-1 text-[9px] font-semibold text-red-500 hover:bg-red-100" aria-label={"Delete lead " + l.name}>Delete</button>
+                          <button onClick={async () => { if (await confirm("Delete lead " + l.name + "? This cannot be undone.", { title: "Delete lead?", destructive: true })) persistLeads(removeItem(KEYS.leads, l.id)); }} className="rounded-md bg-red-50 px-2 py-1 text-[9px] font-semibold text-red-500 hover:bg-red-100" aria-label={"Delete lead " + l.name}>Delete</button>
                         </div>
                       </div>
                     ))}
@@ -289,7 +295,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
 
       {clientModal && <ClientModal value={clientModal} onClose={() => setClientModal(null)} onSave={saveClient} registrationLabel={registrationLabel} />}
       {leadModal && <LeadModal currencyCode={currencyCode} onClose={() => setLeadModal(false)} onSave={saveLead} />}
-      {quotationLead && <QuotationModal workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || ""} initialClient={quotationLead} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs require an eligible plan.")} onClose={() => setQuotationLead(null)} onSave={(quotation) => { if (!requestAction()) return; saveList(KEYS.quotations, [quotation, ...loadList(KEYS.quotations)]); persistLeads(leads.map((item) => item.id === quotationLead.id ? { ...item, activityTimeline: appendLeadTimeline(item, { type: "quotation_created", label: "Quotation created: " + quotation.number }) } : item)); setQuotationLead(null); window.alert("Quotation created for " + quotation.clientName + "."); }} />}
+      {quotationLead && <QuotationModal workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || ""} initialClient={quotationLead} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs require an eligible plan.")} onClose={() => setQuotationLead(null)} onSave={(quotation) => { if (!requestAction()) return; saveList(KEYS.quotations, [quotation, ...loadList(KEYS.quotations)]); persistLeads(leads.map((item) => item.id === quotationLead.id ? { ...item, activityTimeline: appendLeadTimeline(item, { type: "quotation_created", label: "Quotation created: " + quotation.number }) } : item)); setQuotationLead(null); toast({ title: "Quotation created", description: "Quotation created for " + quotation.clientName + "." }); }} />}
     </div>
   );
 }
