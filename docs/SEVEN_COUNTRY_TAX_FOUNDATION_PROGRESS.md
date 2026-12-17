@@ -111,10 +111,16 @@ This is a source/deployment parity finding, not permission to deploy. The produc
 
 ### Part 3 changes started
 
-- Aligned quotation confirmation's service-role authorization with the live quotation RLS policy; the accountant role is now denied by the Edge Function.
-- Extended the Edge Function test fixture to exercise server-confirmed quotation persistence, exact discount/shipping/tax totals, idempotent duplicate retry, changed-payload conflict, mismatched document-line rejection, and role denial.
-- Added a static contract assertion to prevent the quotation Edge Function role allowlist from broadening beyond the RLS policy.
-- Current Part 3 verification is pending the new draft PR workflow run.
+- Aligned quotation confirmation's authorization and database writes with the live quotation RLS policy; the function now uses the authenticated workspace client for quotation reads/writes rather than relying on service-role bypass.
+- Extended quotation Edge Function tests for server-confirmed persistence, authoritative totals, duplicate retry idempotency, changed-payload conflicts, mismatched document-line rejection and role denial.
+- Added a migration replay/schema test for quotation confirmation columns, workspace-scoped idempotency and existing RLS role boundaries.
+- Added the Main Workspace invoice payment ledger against canonical `public.invoices`; legacy `global.*` payment ledgers remain separate.
+- Added an atomic, workspace-scoped, idempotent payment RPC with overpayment prevention, currency/date validation, payment history, and paid-balance updates.
+- Added a server-only trigger guard for issued-invoice `amount_paid_minor` and `status`, preventing authenticated clients from directly forging payment balances/status.
+- Kept payment recording restricted to admin/manager; accountant remains read-only. Payment-history SELECT is workspace-scoped for admin/manager/accountant.
+- Reused existing SalesTab and PaymentLogs integration; they already call the payment Edge Function, read the canonical payment ledger and display partial/full balances. No duplicate payment UI was added.
+- Extended CI migration replay to apply the quotation and payment migrations twice and run both schema/RLS integration tests.
+- Fixed a Playwright strict-locator ambiguity: the partially-paid label can appear in multiple invoice summary/list locations, so the browser test now asserts the first visible match.
 
 ### Remaining Part 3 acceptance work
 
