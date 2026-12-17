@@ -40,11 +40,14 @@ export default function WorkspaceCampaigns(){
   const [selectedAudience,setSelectedAudience]=useState("");
   const [selectedExperiment,setSelectedExperiment]=useState("");
   const keys=useRef(new Map());
-  useEffect(()=>{let live=true;if(!ws)return;
+  useEffect(()=>{let live=true;setData(null);setError("");
+    if(!ws){setError("Choose an active workspace to manage campaigns.");return ()=>{live=false;};}
     const requests=sources.map(([name,cols])=>supabase.from("workspace_marketing_"+name).select(cols).eq("workspace_id",ws).order("created_at",{ascending:false}).limit(200));
     requests.push(supabase.from("clients").select("id,name,company,email,phone").eq("workspace_id",ws).order("name").limit(500));
-    Promise.all(requests).then(rows=>{if(!live)return;if(rows.some(r=>r.error))setError("Could not load marketing records.");
-      setData(Object.fromEntries([...sources.map(s=>s[0]),"customers"].map((key,i)=>[key,rows[i].data||[]])));});
+    Promise.all(requests).then(rows=>{if(!live)return;
+      if(rows.some(r=>r.error)){setData(null);setError("Could not load all marketing records. No partial audience or campaign list is being shown.");return;}
+      setData(Object.fromEntries([...sources.map(s=>s[0]),"customers"].map((key,i)=>[key,rows[i].data||[]])));
+    }).catch(()=>{if(live){setData(null);setError("Could not load marketing records. Retry to check the workspace connection.");}});
     return ()=>{live=false;};
   },[ws,reload]);
   const run=async(cmd,values)=>{
@@ -164,7 +167,7 @@ export default function WorkspaceCampaigns(){
           </div>)}
         </details>}
         <Button disabled={busy} onClick={()=>run("preview",{campaign:selected})}>Preview audience and message</Button>
-        <Button disabled={busy} onClick={async()=>{const r=await supabase.rpc("main_workspace_campaign_result",{w:ws,p_campaign:selected});if(r.error)setError("Could not load results.");else setResults({...r.data,id:selected});}}>View campaign results</Button>
+        <Button disabled={busy} onClick={async()=>{setBusy(true);setError("");try{const r=await supabase.rpc("main_workspace_campaign_result",{w:ws,p_campaign:selected});if(r.error||r.data?.ok===false)throw new Error(r.error?.message||"Campaign results are unavailable.");setResults({...r.data,id:selected});}catch(issue){setError(issue.message||"Could not load results.");}finally{setBusy(false);}}}>View campaign results</Button>
         {["queued","finished"].includes(current.status) && <details><summary>Attribute an issued invoice</summary><form onSubmit={submit("attribute")}>
           <label>Sent message ID<input name="message" required className={field}/></label><label>Invoice ID<input name="invoice" required className={field}/></label><Button disabled={busy}>Link invoice</Button></form></details>}
         {results?.id===selected && <div><p>Messages: {Object.entries(results.messages).map(([k,v])=>k+" "+v).join(", ")||"None"}</p><p>Attributed invoice revenue: {Object.entries(results.attributed_revenue).map(([k,v])=>k+" "+v).join(", ")||"None"}</p>
