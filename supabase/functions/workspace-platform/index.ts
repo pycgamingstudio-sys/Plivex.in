@@ -805,7 +805,7 @@ Deno.serve(async (req: Request) => {
     let body: any;
     try { body = JSON.parse(rawBody); } catch { return json({error:"INVALID_JSON"},400,origin); }
     if (!isObject(body)) return json({error:"Invalid request"},400,origin);
-    if (body.action === "marketing.webhook") {
+    if (body.action === "marketing.webhook" || ["email.bounced","email.complained"].includes(String(body.type||""))) {
       const secret=Deno.env.get("RESEND_WEBHOOK_SECRET")||"", sid=req.headers.get("svix-id")||"", stamp=req.headers.get("svix-timestamp")||"", signature=req.headers.get("svix-signature")||"";
       const seconds=Number(stamp);
       if(!secret.startsWith("whsec_") || !sid || !Number.isFinite(seconds) || Math.abs(Date.now()/1000-seconds)>300 || !signature) return json({error:"WEBHOOK_SIGNATURE_INVALID"},401,origin);

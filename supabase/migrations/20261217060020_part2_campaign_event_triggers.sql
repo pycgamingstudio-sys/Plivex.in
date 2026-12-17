@@ -75,6 +75,7 @@ create trigger marketing_lead_created after insert on public.leads for each row 
 drop trigger if exists marketing_deal_won on public.workspace_sales_deals;
 create trigger marketing_deal_won after insert or update on public.workspace_sales_deals for each row execute function public.main_workspace_marketing_on_deal_won();
 select cron.schedule('plivex-marketing-invoice-overdue-events','15 * * * *','select public.main_workspace_marketing_sweep_overdue_invoices()');
+create unique index if not exists marketing_provider_id_unique on public.workspace_marketing_messages(provider_id) where provider_id is not null;
 create or replace function public.main_workspace_marketing_bounce(p_provider_id text,p_reason text)
 returns boolean language plpgsql security definer set search_path=pg_catalog,public as $
 declare m public.workspace_marketing_messages%rowtype;
@@ -88,7 +89,7 @@ begin
  update public.workspace_marketing_messages set status='suppressed',updated_at=now()
   where workspace_id=m.workspace_id and consent_id=m.consent_id and status='queued';
  insert into public.workspace_marketing_events(workspace_id,country_code,message_id,event_type,variant_id,created_by)
-  values(m.workspace_id,m.country_code,m.id,'bounced',m.variant_id,m.created_by);
+  values(m.workspace_id,m.country_code,m.id,case when p_reason='email.complained' then 'complained' else 'bounced' end,m.variant_id,m.created_by);
  insert into public.workspace_audit_events(workspace_id,action,entity_type,entity_id,metadata)
   values(m.workspace_id,'marketing.provider_suppressed','campaign_message',m.id::text,jsonb_build_object('reason',left(coalesce(p_reason,''),200)));
  return true;
