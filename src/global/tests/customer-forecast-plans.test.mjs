@@ -21,3 +21,8 @@ test("forecast panel persists scenarios and targets and keeps currency in the co
   assert.match(panel, /applyCashflowScenario/);
   assert.match(panel, /target_variance/);
 });
+
+test("forecast planning preserves the existing global workspace membership path", () => {
+  assert.match(migration, /global\.workspace_members/);
+  assert.match(migration, /owner.*admin.*manager.*accountant/);
+});
