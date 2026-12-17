@@ -21,7 +21,7 @@ create or replace function public.main_workspace_invoice_template_guard()
 returns trigger
 language plpgsql
 set search_path=pg_catalog,public
-as $
+as $function$
 begin
   if new.workspace_id is distinct from old.workspace_id
      or new.created_by is distinct from old.created_by then
@@ -30,7 +30,7 @@ begin
   new.updated_at := now();
   return new;
 end;
-$;
+$function$;
 
 create trigger workspace_invoice_templates_identity_guard
   before update on public.workspace_invoice_templates
