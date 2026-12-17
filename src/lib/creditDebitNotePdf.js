@@ -21,7 +21,7 @@ export async function createCreditDebitNotePdfBlob({ note, invoice, business = {
   const invoiceModel = {
     documentTitle: title,
     taxLabel: "Tax amount (source invoice basis)",
-    documentSubtitle: isCredit ? "Receivable reduction" : "Receivable increase",
+    documentSubtitle: `${isCredit ? "Receivable reduction" : "Receivable increase"} · ${String(note.status || "draft").toUpperCase()}`,
     issueDateLabel: "Note date",
     expiryDateLabel: "Source invoice",
     clientHeading: "Issued to",
@@ -68,7 +68,7 @@ export async function createCreditDebitNotePdfBlob({ note, invoice, business = {
       React.createElement(InvoiceDesign, {
         design: "classic", invoice: invoiceModel, subtotal: taxable, discount: 0,
         discountValue: 0, taxValue: tax, total, upiValid: false, qrUrl: "", money,
-        dateLabel: (value) => value ? new Date(`${value}T00:00:00`).toLocaleDateString("en") : "—",
+        dateLabel: (value) => { const text = String(value || ""); return /^\\d{4}-\\d{2}-\\d{2}$/.test(text) ? new Date(`${text}T00:00:00`).toLocaleDateString("en") : text || "—"; },
         amountInWords: (value, code) => amountInWords(value, code),
       })));
     await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
