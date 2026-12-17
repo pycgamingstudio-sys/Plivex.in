@@ -50,6 +50,13 @@ begin
   jsonb_build_object('name','Independent Worker','state_code','KA','department_id',dept,'employment_type','contractor','employment_status','active'));
  if not exists(select 1 from public.workspace_hr_employees where workspace_id=w and id=non_login_emp and user_id is null and department_id=dept)
   then raise exception 'non-login employee profile was not created'; end if;
+ insert into storage.objects(bucket_id,name,owner_id) values
+  ('workspace-hr-documents',w||'/'||non_login_emp::text||'/private-non-login.pdf',actor),
+  ('workspace-hr-documents',w||'/'||emp::text||'/private-linked.pdf',actor);
+ perform public.main_workspace_hr_lifecycle_command(w,'document',gen_random_uuid(),
+  jsonb_build_object('employee_id',non_login_emp,'document_type','contract','title','Non-login private document','storage_path',w||'/'||non_login_emp::text||'/private-non-login.pdf'));
+ perform public.main_workspace_hr_lifecycle_command(w,'document',gen_random_uuid(),
+  jsonb_build_object('employee_id',emp,'document_type','contract','title','Linked private document','storage_path',w||'/'||emp::text||'/private-linked.pdf'));
  perform public.main_workspace_hr_lifecycle_command(w,'shift',shift_id,
   jsonb_build_object('name','QA Day Shift','starts_at','09:00','ends_at','17:00','timezone','Asia/Kolkata','break_minutes',30,'days_of_week','0,1,2,3,4,5,6'));
  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
@@ -68,6 +75,9 @@ begin
   jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-01','ends_on','2026-04-03'));
  perform set_config('request.jwt.claim.sub',staff,true);
  if public.main_workspace_hr_can_manage(w) then raise exception 'non-HR employee received HR manage permission'; end if;
+ if (select count(*) from storage.objects where bucket_id='workspace-hr-documents')<>1 then
+  raise exception 'employee document storage exposed another employee file or hid its own file';
+ end if;
  begin
   perform public.main_workspace_hr_lifecycle_command(w,'department',gen_random_uuid(),jsonb_build_object('name','Staff Must Not Create Departments'));
   raise exception 'non-HR employee was allowed to run an HR lifecycle command';
