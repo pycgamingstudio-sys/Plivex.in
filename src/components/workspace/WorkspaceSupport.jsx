@@ -10,6 +10,13 @@ import { RecordTasks } from "./tasks/WorkspaceTasks";
 const field = "block w-full rounded-lg border border-slate-300 p-2 text-sm";
 const ticketColumns = "id,subject,status,priority,channel,sla_due_at,assignee,customer_id";
 const ticketId = value => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value || "") ? value : "";
+const priorityStyle = { urgent:"border-red-200 bg-red-50 text-red-700", high:"border-orange-200 bg-orange-50 text-orange-700", normal:"border-blue-200 bg-blue-50 text-blue-700", low:"border-slate-200 bg-slate-50 text-slate-600" };
+const slaLabel = value => {
+  const remaining = Date.parse(value) - Date.now();
+  if (!Number.isFinite(remaining)) return "SLA unavailable";
+  const hours = Math.ceil(Math.abs(remaining) / 3600000);
+  return remaining < 0 ? `Overdue by ${hours}h` : `Due in ${hours}h`;
+};
 
 export function SupportCard({ home = false, onRetry } = {}) {
   const { user } = useAuth();
@@ -137,6 +144,7 @@ export default function WorkspaceSupport() {
     {(customerId || requested) && <Link to="/workspace/support" className="text-sm text-violet-700 underline">All tickets</Link>}
     <details className="rounded-xl border p-3 text-sm">
       <summary className="cursor-pointer font-semibold">Intake channels</summary>
+      <p className="mt-2 text-xs text-slate-500">Priority order: Urgent → High → Normal → Low. SLA countdowns use each ticket's recorded due time.</p>
       <ul className="list-disc pt-2 pl-5">
         <li>Portal form · verified customers can submit tickets.</li>
         <li>Email · Not connected. Configure the provider and verify inbound delivery before enabling this channel.</li>
@@ -163,7 +171,7 @@ export default function WorkspaceSupport() {
     {loading ? <p role="status">Loading tickets…</p> : !tickets.length ? <p>No visible tickets.</p> :
       <ul className="space-y-2">{[...tickets].sort((a,b)=>({urgent:0,high:1,normal:2,low:3}[a.priority]??4)-({urgent:0,high:1,normal:2,low:3}[b.priority]??4) || Date.parse(a.sla_due_at)-Date.parse(b.sla_due_at)).map(ticket => <li key={ticket.id} className="rounded-xl border p-3">
         <button type="button" onClick={() => { setReply(""); setSelect(ticket.id); }} className="text-left font-semibold text-violet-700">{ticket.subject}</button>
-        <p className="text-xs text-slate-600">Ticket TKT-{ticket.id.slice(0,8).toUpperCase()} · {({open:"Open",waiting:"Waiting on Customer",resolved:"Resolved"})[ticket.status]||ticket.status} · Priority: {({urgent:"Urgent",high:"High",normal:"Normal",low:"Low"})[ticket.priority]||ticket.priority} · {ticket.channel} · SLA {new Date(ticket.sla_due_at).toLocaleString()}</p>
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span>Ticket TKT-{ticket.id.slice(0,8).toUpperCase()}</span><span>{({open:"Open",waiting:"Waiting on Customer",resolved:"Resolved"})[ticket.status]||ticket.status}</span><span className={"rounded-full border px-2 py-0.5 font-semibold "+(priorityStyle[ticket.priority]||priorityStyle.normal)}>{({urgent:"Urgent",high:"High",normal:"Normal",low:"Low"})[ticket.priority]||ticket.priority}</span><span>{ticket.channel}</span><span className={Date.parse(ticket.sla_due_at)<Date.now()?"font-semibold text-red-700":"text-slate-500"}>{slaLabel(ticket.sla_due_at)} · {new Date(ticket.sla_due_at).toLocaleString()}</span><span>Assignee: {members.find(member=>member.user_id===ticket.assignee)?.name||"Unassigned"}</span></div>
         {ticket.status !== "resolved" && Date.parse(ticket.sla_due_at) < Date.now() && <p className="text-xs font-semibold text-red-700">Past SLA</p>}
       </li>)}</ul>}
     {selected && <section className="space-y-3 rounded-xl border bg-white p-3" aria-label="Ticket details">
