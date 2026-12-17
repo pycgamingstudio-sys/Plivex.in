@@ -35,6 +35,8 @@ test("CRM client and lead mutations remain scoped to the active workspace", () =
 
 const clientPanel = readFileSync(new URL("../../components/workspace/WorkspaceCRMPanel.jsx", import.meta.url), "utf8");
 const dashboardCrm = readFileSync(new URL("../../components/dashboard/CrmTab.jsx", import.meta.url), "utf8");
+const workspaceRecords = readFileSync(new URL("../../../supabase/functions/workspace-records/index.ts", import.meta.url), "utf8");
+const workspaceRecordsValidation = readFileSync(new URL("../../../supabase/functions/workspace-records/validation.mjs", import.meta.url), "utf8");
 
 test("Clients directory provides real filters, sorting and safe export in both CRM surfaces", () => {
   for (const source of [clientPanel, dashboardCrm]) {
@@ -54,4 +56,13 @@ test("Workspace Clients preserve tenant scoping and expose a customer 360 view",
   assert.match(clientPanel, /findDuplicateClient\(clients,f,f\.id\|\|null\)/);
   assert.match(clientPanel, /mailto:/);
   assert.match(clientPanel, /tel:/);
+});
+
+test("client writes use the authenticated workspace records API with a server-side duplicate guard", () => {
+  assert.match(clientPanel, /api\.functions\.invoke\("workspaceRecords"/);
+  assert.match(workspaceRecords, /findClientDuplicate\(existing, values\)/);
+  assert.match(workspaceRecords, /findClientDuplicate\(existing, \{ \.*current, \.*values \}, body\.id\)/);
+  assert.match(workspaceRecords, /\.eq\("workspace_id", profile\.workspace_id\)/);
+  assert.match(workspaceRecordsValidation, /phoneDigits/);
+  assert.match(workspaceRecordsValidation, /export function findClientDuplicate/);
 });
