@@ -131,11 +131,11 @@ export default function WorkspaceHRManagement() {
     }
   };
 
-  const submitForm = (event, rpc, cmd, transform = (values) => values) => {
+  const submitForm = async (event, rpc, cmd, transform = (values) => values) => {
     event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget));
-    void command(rpc, cmd, transform(values));
-    event.currentTarget.reset();
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    if (await command(rpc, cmd, transform(values))) form.reset();
   };
 
   const uploadDocument = async (event) => {
@@ -196,18 +196,20 @@ export default function WorkspaceHRManagement() {
     tab.location.href = signed.signedUrl;
   };
 
-  const requestLeave = (event) => {
+  const requestLeave = async (event) => {
     event.preventDefault();
-    const values = Object.fromEntries(new FormData(event.currentTarget));
+    const form = event.currentTarget;
+    const values = Object.fromEntries(new FormData(form));
+    let saved = false;
     if (canManage && values.employee_id) {
-      void command("main_workspace_hr_lifecycle_command", "leave_request", {
+      saved = await command("main_workspace_hr_lifecycle_command", "leave_request", {
         employee_id: values.employee_id,
         leave_type_id: values.leave_type_id,
         starts_on: values.starts_on,
         ends_on: values.ends_on,
       });
     } else if (myEmployee) {
-      void command("main_workspace_hr_command", "leave", {
+      saved = await command("main_workspace_hr_command", "leave", {
         type: values.leave_type_id,
         from: values.starts_on,
         to: values.ends_on,
@@ -215,10 +217,17 @@ export default function WorkspaceHRManagement() {
     } else {
       setError("Link your employee profile to your Plivex account before submitting a personal leave request.");
     }
-    event.currentTarget.reset();
+    if (saved) form.reset();
   };
 
   if (loading) return <div className="mx-auto max-w-6xl p-4" role="status">Loading HR workspace…</div>;
+  if (!data) return (
+    <main className="mx-auto max-w-3xl space-y-3 p-4">
+      <h1 className="text-2xl font-bold text-slate-950">Human Resources</h1>
+      <p className="text-sm text-red-700" role="alert">{error || "Workspace context is not available."}</p>
+      <Button variant="outline" onClick={() => setRefreshKey((value) => value + 1)}>Retry loading HR</Button>
+    </main>
+  );
 
   return (
     <main className="mx-auto max-w-6xl space-y-5 p-4 md:p-6">
