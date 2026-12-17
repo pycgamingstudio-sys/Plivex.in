@@ -133,7 +133,6 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
 
   const employeeName = (id) => data.employees.find((employee) => employee.id === id)?.name || data.profiles.find((profile) => profile.employee_id === id)?.employee_code || id;
   const employeeOptions = data.profiles.map((profile) => ({ ...profile, name: data.employees.find((employee) => employee.id === profile.employee_id)?.name || profile.employee_code }));
-  const accountOptions = [...data.expenses, ...data.liabilities];
 
   return <div className="space-y-4">
     <section className={panel}>
