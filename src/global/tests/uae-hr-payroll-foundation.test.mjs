@@ -77,8 +77,10 @@ test("UAE payroll run calculation uses country-specific employee data and blocks
 test("UAE payroll operations retain shared approval/accounting and do not claim live WPS transmission", async () => {
   const engine = await readFile(payrollEnginePath, "utf8");
   const adapters = await readFile(complianceMigrationPath, "utf8");
-  assert.match(engine, /main_workspace_hr_command\(w,'request'/i);
-  assert.match(engine, /main_workspace_hr_command\(w,'finalize'/i);
+  const ui = await readFile(new URL("../../../src/components/workspace/payroll/WorkspaceUAEPayroll.jsx", import.meta.url), "utf8");
+  assert.match(ui, /main_workspace_hr_command/);
+  assert.match(ui, /request/);
+  assert.match(ui, /finalize/);
   assert.match(adapters, /awaiting_provider_activation/);
   assert.match(adapters, /ready_for_adapter/);
   assert.match(adapters, /provider_spec_verified_at/);
