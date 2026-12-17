@@ -115,3 +115,4 @@ jobs:
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261215000400_part2_api_integration_cache_vault.sql
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/api-cache-vault.integration.sql
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/workspace-invoice-templates-migration-test.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/workspace-quotation-commercial-snapshot-migration-test.sql
