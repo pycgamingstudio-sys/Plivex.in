@@ -25,7 +25,6 @@ create policy workspace_invoice_templates_read
   on public.workspace_invoice_templates for select to authenticated
   using (
     public.main_workspace_user_has_permission(workspace_id,auth.uid(),'invoice.read')
-    and public.main_workspace_user_can_access_scope(workspace_id,auth.uid(),'workspace','*')
   );
 
 create policy workspace_invoice_templates_insert
@@ -33,7 +32,7 @@ create policy workspace_invoice_templates_insert
   with check (
     created_by=auth.uid()
     and public.main_workspace_user_has_permission(workspace_id,auth.uid(),'invoice.write')
-    and public.main_workspace_user_can_access_scope(workspace_id,auth.uid(),'workspace','*')
+
   );
 
 create policy workspace_invoice_templates_update
