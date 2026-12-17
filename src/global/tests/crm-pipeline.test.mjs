@@ -61,7 +61,7 @@ test("Workspace Clients preserve tenant scoping and expose a customer 360 view",
 
 test("client writes use the authenticated workspace records API with a server-side duplicate guard", () => {
   assert.match(clientPanel, /api\.functions\.invoke\("workspaceRecords"/);
-  assert.match(workspaceRecords, /findClientDuplicate\(existing, values\)/);
+  assert.match(workspaceRecords, /findClientDuplicates\(existing, values\)/);
   assert.ok(workspaceRecords.includes("findClientDuplicates(existing, { ...(current || {}), ...values }, body.id)"));
   assert.match(workspaceRecords, /\.eq\("workspace_id", profile\.workspace_id\)/);
   assert.match(workspaceRecordsValidation, /phoneDigits/);
