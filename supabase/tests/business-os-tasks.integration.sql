@@ -82,7 +82,7 @@ end;
 $$;
 reset role;
 select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
-do $$
+do $invoice_followup_test$
 declare v_invoice uuid;
 begin
   insert into public.invoices(workspace_id,number,created_by,currency,is_draft,subtotal,total,due_date)
@@ -99,7 +99,7 @@ begin
     raise exception 'Follow-up task or its audit entry was missing';
   end if;
 end;
-$;
+$invoice_followup_test$;
 
 set local role authenticated;
 do $project_execution_test$
