@@ -263,9 +263,10 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={async (event) => {
           event.preventDefault();
           const values = Object.fromEntries(new FormData(event.currentTarget));
+          values.period = `${values.period}-01`;
           await call("main_workspace_hr_uae_payroll_run_create", values);
         }}>
-          <label className={label}>Payroll month<input name="period" type="date" defaultValue={monthStart()} className={field} required /></label>
+          <label className={label}>Payroll month<input name="period" type="month" defaultValue={monthStart().slice(0, 7)} className={field} required /></label>
           <label className={label}>Salary expense account<select name="expense_account" className={field} required><option value="">Select expense account</option>{data.expenses.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
           <label className={label}>Wages payable account<select name="wages_account" className={field} required><option value="">Select liability account</option>{data.liabilities.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
           <label className={label}>Statutory payable account<select name="statutory_account" className={field} required><option value="">Select liability account</option>{data.liabilities.map((account) => <option key={account.id} value={account.id}>{account.name}</option>)}</select></label>
