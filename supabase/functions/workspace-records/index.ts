@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { isIsoCalendarDate } from "./validation.mjs";
+import { findClientDuplicate, isIsoCalendarDate } from "./validation.mjs";
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (o: string | null) => !o || ORIGINS.has(o) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(o);
 const cors = (o: string | null) => ({ "Access-Control-Allow-Origin": o && allowed(o) ? o : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" });
@@ -115,6 +115,12 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "create") {
       const values: Record<string, unknown> = { ...pick(body.values, fields), workspace_id: profile.workspace_id };
+      if (table === "clients") {
+        const { data: existing, error: lookupError } = await db.from("clients").select("id,name,company,email,phone").eq("workspace_id", profile.workspace_id).limit(1000);
+        if (lookupError) return json({ error: "Could not validate duplicate clients." }, lookupError.code === "42501" ? 403 : 400, origin);
+        const duplicate = findClientDuplicate(existing, values);
+        if (duplicate) return json({ error: "POSSIBLE_DUPLICATE|" + (duplicate.name || duplicate.company || "existing client") }, 409, origin);
+      }
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
       const { data, error } = await db.from(table).insert(values).select("*").single();
       if (error) {
@@ -128,6 +134,13 @@ Deno.serve(async (req: Request) => {
     if (!isId(body.id)) return json({ error: "Invalid record id." }, 400, origin);
     if (action === "update") {
       const values: Record<string, unknown> = pick(body.values, fields);
+      if (table === "clients") {
+        const { data: existing, error: lookupError } = await db.from("clients").select("id,name,company,email,phone").eq("workspace_id", profile.workspace_id).limit(1000);
+        if (lookupError) return json({ error: "Could not validate duplicate clients." }, lookupError.code === "42501" ? 403 : 400, origin);
+        const current = (existing || []).find((client) => client.id === body.id);
+        const duplicate = findClientDuplicate(existing, { ...(current || {}), ...values }, body.id);
+        if (duplicate) return json({ error: "POSSIBLE_DUPLICATE|" + (duplicate.name || duplicate.company || "existing client") }, 409, origin);
+      }
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
       const { data, error } = await db.from(table).update(values).eq("id", body.id).eq("workspace_id", profile.workspace_id).select("*").maybeSingle();
       if (error) {
