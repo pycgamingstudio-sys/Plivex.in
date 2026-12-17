@@ -299,7 +299,7 @@ export default function InvoiceHistory() {
   };
 
   return (
-    <PageShell icon={History} title={filter === "reminders" ? "Reminder history" : "Invoice history"} subtitle={filter === "reminders" ? "Scheduled, sent and failed payment reminders across this workspace." : "Every invoice you’ve generated and saved to your workspace."} >
+    <PageShell icon={History} title={filter === "reminders" ? "Reminder history" : "Invoice history"} subtitle={filter === "reminders" ? "Scheduled, sent and failed payment reminders across this workspace." : "Every invoice you’ve generated and saved to your workspace."} group="sell">
       <InvoiceNavigation />
       {reminderMessage && <div role="status" aria-live="polite" className="mb-3 rounded-lg border bg-card px-3 py-2 text-xs text-foreground">{reminderMessage}</div>}
       {(items.length > 0 || filter === "reminders") && <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice and reminder filters">
