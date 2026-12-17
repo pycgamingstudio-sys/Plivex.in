@@ -17,6 +17,7 @@ import { KEYS, loadList, removeItem, saveList, saveState } from "@/lib/stores";
 import { APP_EDITION, backend, supabase } from "@/api/backendClient";
 import GlobalInvoicesPanel from "@/components/global/GlobalInvoicesPanel";
 import { createInvoicePdfBlob, getInvoicePdfFilename } from "@/lib/invoicePdfShare";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const money = (v, c = "INR") => formatMoney(Number(v) || 0, c);
 const dateLabel = (v, locale = "en-US") => (v ? new Date(v).toLocaleDateString(locale, { day: "2-digit", month: "short", year: "numeric" }) : "—");
@@ -26,6 +27,7 @@ const reminderStatus = { scheduled: "Scheduled", on_hold: "Queued for automatic 
 export default function InvoiceHistory() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  const { confirm, prompt } = useBrandedDialog();
   const invokeGlobalRecords = useCallback(async (table) => {
     const { data, error } = await supabase.functions.invoke("global-business-records", {
       body:{ workspace_id:user?.workspace_id, table, action:"list", limit:100 },
@@ -81,15 +83,15 @@ export default function InvoiceHistory() {
     return () => { active = false; };
   }, [view?.id, user?.country_code]);
   const visibleItems = items.filter((item) => filter === "all" || (filter === "drafts" ? item.isDraft : !item.isDraft));
-  const cancelInvoice = (id) => {
+  const cancelInvoice = async (id) => {
     const record = items.find((item) => item.id === id);
-    if (!record || !window.confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`)) return;
+    if (!record || !(await confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`, { title: "Cancel invoice?", confirmLabel: "Cancel invoice", destructive: true }))) return;
     setItems(removeItem(KEYS.history, id));
     if (view && view.id === id) setView(null);
     setReminderMessage("Invoice marked as Cancelled. It remains in your records for tax and audit purposes.");
   };
   const sendConfirmedReminder = async (event) => {
-    if (!window.confirm("Please confirm: has the customer still NOT paid this invoice? The reminder email will be sent now.")) return;
+    if (!(await confirm("Please confirm: has the customer still NOT paid this invoice? The reminder email will be sent now.", { title: "Confirm payment reminder?", confirmLabel: "Send reminder" }))) return;
     setSendingEventId(event.id); setReminderMessage("");
     try {
       const result = await backend.functions.invoke("confirmPaymentReminder", { eventId: event.id });
@@ -122,7 +124,7 @@ export default function InvoiceHistory() {
     if (view && view.id === id) setView({ ...view, ...patch });
   };
   const addCustomerEmail = async (it) => {
-    const entered = window.prompt("Enter the customer's email address:", reminderEmail(it) || "");
+    const entered = await prompt("Enter the customer's email address:", { title: "Payment reminder recipient", defaultValue: reminderEmail(it) || "", placeholder: "accounts@example.com", confirmLabel: "Continue" });
     if (entered === null) return;
     const email = entered.trim().toLowerCase();
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {

@@ -18,6 +18,7 @@ import WorkspaceStage3Center, { LeadApprovalQueue } from "@/components/workspace
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { canAccessRoute } from "@/lib/roles";
 import { useWorkspaceFeatures } from "@/lib/workspaceFeatures";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const primary = "rounded-lg bg-blue-700 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50";
@@ -34,6 +35,7 @@ export default function WorkspacePlatformPage() {
   const navigate = useNavigate();
   const groupMap = { integrations: "integrations", finance: "finance", inventory: "inventory", operations: "operations", security: "security" };
   const { user } = useAuth();
+  const { confirm } = useBrandedDialog();
   const workspaceId = user?.workspace_id;
   const { features } = useWorkspaceFeatures(workspaceId);
   const showTeamManagement = canAccessRoute(user?.role, "/team-management")
@@ -119,14 +121,14 @@ export default function WorkspacePlatformPage() {
     }
   };
 
-  const revokeSigningLink = () => {
-    if (!window.confirm("Revoke this signing link? Anyone who has it will no longer be able to sign this invoice.")) return;
+  const revokeSigningLink = async () => {
+    if (!(await confirm("Revoke this signing link? Anyone who has it will no longer be able to sign this invoice.", { title: "Revoke signing link?", confirmLabel: "Revoke link", destructive: true }))) return;
     run(() => invoke({action:"signature.revoke",requestId:signatureRequestId}),"Signing link revoked.")
       .then((result) => { if (result) { setSignatureLink(""); setSignatureRequestId(""); } });
   };
 
-  const revokeApiKey = (keyId) => {
-    if (!window.confirm("Revoke this API key? Any integrations using it will immediately lose access.")) return;
+  const revokeApiKey = async (keyId) => {
+    if (!(await confirm("Revoke this API key? Any integrations using it will immediately lose access.", { title: "Revoke API key?", confirmLabel: "Revoke key", destructive: true }))) return;
     return run(() => invoke({ action: "api-key.revoke", keyId }), "API key revoked.");
   };
 
@@ -180,16 +182,16 @@ export default function WorkspacePlatformPage() {
       setWhatsappReference(crypto.randomUUID());
     }, "Approval requested. Another administrator must approve it in Team & approvals.");
   };
-  const sendWhatsapp = requestId => {
-    if (!window.confirm("Send the approved transactional message?")) return;
+  const sendWhatsapp = async requestId => {
+    if (!(await confirm("Send the approved transactional message?", { title: "Send transactional message?", confirmLabel: "Send message" }))) return;
     return run(() => invoke({ action: "whatsapp.send", reference: requestId }), "Submitted to WhatsApp. Check delivery status.");
   };
   const createKey = (e) => {
     e.preventDefault();
     return run(async()=>{const result=await invoke({action:"api-key.create",label:apiLabel,scopes:apiScopes,expiryDays:90});setNewSecret(result.secret);setApiLabel("");return result;},"API key created. Copy and store the secret now; it will not be shown again.");
   };
-  const rotateKey = key => {
-    if (!window.confirm("Create a replacement with the same permissions? The old key will work for up to 24 hours.")) return;
+  const rotateKey = async key => {
+    if (!(await confirm("Create a replacement with the same permissions? The old key will work for up to 24 hours.", { title: "Replace API key?", confirmLabel: "Create replacement" }))) return;
     setNewSecret("");
     return run(async () => {
       const result = await invoke({ action: "api-key.rotate", keyId: key.id }).catch(problem => {

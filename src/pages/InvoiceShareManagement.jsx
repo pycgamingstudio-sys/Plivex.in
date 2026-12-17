@@ -3,15 +3,17 @@ import { supabase } from "@/api/backendClient";
 import { getCurrencyLocale, formatMoney } from "@/lib/currency";
 import { Link2, RefreshCw, ShieldCheck, Ban, Eye, Download, AlertCircle } from "lucide-react";
 import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const money=(v,c="INR")=>{try{return formatMoney(v,c,getCurrencyLocale(c))}catch{return String(v??"0")}};
 const date=(v,locale="en-IN")=>v?new Date(v).toLocaleDateString(locale,{day:"2-digit",month:"short",year:"numeric"}):"—";
 
 export default function InvoiceShareManagement(){
+ const { confirm } = useBrandedDialog();
  const [links,setLinks]=useState([]),[loading,setLoading]=useState(true),[error,setError]=useState(""),[busy,setBusy]=useState("");
  const load=useCallback(async()=>{setLoading(true);setError("");try{const {data,error:e}=await supabase.functions.invoke("invoice-share",{body:{action:"list"}});if(e)throw e;if(data?.error)throw new Error(data.error);setLinks(data?.links||[])}catch(e){setError(e.message||"Could not load shared invoices.")}finally{setLoading(false)}},[]);
  useEffect(()=>{load()},[load]);
- const revoke=async(id)=>{if(!window.confirm("Is document link ko revoke karna hai? Customer is link ko dobara open nahi kar payega."))return;setBusy(id);try{const {data,error:e}=await supabase.functions.invoke("invoice-share",{body:{action:"revoke",linkId:id}});if(e)throw e;if(data?.error)throw new Error(data.error);await load()}catch(e){setError(e.message||"Could not revoke link.")}finally{setBusy("")}};
+ const revoke=async(id)=>{if(!(await confirm("Revoke this document link? The customer will no longer be able to open it.",{title:"Revoke document link?",confirmLabel:"Revoke link",destructive:true})))return;setBusy(id);try{const {data,error:e}=await supabase.functions.invoke("invoice-share",{body:{action:"revoke",linkId:id}});if(e)throw e;if(data?.error)throw new Error(data.error);await load()}catch(e){setError(e.message||"Could not revoke link.")}finally{setBusy("")}};
  return <section className="space-y-5">
   <InvoiceNavigation />
   <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs font-bold uppercase tracking-wider text-blue-700">Client sharing</p><h1 className="mt-1 text-2xl font-bold">Shared document links</h1><p className="mt-1 text-sm text-muted-foreground">Apne banaye hue secure invoice aur quotation links dekhein aur zarurat par revoke karein.</p></div><button onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-lg border bg-card px-3 py-2 text-sm font-semibold"><RefreshCw className={`h-4 w-4 ${loading?"animate-spin":""}`}/>Refresh</button></div>

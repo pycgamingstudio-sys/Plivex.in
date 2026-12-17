@@ -6,18 +6,20 @@ import { Package, Plus, Pencil, Trash2, X } from "lucide-react";
 import PageShell from "@/components/PageShell";
 import { KEYS, loadList, saveList, genId } from "@/lib/stores";
 import { inputCls, btnPrimary, btnGhost } from "@/lib/ui";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const blank = { name: "", rate: "", gstRate: 18, description: "" };
 
 export default function ServiceCatalog() {
   const { user } = useAuth();
+  const { confirm } = useBrandedDialog();
   const isIndiaWorkspace = user?.country_code === "IN";
   const currencyCode = isSupportedCurrency(user?.currency_code) ? user.currency_code : "INR";
   const taxLabel = isIndiaWorkspace ? "GST rate" : "Tax rate (%)";
   const [services, setServices] = useState(() => loadList(KEYS.services));
   const [editing, setEditing] = useState(null);
   const persist = (next) => { setServices(next); saveList(KEYS.services, next); };
-  const remove = (id) => { const record = services.find((service) => service.id === id); if (!record || !window.confirm(`Delete service “${record.name}”? This cannot be undone.`)) return; persist(services.filter((service) => service.id !== id)); };
+  const remove = async (id) => { const record = services.find((service) => service.id === id); if (!record || !(await confirm(`Delete service “${record.name}”? This cannot be undone.`, { title: "Delete service?", confirmLabel: "Delete service", destructive: true }))) return; persist(services.filter((service) => service.id !== id)); };
   const save = (entry) => {
     if (!entry.name.trim()) return;
     const next = editing?.id ? services.map((s) => (s.id === editing.id ? { ...entry, id: editing.id } : s)) : [{ ...entry, id: genId("svc") }, ...services];
