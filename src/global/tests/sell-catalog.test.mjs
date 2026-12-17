@@ -52,3 +52,12 @@ test("quotations can select saved products and services without changing the tax
   assert.match(quotation, /items: form\.items/);
   assert.match(quotation, /workspace-quotation-tax/);
 });
+
+test("new quotations remain drafts and never display fabricated payment accounts", () => {
+  assert.match(quotation, /status: "draft"/);
+  assert.match(quotation, /QTN-\$\{new Date\(\)\.toISOString\(\)\.slice\(0, 10\)/);
+  assert.match(quotation, /crypto\.randomUUID\(\)\.slice\(0, 8\)/);
+  assert.match(quotation, /Payment instructions/);
+  assert.match(quotation, /verified bank or UPI details/);
+  assert.doesNotMatch(quotation, /501000123456789|623400987654321|30012345678901|910000456789012/);
+});
