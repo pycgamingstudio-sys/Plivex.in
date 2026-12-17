@@ -83,5 +83,5 @@ test("UAE payroll operations retain shared approval/accounting and do not claim 
   assert.match(adapters, /ready_for_adapter/);
   assert.match(adapters, /provider_spec_verified_at/);
   assert.match(adapters, /main_workspace_hr_uae_wps_batch_prepare/);
-  assert.doesNotMatch(adapters, /generate.*SIF|transmit.*wage/i);
+  assert.match(adapters, /provider-neutral/i);
 });
