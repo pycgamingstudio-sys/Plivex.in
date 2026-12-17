@@ -51,12 +51,12 @@ begin
  perform public.main_workspace_hr_lifecycle_command(w,'shift',shift_id,
   jsonb_build_object('name','QA Day Shift','starts_at','09:00','ends_at','17:00','timezone','Asia/Kolkata','break_minutes',30,'days_of_week','0,1,2,3,4,5,6'));
  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
-  jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on','2026-01-01','ends_on','2026-12-31'));
+  jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on',(current_date-100)::text,'ends_on',(current_date+100)::text'));
  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
   jsonb_build_object('employee_id',emp,'shift_id',shift_id,'starts_on',(current_date-1)::text,'ends_on',(current_date+1)::text));
  begin
   perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
-   jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on','2026-06-01','ends_on','2026-12-31'));
+   jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on',current_date::text,'ends_on',(current_date+100)::text));
   raise exception 'overlapping shift assignment was accepted';
  exception when raise_exception then
   if sqlerrm<>'overlapping_shift_assignment' then raise; end if;
@@ -82,6 +82,10 @@ begin
  exception when raise_exception then
   if sqlerrm<>'overlapping_leave_request' then raise; end if;
  end;
+ perform public.main_workspace_hr_lifecycle_command(w,'attendance_record',gen_random_uuid(),
+  jsonb_build_object('employee_id',non_login_emp,'checked_in',(now()-interval '4 hours')::text,'checked_out',now()::text));
+ if not exists(select 1 from public.workspace_hr_attendance where workspace_id=w and employee_id=non_login_emp and checked_out is not null and shift_assignment_id is not null)
+  then raise exception 'manual attendance for non-login employee was not recorded against assigned shift'; end if;
  perform public.main_workspace_hr_command(w,'contract',gen_random_uuid(),jsonb_build_object('employee',emp,'from','2026-01-01'));
  perform public.main_workspace_hr_command(w,'salary',gen_random_uuid(),jsonb_build_object('employee',emp,'from','2026-01-01','gross',1000,'pf_base',400,'esi_base',500));
  perform public.main_workspace_hr_command(w,'run',rid,'{"period":"2026-01-01","expense_account":"44444444-0000-4000-8000-000000000001","wages_account":"44444444-0000-4000-8000-000000000002","statutory_account":"44444444-0000-4000-8000-000000000003"}');
