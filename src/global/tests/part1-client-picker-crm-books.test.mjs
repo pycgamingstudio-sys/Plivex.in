@@ -43,5 +43,9 @@ test("Books supports a date-period reset and explicit zero-value rows", async ()
   const books = await read("src/components/dashboard/BooksTab.jsx");
   assert.match(books, /Show zero-value rows/);
   assert.match(books, /Reset period/);
-  assert.match(books, /main_workspace_accounting_summary/);
+  assert.match(books, /main_workspace_accounting_summary_with_zero_rows/);
+  const zeroMigration = await read("supabase/migrations/20261217000200_main_workspace_accounting_zero_rows.sql");
+  assert.match(zeroMigration, /p_include_zero boolean default false/i);
+  assert.match(zeroMigration, /main_workspace_accounting_summary\(p_workspace_id,p_from,p_to\)/i);
+  assert.match(zeroMigration, /accounting_accounts/);
 });
