@@ -9,8 +9,8 @@ test("Sales uses branded dialogs and responsive document cards without native po
   const sales = await read("src/components/dashboard/SalesTab.jsx");
   const clients = await read("src/pages/ClientDatabase.jsx");
   const styles = await read("src/lib/dashboardData.js");
-  assert.doesNotMatch(sales, /\\b(?:alert|confirm|prompt)\\s*\\(/);
-  assert.doesNotMatch(clients, /window\\.alert\\s*\\(/);
+  assert.doesNotMatch(sales, /\b(?:alert|confirm|prompt)\s*\(/);
+  assert.doesNotMatch(clients, /window\.alert\s*\(/);
   assert.match(sales, /role="dialog"/);
   assert.match(sales, /grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3/);
   assert.match(styles, /min-w-max shrink-0 whitespace-nowrap/);
@@ -18,10 +18,10 @@ test("Sales uses branded dialogs and responsive document cards without native po
 
 test("pipeline forecast explains weighting, keeps currencies separate and shows scenarios and risk", async () => {
   const pipelines = await read("src/components/workspace/WorkspacePipelines.jsx");
-  assert.match(pipelines, /Won \\(100%\\)/);
+  assert.match(pipelines, /Won \(100%\)/);
   assert.match(pipelines, /deal value × win probability ÷ 100/);
-  assert.match(pipelines, /Commit \\(80%\+ probability\\)/);
-  assert.match(pipelines, /Best Case \\(50%\+ probability\\)/);
+  assert.match(pipelines, /Commit \(80%\+ probability\)/);
+  assert.match(pipelines, /Best Case \(50%\+ probability\)/);
   assert.match(pipelines, /Deal risk alerts/);
 });
 
@@ -29,8 +29,8 @@ test("campaigns expose saved audiences, contact validation, suppression and laun
   const campaigns = await read("src/components/workspace/WorkspaceCampaigns.jsx");
   assert.match(campaigns, /Saved audiences/);
   assert.match(campaigns, /Search audiences/);
-  assert.match(campaigns, /customer\\?\.email/);
-  assert.match(campaigns, /customer\\?\.phone/);
+  assert.match(campaigns, /customer\?\.email/);
+  assert.match(campaigns, /customer\?\.phone/);
   assert.match(campaigns, /Suppressed contacts/);
   assert.match(campaigns, /Launch readiness checklist/);
 });
