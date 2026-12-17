@@ -44,7 +44,7 @@ export default function WorkspaceInventoryCounts({user,warehouses=[],stock=[]}){
  const call=async(name,args)=>{
   const {data,error}=await supabase.rpc(name,args);
   if(error)throw error;
-  if(data?.ok!==true)throw new Error(data?.reason||"Stock count operation failed.");
+  if(data?.ok!==true){const reason=data?.reason;throw new Error(reason==="stock_changed_since_count_started"?"Stock changed after this count was opened. Create a fresh count and recount before approval.":reason||"Stock count operation failed.");}
   return data;
  };
  const run=async(fn,msg)=>{
