@@ -211,15 +211,15 @@ begin
  if exists(select id from public.workspace_hr_payslips where run_id=rid) then raise exception 'outside workspace salary exposed';end if;
 end; $$;
 reset role;
-do $begin
- begin
+do $immutable$
+begin
   update public.workspace_hr_payslips set net=0 where run_id=current_setting('test.payroll_run')::uuid;
   raise exception 'final payslip was editable';
  exception when raise_exception then if sqlerrm<>'finalized_payroll_is_immutable' then raise;end if;end;
-end; $;
+end; $immutable$;
 reset role;
 set local role authenticated;
-do $
+do $uae_test$
 declare
  w text:='qa-uae'; owner_id uuid:='eeeeeeee-0000-4000-8000-000000000007';
  approver_id uuid:='eeeeeeee-0000-4000-8000-000000000010';
@@ -326,6 +326,6 @@ begin
  perform set_config('request.jwt.claim.sub',colleague_id::text,true);
  if exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id)
   then raise exception 'colleague can read another employee payslip'; end if;
-end; $;
+end; $uae_test$;
 reset role;
 rollback;
