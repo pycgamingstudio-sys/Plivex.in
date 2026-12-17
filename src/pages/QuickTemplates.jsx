@@ -88,8 +88,8 @@ function TemplateModal({ onClose, onSave, currencyCode, isIndiaWorkspace }) {
     if(!name){setError("Enter a template name.");return;}
     if(!Number.isFinite(taxRate)||taxRate<0||taxRate>100){setError("Enter a tax percentage from 0 to 100.");return;}
     if(!isSupportedCurrency(form.currency)){setError("Choose a supported currency.");return;}
-    const saved=await onSave({...form,name,taxRate});
-    if(saved!==false)onClose();
+    try { const saved=await onSave({...form,name,taxRate}); if(saved!==false)onClose(); }
+    catch(issue) { setError(issue?.message||"Could not save this template to the workspace."); }
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
