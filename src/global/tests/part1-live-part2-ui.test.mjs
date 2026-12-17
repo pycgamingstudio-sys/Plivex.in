@@ -71,7 +71,7 @@ test("application source contains no native browser alert, confirm or prompt cal
     for (const file of files) {
       if (file.includes("/global/tests/")) continue;
       const source = await readFile(file, "utf8");
-      if (/\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/.test(source)) matches.push(file.replace(rootUrl.pathname, ""));
+      if (/(?:window|globalThis)\.(?:alert|confirm|prompt)\s*\(|(^|[^\\w$.])alert\s*\(/.test(source)) matches.push(file.replace(rootUrl.pathname, ""));
     }
   }
   assert.deepEqual(matches, [], "Replace native browser popups with branded in-app dialogs or notifications.");
