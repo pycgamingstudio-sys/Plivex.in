@@ -396,8 +396,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByText(/PENDING CREDENTIALS/)).toHaveCount(6);
       await page.goto("/platform/integrations/public-api");
       await expect(page.getByText(/Fixture reader · plx_abcdef/)).toBeVisible();
-      page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "Rotate", exact: true }).click();
+      await page.getByRole("button", { name: "Create replacement", exact: true }).click();
       await expect(page.getByText("plx_fixture_replacement", { exact: true })).toBeVisible();
       await expect(page.getByText(/Fixture reader · plx_ghijkl/)).toBeVisible();
       await page.goto("/platform/integrations/automation-rules");
@@ -564,8 +564,10 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("link", { name: "Share documents" }).click();
       await expect(page.getByPlaceholder("supplier record ID")).toHaveValue(vendorId);
       await expect(page.getByRole("button", { name: "Share with supplier" })).toBeVisible();
-      page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "Share with supplier" }).click();
+      if (await page.getByRole("button", { name: "Confirm", exact: true }).count()) {
+        await page.getByRole("button", { name: "Confirm", exact: true }).click();
+      }
       await expect(page.getByText("File shared with the supplier.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Remove supplier access" })).toBeVisible();
       await page.goto("/supplier-portal");
