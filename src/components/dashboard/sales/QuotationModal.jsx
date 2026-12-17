@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ChevronDown, Paperclip, PenLine, X } from "lucide-react";
-import { KEYS, genId, loadState } from "@/lib/stores";
+import { KEYS, genId, loadList, loadState } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent } from "@/lib/dashboardData";
 import { supabase } from "@/api/backendClient";
@@ -20,6 +20,8 @@ const BANKS = ["HDFC Bank · 501000123456789", "ICICI Bank · 623400987654321", 
 
 export default function QuotationModal({ onClose, onSave, workspaceId, currencyCode, countryCode, canPremiumDesigns, onLockedDesign, initialClient = null }) {
   const isIndia = countryCode === "IN";
+  const [catalogProducts] = useState(() => loadList(KEYS.stock));
+  const [catalogServices] = useState(() => loadList(KEYS.services));
   const [form, setForm] = useState(() => ({ clientName: initialClient?.name || "", clientEmail: initialClient?.email || "", taxRate: isIndia ? 18 : 0, items: [{ id: "qi1", description: "", quantity: 1, rate: "" }], shipping: "", flatDiscount: "", pctDiscount: "", terms: "Payment due within 15 days of issue. Goods remain property of seller until paid in full.", bank: "", notes: "", attachmentName: "", signature: "" }));
   const [adv, setAdv] = useState(false);
   const [taxMode, setTaxMode] = useState("published");
@@ -37,8 +39,17 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const regional = ["US", "CA"].includes(countryCode);
   const [selectedDesign, setSelectedDesign] = useState(() => loadState(KEYS.draft, {})?.design || "classic");
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const setItem = (id, k, v) => setForm((f) => ({ ...f, items: f.items.map((i) => (i.id === id ? { ...i, [k]: v } : i)) }));
-  const addItem = () => setForm((f) => ({ ...f, items: [...f.items, { id: `qi-${Date.now()}`, description: "", quantity: 1, rate: "" }] }));
+  const setItem = (id, k, v) => setForm((f) => ({ ...f, items: f.items.map((i) => (i.id === id ? { ...i, [k]: v, ...(k === "description" || k === "rate" ? { catalogRef: null, catalogType: null } : {}) } : i)) }));
+  const selectCatalogItem = (lineId, selection) => {
+    const [type, recordId] = String(selection || "").split(":");
+    const record = type === "stock" ? catalogProducts.find((item) => item.id === recordId) : type === "service" ? catalogServices.find((item) => item.id === recordId) : null;
+    if (!record) return;
+    const price = type === "stock" ? record.price : record.rate;
+    setForm((current) => ({ ...current, items: current.items.map((line) => line.id === lineId
+      ? { ...line, description: record.variantLabel ? `${record.name} · ${record.variantLabel}` : record.name, rate: String(price ?? 0), catalogRef: record.id, catalogType: type }
+      : line) }));
+  };
+  const addItem = () => setForm((f) => ({ ...f, items: [...f.items, { id: `qi-${Date.now()}`, description: "", quantity: 1, rate: "", catalogRef: null, catalogType: null }] }));
   const removeItem = (id) => setForm((f) => ({ ...f, items: f.items.length > 1 ? f.items.filter((i) => i.id !== id) : f.items }));
   const onAttach = (e) => { const f = e.target.files?.[0]; if (f) set("attachmentName", f.name); };
 
@@ -155,11 +166,20 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
         <div className="mt-3 rounded-xl border border-[#E5E7EB] p-3">
           <div className="hidden grid-cols-[1fr_56px_84px_28px] gap-2 px-1 text-[9px] font-bold uppercase tracking-wider text-slate-400 sm:grid"><span>Description</span><span>Qty</span><span>Rate</span><span /></div>
           {form.items.map((it) => (
-            <div key={it.id} className="mb-2 grid grid-cols-[1fr_56px_84px_28px] items-center gap-2">
-              <input className={inputCls + " mt-0"} value={it.description} onChange={(e) => setItem(it.id, "description", e.target.value)} placeholder="Description" />
-              <input type="number" className={inputCls + " mt-0"} value={it.quantity} onChange={(e) => setItem(it.id, "quantity", Number(e.target.value))} />
-              <input type="number" className={inputCls + " mt-0"} value={it.rate} onChange={(e) => setItem(it.id, "rate", e.target.value)} placeholder="Rate" />
-              <button onClick={() => removeItem(it.id)} className="rounded-md p-1.5 text-red-500 hover:bg-red-50"><X className="h-3.5 w-3.5" /></button>
+            <div key={it.id} className="mb-3 rounded-xl border border-slate-100 bg-slate-50/70 p-2.5">
+              <label className="mb-2 block text-[10px] font-semibold text-slate-500">Use saved product or service
+                <select aria-label={`Catalogue item for quotation line ${it.id}`} className={inputCls + " mt-1 bg-white"} value={it.catalogType && it.catalogRef ? `${it.catalogType}:${it.catalogRef}` : ""} onChange={(event) => selectCatalogItem(it.id, event.target.value)}>
+                  <option value="">Choose from catalogue (optional)</option>
+                  {catalogProducts.length > 0 && <optgroup label="Products">{catalogProducts.map((item) => <option key={item.id} value={`stock:${item.id}`}>{item.name}{item.variantLabel ? ` · ${item.variantLabel}` : ""} · {money2(item.price || 0, currencyCode)}</option>)}</optgroup>}
+                  {catalogServices.length > 0 && <optgroup label="Services">{catalogServices.map((item) => <option key={item.id} value={`service:${item.id}`}>{item.name} · {money2(item.rate || 0, currencyCode)}</option>)}</optgroup>}
+                </select>
+              </label>
+              <div className="grid grid-cols-1 items-center gap-2 sm:grid-cols-[minmax(0,1fr)_64px_96px_32px]">
+                <input aria-label="Quotation line description" className={inputCls + " mt-0 bg-white"} value={it.description} onChange={(e) => setItem(it.id, "description", e.target.value)} placeholder="Description" />
+                <input aria-label="Quotation line quantity" type="number" min="0.0001" step="any" className={inputCls + " mt-0 bg-white"} value={it.quantity} onChange={(e) => setItem(it.id, "quantity", Number(e.target.value))} />
+                <input aria-label="Quotation line rate" type="number" min="0" step="0.01" className={inputCls + " mt-0 bg-white"} value={it.rate} onChange={(e) => setItem(it.id, "rate", e.target.value)} placeholder="Rate" />
+                <button type="button" aria-label="Remove quotation line" onClick={() => removeItem(it.id)} className="min-h-10 rounded-md p-1.5 text-red-500 hover:bg-red-50"><X className="h-3.5 w-3.5" /></button>
+              </div>
             </div>
           ))}
           <button onClick={addItem} className="text-[11px] font-bold text-[#1749D8] hover:underline">+ Add line</button>
