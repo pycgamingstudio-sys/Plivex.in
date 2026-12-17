@@ -111,8 +111,12 @@ begin
  if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
    return jsonb_build_object('ok',false,'reason','verified_email_required');
  end if;
- if not exists(select 1 from global.customer_portal_access
-   where workspace_id=p_workspace_id and client_id=p_client_id and user_id=v_user and revoked_at is null) then
+ if not exists(select 1 from global.customer_portal_access a
+   join global.clients c on c.workspace_id=a.workspace_id and c.id=a.client_id
+   join auth.users u on u.id=a.user_id
+   where a.workspace_id=p_workspace_id and a.client_id=p_client_id and a.user_id=v_user
+     and a.revoked_at is null and u.email_confirmed_at is not null
+     and lower(btrim(c.email))=lower(btrim(u.email))) then
    return jsonb_build_object('ok',false,'reason','customer_access_not_granted');
  end if;
  select coalesce(jsonb_agg(jsonb_build_object(
@@ -162,8 +166,13 @@ begin
    'documents',public.global_customer_portal_list(a.workspace_id,a.client_id)
  ) order by coalesce(nullif(bp.display_name,''),nullif(bp.legal_name,''),w.name)),'[]'::jsonb)
  into v_workspaces
- from (select distinct workspace_id,client_id from global.customer_portal_access
-   where user_id=v_user and revoked_at is null) a
+ from (
+   select distinct a.workspace_id,a.client_id from global.customer_portal_access a
+   join global.clients c on c.workspace_id=a.workspace_id and c.id=a.client_id
+   join auth.users u on u.id=a.user_id
+   where a.user_id=v_user and a.revoked_at is null and u.email_confirmed_at is not null
+     and lower(btrim(c.email))=lower(btrim(u.email))
+ ) a
  join global.workspaces w on w.id=a.workspace_id
  left join global.business_profiles bp on bp.workspace_id=w.id;
  return jsonb_build_object('ok',true,'workspaces',v_workspaces);
@@ -188,6 +197,9 @@ begin
  end if;
  select a.client_id into v_client_id from global.customer_portal_access a
  where a.workspace_id=p_workspace_id and a.user_id=v_user and a.revoked_at is null
+   and exists(select 1 from global.clients c join auth.users u on u.id=v_user
+     where c.workspace_id=a.workspace_id and c.id=a.client_id
+       and lower(btrim(c.email))=lower(btrim(u.email)))
    and exists(select 1 from global.quotations q where q.workspace_id=a.workspace_id
      and q.id=p_quotation_id and q.client_id=a.client_id)
  order by a.granted_at desc limit 1;
@@ -223,9 +235,12 @@ begin
  if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
    return jsonb_build_object('ok',false,'reason','verified_email_required');
  end if;
- select client_id into v_client_id from global.customer_portal_access
- where workspace_id=p_workspace_id and user_id=v_user and revoked_at is null
- order by granted_at desc limit 1;
+ select a.client_id into v_client_id from global.customer_portal_access a
+ join global.clients c on c.workspace_id=a.workspace_id and c.id=a.client_id
+ join auth.users u on u.id=a.user_id
+ where a.workspace_id=p_workspace_id and a.user_id=v_user and a.revoked_at is null
+   and u.email_confirmed_at is not null and lower(btrim(c.email))=lower(btrim(u.email))
+ order by a.granted_at desc limit 1;
  if v_client_id is null then return jsonb_build_object('ok',false,'reason','customer_access_not_granted'); end if;
  select coalesce(jsonb_agg(jsonb_build_object(
    'id',i.id,'invoice_number',i.invoice_number,'status',i.status,'currency_code',i.currency_code,
