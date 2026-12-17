@@ -259,13 +259,15 @@ jobs:
           PGPORT: "5434"
         run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-gstr2b.integration.sql
 
-      - name: Verify currency-scoped cash flow and AR/AP ageing
+      - name: Verify currency-scoped cash flow, forecast scenarios and AR/AP ageing
         env:
           PGHOST: 127.0.0.1
           PGUSER: supabase_admin
           PGPASSWORD: postgres
           PGPORT: "5434"
-        run: psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-cashflow-forecast.integration.sql
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217183000_customer_forecast_scenarios.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-cashflow-forecast.integration.sql
 
       - name: Verify sales-order reservations and dispatch lifecycle
         env:
