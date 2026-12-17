@@ -97,6 +97,53 @@ begin
 end $$;
 revoke all on function public.main_workspace_marketing_bounce(text,text) from public,anon,authenticated;
 grant execute on function public.main_workspace_marketing_bounce(text,text) to service_role;
+CREATE OR REPLACE FUNCTION public.global_customer_portal_list(p_workspace_id uuid, p_client_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'pg_catalog', 'global'
+AS $function$
+declare v_user uuid:=auth.uid(); v_invoices jsonb; v_quotations jsonb;
+begin
+ if v_user is null or p_workspace_id is null or p_client_id is null then
+   return jsonb_build_object('ok',false,'reason','unauthenticated');
+ end if;
+ if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
+   return jsonb_build_object('ok',false,'reason','verified_email_required');
+ end if;
+ if not exists(select 1 from global.customer_portal_access
+   where workspace_id=p_workspace_id and client_id=p_client_id and user_id=v_user and revoked_at is null) then
+   return jsonb_build_object('ok',false,'reason','customer_access_not_granted');
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id',i.id,'invoice_number',i.invoice_number,'status',i.status,'currency_code',i.currency_code,
+   'issue_date',i.issue_date,'due_date',i.due_date,'subtotal_minor',i.subtotal_minor,
+   'discount_minor',i.discount_minor,'tax_minor',i.tax_minor,'total_minor',i.total_minor,
+   'amount_paid_minor',i.amount_paid_minor,
+   'items',(select coalesce(jsonb_agg(jsonb_build_object('description',ii.description,'quantity',ii.quantity,
+     'unit_price_minor',ii.unit_price_minor,'discount_minor',ii.discount_minor,'tax_minor',ii.tax_minor,
+     'line_total_minor',ii.line_total_minor) order by ii.sort_order),'[]'::jsonb)
+     from global.invoice_items ii where ii.workspace_id=i.workspace_id and ii.invoice_id=i.id)
+ ) order by i.issue_date desc),'[]'::jsonb)
+ into v_invoices from global.invoices i
+ where i.workspace_id=p_workspace_id and i.client_id=p_client_id and i.status in ('issued','partially_paid','paid','overdue');
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id',q.id,'quotation_number',q.quotation_number,'status',q.status,'currency_code',q.currency_code,
+   'issue_date',q.issue_date,'valid_until',q.valid_until,'subtotal_minor',q.subtotal_minor,
+   'discount_minor',q.discount_minor,'total_minor',q.total_minor,
+   'items',(select coalesce(jsonb_agg(jsonb_build_object('description',qi.description,'quantity',qi.quantity,
+     'unit_price_minor',qi.unit_price_minor,'discount_minor',qi.discount_minor,'line_total_minor',qi.line_total_minor)
+     order by qi.sort_order),'[]'::jsonb) from global.quotation_items qi
+     where qi.workspace_id=q.workspace_id and qi.quotation_id=q.id)
+ ) order by q.issue_date desc),'[]'::jsonb)
+ into v_quotations from global.quotations q
+ where q.workspace_id=p_workspace_id and q.client_id=p_client_id and q.status in ('sent','accepted','rejected','expired');
+ return jsonb_build_object('ok',true,'invoices',v_invoices,'quotations',v_quotations);
+end;
+$function$;
+revoke all on function public.global_customer_portal_list(uuid,uuid) from public,anon;
+grant execute on function public.global_customer_portal_list(uuid,uuid) to authenticated;
+
 CREATE OR REPLACE FUNCTION public.global_customer_portal_list_all()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -112,7 +159,7 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object(
    'workspace_id',a.workspace_id,'client_id',a.client_id,
    'workspace_name',coalesce(nullif(bp.display_name,''),nullif(bp.legal_name,''),w.name),
-   'documents',public.global_customer_portal_list(a.workspace_id)
+   'documents',public.global_customer_portal_list(a.workspace_id,a.client_id)
  ) order by coalesce(nullif(bp.display_name,''),nullif(bp.legal_name,''),w.name)),'[]'::jsonb)
  into v_workspaces
  from (select distinct workspace_id,client_id from global.customer_portal_access
@@ -139,8 +186,11 @@ begin
  if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
    return jsonb_build_object('ok',false,'reason','verified_email_required');
  end if;
- select client_id into v_client_id from global.customer_portal_access
- where workspace_id=p_workspace_id and user_id=v_user and revoked_at is null limit 1;
+ select a.client_id into v_client_id from global.customer_portal_access a
+ where a.workspace_id=p_workspace_id and a.user_id=v_user and a.revoked_at is null
+   and exists(select 1 from global.quotations q where q.workspace_id=a.workspace_id
+     and q.id=p_quotation_id and q.client_id=a.client_id)
+ order by a.granted_at desc limit 1;
  if v_client_id is null then return jsonb_build_object('ok',false,'reason','customer_access_not_granted'); end if;
  select * into v_quote from global.quotations where workspace_id=p_workspace_id and id=p_quotation_id
   and client_id=v_client_id for update;
