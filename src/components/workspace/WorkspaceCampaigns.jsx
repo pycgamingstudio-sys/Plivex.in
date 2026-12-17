@@ -11,6 +11,8 @@ const section = "space-y-3 rounded-xl border bg-white p-4";
 const sources = [
   ["audiences","id,name,company_filter,created_at"],["templates","id,name,channel,provider_template,provider_approved_at"],["campaigns","id,name,status,schedule_at,audience_id,template_id"],
   ["consents","id,customer_id,channel,destination,granted,evidence,updated_at"],
+  ["experiments","id,campaign_id,name,primary_metric,status,created_at"],
+  ["variants","id,experiment_id,template_id,variant_key,allocation_percent,created_at"],
 ];
 export function CampaignCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
@@ -35,6 +37,7 @@ export default function WorkspaceCampaigns(){
   const [results,setResults]=useState(null);
   const [audienceSearch,setAudienceSearch]=useState("");
   const [selectedAudience,setSelectedAudience]=useState("");
+  const [selectedExperiment,setSelectedExperiment]=useState("");
   const keys=useRef(new Map());
   useEffect(()=>{let live=true;if(!ws)return;
     const requests=sources.map(([name,cols])=>supabase.from("workspace_marketing_"+name).select(cols).eq("workspace_id",ws).order("created_at",{ascending:false}).limit(200));
@@ -51,7 +54,7 @@ export default function WorkspaceCampaigns(){
       if(problem || !r?.ok)throw new Error(problem?.message || "Could not save.");
       keys.current.delete(fingerprint);
       if(cmd==="preview")setPreview(r);
-      else {if(cmd==="draft")setParams({campaign:r.id});if(cmd==="audience")setSelectedAudience(r.id);refresh(x=>x+1);setNotice(cmd==="queue"?"Approved campaign queued. Delivery is pending.":"Saved.");}
+      else {if(cmd==="draft")setParams({campaign:r.id});if(cmd==="audience")setSelectedAudience(r.id);if(cmd==="experiment")setSelectedExperiment(r.id);refresh(x=>x+1);setNotice(cmd==="queue"?"Approved campaign queued. Delivery is pending.":"Saved.");}
     }catch(issue){setError(friendlyError(issue.message));}finally{setBusy(false);}
   };
   const submit=cmd=>e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));
@@ -67,6 +70,8 @@ export default function WorkspaceCampaigns(){
         return;
       }
     }
+    if(cmd==="experiment")values.campaign=selected;
+    if(cmd==="variant")values.experiment=selectedExperiment || data?.experiments?.find(item=>item.campaign_id===selected)?.id;
     if(cmd==="audience" && data?.audiences?.some(item=>item.name.trim().toLowerCase()===String(values.name||"").trim().toLowerCase())){
       setError("An audience with this name already exists in this workspace. Open the saved audience below instead of creating a duplicate.");
       return;
@@ -115,14 +120,35 @@ export default function WorkspaceCampaigns(){
             <li>✓ Message template selected: {data.templates.find(t=>t.id===current.template_id)?.name||"saved template"}</li>
             <li>{data.templates.find(t=>t.id===current.template_id)?.channel==="whatsapp" ? (data.templates.find(t=>t.id===current.template_id)?.provider_approved_at?"✓ WhatsApp template approval recorded":"⚠ WhatsApp provider template approval is missing") : "Email provider connection is checked by the server when send approval is requested."}</li>
             <li>Consent and recipient suppression are rechecked by the server before messages are queued.</li>
+            <li>A/B experiment allocations, when enabled, must total exactly 100% before queueing.</li>
             <li>Campaign remains Draft until provider and compliance checks pass and the required approval is granted.</li>
           </ul>
         </div>
+        {current.status==="draft" && <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">A/B testing</summary>
+          <form onSubmit={submit("experiment")} className="mt-3 grid gap-2 sm:grid-cols-2">
+            <label>Experiment name<input name="name" required maxLength={120} className={field} placeholder="Subject line test"/></label>
+            <label>Primary metric<select name="primary_metric" className={field}><option value="revenue">Attributed revenue</option><option value="sent">Successful sends</option></select></label>
+            <Button disabled={busy} className="sm:col-span-2">Create experiment</Button>
+          </form>
+          {data.experiments.filter(item=>item.campaign_id===selected).map(experiment=><div key={experiment.id} className="mt-3 rounded-lg bg-slate-50 p-3">
+            <strong>{experiment.name}</strong><p className="text-xs text-slate-500">Primary metric: {experiment.primary_metric} · {experiment.status}</p>
+            <form onSubmit={submit("variant")} className="mt-3 grid gap-2 sm:grid-cols-2">
+              <input type="hidden" name="experiment" value={experiment.id}/>
+              <label>Variant key<input name="variant_key" required maxLength={40} className={field} placeholder="A or B"/></label>
+              <label>Message template<select name="template" required className={field}>{options(data.templates)}</select></label>
+              <label>Allocation %<input name="allocation_percent" type="number" min="1" max="100" required className={field}/></label>
+              <Button disabled={busy}>Add variant</Button>
+            </form>
+            <ul className="mt-2 space-y-1 text-sm">{data.variants.filter(v=>v.experiment_id===experiment.id).map(v=><li key={v.id}>{v.variant_key} · {data.templates.find(t=>t.id===v.template_id)?.name||"Template"} · {v.allocation_percent}%</li>)}</ul>
+            <p className="mt-1 text-xs text-slate-500">Variant allocations must total 100%. The server assigns recipients consistently and records variant-level outcomes.</p>
+          </div>)}
+        </details>}
         <Button disabled={busy} onClick={()=>run("preview",{campaign:selected})}>Preview audience and message</Button>
         <Button disabled={busy} onClick={async()=>{const r=await supabase.rpc("main_workspace_campaign_result",{w:ws,p_campaign:selected});if(r.error)setError("Could not load results.");else setResults({...r.data,id:selected});}}>View campaign results</Button>
         {["queued","finished"].includes(current.status) && <details><summary>Attribute an issued invoice</summary><form onSubmit={submit("attribute")}>
           <label>Sent message ID<input name="message" required className={field}/></label><label>Invoice ID<input name="invoice" required className={field}/></label><Button disabled={busy}>Link invoice</Button></form></details>}
-        {results?.id===selected && <div><p>Messages: {Object.entries(results.messages).map(([k,v])=>k+" "+v).join(", ")||"None"}</p><p>Attributed invoice revenue: {Object.entries(results.attributed_revenue).map(([k,v])=>k+" "+v).join(", ")||"None"}</p></div>}
+        {results?.id===selected && <div><p>Messages: {Object.entries(results.messages).map(([k,v])=>k+" "+v).join(", ")||"None"}</p><p>Attributed invoice revenue: {Object.entries(results.attributed_revenue).map(([k,v])=>k+" "+v).join(", ")||"None"}</p>
+          {results.variants?.length>0 && <div className="mt-2 border-t pt-2"><strong>Variant results</strong>{results.variants.map(item=><p key={item.variant}>{item.variant} · {item.sent} sent · {Object.entries(item.attributed_revenue||{}).map(([currency,total])=>currency+" "+total).join(", ")||"No attributed revenue"}</p>)}</div>}</div>}
         {preview && <div><p>{preview.count} consenting recipients</p><strong>{preview.subject}</strong><p>{preview.body}</p></div>}
         {current.status==="draft" && <Button disabled={busy} onClick={()=>run("request",{campaign:selected})}>Request send approval</Button>}
         {current.status==="queued" && <Button disabled={busy} onClick={async()=>{setBusy(true);setError("");try{

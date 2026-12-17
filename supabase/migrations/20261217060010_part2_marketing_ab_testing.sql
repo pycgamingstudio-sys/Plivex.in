@@ -113,6 +113,11 @@ begin
   n:=jsonb_array_length(snapshot->'recipients');
   if cmd='preview' then return jsonb_build_object('ok',true,'subject',t.subject,'body',t.body,'count',n); end if;
   if n=0 or n>cap then raise exception 'recipient_count_outside_daily_cap'; end if;
+  if exists(select 1 from public.workspace_marketing_experiments e where e.workspace_id=w and e.campaign_id=c.id and e.status='running')
+    and coalesce((select sum(v.allocation_percent) from public.workspace_marketing_variants v join public.workspace_marketing_experiments e on e.workspace_id=v.workspace_id and e.id=v.experiment_id
+      where e.workspace_id=w and e.campaign_id=c.id and e.status='running'),0)<>100 then
+    raise exception 'experiment_allocation_must_equal_100';
+  end if;
   if t.channel='whatsapp' and (t.provider_approved_at is null or nullif(t.provider_template,'') is null) then raise exception 'approved_whatsapp_template_required'; end if;
   if cmd='request' then
    if c.status<>'draft' then raise exception 'campaign_already_requested'; end if;
@@ -217,12 +222,16 @@ begin
  join public.workspace_marketing_messages m on m.workspace_id=e.workspace_id and m.id=e.message_id join public.invoices i on i.workspace_id=e.workspace_id and i.id=e.invoice_id
  where e.workspace_id=w and m.campaign_id=p_campaign and e.event_type='attributed' and lower(i.status) not in ('draft','void','cancelled') group by i.currency) t;
  select jsonb_agg(jsonb_build_object('variant',v.variant_key,'sent',v.sent,'attributed_revenue',v.revenue)) into variants
- from (select x.variant_key,count(*) filter(where m.status='sent') sent,
-   coalesce(jsonb_object_agg(i.currency,coalesce(i.total,0)) filter(where i.id is not null),'{}'::jsonb) revenue
+ from (select x.id,x.variant_key,
+   count(m.id) filter(where m.status='sent') sent,
+   coalesce((select jsonb_object_agg(rev.currency,rev.total) from (
+     select i.currency,sum(i.total) total from public.workspace_marketing_messages mm
+     join public.workspace_marketing_events ee on ee.workspace_id=mm.workspace_id and ee.message_id=mm.id and ee.event_type='attributed'
+     join public.invoices i on i.workspace_id=ee.workspace_id and i.id=ee.invoice_id
+     where mm.workspace_id=w and mm.campaign_id=p_campaign and mm.variant_id=x.id group by i.currency
+   ) rev),'{}'::jsonb) revenue
    from public.workspace_marketing_variants x
    left join public.workspace_marketing_messages m on m.workspace_id=w and m.variant_id=x.id and m.campaign_id=p_campaign
-   left join public.workspace_marketing_events e on e.workspace_id=w and e.message_id=m.id and e.event_type='attributed'
-   left join public.invoices i on i.workspace_id=w and i.id=e.invoice_id
    where x.workspace_id=w and x.experiment_id in (select id from public.workspace_marketing_experiments where workspace_id=w and campaign_id=p_campaign)
    group by x.id,x.variant_key) v;
  return jsonb_build_object('messages',coalesce(statuses,'{}'),'attributed_revenue',coalesce(amounts,'{}'),'variants',coalesce(variants,'[]'::jsonb));
