@@ -329,6 +329,7 @@ export default function WorkspaceHRManagement() {
               <label className={label}>Department<select name="department_id" className={field} defaultValue={employee.department_id || ""}><option value="">Unassigned</option>{data.departments.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <label className={label}>Job title<input name="job_title" className={field} defaultValue={employee.job_title || ""} /></label>
               <label className={label}>Manager<select name="manager_employee_id" className={field} defaultValue={employee.manager_employee_id || ""}><option value="">No manager</option>{data.employees.filter((item) => item.id !== employee.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+              <label className={label}>Plivex login<select name="user_id" className={field} defaultValue={employee.user_id || ""}><option value="">No login linked</option>{data.members.map((member) => <option key={member.user_id} value={member.user_id}>{member.name || member.email || member.user_id}</option>)}</select></label>
               <div className="sm:col-span-2"><Button disabled={busy} className={buttonClass}>Save employment changes</Button></div>
             </form>
             <details className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
