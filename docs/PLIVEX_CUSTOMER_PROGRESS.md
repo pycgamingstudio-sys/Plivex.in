@@ -69,6 +69,7 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Added shared client directory filtering and sorting: all, companies, individuals, records with email, and records with phone; normalized name sorting and newest-first sorting when timestamps exist.
 - Added CSV export with field quoting and spreadsheet-formula neutralization.
 - Added the same client filters and export action to both the dashboard CRM and Workspace CRM client views.
+- Closed a parity gap found during final acceptance: the Dashboard CRM Clients list previously relied on local-only client persistence. It now loads canonical workspace clients and routes create/update/delete through the authenticated workspace-records API, with admin/manager UI controls and explicit loading/error states.
 - Added Workspace CRM customer 360 disclosure with contact details, linked leads, direct email/call actions, ticket navigation, and customer task visibility.
 - Added a new workspace-scoped client activity timeline migration with note/call/email/meeting/task/follow-up types, due dates, completion timestamps, creator attribution, composite client/workspace foreign key, indexes, and role-based RLS.
 - Added activity timeline logging and follow-up completion UI inside Customer 360.
@@ -84,16 +85,17 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 ### Part 2 verification status
 - [x] Production client schema inspected; existing supported fields retained (no speculative schema expansion).
 - [x] Client directory filtering, sorting, and CSV export implemented in both CRM surfaces.
+- [x] Dashboard CRM now loads clients from the authenticated workspace-records API and persists create/update/delete operations server-side; admin/manager controls are enforced in the UI and API.
 - [x] Customer 360 details, related leads, linked invoice/quotation summaries, and Create invoice handoff implemented in Workspace CRM.
 - [x] Workspace-scoped server-side duplicate guard added to the authenticated records API; ambiguous matches are rejected.
 - [x] Client activity timeline schema, RLS policies, and logging/completion UI added on the feature branch.
 - [x] Pure helper behavior manually exercised with Node assertions (filtering, sorting, CSV quoting/formula neutralization, and duplicate matching).
-- [ ] Final CI rerun is in progress after quotation-origin changes; the preceding code head passed global tests, lint, TypeScript checks, standard build, unified build, Edge Function typecheck, and CodeQL.
-- [ ] Browser acceptance and the dedicated migration-branch validation workflow are still running; the Global Foundation migration replay passed.
+- [ ] Final CI rerun is in progress after Dashboard CRM client persistence and permission changes; verify the exact latest commit before marking this gate complete.
+- [ ] Dedicated migration-branch validation and CI browser smoke tests are running for the latest Dashboard CRM client persistence change; record their final outcomes before completion.
 - [ ] Supabase Edge Function deployment and production behavior are not verified; no production function or migration was deployed by this branch work.
 - [ ] Customer Portal identity reconciliation still needs end-to-end review in the later portal integration part.
 
-### 2026-12-17 — Branch and benchmark baseline
+### 2026-12-17 — Dashboard Clients persistence parity fix\n- Replaced local-only Dashboard CRM client loading and mutations with the authenticated `workspace-records` API.\n- Added explicit loading and error states, role-gated add/edit/delete controls, and server-backed deletion.\n- Added source-contract coverage for list/create/update/delete and role enforcement.\n- CI, migration validation, CodeQL, and preview workflows were triggered against the new exact branch head; results are pending.\n\n### 2026-12-17 — Branch and benchmark baseline
 - Created `feat/customer-ultimate` from `main` at `280aed3740da593efe01692c3afe6d5f27105d9e`.
 - Completed initial capability research using official Salesforce, Microsoft Dynamics 365, HubSpot, Zoho, and Pipedrive material.
 - All implementation commits so far are isolated to `feat/customer-ultimate`; `main` and production data have not been modified.
