@@ -301,6 +301,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217060020_part2_campaign_event_triggers.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217170000_people_work_hr_lifecycle.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217190000_people_work_payroll_engine.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217200000_people_work_tasks_projects_engine.sql
           node --test src/global/tests/uae-hr-payroll-foundation.test.mjs
 
       - name: Verify Phase 6 post-merge release safety
