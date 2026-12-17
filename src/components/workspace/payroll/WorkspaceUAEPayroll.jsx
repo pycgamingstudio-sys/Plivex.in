@@ -34,8 +34,8 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
         supabase.from("workspace_settings").select("country_code,currency_code").eq("workspace_id", workspaceId).maybeSingle(),
         supabase.from("workspace_hr_payslips").select("id,run_id,employee_id,gross,deductions,employer_cost,net,breakdown,published_at,created_at").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
       ]);
-      if (settings.error || slips.error || settings.data?.country_code !== "AE") {
-        setError(settings.error?.message || slips.error?.message || "Could not load your UAE payslips.");
+      if (settings.error || slips.error || settings.data?.country_code !== "AE" || settings.data?.currency_code !== "AED") {
+        setError(settings.error?.message || slips.error?.message || "UAE payroll requires an AED workspace currency.");
         setData(null);
         return;
       }
@@ -62,8 +62,8 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
       setData(null);
       return;
     }
-    if (!settings.data || settings.data.country_code !== "AE") {
-      setError("This payroll workspace is not configured for the UAE.");
+    if (!settings.data || settings.data.country_code !== "AE" || settings.data.currency_code !== "AED") {
+      setError("UAE payroll requires a UAE workspace with AED as its base currency.");
       setData(null);
       return;
     }
