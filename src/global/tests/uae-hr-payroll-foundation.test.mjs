@@ -83,8 +83,12 @@ test("UAE payroll operations retain shared approval/accounting and do not claim 
   const adapters = await readFile(complianceMigrationPath, "utf8");
   const ui = await readFile(new URL("../../../src/components/workspace/payroll/WorkspaceUAEPayroll.jsx", import.meta.url), "utf8");
   assert.match(ui, /main_workspace_hr_command/);
+  assert.match(ui, /main_workspace_hr_can_review/);
+  assert.match(ui, /UAE compliance review queue/);
   assert.match(ui, /request/);
   assert.match(ui, /finalize/);
+  assert.match(engine, /main_workspace_hr_uae_review_queue/);
+  assert.match(engine, /hr_rule_review_access_denied/);
   assert.match(adapters, /awaiting_provider_activation/);
   assert.match(adapters, /ready_for_adapter/);
   assert.match(adapters, /provider_spec_verified_at/);
