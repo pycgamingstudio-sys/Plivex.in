@@ -99,14 +99,14 @@ test("Unified Main Workspace tax issuance requires verified snapshots and preser
 
 test("canonical invoices link to one verified workspace CRM client without direct table writes", () => {
   const canonicalSave = readFileSync(new URL("../../../supabase/functions/save-invoice/index.ts", import.meta.url), "utf8");
-  assert.match(canonicalSave, /db\\.rpc\\("main_workspace_link_invoice_client"/);
-  assert.match(canonicalSave, /p_create_if_missing: countryCode !== "IN" && body\\?\\.issue_invoice !== true/);
-  assert.match(canonicalSave, /customer_link_warning/);
-  assert.match(customerInvoiceLinkMigration, /security definer/);
-  assert.match(customerInvoiceLinkMigration, /public\\.has_ws_role/);
-  assert.match(customerInvoiceLinkMigration, /foreign key/);
-  assert.match(customerInvoiceLinkMigration, /regexp_replace/);
-  assert.match(customerInvoiceLinkMigration, /update public\\.invoices/);
+  assert.ok(canonicalSave.includes('db.rpc("main_workspace_link_invoice_client"'));
+  assert.ok(canonicalSave.includes("p_create_if_missing: countryCode !== \"IN\" && body?.issue_invoice !== true"));
+  assert.ok(canonicalSave.includes("customer_link_warning"));
+  assert.ok(customerInvoiceLinkMigration.includes("security definer"));
+  assert.ok(customerInvoiceLinkMigration.includes("public.has_ws_role"));
+  assert.ok(customerInvoiceLinkMigration.includes("foreign key"));
+  assert.ok(customerInvoiceLinkMigration.includes("regexp_replace"));
+  assert.ok(customerInvoiceLinkMigration.includes("update public.invoices"));
 });
 
 test("Global invoice manager fails closed until backend migration and Edge Function are ready", () => {
