@@ -74,9 +74,9 @@ commit;
   cross join unnest(v_currencies) as c(currency_code)
   where a.workspace_id=p_workspace_id
     and not exists (
-      select 1 from jsonb_array_elements(coalesce(v_result->'trial_balance','[]'::jsonb)) row_value
-      where row_value->>'account_id'=a.id::text
-        and row_value->>'currency_code'=c.currency_code
+      select 1 from jsonb_array_elements(coalesce(v_result->'trial_balance','[]'::jsonb)) as row_value(value)
+      where row_value.value->>'account_id'=a.id::text
+        and row_value.value->>'currency_code'=c.currency_code
     );
 
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -85,8 +85,8 @@ commit;
   into v_zero_income
   from unnest(v_currencies) as c(currency_code)
   where not exists (
-    select 1 from jsonb_array_elements(coalesce(v_result->'income_statement','[]'::jsonb)) row_value
-    where row_value->>'currency_code'=c.currency_code
+    select 1 from jsonb_array_elements(coalesce(v_result->'income_statement','[]'::jsonb)) as row_value(value)
+    where row_value.value->>'currency_code'=c.currency_code
   );
 
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -96,8 +96,8 @@ commit;
   into v_zero_balance
   from unnest(v_currencies) as c(currency_code)
   where not exists (
-    select 1 from jsonb_array_elements(coalesce(v_result->'balance_sheet','[]'::jsonb)) row_value
-    where row_value->>'currency_code'=c.currency_code
+    select 1 from jsonb_array_elements(coalesce(v_result->'balance_sheet','[]'::jsonb)) as row_value(value)
+    where row_value.value->>'currency_code'=c.currency_code
   );
 
   select coalesce(jsonb_agg(jsonb_build_object(
@@ -106,8 +106,8 @@ commit;
   into v_zero_cash
   from unnest(v_currencies) as c(currency_code)
   where not exists (
-    select 1 from jsonb_array_elements(coalesce(v_result->'cash_bank_movement','[]'::jsonb)) row_value
-    where row_value->>'currency_code'=c.currency_code
+    select 1 from jsonb_array_elements(coalesce(v_result->'cash_bank_movement','[]'::jsonb)) as row_value(value)
+    where row_value.value->>'currency_code'=c.currency_code
   );
 
   v_result := jsonb_set(v_result,'{trial_balance}',coalesce(v_result->'trial_balance','[]'::jsonb)||v_zero_trial,true);
