@@ -3,7 +3,7 @@ import { supabase } from "@/api/backendClient";
 
 const field = "block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm";
 
-export default function ProjectExecutionPanel({ projects = [], workspaceId, canManage }) {
+export default function ProjectExecutionPanel({ projects = [], workspaceId, canManage, onChanged }) {
   const [projectId, setProjectId] = useState("");
   const [tasks, setTasks] = useState([]);
   const [data, setData] = useState({ milestones: [], dependencies: [], workload: [] });
@@ -59,6 +59,7 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
       retries.current.delete(retryKey);
       setNotice("Project updated.");
       await refresh();
+      onChanged?.();
       return true;
     } catch (problem) {
       setError(problem.message || "Could not save this project change.");
@@ -74,6 +75,11 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
     const form = event.currentTarget;
     const values = Object.fromEntries(new FormData(form));
     if (await command("create_milestone", { ...values, project_id: projectId })) form.reset();
+  };
+  const renameSubmit = async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    if (await command("rename_project", { project_id: projectId, name: new FormData(form).get("name") })) form.reset();
   };
   const dependencySubmit = async event => {
     event.preventDefault();
@@ -99,6 +105,29 @@ export default function ProjectExecutionPanel({ projects = [], workspaceId, canM
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
     {loading ? <p role="status" className="text-sm">Loading project execution…</p> : <>
+      <div className="rounded-lg border p-3">
+        <div className="flex flex-wrap justify-between gap-2 text-sm">
+          <strong>Project progress</strong>
+          <span>{data.summary?.completed || 0} / {data.summary?.total || 0} tasks complete · {data.summary?.overdue || 0} overdue</span>
+        </div>
+        <div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-200" role="progressbar"
+          aria-label="Project completion" aria-valuemin={0} aria-valuemax={100} aria-valuenow={data.summary?.progress_percent || 0}>
+          <div className="h-full rounded-full bg-teal-600" style={{ width: (data.summary?.progress_percent || 0) + "%" }} />
+        </div>
+      </div>
+      {canManage && <div className="flex flex-wrap items-end gap-2">
+        <form onSubmit={renameSubmit} className="flex flex-1 flex-wrap items-end gap-2">
+          <label className="min-w-48 flex-1 text-sm">Rename project
+            <input name="name" key={projectId + (projects.find(project => project.id === projectId)?.name || "")}
+              defaultValue={projects.find(project => project.id === projectId)?.name || ""} className={field} maxLength={120} required />
+          </label>
+          <button disabled={busy} className="rounded-lg border px-3 py-2 text-sm">Save name</button>
+        </form>
+        <button type="button" disabled={busy} className="rounded-lg border border-red-300 px-3 py-2 text-sm text-red-700"
+          onClick={() => { if (window.confirm("Archive this project? All tasks must be complete first.")) command("archive_project", { project_id: projectId }); }}>
+          Archive project
+        </button>
+      </div>}
       <div className="grid gap-3 md:grid-cols-2">
         <div className="space-y-2">
           <h3 className="font-semibold">Milestones</h3>
