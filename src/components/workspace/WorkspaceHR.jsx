@@ -4,6 +4,7 @@ import {Link,useSearchParams} from "react-router-dom";
 import {useAuth} from "@/lib/AuthContext";
 import {supabase} from "@/api/backendClient";
 import {Button} from "@/components/ui/button";
+import WorkspaceHRManagement from "@/components/workspace/hr/WorkspaceHRManagement";
 
 const panel="space-y-3 rounded-xl border bg-white p-4";
 const field="block w-full rounded-lg border p-2";
