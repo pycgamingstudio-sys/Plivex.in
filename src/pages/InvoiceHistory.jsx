@@ -46,13 +46,16 @@ export default function InvoiceHistory() {
   },[focusedInvoice,items]);
   const [view, setView] = useState(null);
   const viewDialogRef = useDialogA11y(Boolean(view), () => setView(null));
-  const filter = ["drafts", "final"].includes(locationParams.get("view")) ? locationParams.get("view") : "all";
+  const filter = ["drafts", "final", "reminders"].includes(locationParams.get("view")) ? locationParams.get("view") : "all";
   const setFilter = value => {
     const next = new URLSearchParams(locationParams);
     if (value === "all") next.delete("view");
     else next.set("view", value);
     setLocationParams(next, { replace: true });
   };
+  const [reminderHistory, setReminderHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [reminderEvents, setReminderEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [sendingEventId, setSendingEventId] = useState("");
@@ -82,7 +85,26 @@ export default function InvoiceHistory() {
       });
     return () => { active = false; };
   }, [view?.id, user?.country_code]);
-  const visibleItems = items.filter((item) => filter === "all" || (filter === "drafts" ? item.isDraft : !item.isDraft));
+  useEffect(() => {
+    let active = true;
+    if (filter !== "reminders" || APP_EDITION === "global" || !user?.workspace_id) { setReminderHistory([]); setHistoryError(""); setHistoryLoading(false); return undefined; }
+    setHistoryLoading(true); setHistoryError("");
+    supabase.from("invoice_reminder_events").select("id,invoice_id,stage,scheduled_for,status,sent_at,recipient_email,failure_reason").eq("workspace_id", user.workspace_id).order("scheduled_for", { ascending: false }).limit(200)
+      .then(async ({ data, error }) => {
+        if (!active) return;
+        if (error) { setHistoryError("Could not load reminder history."); setReminderHistory([]); setHistoryLoading(false); return; }
+        const events = data || []; const ids = [...new Set(events.map(event => event.invoice_id))];
+        if (!ids.length) { setReminderHistory([]); setHistoryLoading(false); return; }
+        const { data: invoices, error: invoiceError } = await supabase.from("invoices").select("id,number,client_name,total,currency").eq("workspace_id", user.workspace_id).in("id", ids);
+        if (!active) return;
+        if (invoiceError) { setHistoryError("Could not load invoice details for reminder history."); setReminderHistory([]); setHistoryLoading(false); return; }
+        const byId = new Map((invoices || []).map(invoice => [invoice.id, invoice]));
+        setReminderHistory(events.map(event => ({ ...event, invoice: byId.get(event.invoice_id) })).filter(event => event.invoice));
+        setHistoryLoading(false);
+      }).catch(() => { if (active) { setHistoryError("Could not load reminder history."); setHistoryLoading(false); } });
+    return () => { active = false; };
+  }, [filter, user?.workspace_id]);
+  const visibleItems = filter === "reminders" ? [] : items.filter((item) => filter === "all" || (filter === "drafts" ? item.isDraft : !item.isDraft));
   const cancelInvoice = async (id) => {
     const record = items.find((item) => item.id === id);
     if (!record || !(await confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`, { title: "Cancel invoice?", confirmLabel: "Cancel invoice", destructive: true }))) return;
@@ -277,7 +299,7 @@ export default function InvoiceHistory() {
   };
 
   return (
-    <PageShell icon={History} title="Invoice history" subtitle="Every invoice you've generated and saved to your workspace." >
+    <PageShell icon={History} title={filter === "reminders" ? "Reminder history" : "Invoice history"} subtitle={filter === "reminders" ? "Scheduled, sent and failed payment reminders across this workspace." : "Every invoice you’ve generated and saved to your workspace."} >
       <InvoiceNavigation />
       {reminderMessage && <div role="status" aria-live="polite" className="mb-3 rounded-lg border bg-card px-3 py-2 text-xs text-foreground">{reminderMessage}</div>}
       {items.length > 0 && <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice type filters">
