@@ -41,6 +41,20 @@ BEGIN
     RAISE EXCEPTION 'Invoice payment ledger is missing required typed columns';
   END IF;
 
+  IF NOT EXISTS (
+    SELECT 1 FROM pg_trigger
+    WHERE tgrelid='public.invoices'::regclass
+      AND tgname='main_workspace_invoice_payment_fields_guard'
+      AND NOT tgisinternal
+  ) THEN
+    RAISE EXCEPTION 'Issued invoice payment fields must be guarded against direct client updates';
+  END IF;
+
+  IF position('auth.role()' in pg_get_functiondef('public.guard_main_workspace_invoice_payment_fields()'::regprocedure)) = 0
+    OR position('INVOICE_PAYMENT_FIELDS_SERVER_ONLY' in pg_get_functiondef('public.guard_main_workspace_invoice_payment_fields()'::regprocedure)) = 0 THEN
+    RAISE EXCEPTION 'Invoice payment field guard is missing its server-role check';
+  END IF;
+
   SELECT c.relrowsecurity INTO v_rls
   FROM pg_class c WHERE c.oid='public.invoice_payments'::regclass;
   IF v_rls IS DISTINCT FROM true THEN
