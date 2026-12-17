@@ -128,8 +128,28 @@ const MAPPERS = {
     toDb: (i) => ({ name: str(i.name), phone: str(i.phone), email: str(i.email), company: str(i.company), source: str(i.source), requirement: str(i.requirement), value: num(i.value), stage: str(i.stage), score: Math.max(0, Math.min(100, num(i.score))), next_follow_up_at: i.nextFollowUpAt || null, owner_id: i.ownerId || null, lost_reason: str(i.lostReason).slice(0, 500), activity_timeline: Array.isArray(i.activityTimeline) ? i.activityTimeline.slice(-100) : [] }),
   },
   quotations: {
-    toUi: (r) => ({ id: r.id, number: str(r.number), clientName: str(r.client_name), date: str(r.date).slice(0, 10), total: num(r.total), currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(), status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null, countryCode: r.tax_estimate?.rule?.countryCode || "", shipping: num(r.tax_estimate?.shippingMinor) / 100, items: Array.isArray(r.items) ? r.items : [] }),
-    toDb: (i) => ({ number: str(i.number), client_name: str(i.clientName), date: dateOrNull(i.date), total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate), ...(i.taxEstimate ? { tax_estimate: i.taxEstimate } : {}), items: Array.isArray(i.items) ? i.items : [] }),
+    toUi: (r) => ({
+      id: r.id, number: str(r.number), clientName: str(r.client_name), clientEmail: str(r.client_email),
+      businessName: str(r.business_name), date: str(r.date).slice(0, 10), total: num(r.total),
+      currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(),
+      status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null,
+      taxContext: r.tax_context || null, countryCode: r.tax_context?.countryCode || r.tax_estimate?.rule?.countryCode || "",
+      shipping: num(r.shipping), flatDiscount: num(r.flat_discount), pctDiscount: num(r.pct_discount),
+      bank: str(r.payment_instructions), terms: str(r.terms), notes: str(r.notes),
+      attachmentName: str(r.attachment_name), signature: str(r.signature), design: str(r.design) || "classic",
+      items: Array.isArray(r.items) ? r.items : [],
+    }),
+    toDb: (i) => ({
+      number: str(i.number), client_name: str(i.clientName), client_email: str(i.clientEmail).slice(0, 254),
+      business_name: str(i.business?.name || i.businessName).slice(0, 200), date: dateOrNull(i.date),
+      total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate),
+      shipping: num(i.shipping), flat_discount: num(i.flatDiscount), pct_discount: num(i.pctDiscount),
+      payment_instructions: str(i.bank).slice(0, 240), terms: str(i.terms).slice(0, 4000),
+      notes: str(i.notes).slice(0, 4000), attachment_name: str(i.attachmentName).slice(0, 255),
+      signature: str(i.signature).slice(0, 120), design: str(i.design) || "classic",
+      tax_context: i.taxContext && typeof i.taxContext === "object" ? i.taxContext : null,
+      ...(i.taxEstimate ? { tax_estimate: i.taxEstimate } : {}), items: Array.isArray(i.items) ? i.items : [],
+    }),
   },
 };
 const RECORD_KEYS = Object.keys(MAPPERS); // everything except invoices (history) and the profile
