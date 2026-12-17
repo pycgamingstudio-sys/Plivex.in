@@ -28,7 +28,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   const [warehouseForm,setWarehouseForm]=useState({code:"",name:""});
   const [po,setPo]=useState({supplierId:"",supplier:"",reference:"",expected:"",notes:"",items:[{stockId:"",quantity:"1",unitCost:""}]});
   const [purchaseOrderKey,setPurchaseOrderKey]=useState(newKey());
-  const [receipt,setReceipt]=useState({orderId:"",warehouseId:"",itemId:"",quantity:"",batch:"",expiry:""});
+  const [receipt,setReceipt]=useState({orderId:"",warehouseId:"",items:[{itemId:"",quantity:"",batch:"",expiry:""}]});
   const [transfer,setTransfer]=useState({stockId:"",warehouseId:"",quantity:""});
   const [receiptKey,setReceiptKey]=useState(newKey());
   const [transferKey,setTransferKey]=useState(newKey());
@@ -135,15 +135,23 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   const receiveGoods=(e)=>{
     e.preventDefault();
     return run(async()=>{
+      const items=receipt.items.map(item=>({
+        purchase_order_item_id:item.itemId,
+        quantity:Number(item.quantity),
+        batch_number:item.batch.trim()||null,
+        expires_on:item.expiry||null,
+      }));
+      if(!receipt.orderId||!receipt.warehouseId||receipt.items.some(item=>!item.itemId||!String(item.quantity).trim())
+        ||items.some(item=>!Number.isFinite(item.quantity)||item.quantity<=0))
+        throw new Error("Choose an order, warehouse and valid quantity for every receipt line.");
       const {data,error}=await supabase.rpc("india_part4_receive_purchase_order",{
-        p_purchase_order_id:receipt.orderId,p_warehouse_id:receipt.warehouseId,p_idempotency_key:receiptKey,
-        p_items:[{purchase_order_item_id:receipt.itemId,quantity:Number(receipt.quantity),batch_number:receipt.batch.trim()||null,expires_on:receipt.expiry||null}],
+        p_purchase_order_id:receipt.orderId,p_warehouse_id:receipt.warehouseId,p_idempotency_key:receiptKey,p_items:items,
       });
       if(error) throw error;
       if(!data?.ok) throw new Error(data?.reason||"Goods receipt failed.");
       setReceiptKey(newKey());
-      setReceipt({...receipt,itemId:"",quantity:"",batch:"",expiry:""});
-    },"Goods received and stock movement recorded.");
+      setReceipt({...receipt,items:[{itemId:"",quantity:"",batch:"",expiry:""}]});
+    },"Goods receipt recorded for "+receipt.items.length+" line(s).");
   };
 
   const moveStock=(e)=>{
@@ -240,14 +248,43 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         </label>
         <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">Only approved suppliers can be selected. PO submissions are protected against duplicate retries.</p><button disabled={busy||!stock.length||!suppliers.length||supplierLoading} className={primary}>Create purchase order</button></div>
       </form>}
-      {showReceiptForm&&<form onSubmit={async e=>{if(await receiveGoods(e))setShowReceiptForm(false);}} className="grid gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-2 lg:grid-cols-3">
-        <select required className={field} value={receipt.orderId} onChange={e=>setReceipt({...receipt,orderId:e.target.value,itemId:""})}><option value="">Select order</option>{orders.filter(o=>["ordered","partially_received"].includes(o.status)).map(o=><option key={o.id} value={o.id}>{o.supplier_name} · {o.status}</option>)}</select>
-        <select required className={field} value={receipt.warehouseId} onChange={e=>setReceipt({...receipt,warehouseId:e.target.value})}><option value="">Select warehouse</option>{warehouses.filter(w=>w.is_active).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>
-        <select required className={field} value={receipt.itemId} onChange={e=>setReceipt({...receipt,itemId:e.target.value})}><option value="">Select order line</option>{openItems.map(i=><option key={i.id} value={i.id}>{productName(i.stock_id)} · remaining {(Number(i.quantity_ordered)-Number(i.quantity_received)).toFixed(4)}</option>)}</select>
-        <input required type="number" min="0.0001" step="0.0001" className={field} placeholder="Received quantity" value={receipt.quantity} onChange={e=>setReceipt({...receipt,quantity:e.target.value})}/>
-        <input className={field} placeholder="Batch number (optional)" value={receipt.batch} onChange={e=>setReceipt({...receipt,batch:e.target.value})}/>
-        <input type="date" className={field} value={receipt.expiry} onChange={e=>setReceipt({...receipt,expiry:e.target.value})}/>
-        <button disabled={busy||!openItems.length||!warehouses.length} className={primary+" sm:col-span-2 lg:col-span-3"}>Confirm goods receipt</button>
+      {showReceiptForm&&<form onSubmit={async e=>{if(await receiveGoods(e))setShowReceiptForm(false);}} className="space-y-4 rounded-xl border border-emerald-100 bg-white p-4 shadow-sm">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="text-xs font-semibold text-slate-600">Purchase order
+            <select required className={field+" mt-1"} value={receipt.orderId} onChange={e=>setReceipt(current=>({...current,orderId:e.target.value,items:[{itemId:"",quantity:"",batch:"",expiry:""}]}))}>
+              <option value="">Select order</option>{orders.filter(o=>["ordered","partially_received"].includes(o.status)).map(o=><option key={o.id} value={o.id}>{o.supplier_name} · {o.status.replaceAll("_"," ")}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-slate-600">Receiving warehouse
+            <select required className={field+" mt-1"} value={receipt.warehouseId} onChange={e=>setReceipt(current=>({...current,warehouseId:e.target.value}))}>
+              <option value="">Select warehouse</option>{warehouses.filter(w=>w.is_active).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}
+            </select>
+          </label>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-bold text-slate-900">Goods received lines</h4><p className="text-xs text-slate-500">Record several products in one goods receipt. Over-receipt is blocked by the server.</p></div><button type="button" disabled={!openItems.length} className={secondary+" inline-flex items-center gap-1"} onClick={()=>setReceipt(current=>({...current,items:[...current.items,{itemId:"",quantity:"",batch:"",expiry:""}]}))}><Plus className="h-4 w-4"/>Add line</button></div>
+        {receipt.items.map((item,index)=>{
+          const remainingItems=openItems.filter(candidate=>!receipt.items.some((selected,i)=>i!==index&&selected.itemId===candidate.id));
+          const selectedLine=orderItems.find(line=>line.id===item.itemId);
+          const remaining=selectedLine?Number(selectedLine.quantity_ordered)-Number(selectedLine.quantity_received):undefined;
+          return <div key={index} className="grid gap-2 rounded-lg border border-slate-100 p-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,2fr)_minmax(100px,1fr)_minmax(130px,1fr)_minmax(130px,1fr)_auto]">
+            <label className="text-[11px] font-semibold text-slate-500">Purchase order item
+              <select required className={field+" mt-1"} value={item.itemId} onChange={e=>setReceipt(current=>({...current,items:current.items.map((line,i)=>i===index?{...line,itemId:e.target.value,quantity:""}:line)}))}>
+                <option value="">Select item</option>{remainingItems.map(line=><option key={line.id} value={line.id}>{productName(line.stock_id)} · remaining {(Number(line.quantity_ordered)-Number(line.quantity_received)).toFixed(4)}</option>)}
+              </select>
+            </label>
+            <label className="text-[11px] font-semibold text-slate-500">Received quantity
+              <input required type="number" min="0.0001" max={remaining} step="0.0001" className={field+" mt-1"} value={item.quantity} onChange={e=>setReceipt(current=>({...current,items:current.items.map((line,i)=>i===index?{...line,quantity:e.target.value}:line)}))}/>
+            </label>
+            <label className="text-[11px] font-semibold text-slate-500">Batch / lot
+              <input className={field+" mt-1"} maxLength={100} value={item.batch} onChange={e=>setReceipt(current=>({...current,items:current.items.map((line,i)=>i===index?{...line,batch:e.target.value}:line)}))} placeholder="Optional batch"/>
+            </label>
+            <label className="text-[11px] font-semibold text-slate-500">Expiry date
+              <input type="date" className={field+" mt-1"} value={item.expiry} onChange={e=>setReceipt(current=>({...current,items:current.items.map((line,i)=>i===index?{...line,expiry:e.target.value}:line)}))}/>
+            </label>
+            <button type="button" aria-label={"Remove receipt line "+(index+1)} disabled={receipt.items.length===1} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-500 disabled:opacity-30" onClick={()=>setReceipt(current=>({...current,items:current.items.filter((_,i)=>i!==index)}))}>Remove</button>
+          </div>;
+        })}
+        <button disabled={busy||!openItems.length||!warehouses.length||!receipt.orderId} className={primary}>Confirm goods receipt</button>
       </form>}
       <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[820px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Supplier","Order date","Expected","Lines","Order value","Status"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{orders.map(o=>{const lines=orderItems.filter(item=>item.purchase_order_id===o.id);const total=lines.reduce((sum,item)=>sum+Number(item.quantity_ordered||0)*Number(item.unit_cost||0),0);return <tr key={o.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{o.supplier_name}<span className="block text-[10px] font-normal text-slate-400">{o.supplier_reference||"No supplier reference"}</span></td><td className="whitespace-nowrap px-4 py-3 text-slate-500">{o.order_date}</td><td className="px-4 py-3">{o.expected_date||"—"}</td><td className="px-4 py-3 tabular-nums">{lines.length}</td><td className="whitespace-nowrap px-4 py-3 font-semibold">{formatMoney(total,user?.currency_code||"INR",user?.locale_code)}</td><td className="px-4 py-3 capitalize">{o.status.replaceAll("_"," ")}</td></tr>;})}</tbody></table>{!orders.length&&<p className="p-8 text-center text-sm text-slate-500">No purchase orders yet. Create an order to track incoming stock.</p>}</div>
     </>}
