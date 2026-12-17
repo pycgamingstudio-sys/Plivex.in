@@ -402,7 +402,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
                               <>
                                 {documentActions(it)}
                                 <button onClick={() => printQuotation(it)} title="Print quotation PDF" aria-label="Print quotation PDF" className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-600 hover:bg-slate-50"><Printer className="h-3.5 w-3.5" /></button>
-                                <button onClick={() => convert(it)} className="inline-flex items-center gap-1 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white hover:bg-[#123BB0]"><ArrowRight className="h-3 w-3" />Convert</button>
+                                <button onClick={() => convert(it)} className="inline-flex min-w-max shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-[#1749D8] px-3 py-1.5 text-[11px] font-bold leading-5 text-white hover:bg-[#123BB0]"><ArrowRight className="h-3 w-3" />Convert</button>
                               </>
                             )}
                             <button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} title={sub === "invoices" ? "Cancel invoice" : "Delete quotation"} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label={sub === "invoices" ? "Cancel invoice" : "Delete quotation"}>{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}</button>
