@@ -58,7 +58,7 @@ export function WorkspacePayroll(){
      <option value="">Select</option>{data[type].map(o=><option key={o.id} value={o.id}>{o.name||o.period||o.id}</option>)}</select>:
      <input name={key} className={field} type={type||"text"} step={type==="number"?"any":undefined} required={!optional}/>}</label>)}
    <Button disabled={busy}>Save {label.toLowerCase()}</Button></form></details>;};
- if(!country) return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><p>Loading payroll workspace…</p>{error&&<p role="alert">{error}</p>}</div>;
+ if(!country) return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><p>Loading payroll workspace…</p>{error&&<p role="alert">{error}</p>}<button className="rounded-lg border px-3 py-2" onClick={()=>refresh(x=>x+1)}>Retry</button></div>;
  if(country==="AE") return <div className="mx-auto max-w-5xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><WorkspaceUAEPayroll workspaceId={ws}/></div>;
  if(country!=="IN") return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><section className={panel}><p>Payroll calculation is not enabled for this country yet ({country}). Plivex will not apply another country's tax or payroll rules here.</p><p className="text-sm text-slate-600">A reviewed country-specific employee payroll engine and current statutory sources are required before calculations can be enabled.</p></section></div>;
  return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll · India</h1>
