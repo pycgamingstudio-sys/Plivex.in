@@ -160,3 +160,35 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Updated `WorkspacePipelines.jsx` to use persisted deal timestamps for overdue and stale alerts instead of relying on a report field that does not exist.
 - Final CI head: `7f980668ec931ae611040aa61b485d5cf7ab9dba`; all five workflows succeeded.
 - PR #464 remains draft/open and unmerged. All work remains on `feat/customer-ultimate`.
+
+
+## Part 5 — Forecast + Campaigns: implementation delivered; final verification pending
+
+### Forecast implementation
+- Preserved the existing workspace-authorized, currency-separated 3-month cash-flow forecast. The underlying projection continues to use open receivables and supplier balances by due month, plus completed-month expense history; missing expense coverage remains unknown rather than being silently treated as zero.
+- Added workspace-scoped persisted forecast scenarios with independent receivables, supplier-payables, and expense percentage assumptions, bounded to -100% through +300%.
+- Added workspace-scoped monthly net-cash targets keyed by month and ISO currency code. Saving the same month/currency updates the existing target rather than creating duplicates.
+- Added server-side role checks for admin/manager/accountant, RLS with direct client table access revoked, RPC-only writes, and audit events for scenario and target changes.
+- Added scenario comparison, target variance, create/update/delete controls, and month/currency-specific target controls to `WorkspaceAnalyticsPanel.jsx`.
+- Added pure scenario projection helper and tests. Currency is part of the target key; no FX conversion or mixed-currency netting is implied. Unknown baseline expense history remains unknown in scenarios.
+
+### Campaign implementation review and reliability correction
+- Audited existing audiences, templates, consent/suppression, campaign drafts, send approvals, A/B experiments and variants, trigger-event capture, invoice attribution, unsubscribe, and provider delivery path.
+- Fixed the campaign loader so a failed source query cannot be shown as a legitimate empty audience/campaign list. It now fails closed and asks the user to retry rather than displaying partial records.
+- Hardened campaign-results loading with busy/error handling.
+- Added source-contract tests for workspace loading, provider workspace binding, permissions, fail-closed WhatsApp delivery, approval/consent/daily-cap gates, and A/B allocation/channel contracts.
+- Existing delivery remains intentionally provider-gated: Email requires a reviewed workspace/country sender configuration and provider credentials; WhatsApp marketing is explicitly disabled until its provider integration and approval are configured. Event triggers enter a review queue and do not bypass consent or approval.
+
+### New files / migration
+- `src/global/analytics/forecast-scenarios.js`
+- `src/global/analytics/forecast-scenarios.test.mjs`
+- `src/global/tests/customer-forecast-plans.test.mjs`
+- `src/global/tests/customer-marketing-delivery.test.mjs`
+- `supabase/migrations/20261217183000_customer_forecast_scenarios.sql`
+- Extended `supabase/tests/main-workspace-cashflow-forecast.integration.sql` to cover scenario/target persistence, target upsert, workspace isolation, and revoked direct writes.
+
+### Verification gates
+- [ ] Current-head global tests, lint, typecheck, standard/unified builds, browser workflows, migration validation, CodeQL, Global Foundation CI, and preview deployment must pass.
+- [ ] Forecast scenario/target SQL integration test must pass on the branch migration runner.
+- [ ] Real signed-in workspace acceptance and provider credentials/country review remain separate from mocked CI; no live marketing messages have been sent.
+- [ ] No production migration or Edge Function deployment has been performed.
