@@ -77,7 +77,7 @@ export default function WorkspacePipelines() {
       supabase.from("workspace_members").select("user_id,name").eq("workspace_id",ws).eq("status","active"),
       supabase.rpc("main_workspace_pipeline_report",{p_workspace:ws,p_pipeline:selected}),
       selected?supabase.rpc("main_workspace_pipeline_funnel",{p_workspace:ws,p_pipeline:selected}):{data:[]},
-      supabase.from("lead_activities").select("lead_id,activity_type,body,created_at,created_by").eq("workspace_id",ws).eq("activity_type","stage_change").order("created_at",{ascending:false}).limit(50),
+      supabase.from("workspace_sales_deal_stage_history").select("lead_id,from_stage,to_stage,probability,actor_id,changed_at").eq("workspace_id",ws).order("changed_at",{ascending:false}).limit(50),
       supabase.from("workspace_sales_deals").select("lead_id,stage,expected_close,updated_at,pipeline_id").eq("workspace_id",ws).is("deleted_at",null).limit(500),
     ]).then(([p,l,m,r,f,h,d])=>{if(!live)return;
       if([p,l,m,r,f,h,d].some(x=>x.error))setError("Could not load pipeline records. Check your access or retry.");
@@ -104,7 +104,7 @@ export default function WorkspacePipelines() {
   const pipeline=state.pipelines?.find(p=>p.id===selected), pipelineForSave=pipeline, members=state.members||[],report=state.report||{};
   const leadName=id=>state.leads?.find(item=>item.id===id)?.name||"Lead";
   const today=new Date().toISOString().slice(0,10);
-  const riskDeals=(state.deals||[]).filter(d=>(!selected||d.pipeline_id===selected) && (d.expected_close && d.expected_close<today || d.updated_at && Date.parse(d.updated_at)<Date.now()-14*86400000));
+  const riskDeals=(report.deals||[]).filter(d=>(!selected||d.pipeline_id===selected) && d.risk);
   const visibleHistory=(state.history||[]).filter(item=>!selected||report.deals?.some(deal=>deal.lead_id===item.lead_id));
   const owner=id=>members.find(m=>m.user_id===id)?.name || "Unassigned";
   const embeddable=pipeline?.capture_key && window.location.origin+"/lead-form/"+pipeline.capture_key;
@@ -125,8 +125,8 @@ export default function WorkspacePipelines() {
         <label>Expected close date<input name="close" type="date" className={field}/></label><label>Lost reason<input name="reason" maxLength={240} className={field}/></label>
         <label>Owner<select name="owner" className={field}><option value="">Keep current owner</option>{members.map(m=><option key={m.user_id} value={m.user_id}>{m.name}</option>)}</select></label>
         <label className="block"><input type="checkbox" name="rotate"/> Assign next person in rotation</label><Button disabled={busy}>Save deal</Button></form>}
-      {riskDeals.length>0 && <section className={panel}><h2 className="font-semibold">Deal risk and stagnation alerts</h2>{riskDeals.map(d=><p key={d.lead_id}>{leadName(d.lead_id)} · {d.expected_close&&d.expected_close<today?"Expected close date passed":"No stage update for 14+ days"} · Last update {new Date(d.updated_at).toLocaleDateString()}</p>)}</section>}
-      {pipeline && <section className={panel}><h2 className="font-semibold">Stage-change audit history</h2>{!visibleHistory.length?<p>No stage changes recorded yet.</p>:visibleHistory.slice(0,30).map(item=><p key={item.created_at+item.lead_id}>{leadName(item.lead_id)} · {item.body} · {new Date(item.created_at).toLocaleString()}</p>)}</section>}
+      {riskDeals.length>0 && <section className={panel}><h2 className="font-semibold">Deal risk and stagnation alerts</h2>{riskDeals.map(d=><p key={d.lead_id}>{d.name} · {d.risk==="overdue"?"Expected close date passed":"No stage update for 14+ days"} · Last update {new Date(d.updated_at).toLocaleDateString()}</p>)}</section>}
+      {pipeline && <section className={panel}><h2 className="font-semibold">Stage-change audit history</h2>{!visibleHistory.length?<p>No stage changes recorded yet.</p>:visibleHistory.slice(0,30).map(item=><p key={item.changed_at+item.lead_id}>{leadName(item.lead_id)} · {item.from_stage||"New"} → {item.to_stage} ({item.probability}%) · {new Date(item.changed_at).toLocaleString()}</p>)}</section>}
       <section className={panel}><h2 className="font-semibold">Weighted sales forecast</h2><p>Formula: deal value × win probability ÷ 100. Currency totals remain separate; no exchange-rate conversion is implied.</p><Forecast report={report}/>
         {scenarioRows(report.deals).length>0 && <div className="mt-3 space-y-3">{scenarioRows(report.deals).map(row=><article key={row.currency_code} className="rounded-lg border bg-slate-50 p-3"><h3 className="font-semibold">{row.currency_code}</h3><div className="mt-2 grid gap-2 sm:grid-cols-3"><p><span className="block text-xs text-slate-500">Commit (80%+ probability)</span><strong>{money(row.commit,row.currency_code)}</strong></p><p><span className="block text-xs text-slate-500">Best Case (50%+ probability)</span><strong>{money(row.best_case,row.currency_code)}</strong></p><p><span className="block text-xs text-slate-500">Pipeline (all open deal value)</span><strong>{money(row.pipeline,row.currency_code)}</strong></p></div></article>)}</div>}
         {report.deals?.map(d=><p key={d.lead_id}>{d.name} · {d.kind==="won"?"Won (100%)":d.kind==="lost"?"Lost (0%)":d.stage} · {money(d.value,d.currency_code)} × {d.probability}% · score {d.score}{d.expected_close?" · due "+d.expected_close:""}</p>)}

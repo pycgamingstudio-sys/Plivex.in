@@ -105,6 +105,9 @@ begin
   select * into strict t from public.workspace_marketing_templates where workspace_id=w and id=c.template_id and deleted_at is null;
   select * into strict a from public.workspace_marketing_audiences where workspace_id=w and id=c.audience_id and deleted_at is null;
   select jsonb_build_object('campaign',c.id,'country',cc,'schedule',c.schedule_at,'subject',t.subject,'body',t.body,'channel',t.channel,'template',t.provider_template,
+    'variants',coalesce((select jsonb_agg(jsonb_build_object('key',v.variant_key,'template',v.template_id,'allocation_percent',v.allocation_percent) order by v.variant_key)
+      from public.workspace_marketing_variants v join public.workspace_marketing_experiments e on e.workspace_id=v.workspace_id and e.id=v.experiment_id
+      where e.workspace_id=w and e.campaign_id=c.id and e.status='running'),'[]'::jsonb),
     'recipients',coalesce(jsonb_agg(jsonb_build_array(s.id,s.destination) order by s.id),'[]'::jsonb)) into snapshot
   from public.workspace_marketing_consents s join public.clients cl on cl.workspace_id=s.workspace_id and cl.id=s.customer_id
   where s.workspace_id=w and s.deleted_at is null and s.granted and s.channel=t.channel and s.country_code=cc
@@ -119,6 +122,13 @@ begin
     raise exception 'experiment_allocation_must_equal_100';
   end if;
   if t.channel='whatsapp' and (t.provider_approved_at is null or nullif(t.provider_template,'') is null) then raise exception 'approved_whatsapp_template_required'; end if;
+  if exists(select 1 from public.workspace_marketing_variants v
+    join public.workspace_marketing_experiments e on e.workspace_id=v.workspace_id and e.id=v.experiment_id
+    join public.workspace_marketing_templates vt on vt.workspace_id=v.workspace_id and vt.id=v.template_id
+    where e.workspace_id=w and e.campaign_id=c.id and e.status='running' and vt.channel='whatsapp'
+      and (vt.provider_approved_at is null or nullif(vt.provider_template,'') is null)) then
+    raise exception 'approved_whatsapp_variant_template_required';
+  end if;
   if cmd='request' then
    if c.status<>'draft' then raise exception 'campaign_already_requested'; end if;
    insert into public.workspace_approval_policies(workspace_id,action_type,enabled,minimum_amount,currency_code,approval_levels,escalation_after_hours,escalation_role,prevent_self_approval,created_by,updated_by)
@@ -236,5 +246,42 @@ begin
    group by x.id,x.variant_key) v;
  return jsonb_build_object('messages',coalesce(statuses,'{}'),'attributed_revenue',coalesce(amounts,'{}'),'variants',coalesce(variants,'[]'::jsonb));
 end; $function$
+
+CREATE OR REPLACE FUNCTION public.main_workspace_pipeline_report(p_workspace text, p_pipeline uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'pg_catalog', 'public'
+AS $function$
+declare result jsonb;
+begin
+ if auth.uid() is null or not business_access.pipeline_permission(p_workspace,'crm.pipeline.read') then raise exception using errcode='42501',message='pipeline_access_denied'; end if;
+ with dataset as (
+ select d.lead_id,l.name,l.value,l.currency_code,l.owner_id,d.pipeline_id,p.name as pipeline,d.stage,d.expected_close,d.probability,d.lost_reason,d.updated_at,
+ s->>'kind' as kind,
+ case when s->>'kind'='open' and d.expected_close<current_date then 'overdue'
+      when s->>'kind'='open' and d.updated_at<now()-interval '14 days' then 'stagnant' else null end as risk,
+ least(100,coalesce((p.scoring->>'email')::int,0)*(nullif(l.email,'') is not null)::int+
+ coalesce((p.scoring->>'phone')::int,0)*(nullif(l.phone,'') is not null)::int+
+ coalesce((p.scoring->>'company')::int,0)*(nullif(l.company,'') is not null)::int+
+ coalesce((p.scoring->>'requirement')::int,0)*(nullif(l.requirement,'') is not null)::int+
+ coalesce((p.scoring->>'value')::int,0)*(l.value>0)::int+
+ coalesce((p.scoring->>'followup')::int,0)*(l.next_follow_up_at is not null)::int) as score
+ from public.workspace_sales_deals d join public.leads l on (d.workspace_id,d.lead_id)=(l.workspace_id,l.id)
+ join public.workspace_sales_pipelines p on (p.workspace_id,p.id)=(d.workspace_id,d.pipeline_id)
+ cross join lateral jsonb_array_elements(p.stages) s
+ where d.workspace_id=p_workspace and (p_pipeline is null or d.pipeline_id=p_pipeline) and s->>'name'=d.stage
+ ), totals as (
+ select currency_code,sum(value*probability/100) filter(where kind='open') as weighted,count(*) as deals from dataset group by currency_code
+ ), people as (
+ select owner_id,currency_code,count(*) as deals,coalesce(sum(value*probability/100) filter(where kind='open'),0) as weighted from dataset group by owner_id,currency_code
+ ), losses as (select lost_reason,count(*) as deals from dataset where kind='lost' group by lost_reason)
+ select jsonb_build_object('currencies',coalesce((select jsonb_agg(to_jsonb(t)) from totals t),'[]'),
+ 'owners',coalesce((select jsonb_agg(to_jsonb(t)) from people t),'[]'),
+ 'losses',coalesce((select jsonb_agg(to_jsonb(t)) from losses t),'[]'),
+ 'deals',coalesce((select jsonb_agg(to_jsonb(t) order by t.probability desc,t.expected_close nulls last) from dataset t),'[]')) into result;
+ return result;
+end;
+$function$
 
 commit;

@@ -71,7 +71,7 @@ export default function WorkspaceCampaigns(){
       }
     }
     if(cmd==="experiment")values.campaign=selected;
-    if(cmd==="variant")values.experiment=selectedExperiment || data?.experiments?.find(item=>item.campaign_id===selected)?.id;
+    if(cmd==="variant")values.experiment=values.experiment || selectedExperiment || data?.experiments?.find(item=>item.campaign_id===selected)?.id;
     if(cmd==="audience" && data?.audiences?.some(item=>item.name.trim().toLowerCase()===String(values.name||"").trim().toLowerCase())){
       setError("An audience with this name already exists in this workspace. Open the saved audience below instead of creating a duplicate.");
       return;
