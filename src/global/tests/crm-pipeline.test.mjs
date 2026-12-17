@@ -136,3 +136,11 @@ test("lead management exposes explainable scoring, useful filters and required l
   assert.match(leadManagement, /export function scoreLead/);
   assert.match(leadManagement, /export function filterWorkspaceLeads/);
 });
+
+test("lead assignment uses the authenticated admin team directory and preserves existing ownership", () => {
+  assert.match(clientPanel, /getWorkspaceTeam/);
+  assert.match(clientPanel, /member\.status==="active"&&member\.user_id/);
+  assert.match(clientPanel, /isWorkspaceAdmin&&/);
+  assert.match(clientPanel, /owner_id:isWorkspaceAdmin\?/);
+  assert.match(clientPanel, /owner_id===user\.id\?"You":"Assigned"/);
+});
