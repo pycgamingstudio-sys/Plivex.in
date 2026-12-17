@@ -111,6 +111,7 @@ declare
   v_second uuid;
   v_milestone uuid;
   v_result jsonb;
+  v_open record;
 begin
   select id into strict v_project from public.workspace_projects
     where workspace_id=v_work and name='Customer onboarding' and deleted_at is null;
@@ -171,10 +172,12 @@ begin
     jsonb_build_object('project_id',v_project),gen_random_uuid())->>'ok' is distinct from 'false' then
     raise exception 'Project with open tasks was archived';
   end if;
-  perform public.main_workspace_task_command(v_work,'set_status',
-    jsonb_build_object('task_id',v_first,'previous_status','todo','status','done'),gen_random_uuid());
-  perform public.main_workspace_task_command(v_work,'set_status',
-    jsonb_build_object('task_id',v_second,'previous_status','todo','status','done'),gen_random_uuid());
+  for v_open in select id,status from public.workspace_tasks
+    where workspace_id=v_work and project_id=v_project and deleted_at is null and status<>'done'
+  loop
+    perform public.main_workspace_task_command(v_work,'set_status',
+      jsonb_build_object('task_id',v_open.id,'previous_status',v_open.status,'status','done'),gen_random_uuid());
+  end loop;
   if public.main_workspace_project_execution(v_work,'archive_project',
     jsonb_build_object('project_id',v_project),gen_random_uuid())->>'ok' is distinct from 'true'
     or exists(select 1 from public.workspace_projects where workspace_id=v_work and id=v_project and deleted_at is null) then
