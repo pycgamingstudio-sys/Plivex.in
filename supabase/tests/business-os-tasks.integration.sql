@@ -100,4 +100,61 @@ begin
   end if;
 end;
 $$;
+
+do $
+declare
+  v_work constant text:='qa-business-task';
+  v_staff constant uuid:='eeeeeeee-0000-4000-8000-000000000002';
+  v_project uuid;
+  v_first uuid;
+  v_second uuid;
+  v_milestone uuid;
+  v_result jsonb;
+begin
+  select id into strict v_project from public.workspace_projects
+    where workspace_id=v_work and name='Customer onboarding' and deleted_at is null;
+  v_result:=public.main_workspace_task_command(v_work,'create_task',
+    jsonb_build_object('title','Prepare kickoff','assignee',v_staff,'project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'First project task failed: %',v_result; end if;
+  v_first:=(v_result->>'id')::uuid;
+  v_result:=public.main_workspace_task_command(v_work,'create_task',
+    jsonb_build_object('title','Send welcome pack','assignee',v_staff,'project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Second project task failed: %',v_result; end if;
+  v_second:=(v_result->>'id')::uuid;
+  v_result:=public.main_workspace_project_execution(v_work,'create_milestone',
+    jsonb_build_object('project_id',v_project,'title','Kickoff complete','due_date',current_date+7),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Milestone creation failed: %',v_result; end if;
+  v_milestone:=(v_result#>>'{data,id}')::uuid;
+  if public.main_workspace_project_execution(v_work,'set_milestone_status',
+    jsonb_build_object('milestone_id',v_milestone,'status','done'),gen_random_uuid())->>'ok' is distinct from 'true' then
+    raise exception 'Milestone status update failed';
+  end if;
+  v_result:=public.main_workspace_project_execution(v_work,'add_dependency',
+    jsonb_build_object('task_id',v_first,'depends_on_task_id',v_second),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Dependency creation failed: %',v_result; end if;
+  if public.main_workspace_project_execution(v_work,'add_dependency',
+    jsonb_build_object('task_id',v_second,'depends_on_task_id',v_first),gen_random_uuid())->>'ok' is distinct from 'false' then
+    raise exception 'Circular dependency was accepted';
+  end if;
+  v_result:=public.main_workspace_project_execution(v_work,'list',jsonb_build_object('project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true'
+    or jsonb_array_length(v_result#>'{data,milestones}')<>1
+    or jsonb_array_length(v_result#>'{data,dependencies}')<>1
+    or jsonb_array_length(v_result#>'{data,workload}')<1 then
+    raise exception 'Project execution read did not return milestone, dependency and workload: %',v_result;
+  end if;
+  perform set_config('request.jwt.claim.sub',v_staff::text,true);
+  if public.main_workspace_project_execution(v_work,'create_milestone',
+    jsonb_build_object('project_id',v_project,'title','Unauthorized milestone'),gen_random_uuid())->>'ok' is distinct from 'false' then
+    raise exception 'Non-manager created a milestone';
+  end if;
+  if (select count(*) from public.workspace_project_milestones where workspace_id=v_work and id=v_milestone)<>1
+    or (select count(*) from public.workspace_task_dependencies where workspace_id=v_work and task_id=v_first)<>1 then
+    raise exception 'Assigned employee could not read project execution records';
+  end if;
+  v_result:=public.main_workspace_project_execution('qa-business-other','list','{}',gen_random_uuid());
+  if v_result->>'ok' is distinct from 'false' then raise exception 'Cross-workspace project report was allowed'; end if;
+end;
+$;
+
 rollback;
