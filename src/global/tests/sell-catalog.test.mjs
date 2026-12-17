@@ -10,6 +10,7 @@ const records = read("../../../supabase/functions/workspace-records/index.ts");
 const registry = read("../../lib/moduleRegistry.js");
 const quotation = read("../../components/dashboard/sales/QuotationModal.jsx");
 const salesDocuments = read("../../components/workspace/WorkspaceSalesDocuments.jsx");
+const invoiceEditor = read("../../components/invoice/InvoiceEditor.jsx");
 
 test("Sell Items & Services composes the canonical workspace stock and service records", () => {
   assert.match(page, /import StockTab from "@\/components\/dashboard\/StockTab"/);
@@ -78,4 +79,13 @@ test("interrupted draft sales-order setup can be completed without creating a du
   assert.match(salesDocuments, /main_workspace_link_sales_order_quotation/);
   assert.match(salesDocuments, /does not create another order/);
   assert.match(salesDocuments, /\[workspaceId,canHandleChallans\]/);
+});
+
+test("invoice lines can reuse saved products and services without overriding tax fields", () => {
+  assert.match(invoiceEditor, /const stockItems = loadList\(KEYS\.stock\)/);
+  assert.match(invoiceEditor, /const serviceItems = loadList\(KEYS\.services\)/);
+  assert.match(invoiceEditor, /selectCatalogItem/);
+  assert.match(invoiceEditor, /description: record\.name, rate: Number\(rate \?\? 0\)/);
+  assert.match(invoiceEditor, /Choose saved product or service/);
+  assert.doesNotMatch(invoiceEditor, /gstRate:\s*record\.|taxRate:\s*record\./);
 });
