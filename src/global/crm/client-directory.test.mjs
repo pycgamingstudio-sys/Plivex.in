@@ -35,7 +35,7 @@ test("lead timeline appends lifecycle events and caps retained history", () => {
 });
 
 import { filterAndSortClients, toClientCsv } from "./client-directory.js";
-import { findClientDuplicate } from "../../../supabase/functions/workspace-records/validation.mjs";
+import { findClientDuplicate, findClientDuplicates } from "../../../supabase/functions/workspace-records/validation.mjs";
 
 test("client directory filtering supports companies, individuals and contact completeness", () => {
   const records = [
@@ -75,4 +75,12 @@ test("server-side client duplicate validation ignores the current record and cat
   assert.equal(findClientDuplicate(existing, { name: "Other", phone: "+44-7700-900123" }).id, "1");
   assert.equal(findClientDuplicate(existing, { name: "alex morgan", company: "northwind" }).id, "1");
   assert.equal(findClientDuplicate(existing, { name: "Alex Morgan", company: "Northwind" }, "1"), null);
+});
+
+test("server duplicate matching reports ambiguous matches instead of silently collapsing them", () => {
+  const existing = [
+    { id: "1", name: "Alex Morgan", company: "Northwind", email: "alex@northwind.test", phone: "+44 7700 900123" },
+    { id: "2", name: "Alex Morgan", company: "Northwind Europe", email: "other@northwind.test", phone: "+44 7700 900123" },
+  ];
+  assert.deepEqual(findClientDuplicates(existing, { name: "Alex Morgan", company: "Northwind", phone: "+44 7700 900123" }).map((client) => client.id), ["1", "2"]);
 });
