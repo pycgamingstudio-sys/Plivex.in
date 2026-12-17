@@ -11,7 +11,7 @@ const FIELDS: Record<string, string[]> = {
   services: ["name","rate","gst_rate","description"],
   leads: ["name","phone","requirement","value","stage","company","email","source","score","next_follow_up_at","owner_id","lost_reason","activity_timeline"],
   quotations: ["number","client_name","date","total","status","tax_rate","items","tax_estimate"],
-  templates: ["name","tax_rate","currency_code","notes","terms"],
+  templates: ["name","tax_rate","display_currency","notes","terms"],
   business_profile: ["name","email","phone","gstin","address","logo_url","upi_id","country_code","locale_code","tax_registration_number","tax_registration_type","tax_registration_status","tax_registration_effective_from","tax_jurisdiction_code"],
 };
 const TABLE_NAMES: Record<string,string> = { templates: "workspace_invoice_templates" };
