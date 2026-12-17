@@ -114,6 +114,27 @@ alter table public.workspace_hr_attendance
  add constraint workspace_hr_attendance_shift_assignment_fk
   foreign key(workspace_id,shift_assignment_id) references public.workspace_hr_shift_assignments(workspace_id,id);
 
+create function business_access.attach_hr_attendance_shift()
+returns trigger language plpgsql set search_path=pg_catalog,public as $
+begin
+ if not exists(select 1 from public.workspace_hr_employees e
+  where e.workspace_id=new.workspace_id and e.id=new.employee_id and e.deleted_at is null
+   and e.employment_status<>'terminated') then raise exception 'hr_employee_not_active'; end if;
+ if new.shift_assignment_id is null then
+  select a.id into new.shift_assignment_id
+  from public.workspace_hr_shift_assignments a
+  join public.workspace_hr_shifts s on s.workspace_id=a.workspace_id and s.id=a.shift_id and s.active
+  where a.workspace_id=new.workspace_id and a.employee_id=new.employee_id and a.deleted_at is null
+   and (new.checked_in at time zone s.timezone)::date between a.starts_on and coalesce(a.ends_on,'infinity'::date)
+   and extract(dow from new.checked_in at time zone s.timezone)::smallint=any(s.days_of_week)
+  order by a.starts_on desc,a.created_at desc limit 1;
+ end if;
+ return new;
+end; $;
+revoke all on function business_access.attach_hr_attendance_shift() from public,anon,authenticated;
+create trigger hr_attendance_employee_and_shift before insert on public.workspace_hr_attendance
+ for each row execute function business_access.attach_hr_attendance_shift();
+
 create table public.workspace_hr_employee_documents (
  id uuid primary key default gen_random_uuid(),
  workspace_id text not null references public.workspace_settings(workspace_id),
