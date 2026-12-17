@@ -15,7 +15,7 @@ export default function WorkspaceAnalyticsPanel(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;
  const [reports,setReports]=useState([]);const [reportName,setReportName]=useState("");const [metrics,setMetrics]=useState(["invoice_count","invoice_total","expense_total"]);const [groupBy,setGroupBy]=useState("month");const [days,setDays]=useState("90");const [rows,setRows]=useState([]);
  const [forecast,setForecast]=useState({rows:[],method:""});const [sales,setSales]=useState([]);
- const [plans,setPlans]=useState({scenarios:[],targets:[]});const [selectedScenario,setSelectedScenario]=useState("");
+ const [plans,setPlans]=useState({scenarios:[],targets:[]});const [plansAvailable,setPlansAvailable]=useState(true);const [selectedScenario,setSelectedScenario]=useState("");
  const [scenarioDraft,setScenarioDraft]=useState({name:"Conservative",receivables_adjustment_pct:"-10",payables_adjustment_pct:"10",expenses_adjustment_pct:"10"});
  const [targetDraft,setTargetDraft]=useState({month:new Date().toISOString().slice(0,7),currency_code:"",target_net:""});
 
@@ -24,12 +24,14 @@ export default function WorkspaceAnalyticsPanel(){
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Analytics request failed.");return data;};
  const load=useCallback(async()=>{
   if(!workspaceId)return;
-  const [r,c,s,p]=await Promise.all([
+  const [r,c,s]=await Promise.all([
    rpc("main_workspace_list_custom_reports",{p_workspace_id:workspaceId}),
    rpc("main_workspace_cashflow_forecast",{p_workspace_id:workspaceId}),
-   rpc("main_workspace_sales_analytics",{p_workspace_id:workspaceId}),
-   rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"list",p_values:{}})
+   rpc("main_workspace_sales_analytics",{p_workspace_id:workspaceId})
   ]);
+  let p={scenarios:[],targets:[]};
+  try{p=await rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"list",p_values:{}});setPlansAvailable(true);}
+  catch{setPlansAvailable(false);setError("Forecast scenarios and targets are unavailable until the workspace migration is applied. Existing forecast data remains available.");}
   setReports(r.reports||[]);setForecast({rows:c.forecast||[],method:c.method||""});setSales(s.sales||[]);
   setPlans({scenarios:p.scenarios||[],targets:p.targets||[]});
  },[workspaceId]);
@@ -114,6 +116,7 @@ export default function WorkspaceAnalyticsPanel(){
   <div className="mt-5 border-t pt-4">
    <h3 className="text-sm font-semibold">Forecast scenarios and cash targets</h3>
    <p className="mt-1 text-xs text-slate-500">Adjust collections, supplier dues and operating expenses independently. These are planning assumptions, not changes to accounting records.</p>
+   {!plansAvailable&&<p role="status" className="mt-2 text-xs text-amber-700">Scenario and target storage is not available in this environment yet.</p>}
    <div className="mt-3 grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
     <div className="space-y-2">
      <label className="block text-xs">Saved scenario<select className={input+" mt-1"} value={selectedScenario} onChange={event=>{const id=event.target.value;setSelectedScenario(id);const item=plans.scenarios.find(row=>row.id===id);if(item)setScenarioDraft({name:item.name,receivables_adjustment_pct:String(item.receivables_adjustment_pct),payables_adjustment_pct:String(item.payables_adjustment_pct),expenses_adjustment_pct:String(item.expenses_adjustment_pct)});}}><option value="">Baseline (no adjustments)</option>{plans.scenarios.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
@@ -124,7 +127,7 @@ export default function WorkspaceAnalyticsPanel(){
        ["payables_adjustment_pct","Supplier dues change (%)"],
        ["expenses_adjustment_pct","Expenses change (%)"]
       ].map(([key,label])=><label className="block text-xs" key={key}>{label}<input className={input+" mt-1"} type="number" min="-100" max="300" step="0.01" required value={scenarioDraft[key]} onChange={event=>setScenarioDraft({...scenarioDraft,[key]:event.target.value})}/></label>)}
-      <button className={button} disabled={busy}>Save scenario</button>
+      <button className={button} disabled={busy||!plansAvailable}>Save scenario</button>
      </form>
      {selectedScenario&&<button className={outline} disabled={busy} onClick={()=>deleteScenario(selectedScenario)}>Delete selected scenario</button>}
     </div>
@@ -133,7 +136,7 @@ export default function WorkspaceAnalyticsPanel(){
      <label className="block text-xs">Month<input className={input+" mt-1"} type="month" min={forecast.rows[0]?.month?.slice(0,7)} max={forecast.rows[forecast.rows.length-1]?.month?.slice(0,7)} required value={targetDraft.month} onChange={event=>setTargetDraft({...targetDraft,month:event.target.value})}/></label>
      <label className="block text-xs">Currency<select className={input+" mt-1"} required value={targetDraft.currency_code} onChange={event=>setTargetDraft({...targetDraft,currency_code:event.target.value})}><option value="">Choose forecast currency</option>{forecastCurrencies.map(code=><option key={code}>{code}</option>)}</select></label>
      <label className="block text-xs">Target net cash<input className={input+" mt-1"} type="number" step="0.0001" required value={targetDraft.target_net} onChange={event=>setTargetDraft({...targetDraft,target_net:event.target.value})}/></label>
-     <button className={button} disabled={busy||!forecastCurrencies.length}>Save / update target</button>
+     <button className={button} disabled={busy||!plansAvailable||!forecastCurrencies.length}>Save / update target</button>
      <p className="text-[11px] text-slate-500">Targets are stored per workspace, month and currency. No cross-currency conversion is assumed.</p>
     </form>
    </div>
