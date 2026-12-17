@@ -63,6 +63,7 @@ export default function WorkspaceHRManagement() {
       const specs = [
         ["employees", "workspace_hr_employees", "id,user_id,name,state_code,employee_code,employment_type,employment_status,hire_date,termination_date,job_title,work_email,work_phone,department_id,manager_employee_id,created_at"],
         ["departments", "workspace_hr_departments", "id,name,code,active,created_at"],
+        ["contracts", "workspace_hr_employment_contracts", "id,employee_id,starts_on,ends_on,created_at"],
         ["attendance", "workspace_hr_attendance", "id,employee_id,checked_in,checked_out,shift_assignment_id,created_at"],
         ["leave", "workspace_hr_leave_requests", "id,employee_id,leave_type_id,starts_on,ends_on,status,created_at"],
         ["leaveTypes", "workspace_hr_leave_types", "id,name,created_at"],
@@ -321,6 +322,18 @@ export default function WorkspaceHRManagement() {
           </details>)}
         </div>}
       </section>
+
+      {canManage && <section className={panel}>
+        <h2 className="text-lg font-semibold">Employment contracts</h2>
+        <p className="mt-1 text-sm text-slate-500">Record effective employment periods; overlapping contracts are rejected by the server.</p>
+        <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(event) => submitForm(event, "main_workspace_hr_command", "contract")}>
+          <label className={label}>Employee<select name="employee" className={field} required><option value="">Select employee</option>{data.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
+          <label className={label}>Starts on<input name="from" type="date" className={field} required /></label>
+          <label className={label}>Ends on (optional)<input name="to" type="date" className={field} /></label>
+          <div className="sm:col-span-3"><Button className={buttonClass} disabled={busy}>Add employment contract</Button></div>
+        </form>
+        <div className="mt-3 space-y-2">{data.contracts.map((contract) => <p key={contract.id} className="border-b pb-2 text-sm last:border-0">{employeeName(contract.employee_id)} · {dateLabel(contract.starts_on)} – {dateLabel(contract.ends_on)}</p>)}{!data.contracts.length && <p className="text-sm text-slate-500">No employment contracts recorded.</p>}</div>
+      </section>}
 
       {canManage && <section className={panel}>
         <h2 className="text-lg font-semibold">Departments</h2>
