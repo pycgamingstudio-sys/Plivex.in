@@ -25,6 +25,8 @@
 - UAE/GCC nationals require a registered pension profile and a fresh, independently reviewed statutory rule matching the worker's law cohort, scheme, sector, first-insured date and effective period. Missing or unmatched rules block the run. Expatriate pension is not guessed.
 - Calculated payslips are included in the shared approval snapshot. Finalization posts through the existing accounting journal path and publishes payslips. Employees without HR manager permission can read only their own published payslips.
 - WPS provider and payout-reference review can prepare a readiness batch after payroll finalization. A provider in sandbox remains in awaiting_provider_activation; this is not a transmission state.
+- Independent accountants with hr.rules receive a separate sanitized review queue for pension rules, WPS provider specifications, masked payout references and batch status. It omits credential secret references and provider employee references; salary profiles and full payroll items remain manager-only.
+- UAE payroll runs require an AED workspace base currency. A database guard rejects UAE payroll runs in another currency and locks country/base-currency changes after UAE payroll history exists.
 
 ### Explicit payroll boundaries
 - The UAE monthly run does not yet apply attendance adjustments, paid/unpaid leave accrual or encashment, statutory overtime calculations, partial-month proration or final settlement.
@@ -50,7 +52,7 @@
 - Live WPS adapter implementation against one contracted MOHRE-approved provider's current API or SIF specification, employer establishment identifiers, partner certification, bank/agent-specific validation and reconciliation.
 - Recruitment, onboarding workflow, performance and training modules.
 - Other-country employee-payroll API provider selection and contract tests; tax/invoice APIs are not substituted.
-- Full current-head migration replay, end-to-end payroll integration, UI and browser validation must pass before merge or deployment.
+- Current-head PostgreSQL migration replay, payroll integration, static tests, lint, typecheck, build and CodeQL have passed on code head c632197d. Desktop/mobile browser acceptance remains the final verification gate before merge or deployment.
 
 ## Cache policy
 Only public statutory reference data may use a 30-day freshness window, with earlier invalidation when official sources change. Expired or unverified rules fail closed. Employee salary calculations, personal records and WPS transactions are not stored in a shared 30-day cache.
