@@ -36,9 +36,11 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Auto Reminder email delivery is not configured yet. Add BREVO_API_KEY or RESEND_API_KEY and MAIL_FROM in Supabase Edge Function secrets." }, 503, origin);
     }
 
-    const { data: invoice, error: invoiceError } = await admin.from("invoices").select("id,workspace_id,status,is_draft,due_date,client_email,client_id,reminder_schedule_version").eq("id", id).eq("workspace_id", profile.workspace_id).maybeSingle();
+    const { data: invoice, error: invoiceError } = await admin.from("invoices").select("id,workspace_id,status,is_draft,due_date,client_email,client_id,reminder_schedule_version,total,amount_paid_minor").eq("id", id).eq("workspace_id", profile.workspace_id).maybeSingle();
     if (invoiceError || !invoice) return json({ error: "Invoice not found or access denied." }, 404, origin);
-    if (enabled && (invoice.status === "Paid" || invoice.status === "Cancelled" || invoice.is_draft)) return json({ error: "Reminders are only available for active unpaid invoices." }, 409, origin);
+    const totalMinor = Math.round(Number(invoice.total || 0) * 100);
+    const remainingMinor = Math.max(0, totalMinor - Number(invoice.amount_paid_minor || 0));
+    if (enabled && (remainingMinor <= 0 || invoice.status === "Paid" || invoice.status === "Cancelled" || invoice.is_draft)) return json({ error: "Reminders are only available for active invoices with an outstanding balance." }, 409, origin);
     if (enabled && !invoice.due_date) return json({ error: "Add a due date before enabling reminders." }, 400, origin);
     let recipientEmail = String(invoice.client_email || "").trim().toLowerCase();
     if (enabled && !recipientEmail && invoice.client_id) {

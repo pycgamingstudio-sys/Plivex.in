@@ -37,9 +37,12 @@ test("quotation confirmation re-resolves tax and persists a server-owned snapsho
   assert.match(quotationModal, /action:"confirm"/);
   assert.match(quotationModal, /Confirm Tax Summary & Save Quotation/);
   assert.match(quotationModal, /confirmationRef\.current\.key/);
-  assert.match(quotationEdge, /admin\.from\("quotations"\)\.insert\(values\)/);
+  assert.match(quotationEdge, /authClient\.from\("quotations"\)\.insert\(values\)/);
   assert.match(quotationEdge, /confirmationFingerprint/);
   assert.match(quotationEdge, /tax_confirmation_key/);
+  assert.match(quotationEdge, /!\["admin","manager","employee"\]\.includes\(role\)/);
+  assert.doesNotMatch(quotationEdge, /admin\.from\("quotations"\)/);
+  assert.doesNotMatch(quotationEdge, /"accountant"/);
   assert.match(quotationEdge, /taxEstimate=\{rule:taxSnapshot/);
   assert.match(quotationMigration, /quotations_workspace_tax_confirmation_key_uq/);
   assert.match(quotationMigration, /add column if not exists client_email text/);
@@ -48,6 +51,8 @@ test("quotation confirmation re-resolves tax and persists a server-owned snapsho
   assert.match(stores, /taxContext: r\.tax_estimate\?\.taxContext/);
   assert.match(sales, /saveList\(KEYS\.quotations, next, \{ sync: false \}\)/);
   assert.match(quotationPdf, /estimate\?\.rule\?\.disclosure/);
+  assert.match(quotationPdf, /estimate \? estimate\.totalMinor \/ 100/);
+  assert.match(quotationPdf, /estimate \? estimate\.discountMinor \/ 100/);
 });
 
 test("quotation Tax Summary confirmation never creates or issues an invoice", () => {

@@ -44,9 +44,9 @@ async function authenticate(req:Request,workspaceId:string){
   ]);
   if(settingsError||memberError||businessError||!settings)throw new Error("WORKSPACE_ACCESS_UNAVAILABLE");
   const role=String(member?.role||profile.role||"");
-  if(!["owner","admin","manager","accountant","employee"].includes(role))throw new Error("QUOTATION_PERMISSION_REQUIRED");
+  if(!["admin","manager","employee"].includes(role))throw new Error("QUOTATION_PERMISSION_REQUIRED");
   if(!member&&!(settings.created_by===user.id&&role==="admin"))throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
-  return {admin,user,settings,business,role};
+  return {admin,authClient,user,settings,business,role};
 }
 
 Deno.serve(async(req:Request)=>{
@@ -66,7 +66,7 @@ Deno.serve(async(req:Request)=>{
       ||!validDate(body.issue_date)||!Array.isArray(body.items)||body.items.length<1||body.items.length>100
       ||!safeMinor(body.discount_minor)||!safeMinor(body.shipping_minor))
       return json({error:"Quotation tax inputs are invalid"},400,origin);
-    const {admin,settings,business}=await authenticate(req,body.workspace_id);
+    const {admin,authClient,settings,business}=await authenticate(req,body.workspace_id);
     const countryCode=String(settings.country_code||"").toUpperCase();
     const currencyCode=String(settings.currency_code||"").toUpperCase();
     if(!["IN","US","GB","AE","CA","AU","SG"].includes(countryCode)||!/^[A-Z]{3}$/.test(currencyCode))
@@ -113,7 +113,7 @@ Deno.serve(async(req:Request)=>{
       };
       const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(JSON.stringify(normalized)));
       confirmationFingerprint=[...new Uint8Array(digest)].map(value=>value.toString(16).padStart(2,"0")).join("");
-      const {data:existing,error:existingError}=await admin.from("quotations").select("*")
+      const {data:existing,error:existingError}=await authClient.from("quotations").select("*")
         .eq("workspace_id",body.workspace_id).eq("tax_confirmation_key",body.confirmation_key).maybeSingle();
       if(existingError)return json({error:"Could not verify quotation confirmation status"},503,origin);
       if(existing){
@@ -239,10 +239,10 @@ Deno.serve(async(req:Request)=>{
         items:body.document_items,notes:body.notes,terms:body.terms,bank:body.bank,
         signature:body.signature,design:body.design,tax_confirmation_key:body.confirmation_key
       };
-      const {data:quotation,error:saveError}=await admin.from("quotations").insert(values).select("*").single();
+      const {data:quotation,error:saveError}=await authClient.from("quotations").insert(values).select("*").single();
       if(saveError){
         if(saveError.code==="23505"){
-          const {data:existing}=await admin.from("quotations").select("*")
+          const {data:existing}=await authClient.from("quotations").select("*")
             .eq("workspace_id",body.workspace_id).eq("tax_confirmation_key",body.confirmation_key).maybeSingle();
           if(existing?.tax_estimate?.confirmationFingerprint===confirmationFingerprint)
             return json({ok:true,duplicate:true,quotation:existing},200,origin);

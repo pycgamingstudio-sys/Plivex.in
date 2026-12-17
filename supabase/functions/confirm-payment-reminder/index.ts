@@ -30,7 +30,9 @@ Deno.serve(async(req:Request)=>{
   if(String(event.scheduled_for)>new Date().toISOString().slice(0,10))return json({error:"This reminder is not due yet."},409,origin);
   const {data:invoice,error:invoiceError}=await admin.from("invoices").select("*").eq("id",event.invoice_id).eq("workspace_id",profile.workspace_id).maybeSingle();
   if(invoiceError||!invoice)return json({error:"Invoice not found."},404,origin);
-  if(!invoice.reminder_enabled||invoice.reminder_hold||["Paid","Cancelled"].includes(invoice.status)||invoice.is_draft){
+  const totalMinor=Math.round(Number(invoice.total||0)*100);
+  const remainingMinor=Math.max(0,totalMinor-Number(invoice.amount_paid_minor||0));
+  if(!invoice.reminder_enabled||invoice.reminder_hold||remainingMinor<=0||["Paid","Cancelled"].includes(invoice.status)||invoice.is_draft){
    await admin.from("invoice_reminder_events").update({status:"cancelled",updated_at:new Date().toISOString()}).eq("id",eventId);
    return json({error:"Invoice is no longer eligible for a reminder."},409,origin);
   }
@@ -46,11 +48,11 @@ Deno.serve(async(req:Request)=>{
   }
   const locale=({INR:"en-IN",USD:"en-US",GBP:"en-GB",AED:"en-AE",CAD:"en-CA",AUD:"en-AU",SGD:"en-SG"} as Record<string,string>)[String(invoice.currency||"")]||"en";
   const due=invoice.due_date?new Date(invoice.due_date+"T00:00:00.000Z").toLocaleDateString(locale,{day:"2-digit",month:"short",year:"numeric",timeZone:"UTC"}):"";
-  const amount=Number(invoice.total||0).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2});
+  const amount=(remainingMinor/100).toLocaleString(locale,{minimumFractionDigits:2,maximumFractionDigits:2});
   const hindi=invoice.reminder_language==="hi";
   const html=hindi
-    ? `<!doctype html><html lang="hi"><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><h2>भुगतान अनुस्मारक</h2><p>नमस्ते ${esc(String(invoice.client_name||"ग्राहक"))},</p><p>यह invoice <b>${esc(String(invoice.number||""))}</b> के भुगतान के लिए एक विनम्र अनुस्मारक है। हमारे रिकॉर्ड में भुगतान अभी लंबित दिख रहा है।</p><p>देय राशि: <b>${esc(String(invoice.currency==="INR"?"₹":invoice.currency||"₹"))} ${esc(amount)}</b></p>${due?`<p>देय तिथि: <b>${esc(due)}</b></p>`:""}<p>यदि आपने भुगतान पहले ही कर दिया है, तो कृपया इस संदेश को अनदेखा करें और रिकॉर्ड अपडेट कराने के लिए हमसे संपर्क करें।</p><p>धन्यवाद।</p></div></body></html>`
-    : `<!doctype html><html><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><h2>Payment reminder</h2><p>Hi ${esc(String(invoice.client_name||"there"))},</p><p>This is a friendly reminder that payment for invoice <b>${esc(String(invoice.number||""))}</b> is still marked as pending.</p><p>Amount due: <b>${esc(String(invoice.currency==="INR"?"₹":invoice.currency||"₹"))} ${esc(amount)}</b></p>${due?`<p>Due date: <b>${esc(due)}</b></p>`:""}<p>If you have already paid, please ignore this message and contact us so the records can be updated.</p><p>Thank you.</p></div></body></html>`;
+    ? `<!doctype html><html lang="hi"><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><h2>भुगतान अनुस्मारक</h2><p>नमस्ते ${esc(String(invoice.client_name||"ग्राहक"))},</p><p>यह invoice <b>${esc(String(invoice.number||""))}</b> के भुगतान के लिए एक विनम्र अनुस्मारक है। हमारे रिकॉर्ड में अभी शेष राशि लंबित है।</p><p>देय राशि: <b>${esc(String(invoice.currency==="INR"?"₹":invoice.currency||"₹"))} ${esc(amount)}</b></p>${due?`<p>देय तिथि: <b>${esc(due)}</b></p>`:""}<p>यदि आपने भुगतान पहले ही कर दिया है, तो कृपया इस संदेश को अनदेखा करें और रिकॉर्ड अपडेट कराने के लिए हमसे संपर्क करें।</p><p>धन्यवाद।</p></div></body></html>`
+    : `<!doctype html><html><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><h2>Payment reminder</h2><p>Hi ${esc(String(invoice.client_name||"there"))},</p><p>This is a friendly reminder that an outstanding balance remains on invoice <b>${esc(String(invoice.number||""))}</b>.</p><p>Amount due: <b>${esc(String(invoice.currency==="INR"?"₹":invoice.currency||"₹"))} ${esc(amount)}</b></p>${due?`<p>Due date: <b>${esc(due)}</b></p>`:""}<p>If you have already paid, please ignore this message and contact us so the records can be updated.</p><p>Thank you.</p></div></body></html>`;
   const subject=hindi?`भुगतान अनुस्मारक: invoice ${String(invoice.number||"")}`:`Payment reminder: invoice ${String(invoice.number||"")}`;
   const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:`Bearer ${apiKey}`,"Content-Type":"application/json"},body:JSON.stringify({from,to:[to],subject,html})});
   if(!response.ok){

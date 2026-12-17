@@ -91,3 +91,7 @@ verify_jwt = false
 # On-demand tax API integration authenticates a Supabase JWT and resolves Main Workspace membership in-handler.
 [functions.tax-api-integration]
 verify_jwt = true
+
+# Main Workspace invoice payment recording validates the JWT and payment role in-handler.
+[functions.record-invoice-payment]
+verify_jwt = true

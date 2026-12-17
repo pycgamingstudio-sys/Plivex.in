@@ -63,7 +63,7 @@ Deno.serve(async (req: Request) => {
     let sent = 0, cancelled = 0, failed = 0, skipped = 0;
     for (const event of dueEvents || []) {
       const { data: invoice, error: invoiceError } = await admin.from("invoices")
-        .select("id,workspace_id,status,is_draft,reminder_enabled,reminder_hold,reminder_schedule_version,reminder_language,number,client_name,client_email,business_name,currency,total,due_date")
+        .select("id,workspace_id,status,is_draft,reminder_enabled,reminder_hold,reminder_schedule_version,reminder_language,number,client_name,client_email,business_name,currency,total,amount_paid_minor,due_date")
         .eq("id", event.invoice_id).eq("workspace_id", event.workspace_id).maybeSingle();
 
       if (invoiceError) {
@@ -72,7 +72,9 @@ Deno.serve(async (req: Request) => {
         continue;
       }
 
-      if (!invoice || !invoice.reminder_enabled || invoice.reminder_hold || invoice.is_draft ||
+      const totalMinor = Math.round(Number(invoice?.total || 0) * 100);
+      const remainingMinor = Math.max(0, totalMinor - Number(invoice?.amount_paid_minor || 0));
+      if (!invoice || remainingMinor <= 0 || !invoice.reminder_enabled || invoice.reminder_hold || invoice.is_draft ||
           ["Paid", "Cancelled"].includes(invoice.status) ||
           Number(invoice.reminder_schedule_version || 0) !== Number(event.schedule_version || 0)) {
         const { error: cancelError } = await admin.from("invoice_reminder_events")
@@ -105,7 +107,7 @@ Deno.serve(async (req: Request) => {
 
       const hindi = invoice.reminder_language === "hi";
       const locale = localeForCurrency(String(invoice.currency || ""));
-      const amount = Number(invoice.total || 0).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+      const amount = (remainingMinor / 100).toLocaleString(locale, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
       const currency = invoice.currency === "INR" ? "₹" : String(invoice.currency || "₹");
       const due = dateLabel(invoice.due_date || "", locale);
       const stageLabels: Record<string, string> = {
@@ -122,8 +124,8 @@ Deno.serve(async (req: Request) => {
         ? "भुगतान अनुस्मारक: Invoice " + String(invoice.number || "")
         : "Payment reminder: Invoice " + String(invoice.number || "");
       const html = hindi
-        ? '<!doctype html><html lang="hi"><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><p>' + businessName + ' की ओर से</p><h2>भुगतान अनुस्मारक</h2><p>नमस्ते ' + clientName + ',</p><p>Invoice <b>' + invoiceNumber + '</b> का भुगतान अभी लंबित दिख रहा है। यह ' + esc(stageLabels[event.stage] || "भुगतान") + ' के लिए एक विनम्र अनुस्मारक है।</p><p>देय राशि: <b>' + esc(currency) + ' ' + esc(amount) + '</b></p>' + (due ? '<p>देय तिथि: <b>' + esc(due) + '</b></p>' : "") + '<p>यदि आपने भुगतान पहले ही कर दिया है, तो कृपया इस संदेश को अनदेखा करें और व्यवसाय से संपर्क करें।</p><p>धन्यवाद।</p></div></body></html>'
-        : '<!doctype html><html><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><p>From ' + businessName + '</p><h2>Payment reminder</h2><p>Hi ' + clientName + ',</p><p>Payment for invoice <b>' + invoiceNumber + '</b> is still marked as pending. This is a friendly reminder (' + esc(stageLabels[event.stage] || "payment follow-up") + ').</p><p>Amount due: <b>' + esc(currency) + ' ' + esc(amount) + '</b></p>' + (due ? '<p>Due date: <b>' + esc(due) + '</b></p>' : "") + '<p>If you have already paid, please ignore this message and contact the business so the records can be updated.</p><p>Thank you.</p></div></body></html>';
+        ? '<!doctype html><html lang="hi"><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><p>' + businessName + ' की ओर से</p><h2>भुगतान अनुस्मारक</h2><p>नमस्ते ' + clientName + ',</p><p>Invoice <b>' + invoiceNumber + '</b> पर अभी शेष राशि लंबित है। यह ' + esc(stageLabels[event.stage] || "भुगतान") + ' के लिए एक विनम्र अनुस्मारक है।</p><p>देय राशि: <b>' + esc(currency) + ' ' + esc(amount) + '</b></p>' + (due ? '<p>देय तिथि: <b>' + esc(due) + '</b></p>' : "") + '<p>यदि आपने भुगतान पहले ही कर दिया है, तो कृपया इस संदेश को अनदेखा करें और व्यवसाय से संपर्क करें।</p><p>धन्यवाद।</p></div></body></html>'
+        : '<!doctype html><html><body style="margin:0;background:#fff;font-family:Arial,sans-serif;color:#171717"><div style="max-width:560px;margin:auto;padding:24px"><p>From ' + businessName + '</p><h2>Payment reminder</h2><p>Hi ' + clientName + ',</p><p>There is still an outstanding balance on invoice <b>' + invoiceNumber + '</b>. This is a friendly reminder (' + esc(stageLabels[event.stage] || "payment follow-up") + ').</p><p>Amount due: <b>' + esc(currency) + ' ' + esc(amount) + '</b></p>' + (due ? '<p>Due date: <b>' + esc(due) + '</b></p>' : "") + '<p>If you have already paid, please ignore this message and contact the business so the records can be updated.</p><p>Thank you.</p></div></body></html>';
 
       try {
         let response: Response;

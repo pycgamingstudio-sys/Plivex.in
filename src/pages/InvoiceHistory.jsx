@@ -81,15 +81,31 @@ export default function InvoiceHistory() {
     return () => { active = false; };
   }, [view?.id, user?.country_code]);
   const visibleItems = items.filter((item) => filter === "all" || (filter === "drafts" ? item.isDraft : !item.isDraft));
+
+  const amountPaid = (item) => {
+    const minor = Number(item.amountPaidMinor ?? item.amount_paid_minor ?? 0);
+    if (minor > 0) return minor / 100;
+    return item.status === "Paid" ? Number(item.total || 0) : 0;
+  };
+  const balanceDue = (item) => item.status === "Cancelled" ? 0 : Math.max(0, Number(item.total || 0) - amountPaid(item));
+  const paymentStatus = (item) => {
+    if (item.isDraft) return "Draft";
+    if (item.status === "Cancelled") return "Cancelled";
+    const total = Number(item.total || 0);
+    if (item.status === "Paid" || (total > 0 && amountPaid(item) >= total - 0.005)) return "Paid";
+    return amountPaid(item) > 0 ? "Partially Paid" : "Pending";
+  };
   const cancelInvoice = (id) => {
     const record = items.find((item) => item.id === id);
-    if (!record || !window.confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`)) return;
+    if (!record) return;
+    if (amountPaid(record) > 0) { setReminderMessage("This invoice has recorded payments. Use a credit or correction document instead of cancelling it."); return; }
+    if (!window.confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`)) return;
     setItems(removeItem(KEYS.history, id));
     if (view && view.id === id) setView(null);
     setReminderMessage("Invoice marked as Cancelled. It remains in your records for tax and audit purposes.");
   };
   const sendConfirmedReminder = async (event) => {
-    if (!window.confirm("Please confirm: has the customer still NOT paid this invoice? The reminder email will be sent now.")) return;
+    if (!window.confirm("Please confirm: is there still an outstanding balance on this invoice? The reminder email will be sent now.")) return;
     setSendingEventId(event.id); setReminderMessage("");
     try {
       const result = await backend.functions.invoke("confirmPaymentReminder", { eventId: event.id });
@@ -288,12 +304,13 @@ export default function InvoiceHistory() {
           {visibleItems.map((it) => (
             <div key={it.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
               <div className="min-w-0">
-                <div className="flex items-center gap-2"><p className="font-mono-ui text-[10px] uppercase tracking-wider text-primary">{it.number || "INV-000"}</p><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">{it.itemCount || 0} items</span>{it.isDraft && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Draft · Not issued</span>}</div>
+                <div className="flex flex-wrap items-center gap-2"><p className="font-mono-ui text-[10px] uppercase tracking-wider text-primary">{it.number || "INV-000"}</p><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">{it.itemCount || 0} items</span>{it.isDraft && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Draft · Not issued</span>}{!it.isDraft && <span className={`rounded-full px-2 py-0.5 text-[10px] font-semibold ${paymentStatus(it) === "Paid" ? "bg-emerald-100 text-emerald-700" : paymentStatus(it) === "Partially Paid" ? "bg-amber-100 text-amber-800" : paymentStatus(it) === "Cancelled" ? "bg-slate-100 text-slate-500" : "bg-orange-100 text-orange-700"}`}>{paymentStatus(it)}</span>}</div>
                 <p className="mt-1 text-[14px] font-bold">{it.clientName || "Client"}</p>
                 <p className="text-[11px] text-muted-foreground">{it.businessName || "—"} · {dateLabel(it.issueDate, user?.locale_code)}</p>
+                {!it.isDraft && <p className="mt-1 text-[11px] text-muted-foreground">Received: <span className="font-semibold text-emerald-700">{money(amountPaid(it), it.currency || user?.currency_code)}</span> · Balance due: <span className="font-semibold text-foreground">{money(balanceDue(it), it.currency || user?.currency_code)}</span></p>}
                 <div className="mt-2 flex flex-wrap items-center gap-2.5">
                   <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
-                    <Switch checked={!!it.reminder?.enabled} disabled={!it.dueDate || !reminderEmail(it) || it.status === "Paid" || it.status === "Cancelled" || emailSavingId === it.id} onCheckedChange={async (v) => { setEmailSavingId(it.id); setReminderMessage(""); try { const result = await backend.functions.invoke("setInvoiceReminder", { id: it.id, enabled: v, language: it.reminder?.language || "en" }); if (result?.data?.ok !== true) throw new Error(result?.data?.error || "Reminder settings were not saved."); updateItem(it.id, { reminder: { ...it.reminder, enabled: v, language: it.reminder?.language || "en" } }, false); setReminderMessage(v ? "Auto Reminder enabled and schedule saved." : "Auto Reminder disabled."); } catch (error) { setReminderMessage(error?.message || "Could not save reminder settings."); } finally { setEmailSavingId(""); } }} />
+                    <Switch checked={!!it.reminder?.enabled} disabled={!it.dueDate || !reminderEmail(it) || balanceDue(it) <= 0 || it.status === "Paid" || it.status === "Cancelled" || emailSavingId === it.id} onCheckedChange={async (v) => { setEmailSavingId(it.id); setReminderMessage(""); try { const result = await backend.functions.invoke("setInvoiceReminder", { id: it.id, enabled: v, language: it.reminder?.language || "en" }); if (result?.data?.ok !== true) throw new Error(result?.data?.error || "Reminder settings were not saved."); updateItem(it.id, { reminder: { ...it.reminder, enabled: v, language: it.reminder?.language || "en" } }, false); setReminderMessage(v ? "Auto Reminder enabled and schedule saved." : "Auto Reminder disabled."); } catch (error) { setReminderMessage(error?.message || "Could not save reminder settings."); } finally { setEmailSavingId(""); } }} />
                     Auto Reminder
                   </label>
                   {it.reminder?.enabled && (
@@ -322,7 +339,7 @@ export default function InvoiceHistory() {
                 <PdfActionButton action="share" onClick={() => shareInvoicePdf(it)} busy={pdfSharing.busyKey === it.id}
                   disabled={Boolean(downloadingId || pdfSharing.busyKey)} className="min-h-10 min-w-10 justify-center rounded-lg border px-2 text-emerald-700 hover:bg-emerald-50"
                   aria-label="Share invoice PDF" title="Share PDF" />
-                {it.status !== "Cancelled" && <button type="button" onClick={() => cancelInvoice(it.id)} className="rounded-lg border p-2 text-destructive hover:bg-destructive/10" aria-label="Cancel invoice" title="Mark invoice as cancelled"><Ban className="h-4 w-4" /></button>}
+                {!["Paid", "Partially Paid", "Cancelled"].includes(paymentStatus(it)) && <button type="button" onClick={() => cancelInvoice(it.id)} className="rounded-lg border p-2 text-destructive hover:bg-destructive/10" aria-label="Cancel invoice" title="Mark invoice as cancelled"><Ban className="h-4 w-4" /></button>}
               </div>
             </div>
           ))}
@@ -350,6 +367,9 @@ export default function InvoiceHistory() {
                 <div><p className="text-muted-foreground">IGST</p><p className="font-semibold">{money(view.igst, view.currency || user?.currency_code)}</p></div>
               </>}
               <div><p className="text-muted-foreground">Total</p><p className="font-bold text-primary">{money(view.total, view.currency || user?.currency_code)}</p></div>
+              <div><p className="text-muted-foreground">Payment status</p><p className="font-semibold">{paymentStatus(view)}</p></div>
+              <div><p className="text-muted-foreground">Amount received</p><p className="font-semibold text-emerald-700">{money(amountPaid(view), view.currency || user?.currency_code)}</p></div>
+              <div><p className="text-muted-foreground">Balance due</p><p className="font-semibold">{money(balanceDue(view), view.currency || user?.currency_code)}</p></div>
             </div>
             <section className="mt-5 border-t pt-4">
               <div className="flex items-center justify-between gap-2">

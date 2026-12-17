@@ -1,13 +1,13 @@
 # Supabase Edge Function catalog
 
-**Snapshot:** Main branch, inspected 2026-12-06. Count includes first-level `supabase/functions/<name>/index.ts` files only.
+**Snapshot:** Part 3 tax/payment branch, inspected 2026-12-16. Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
-There are **67 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
+There are **68 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 
 ## Entry points and gateway JWT configuration
 
 - `verify_jwt = false` is explicitly configured for nine handlers. Each has a documented handler-level authentication contract; see comments in `supabase/config.toml` and the handler itself.
-- `verify_jwt = true` is explicit for eleven handlers.
+- `verify_jwt = true` is explicit for twelve handlers.
 - All remaining functions have no per-function override in `supabase/config.toml`; the Supabase platform default applies. This table does not replace inspection of the deployed project configuration.
 
 | Function | Area | Gateway JWT |
@@ -54,6 +54,7 @@ There are **67 top-level function entrypoints**. A folder name is an externally 
 | `phonepe-return` | Payments | platform default — no override |
 | `phonepe-webhook` | Payments | platform default — no override |
 | `ping-presence` | Team & access | platform default — no override |
+| `record-invoice-payment` | Sales & documents | true — explicit; validates the authenticated workspace profile and admin/manager payment permission before service-only RPC |
 | `platform-tax-publisher` | Tax | true — explicit |
 | `tax-api-integration` | Tax & compliance | true — explicit; resolves authenticated Main Workspace membership in-handler |
 | `reset-workspace-country` | Workspace & operations | platform default — no override |

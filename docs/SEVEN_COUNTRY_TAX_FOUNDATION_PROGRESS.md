@@ -1,8 +1,10 @@
-# Seven-Country Tax Foundation — Part 1 Progress
+# Seven-Country Tax Foundation — Progress Record
 
 **Issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
-**Draft PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
-**Branch:** `feat/part1-seven-country-tax-foundation`  
+**Tracking issue:** [#449](https://github.com/pycgamingstudio-sys/Plivex.in/issues/449)  
+**Part 1 PR:** [#450](https://github.com/pycgamingstudio-sys/Plivex.in/pull/450)  
+**Part 2 PR:** [#455](https://github.com/pycgamingstudio-sys/Plivex.in/pull/455)  
+**Part 3 branch:** `feat/part3-tax-integration-release-readiness`  
 **Part 1 verified commit:** `6c4f944b44db8f3f722e73263b74db0fb94616e7`  
 **Part 2 verified code commit:** `7565b3e7fa1a1d2c692d449f2c277daa86e88c8a`  
 **Status:** Parts 1 and 2 source and required checks are complete. PR #450 and PR #455 remain Draft/unmerged and are not live. Part 3 has not started.
@@ -84,12 +86,97 @@ Implemented and verified on the Part 2 branch:
 - Persisted tax context is restored from the saved quotation so later quotation-to-invoice conversion retains destination/treatment and the exact discount/shipping amount. Quotation PDFs show the provider estimate disclosure.
 - Added migration `20261216000100_main_workspace_quotation_tax_confirmation.sql` and regression contract tests.
 
-## Verification and release boundary
+## Parts 1 and 2 — source verification
 
-- Earlier reviewed head `28d2150ec8f9db52196803e351c9f65507bcf16d` passed CI, Global Foundation CI, migration validation, CodeQL and isolated PR preview. The newer US quotation estimate and confirmation changes at `5b33e1ab611ecf3404d4baea5c3f028dba3e1fb7` require their own completed checks.
-- No production migration, Edge Function deployment, merge or production data change has been performed.
-- No provider secrets or secret values were changed.
-- PR #450 remains Draft.
-- Part 2 and Part 3 remain untouched.
+- **Part 1 source:** commit `6c4f944b44db8f3f722e73263b74db0fb94616e7`; branch head `7ddc899cb7b1b7fce976ee474dae007d01a62d5a`; PR #450 remains Draft and unmerged.
+- **Part 2 source:** code commit `7565b3e7fa1a1d2c692d449f2c277daa86e88c8a`; latest branch head `8349dfcb939bd581d23e10fae2916b618e4ac5ac`; PR #455 remains Draft and unmerged.
+- Both latest branch heads have successful CI, Global Foundation CI, migration-branch validation, CodeQL and isolated Cloudflare PR-preview workflow runs. The Part 2 CI E2E workflow reported 96 passing tests.
+- No production migration, Edge Function deployment, merge, production data change or provider-secret change has been performed.
 
-Part 1 is complete at commit `6c4f944b44db8f3f722e73263b74db0fb94616e7`; CI, Global Foundation CI, migration validation, CodeQL and isolated Cloudflare preview all passed. PR #450 remains Draft/unmerged and no production migration or Edge Function deployment was performed. Part 2 implementation is in PR #451 and is not complete until its latest-head CI, Global Foundation CI, migration validation, CodeQL and isolated preview all pass. Part 3 remains not started.
+## PART 3 — integration, security, verification and release readiness
+
+**Status: in progress.** Work began on `feat/part3-tax-integration-release-readiness`, based on the verified Part 2 head `8349dfcb939bd581d23e10fae2916b618e4ac5ac`.
+
+### Production baseline — read-only evidence (refreshed 2026-12-17)
+
+- Production Supabase project is active and healthy.
+- Production Edge Functions: `save-invoice` v41; `workspace-quotation-tax` v7; `set-invoice-reminder` v32; `confirm-payment-reminder` v29; `sweep-invoice-reminders` v30.
+- Production `workspace-quotation-tax` v7 still accepts only `action: "calculate"`; it does not contain Part 2's `confirm` action.
+- Production `save-invoice` v41 source does not exactly match the Part 2 branch source.
+- Production does not have a deployed `record-invoice-payment` Edge Function.
+- Production migration ledger does **not** contain `20261216000100_main_workspace_quotation_tax_confirmation` or `20261216000200_main_workspace_invoice_payment_ledger`.
+- Production `public.quotations` is missing `client_email`, `notes`, `terms`, `bank`, `signature`, `design`, and `tax_confirmation_key`.
+- Production `public.invoices` is missing `amount_paid_minor`; production has no `public.invoice_payments` table. The legacy `global.*` payment ledger is not a substitute for the Main Workspace table.
+- RLS is enabled on production `public.quotations` and `public.invoices`. The current quotation policy permits `admin`, `manager`, and `employee`; Part 3's quotation function now writes through the authenticated workspace client and respects that policy.
+- This is a source/deployment parity finding, not permission to deploy. Production schema and functions remain unchanged until a separately approved release.
+
+### Seven-country provider capability matrix
+
+| Country | Calculation path | Verified scope / limitation |
+|---|---|---|
+| India (IN) | Existing India GST path | Preserved; no replacement with the international API router. |
+| United States (US) | TaxAutomator API | ZIP-level estimate only. It does not independently determine full city/county/special-district tax or product taxability; nexus, collection obligation and product-taxability confirmations remain required. |
+| United Kingdom (GB) | Avatcado API | Provider-supported standard-rate response; do not infer unsupported special/local treatment. |
+| United Arab Emirates (AE) | Existing Plivex internal tax engine | Internal VAT path; no new provider introduced. |
+| Canada (CA) | Canada Sales Taxes API v3 | Baseline-only province/territory components; not represented as independently verified complete local tax determination. |
+| Australia (AU) | Avatcado API | Provider-supported standard-rate response; do not infer unsupported special/local treatment. |
+| Singapore (SG) | Existing Plivex internal tax engine | Internal GST path; no new provider introduced. |
+
+- API-first cache remains workspace-isolated with the existing 30-day refresh lifecycle; Part 3 does not create a second cache.
+- The provider response is used within its declared scope. No street-level precision or unsupported jurisdictional coverage is invented.
+- VAT/GST registration validation remains country- and legal-obligation-specific; it is not a universal registration requirement for every workspace.
+
+### Part 3 changes started
+
+- Aligned quotation confirmation's authorization and database writes with the live quotation RLS policy; the function now uses the authenticated workspace client for quotation reads/writes rather than relying on service-role bypass.
+- Extended quotation Edge Function tests for server-confirmed persistence, authoritative totals, duplicate retry idempotency, changed-payload conflicts, mismatched document-line rejection and role denial.
+- Added a migration replay/schema test for quotation confirmation columns, workspace-scoped idempotency and existing RLS role boundaries.
+- Added the Main Workspace invoice payment ledger against canonical `public.invoices`; legacy `global.*` payment ledgers remain separate.
+- Added an atomic, workspace-scoped, idempotent payment RPC with overpayment prevention, currency/date validation, payment history, and paid-balance updates.
+- Added a server-only trigger guard for issued-invoice `amount_paid_minor` and `status`, preventing authenticated clients from directly forging payment balances/status.
+- Kept payment recording restricted to admin/manager; accountant remains read-only. Payment-history SELECT is workspace-scoped for admin/manager/accountant.
+- Reused existing SalesTab and PaymentLogs integration; they already call the payment Edge Function, read the canonical payment ledger and display partial/full balances. No duplicate payment UI was added.
+- Extended CI migration replay to apply the quotation and payment migrations twice and run both schema/RLS integration tests.
+- Fixed a Playwright strict-locator ambiguity: the partially-paid label can appear in multiple invoice summary/list locations, so the browser test now asserts the first visible match.
+
+### Remaining Part 3 acceptance work
+
+- Complete frontend → Edge Function → SQL/RPC integration review for both invoice and quotation flows.
+- Verify invoice exactly-once issuance, quotation confirmation idempotency, failure recovery, and no implicit quotation-to-invoice conversion.
+- Verify mobile/desktop interaction and final PDF/preview/download/share totals for both document types.
+- Reconcile migration order and idempotency, RLS and role permissions, deployed function versions/source parity, and production migration ledger.
+- Run the applicable lint, typecheck, build, unit, integration, security, migration-validation, CI and browser workflows; record exact run links and outcomes. Do not mark unavailable live/provider checks as passed.
+- Produce the final country/provider capability matrix, migration/function release manifest, verified test evidence, blockers and release steps.
+
+## Part 3 release manifest
+
+**Source branch:** `feat/part3-tax-integration-release-readiness`  
+**Canonical PR:** [#456](https://github.com/pycgamingstudio-sys/Plivex.in/pull/456), Draft, stacked on Part 2 branch `feat/part2-tax-summary-confirmation`.
+
+**Database migrations**
+- `20261216000100_main_workspace_quotation_tax_confirmation.sql`
+- `20261216000200_main_workspace_invoice_payment_ledger.sql`
+
+**Edge Functions**
+- `workspace-quotation-tax` — adds explicit `confirm` action; calculate remains preview-only.
+- `record-invoice-payment` — new authenticated, service-RPC-backed payment endpoint.
+- `save-invoice` — Part 2 tax-summary issuance integration.
+- `set-invoice-reminder`, `confirm-payment-reminder`, `sweep-invoice-reminders` — remaining-balance awareness.
+
+**Frontend / document surfaces**
+- `GlobalTaxEditor.jsx`, `Home.jsx`, `QuotationModal.jsx`, `SalesTab.jsx`, `InvoiceHistory.jsx`, `PaymentLogs.jsx`, `quotationPdf.js`, and the existing invoice PDF/share path.
+
+**Release gates**
+- Apply migrations in order only after Part 1 and Part 2 are merged and the production backup/rollback plan is confirmed.
+- Deploy the exact reviewed Edge Function source versions, including the new payment function, only after all current-head checks pass.
+- Verify production migration ledger, schema, RLS, Edge Function source/version parity, and the seven-country smoke matrix after deployment.
+- Keep US ZIP-level and Canada baseline-only disclosures visible in final documents.
+- No production deployment, merge, data mutation or secrets change has been performed in Part 3.
+
+## Release boundary
+
+- Part 3 is source/test/release-readiness work only.
+- PRs #450 and #455 remain Draft/unmerged; Part 3 will also remain a Draft PR until its checks and review are complete.
+- No merge, production migration, Edge Function deployment, production data change or provider-secret change is authorized by this task.
+- UAE HR & Payroll Project B, its five-part plan and PR #446 remain separate and untouched.
+- Provider capability limits remain explicit: US TaxAutomator ZIP estimates and Canada baseline estimates are not represented as independently verified full-jurisdiction tax determinations.
