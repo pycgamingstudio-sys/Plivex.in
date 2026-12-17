@@ -15,6 +15,8 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   useEffect(()=>{setTab(initialSub==="purchasing"?"purchasing":"warehouses");},[initialSub]);
   const [warehouses,setWarehouses]=useState([]);
   const [stock,setStock]=useState([]);
+  const [suppliers,setSuppliers]=useState([]);
+  const [supplierLoading,setSupplierLoading]=useState(false);
   const [orders,setOrders]=useState([]);
   const [orderItems,setOrderItems]=useState([]);
   const [movements,setMovements]=useState([]);
@@ -24,7 +26,8 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [warehouseForm,setWarehouseForm]=useState({code:"",name:""});
-  const [po,setPo]=useState({supplier:"",reference:"",stockId:"",quantity:"1",unitCost:"",expected:""});
+  const [po,setPo]=useState({supplierId:"",supplier:"",reference:"",expected:"",notes:"",items:[{stockId:"",quantity:"1",unitCost:""}]});
+  const [purchaseOrderKey,setPurchaseOrderKey]=useState(newKey());
   const [receipt,setReceipt]=useState({orderId:"",warehouseId:"",itemId:"",quantity:"",batch:"",expiry:""});
   const [transfer,setTransfer]=useState({stockId:"",warehouseId:"",quantity:""});
   const [receiptKey,setReceiptKey]=useState(newKey());
@@ -63,6 +66,21 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   },[user?.id]);
   useEffect(()=>{refresh().catch(e=>setError(e.message||"Could not load warehouse records."));},[refresh]);
 
+  useEffect(()=>{
+    if(!workspaceId) return;
+    let active=true;
+    setSupplierLoading(true);
+    supabase.functions.invoke("workspace-supplier-portal",{body:{action:"purchase.directory"}})
+      .then(({data,error})=>{
+        if(error) throw error;
+        if(!data?.ok) throw new Error(data?.error||"Could not load approved suppliers.");
+        if(active) setSuppliers(data.suppliers||[]);
+      })
+      .catch(e=>{if(active)setError(e.message||"Could not load approved suppliers.");})
+      .finally(()=>{if(active)setSupplierLoading(false);});
+    return ()=>{active=false;};
+  },[workspaceId]);
+
   const productName=useCallback((id)=>{const item=stock.find(x=>x.id===id);return item ? `${item.name}${item.variant_label ? " · "+item.variant_label : ""}` : "Stock item";},[stock]);
   const openItems=orderItems.filter(x=>x.purchase_order_id===receipt.orderId && Number(x.quantity_received)<Number(x.quantity_ordered));
   const selectedStock=stock.find(x=>x.id===transfer.stockId);
@@ -83,20 +101,34 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     },"Warehouse created.");
   };
 
+  const updatePoLine=(index,patch)=>setPo(current=>({...current,items:current.items.map((item,i)=>i===index?{...item,...patch}:item)}));
+  const poTotal=useMemo(()=>po.items.reduce((sum,item)=>sum+(Number(item.quantity)||0)*(Number(item.unitCost)||0),0),[po.items]);
   const createOrder=(e)=>{
     e.preventDefault();
     return run(async()=>{
+      const supplier=suppliers.find(item=>item.id===po.supplierId);
+      if(!supplier) throw new Error("Choose an approved supplier.");
+      const items=po.items.map(item=>({
+        stock_id:item.stockId,
+        quantity_ordered:Number(item.quantity),
+        unit_cost:Number(item.unitCost),
+      }));
+      if(items.some(item=>!item.stock_id||!Number.isFinite(item.quantity_ordered)||item.quantity_ordered<=0||!Number.isFinite(item.unit_cost)||item.unit_cost<0))
+        throw new Error("Complete every product line with a valid quantity and unit cost.");
       const {data,error}=await supabase.rpc("india_part4_create_purchase_order",{
-        p_supplier_name:po.supplier.trim(),
-        p_items:[{stock_id:po.stockId,quantity_ordered:Number(po.quantity),unit_cost:Number(po.unitCost)}],
+        p_supplier_name:supplier.supplier_name,
+        p_items:items,
         p_supplier_reference:po.reference.trim()||null,
         p_expected_date:po.expected||null,
-        p_notes:null,
+        p_notes:po.notes.trim()||null,
+        p_supplier_id:supplier.id,
+        p_idempotency_key:purchaseOrderKey,
       });
       if(error) throw error;
       if(!data?.ok) throw new Error(data?.reason||"Purchase order could not be created.");
-      setPo({supplier:"",reference:"",stockId:"",quantity:"1",unitCost:"",expected:""});
-    },"Purchase order created.");
+      setPo({supplierId:"",supplier:"",reference:"",expected:"",notes:"",items:[{stockId:"",quantity:"1",unitCost:""}]});
+      setPurchaseOrderKey(newKey());
+    },"Purchase order created with "+items.length+" line(s).");
   };
 
   const receiveGoods=(e)=>{
@@ -162,14 +194,50 @@ export default function IndiaPart4Tab({ user, initialSub }) {
 
     {tab==="purchasing"&&<>
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">Purchase order register</h3><p className="text-xs text-slate-500">Supplier commitments, partial receipts and incoming stock.</p></div><div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setShowReceiptForm(v=>!v)}>Receive goods</button><button type="button" className={primary+" inline-flex items-center gap-2"} onClick={()=>setShowOrderForm(v=>!v)}><Plus className="h-4 w-4"/>{showOrderForm?"Close form":"New purchase order"}</button></div></div>
-      {showOrderForm&&<form onSubmit={async e=>{if(await createOrder(e))setShowOrderForm(false);}} className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 sm:grid-cols-2 lg:grid-cols-3">
-        <input required className={field} placeholder="Supplier name" value={po.supplier} onChange={e=>setPo({...po,supplier:e.target.value})}/>
-        <input className={field} placeholder="Supplier reference (optional)" value={po.reference} onChange={e=>setPo({...po,reference:e.target.value})}/>
-        <input type="date" className={field} value={po.expected} onChange={e=>setPo({...po,expected:e.target.value})}/>
-        <select required className={field} value={po.stockId} onChange={e=>setPo({...po,stockId:e.target.value})}><option value="">Select stock item</option>{stock.map(s=><option key={s.id} value={s.id}>{s.name} · {s.sku||"No SKU"}</option>)}</select>
-        <input required type="number" min="0.0001" step="0.0001" className={field} placeholder="Quantity" value={po.quantity} onChange={e=>setPo({...po,quantity:e.target.value})}/>
-        <input required type="number" min="0" step="0.0001" className={field} placeholder={`Unit cost (${user?.currency_code || "INR"})`} value={po.unitCost} onChange={e=>setPo({...po,unitCost:e.target.value})}/>
-        <button disabled={busy||!stock.length} className={primary+" sm:col-span-2 lg:col-span-3"}>Save purchase order</button>
+      {showOrderForm&&<form onSubmit={async e=>{if(await createOrder(e))setShowOrderForm(false);}} className="space-y-4 rounded-xl border border-blue-100 bg-white p-4 shadow-sm">
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <label className="text-xs font-semibold text-slate-600">Approved supplier
+            <select required className={field+" mt-1"} value={po.supplierId} onChange={e=>{const supplier=suppliers.find(item=>item.id===e.target.value);setPo(current=>({...current,supplierId:e.target.value,supplier:supplier?.supplier_name||""}));}}>
+              <option value="">{supplierLoading?"Loading suppliers…":"Select approved supplier"}</option>
+              {suppliers.map(s=><option key={s.id} value={s.id}>{s.supplier_name} · {s.contact_email}</option>)}
+            </select>
+          </label>
+          <label className="text-xs font-semibold text-slate-600">Supplier reference
+            <input className={field+" mt-1"} placeholder="Supplier quote / reference" value={po.reference} onChange={e=>setPo(current=>({...current,reference:e.target.value}))}/>
+          </label>
+          <label className="text-xs font-semibold text-slate-600">Expected delivery
+            <input type="date" className={field+" mt-1"} value={po.expected} onChange={e=>setPo(current=>({...current,expected:e.target.value}))}/>
+          </label>
+        </div>
+        {!supplierLoading&&!suppliers.length&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">No approved suppliers are available yet. Complete supplier onboarding and approve a supplier before creating a purchase order. <a href="/platform/operations/supplier-portal" className="font-semibold underline">Open supplier management</a>.</p>}
+        <div className="overflow-hidden rounded-xl border border-slate-200">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-3">
+            <div><h4 className="text-sm font-bold text-slate-900">Order items</h4><p className="text-xs text-slate-500">Add products, quantities and agreed unit costs.</p></div>
+            <button type="button" className={secondary+" inline-flex items-center gap-1"} onClick={()=>setPo(current=>({...current,items:[...current.items,{stockId:"",quantity:"1",unitCost:""}]}))}><Plus className="h-4 w-4"/>Add line</button>
+          </div>
+          <div className="space-y-3 p-3">
+            {po.items.map((item,index)=><div key={index} className="grid gap-2 rounded-lg border border-slate-100 p-3 sm:grid-cols-[minmax(0,2fr)_minmax(100px,1fr)_minmax(120px,1fr)_auto] sm:items-end">
+              <label className="text-[11px] font-semibold text-slate-500">Product
+                <select required className={field+" mt-1"} value={item.stockId} onChange={e=>updatePoLine(index,{stockId:e.target.value})}>
+                  <option value="">Select stock item</option>{stock.map(product=><option key={product.id} value={product.id}>{product.name} · {product.sku||"No SKU"}</option>)}
+                </select>
+              </label>
+              <label className="text-[11px] font-semibold text-slate-500">Quantity
+                <input required type="number" min="0.0001" max="999999999999" step="0.0001" className={field+" mt-1"} value={item.quantity} onChange={e=>updatePoLine(index,{quantity:e.target.value})}/>
+              </label>
+              <label className="text-[11px] font-semibold text-slate-500">Unit cost ({user?.currency_code||"INR"})
+                <input required type="number" min="0" max="999999999999" step="0.0001" className={field+" mt-1"} value={item.unitCost} onChange={e=>updatePoLine(index,{unitCost:e.target.value})}/>
+              </label>
+              <button type="button" aria-label={"Remove item "+(index+1)} disabled={po.items.length===1} onClick={()=>setPo(current=>({...current,items:current.items.filter((_,i)=>i!==index)}))} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-500 disabled:opacity-30">Remove</button>
+              <p className="text-xs text-slate-500 sm:col-span-4">Line total: <strong className="text-slate-800">{formatMoney((Number(item.quantity)||0)*(Number(item.unitCost)||0),user?.currency_code||"INR",user?.locale_code)}</strong></p>
+            </div>)}
+          </div>
+          <div className="flex items-center justify-between border-t border-slate-100 bg-slate-50 px-4 py-3"><span className="text-sm font-semibold text-slate-600">{po.items.length} line(s)</span><span className="text-sm font-bold text-slate-900">Order total: {formatMoney(poTotal,user?.currency_code||"INR",user?.locale_code)}</span></div>
+        </div>
+        <label className="block text-xs font-semibold text-slate-600">Internal notes
+          <textarea rows="2" maxLength="1000" className={field+" mt-1"} value={po.notes} onChange={e=>setPo(current=>({...current,notes:e.target.value}))} placeholder="Delivery instructions or purchasing notes"/>
+        </label>
+        <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-slate-500">Only approved suppliers can be selected. PO submissions are protected against duplicate retries.</p><button disabled={busy||!stock.length||!suppliers.length||supplierLoading} className={primary}>Create purchase order</button></div>
       </form>}
       {showReceiptForm&&<form onSubmit={async e=>{if(await receiveGoods(e))setShowReceiptForm(false);}} className="grid gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-2 lg:grid-cols-3">
         <select required className={field} value={receipt.orderId} onChange={e=>setReceipt({...receipt,orderId:e.target.value,itemId:""})}><option value="">Select order</option>{orders.filter(o=>["ordered","partially_received"].includes(o.status)).map(o=><option key={o.id} value={o.id}>{o.supplier_name} · {o.status}</option>)}</select>
@@ -180,7 +248,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         <input type="date" className={field} value={receipt.expiry} onChange={e=>setReceipt({...receipt,expiry:e.target.value})}/>
         <button disabled={busy||!openItems.length||!warehouses.length} className={primary+" sm:col-span-2 lg:col-span-3"}>Confirm goods receipt</button>
       </form>}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[620px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Supplier","Order date","Expected","Status"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{orders.map(o=><tr key={o.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{o.supplier_name}</td><td className="px-4 py-3 text-slate-500">{o.order_date}</td><td className="px-4 py-3">{o.expected_date||"—"}</td><td className="px-4 py-3 capitalize">{o.status.replaceAll("_"," ")}</td></tr>)}</tbody></table>{!orders.length&&<p className="p-8 text-center text-sm text-slate-500">No purchase orders yet. Create an order to track incoming stock.</p>}</div>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[820px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Supplier","Order date","Expected","Lines","Order value","Status"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{orders.map(o=>{const lines=orderItems.filter(item=>item.purchase_order_id===o.id);const total=lines.reduce((sum,item)=>sum+Number(item.quantity_ordered||0)*Number(item.unit_cost||0),0);return <tr key={o.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{o.supplier_name}<span className="block text-[10px] font-normal text-slate-400">{o.supplier_reference||"No supplier reference"}</span></td><td className="whitespace-nowrap px-4 py-3 text-slate-500">{o.order_date}</td><td className="px-4 py-3">{o.expected_date||"—"}</td><td className="px-4 py-3 tabular-nums">{lines.length}</td><td className="whitespace-nowrap px-4 py-3 font-semibold">{formatMoney(total,user?.currency_code||"INR",user?.locale_code)}</td><td className="px-4 py-3 capitalize">{o.status.replaceAll("_"," ")}</td></tr>;})}</tbody></table>{!orders.length&&<p className="p-8 text-center text-sm text-slate-500">No purchase orders yet. Create an order to track incoming stock.</p>}</div>
     </>}
 
     {tab==="warehouses"&&<>
