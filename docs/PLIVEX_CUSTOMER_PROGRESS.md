@@ -14,7 +14,7 @@ Complete the existing Customer tab in one isolated feature branch. Preserve work
 
 ## Six-part delivery map
 1. Existing audit — completed as read-only inspection before branch implementation.
-2. Clients — in progress. Existing client directory, data model, lifecycle, contact/company relationships, duplicate controls, activity, invoice/quotation/payment connections, and portal identity mapping.
+2. Clients — implementation complete on the feature branch; real signed-in workspace acceptance remains separate. Existing client directory, data model, lifecycle, contact/company relationships, duplicate controls, activity, invoice/quotation connections, and portal identity mapping.
 3. Leads — scoring, capture, qualification, assignment, conversion, follow-up sequences, and client/deal lifecycle consistency.
 4. Pipeline — configurable pipelines, stage gates, deal health, collaboration, immutable stage history, and forecast-ready data.
 5. Forecast + Campaigns — evidence-based forecasts, targets/scenarios, campaign audiences/journeys, consent, attribution, experiments, and provider readiness.
@@ -90,8 +90,8 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - [x] Workspace-scoped server-side duplicate guard added to the authenticated records API; ambiguous matches are rejected.
 - [x] Client activity timeline schema, RLS policies, and logging/completion UI added on the feature branch.
 - [x] Pure helper behavior manually exercised with Node assertions (filtering, sorting, CSV quoting/formula neutralization, and duplicate matching).
-- [ ] Final CI rerun is in progress after Dashboard CRM client persistence and permission changes; verify the exact latest commit before marking this gate complete.
-- [ ] Dedicated migration-branch validation and CI browser smoke tests are running for the latest Dashboard CRM client persistence change; record their final outcomes before completion.
+- [x] Final CI, build, lint, type-check, CodeQL, migration validation, Global Foundation CI, and preview deployment passed on the current feature branch.
+- [x] Dedicated migration-branch validation and automated desktop/mobile browser smoke tests passed.
 - [ ] Supabase Edge Function deployment and production behavior are not verified; no production function or migration was deployed by this branch work.
 - [ ] Customer Portal identity reconciliation still needs end-to-end review in the later portal integration part.
 
@@ -99,7 +99,7 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Created `feat/customer-ultimate` from `main` at `280aed3740da593efe01692c3afe6d5f27105d9e`.
 - Completed initial capability research using official Salesforce, Microsoft Dynamics 365, HubSpot, Zoho, and Pipedrive material.
 - All implementation commits so far are isolated to `feat/customer-ultimate`; `main` and production data have not been modified.
-- Part 2 remains in progress and is not marked complete.
+- Part 2 implementation is complete on the feature branch; live signed-in workspace acceptance remains outstanding.
 
 
 ## Part 3 — Leads: implementation delivered on feature branch
@@ -120,7 +120,9 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - [x] Lead filters added without changing underlying workspace data access.
 - [x] Lost-reason requirement wired to the existing database field and custom lost-stage configuration.
 - [x] Existing employee ownership and manager/admin policies retained; no new permission bypass or direct production mutation added.
-- [ ] Run the complete current-head CI, lint, type-check, build, CodeQL, migration validation, and preview workflows; verify the exact final commit before calling Part 3 verified.
+- [x] Current-head CI, lint, type-check, standard/unified builds, CodeQL, migration validation, Global Foundation CI, and preview deployment passed on code commit `11e43afc8526d70ba88352a1367fdb959154a8db`.
+- [x] Automated public/authenticated route smoke tests and migration-branch desktop/mobile browser smoke tests passed.
+- [ ] Real signed-in workspace acceptance with actual team members and lead records remains separate; no live customer data was changed.
 - [ ] Real signed-in workspace testing remains a separate production-like acceptance step; no live customer data was changed.
 - [ ] No production migration or Edge Function deployment was performed.
 
