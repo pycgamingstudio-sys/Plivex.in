@@ -326,7 +326,7 @@ export default function WorkspaceHRManagement() {
       {canManage && <section className={panel}>
         <h2 className="text-lg font-semibold">Employment contracts</h2>
         <p className="mt-1 text-sm text-slate-500">Record effective employment periods; overlapping contracts are rejected by the server.</p>
-        <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(event) => submitForm(event, "main_workspace_hr_command", "contract")}>
+        <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(event) => submitForm(event, "main_workspace_hr_command", "contract", (values) => ({ employee: values.employee, from: values.from, ...(values.to ? { to: values.to } : {}) }))}>
           <label className={label}>Employee<select name="employee" className={field} required><option value="">Select employee</option>{data.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
           <label className={label}>Starts on<input name="from" type="date" className={field} required /></label>
           <label className={label}>Ends on (optional)<input name="to" type="date" className={field} /></label>
