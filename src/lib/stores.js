@@ -449,7 +449,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   if (!saved?.id) throw new Error("The invoice could not be saved.");
   const ui = invoiceToUi(saved);
   cache.history = [ui, ...cache.history.filter((i) => i.id !== ui.id)];
-  const result = { id: ui.id, number: ui.number, issued: !ui.isDraft && isGlobalWorkspaceInvoice };
+  const result = { id: ui.id, number: ui.number, issued: !ui.isDraft && isGlobalWorkspaceInvoice, customerLinkWarning: String(res?.data?.customer_link_warning || "").trim() || null };
   _savedSignatures.set(signatureKey, result);
   refreshKey("stock"); // the server may have reduced stock
   return result;
