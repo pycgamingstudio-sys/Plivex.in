@@ -47,7 +47,7 @@ export default function ServiceCatalog() {
   };
 
   return (
-    <PageShell icon={Package} title="Items & services" subtitle="One catalogue for products, stock-aware items and reusable services." action={activeTab === "services" ? <button onClick={() => { setError(""); setEditing({ ...blank, gstRate: isIndiaWorkspace ? 18 : 0 }); }} className={btnPrimary}><Plus className="h-3.5 w-3.5" />Add service</button> : null}>
+    <PageShell icon={Package} title="Items & services" subtitle="One catalogue for products, stock-aware items and reusable services." group="sell" action={activeTab === "services" ? <button onClick={() => { setError(""); setEditing({ ...blank, gstRate: isIndiaWorkspace ? 18 : 0 }); }} className={btnPrimary}><Plus className="h-3.5 w-3.5" />Add service</button> : null}>
       <div className="mb-4 flex flex-wrap gap-2 rounded-2xl border bg-card p-1.5" role="tablist" aria-label="Catalogue types">
         <button id="catalog-items-tab" type="button" role="tab" aria-selected={activeTab === "items"} aria-controls="catalog-items-panel" onClick={() => setActiveTab("items")} className={`min-h-11 rounded-xl px-4 text-sm font-semibold transition-colors ${activeTab === "items" ? "bg-primary text-primary-foreground shadow-sm" : "text-muted-foreground hover:bg-muted"}`}>
           <span className="inline-flex items-center gap-2"><Package className="h-4 w-4" />Products & stock</span>
