@@ -258,7 +258,7 @@ begin
    department_id=case when v ? 'department_id' then dept else e.department_id end,
    manager_employee_id=case when v ? 'manager_employee_id' then nullif(v->>'manager_employee_id','')::uuid else e.manager_employee_id end,
    updated_at=now()
-  where e.workspace_id=w and e.id=emp and e.deleted_at is null;
+  where e.workspace_id=w and e.id=emp and e.deleted_at is null and e.employment_status<>'terminated';
   if not found then raise exception 'employee_unavailable'; end if;
  when 'employee_terminate' then
   if emp is null then raise exception 'employee_required'; end if;
@@ -280,6 +280,9 @@ begin
   ) values(k,w,emp,v->>'document_type',btrim(v->>'title'),storage_key,
    nullif(v->>'issued_on','')::date,nullif(v->>'expires_on','')::date,actor);
  when 'shift' then
+  if not exists(select 1 from pg_timezone_names where name=coalesce(nullif(v->>'timezone',''),'UTC')) then
+   raise exception 'invalid_shift_timezone';
+  end if;
   insert into public.workspace_hr_shifts(id,workspace_id,name,starts_at,ends_at,timezone,break_minutes,days_of_week,created_by)
   values(k,w,btrim(v->>'name'),(v->>'starts_at')::time,(v->>'ends_at')::time,
    coalesce(nullif(v->>'timezone',''),'UTC'),
