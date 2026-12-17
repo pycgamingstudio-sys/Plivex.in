@@ -98,6 +98,20 @@ begin
   or not exists(select 1 from public.workspace_hr_shift_assignments where workspace_id=w and employee_id=non_login_emp and ends_on=current_date and deleted_at is null)
   then raise exception 'employee termination did not close active contract and shift assignment'; end if;
  begin
+  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
+   jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on',(current_date+1)::text,'ends_on',(current_date+2)::text));
+  raise exception 'terminated employee was allowed a new shift assignment';
+ exception when raise_exception then
+  if sqlerrm<>'employee_or_active_shift_required' then raise; end if;
+ end;
+ begin
+  perform public.main_workspace_hr_lifecycle_command(w,'leave_request',gen_random_uuid(),
+   jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on',(current_date+1)::text,'ends_on',(current_date+2)::text));
+  raise exception 'terminated employee was allowed a new leave request';
+ exception when raise_exception then
+  if sqlerrm<>'employee_or_leave_type_required' then raise; end if;
+ end;
+ begin
   perform public.main_workspace_hr_lifecycle_command(w,'attendance_record',gen_random_uuid(),
    jsonb_build_object('employee_id',non_login_emp,'checked_in',now()::text));
   raise exception 'terminated employee was allowed to record attendance';
