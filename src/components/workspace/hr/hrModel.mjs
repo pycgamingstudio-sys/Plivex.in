@@ -29,7 +29,10 @@ export function documentExpiryState(expiresOn, today = new Date()) {
 export function safeDocumentFilename(filename) {
   return String(filename || "document")
     .normalize("NFKC")
+    .split(/[\\/]/)
+    .pop()
     .replace(/[^a-zA-Z0-9._-]+/g, "_")
+    .replace(/\.{2,}/g, ".")
     .replace(/^\.+/, "")
     .slice(0, 100) || "document";
 }
