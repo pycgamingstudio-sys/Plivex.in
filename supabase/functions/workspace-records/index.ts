@@ -119,7 +119,7 @@ Deno.serve(async (req: Request) => {
         const { data: existing, error: lookupError } = await db.from("clients").select("id,name,company,email,phone").eq("workspace_id", profile.workspace_id).limit(1000);
         if (lookupError) return json({ error: "Could not validate duplicate clients." }, lookupError.code === "42501" ? 403 : 400, origin);
         const duplicate = findClientDuplicate(existing, values);
-        if (duplicate) return json({ error: "POSSIBLE_DUPLICATE|" + (duplicate.name || duplicate.company || "existing client") }, 409, origin);
+        if (duplicate) return json({ error: "A client with matching contact details already exists: " + (duplicate.name || duplicate.company || "existing client") + ". Open the existing record instead." }, 409, origin);
       }
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
       const { data, error } = await db.from(table).insert(values).select("*").single();
@@ -139,7 +139,7 @@ Deno.serve(async (req: Request) => {
         if (lookupError) return json({ error: "Could not validate duplicate clients." }, lookupError.code === "42501" ? 403 : 400, origin);
         const current = (existing || []).find((client) => client.id === body.id);
         const duplicate = findClientDuplicate(existing, { ...(current || {}), ...values }, body.id);
-        if (duplicate) return json({ error: "POSSIBLE_DUPLICATE|" + (duplicate.name || duplicate.company || "existing client") }, 409, origin);
+        if (duplicate) return json({ error: "A client with matching contact details already exists: " + (duplicate.name || duplicate.company || "existing client") + ". Open the existing record instead." }, 409, origin);
       }
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
       const { data, error } = await db.from(table).update(values).eq("id", body.id).eq("workspace_id", profile.workspace_id).select("*").maybeSingle();
