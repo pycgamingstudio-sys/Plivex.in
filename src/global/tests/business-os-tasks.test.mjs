@@ -35,6 +35,8 @@ test("project execution UI is wired to the protected milestone and dependency co
   }
   assert.ok(panel.includes("main_workspace_project_execution"));
   assert.ok(panel.includes("Project progress"));
+  assert.ok(panel.includes("Confirm archive"));
+  assert.doesNotMatch(panel, /window\.(?:alert|confirm|prompt)\s*\(/);
 });
 
 test("project execution migration guards dependency cycles and limits workload visibility", () => {
