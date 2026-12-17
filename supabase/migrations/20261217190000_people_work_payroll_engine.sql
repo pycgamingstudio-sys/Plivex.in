@@ -177,4 +177,46 @@ create trigger hr_uae_payroll_workspace_currency_lock
 before update of country_code,currency_code on public.workspace_settings
 for each row execute function business_access.lock_uae_payroll_workspace_currency();
 
+create or replace function public.main_workspace_hr_can_review(w text)
+returns boolean language sql stable security definer set search_path=pg_catalog,public,business_access as $hr_review$
+ select auth.uid() is not null and business_access.hr_permission(w,'hr.rules');
+$hr_review$;
+revoke all on function public.main_workspace_hr_can_review(text) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_can_review(text) to authenticated;
+
+create or replace function public.main_workspace_hr_uae_review_queue(w text)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public,business_access as $uae_review_queue$
+declare providers jsonb; payout_refs jsonb; batches jsonb;
+begin
+ if auth.uid() is null or not business_access.hr_permission(w,'hr.rules') then
+  raise exception using errcode='42501',message='hr_rule_review_access_denied';
+ end if;
+ if not exists(select 1 from public.workspace_settings where workspace_id=w and country_code='AE') then
+  raise exception 'uae_workspace_required';
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id',p.id,'provider_code',p.provider_code,'provider_name',p.provider_name,
+   'integration_mode',p.integration_mode,'status',p.status,
+   'provider_spec_version',p.provider_spec_version,
+   'provider_spec_verified_at',p.provider_spec_verified_at,
+   'provider_spec_source_url',p.provider_spec_source_url
+ ) order by p.provider_name),'[]'::jsonb) into providers
+ from public.workspace_hr_uae_wps_providers p where p.workspace_id=w;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'employee_id',r.employee_id,'employee_name',e.name,'provider_code',r.provider_code,
+   'account_last4',r.account_last4,'verified_at',r.verified_at,'created_by',r.created_by
+ ) order by e.name,r.provider_code),'[]'::jsonb) into payout_refs
+ from public.workspace_hr_uae_employee_payout_refs r
+ join public.workspace_hr_employees e on e.workspace_id=r.workspace_id and e.id=r.employee_id
+ where r.workspace_id=w;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'period',b.period,'provider_code',b.provider_code,'status',b.status,
+   'employee_count',b.employee_count,'total_net',b.total_net
+ ) order by b.period desc),'[]'::jsonb) into batches
+ from public.workspace_hr_uae_wps_batches b where b.workspace_id=w;
+ return jsonb_build_object('providers',providers,'payout_refs',payout_refs,'batches',batches);
+end; $uae_review_queue$;
+revoke all on function public.main_workspace_hr_uae_review_queue(text) from public,anon,authenticated;
+grant execute on function public.main_workspace_hr_uae_review_queue(text) to authenticated;
+
 commit;
