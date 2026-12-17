@@ -59,7 +59,7 @@ begin
  exception when insufficient_privilege then null; end;
 end; $$;
 reset role;
-do $
+do $$
 declare event_id uuid;
 begin
  insert into public.workspace_marketing_automation_events(workspace_id,rule_id,event_type,source_entity_id,payload)
@@ -69,10 +69,10 @@ begin
  returning id into event_id;
  if event_id is null then raise exception 'trigger event fixture was not created'; end if;
  perform set_config('test.marketing_event',event_id::text,true);
-end; $;
+end; $$;
 select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
 set local role authenticated;
-do $
+do $$
 declare result jsonb;
 begin
  result:=public.main_workspace_marketing_review_event('qa-contracts',current_setting('test.marketing_event')::uuid,'processed');
@@ -83,12 +83,12 @@ begin
  if result->>'reason' is distinct from 'event_not_pending' then
   raise exception 'Reviewed trigger event must not be processed twice: %',result;
  end if;
-end; $;
+end; $$;
 reset role;
-do $
+do $$
 begin
  if public.main_workspace_decide_approval_v2('qa-contracts','eeeeeeee-0000-4000-8000-000000000002',current_setting('test.marketing_approval')::uuid,'approve','Campaign reviewed')->>'ok' is distinct from 'true' then raise exception 'approval failed'; end if;
-end; $;
+end; $$;
 select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
 set local role authenticated;
 do $$
