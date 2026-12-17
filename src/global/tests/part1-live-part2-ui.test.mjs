@@ -60,6 +60,8 @@ test("customer portal shows account identity and a return path", async () => {
   assert.match(portal, /Return to workspace/);
   assert.match(portal, /Signed in account:/);
   assert.match(portal, /Access granted to/);
+  assert.match(portal, /email_confirmed_at/);
+  assert.match(portal, /Verified email/);
 });
 
 
