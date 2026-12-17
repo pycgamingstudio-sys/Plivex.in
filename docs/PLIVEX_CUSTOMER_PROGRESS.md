@@ -188,7 +188,16 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Extended `supabase/tests/main-workspace-cashflow-forecast.integration.sql` to cover scenario/target persistence, target upsert, workspace isolation, and revoked direct writes.
 
 ### Verification gates
-- [ ] Current-head global tests, lint, typecheck, standard/unified builds, browser workflows, migration validation, CodeQL, Global Foundation CI, and preview deployment must pass.
-- [ ] Forecast scenario/target SQL integration test must pass on the branch migration runner.
+- [x] Global tests, lint, typecheck, standard/unified builds, mocked authenticated browser workflows, migration validation, CodeQL, Global Foundation CI, and PR preview deployment all passed on code head `93eacf1e1df94a1ee388d196df8be6e4b78fa368`.
+- [x] Forecast scenario/target SQL integration and marketing trigger-event review integration both passed in the disposable PostgreSQL migration replay.
 - [ ] Real signed-in workspace acceptance and provider credentials/country review remain separate from mocked CI; no live marketing messages have been sent.
-- [ ] No production migration or Edge Function deployment has been performed.
+- [x] No production migration or Edge Function deployment was performed.
+
+
+### Part 5 final verification — 2026-12-17
+- Forecast scenario and monthly target integration assertions passed, including global workspace membership access, cross-workspace denial, target upsert, and direct-write privilege denial.
+- Marketing integration assertions passed, including consent/approval flow, workspace isolation, trigger-event review, and duplicate-review rejection.
+- CI, migration-branch validation, Global Foundation migration replay, CodeQL, and Cloudflare PR preview all passed on `93eacf1e1df94a1ee388d196df8be6e4b78fa368`.
+- Added audited trigger-event review migration `supabase/migrations/20261217184500_customer_marketing_event_review.sql`; UI now supports Mark reviewed and Skip event without sending messages.
+- Email delivery remains conditional on the correct workspace sender, provider credentials, and country review. WhatsApp marketing remains disabled until provider approval/configuration; no live messages were sent.
+- Real signed-in workspace acceptance remains outstanding. PR #464 stays draft/open/unmerged; no production deploy was performed.
