@@ -23,10 +23,27 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
-    const permission = await supabase.rpc("main_workspace_hr_can_manage", { w: workspaceId });
-    if (permission.error) {
-      setError(permission.error.message || "Could not verify HR permission.");
+    const [permission, reviewPermission] = await Promise.all([
+      supabase.rpc("main_workspace_hr_can_manage", { w: workspaceId }),
+      supabase.rpc("main_workspace_hr_can_review", { w: workspaceId }),
+    ]);
+    if (permission.error || reviewPermission.error) {
+      setError(permission.error?.message || reviewPermission.error?.message || "Could not verify HR permissions.");
       setData(null);
+      return;
+    }
+    if (permission.data !== true && reviewPermission.data === true) {
+      const [settings, rules, reviewQueue] = await Promise.all([
+        supabase.from("workspace_settings").select("country_code,currency_code").eq("workspace_id", workspaceId).maybeSingle(),
+        supabase.from("workspace_hr_uae_statutory_rules").select("id,scheme,worker_category,law_code,employment_sector,first_insured_from,first_insured_to,employer_rate,employee_rate,government_rate,salary_basis,contribution_salary_min,contribution_salary_max,effective_from,effective_to,source_title,source_url,source_checked_at,verified_at").eq("workspace_id", workspaceId).order("effective_from", { ascending: false }).limit(500),
+        supabase.rpc("main_workspace_hr_uae_review_queue", { w: workspaceId }),
+      ]);
+      if (settings.error || rules.error || reviewQueue.error || settings.data?.country_code !== "AE" || settings.data?.currency_code !== "AED") {
+        setError(settings.error?.message || rules.error?.message || reviewQueue.error?.message || "Could not load the UAE compliance review queue.");
+        setData(null);
+        return;
+      }
+      setData({ canManage: false, canReview: true, currency: "AED", rules: rules.data || [], reviewQueue: reviewQueue.data || {} });
       return;
     }
     if (permission.data !== true) {
@@ -39,7 +56,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
         setData(null);
         return;
       }
-      setData({ canManage: false, currency: settings.data.currency_code || "AED", slips: slips.data || [] });
+      setData({ canManage: false, canReview: false, currency: "AED", slips: slips.data || [] });
       return;
     }
     const requests = await Promise.all([
@@ -81,6 +98,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
       batches: batches.data || [],
       slips: slips.data || [],
       canManage: true,
+      canReview: reviewPermission.data === true,
     });
   }, [workspaceId]);
 
@@ -146,6 +164,49 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
   };
 
   if (!data) return <section className={panel}><h2 className="font-semibold">UAE Payroll</h2><p>{error || "Loading UAE payroll…"}</p><Button variant="outline" onClick={() => refresh((value) => value + 1)}>Retry</Button></section>;
+
+  if (data.canReview && !data.canManage) return <div className="space-y-4">
+    <section className={panel}>
+      <h2 className="text-lg font-semibold">UAE compliance review queue</h2>
+      <p className="text-sm text-slate-600">Independent reviewers can verify statutory evidence and provider references without receiving employee salary profiles, payroll items or full payout references.</p>
+      {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
+      {notice && <p role="status" className="text-sm text-emerald-700">{notice}</p>}
+    </section>
+    <section className={panel}>
+      <h3 className="font-semibold">Pension rules</h3>
+      {!data.rules.length && <p className="text-sm text-slate-500">No pension rules are awaiting review.</p>}
+      {data.rules.map((rule) => <div key={rule.id} className="space-y-1 border-t pt-3 text-sm">
+        <p className="font-medium">{rule.scheme.replaceAll("_", " ")} · {rule.law_code} · {rule.verified_at ? "Verified" : "Draft"}</p>
+        <p>{rule.worker_category} · {rule.employment_sector} · {rule.effective_from} to {rule.effective_to || "open"} · employee {rule.employee_rate} / employer {rule.employer_rate}</p>
+        <p className="break-all">{rule.source_title} · {rule.source_url}</p>
+        {!rule.verified_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_statutory_rule_verify", { rule_id: rule.id })}>Verify pension rule</Button>}
+      </div>)}
+    </section>
+    <section className={panel}>
+      <h3 className="font-semibold">WPS provider specifications</h3>
+      {(data.reviewQueue.providers || []).map((provider) => <div key={provider.id} className="space-y-2 border-t pt-3 text-sm">
+        <p className="font-medium">{provider.provider_name} · {provider.status} · {provider.integration_mode}</p>
+        <p>{provider.provider_spec_version || "Specification not verified"}</p>
+        {!provider.provider_spec_verified_at && <form className="grid gap-2 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget)); void call("main_workspace_hr_uae_wps_provider_verify", values, provider.id); }}>
+          <label className={label}>Specification version<input name="provider_spec_version" className={field} required /></label>
+          <label className={label}>Official HTTPS specification URL<input name="provider_spec_source_url" type="url" className={field} required /></label>
+          <label className={label}>Independent review note<input name="review_note" className={field} required /></label>
+          <Button size="sm" disabled={busy}>Verify provider specification</Button>
+        </form>}
+      </div>)}
+    </section>
+    <section className={panel}>
+      <h3 className="font-semibold">Employee payout reference review</h3>
+      {(data.reviewQueue.payout_refs || []).map((reference) => <div key={reference.employee_id + reference.provider_code} className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm">
+        <p>{reference.employee_name} · {reference.provider_code} · •••• {reference.account_last4 || "----"} · {reference.verified_at ? "Verified" : "Awaiting review"}</p>
+        {!reference.verified_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_payout_ref_verify", { employee_id: reference.employee_id, provider_code: reference.provider_code })}>Verify payout reference</Button>}
+      </div>)}
+    </section>
+    <section className={panel}>
+      <h3 className="font-semibold">WPS batch status</h3>
+      {(data.reviewQueue.batches || []).map((batch, index) => <p key={batch.period + batch.provider_code + index} className="border-t pt-2 text-sm">{batch.period} · {batch.provider_code} · {batch.status.replaceAll("_", " ")} · {batch.employee_count} employees · {data.currency} {batch.total_net}</p>)}
+    </section>
+  </div>;
 
   if (!data.canManage) return <section className={panel}>
     <h2 className="text-lg font-semibold">My UAE payslips</h2>
@@ -244,7 +305,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
           <label className={label}>Source checked at<input name="source_checked_at" type="datetime-local" className={field} required /></label>
           <Button disabled={busy}>Save pension rule draft</Button>
         </form>
-        <div className="space-y-2 border-t pt-3 text-sm">{data.rules.map((rule) => <div key={rule.id}><p className="font-medium">{rule.scheme.replaceAll("_", " ")} · {rule.law_code} · {rule.verified_at ? "Verified" : "Draft"}</p><p>{rule.worker_category} · {rule.employment_sector} · {rule.effective_from} to {rule.effective_to || "open"} · {rule.employee_rate}/{rule.employer_rate}</p><p className="break-all">{rule.source_title} · {rule.source_url}</p>{!rule.verified_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_pension_rule_verify", { rule_id: rule.id })}>Verify rule independently</Button>}</div>)}</div>
+        <div className="space-y-2 border-t pt-3 text-sm">{data.rules.map((rule) => <div key={rule.id}><p className="font-medium">{rule.scheme.replaceAll("_", " ")} · {rule.law_code} · {rule.verified_at ? "Verified" : "Draft"}</p><p>{rule.worker_category} · {rule.employment_sector} · {rule.effective_from} to {rule.effective_to || "open"} · {rule.employee_rate}/{rule.employer_rate}</p><p className="break-all">{rule.source_title} · {rule.source_url}</p>{!rule.verified_at && data.canReview && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_pension_rule_verify", { rule_id: rule.id })}>Verify rule independently</Button>}</div>)}</div>
       </section>
 
       <section className={panel}>
@@ -294,7 +355,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
           <label className={label}>Integration mode<select name="integration_mode" className={field}><option value="api">Approved partner API</option><option value="sif_file">Partner SIF file</option></select></label>
           <Button disabled={busy}>Add provider record</Button>
         </form>
-        <div className="space-y-3 border-t pt-3 text-sm">{data.providers.map((provider) => <div key={provider.id}><p className="font-medium">{provider.provider_name} · {provider.status} · {provider.integration_mode}</p><p>{provider.provider_spec_version || "No provider specification verified"}</p>{!provider.provider_spec_verified_at && <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget)); void call("main_workspace_hr_uae_wps_provider_verify", values, provider.id); }}><label className={label}>Specification version<input name="provider_spec_version" className={field} required /></label><label className={label}>Official HTTPS specification URL<input name="provider_spec_source_url" type="url" className={field} required /></label><label className={label}>Independent review note<input name="review_note" className={field} required /></label><Button size="sm" disabled={busy}>Verify provider specification</Button></form>}</div>)}</div>
+        <div className="space-y-3 border-t pt-3 text-sm">{data.providers.map((provider) => <div key={provider.id}><p className="font-medium">{provider.provider_name} · {provider.status} · {provider.integration_mode}</p><p>{provider.provider_spec_version || "No provider specification verified"}</p>{!provider.provider_spec_verified_at && data.canReview && <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={(event) => { event.preventDefault(); const values = Object.fromEntries(new FormData(event.currentTarget)); void call("main_workspace_hr_uae_wps_provider_verify", values, provider.id); }}><label className={label}>Specification version<input name="provider_spec_version" className={field} required /></label><label className={label}>Official HTTPS specification URL<input name="provider_spec_source_url" type="url" className={field} required /></label><label className={label}>Independent review note<input name="review_note" className={field} required /></label><Button size="sm" disabled={busy}>Verify provider specification</Button></form>}</div>)}</div>
         <form className="grid gap-3 border-t pt-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_payout_ref_set")}>
           <label className={label}>Employee<select name="employee_id" className={field} required><option value="">Select employee</option>{employeeOptions.map((employee) => <option key={employee.employee_id} value={employee.employee_id}>{employee.name}</option>)}</select></label>
           <label className={label}>Provider<select name="provider_code" className={field} required><option value="">Select provider</option>{data.providers.map((provider) => <option key={provider.id} value={provider.provider_code}>{provider.provider_name}</option>)}</select></label>
@@ -302,7 +363,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
           <label className={label}>Account last four digits<input name="account_last4" inputMode="numeric" pattern="[0-9]{4}" maxLength="4" className={field} /></label>
           <Button disabled={busy}>Save payout reference</Button>
         </form>
-        <div className="space-y-1 text-sm">{data.payoutRefs.map((reference) => <p key={reference.employee_id + reference.provider_code}>{employeeName(reference.employee_id)} · {reference.provider_code} · {reference.verified_at ? "Verified" : "Awaiting independent review"} · •••• {reference.account_last4 || "----"} {!reference.verified_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_payout_ref_verify", { employee_id: reference.employee_id, provider_code: reference.provider_code })}>Verify reference</Button>}</p>)}</div>
+        <div className="space-y-1 text-sm">{data.payoutRefs.map((reference) => <p key={reference.employee_id + reference.provider_code}>{employeeName(reference.employee_id)} · {reference.provider_code} · {reference.verified_at ? "Verified" : "Awaiting independent review"} · •••• {reference.account_last4 || "----"} {!reference.verified_at && data.canReview && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_payout_ref_verify", { employee_id: reference.employee_id, provider_code: reference.provider_code })}>Verify reference</Button>}</p>)}</div>
         <form className="grid gap-3 border-t pt-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_wps_batch_prepare")}>
           <label className={label}>Finalized payroll run<select name="payroll_run_id" className={field} required><option value="">Select finalized run</option>{data.runs.filter((run) => run.status === "finalized").map((run) => <option key={run.id} value={run.id}>{run.period}</option>)}</select></label>
           <label className={label}>Provider<select name="provider_code" className={field} required><option value="">Select provider</option>{data.providers.map((provider) => <option key={provider.id} value={provider.provider_code}>{provider.provider_name}</option>)}</select></label>
