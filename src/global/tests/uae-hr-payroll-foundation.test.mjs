@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const migrationPath = new URL("../../../supabase/migrations/20261215190000_uae_hr_payroll_foundation.sql", import.meta.url);
 const complianceMigrationPath = new URL("../../../supabase/migrations/20261215210000_uae_hr_payroll_compliance_adapters.sql", import.meta.url);
+const payrollEnginePath = new URL("../../../supabase/migrations/20261217190000_people_work_payroll_engine.sql", import.meta.url);
 
 test("UAE HR schema supports non-login employees and explicitly separates employment frameworks", async () => {
   const sql = await readFile(migrationPath, "utf8");
@@ -57,4 +58,30 @@ test("UAE compliance adapters fail closed without provider specs or cohort-match
   assert.match(sql, /independent_rule_review_required/);
   assert.match(sql, /salary_below_rule_minimum/);
   assert.match(sql, /'applied_to_payroll',false/);
+});
+
+
+test("UAE payroll run calculation uses country-specific employee data and blocks missing pension evidence", async () => {
+  const sql = await readFile(payrollEnginePath, "utf8");
+  assert.match(sql, /main_workspace_hr_uae_payroll_run_create/);
+  assert.match(sql, /main_workspace_hr_uae_payroll_calculate/);
+  assert.match(sql, /uae_employee_profile_required/);
+  assert.match(sql, /full_period_employment_contract_required/);
+  assert.match(sql, /main_workspace_hr_uae_pension_preview/);
+  assert.match(sql, /verified_pension_rule_required_for_employee/);
+  assert.match(sql, /hr\.uae\.payroll\.calculate/);
+  assert.match(sql, /attendance_adjustments','not_applied'/);
+  assert.match(sql, /leave_adjustments','not_applied'/);
+});
+
+test("UAE payroll operations retain shared approval/accounting and do not claim live WPS transmission", async () => {
+  const engine = await readFile(payrollEnginePath, "utf8");
+  const adapters = await readFile(complianceMigrationPath, "utf8");
+  assert.match(engine, /main_workspace_hr_command\(w,'request'/i);
+  assert.match(engine, /main_workspace_hr_command\(w,'finalize'/i);
+  assert.match(adapters, /awaiting_provider_activation/);
+  assert.match(adapters, /ready_for_adapter/);
+  assert.match(adapters, /provider_spec_verified_at/);
+  assert.match(adapters, /main_workspace_hr_uae_wps_batch_prepare/);
+  assert.doesNotMatch(adapters, /generate.*SIF|transmit.*wage/i);
 });
