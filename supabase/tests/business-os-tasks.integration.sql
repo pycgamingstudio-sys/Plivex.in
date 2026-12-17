@@ -99,8 +99,9 @@ begin
     raise exception 'Follow-up task or its audit entry was missing';
   end if;
 end;
-$$;
+$;
 
+set local role authenticated;
 do $project_execution_test$
 declare
   v_work constant text:='qa-business-task';
@@ -175,5 +176,6 @@ begin
   end if;
 end;
 $project_execution_test$;
+reset role;
 
 rollback;
