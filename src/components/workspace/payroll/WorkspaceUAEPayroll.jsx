@@ -23,6 +23,16 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
+    const permission = await supabase.rpc("main_workspace_hr_can_manage", { w: workspaceId });
+    if (permission.error) {
+      setError(permission.error.message || "Could not verify HR permission.");
+      setData(null);
+      return;
+    }
+    if (permission.data !== true) {
+      setData({ canManage: false });
+      return;
+    }
     const requests = await Promise.all([
       supabase.from("workspace_settings").select("country_code,currency_code").eq("workspace_id", workspaceId).maybeSingle(),
       supabase.from("workspace_hr_employees").select("id,name,employment_status").eq("workspace_id", workspaceId).eq("country_code", "AE").is("deleted_at", null).order("name").limit(1000),
@@ -34,9 +44,8 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
       supabase.from("workspace_hr_uae_wps_providers").select("id,provider_code,provider_name,integration_mode,status,provider_spec_version,provider_spec_verified_at").eq("workspace_id", workspaceId).limit(100),
       supabase.from("workspace_hr_uae_employee_payout_refs").select("employee_id,provider_code,provider_employee_ref,account_last4,verified_at").eq("workspace_id", workspaceId).limit(1000),
       supabase.from("workspace_hr_uae_wps_batches").select("id,payroll_run_id,provider_code,period,status,employee_count,total_net").eq("workspace_id", workspaceId).order("created_at", { ascending: false }).limit(100),
-      supabase.rpc("main_workspace_hr_can_manage", { w: workspaceId }),
     ]);
-    const [settings, employees, profiles, payItems, rules, runs, accounts, providers, payoutRefs, batches, permission] = requests;
+    const [settings, employees, profiles, payItems, rules, runs, accounts, providers, payoutRefs, batches] = requests;
     const failed = requests.some((result) => result.error);
     if (failed) {
       setError(requests.find((result) => result.error)?.error?.message || "Could not load UAE payroll data.");
@@ -60,18 +69,21 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
       providers: providers.data || [],
       payoutRefs: payoutRefs.data || [],
       batches: batches.data || [],
-      canManage: permission.data === true,
+      canManage: true,
     });
   }, [workspaceId]);
 
   useEffect(() => { void load(); }, [load, reload]);
 
-  const call = async (rpc, values = {}, key = crypto.randomUUID()) => {
+  const call = async (rpc, values = {}, key = crypto.randomUUID(), command = null) => {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      const { data: result, error: issue } = await supabase.rpc(rpc, { w: workspaceId, k: key, v: values });
+      const args = rpc === "main_workspace_hr_command"
+        ? { w: workspaceId, cmd: command, k: key, v: values }
+        : { w: workspaceId, k: key, v: values };
+      const { data: result, error: issue } = await supabase.rpc(rpc, args);
       if (issue || !result?.ok) throw new Error(issue?.message || result?.message || "The payroll action was not accepted.");
       setNotice(result.status ? `Saved · ${result.status.replaceAll("_", " ")}` : "Saved successfully.");
       refresh((value) => value + 1);
@@ -86,9 +98,10 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
 
   const submit = (rpc) => async (event) => {
     event.preventDefault();
-    const values = Object.fromEntries([...new FormData(event.currentTarget)].filter(([, value]) => value !== ""));
+    const form = event.currentTarget;
+    const values = Object.fromEntries([...new FormData(form)].filter(([, value]) => value !== ""));
     const result = await call(rpc, values);
-    if (result) event.currentTarget.reset();
+    if (result) form.reset();
   };
 
   const previewEmployee = async (employeeId, pension = false) => {
@@ -112,7 +125,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
   const runCommand = async (run, command) => {
     const stamp = JSON.stringify([run.id, command]);
     if (!keys.current.has(stamp)) keys.current.set(stamp, crypto.randomUUID());
-    const result = await call("main_workspace_hr_command", { run: run.id }, keys.current.get(stamp));
+    const result = await call("main_workspace_hr_command", { run: run.id }, keys.current.get(stamp), command);
     if (result) keys.current.delete(stamp);
   };
 
