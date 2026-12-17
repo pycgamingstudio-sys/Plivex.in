@@ -108,6 +108,19 @@ begin
       ) order by m.due_date nulls last,m.created_at)
         from public.workspace_project_milestones m
         where m.workspace_id=p_workspace_id and m.project_id=v_project and m.deleted_at is null),'[]'::jsonb),
+      'summary',(select jsonb_build_object(
+        'total',count(*),
+        'completed',count(*) filter(where t.status='done'),
+        'overdue',count(*) filter(where t.status<>'done' and t.due_date < (now() at time zone
+          case s.country_code when 'IN' then 'Asia/Kolkata' when 'US' then 'America/New_York'
+          when 'GB' then 'Europe/London' when 'AE' then 'Asia/Dubai' when 'CA' then 'America/Toronto'
+          when 'AU' then 'Australia/Sydney' when 'SG' then 'Asia/Singapore' else 'UTC' end)::date),
+        'progress_percent',case when count(*)=0 then 0
+          else round(count(*) filter(where t.status='done')*100.0/count(*))::integer end
+      ) from public.workspace_tasks t join public.workspace_settings s on s.workspace_id=t.workspace_id
+        where t.workspace_id=p_workspace_id and t.deleted_at is null
+          and (v_project is null or t.project_id=v_project)
+          and business_access.business_task_link_visible(p_workspace_id,t.linked_entity_type,t.linked_entity_id)),
       'dependencies',coalesce((select jsonb_agg(jsonb_build_object(
         'id',d.id,'task_id',d.task_id,'task_title',t.title,
         'depends_on_task_id',d.depends_on_task_id,'depends_on_title',p.title
@@ -141,6 +154,34 @@ begin
       ),'[]'::jsonb)
     ) into v_result;
     return jsonb_build_object('ok',true,'data',v_result);
+  elsif p_action='rename_project' then
+    if not v_manage then return jsonb_build_object('ok',false,'reason','Only a task manager can rename a project'); end if;
+    v_project:=(p_values->>'project_id')::uuid;
+    v_title:=btrim(p_values->>'name');
+    if v_title is null or length(v_title) not between 1 and 120 then
+      return jsonb_build_object('ok',false,'reason','Project name must be between 1 and 120 characters');
+    end if;
+    update public.workspace_projects set name=v_title,updated_at=now()
+      where workspace_id=p_workspace_id and id=v_project and deleted_at is null and name is distinct from v_title;
+    v_changed:=found;
+    if not exists(select 1 from public.workspace_projects where workspace_id=p_workspace_id and id=v_project and deleted_at is null) then
+      return jsonb_build_object('ok',false,'reason','Project unavailable');
+    end if;
+    v_result:=jsonb_build_object('id',v_project,'name',v_title);
+  elsif p_action='archive_project' then
+    if not v_manage then return jsonb_build_object('ok',false,'reason','Only a task manager can archive a project'); end if;
+    v_project:=(p_values->>'project_id')::uuid;
+    if not exists(select 1 from public.workspace_projects where workspace_id=p_workspace_id and id=v_project and deleted_at is null) then
+      return jsonb_build_object('ok',false,'reason','Project unavailable');
+    end if;
+    if exists(select 1 from public.workspace_tasks where workspace_id=p_workspace_id and project_id=v_project
+      and deleted_at is null and status<>'done') then
+      return jsonb_build_object('ok',false,'reason','Complete or move open tasks before archiving this project');
+    end if;
+    update public.workspace_projects set deleted_at=now(),updated_at=now()
+      where workspace_id=p_workspace_id and id=v_project and deleted_at is null;
+    v_changed:=found;
+    v_result:=jsonb_build_object('id',v_project);
   elsif p_action='create_milestone' then
     if not v_manage then return jsonb_build_object('ok',false,'reason','Only a task manager can create milestones'); end if;
     if p_key is null then return jsonb_build_object('ok',false,'reason','A retry key is required'); end if;
