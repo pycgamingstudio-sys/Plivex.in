@@ -144,7 +144,6 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 
 ### Part 3 verification state
 - Source and additive migration committed to the working branch.
-- The earlier assistant status report called Part 3 verified, but the progress ledger still marked verification pending. This ledger is authoritative until the current-head migration replay, HR/payroll integration, CodeQL, build and browser checks all pass.
 - No production migration, live employee data mutation, Storage upload against production, deployment or merge is claimed.
 
 ## Part 4 — Payroll
