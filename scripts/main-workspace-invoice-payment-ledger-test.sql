@@ -13,6 +13,7 @@ create table if not exists public.invoices(
  is_draft boolean not null default false,total numeric(18,4) not null,currency text not null,updated_at timestamptz not null default now(),
  unique(workspace_id,id)
 );
+create table if not exists public.invoice_items(id uuid primary key default gen_random_uuid(),invoice_id uuid not null,description text,quantity numeric,rate numeric,gst_rate numeric);
 create table if not exists public.workspace_audit_events(
  id uuid primary key default gen_random_uuid(),workspace_id text not null,actor_id uuid,action text,entity_type text,entity_id text,metadata jsonb
 );
