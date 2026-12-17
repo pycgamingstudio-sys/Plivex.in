@@ -17,7 +17,7 @@ test("CRM lead creation persists owner, workspace, currency, score and next foll
   for (const field of ["workspace_id:workspaceId", "owner_id:user.id", "currency_code:currency", "next_follow_up_at:", "score,"]) {
     assert.ok(source.includes(field), `missing lead field: ${field}`);
   }
-  assert.match(source, /const score=Math\.min\(100/);
+  assert.match(source, /const score=scoreLead\(/);
 });
 
 test("CRM activity timeline supports calls, email, meetings, notes and follow-up completion", () => {
