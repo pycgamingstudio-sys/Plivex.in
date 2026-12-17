@@ -4,7 +4,7 @@
 **Repository:** `pycgamingstudio-sys/Plivex.in`
 **Working branch:** `feat/buy-stock-ultimate` (legacy branch name; product scope is People & Work)
 **Audit date:** 2026-12-17
-**Status:** Parts 1–4 implementation and verification passed on the working branch. PR #465 remains Draft and unmerged pending owner acceptance.
+**Status:** Parts 1–4 implementation and verification passed. Part 5 Tasks & Projects implementation is committed to the working branch; its migration replay, SQL integration, lint, typecheck, build, CodeQL, preview and browser checks are pending. PR #465 remains Draft and unmerged.
 
 ## Product boundary
 
@@ -177,6 +177,31 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Source and additive migration committed to the working branch.
 - Automated unit tests, SQL migration replay/integration tests, lint, typecheck, application build and desktop/mobile browser acceptance are pending on the current head.
 - No production migration, live employee data mutation, Storage upload against production, deployment or merge is claimed.
+
+## Part 5 — Tasks & Projects
+
+### Delivered in source
+- Preserved the existing workspace task command and added a separate server-authorized project execution RPC; existing task creation, status, comments, watchers, invoice follow-ups and record links remain on their original paths.
+- Added project rename and safe archive. A project cannot be archived while it contains any active task that is not Done.
+- Added project milestones with target dates and Todo / Doing / Done status.
+- Added task dependencies within the same active project. The database rejects self-dependencies and transitive cycles; managers can add or remove dependency edges.
+- Added a project execution view with milestone management, dependency management, project completion percentage, overdue count and workload summaries.
+- Workload reports show open, in-progress and overdue task counts per active workspace member. Non-managers receive only their own workload summary.
+- Added task-list pagination in 200-row pages instead of silently stopping at the first 200 records.
+- New milestone/dependency tables have RLS and read-only authenticated grants; writes use the new permission-checked RPC and emit workspace audit events.
+- Reporting filters task data through the existing linked-record visibility predicate. Project/task membership and workspace boundaries are checked server-side.
+
+### Explicit boundaries
+- Workload is a task-count summary, not timesheets, hour estimates, capacity planning or utilization forecasting.
+- No Gantt/timeline scheduler, recurring tasks, automated task notifications, calendar sync, external project integrations or automatic dependency-driven task blocking is claimed.
+- Task deletion remains outside this part; existing task status and record lifecycle paths are preserved.
+- Project archive is a soft archive and is blocked until all active project tasks are Done. No restore workflow is included yet.
+
+### Verification state
+- New additive migration: committed; replay and SQL integration checks pending.
+- SQL coverage added for milestone creation/status, dependency creation, cycle rejection, authenticated RLS reads, non-manager denial, cross-workspace denial, project rename and safe archive.
+- CI, lint, typecheck, application build, CodeQL, preview and desktop/mobile browser checks: pending on the latest Part 5 head.
+- No production migration, task/project data mutation, deployment or merge is claimed.
 
 ## Delivery plan
 
