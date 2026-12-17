@@ -9,6 +9,7 @@ const stores = read("../../lib/stores.js");
 const records = read("../../../supabase/functions/workspace-records/index.ts");
 const registry = read("../../lib/moduleRegistry.js");
 const quotation = read("../../components/dashboard/sales/QuotationModal.jsx");
+const salesDocuments = read("../../components/workspace/WorkspaceSalesDocuments.jsx");
 
 test("Sell Items & Services composes the canonical workspace stock and service records", () => {
   assert.match(page, /import StockTab from "@\/components\/dashboard\/StockTab"/);
@@ -60,4 +61,13 @@ test("new quotations remain drafts and never display fabricated payment accounts
   assert.match(quotation, /Payment instructions/);
   assert.match(quotation, /verified bank or UPI details/);
   assert.doesNotMatch(quotation, /501000123456789|623400987654321|30012345678901|910000456789012/);
+});
+
+test("sales orders reuse saved services and stock records and reload when role access changes", () => {
+  assert.match(salesDocuments, /loadList\(KEYS\.services\)/);
+  assert.match(salesDocuments, /selectService/);
+  assert.match(salesDocuments, /selectStockItem/);
+  assert.match(salesDocuments, /service\.rate/);
+  assert.match(salesDocuments, /stock\?\.price/);
+  assert.match(salesDocuments, /\},\[workspaceId,canHandleChallans\]\)/);
 });
