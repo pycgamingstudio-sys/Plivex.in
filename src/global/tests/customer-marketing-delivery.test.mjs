@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const delivery = await readFile(new URL("../../../supabase/functions/workspace-platform/marketing.ts", import.meta.url), "utf8");
 const sql = await readFile(new URL("../../../supabase/migrations/20261211075349_business_os_marketing.sql", import.meta.url), "utf8");
 const experiments = await readFile(new URL("../../../supabase/migrations/20261217060010_part2_marketing_ab_testing.sql", import.meta.url), "utf8");
+const reviewMigration = await readFile(new URL("../../../supabase/migrations/20261217184500_customer_marketing_event_review.sql", import.meta.url), "utf8");
+const campaignUi = await readFile(new URL("../../components/workspace/WorkspaceCampaigns.jsx", import.meta.url), "utf8");
 
 test("marketing delivery is workspace and permission bound, with WhatsApp fail-closed", () => {
   assert.match(delivery, /MARKETING_SENDER_WORKSPACE/);
@@ -25,4 +27,14 @@ test("A/B variants must use matching channel and exactly 100 percent allocation 
   assert.match(experiments, /experiment_allocation_must_equal_100/);
   assert.match(experiments, /allocation_percent/);
   assert.match(experiments, /variant_id/);
+});
+
+test("trigger events have an audited review or skip action without implicit sending", () => {
+  assert.match(reviewMigration, /status='pending_review'/);
+  assert.match(reviewMigration, /marketing\.trigger_event_/);
+  assert.match(reviewMigration, /business_access\.marketing_access\(w\)/);
+  assert.match(campaignUi, /main_workspace_marketing_review_event/);
+  assert.match(campaignUi, /Mark reviewed/);
+  assert.match(campaignUi, /Skip event/);
+  assert.match(campaignUi, /No message was sent/);
 });
