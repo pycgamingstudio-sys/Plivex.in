@@ -13,8 +13,8 @@ Sell is the real tab name. Preserve existing working capabilities; improve them 
 
 | Part | Scope | Status |
 |---|---|---|
-| 1 | Full Sell audit, route/module map, architecture risks, baseline navigation repair and verification plan | **Audit complete; CI verification pending** |
-| 2 | Items & Services catalogue, variants/units, pricing, customer-specific rates and stock-aware selection | Not started |
+| 1 | Full Sell audit, route/module map, architecture risks, baseline navigation repair and verification plan | **Implementation complete; final CI verification pending** |
+| 2 | Items & Services catalogue, variants/units, pricing, customer-specific rates and stock-aware selection | **Implementation complete; final CI verification pending** |
 | 3 | Quotations: create, revise, approve, share, expiry, convert and follow-up lifecycle | Not started |
 | 4 | Sales Orders: quote conversion, order lifecycle, fulfilment links, customer communication and safe transactional writes | Not started |
 | 5 | Invoices: complete invoice-desk lifecycle, drafts/issue/history, payment status and sharing; preserve Tax Engine | Not started |
@@ -64,7 +64,7 @@ CRM pipelines, marketing campaigns and support tickets currently route under the
 9. **Workspace isolation:** inspected Sell reads are generally scoped by `workspace_id`; each mutation/RPC still needs server-side role, workspace ownership and audit verification in the relevant Part. Frontend role hiding alone is not a security boundary.
 10. **Catalogue composition gap:** `ServiceCatalog` uses the workspace-backed `services` mapper in `src/lib/stores.js`; stock uses the separate workspace-backed `stock` mapper with SKU, barcode, variant, image, quantity, unit, price and low-stock fields. The Sell screen currently exposes services only, while the existing inventory record is separate. Part 2 must unify discovery/selection without creating a duplicate product or stock source.\n11. **Template persistence gap:** `QuickTemplates` likewise reads/writes `KEYS.templates` in browser storage. Verify and move to workspace-scoped server persistence while preserving users’ existing local templates through a safe migration/import path.\n12. **E-sign duplication:** `WorkspaceContracts` has an approval-gated contract signature workflow, while the Operations/Integrations area separately exposes invoice signing links with its own one-time-link and audit claims. Part 9 must map both paths, remove duplication only after compatibility review, and clearly distinguish a basic electronic signature from jurisdiction-specific qualified signatures.\n13. **Existing PR #462 is draft.** Its description says migration replay is required before readiness and that its migrations have not been applied to production. This Sell branch must not treat a preview deployment as proof of production migration/deployment.
 
-## Verification ledger
+## Part 2 — implementation recorded\n\n1. Reworked `/service-catalog` into a unified Sell Items & Services screen with accessible Products & Stock / Services tabs, responsive service cards, service search, validation and clear empty states.\n2. Reused the existing `StockTab` for product CRUD, SKU/barcode, variants, images, units, quantity and low-stock controls. No second product table, inventory RPC or stock movement implementation was introduced.\n3. Confirmed both `stock` and `services` are existing workspace-backed records in `src/lib/stores.js` and the authenticated `workspace-records` Edge Function. Service data is not browser-only.\n4. Added saved product/service selection to quotation lines. Selecting a catalogue record fills the description and workspace-currency rate; manual edits detach the saved catalogue reference. The quotation tax calculation request shape and tax engine were not changed.\n5. Added `src/global/tests/sell-catalog.test.mjs` to cover shared catalogue composition, workspace-backed records, product capability reuse, rate validation and quotation selection.\n\n## Additional audit findings\n\n- `QuotationModal.jsx` contains hard-coded example bank account numbers in its bank selector. These are not verified workspace payment details. Part 3 must replace the examples with verified business-profile payment details or a safe manual entry; never present the examples as real bank accounts.\n- `WorkspaceSalesDocuments.load` still has a dependency list that omits role-derived `canHandleChallans` and currency. This is recorded for the Sales Orders / Delivery Challan parts; it has not been changed in Part 2.\n\n## Verification ledger
 
 | Check | Result |
 |---|---|
@@ -73,7 +73,7 @@ CRM pipelines, marketing campaigns and support tickets currently route under the
 | Invoice navigation correction | PASS — committed on this branch |
 | Navigation regression assertions updated | PASS — committed on this branch |
 | Local test execution | PENDING — CI ran repository test suites; targeted Sell tests still need direct confirmation |
-| Branch CI / browser tests | PENDING — verify after branch workflow reports |
+| Branch CI / browser tests | PENDING — current run 50046131137; await build and browser result |
 | Migration replay / production parity | PENDING — no production migration applied or claimed |
 | Tax Engine untouched by Part 1 | PASS — no tax source, tax migration or tax service changed |
 
@@ -84,4 +84,4 @@ CRM pipelines, marketing campaigns and support tickets currently route under the
 
 ## Part 1 acceptance
 
-The Sell surface and its current modules/routes have been mapped, cross-cutting risks recorded, and the known invoice-navigation regression repaired with a regression assertion. Part 1 remains **CI-pending** until the branch checks are observed. Do not mark the Part fully verified or merge based only on source inspection.
+The Sell surface and its current modules/routes have been mapped, cross-cutting risks recorded, and the known invoice-navigation regression repaired with a regression assertion. Part 1 implementation is complete; its final CI/browser acceptance remains pending. Part 2 implementation is recorded above and its CI acceptance remains pending. Continue to Part 3 on this branch without merging.
