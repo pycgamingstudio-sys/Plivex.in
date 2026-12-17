@@ -253,7 +253,7 @@ function CustomerCombobox({ customers, value, onChange }) {
   const visible = customers.filter(customer =>
     [customer.name, customer.company].join(" ").toLowerCase().includes(query.trim().toLowerCase())
   ).slice(0, 30);
-  return <div className="relative mt-1">
+  return <div className="relative mt-1" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}>
     <input
       type="search"
       className={field}
@@ -266,7 +266,7 @@ function CustomerCombobox({ customers, value, onChange }) {
       onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
     />
     <input type="hidden" name="customer_id" value={value || ""}/>
-    {open && <div className="absolute z-30 mt-1 max-h-56 w-full overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl transition duration-150">
+    {open && <div role="listbox" aria-label="Customer choices" className="absolute z-30 mt-1 max-h-56 w-full origin-top overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150">
       <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-xs text-slate-500 hover:bg-slate-50" onClick={() => { onChange(""); setQuery(""); setOpen(false); }}>No customer linked</button>
       {visible.map(customer => <button key={customer.id} type="button" role="option" aria-selected={customer.id === value}
         className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-blue-50"
