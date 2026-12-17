@@ -66,3 +66,12 @@ test("client writes use the authenticated workspace records API with a server-si
   assert.match(workspaceRecordsValidation, /phoneDigits/);
   assert.match(workspaceRecordsValidation, /export function findClientDuplicate/);
 });
+
+test("Workspace customer 360 is connected to invoices and quotations by stable client id", () => {
+  assert.match(clientPanel, /from\("invoices"\)\.select\([^\n]*client_id/);
+  assert.match(clientPanel, /from\("quotations"\)\.select\([^\n]*client_id/);
+  assert.match(clientPanel, /invoices\.filter\(i=>i\.client_id===c\.id\)/);
+  assert.match(clientPanel, /quotations\.filter\(q=>q\.client_id===c\.id\)/);
+  assert.match(clientPanel, /Create invoice/);
+  assert.match(clientPanel, /navigate\("\/invoice-builder"\)/);
+});
