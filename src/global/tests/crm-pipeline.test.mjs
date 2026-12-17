@@ -114,3 +114,13 @@ test("customer-origin quotations persist the canonical client ID end to end", ()
   assert.ok(workspaceRecords.includes('"client_id"'));
   assert.ok(clientPanel.includes("quotations.filter(q=>q.client_id===c.id)"));
 });
+
+test("Dashboard Clients use the authenticated workspace records adapter instead of local-only client writes", () => {
+  assert.match(dashboardCrm, /backend as api/);
+  assert.match(dashboardCrm, /table: "clients", action: "list"/);
+  assert.match(dashboardCrm, /table: "clients", action: clientModal\.id \? "update" : "create"/);
+  assert.match(dashboardCrm, /table: "clients", action: "delete"/);
+  assert.match(dashboardCrm, /canManageClients = \["admin", "manager"\]/);
+  assert.match(dashboardCrm, /clientsLoading/);
+  assert.match(dashboardCrm, /setClients\(\(current\) => current\.filter/);
+});
