@@ -91,3 +91,10 @@ test("invoice lines can reuse saved products and services without overriding tax
   assert.match(invoiceEditor, /invoiceSelectableStock/);
   assert.doesNotMatch(invoiceEditor, /gstRate:\s*record\.|taxRate:\s*record\./);
 });
+
+test("interrupted delivery-challan details can be recovered before dispatch", () => {
+  assert.match(salesDocuments, /Complete or edit dispatch details/);
+  assert.match(salesDocuments, /main_workspace_set_delivery_challan_dispatch_details/);
+  assert.match(salesDocuments, /Save dispatch details/);
+  assert.match(salesDocuments, /disabled=\{busy\|\|!String\(c\.delivery_address\|\|""\)\.trim\(\)\}/);
+});
