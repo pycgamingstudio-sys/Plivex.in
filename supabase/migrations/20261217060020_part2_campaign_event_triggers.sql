@@ -75,4 +75,24 @@ create trigger marketing_lead_created after insert on public.leads for each row 
 drop trigger if exists marketing_deal_won on public.workspace_sales_deals;
 create trigger marketing_deal_won after insert or update on public.workspace_sales_deals for each row execute function public.main_workspace_marketing_on_deal_won();
 select cron.schedule('plivex-marketing-invoice-overdue-events','15 * * * *','select public.main_workspace_marketing_sweep_overdue_invoices()');
+create or replace function public.main_workspace_marketing_bounce(p_provider_id text,p_reason text)
+returns boolean language plpgsql security definer set search_path=pg_catalog,public as $
+declare m public.workspace_marketing_messages%rowtype;
+begin
+ if nullif(btrim(p_provider_id),'') is null then return false; end if;
+ select * into m from public.workspace_marketing_messages where provider_id=p_provider_id and deleted_at is null for update;
+ if not found then return false; end if;
+ update public.workspace_marketing_messages set status='failed',updated_at=now() where workspace_id=m.workspace_id and id=m.id;
+ update public.workspace_marketing_consents set granted=false,evidence='Provider suppression: '||left(coalesce(nullif(btrim(p_reason),''),'bounce or complaint'),900),updated_at=now()
+  where workspace_id=m.workspace_id and id=m.consent_id;
+ update public.workspace_marketing_messages set status='suppressed',updated_at=now()
+  where workspace_id=m.workspace_id and consent_id=m.consent_id and status='queued';
+ insert into public.workspace_marketing_events(workspace_id,country_code,message_id,event_type,variant_id,created_by)
+  values(m.workspace_id,m.country_code,m.id,'bounced',m.variant_id,m.created_by);
+ insert into public.workspace_audit_events(workspace_id,action,entity_type,entity_id,metadata)
+  values(m.workspace_id,'marketing.provider_suppressed','campaign_message',m.id::text,jsonb_build_object('reason',left(coalesce(p_reason,''),200)));
+ return true;
+end $;
+revoke all on function public.main_workspace_marketing_bounce(text,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_marketing_bounce(text,text) to service_role;
 commit;
