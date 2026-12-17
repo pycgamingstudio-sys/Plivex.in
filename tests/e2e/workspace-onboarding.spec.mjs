@@ -53,6 +53,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     const attendance=[];
     const hrRuns=[{id:"eeeeeeee-0000-4000-8000-000000000001",period:"2026-01-01",status:"draft"}];
     const marketingCampaigns=[];
+    const marketingAudiences=[];
+    const marketingTemplates=[];
     const staffTickets = [];
     const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
     const portalTickets = [];
@@ -178,11 +180,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         return respond({ok:true,id:k});
       }
       if (path === "/rest/v1/workspace_marketing_campaigns") return respond(marketingCampaigns);
-      if (path === "/rest/v1/workspace_marketing_audiences") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000001",name:"Retail"}]);
-      if (path === "/rest/v1/workspace_marketing_templates") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000002",name:"Launch template"}]);
+      if (path === "/rest/v1/workspace_marketing_audiences") return respond(marketingAudiences);
+      if (path === "/rest/v1/workspace_marketing_templates") return respond(marketingTemplates);
       if (path === "/rest/v1/rpc/main_workspace_campaign_command") {
         const {cmd,k,v}=request.postDataJSON();
-        if(cmd==="draft")marketingCampaigns.push({id:k,name:v.name,status:"draft"});
+        if(cmd==="audience")marketingAudiences.push({id:k,name:v.name,company_filter:v.company||""});
+        if(cmd==="template")marketingTemplates.push({id:k,name:v.name,channel:v.channel||"email"});
+        if(cmd==="draft")marketingCampaigns.push({id:k,name:v.name,status:"draft",audience_id:v.audience,template_id:v.template});
         if(cmd==="preview")return respond({ok:true,count:1,subject:"Launch",body:"New collection"});
         if(cmd==="request")marketingCampaigns[0].status="awaiting_approval";
         return respond({ok:true,id:k});
