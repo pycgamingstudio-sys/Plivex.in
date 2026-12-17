@@ -261,7 +261,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
             </select>
           </label>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-bold text-slate-900">Goods received lines</h4><p className="text-xs text-slate-500">Record several products in one goods receipt. Over-receipt is blocked by the server.</p></div><button type="button" disabled={!openItems.length} className={secondary+" inline-flex items-center gap-1"} onClick={()=>setReceipt(current=>({...current,items:[...current.items,{itemId:"",quantity:"",batch:"",expiry:""}]}))}><Plus className="h-4 w-4"/>Add line</button></div>
+        <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-bold text-slate-900">Goods received lines</h4><p className="text-xs text-slate-500">Record several products in one goods receipt. Over-receipt is blocked by the server.</p></div><button type="button" disabled={openItems.length<=receipt.items.filter(item=>item.itemId).length} className={secondary+" inline-flex items-center gap-1"} onClick={()=>setReceipt(current=>({...current,items:[...current.items,{itemId:"",quantity:"",batch:"",expiry:""}]}))}><Plus className="h-4 w-4"/>Add line</button></div>
         {receipt.items.map((item,index)=>{
           const remainingItems=openItems.filter(candidate=>!receipt.items.some((selected,i)=>i!==index&&selected.itemId===candidate.id));
           const selectedLine=orderItems.find(line=>line.id===item.itemId);
