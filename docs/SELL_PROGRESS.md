@@ -127,7 +127,10 @@ CRM pipelines, marketing campaigns and support tickets remain in Customers/CRM, 
 3. Quick Templates now persist to the Main Workspace and are available across signed-in devices.
 4. Existing device-local templates are preserved and can be imported. The old local copies are removed only after every imported record is confirmed persisted; failed imports keep the originals for retry.
 5. Invoice History, Items & Services, Quick Templates and Shared Document Links use the Sell page-shell group consistently. Quick Templates uses the shared invoice navigation.
-6. Added regression tests for template RLS, API mapping and legacy import.\n7. Added a disposable PostgreSQL CI integration script that applies the new template migration and verifies creator stamping, workspace isolation, immutable workspace/creator identity and validation constraints.\n8. Invoice History now keeps All/Drafts/Final/Reminder History filters visible even when the workspace has no invoices, so the user can still navigate to empty history views.\n9. Invoice stock selection hides same-name/different-SKU products because the existing server allocation matches invoice lines by product name; this avoids silently deducting from the wrong SKU.
+6. Added regression tests for template RLS, API mapping and legacy import.
+7. Added a disposable PostgreSQL CI integration script that applies the new template migration and verifies creator stamping, workspace isolation, immutable workspace/creator identity and validation constraints.
+8. Invoice History now keeps All/Drafts/Final/Reminder History filters visible even when the workspace has no invoices, so the user can still navigate to empty history views.
+9. Invoice stock selection hides same-name/different-SKU products because the existing server allocation matches invoice lines by product name; this avoids silently deducting from the wrong SKU.
 
 ## Verification ledger
 
@@ -138,7 +141,13 @@ CRM pipelines, marketing campaigns and support tickets remain in Customers/CRM, 
 | Invoice navigation regression | PASS — global and browser regression checks |
 | Sell catalogue, quotation, order, invoice, challan, note, reminder, contract and template tests | PASS — `npm run test:global` in run `50052615016` |
 | Global test suite | PASS — run `50052615016` |
-| Lint | PASS — run `50052615016` |\n| Typecheck | PASS — run `50052615016` |\n| Standard build | PASS — run `50052615016` |\n| Unified single-app build | PASS — run `50052615016` |\n| Browser workflow verification | PASS — run `50052615016` |\n| PostgreSQL invoice-template migration/RLS integration | PASS — run `50052615016` |\n| Current full CI | PASS — run `50052615016` |
+| Lint | PASS — run `50052615016` |
+| Typecheck | PASS — run `50052615016` |
+| Standard build | PASS — run `50052615016` |
+| Unified single-app build | PASS — run `50052615016` |
+| Browser workflow verification | PASS — run `50052615016` |
+| PostgreSQL invoice-template migration/RLS integration | PASS — run `50052615016` |
+| Current full CI | PASS — run `50052615016` |
 | Migration replay / production parity | PENDING — no production migration or deployment is claimed |
 | Tax Engine untouched | PASS — no Tax Engine source, rule, migration or production service changed |
 
