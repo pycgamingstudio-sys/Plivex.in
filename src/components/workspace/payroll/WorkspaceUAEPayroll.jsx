@@ -171,7 +171,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
     {data.canManage && <>
       <section className={panel}>
         <h3 className="font-semibold">UAE employee payroll profiles</h3>
-        <p className="text-sm text-slate-600">Employee identity remains in HR. This profile stores the UAE employment framework, salary and pension classification.</p>
+        <p className="text-sm text-slate-600">Employee identity remains in HR. This profile stores the UAE employment framework, salary and pension classification. Create a matching full-month employment contract in HR before calculating payroll.</p>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_employee_create")}>
           <label className={label}>Employee name<input name="name" className={field} required maxLength="160" /></label>
           <label className={label}>Employee code<input name="employee_code" className={field} required maxLength="40" /></label>
@@ -197,6 +197,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
 
       <section className={panel}>
         <h3 className="font-semibold">Variable earnings, overtime and deductions</h3>
+        <p className="text-sm text-slate-600">The amount is applied once per eligible monthly payroll period while its effective dates overlap. Overtime is a manually entered amount; no statutory multiplier is inferred.</p>
         <form className="grid gap-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_pay_item_create")}>
           <label className={label}>Employee<select name="employee_id" className={field} required><option value="">Select employee</option>{employeeOptions.map((employee) => <option key={employee.employee_id} value={employee.employee_id}>{employee.name}</option>)}</select></label>
           <label className={label}>Item type<select name="item_type" className={field}><option value="earning">Earning</option><option value="overtime">Manual overtime</option><option value="deduction">Deduction</option><option value="advance_repayment">Advance repayment</option></select></label>
