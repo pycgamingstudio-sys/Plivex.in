@@ -6,7 +6,7 @@ export default function SummaryCard({ label, value, sub, gradient, icon: Icon, b
         {badge && <span className="rounded-full bg-white/20 px-2 py-0.5 text-[10px] font-bold text-white">{badge}</span>}
       </div>
       <div>
-        <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/85 sm:text-[11px]">{label}</p>
+        <p className="min-w-0 whitespace-normal text-[10px] font-bold uppercase leading-4 tracking-[0.08em] text-white/85 sm:text-[11px]">{label}</p>
         <p className="mt-1 break-words text-[clamp(1.15rem,2vw,1.5rem)] font-bold leading-tight tracking-[-0.035em] text-white">{value}</p>
         {sub && <p className="mt-1.5 break-words text-[10px] font-medium leading-relaxed text-white/80 sm:text-[11px]">{sub}</p>}
       </div>

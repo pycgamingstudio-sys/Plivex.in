@@ -4,16 +4,20 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet } from "lucide-react";
 import ClientRiskBadge from "@/components/ClientRiskBadge";
-import { KEYS, loadList, saveList, removeItem, genId } from "@/lib/stores";
+import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent, subPill, Empty } from "@/lib/dashboardData";
 import { paginate, totalPages } from "@/lib/paging";
 import { usePaywall } from "@/lib/paywall";
 import SummaryCard from "@/components/dashboard/SummaryCard";
+import { getCountryExperience } from "@/global/countries/country-experience.js";
+import { findDuplicateClient, appendLeadTimeline } from "@/global/crm/client-directory.js";
+import { supabase } from "@/api/backendClient";
+import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 
 const STAGES = ["New Lead", "Qualified", "Proposal", "Negotiation", "Won", "Lost"];
 const blankClient = { name: "", company: "", email: "", phone: "", gstin: "", address: "" };
-const blankLead = { name: "", phone: "", email: "", company: "", source: "", requirement: "", value: "", nextFollowUpAt: "" };
+const blankLead = { name: "", phone: "", email: "", company: "", source: "", requirement: "", value: "", nextFollowUpAt: "", lostReason: "", activityTimeline: [] };
 
 const formatCurrencyTotals = (records, currencyCode) => {
   const totals = new Map();
@@ -32,10 +36,13 @@ const formatCurrencyTotals = (records, currencyCode) => {
 export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const { user } = useAuth();
   const currencyCode = user?.currency_code || "INR";
+  const locale = user?.locale_code || "en-IN";
+  const countryExperience = getCountryExperience(user?.country_code);
+  const registrationLabel = user?.country_code === "IN" ? "GSTIN" : (countryExperience?.business.registrationLabel || "Tax registration number");
   const recordedLeadAmount = (lead) => /^[A-Z]{3}$/.test(String(lead?.currencyCode || "").trim().toUpperCase())
     ? money2(lead.value, String(lead.currencyCode).trim().toUpperCase())
     : "Currency not recorded";
-  const { requestAction } = usePaywall();
+  const { requestAction, canAccess, openPaywall } = usePaywall();
   const [sub, setSub] = useState(initialSub === "leads" ? "leads" : "clients");
   useEffect(() => {
     if (initialSub) setSub(initialSub === "leads" ? "leads" : "clients");
@@ -49,6 +56,8 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const [leadQuery, setLeadQuery] = useState("");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
+  const [convertingLeadId, setConvertingLeadId] = useState("");
+  const [quotationLead, setQuotationLead] = useState(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -58,7 +67,14 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
 
   const persistClients = (n) => { setClients(n); saveList(KEYS.clients, n); };
   const persistLeads = (n) => { setLeads(n); saveList(KEYS.leads, n); };
-  const saveClient = (entry) => { if (!entry.name.trim()) { window.alert("Enter a client name."); return; } if (entry.email && !(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim()))) { window.alert("Enter a valid client email address."); return; } if (!requestAction()) return; const n = clientModal.id ? clients.map((c) => (c.id === clientModal.id ? { ...entry, id: clientModal.id } : c)) : [{ ...entry, id: genId("client") }, ...clients]; persistClients(n); setClientModal(null); };
+  const saveClient = (entry) => {
+    if (!entry.name.trim()) { window.alert("Enter a contact or client name."); return; }
+    if (entry.email && !(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim()))) { window.alert("Enter a valid client email address."); return; }
+    if (findDuplicateClient(clients, entry, clientModal?.id)) { window.alert("A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate."); return; }
+    if (!requestAction()) return;
+    const n = clientModal.id ? clients.map((c) => (c.id === clientModal.id ? { ...entry, id: clientModal.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
+    persistClients(n); setClientModal(null);
+  };
   const saveLead = (entry) => {
     if (!entry.name.trim()) { window.alert("Enter a lead name."); return; }
     if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { window.alert("Enter a valid lead email address."); return; }
@@ -69,10 +85,32 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
       + (entry.company.trim() ? 15 : 0) + (entry.requirement.trim() ? 20 : 0)
       + (Number(entry.value) > 0 ? 20 : 0) + (entry.nextFollowUpAt ? 10 : 0));
     const nextFollowUpAt = entry.nextFollowUpAt ? new Date(entry.nextFollowUpAt).toISOString() : null;
-    persistLeads([{ ...entry, currencyCode, nextFollowUpAt, score, id: genId("lead"), stage: "New Lead", value: Number(entry.value) || 0 }, ...leads]);
+    const createdAt = new Date().toISOString();
+    persistLeads([{ ...entry, currencyCode, nextFollowUpAt, score, id: genId("lead"), stage: "New Lead", value: Number(entry.value) || 0, lostReason: "", activityTimeline: [{ at: createdAt, type: "created", label: "Lead created in CRM" }] }, ...leads]);
     setLeadModal(false);
   };
-  const moveLead = (id, stage) => persistLeads(leads.map((l) => (l.id === id ? { ...l, stage } : l)));
+  const moveLead = (id, stage) => {
+    const lead = leads.find((item) => item.id === id);
+    if (!lead || lead.stage === stage) return;
+    const lostReason = stage === "Lost" ? (window.prompt("Lost reason (optional):") || "").trim().slice(0, 500) : lead.lostReason || "";
+    const activityTimeline = appendLeadTimeline(lead, { type: "stage_changed", label: "Stage changed from " + lead.stage + " to " + stage, fromStage: lead.stage, toStage: stage, ...(stage === "Lost" ? { reason: lostReason } : {}) });
+    persistLeads(leads.map((item) => item.id === id ? { ...item, stage, lostReason, activityTimeline } : item));
+  };
+  const convertWonLeadToCustomer = async (lead) => {
+    if (!user?.workspace_id || !lead?.id || convertingLeadId) return;
+    setConvertingLeadId(lead.id);
+    try {
+      const persistedId = await persistedRecordId(lead.id);
+      if (!persistedId) throw new Error("This lead is still syncing. Wait a moment and try again.");
+      const { data, error } = await supabase.rpc("main_workspace_convert_lead_to_client", { p_workspace_id: user.workspace_id, p_lead_id: persistedId });
+      if (error) throw error;
+      if (data?.ok !== true) throw new Error(data?.reason || "Lead could not be converted to a customer.");
+      const [nextClients, nextLeads] = await Promise.all([refreshWorkspaceKey(KEYS.clients), refreshWorkspaceKey(KEYS.leads)]);
+      setClients(nextClients || []); setLeads(nextLeads || []);
+      window.alert(data.duplicate ? "This lead was already linked to an existing customer." : "Lead converted to customer successfully.");
+    } catch (error) { window.alert(error?.message || "Could not convert this lead. Please try again."); }
+    finally { setConvertingLeadId(""); }
+  };
   const invoiceFor = (c) => { localStorage.setItem(KEYS.pendingClient, JSON.stringify({ name: c.name, company: c.company, email: c.email, phone: c.phone, gstin: c.gstin, address: c.address })); navigate("/invoice-builder"); };
 
   const filteredClients = useMemo(() => clients.filter((c) => {
@@ -126,10 +164,10 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                 <thead className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400">
                   <tr>
                     <th className="w-8 px-3 py-2.5" />
-                    <th className="px-3 py-2.5">Name</th>
-                    <th className="px-3 py-2.5">Company</th>
+                    <th className="px-3 py-2.5">Contact / Client Name</th>
+                    <th className="px-3 py-2.5">Company Name</th>
                     <th className="px-3 py-2.5">Contact</th>
-                    <th className="px-3 py-2.5">GSTIN</th>
+                    <th className="px-3 py-2.5">{registrationLabel}</th>
                     <th className="px-3 py-2.5 text-right">Actions</th>
                   </tr>
                 </thead>
@@ -228,9 +266,12 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                         <p className="text-[12px] font-bold text-slate-900">{l.name}</p>
                         <p className="text-[10px] text-slate-400">{l.company || l.phone || "—"}</p>
                         <p className="mt-1 text-[9px] font-semibold text-slate-500">Lead score: {Number(l.score || 0)}/100</p>
-                        {l.nextFollowUpAt && <p className="text-[9px] text-slate-600">Follow-up: {new Date(l.nextFollowUpAt).toLocaleString()} <span className={new Date(l.nextFollowUpAt).getTime() < Date.now() ? "ml-1 font-bold text-rose-600" : "ml-1 font-semibold text-emerald-700"}>{new Date(l.nextFollowUpAt).getTime() < Date.now() ? "Overdue" : "Upcoming"}</span></p>}
+                        {l.nextFollowUpAt && <p className="text-[9px] text-slate-600">Follow-up: {new Date(l.nextFollowUpAt).toLocaleString(locale)} <span className={new Date(l.nextFollowUpAt).getTime() < Date.now() ? "ml-1 font-bold text-rose-600" : "ml-1 font-semibold text-emerald-700"}>{new Date(l.nextFollowUpAt).getTime() < Date.now() ? "Overdue" : "Upcoming"}</span></p>}
                         <p className="mt-1 text-[11px] text-slate-500">{l.requirement || "—"}</p>
                         <p className="mt-1 text-[12px] font-bold text-[#1749D8]">{recordedLeadAmount(l)}</p>
+                        {l.stage === "Lost" && l.lostReason && <p className="mt-1 rounded-md bg-rose-50 px-2 py-1 text-[10px] text-rose-700">Lost reason: {l.lostReason}</p>}
+                        {Array.isArray(l.activityTimeline) && l.activityTimeline.length > 0 && <details className="mt-2 rounded-lg bg-slate-50 px-2 py-1.5"><summary className="cursor-pointer text-[10px] font-semibold text-slate-600">Activity history · {l.activityTimeline.length}</summary><ol className="mt-2 space-y-1.5">{l.activityTimeline.slice(-5).reverse().map((event, index) => <li key={String(event.at || index) + "-" + index} className="text-[10px] text-slate-500"><span className="font-semibold text-slate-700">{event.label || event.type}</span><span className="ml-1">{event.at ? new Date(event.at).toLocaleString(locale) : ""}</span>{event.reason && <p className="text-rose-700">Reason: {event.reason}</p>}</li>)}</ol></details>}
+                        {stage === "Won" && <div className="mt-2 flex flex-wrap gap-1"><button type="button" disabled={convertingLeadId === l.id} onClick={() => convertWonLeadToCustomer(l)} className="rounded-md bg-emerald-50 px-2 py-1 text-[9px] font-semibold text-emerald-700 disabled:opacity-50">{convertingLeadId === l.id ? "Converting…" : "Convert to customer"}</button><button type="button" onClick={() => invoiceFor(l)} className="rounded-md bg-blue-50 px-2 py-1 text-[9px] font-semibold text-blue-700">Create invoice</button><button type="button" onClick={() => setQuotationLead(l)} className="rounded-md bg-indigo-50 px-2 py-1 text-[9px] font-semibold text-indigo-700">Create quotation</button></div>}
                         <div className="mt-2 flex flex-wrap gap-1">
                           {STAGES.filter((s) => s !== stage).map((s) => <button key={s} onClick={() => moveLead(l.id, s)} className="rounded-md bg-slate-100 px-2 py-1 text-[9px] font-semibold text-slate-600 hover:bg-slate-200">→ {s}</button>)}
                           <button onClick={() => { if (window.confirm("Delete lead " + l.name + "? This cannot be undone.")) persistLeads(removeItem(KEYS.leads, l.id)); }} className="rounded-md bg-red-50 px-2 py-1 text-[9px] font-semibold text-red-500 hover:bg-red-100" aria-label={"Delete lead " + l.name}>Delete</button>
@@ -246,13 +287,14 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
         </div>
       )}
 
-      {clientModal && <ClientModal value={clientModal} onClose={() => setClientModal(null)} onSave={saveClient} />}
+      {clientModal && <ClientModal value={clientModal} onClose={() => setClientModal(null)} onSave={saveClient} registrationLabel={registrationLabel} />}
       {leadModal && <LeadModal currencyCode={currencyCode} onClose={() => setLeadModal(false)} onSave={saveLead} />}
+      {quotationLead && <QuotationModal workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || ""} initialClient={quotationLead} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs require an eligible plan.")} onClose={() => setQuotationLead(null)} onSave={(quotation) => { if (!requestAction()) return; saveList(KEYS.quotations, [quotation, ...loadList(KEYS.quotations)]); persistLeads(leads.map((item) => item.id === quotationLead.id ? { ...item, activityTimeline: appendLeadTimeline(item, { type: "quotation_created", label: "Quotation created: " + quotation.number }) } : item)); setQuotationLead(null); window.alert("Quotation created for " + quotation.clientName + "."); }} />}
     </div>
   );
 }
 
-function ClientModal({ value, onClose, onSave }) {
+function ClientModal({ value, onClose, onSave, registrationLabel = "Tax registration number" }) {
   const [form, setForm] = useState(value);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   return (
@@ -260,11 +302,11 @@ function ClientModal({ value, onClose, onSave }) {
       <div role="dialog" aria-modal="true" aria-labelledby="client-modal-title" className="max-h-[calc(100dvh-2rem)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-2xl border border-[#E8E7EF] bg-white p-5 shadow-[0_24px_72px_rgba(15,23,42,.18)]" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between"><h3 id="client-modal-title" className="text-lg font-bold text-slate-900">{value.id ? "Edit client" : "Add client"}</h3><button type="button" onClick={onClose} aria-label="Close client form" className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-[12px] font-semibold text-slate-500">Name<input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Client name" /></label>
-          <label className="block text-[12px] font-semibold text-slate-500">Company<input className={inputCls} value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Company" /></label>
+          <label className="block text-[12px] font-semibold text-slate-500">Contact / Client Name<input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Client name" /></label>
+          <label className="block text-[12px] font-semibold text-slate-500">Company Name<input className={inputCls} value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Company" /></label>
           <label className="block text-[12px] font-semibold text-slate-500">Email<input className={inputCls} value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="email@client.com" /></label>
           <label className="block text-[12px] font-semibold text-slate-500">Phone<input className={inputCls} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91" /></label>
-          <label className="block text-[12px] font-semibold text-slate-500">GSTIN<input className={inputCls} value={form.gstin} onChange={(e) => set("gstin", e.target.value)} placeholder="22AAAAA0000A1Z5" /></label>
+          <label className="block text-[12px] font-semibold text-slate-500">{registrationLabel}<input className={inputCls} value={form.gstin} onChange={(e) => set("gstin", e.target.value)} placeholder="22AAAAA0000A1Z5" /></label>
         </div>
         <label className="mt-3 block text-[12px] font-semibold text-slate-500">Address<textarea className={`${inputCls} min-h-[64px]`} value={form.address} onChange={(e) => set("address", e.target.value)} /></label>
         <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={() => onSave(form)} className={btnAccent}>Save client</button></div>

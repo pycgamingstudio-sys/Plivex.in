@@ -18,9 +18,9 @@ function toMinor(value) {
 
 const BANKS = ["HDFC Bank · 501000123456789", "ICICI Bank · 623400987654321", "State Bank of India · 30012345678901", "Axis Bank · 910000456789012"];
 
-export default function QuotationModal({ onClose, onSave, workspaceId, currencyCode, countryCode, canPremiumDesigns, onLockedDesign }) {
+export default function QuotationModal({ onClose, onSave, workspaceId, currencyCode, countryCode, canPremiumDesigns, onLockedDesign, initialClient = null }) {
   const isIndia = countryCode === "IN";
-  const [form, setForm] = useState({ clientName: "", clientEmail: "", taxRate: isIndia ? 18 : 0, items: [{ id: "qi1", description: "", quantity: 1, rate: "" }], shipping: "", flatDiscount: "", pctDiscount: "", terms: "Payment due within 15 days of issue. Goods remain property of seller until paid in full.", bank: "", notes: "", attachmentName: "", signature: "" });
+  const [form, setForm] = useState(() => ({ clientName: initialClient?.name || "", clientEmail: initialClient?.email || "", taxRate: isIndia ? 18 : 0, items: [{ id: "qi1", description: "", quantity: 1, rate: "" }], shipping: "", flatDiscount: "", pctDiscount: "", terms: "Payment due within 15 days of issue. Goods remain property of seller until paid in full.", bank: "", notes: "", attachmentName: "", signature: "" }));
   const [adv, setAdv] = useState(false);
   const [taxMode, setTaxMode] = useState("published");
   const [destination, setDestination] = useState("");
