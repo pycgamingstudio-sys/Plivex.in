@@ -180,10 +180,7 @@ create policy hr_document_objects_read on storage.objects for select to authenti
     and d.storage_path=name and d.deleted_at is null and e.user_id=auth.uid() and e.deleted_at is null)));
 create policy hr_document_objects_insert on storage.objects for insert to authenticated
  with check(bucket_id='workspace-hr-documents'
-  and business_access.hr_permission(split_part(name,'/',1),'hr.manage')
-  and exists(select 1 from public.workspace_hr_employees e
-   where e.workspace_id=split_part(name,'/',1) and e.id::text=split_part(name,'/',2)
-    and e.deleted_at is null));
+  and business_access.hr_permission(split_part(name,'/',1),'hr.manage'));
 create policy hr_document_objects_update on storage.objects for update to authenticated
  using(bucket_id='workspace-hr-documents' and business_access.hr_permission(split_part(name,'/',1),'hr.manage'))
  with check(bucket_id='workspace-hr-documents' and business_access.hr_permission(split_part(name,'/',1),'hr.manage'));
