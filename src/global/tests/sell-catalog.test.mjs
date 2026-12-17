@@ -12,6 +12,8 @@ const quotation = read("../../components/dashboard/sales/QuotationModal.jsx");
 const salesDocuments = read("../../components/workspace/WorkspaceSalesDocuments.jsx");
 const invoiceEditor = read("../../components/invoice/InvoiceEditor.jsx");
 const notePdf = read("../../lib/creditDebitNotePdf.js");
+const quickTemplates = read("../../pages/QuickTemplates.jsx");
+const templateMigration = read("../../../supabase/migrations/20261217200000_workspace_invoice_templates.sql");
 
 test("Sell Items & Services composes the canonical workspace stock and service records", () => {
   assert.match(page, /import StockTab from "@\/components\/dashboard\/StockTab"/);
@@ -110,4 +112,17 @@ test("credit and debit notes export their persisted breakdown and allow draft ca
   assert.match(notePdf, /note\.tax_amount/);
   assert.match(notePdf, /Source invoice/);
   assert.match(notePdf, /note tax breakdown is invalid/);
+});
+
+test("invoice templates are workspace-backed and protected by invoice permissions", () => {
+  assert.match(stores, /templates:\s*\{/);
+  assert.match(records, /templates: \["name","tax_rate","currency_code","notes","terms"\]/);
+  assert.match(records, /templates: "workspace_invoice_templates"/);
+  assert.match(templateMigration, /enable row level security/);
+  assert.match(templateMigration, /main_workspace_user_has_permission\(workspace_id,auth\.uid\(\),'invoice\.read'\)/);
+  assert.match(templateMigration, /main_workspace_user_has_permission\(workspace_id,auth\.uid\(\),'invoice\.write'\)/);
+  assert.match(quickTemplates, /Import to workspace/);
+  assert.match(quickTemplates, /persistedRecordId/);
+  assert.match(quickTemplates, /clearLegacyList/);
+  assert.match(quickTemplates, /Enter a template name/);
 });
