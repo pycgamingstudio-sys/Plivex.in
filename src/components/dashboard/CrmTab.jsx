@@ -289,7 +289,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
 
       {clientModal && <ClientModal value={clientModal} onClose={() => setClientModal(null)} onSave={saveClient} registrationLabel={registrationLabel} />}
       {leadModal && <LeadModal currencyCode={currencyCode} onClose={() => setLeadModal(false)} onSave={saveLead} />}
-      {quotationLead && <QuotationModal workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} initialClient={quotationLead} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs require an eligible plan.")} onClose={() => setQuotationLead(null)} onSave={(quotation) => { if (!requestAction()) return; saveList(KEYS.quotations, [quotation, ...loadList(KEYS.quotations)]); setQuotationLead(null); window.alert("Quotation created for " + quotation.clientName + "."); }} />}
+      {quotationLead && <QuotationModal workspaceId={user?.workspace_id} currencyCode={currencyCode} countryCode={user?.country_code || "IN"} initialClient={quotationLead} canPremiumDesigns={canAccess("premium_designs")} onLockedDesign={() => openPaywall("Premium quotation designs require an eligible plan.")} onClose={() => setQuotationLead(null)} onSave={(quotation) => { if (!requestAction()) return; saveList(KEYS.quotations, [quotation, ...loadList(KEYS.quotations)]); persistLeads(leads.map((item) => item.id === quotationLead.id ? { ...item, activityTimeline: appendLeadTimeline(item, { type: "quotation_created", label: "Quotation created: " + quotation.number }) } : item)); setQuotationLead(null); window.alert("Quotation created for " + quotation.clientName + "."); }} />}
     </div>
   );
 }
