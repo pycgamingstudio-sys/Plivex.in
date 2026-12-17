@@ -30,6 +30,72 @@ revoke all on public.main_workspace_invoice_payments from public, anon, authenti
 grant select on public.main_workspace_invoice_payments to authenticated;
 grant all on public.main_workspace_invoice_payments to service_role;
 
+create or replace function public.guard_main_workspace_invoice_payment_integrity()
+returns trigger
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+  v_paid numeric(18,4) := 0;
+begin
+  if tg_op='UPDATE' then
+    select coalesce(sum(amount),0) into v_paid
+    from public.main_workspace_invoice_payments
+    where workspace_id=old.workspace_id and invoice_id=old.id;
+
+    if v_paid > 0 and (
+      new.total is distinct from old.total
+      or upper(new.currency) is distinct from upper(old.currency)
+      or new.workspace_id is distinct from old.workspace_id
+      or new.is_draft is distinct from old.is_draft
+    ) then
+      raise exception using errcode='55000',message='invoice_with_recorded_payments_is_immutable';
+    end if;
+    if v_paid > 0 and old.status='Paid' and new.status is distinct from 'Paid' then
+      raise exception using errcode='55000',message='paid_invoice_cannot_be_reopened_without_a_reversal';
+    end if;
+  end if;
+
+  if new.status='Paid' then
+    select coalesce(sum(amount),0) into v_paid
+    from public.main_workspace_invoice_payments
+    where workspace_id=new.workspace_id and invoice_id=new.id;
+    if v_paid < new.total then
+      raise exception using errcode='23514',message='invoice_paid_status_requires_full_payment_ledger';
+    end if;
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists guard_main_workspace_invoice_payment_integrity on public.invoices;
+create trigger guard_main_workspace_invoice_payment_integrity
+before insert or update on public.invoices
+for each row execute function public.guard_main_workspace_invoice_payment_integrity();
+
+create or replace function public.guard_invoice_items_after_payment()
+returns trigger
+language plpgsql
+security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+  v_invoice_id uuid := case when tg_op='DELETE' then old.invoice_id else new.invoice_id end;
+begin
+  if exists(select 1 from public.main_workspace_invoice_payments where invoice_id=v_invoice_id) then
+    raise exception using errcode='55000',message='invoice_lines_cannot_change_after_payment_is_recorded';
+  end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists guard_invoice_items_after_payment on public.invoice_items;
+create trigger guard_invoice_items_after_payment
+before insert or update or delete on public.invoice_items
+for each row execute function public.guard_invoice_items_after_payment();
+
 create or replace function public.main_workspace_record_invoice_payment(
   p_workspace_id text,
   p_invoice_id uuid,
@@ -63,7 +129,7 @@ begin
     or p_amount <> round(p_amount,4)
     or upper(coalesce(p_currency_code,'')) !~ '^[A-Z]{3}$'
     or p_payment_date is null
-    or p_method not in ('bank_transfer','cash','card','upi','cheque','other')
+    or coalesce(p_method,'') not in ('bank_transfer','cash','card','upi','cheque','other')
     or coalesce(length(p_reference),0) > 120
     or coalesce(length(p_notes),0) > 1000
     or p_idempotency_key is null then
