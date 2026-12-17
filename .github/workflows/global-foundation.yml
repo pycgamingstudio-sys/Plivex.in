@@ -297,7 +297,11 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217060000_part2_pipeline_gates_support_lifecycle.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217060010_part2_marketing_ab_testing.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217060020_part2_campaign_event_triggers.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215190000_uae_hr_payroll_foundation.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215210000_uae_hr_payroll_compliance_adapters.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217170000_people_work_hr_lifecycle.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217190000_people_work_payroll_engine.sql
+          node --test src/global/tests/uae-hr-payroll-foundation.test.mjs
 
       - name: Verify Phase 6 post-merge release safety
         env:
