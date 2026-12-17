@@ -304,11 +304,11 @@ export default function WorkspaceHRManagement() {
               <label className={label}>Manager<select name="manager_employee_id" className={field} defaultValue={employee.manager_employee_id || ""}><option value="">No manager</option>{data.employees.filter((item) => item.id !== employee.id).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
               <div className="sm:col-span-2"><Button disabled={busy} className={buttonClass}>Save employment changes</Button></div>
             </form>
-            <Button variant="outline" className={`${buttonClass} mt-2`} disabled={busy} onClick={() => {
-              if (window.confirm(`Mark ${employee.name} as terminated? This keeps the employee's historical records.`)) {
-                void command("main_workspace_hr_lifecycle_command", "employee_terminate", { employee_id: employee.id });
-              }
-            }}>Terminate employment</Button>
+            <details className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3">
+              <summary className="cursor-pointer text-sm font-medium text-amber-900">Terminate employment</summary>
+              <p className="mt-2 text-sm text-amber-800">This marks the employee as terminated and preserves their historical HR records.</p>
+              <Button variant="outline" className={`${buttonClass} mt-2`} disabled={busy} onClick={() => void command("main_workspace_hr_lifecycle_command", "employee_terminate", { employee_id: employee.id })}>Confirm termination</Button>
+            </details>
           </details>)}
         </div>}
       </section>
