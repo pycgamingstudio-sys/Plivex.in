@@ -8,12 +8,22 @@ DO $$ BEGIN CREATE TYPE public.app_role AS ENUM ('admin','manager','employee','a
 create table if not exists public.workspace_settings(id uuid primary key default gen_random_uuid(),workspace_id text unique not null);
 create table if not exists public.profiles(id uuid primary key,workspace_id text,role public.app_role);
 alter table public.profiles add column if not exists role public.app_role;
-create table if not exists public.invoices(
- id uuid primary key,workspace_id text not null,number text not null,status text not null default 'Pending',
- is_draft boolean not null default false,total numeric(18,4) not null,currency text not null,updated_at timestamptz not null default now(),
- unique(workspace_id,id)
-);
-create table if not exists public.invoice_items(id uuid primary key default gen_random_uuid(),invoice_id uuid not null,description text,quantity numeric,rate numeric,gst_rate numeric);
+create table if not exists public.invoices(id uuid primary key);
+alter table public.invoices
+ add column if not exists workspace_id text,
+ add column if not exists number text not null default '',
+ add column if not exists status text not null default 'Pending',
+ add column if not exists is_draft boolean not null default false,
+ add column if not exists total numeric(18,4) not null default 0,
+ add column if not exists currency text not null default 'INR',
+ add column if not exists updated_at timestamptz not null default now();
+create table if not exists public.invoice_items(id uuid primary key default gen_random_uuid());
+alter table public.invoice_items
+ add column if not exists invoice_id uuid,
+ add column if not exists description text,
+ add column if not exists quantity numeric,
+ add column if not exists rate numeric,
+ add column if not exists gst_rate numeric;
 create table if not exists public.workspace_audit_events(
  id uuid primary key default gen_random_uuid(),workspace_id text not null,actor_id uuid,action text,entity_type text,entity_id text,metadata jsonb
 );
