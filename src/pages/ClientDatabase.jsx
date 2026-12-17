@@ -23,7 +23,7 @@ export default function ClientDatabase() {
   const persist = (next) => { setClients(next); saveList(KEYS.clients, next); };
   const save = (entry) => {
     if (!entry.name.trim()) { window.alert("Enter a contact or client name."); return; }
-    if (entry.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(entry.email.trim())) { window.alert("Enter a valid client email address."); return; }
+    if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { window.alert("Enter a valid client email address."); return; }
     if (findDuplicateClient(clients, entry, editing?.id)) { window.alert("A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate."); return; }
     if (!editing?.id && Number.isFinite(remaining("clients")) && remaining("clients") <= 0) { openPaywall("Client limit reached for your current plan."); return; }
     const next = editing?.id ? clients.map((c) => (c.id === editing.id ? { ...entry, id: editing.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
