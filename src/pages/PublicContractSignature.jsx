@@ -8,7 +8,7 @@ export default function PublicContractSignature() {
   const [doc,setDoc]=useState(null), [error,setError]=useState(""), [saved,setSaved]=useState(false);
   const [mode,setMode]=useState("type"), [strokes,setStrokes]=useState([]), [busy,setBusy]=useState(false);
   const drawing=useRef(false);
-  const asciiReady=doc ? Array.from(String(doc.title||"")+"\n"+String(doc.body||"")+"\\n"+String(doc.signerEmail||"")).every(character=>{const code=character.charCodeAt(0);return code===9||code===10||code===13||(code>=32&&code<=126);}) : false;
+  const asciiReady=doc ? Array.from(String(doc.title||"")+"\n"+String(doc.body||"")+"\n"+String(doc.signerEmail||"")).every(character=>{const code=character.charCodeAt(0);return code===9||code===10||code===13||(code>=32&&code<=126);}) : false;
   useEffect(()=>{
     let active=true;
     setDoc(null); setError(""); setSaved(false); setStrokes([]);
