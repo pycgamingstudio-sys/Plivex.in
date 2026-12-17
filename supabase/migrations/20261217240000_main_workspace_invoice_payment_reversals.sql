@@ -173,7 +173,7 @@ begin
     where workspace_id=p_workspace_id and idempotency_key=p_idempotency_key;
   if found then
     if v_existing.payment_id<>p_payment_id or v_existing.amount<>p_amount
-      or v_existing.reason<>btrim(p_reason) or v_existing.reference<>btrim(coalesce(p_reference,'')) then
+      or v_existing.reason<>btrim(p_reason) or v_existing.reference<>btrim(coalesce(p_reference,'')) or v_existing.reversal_date<>p_reversal_date then
       return jsonb_build_object('ok',false,'reason','idempotency_conflict');
     end if;
     return jsonb_build_object('ok',true,'duplicate',true,'reversal',to_jsonb(v_existing));
