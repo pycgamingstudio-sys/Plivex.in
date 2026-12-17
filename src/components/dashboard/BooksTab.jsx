@@ -74,7 +74,7 @@ export default function BooksTab() {
     try {
       const [chartResult, journalResult, reportResult] = await Promise.all([
         supabase.rpc("main_workspace_list_bank_data", { p_workspace_id: workspaceId }),
-        supabase.rpc("main_workspace_list_journal_entries", { p_workspace_id: workspaceId }),
+        supabase.rpc("main_workspace_list_journal_entries_for_period", { p_workspace_id: workspaceId, p_from: from, p_to: to }),
         supabase.rpc("main_workspace_accounting_summary_with_zero_rows", { p_workspace_id: workspaceId, p_from: from, p_to: to, p_include_zero: showZeroBalances }),
       ]);
       if (chartResult.error) throw chartResult.error;
@@ -205,10 +205,7 @@ export default function BooksTab() {
   const visibleIncomeStatement = showZeroBalances ? incomeStatement : incomeStatement.filter((row) => hasAmount(row.revenue, row.expenses, row.net_profit));
   const visibleBalanceSheet = showZeroBalances ? balanceSheet : balanceSheet.filter((row) => hasAmount(row.assets, row.liabilities, row.total_equity));
   const visibleCashBankMovement = showZeroBalances ? cashBankMovement : cashBankMovement.filter((row) => hasAmount(row.cash_bank_increase));
-  const visibleEntries = entries.filter((entry) => {
-    const date = String(entry.entry_date || "").slice(0, 10);
-    return date && (!from || date >= from) && (!to || date <= to);
-  });
+  const visibleEntries = entries; // The selected period is applied by the database RPC.
 
   return (
     <div className="space-y-5">
