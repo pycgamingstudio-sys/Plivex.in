@@ -5,6 +5,7 @@ import { supabase } from "@/api/backendClient";
 import { buildBusinessHealthScore,buildInvoiceAuditFindings,buildExpenseDuplicateCandidates,buildInventoryReorderSuggestions } from "@/global/analytics/business-insights";
 import { BarChart3,RefreshCw,Save,Trash2 } from "lucide-react";
 import WorkspaceOperationalInsights from "@/components/workspace/WorkspaceOperationalInsights";
+import { applyCashflowScenario } from "@/global/analytics/forecast-scenarios.js";
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
@@ -14,18 +15,23 @@ export default function WorkspaceAnalyticsPanel(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;
  const [reports,setReports]=useState([]);const [reportName,setReportName]=useState("");const [metrics,setMetrics]=useState(["invoice_count","invoice_total","expense_total"]);const [groupBy,setGroupBy]=useState("month");const [days,setDays]=useState("90");const [rows,setRows]=useState([]);
  const [forecast,setForecast]=useState({rows:[],method:""});const [sales,setSales]=useState([]);
+ const [plans,setPlans]=useState({scenarios:[],targets:[]});const [selectedScenario,setSelectedScenario]=useState("");
+ const [scenarioDraft,setScenarioDraft]=useState({name:"Conservative",receivables_adjustment_pct:"-10",payables_adjustment_pct:"10",expenses_adjustment_pct:"10"});
+ const [targetDraft,setTargetDraft]=useState({month:new Date().toISOString().slice(0,7),currency_code:"",target_net:""});
 
  const [healthReview,setHealthReview]=useState(null);const [reviewBusy,setReviewBusy]=useState(false);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Analytics request failed.");return data;};
  const load=useCallback(async()=>{
   if(!workspaceId)return;
-  const [r,c,s]=await Promise.all([
+  const [r,c,s,p]=await Promise.all([
    rpc("main_workspace_list_custom_reports",{p_workspace_id:workspaceId}),
    rpc("main_workspace_cashflow_forecast",{p_workspace_id:workspaceId}),
-   rpc("main_workspace_sales_analytics",{p_workspace_id:workspaceId})
+   rpc("main_workspace_sales_analytics",{p_workspace_id:workspaceId}),
+   rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"list",p_values:{}})
   ]);
   setReports(r.reports||[]);setForecast({rows:c.forecast||[],method:c.method||""});setSales(s.sales||[]);
+  setPlans({scenarios:p.scenarios||[],targets:p.targets||[]});
  },[workspaceId]);
  useEffect(()=>{if(["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message));},[load,user?.role]);
  const toggleMetric=m=>setMetrics(v=>v.includes(m)?v.filter(x=>x!==m):[...v,m]);
@@ -47,6 +53,14 @@ export default function WorkspaceAnalyticsPanel(){
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();setNotice(msg);await load();}catch(e){setError(e.message||"Operation failed.");}finally{setBusy(false);}};
  const save=()=>run(async()=>{await rpc("main_workspace_save_custom_report",{p_workspace_id:workspaceId,p_report_name:reportName,p_metrics:metrics,p_group_by:groupBy,p_date_window_days:Number(days)});setReportName("");},"Custom report saved.");
  const deleteReport=id=>run(()=>rpc("main_workspace_delete_custom_report",{p_workspace_id:workspaceId,p_report_id:id}),"Saved report deleted.");
+ const saveScenario=()=>run(async()=>{
+  const result=await rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"save_scenario",p_values:scenarioDraft});
+  setSelectedScenario(result.id);
+ },"Forecast scenario saved.");
+ const deleteScenario=id=>run(()=>rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"delete_scenario",p_values:{id}}),"Forecast scenario deleted.");
+ const saveTarget=()=>run(()=>rpc("main_workspace_forecast_plan",{p_workspace_id:workspaceId,p_action:"save_target",p_values:{...targetDraft,month:targetDraft.month+"-01"}}),"Monthly cash target saved.");
+ const scenarioRows=applyCashflowScenario(forecast.rows,plans.scenarios.find(item=>item.id===selectedScenario)||null,plans.targets);
+ const forecastCurrencies=[...new Set(forecast.rows.map(row=>row.currency))].sort();
 
  const runHealthReview=async()=>{
   if(!workspaceId)return;
@@ -98,19 +112,48 @@ export default function WorkspaceAnalyticsPanel(){
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[540px] text-left text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2">Group</th><th>Currency</th>{metrics.map(m=><th key={m} className="text-right">{m.replaceAll("_"," ")}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i} className="border-b"><td className="py-2">{r.group}</td><td>{r.currency}</td>{metrics.map(m=><td key={m} className="text-right tabular-nums">{Number(r[m]||0).toLocaleString(undefined,{maximumFractionDigits:2})}</td>)}</tr>)}{!rows.length&&<tr><td colSpan={metrics.length+2} className="py-4 text-center text-slate-500">Run a report to see results.</td></tr>}</tbody></table></div>
   <div className="mt-5 border-t pt-4"><h3 className="text-sm font-semibold">Saved reports</h3><div className="mt-2 space-y-2">{reports.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-xs"><button className="text-left font-semibold text-violet-700" onClick={()=>{setMetrics(r.metrics);setGroupBy(r.group_by);setDays(String(r.date_window_days));run(()=>runReport({metrics:r.metrics,groupBy:r.group_by,days:r.date_window_days}),"Saved report loaded.");}}>{r.report_name} · {r.group_by} · {r.date_window_days} days</button><button className={outline} disabled={busy} onClick={()=>deleteReport(r.id)}><Trash2 className="h-3.5 w-3.5"/></button></div>)}{!reports.length&&<p className="text-xs text-slate-500">No saved reports yet.</p>}</div></div>
   <div className="mt-5 border-t pt-4">
+   <h3 className="text-sm font-semibold">Forecast scenarios and cash targets</h3>
+   <p className="mt-1 text-xs text-slate-500">Adjust collections, supplier dues and operating expenses independently. These are planning assumptions, not changes to accounting records.</p>
+   <div className="mt-3 grid gap-3 rounded-xl border p-3 sm:grid-cols-2">
+    <div className="space-y-2">
+     <label className="block text-xs">Saved scenario<select className={input+" mt-1"} value={selectedScenario} onChange={event=>setSelectedScenario(event.target.value)}><option value="">Baseline (no adjustments)</option>{plans.scenarios.map(item=><option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+     <form className="space-y-2" onSubmit={event=>{event.preventDefault();saveScenario();}}>
+      <label className="block text-xs">Scenario name<input className={input+" mt-1"} required minLength={2} maxLength={80} value={scenarioDraft.name} onChange={event=>setScenarioDraft({...scenarioDraft,name:event.target.value})}/></label>
+      {[
+       ["receivables_adjustment_pct","Receivables change (%)"],
+       ["payables_adjustment_pct","Supplier dues change (%)"],
+       ["expenses_adjustment_pct","Expenses change (%)"]
+      ].map(([key,label])=><label className="block text-xs" key={key}>{label}<input className={input+" mt-1"} type="number" min="-100" max="300" step="0.01" required value={scenarioDraft[key]} onChange={event=>setScenarioDraft({...scenarioDraft,[key]:event.target.value})}/></label>)}
+      <button className={button} disabled={busy}>Save scenario</button>
+     </form>
+     {selectedScenario&&<button className={outline} disabled={busy} onClick={()=>deleteScenario(selectedScenario)}>Delete selected scenario</button>}
+    </div>
+    <form className="space-y-2" onSubmit={event=>{event.preventDefault();saveTarget();}}>
+     <strong className="text-xs">Monthly net cash target</strong>
+     <label className="block text-xs">Month<input className={input+" mt-1"} type="month" required value={targetDraft.month} onChange={event=>setTargetDraft({...targetDraft,month:event.target.value})}/></label>
+     <label className="block text-xs">Currency<select className={input+" mt-1"} required value={targetDraft.currency_code} onChange={event=>setTargetDraft({...targetDraft,currency_code:event.target.value})}><option value="">Choose forecast currency</option>{forecastCurrencies.map(code=><option key={code}>{code}</option>)}</select></label>
+     <label className="block text-xs">Target net cash<input className={input+" mt-1"} type="number" step="0.0001" required value={targetDraft.target_net} onChange={event=>setTargetDraft({...targetDraft,target_net:event.target.value})}/></label>
+     <button className={button} disabled={busy||!forecastCurrencies.length}>Save / update target</button>
+     <p className="text-[11px] text-slate-500">Targets are stored per workspace, month and currency. No cross-currency conversion is assumed.</p>
+    </form>
+   </div>
+   <div className="mt-2 space-y-1 text-xs">{plans.targets.map(target=><p key={target.id}>{String(target.month).slice(0,7)} · {target.currency_code} · Target {Number(target.target_net).toLocaleString(undefined,{maximumFractionDigits:4})}</p>)}</div>
+  </div>
+  <div className="mt-5 border-t pt-4">
    <h3 className="text-sm font-semibold">3-month cash-flow forecast</h3>
+   <p className="mt-1 text-xs text-slate-500">{selectedScenario?("Scenario: "+(plans.scenarios.find(item=>item.id===selectedScenario)?.name||"Selected")):"Baseline forecast"} · target variance = scenario estimate minus target.</p>
    {forecast.method&&<p className="mt-1 text-xs text-slate-500">{forecast.method}</p>}
    <div className="mt-2 overflow-x-auto">
     <table className="w-full min-w-[650px] text-xs">
      <thead><tr className="border-b text-slate-500">
       <th className="py-2 text-left">Month</th><th className="text-left">Currency</th>
       <th className="text-right">Receivables</th><th className="text-right">Supplier dues</th>
-      <th className="text-right">Projected expenses</th><th className="text-right">Net estimate</th>
+      <th className="text-right">Projected expenses</th><th className="text-right">Baseline net</th><th className="text-right">Scenario net</th><th className="text-right">Target</th><th className="text-right">Variance</th>
      </tr></thead>
-     <tbody>{forecast.rows.map(r=><tr key={r.month+"-"+r.currency} className="border-b">
+     <tbody>{scenarioRows.map(r=><tr key={r.month+"-"+r.currency} className="border-b">
       <td className="py-2">{String(r.month).slice(0,7)}</td><td>{r.currency}</td>
-      {[r.expected_receivables,r.expected_payables,r.projected_expenses,r.projected_net].map((value,index)=>
-       <td key={index} className="text-right tabular-nums">{value==null?"—":Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}</td>)}
+      {[r.expected_receivables,r.expected_payables,r.projected_expenses,r.projected_net,r.scenario_projected_net,r.target_net,r.target_variance].map((value,index)=>
+       <td key={index} className="text-right tabular-nums">{value==null?"—":Number(value).toLocaleString(undefined,{maximumFractionDigits:4})}</td>)}
      </tr>)}</tbody>
     </table>
    </div>
