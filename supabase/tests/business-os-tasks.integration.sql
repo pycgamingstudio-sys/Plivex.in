@@ -153,6 +153,12 @@ begin
     or (select count(*) from public.workspace_task_dependencies where workspace_id=v_work and task_id=v_first)<>1 then
     raise exception 'Assigned employee could not read project execution records';
   end if;
+  v_result:=public.main_workspace_project_execution(v_work,'list',jsonb_build_object('project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true'
+    or jsonb_array_length(v_result#>'{data,workload}')<>1
+    or v_result#>>'{data,workload,0,user_id}'<>v_staff::text then
+    raise exception 'Employee workload view exposed other members or omitted own workload: %',v_result;
+  end if;
   v_result:=public.main_workspace_project_execution('qa-business-other','list','{}',gen_random_uuid());
   if v_result->>'ok' is distinct from 'false' then raise exception 'Cross-workspace project report was allowed'; end if;
 
