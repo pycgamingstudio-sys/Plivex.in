@@ -38,6 +38,10 @@ test("campaigns expose saved audiences, contact validation, suppression and laun
   assert.match(campaigns, /customer\?\.phone/);
   assert.match(campaigns, /Suppressed contacts/);
   assert.match(campaigns, /Launch readiness checklist/);
+  assert.match(campaigns, /A\/B testing/);
+  assert.match(campaigns, /Event-triggered campaign rules/);
+  assert.match(campaigns, /marketing.readiness/);
+  assert.match(campaigns, /SMS — provider not connected/);
 });
 
 test("support terminology includes stable IDs, priority order and SLA countdowns", async () => {
@@ -46,6 +50,9 @@ test("support terminology includes stable IDs, priority order and SLA countdowns
   assert.match(support, /Urgent → High → Normal → Low/);
   assert.match(support, /Overdue by/);
   assert.match(support, /Assignee:/);
+  assert.match(support, /in_progress/);
+  assert.match(support, /linked_invoice_id/);
+  assert.match(support, /sla_escalated_at/);
 });
 
 test("customer portal shows account identity and a return path", async () => {

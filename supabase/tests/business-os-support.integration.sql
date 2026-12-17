@@ -48,6 +48,7 @@ declare
   v_ticket uuid;
   v_payload jsonb;
   v_result jsonb;
+  v_status text;
 begin
   perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000012',true);
   v_result:=public.main_workspace_support_portal(v_global,v_a,'create','{"subject":"Order question","body":"Where is the parcel?"}',v_key);
@@ -72,6 +73,11 @@ begin
   if not exists(select id from public.workspace_support_tickets where id=v_ticket and sla_due_at=created_at+interval '4 hours') then
     raise exception 'SLA did not update with priority';
   end if;
+  foreach v_status in array array['open','in_progress','waiting','resolved','closed'] loop
+    v_result:=public.main_workspace_support_command(v_workspace,'set_status',v_payload||jsonb_build_object('status',v_status),gen_random_uuid());
+    if v_result->>'ok' is distinct from 'true' then raise exception 'Ticket lifecycle status % was rejected: %',v_status,v_result; end if;
+  end loop;
+  perform public.main_workspace_support_command(v_workspace,'set_status',v_payload||'{"status":"open"}',gen_random_uuid());
   v_result:=public.main_workspace_support_customer_history(v_workspace,v_ticket);
   if v_result#>>'{customer,name}' is distinct from 'Customer A' then raise exception 'Customer history mismatch: %',v_result; end if;
   if public.main_workspace_task_command(v_workspace,'create_task',
