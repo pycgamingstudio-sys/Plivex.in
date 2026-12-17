@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { Link } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 import { documentExpiryState, filterEmployees, safeDocumentFilename } from "./hrModel";
@@ -242,7 +243,10 @@ export default function WorkspaceHRManagement() {
           <h1 className="mt-1 text-2xl font-bold text-slate-950">Human Resources</h1>
           <p className="mt-1 text-sm text-slate-600">Employee records, attendance, leave, shifts and secure documents.</p>
         </div>
-        <Button className={buttonClass} variant="outline" onClick={() => setRefreshKey((value) => value + 1)}>Refresh records</Button>
+        <div className="flex flex-wrap gap-2">
+          <Link to="/workspace/payroll" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">Open Payroll</Link>
+          <Button className={buttonClass} variant="outline" onClick={() => setRefreshKey((value) => value + 1)}>Refresh records</Button>
+        </div>
       </header>
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</div>}
