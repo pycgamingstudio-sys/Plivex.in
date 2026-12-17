@@ -129,7 +129,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
       if(!data?.ok) throw new Error(data?.reason||"Purchase order could not be created.");
       setPo({supplierId:"",supplier:"",reference:"",expected:"",notes:"",items:[{stockId:"",quantity:"1",unitCost:""}]});
       setPurchaseOrderKey(newKey());
-    },"Purchase order created with "+items.length+" line(s).");
+    },"Purchase order created with "+po.items.length+" line(s).");
   };
 
   const receiveGoods=(e)=>{
