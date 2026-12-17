@@ -10,6 +10,7 @@ const listInvoices = read("../../../supabase/functions/list-invoices/index.ts");
 const statusFunction = read("../../../supabase/functions/set-invoice-status/index.ts");
 const stores = read("../../lib/stores.js");
 const sales = read("../../components/dashboard/SalesTab.jsx");
+const bankUi = read("../../components/workspace/WorkspaceBankAccounting.jsx");
 const paymentLogs = read("../../pages/PaymentLogs.jsx");
 
 test("Main Workspace payment ledger is workspace-scoped, append-only and idempotent", () => {
@@ -36,8 +37,8 @@ test("bank statement credits settle invoices through the canonical Main Workspac
   assert.match(bankBridge, /main_workspace_list_bank_payment_invoices/);
   assert.match(bankBridge, /allocation_exceeds_unallocated_bank_amount/);
   assert.match(bankBridge, /partially_matched/);
-  assert.match(sales, /main_workspace_list_bank_payment_invoices/);
-  assert.match(sales, /main_workspace_allocate_bank_credit_to_main_invoice/);
+  assert.match(bankUi, /main_workspace_list_bank_payment_invoices/);
+  assert.match(bankUi, /main_workspace_allocate_bank_credit_to_main_invoice/);
 });
 
 test("invoice list and workspace mapper expose persisted payment history and balances", () => {
