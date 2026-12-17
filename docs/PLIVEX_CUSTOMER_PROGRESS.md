@@ -131,3 +131,32 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Updated `WorkspaceCRMPanel.jsx` to use explainable scoring, lead views, and required loss reasons.
 - Added CRM source-contract coverage for the new lead behavior.
 - All work remains isolated to `feat/customer-ultimate`; PR #464 stays draft and unmerged.
+
+
+## Part 4 — Pipeline: implementation complete on feature branch
+
+### Existing capability audit and delivered behavior
+- Reused the existing workspace-scoped `workspace_sales_pipelines` and `workspace_sales_deals` model; deals remain linked to canonical workspace leads rather than duplicating customer identity or deal value.
+- Configurable pipeline names, ordered stages, open/won/lost outcomes, stage probability defaults, required-field gates, scoring weights, assignment pools, and optional public lead capture remain backed by the existing authenticated RPCs.
+- Server-side pipeline configuration validates stage definitions, scoring keys, assignment-pool membership, and protects stages that still contain active deals.
+- Server-side deal saves validate workspace permissions, lead/pipeline membership, required stage fields, lost reasons, active owner membership, and assignment rotation. Saves are idempotent using a caller request key.
+- Deal updates preserve expected close date, probability, owner, lost reason, and canonical lead linkage. Won/lost outcomes force 100%/0% probability.
+- Stage transitions append rows to the workspace-scoped stage-history table. Authenticated clients have read-only access; history is not directly mutable by clients.
+- Pipeline reporting provides currency-separated weighted value, salesperson totals, explainable qualification score, lost-reason summaries, and funnel conversion based on audited stage visits.
+- Existing deal health UI had been checking a `risk` property that the report RPC did not return. Added `src/global/crm/pipeline-health.js` to derive overdue and 14+-day stale open-deal alerts from persisted deal timestamps and the report's canonical deal summaries. Closed deals are excluded and overdue status takes precedence.
+- Added deterministic unit coverage for overdue, stale, closed, missing-summary, and configurable staleness-window cases.
+
+### Verification gates
+- [x] Existing pipeline schema, RPCs, UI, stage history, permissions, report and funnel contracts audited before changing code.
+- [x] Pipeline deal health calculation and unit tests added.
+- [x] `npm run test:global` passed on exact head `7f980668ec931ae611040aa61b485d5cf7ab9dba`.
+- [x] Lint, type-check, standard build, unified single-app build, and mocked public/authenticated browser workflows passed on the same head.
+- [x] Migration-branch validation, Edge Function type checks, desktop/mobile browser smoke tests, CodeQL, Global Foundation CI, and PR preview deployment passed on the same head.
+- [ ] Real signed-in workspace acceptance with production-like users and records remains separate; no live customer data was changed.
+- [ ] No production migration or Edge Function deployment was performed.
+
+### 2026-12-17 — Part 4 pipeline health correction
+- Added `src/global/crm/pipeline-health.js` and `pipeline-health.test.mjs`.
+- Updated `WorkspacePipelines.jsx` to use persisted deal timestamps for overdue and stale alerts instead of relying on a report field that does not exist.
+- Final CI head: `7f980668ec931ae611040aa61b485d5cf7ab9dba`; all five workflows succeeded.
+- PR #464 remains draft/open and unmerged. All work remains on `feat/customer-ultimate`.
