@@ -69,6 +69,8 @@ test("UAE payroll run calculation uses country-specific employee data and blocks
   assert.match(sql, /main_workspace_hr_uae_payroll_calculate/);
   assert.match(sql, /uae_employee_profile_required/);
   assert.match(sql, /full_period_employment_contract_required/);
+  assert.match(sql, /uae_payroll_requires_aed_workspace_currency/);
+  assert.match(sql, /uae_payroll_currency_locked_by_history/);
   assert.match(sql, /main_workspace_hr_uae_pension_preview/);
   assert.match(sql, /verified_pension_rule_required_for_employee/);
   assert.match(sql, /hr\.uae\.payroll\.calculate/);
