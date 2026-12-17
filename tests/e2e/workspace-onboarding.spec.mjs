@@ -467,7 +467,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByLabel("New audience name").fill("Retail launch audience");
       await page.getByRole("button",{name:"Save audience"}).click();
       await expect(page.getByText("Saved audiences (1)")).toBeVisible();
-      await page.getByLabel("Template name").fill("Retail launch template");
+      await page.getByLabel("Template name", { exact: true }).fill("Retail launch template");
       await page.getByLabel("Subject").fill("Retail launch");
       await page.getByLabel("Message").fill("New collection available.");
       await page.getByRole("button",{name:"Save template"}).click();
@@ -580,9 +580,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByPlaceholder("supplier record ID")).toHaveValue(vendorId);
       await expect(page.getByRole("button", { name: "Share with supplier" })).toBeVisible();
       await page.getByRole("button", { name: "Share with supplier" }).click();
-      if (await page.getByRole("button", { name: "Confirm", exact: true }).count()) {
-        await page.getByRole("button", { name: "Confirm", exact: true }).click();
-      }
+      await page.getByRole("button", { name: "Share file", exact: true }).click();
       await expect(page.getByText("File shared with the supplier.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Remove supplier access" })).toBeVisible();
       await page.goto("/supplier-portal");
