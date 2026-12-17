@@ -158,7 +158,7 @@ export default function WorkspaceSupport() {
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <form onSubmit={simpleForm("create_ticket")} className="grid gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2">
       <label>Subject<input required name="subject" maxLength={160} className={field} /></label>
-      {canManage ? <label>Customer (optional)<select name="customer_id" defaultValue={customerId || ""} className={field}><option value="">No customer linked</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.name}{customer.company?" · "+customer.company:""}</option>)}</select></label> : customerId && <input type="hidden" name="customer_id" value={customerId}/ >}
+      {canManage ? <label>Customer (optional)<select name="customer_id" defaultValue={customerId || ""} className={field}><option value="">No customer linked</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.name}{customer.company?" · "+customer.company:""}</option>)}</select></label> : customerId && <input type="hidden" name="customer_id" value={customerId} />}
       <label>Priority<select name="priority" defaultValue="normal" className={field}>
         {["low", "normal", "high", "urgent"].map(priority => <option key={priority}>{priority}</option>)}</select></label>
       <label className="sm:col-span-2">Initial note<textarea name="body" maxLength={6000} className={field} /></label>
