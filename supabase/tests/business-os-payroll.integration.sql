@@ -40,7 +40,7 @@ set local role authenticated;
 do $$
 declare w text:='qa-contracts'; actor uuid:=auth.uid(); emp uuid:=gen_random_uuid();rid uuid:=gen_random_uuid(); rule_id uuid; kind text; rule_input jsonb;
  acct text:='eeeeeeee-0000-4000-8000-000000000004'; staff text:='eeeeeeee-0000-4000-8000-000000000005';req jsonb;
- dept uuid:=gen_random_uuid(); non_login_emp uuid:=gen_random_uuid(); shift_id uuid:=gen_random_uuid(); leave_type_id uuid:=gen_random_uuid(); can_manage boolean;
+ dept uuid:=gen_random_uuid(); non_login_emp uuid:=gen_random_uuid(); shift_id uuid:=gen_random_uuid(); leave_type_id uuid:=gen_random_uuid(); can_manage boolean; storage_visible integer; docs_visible integer; own_docs integer;
 begin
  select public.main_workspace_hr_can_manage(w) into can_manage;
  if not can_manage then raise exception 'HR administrator permission was not detected'; end if;
@@ -83,8 +83,12 @@ begin
   jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-01','ends_on','2026-04-03'));
  perform set_config('request.jwt.claim.sub',staff,true);
  if public.main_workspace_hr_can_manage(w) then raise exception 'non-HR employee received HR manage permission'; end if;
- if (select count(*) from storage.objects where bucket_id='workspace-hr-documents')<>1 then
-  raise exception 'employee document storage exposed another employee file or hid its own file';
+ select count(*) into storage_visible from storage.objects where bucket_id='workspace-hr-documents';
+ select count(*) into docs_visible from public.workspace_hr_employee_documents where workspace_id=w;
+ select count(*) into own_docs from public.workspace_hr_employee_documents where workspace_id=w and employee_id=emp;
+ if storage_visible<>1 then
+  raise exception 'employee document visibility mismatch: storage %, metadata %, own metadata %, manager %',
+   storage_visible,docs_visible,own_docs,public.main_workspace_hr_can_manage(w);
  end if;
  begin
   perform public.main_workspace_hr_lifecycle_command(w,'department',gen_random_uuid(),jsonb_build_object('name','Staff Must Not Create Departments'));
