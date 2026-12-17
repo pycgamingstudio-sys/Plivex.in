@@ -12,7 +12,8 @@ insert into auth.users(id,email) values
  ('eeeeeeee-0000-4000-8000-000000000007','qa-uae-owner@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000008','qa-uae-creator@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000009','qa-uae-reviewer@example.test'),
- ('eeeeeeee-0000-4000-8000-000000000010','qa-uae-approver@example.test')
+ ('eeeeeeee-0000-4000-8000-000000000010','qa-uae-approver@example.test'),
+ ('eeeeeeee-0000-4000-8000-000000000011','qa-uae-staff@example.test')
 on conflict(id) do nothing;
 set local session_replication_role=origin;
 select set_config('request.jwt.claim.role','service_role',true);
@@ -26,7 +27,8 @@ insert into public.profiles(id,role,workspace_id,email,full_name) values
  ('eeeeeeee-0000-4000-8000-000000000007','admin','qa-uae','qa-uae-owner@example.test','UAE QA owner'),
  ('eeeeeeee-0000-4000-8000-000000000008','accountant','qa-uae','qa-uae-creator@example.test','UAE QA rule creator'),
  ('eeeeeeee-0000-4000-8000-000000000009','accountant','qa-uae','qa-uae-reviewer@example.test','UAE QA reviewer'),
- ('eeeeeeee-0000-4000-8000-000000000010','admin','qa-uae','qa-uae-approver@example.test','UAE QA approver');
+ ('eeeeeeee-0000-4000-8000-000000000010','admin','qa-uae','qa-uae-approver@example.test','UAE QA approver'),
+ ('eeeeeeee-0000-4000-8000-000000000011','employee','qa-uae','qa-uae-staff@example.test','UAE QA employee');
 insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by) values
  ('qa-contracts','IN','en-IN','INR','eeeeeeee-0000-4000-8000-000000000001'),
  ('qa-contract-other','SG','en-SG','SGD','eeeeeeee-0000-4000-8000-000000000003'),
@@ -44,7 +46,7 @@ insert into public.workspace_members(membership_key,workspace_id,user_id,owner_i
  ('qa-uae-approver','qa-uae','eeeeeeee-0000-4000-8000-000000000010','eeeeeeee-0000-4000-8000-000000000007','qa-uae-approver@example.test','UAE QA approver','admin','active'),
  ('qa-uae-creator','qa-uae','eeeeeeee-0000-4000-8000-000000000008','eeeeeeee-0000-4000-8000-000000000007','qa-uae-creator@example.test','UAE QA rule creator','accountant','active'),
  ('qa-uae-reviewer','qa-uae','eeeeeeee-0000-4000-8000-000000000009','eeeeeeee-0000-4000-8000-000000000007','qa-uae-reviewer@example.test','UAE QA reviewer','accountant','active'),
- ('qa-uae-staff','qa-uae','eeeeeeee-0000-4000-8000-000000000005','eeeeeeee-0000-4000-8000-000000000007','hr-staff@example.test','QA Employee','employee','active')
+ ('qa-uae-staff','qa-uae','eeeeeeee-0000-4000-8000-000000000011','eeeeeeee-0000-4000-8000-000000000007','qa-uae-staff@example.test','UAE QA employee','employee','active')
 on conflict do nothing;
 
 insert into public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active) values
@@ -228,7 +230,7 @@ declare
  approver_id uuid:='eeeeeeee-0000-4000-8000-000000000010';
  accountant_id uuid:='eeeeeeee-0000-4000-8000-000000000008';
  reviewer_id uuid:='eeeeeeee-0000-4000-8000-000000000009';
- staff_id uuid:='eeeeeeee-0000-4000-8000-000000000005';
+ staff_id uuid:='eeeeeeee-0000-4000-8000-000000000011';
  colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000009';
  expat_id uuid:=gen_random_uuid(); national_id uuid:=gen_random_uuid();
  v_run_id uuid:=gen_random_uuid(); provider_id uuid:=gen_random_uuid(); rule_id uuid:=gen_random_uuid();
@@ -312,7 +314,7 @@ do $uae_finalize$
 declare
  w text:='qa-uae'; owner_id uuid:='eeeeeeee-0000-4000-8000-000000000007';
  reviewer_id uuid:='eeeeeeee-0000-4000-8000-000000000009';
- staff_id uuid:='eeeeeeee-0000-4000-8000-000000000005';
+ staff_id uuid:='eeeeeeee-0000-4000-8000-000000000011';
  colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000009';
  expat_id uuid:=current_setting('test.uae_expat')::uuid;
  national_id uuid:=current_setting('test.uae_national')::uuid;
