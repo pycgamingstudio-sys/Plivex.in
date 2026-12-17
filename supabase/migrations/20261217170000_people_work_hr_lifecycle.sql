@@ -208,6 +208,10 @@ create trigger hr_shift_assignment_no_overlap before insert or update on public.
 create or replace function business_access.guard_hr_leave_overlap()
 returns trigger language plpgsql set search_path=pg_catalog,public as $$
 begin
+ if new.deleted_at is null and new.status in ('requested','approved') and not exists(
+  select 1 from public.workspace_hr_employees e where e.workspace_id=new.workspace_id and e.id=new.employee_id
+   and e.deleted_at is null and e.employment_status<>'terminated'
+ ) then raise exception 'hr_employee_not_active'; end if;
  if new.deleted_at is null and new.status in ('requested','approved') and exists(
   select 1 from public.workspace_hr_leave_requests r
   where r.workspace_id=new.workspace_id and r.employee_id=new.employee_id
@@ -326,12 +330,16 @@ begin
    coalesce(nullif(v->>'break_minutes','')::smallint,0),
    coalesce(string_to_array(v->>'days_of_week',',')::smallint[],array[1,2,3,4,5]::smallint[]),actor);
  when 'shift_assign' then
-  if emp is null or not exists(select 1 from public.workspace_hr_shifts s
+  if emp is null or not exists(select 1 from public.workspace_hr_employees e
+   where e.workspace_id=w and e.id=emp and e.deleted_at is null and e.employment_status<>'terminated')
+   or not exists(select 1 from public.workspace_hr_shifts s
    where s.workspace_id=w and s.id=nullif(v->>'shift_id','')::uuid and s.active) then raise exception 'employee_or_active_shift_required'; end if;
   insert into public.workspace_hr_shift_assignments(id,workspace_id,employee_id,shift_id,starts_on,ends_on,created_by)
   values(k,w,emp,(v->>'shift_id')::uuid,(v->>'starts_on')::date,nullif(v->>'ends_on','')::date,actor);
  when 'leave_request' then
-  if emp is null or not exists(select 1 from public.workspace_hr_leave_types t
+  if emp is null or not exists(select 1 from public.workspace_hr_employees e
+   where e.workspace_id=w and e.id=emp and e.deleted_at is null and e.employment_status<>'terminated')
+   or not exists(select 1 from public.workspace_hr_leave_types t
    where t.workspace_id=w and t.id=nullif(v->>'leave_type_id','')::uuid and t.deleted_at is null) then
    raise exception 'employee_or_leave_type_required';
   end if;
