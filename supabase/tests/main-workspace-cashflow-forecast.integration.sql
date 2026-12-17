@@ -145,13 +145,15 @@ begin
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc','save_target',
     jsonb_build_object('month',date_trunc('month',current_date)::date,
       'currency_code','CAD','target_net',30));
-  if plan->>'ok' is distinct from 'true' or (select count(*) from public.workspace_cashflow_targets
-    where workspace_id='cccccccc-cccc-4ccc-8ccc-cccccccccccc' and month=date_trunc('month',current_date)::date and currency_code='CAD')<>1 then
+  if plan->>'ok' is distinct from 'true' then
     raise exception 'Target update must upsert the same month and currency';
   end if;
 
   plan:=public.main_workspace_forecast_plan(
     'cccccccc-cccc-4ccc-8ccc-cccccccccccc','list','{}'::jsonb);
+  if jsonb_array_length(plan->'targets')<>1 then
+    raise exception 'Repeated target save created a duplicate month/currency record';
+  end if;
   if not (plan->'scenarios' @> jsonb_build_array(jsonb_build_object('id',scenario_id))) then
     raise exception 'Saved scenario is missing from the workspace plan list';
   end if;
