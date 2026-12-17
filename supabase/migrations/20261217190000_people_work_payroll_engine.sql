@@ -123,7 +123,7 @@ begin
   insert into public.workspace_hr_payslips(workspace_id,country_code,employee_id,run_id,gross,deductions,employer_cost,net,breakdown,created_by)
   values(w,'AE',employee.id,rid,gross,deductions,employer,net,
    jsonb_build_object(
-    'employee_code',employee.employee_code,'basic_salary',employee.basic_salary,
+    'period',run_row.period,'employee_code',employee.employee_code,'basic_salary',employee.basic_salary,
     'fixed_allowances',employee.housing_allowance+employee.transport_allowance+employee.other_fixed_allowances,
     'variable_earnings',additions,'other_deductions',item_deductions,
     'employee_pension',employee_pension,'employer_pension',employer_pension,
