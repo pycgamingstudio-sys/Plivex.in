@@ -51,7 +51,7 @@ begin
  perform public.main_workspace_hr_lifecycle_command(w,'shift',shift_id,
   jsonb_build_object('name','QA Day Shift','starts_at','09:00','ends_at','17:00','timezone','Asia/Kolkata','break_minutes',30,'days_of_week','0,1,2,3,4,5,6'));
  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
-  jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on',(current_date-100)::text,'ends_on',(current_date+100)::text'));
+  jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on',(current_date-100)::text,'ends_on',(current_date+100)::text));
  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
   jsonb_build_object('employee_id',emp,'shift_id',shift_id,'starts_on',(current_date-1)::text,'ends_on',(current_date+1)::text));
  begin
