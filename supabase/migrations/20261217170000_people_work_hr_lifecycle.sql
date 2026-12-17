@@ -115,7 +115,7 @@ alter table public.workspace_hr_attendance
   foreign key(workspace_id,shift_assignment_id) references public.workspace_hr_shift_assignments(workspace_id,id);
 
 create function business_access.attach_hr_attendance_shift()
-returns trigger language plpgsql set search_path=pg_catalog,public as $
+returns trigger language plpgsql set search_path=pg_catalog,public as $hr_attendance_shift$
 begin
  if not exists(select 1 from public.workspace_hr_employees e
   where e.workspace_id=new.workspace_id and e.id=new.employee_id and e.deleted_at is null
@@ -130,7 +130,7 @@ begin
   order by a.starts_on desc,a.created_at desc limit 1;
  end if;
  return new;
-end; $;
+end; $hr_attendance_shift$;
 revoke all on function business_access.attach_hr_attendance_shift() from public,anon,authenticated;
 create trigger hr_attendance_employee_and_shift before insert on public.workspace_hr_attendance
  for each row execute function business_access.attach_hr_attendance_shift();
