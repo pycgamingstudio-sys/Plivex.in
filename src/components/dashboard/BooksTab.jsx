@@ -94,7 +94,7 @@ export default function BooksTab() {
     } finally {
       setLoading(false);
     }
-  }, [workspaceId, from, to]);
+  }, [workspaceId, from, to, showZeroBalances]);
 
   useEffect(() => { load(); }, [load]);
 
