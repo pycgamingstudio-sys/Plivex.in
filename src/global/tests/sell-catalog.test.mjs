@@ -71,3 +71,11 @@ test("sales orders reuse saved services and stock records and reload when role a
   assert.match(salesDocuments, /stock\?\.price/);
   assert.match(salesDocuments, /\},\[workspaceId,canHandleChallans\]\)/);
 });
+
+test("interrupted draft sales-order setup can be completed without creating a duplicate", () => {
+  assert.match(salesDocuments, /Complete or edit draft details/);
+  assert.match(salesDocuments, /main_workspace_set_sales_order_addresses/);
+  assert.match(salesDocuments, /main_workspace_link_sales_order_quotation/);
+  assert.match(salesDocuments, /does not create another order/);
+  assert.match(salesDocuments, /\[workspaceId,canHandleChallans\]/);
+});
