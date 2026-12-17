@@ -22,7 +22,7 @@ test("selecting a CRM client fills invoice contact and company fields separately
 
 test("duplicate detection checks normalized email, phone and contact/company pair", () => {
   assert.equal(findDuplicateClient(clients, { name: "Other", email: " ALEX@NORTHWIND.TEST " }).id, "1");
-  assert.equal(findDuplicateClient(clients, { name: "Other", phone: "07700-900123" }).id, "1");
+  assert.equal(findDuplicateClient(clients, { name: "Other", phone: "+44-7700-900123" }).id, "1");
   assert.equal(findDuplicateClient(clients, { name: "alex morgan", company: "northwind" }).id, "1");
   assert.equal(findDuplicateClient(clients, { name: "Alex Morgan", company: "Northwind" }, "1"), null);
 });
