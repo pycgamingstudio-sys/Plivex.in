@@ -207,7 +207,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
             <input className={field+" mt-1"} placeholder="Supplier quote / reference" value={po.reference} onChange={e=>setPo(current=>({...current,reference:e.target.value}))}/>
           </label>
           <label className="text-xs font-semibold text-slate-600">Expected delivery
-            <input type="date" className={field+" mt-1"} value={po.expected} onChange={e=>setPo(current=>({...current,expected:e.target.value}))}/>
+            <input type="date" min={localDate()} className={field+" mt-1"} value={po.expected} onChange={e=>setPo(current=>({...current,expected:e.target.value}))}/>
           </label>
         </div>
         {!supplierLoading&&!suppliers.length&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">No approved suppliers are available yet. Complete supplier onboarding and approve a supplier before creating a purchase order. <a href="/platform/operations/supplier-portal" className="font-semibold underline">Open supplier management</a>.</p>}
