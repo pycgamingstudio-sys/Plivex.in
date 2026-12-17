@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/currency";
+import WorkspaceInventoryCounts from "@/components/workspace/WorkspaceInventoryCounts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import { ArrowLeftRight, ClipboardList, History, Plus, RefreshCw, Warehouse as WarehouseIcon } from "lucide-react";
@@ -178,7 +179,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
       && (!movementFrom||day>=movementFrom)
       && (!movementTo||day<=movementTo);
   }).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)),[movements,movementQuery,movementType,movementFrom,movementTo,productName]);
-  const tabs=[["warehouses","Stock & warehouses",WarehouseIcon],["transfers","Transfers",ArrowLeftRight],["purchasing","Purchase orders",ClipboardList],["history","Movement history",History]];
+  const tabs=[["warehouses","Stock & warehouses",WarehouseIcon],["transfers","Transfers",ArrowLeftRight],["counts","Stock counts",ClipboardList],["purchasing","Purchase orders",ClipboardList],["history","Movement history",History]];
 
   return <div className="space-y-5">
     <div className="overflow-hidden rounded-2xl border border-[#E7E2F2] bg-white shadow-sm">
@@ -200,6 +201,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     </div>
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
+    {tab==="counts"&&<WorkspaceInventoryCounts user={user} warehouses={warehouses} stock={stock}/>}
 
     {tab==="purchasing"&&<>
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">Purchase order register</h3><p className="text-xs text-slate-500">Supplier commitments, partial receipts and incoming stock.</p></div><div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setShowReceiptForm(v=>!v)}>Receive goods</button><button type="button" className={primary+" inline-flex items-center gap-2"} onClick={()=>setShowOrderForm(v=>!v)}><Plus className="h-4 w-4"/>{showOrderForm?"Close form":"New purchase order"}</button></div></div>
