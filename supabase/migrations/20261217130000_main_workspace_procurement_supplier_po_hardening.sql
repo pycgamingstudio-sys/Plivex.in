@@ -82,10 +82,6 @@ begin
   if not found then
     return jsonb_build_object('ok',false,'reason','approved_supplier_required');
   end if;
-  if lower(btrim(v_supplier.supplier_name))<>lower(btrim(p_supplier_name)) then
-    return jsonb_build_object('ok',false,'reason','supplier_identity_mismatch');
-  end if;
-
   v_fingerprint:=md5(jsonb_build_object(
     'supplier_id',p_supplier_id,
     'supplier_name',btrim(p_supplier_name),
@@ -109,6 +105,9 @@ begin
 
   if v_supplier.status<>'approved' then
     return jsonb_build_object('ok',false,'reason','approved_supplier_required');
+  end if;
+  if lower(btrim(v_supplier.supplier_name))<>lower(btrim(p_supplier_name)) then
+    return jsonb_build_object('ok',false,'reason','supplier_identity_mismatch');
   end if;
 
   insert into public.purchase_orders(
