@@ -8,6 +8,7 @@ const stock = read("../../components/dashboard/StockTab.jsx");
 const stores = read("../../lib/stores.js");
 const records = read("../../../supabase/functions/workspace-records/index.ts");
 const registry = read("../../lib/moduleRegistry.js");
+const quotation = read("../../components/dashboard/sales/QuotationModal.jsx");
 
 test("Sell Items & Services composes the canonical workspace stock and service records", () => {
   assert.match(page, /import StockTab from "@\/components\/dashboard\/StockTab"/);
@@ -40,4 +41,14 @@ test("Sell service editor validates rates and remains country-aware without owni
 
 test("Sell module registry continues to expose the single Items & Services route", () => {
   assert.match(registry, /entry\("catalog",\s*"sell",\s*"Items & services",\s*"\/service-catalog"/);
+});
+
+test("quotations can select saved products and services without changing the tax calculation contract", () => {
+  assert.match(quotation, /loadList\(KEYS\.stock\)/);
+  assert.match(quotation, /loadList\(KEYS\.services\)/);
+  assert.match(quotation, /selectCatalogItem/);
+  assert.match(quotation, /catalogRef: record\.id, catalogType: type/);
+  assert.match(quotation, /unit_price_minor: toMinor\(item\.rate\)/);
+  assert.match(quotation, /items: form\.items/);
+  assert.match(quotation, /workspace-quotation-tax/);
 });
