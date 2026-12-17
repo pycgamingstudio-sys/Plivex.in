@@ -45,3 +45,14 @@
 
 .plivex-dashboard.dark .plivex-tasks-page :is(.task-create, .task-project, .task-discussion, [data-task-column]) { background: #1f2937; border-color: #3a4b63; }
 .plivex-dashboard.dark .plivex-tasks-page :is(a, .task-record > button, label) { color: #b6caff; }
+
+.plivex-tasks-page .task-project-execution { background: #ffffff; }
+.plivex-dashboard.dark .plivex-tasks-page .task-project-execution {
+  background: #1f2937;
+  border-color: #3a4b63;
+}
+.plivex-dashboard.dark .plivex-tasks-page .task-project-execution :is(input, select, button) {
+  background-color: #111827;
+  color: #e5edf8;
+  border-color: #475569;
+}
