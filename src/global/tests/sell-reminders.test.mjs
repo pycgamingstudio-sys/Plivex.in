@@ -30,7 +30,7 @@ test("automatic reminders create a versioned five-stage schedule and cancel it w
     assert.ok(settings.includes(stage), "reminder stage: " + stage);
   }
   assert.match(settings, /reminder_schedule_version/);
-  assert.match(settings, /status: enabled \? "scheduled"/);
+  assert.match(settings, /status: addDays\(invoice\.due_date, offset\) < today \? "cancelled" : "scheduled"/);
   assert.match(settings, /"cancelled"/);
   assert.match(scheduler, /schedule_version/);
   assert.match(scheduler, /attempt_count/);
