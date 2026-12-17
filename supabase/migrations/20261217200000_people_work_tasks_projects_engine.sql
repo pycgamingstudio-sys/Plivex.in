@@ -118,6 +118,8 @@ begin
         where d.workspace_id=p_workspace_id and d.deleted_at is null
           and (v_project is null or (t.project_id=v_project and p.project_id=v_project))
           and (v_manage or t.created_by=v_actor or t.assignee=v_actor)
+          and business_access.business_task_link_visible(p_workspace_id,t.linked_entity_type,t.linked_entity_id)
+          and business_access.business_task_link_visible(p_workspace_id,p.linked_entity_type,p.linked_entity_id)
       ),'[]'::jsonb),
       'workload',coalesce((select jsonb_agg(jsonb_build_object(
         'user_id',m.user_id,'name',m.name,
@@ -132,6 +134,7 @@ begin
         join public.workspace_settings s on s.workspace_id=m.workspace_id
         left join public.workspace_tasks t on t.workspace_id=m.workspace_id and t.assignee=m.user_id
           and t.deleted_at is null and (v_project is null or t.project_id=v_project)
+          and business_access.business_task_link_visible(p_workspace_id,t.linked_entity_type,t.linked_entity_id)
         where m.workspace_id=p_workspace_id and m.status='active'
           and (v_manage or m.user_id=v_actor)
         group by m.user_id,m.name,s.country_code
@@ -217,7 +220,7 @@ begin
     insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
       values(p_workspace_id,v_actor,'tasks.project.'||p_action,
         case when p_action like '%milestone%' then 'project_milestone' else 'task_dependency' end,
-        coalesce(v_milestone,v_task,p_workspace_id::uuid)::text,
+        coalesce(v_milestone,v_task)::text,
         coalesce(v_result,'{}'::jsonb));
   end if;
   return jsonb_build_object('ok',true,'changed',v_changed,'data',v_result);
