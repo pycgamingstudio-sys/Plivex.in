@@ -1,0 +1,43 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const page = read("../../pages/ServiceCatalog.jsx");
+const stock = read("../../components/dashboard/StockTab.jsx");
+const stores = read("../../lib/stores.js");
+const records = read("../../../supabase/functions/workspace-records/index.ts");
+const registry = read("../../lib/moduleRegistry.js");
+
+test("Sell Items & Services composes the canonical workspace stock and service records", () => {
+  assert.match(page, /import StockTab from "@\/components\/dashboard\/StockTab"/);
+  assert.match(page, /loadList\(KEYS\.services\)/);
+  assert.match(page, /saveList\(KEYS\.services/);
+  assert.match(page, /Products & stock/);
+  assert.match(page, /Reusable services/);
+  assert.match(stores, /stock:\s*\{/);
+  assert.match(stores, /services:\s*\{/);
+  assert.match(records, /stock:\s*\[/);
+  assert.match(records, /services:\s*\[/);
+});
+
+test("Sell catalogue reuses the existing product capabilities instead of a duplicate inventory model", () => {
+  for (const field of ["sku", "barcode", "variantOf", "quantity", "unit", "lowStock", "imagePath"]) {
+    assert.ok(stock.includes(field), "existing stock field: " + field);
+  }
+  assert.match(stock, /product-images/);
+  assert.match(page, /<StockTab\s*\/>/);
+  assert.doesNotMatch(page, /create table|supabase\.from\("products"\)/i);
+});
+
+test("Sell service editor validates rates and remains country-aware without owning tax calculation", () => {
+  assert.match(page, /Number\.isFinite\(rate\)\s*\|\|\s*rate\s*<\s*0/);
+  assert.match(page, /taxRate\s*<\s*0\s*\|\|\s*taxRate\s*>\s*100/);
+  assert.match(page, /user\?\.country_code\s*===\s*"IN"/);
+  assert.match(page, /formatMoney\(Number\(service\.rate/);
+  assert.doesNotMatch(page, /calculateTax|tax-engine|workspace-quotation-tax/i);
+});
+
+test("Sell module registry continues to expose the single Items & Services route", () => {
+  assert.match(registry, /entry\("catalog",\s*"sell",\s*"Items & services",\s*"\/service-catalog"/);
+});
