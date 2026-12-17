@@ -41,7 +41,7 @@ function statusLabel(value) {
 export default function WorkspaceHRManagement() {
   const { user } = useAuth();
   const workspaceId = user?.workspace_id;
-  const canManage = ["admin", "manager"].includes(user?.role);
+  const [canManage, setCanManage] = useState(false);
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [refreshKey, setRefreshKey] = useState(0);
@@ -55,12 +55,17 @@ export default function WorkspaceHRManagement() {
   const load = useCallback(async () => {
     if (!workspaceId) {
       setData(null);
+      setCanManage(false);
       setLoading(false);
       return;
     }
     setLoading(true);
     setError("");
     try {
+      const { data: managePermission, error: permissionError } = await supabase.rpc("main_workspace_hr_can_manage", { w: workspaceId });
+      if (permissionError) throw permissionError;
+      const manager = managePermission === true;
+      setCanManage(manager);
       const specs = [
         ["employees", "workspace_hr_employees", "id,user_id,name,state_code,employee_code,employment_type,employment_status,hire_date,termination_date,job_title,work_email,work_phone,department_id,manager_employee_id,created_at"],
         ["departments", "workspace_hr_departments", "id,name,code,active,created_at"],
@@ -74,7 +79,7 @@ export default function WorkspaceHRManagement() {
         ["documents", "workspace_hr_employee_documents", "id,employee_id,document_type,title,storage_path,issued_on,expires_on,created_at"],
       ];
       const results = await Promise.all(specs.map(([, table, columns]) => readAll(table, columns, workspaceId)));
-      const memberResult = canManage
+      const memberResult = manager
         ? await supabase.from("workspace_members").select("user_id,name,email").eq("workspace_id", workspaceId).eq("status", "active").order("name").limit(500)
         : { data: [], error: null };
       if (memberResult.error) throw memberResult.error;
@@ -85,6 +90,7 @@ export default function WorkspaceHRManagement() {
         department_name: departmentsById.get(employee.department_id) || "",
       }));
       mapped.members = memberResult.data || [];
+      mapped.canManage = manager;
       mapped.truncated = results.some((result) => result.truncated);
       setData(mapped);
     } catch (issue) {
@@ -93,7 +99,7 @@ export default function WorkspaceHRManagement() {
     } finally {
       setLoading(false);
     }
-  }, [workspaceId, canManage]);
+  }, [workspaceId]);
 
   useEffect(() => { load(); }, [load, refreshKey]);
 
