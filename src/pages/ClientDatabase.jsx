@@ -7,6 +7,7 @@ import { inputCls, btnPrimary, btnGhost } from "@/lib/ui";
 import { usePaywall } from "@/lib/paywall";
 import { useAuth } from "@/lib/AuthContext";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
+import { findDuplicateClient } from "@/global/crm/client-directory.js";
 
 const blank = { name: "", company: "", email: "", phone: "", gstin: "", address: "" };
 
@@ -21,7 +22,9 @@ export default function ClientDatabase() {
   const [editing, setEditing] = useState(null);
   const persist = (next) => { setClients(next); saveList(KEYS.clients, next); };
   const save = (entry) => {
-    if (!entry.name.trim()) return;
+    if (!entry.name.trim()) { window.alert("Enter a contact or client name."); return; }
+    if (entry.email && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(entry.email.trim())) { window.alert("Enter a valid client email address."); return; }
+    if (findDuplicateClient(clients, entry, editing?.id)) { window.alert("A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate."); return; }
     if (!editing?.id && Number.isFinite(remaining("clients")) && remaining("clients") <= 0) { openPaywall("Client limit reached for your current plan."); return; }
     const next = editing?.id ? clients.map((c) => (c.id === editing.id ? { ...entry, id: editing.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
     persist(next); setEditing(null);
@@ -62,8 +65,8 @@ function ClientModal({ value, onClose, onSave, registrationLabel, phonePrefix, i
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="client-dialog-title" tabIndex={-1} className="max-h-[min(88dvh,700px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-2xl border bg-card p-5 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between"><h3 id="client-dialog-title" className="text-lg font-bold">{value.id ? "Edit client" : "Add client"}</h3><button onClick={onClose} className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"><X className="h-4 w-4" /></button></div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <label className="block text-[12px] font-semibold text-muted-foreground">Name<input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Client name" /></label>
-          <label className="block text-[12px] font-semibold text-muted-foreground">Company<input className={inputCls} value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Company (optional)" /></label>
+          <label className="block text-[12px] font-semibold text-muted-foreground">Contact / Client Name<input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Client name" /></label>
+          <label className="block text-[12px] font-semibold text-muted-foreground">Company Name<input className={inputCls} value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Company (optional)" /></label>
           <label className="block text-[12px] font-semibold text-muted-foreground">Email<input className={inputCls} value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="accounts@client.com" /></label>
           <label className="block text-[12px] font-semibold text-muted-foreground">Phone<input className={inputCls} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder={phonePrefix} /></label>
           <label className="block text-[12px] font-semibold text-muted-foreground">{registrationLabel}<input className={inputCls} value={form.gstin} onChange={(e) => set("gstin", e.target.value)} placeholder={isIndiaWorkspace ? "22AAAAA0000A1Z5" : `Enter ${registrationLabel}`} /></label>
