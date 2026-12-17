@@ -55,7 +55,7 @@ begin
 
   v_definition:=lower(pg_get_functiondef(v_proc));
   if position('has_ws_role' in v_definition)=0
-    or position('status=''approved''' in v_definition)=0
+    or position('status<>''approved''' in v_definition)=0
     or position('pg_advisory_xact_lock' in v_definition)=0
     or position('idempotency_conflict' in v_definition)=0
     or position('purchase_order_items' in v_definition)=0 then
