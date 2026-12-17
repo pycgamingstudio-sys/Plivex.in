@@ -299,12 +299,12 @@ export default function InvoiceHistory() {
   };
 
   return (
-    <PageShell icon={History} title={filter === "reminders" ? "Reminder history" : "Invoice history"} subtitle={filter === "reminders" ? "Scheduled, sent and failed payment reminders across this workspace." : "Every invoice you’ve generated and saved to your workspace."} >
+    <PageShell icon={History} title={filter === "reminders" ? "Reminder history" : "Invoice history"} subtitle={filter === "reminders" ? "Scheduled, sent and failed payment reminders across this workspace." : "Every invoice you’ve generated and saved to your workspace."} group="sell">
       <InvoiceNavigation />
       {reminderMessage && <div role="status" aria-live="polite" className="mb-3 rounded-lg border bg-card px-3 py-2 text-xs text-foreground">{reminderMessage}</div>}
-      {(items.length > 0 || filter === "reminders") && <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice and reminder filters">
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice and reminder filters">
         {[["all","All invoices"],["drafts","Drafts"],["final","Final invoices"],["reminders","Reminder history"]].map(([value,label]) => <button key={value} role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${filter === value ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-secondary"}`}>{label}{value === "drafts" ? ` (${items.filter((item) => item.isDraft).length})` : value === "final" ? ` (${items.filter((item) => !item.isDraft).length})` : value === "reminders" ? ` (${reminderHistory.length})` : ` (${items.length})`}</button>)}
-      </div>}
+      </div>
       {filter === "reminders" ? (
         historyError ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{historyError}</div> :
         historyLoading ? <p role="status" className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">Loading reminder history…</p> :

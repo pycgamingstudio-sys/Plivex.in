@@ -38,7 +38,7 @@ async function certificate(record: any) {
   paragraph(record.title,17); paragraph(record.body);
   pdf.addPage(); y=22;
   paragraph("Electronic signature certificate",16);
-  paragraph(consent); paragraph("Signed by "+record.signature_name+" ("+record.signer_email+")");
+  paragraph(consent); paragraph("Service limitation: this is an electronic consent and audit-trail record, not a qualified eIDAS, Aadhaar eSign, DSC or government-certified signing service. Verify local legal requirements before relying on it."); paragraph("Signed by "+record.signature_name+" ("+record.signer_email+")");
   paragraph("UTC time: "+record.signed_at); paragraph("Revision: "+record.revision);
   paragraph("Document SHA-256: "+record.document_hash);
   paragraph("Request: "+record.id); paragraph("IP audit hash: "+record.ip_hash);
@@ -61,8 +61,15 @@ export async function contractSigning(admin: any,req: Request,body: any) {
   if (complete) Object.assign(args,{p_name:body.name,p_strokes:body.strokes || null,
     p_ip_hash:await mac("contract-ip:"+((req.headers.get("x-forwarded-for") || "").split(",")[0].trim() || "unknown")),p_agent:(req.headers.get("user-agent") || "unknown").slice(0,500)});
   const {data:r,error}=await admin.rpc("main_workspace_contract_signing_record",args);
-  if (error || !r) throw new Error("LINK_UNAVAILABLE");
-  if (!complete) return {ok:true,title:r.title,body:r.body,revision:r.revision,documentHash:r.document_hash,signerName:r.signer_name,expiresAt:r.expires_at,status:r.status,consent};
+  if (error || !r) {
+    if (String(error?.message || "").includes("embedded PDF font")) return {ok:false,code:"SIGNATURE_FONT_UNAVAILABLE"};
+    throw new Error("LINK_UNAVAILABLE");
+  }
+  if (!complete) return {
+    ok:true,title:r.title,body:r.body,revision:r.revision,documentHash:r.document_hash,
+    signerName:r.signer_name,signerEmail:r.signer_email,expiresAt:r.expires_at,status:r.status,consent,
+    signingNotice:"This records electronic consent and an audit trail; it is not a qualified eIDAS, Aadhaar eSign, DSC or government-certified signing service. This signing flow currently supports ASCII text only. Verify the legal requirements for your country and document type before relying on it.",
+  };
   if (r.status!=="signed") {
     const bytes=await certificate(r), digest=await hash(bytes);
     const bucket=admin.storage.from(await ensureVaultBucket(admin));

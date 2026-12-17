@@ -11,8 +11,10 @@ const FIELDS: Record<string, string[]> = {
   services: ["name","rate","gst_rate","description"],
   leads: ["name","phone","requirement","value","stage","company","email","source","score","next_follow_up_at","owner_id","lost_reason","activity_timeline"],
   quotations: ["number","client_name","date","total","status","tax_rate","items","tax_estimate"],
+  templates: ["name","tax_rate","display_currency","notes","terms"],
   business_profile: ["name","email","phone","gstin","address","logo_url","upi_id","country_code","locale_code","tax_registration_number","tax_registration_type","tax_registration_status","tax_registration_effective_from","tax_jurisdiction_code"],
 };
+const TABLE_NAMES: Record<string,string> = { templates: "workspace_invoice_templates" };
 const CURRENCY_TABLES = new Set(["expenses", "stock", "services", "leads", "quotations"]);
 const COUNTRY_LOCALES: Record<string, string[]> = {
   IN: ["en-IN", "hi-IN"], US: ["en-US", "es-US"], GB: ["en-GB"],
@@ -45,6 +47,7 @@ Deno.serve(async (req: Request) => {
     const action = typeof body?.action === "string" ? body.action : "";
     if (!Object.hasOwn(FIELDS, table)) return json({ error: "Unsupported table." }, 400, origin);
     const fields = FIELDS[table];
+    const tableName = TABLE_NAMES[table] || table;
     let workspaceCurrencyCode = "";
     if (CURRENCY_TABLES.has(table)) {
       const { data: settings, error: settingsError } = await db.from("workspace_settings")
@@ -57,7 +60,7 @@ Deno.serve(async (req: Request) => {
     }
     if (table === "business_profile") {
       if (action === "get") {
-        const { data, error } = await db.from(table).select("*").eq("workspace_id", profile.workspace_id).maybeSingle();
+        const { data, error } = await db.from(tableName).select("*").eq("workspace_id", profile.workspace_id).maybeSingle();
         if (error) return json({ error: "Could not load business profile." }, error.code === "42501" ? 403 : 400, origin);
         return json({ record: data || null }, 200, origin);
       }
@@ -93,7 +96,7 @@ Deno.serve(async (req: Request) => {
           return json({ error: "Tax jurisdiction code must be 32 characters or fewer." }, 400, origin);
         }
         const values: Record<string, unknown> = { ...pick(body.values, fields), workspace_id: profile.workspace_id };
-        const { data: existing, error: readError } = await db.from(table).select("id,country_code,locale_code").eq("workspace_id", profile.workspace_id).maybeSingle();
+        const { data: existing, error: readError } = await db.from(tableName).select("id,country_code,locale_code").eq("workspace_id", profile.workspace_id).maybeSingle();
         if (readError) return json({ error: "Could not load business profile." }, readError.code === "42501" ? 403 : 400, origin);
         if (existing?.country_code
           && (Object.hasOwn(incoming, "country_code") || Object.hasOwn(incoming, "locale_code"))
@@ -101,22 +104,22 @@ Deno.serve(async (req: Request) => {
           return json({ error: "Country identity changes must be submitted as an audited migration request." }, 409, origin);
         }
         const result = existing
-          ? await db.from(table).update(values).eq("workspace_id", profile.workspace_id).select("*").single()
-          : await db.from(table).insert(values).select("*").single();
+          ? await db.from(tableName).update(values).eq("workspace_id", profile.workspace_id).select("*").single()
+          : await db.from(tableName).insert(values).select("*").single();
         if (result.error) return json({ error: "Could not save business profile." }, result.error.code === "42501" ? 403 : 400, origin);
         return json({ record: result.data }, 200, origin);
       }
       return json({ error: "Unsupported business profile action." }, 400, origin);
     }
     if (action === "list") {
-      const { data, error } = await db.from(table).select("*").eq("workspace_id", profile.workspace_id).order("created_at", { ascending: false }).limit(1000);
+      const { data, error } = await db.from(tableName).select("*").eq("workspace_id", profile.workspace_id).order("created_at", { ascending: false }).limit(1000);
       if (error) return json({ error: "Could not load workspace records." }, error.code === "42501" ? 403 : 400, origin);
       return json({ records: data || [] }, 200, origin);
     }
     if (action === "create") {
       const values: Record<string, unknown> = { ...pick(body.values, fields), workspace_id: profile.workspace_id };
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
-      const { data, error } = await db.from(table).insert(values).select("*").single();
+      const { data, error } = await db.from(tableName).insert(values).select("*").single();
       if (error) {
         const message = typeof error.message === "string" && (error.message.startsWith("PLAN_LIMIT_REACHED|") || error.message.startsWith("PLAN_FEATURE_LOCKED|"))
           ? error.message
@@ -129,7 +132,7 @@ Deno.serve(async (req: Request) => {
     if (action === "update") {
       const values: Record<string, unknown> = pick(body.values, fields);
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
-      const { data, error } = await db.from(table).update(values).eq("id", body.id).eq("workspace_id", profile.workspace_id).select("*").maybeSingle();
+      const { data, error } = await db.from(tableName).update(values).eq("id", body.id).eq("workspace_id", profile.workspace_id).select("*").maybeSingle();
       if (error) {
         const message = typeof error.message === "string" && (error.message.startsWith("PLAN_LIMIT_REACHED|") || error.message.startsWith("PLAN_FEATURE_LOCKED|"))
           ? error.message : "Could not update record.";
@@ -139,7 +142,7 @@ Deno.serve(async (req: Request) => {
       return json({ record: data }, 200, origin);
     }
     if (action === "delete") {
-      const { data, error } = await db.from(table).delete().eq("id", body.id).eq("workspace_id", profile.workspace_id).select("id").maybeSingle();
+      const { data, error } = await db.from(tableName).delete().eq("id", body.id).eq("workspace_id", profile.workspace_id).select("id").maybeSingle();
       if (error) {
         const message = typeof error.message === "string" && (error.message.startsWith("PLAN_LIMIT_REACHED|") || error.message.startsWith("PLAN_FEATURE_LOCKED|"))
           ? error.message : "Could not delete record.";

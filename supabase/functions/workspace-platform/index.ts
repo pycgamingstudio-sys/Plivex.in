@@ -84,6 +84,34 @@ async function ensureBucket(admin: any, name: string, mimeTypes: string[]) {
   const { error: createError } = await admin.storage.createBucket(name, { public: false, fileSizeLimit: MAX_FILE_BYTES, allowedMimeTypes: mimeTypes });
   if (createError && !String(createError.message || "").toLowerCase().includes("already exists")) throw new Error("BUCKET_CREATE_FAILED");
 }
+async function contractCertificate(ctx: any, documentId: string) {
+  if (typeof documentId !== "string" || !/^[0-9a-f-]{36}$/i.test(documentId)) throw new Error("INVALID_DOCUMENT");
+  await requirePermission(ctx, "document.read");
+  const { data: document, error: documentError } = await ctx.admin.from("workspace_documents")
+    .select("id,workspace_id,storage_path,file_name,mime_type,sha256,category,legal_hold")
+    .eq("workspace_id", ctx.workspaceId).eq("id", documentId).eq("category", "contract")
+    .eq("legal_hold", true).maybeSingle();
+  if (documentError || !document || document.mime_type !== "application/pdf" ||
+      !/^[a-f0-9]{64}$/.test(document.sha256 || "") ||
+      !String(document.storage_path || "").startsWith(ctx.workspaceId + "/signed-contracts/")) {
+    throw new Error("CERTIFICATE_NOT_FOUND");
+  }
+  const { data: request, error: requestError } = await ctx.admin.from("workspace_contract_signature_requests")
+    .select("id").eq("workspace_id", ctx.workspaceId).eq("certificate_document_id", document.id)
+    .eq("status", "signed").maybeSingle();
+  if (requestError || !request) throw new Error("CERTIFICATE_NOT_FOUND");
+  const { data: signed, error: signError } = await ctx.admin.storage.from("plivex-workspace-vault")
+    .createSignedUrl(document.storage_path, 60, { download: document.file_name });
+  if (signError || !signed?.signedUrl) throw new Error("CERTIFICATE_DOWNLOAD_UNAVAILABLE");
+  const { error: auditError } = await ctx.admin.from("workspace_audit_events").insert({
+    workspace_id: ctx.workspaceId, actor_id: ctx.user.id,
+    action: "contract.certificate_download_link_issued", entity_type: "contract_certificate",
+    entity_id: document.id, metadata: { sha256: document.sha256, expires_in_seconds: 60 },
+  });
+  if (auditError) throw new Error("CERTIFICATE_AUDIT_FAILED");
+  return { ok: true, url: signed.signedUrl, fileName: document.file_name, expiresInSeconds: 60 };
+}
+
 async function signatureCreate(ctx: any, body: any) {
   if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
   await requirePermission(ctx, "document.sign");
@@ -881,6 +909,7 @@ Deno.serve(async (req: Request) => {
     else if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
     else if (body.action === "marketing.readiness") result=await marketingReadiness(ctx,body.campaignId);
     else if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
+    else if (body.action === "contract.certificate") result = await contractCertificate(ctx,body.documentId);
     else if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
       if (!canSign(ctx.role)) throw new Error("ACCESS_DENIED");
