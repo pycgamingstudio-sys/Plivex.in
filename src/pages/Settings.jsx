@@ -49,7 +49,7 @@ export default function Settings() {
       </div>
       <div className="mt-4"><WorkspaceCountrySettings lockCountry={true} /></div>
       <PlatformTaxPublisherCard />
-      <div className="mt-4"><EmailSettingsCard /></div>
+      <div id="module-email" tabIndex={-1} style={{scrollMarginTop:"9rem"}} className="mt-4"><EmailSettingsCard /></div>
     </PageShell>
   );
 }
