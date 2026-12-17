@@ -113,9 +113,11 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       toast({ title: "Invoice currency unavailable", description: "This invoice has no recorded currency. Review it before sending a payment reminder.", variant: "destructive" });
       return;
     }
-    const es = loadState("invoicepulse:emailSettings", {});
     try {
-      const { error } = await db.functions.invoke("sendPaymentReminder", { to: email, clientName: it.clientName, invoiceNumber: it.number, amount: invoiceAmount(it), dueDate: it.dueDate, senderEmail: es.senderEmail, appPassword: es.appPassword });
+      const { error } = await db.functions.invoke("sendPaymentReminder", {
+        to: email, clientName: it.clientName, invoiceNumber: it.number,
+        amount: Number(it.total), currency: recordedCurrency(it), dueDate: it.dueDate,
+      });
       if (error) throw error;
       setReminderDialog(null);
       toast({ title: "Payment reminder sent", description: `Sent to ${email}.` });
