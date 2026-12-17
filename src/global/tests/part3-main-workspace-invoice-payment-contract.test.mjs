@@ -15,6 +15,8 @@ test("Main Workspace invoice payment ledger is isolated from legacy Global ledge
   assert.match(migration, /create table if not exists public\.invoice_payments/);
   assert.match(migration, /invoice_payments_workspace_idempotency_uq/);
   assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /guard_main_workspace_invoice_payment_fields/);
+  assert.match(migration, /INVOICE_PAYMENT_FIELDS_SERVER_ONLY/);
   assert.match(migration, /v_role not in \('admin','manager'\)/);
   assert.match(migration, /upper\(p_currency_code\) <> v_currency/);
   assert.match(migration, /p_amount_minor > v_remaining_minor/);
