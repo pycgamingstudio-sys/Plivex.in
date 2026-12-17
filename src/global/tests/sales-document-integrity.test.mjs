@@ -95,7 +95,7 @@ test("Sales order, delivery challan and credit-note transitions enforce separate
  assert.match(panel,/>Confirm<\/button>/);
  assert.match(panel,/canHandleChallans&&<button/);
  assert.match(panel,/>Dispatch<\/button>/);
- assert.match(panel,/canCreateNotes&&<button/);
+ assert.match(panel,/canCreateNotes&&<>/);
  assert.match(panel,/>Issue note<\/button>/);
 });
 
