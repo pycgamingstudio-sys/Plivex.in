@@ -293,13 +293,68 @@ begin
   raise exception 'UAE payroll pay item or verified pension calculation is incorrect';
  end if;
  request_result:=public.main_workspace_hr_command(w,'request',gen_random_uuid(),jsonb_build_object('run',v_run_id));
- perform set_config('request.jwt.claim.sub',approver_id::text,true);
- -- The production workspace-approvals Edge Function verifies approval.decide, then invokes this RPC with service-role credentials.
- perform set_config('role','service_role',true);
- if public.main_workspace_decide_approval_v2(w,approver_id,(request_result->>'request_id')::uuid,'approve','UAE QA approval')->>'ok' is distinct from 'true' then
+ perform set_config('test.uae_approval',request_result->>'request_id',true);
+ perform set_config('test.uae_run',v_run_id::text,true);
+ perform set_config('test.uae_expat',expat_id::text,true);
+ perform set_config('test.uae_national',national_id::text,true);
+ if not exists(select 1 from public.workspace_hr_payroll_runs where workspace_id=w and id=v_run_id and status='finalized' and journal_id is not null)
+  or not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id and published_at is not null) then
+  raise exception 'UAE payroll did not finalize, post accounting, and publish payslips';
+ end if;
+ perform public.main_workspace_hr_uae_wps_provider_create(w,provider_id,jsonb_build_object(
+  'provider_code','qa_bank','provider_name','QA Bank','integration_mode','sif_file'));
+ perform set_config('request.jwt.claim.sub',reviewer_id::text,true);
+ perform public.main_workspace_hr_uae_wps_provider_verify(w,provider_id,jsonb_build_object(
+  'provider_spec_version','qa-v1','provider_spec_source_url','https://example.test/qa-provider-spec',
+  'review_note','Independent QA specification review'));
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);
+ perform public.main_workspace_hr_uae_payout_ref_set(w,gen_random_uuid(),jsonb_build_object(
+  'employee_id',expat_id,'provider_code','qa_bank','provider_employee_ref','QA-EXP-001','account_last4','1234'));
+ perform public.main_workspace_hr_uae_payout_ref_set(w,gen_random_uuid(),jsonb_build_object(
+  'employee_id',national_id,'provider_code','qa_bank','provider_employee_ref','QA-NAT-001','account_last4','5678'));
+ perform set_config('request.jwt.claim.sub',reviewer_id::text,true);
+ perform public.main_workspace_hr_uae_payout_ref_verify(w,gen_random_uuid(),jsonb_build_object('employee_id',expat_id,'provider_code','qa_bank'));
+ perform public.main_workspace_hr_uae_payout_ref_verify(w,gen_random_uuid(),jsonb_build_object('employee_id',national_id,'provider_code','qa_bank'));
+ if not public.main_workspace_hr_can_review(w) then raise exception 'HR rule reviewer permission check failed'; end if;
+ review_queue:=public.main_workspace_hr_uae_review_queue(w);
+ if jsonb_array_length(review_queue->'providers')<>1 or jsonb_array_length(review_queue->'payout_refs')<>2
+  or review_queue::text like '%credential_secret_ref%' or review_queue::text like '%provider_employee_ref%' then
+  raise exception 'UAE compliance review queue exposed an invalid or over-broad data set: %',review_queue;
+ end if;
+ perform set_config('request.jwt.claim.sub',owner_id::text,true);
+ batch_result:=public.main_workspace_hr_uae_wps_batch_prepare(w,gen_random_uuid(),jsonb_build_object(
+  'payroll_run_id',v_run_id,'provider_code','qa_bank'));
+ if batch_result->>'status'<>'awaiting_provider_activation' then
+  raise exception 'WPS metadata must not claim readiness before provider activation: %',batch_result;
+ end if;
+ perform set_config('request.jwt.claim.sub',staff_id::text,true);
+ if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id and employee_id=expat_id)
+  then raise exception 'linked employee cannot read their own published payslip'; end if;
+ perform set_config('request.jwt.claim.sub',colleague_id::text,true);
+ if exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id)
+  then raise exception 'colleague can read another employee payslip'; end if;
+end; $uae_test$;
+reset role;
+do $uae_approval$
+declare approver_id uuid:='eeeeeeee-0000-4000-8000-000000000010';
+begin
+ if public.main_workspace_decide_approval_v2('qa-uae',approver_id,current_setting('test.uae_approval')::uuid,'approve','UAE QA approval')->>'ok' is distinct from 'true' then
   raise exception 'UAE payroll approval failed';
  end if;
- perform set_config('role','authenticated',true);
+end; $uae_approval$;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000007',true);
+do $uae_finalize$
+declare
+ w text:='qa-uae'; owner_id uuid:='eeeeeeee-0000-4000-8000-000000000007';
+ reviewer_id uuid:='eeeeeeee-0000-4000-8000-000000000009';
+ staff_id uuid:='eeeeeeee-0000-4000-8000-000000000005';
+ colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000009';
+ expat_id uuid:=current_setting('test.uae_expat')::uuid;
+ national_id uuid:=current_setting('test.uae_national')::uuid;
+ v_run_id uuid:=current_setting('test.uae_run')::uuid;
+ provider_id uuid:=gen_random_uuid(); batch_result jsonb; review_queue jsonb;
+begin
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  perform public.main_workspace_hr_command(w,'finalize',gen_random_uuid(),jsonb_build_object('run',v_run_id));
  if not exists(select 1 from public.workspace_hr_payroll_runs where workspace_id=w and id=v_run_id and status='finalized' and journal_id is not null)
@@ -338,7 +393,7 @@ begin
  perform set_config('request.jwt.claim.sub',colleague_id::text,true);
  if exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id)
   then raise exception 'colleague can read another employee payslip'; end if;
-end; $uae_test$;
+end; $uae_finalize$;
 reset role;
 do $uae_currency$
 begin
