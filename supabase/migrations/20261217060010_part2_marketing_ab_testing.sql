@@ -88,6 +88,12 @@ begin
   end if;
   insert into public.workspace_marketing_variants(id,workspace_id,experiment_id,template_id,variant_key,allocation_percent,created_by)
   values(k,w,(v->>'experiment')::uuid,(v->>'template')::uuid,btrim(v->>'variant_key'),(v->>'allocation_percent')::int,actor);
+ when 'automation_rule' then
+  if not exists(select 1 from public.workspace_marketing_campaigns where workspace_id=w and id=(v->>'campaign')::uuid and status='draft' and deleted_at is null) then
+    raise exception 'automation_campaign_must_be_draft';
+  end if;
+  insert into public.workspace_marketing_automation_rules(id,workspace_id,campaign_id,trigger_type,created_by)
+  values(k,w,(v->>'campaign')::uuid,v->>'trigger_type',actor);
  when 'attribute' then
   if not public.main_workspace_user_has_permission(w,actor,'invoice.read') then raise exception 'invoice_access_denied'; end if;
   insert into public.workspace_marketing_events(id,workspace_id,country_code,message_id,event_type,invoice_id,variant_id,created_by)

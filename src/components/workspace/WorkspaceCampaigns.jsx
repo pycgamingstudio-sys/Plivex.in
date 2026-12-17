@@ -13,6 +13,7 @@ const sources = [
   ["consents","id,customer_id,channel,destination,granted,evidence,updated_at"],
   ["experiments","id,campaign_id,name,primary_metric,status,created_at"],
   ["variants","id,experiment_id,template_id,variant_key,allocation_percent,created_at"],
+  ["automation_rules","id,campaign_id,trigger_type,enabled,created_at"],["automation_events","id,rule_id,event_type,source_entity_id,status,payload,created_at"],
 ];
 export function CampaignCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
@@ -72,6 +73,7 @@ export default function WorkspaceCampaigns(){
     }
     if(cmd==="experiment")values.campaign=selected;
     if(cmd==="variant")values.experiment=values.experiment || selectedExperiment || data?.experiments?.find(item=>item.campaign_id===selected)?.id;
+    if(cmd==="automation_rule")values.campaign=selected;
     if(cmd==="audience" && data?.audiences?.some(item=>item.name.trim().toLowerCase()===String(values.name||"").trim().toLowerCase())){
       setError("An audience with this name already exists in this workspace. Open the saved audience below instead of creating a duplicate.");
       return;
@@ -124,6 +126,18 @@ export default function WorkspaceCampaigns(){
             <li>Campaign remains Draft until provider and compliance checks pass and the required approval is granted.</li>
           </ul>
         </div>
+        {current.status==="draft" && <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Event-triggered campaign rules</summary>
+          <p className="mt-2 text-xs text-slate-500">Lead created, deal won and invoice overdue events are captured automatically. Each event enters a review queue; it does not bypass customer consent, provider checks or campaign approval.</p>
+          <form onSubmit={submit("automation_rule")} className="mt-3 flex flex-wrap items-end gap-2">
+            <label>Trigger<select name="trigger_type" className={field}><option value="lead_created">Lead created</option><option value="deal_won">Deal won</option><option value="invoice_overdue">Invoice overdue</option></select></label>
+            <Button disabled={busy}>Add trigger rule</Button>
+          </form>
+          <ul className="mt-3 space-y-1 text-sm">{data.automation_rules.filter(rule=>rule.campaign_id===selected).map(rule=><li key={rule.id}>{({lead_created:"Lead created",deal_won:"Deal won",invoice_overdue:"Invoice overdue"})[rule.trigger_type]} · {rule.enabled?"Enabled":"Disabled"}</li>)}</ul>
+          <div className="mt-3 border-t pt-2"><strong>Triggered events awaiting review</strong>
+            {data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).length===0?<p className="text-xs text-slate-500">No events captured yet.</p>:
+              data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).slice(0,20).map(event=><p key={event.id} className="text-xs">{event.event_type.replaceAll("_"," ")} · {event.source_entity_id.slice(0,8)} · {event.status}</p>)}
+          </div>
+        </details>}
         {current.status==="draft" && <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">A/B testing</summary>
           <form onSubmit={submit("experiment")} className="mt-3 grid gap-2 sm:grid-cols-2">
             <label>Experiment name<input name="name" required maxLength={120} className={field} placeholder="Subject line test"/></label>
