@@ -180,7 +180,7 @@ declare v_user uuid:=auth.uid(); v_client_id uuid; v_quote global.quotations%row
  v_new_status text;
 begin
  if v_user is null or p_workspace_id is null or p_quotation_id is null
-   or p_response not in ('accept','reject') or length(coalesce(p_message,''))>2000 then
+   or p_response is null or p_response not in ('accept','reject') or length(coalesce(p_message,''))>2000 then
   return jsonb_build_object('ok',false,'reason','invalid_response');
  end if;
  if not exists(select 1 from auth.users where id=v_user and email_confirmed_at is not null) then
