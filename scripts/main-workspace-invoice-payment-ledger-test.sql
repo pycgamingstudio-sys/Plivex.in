@@ -24,6 +24,11 @@ alter table public.invoice_items
  add column if not exists quantity numeric,
  add column if not exists rate numeric,
  add column if not exists gst_rate numeric;
+create table if not exists public.bank_statement_transactions(
+ id uuid primary key,workspace_id text not null,import_id uuid,direction text not null,amount numeric(18,4) not null,
+ currency_code text not null,transaction_date date not null,reference text not null default '',description text not null default '',
+ status text not null default 'unmatched',matched_invoice_id uuid,unique(workspace_id,id)
+);
 create table if not exists public.workspace_audit_events(
  id uuid primary key default gen_random_uuid(),workspace_id text not null,actor_id uuid,action text,entity_type text,entity_id text,metadata jsonb
 );
@@ -42,10 +47,18 @@ values ('20000000-0000-4000-8000-000000000011','payment-test-workspace','INV-PAY
 on conflict (id) do update set total=excluded.total,status='Pending',is_draft=false,currency='INR';
 
 \i supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql
+\i supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql
+
+insert into public.invoices(id,workspace_id,number,status,is_draft,total,currency)
+values ('20000000-0000-4000-8000-000000000012','payment-test-workspace','INV-BANK-001','Pending',false,80,'INR')
+on conflict (id) do update set total=80,status='Pending',is_draft=false,currency='INR';
+insert into public.bank_statement_transactions(id,workspace_id,import_id,direction,amount,currency_code,transaction_date,reference,description,status)
+values ('40000000-0000-4000-8000-000000000011','payment-test-workspace','50000000-0000-4000-8000-000000000011','credit',80,'INR',current_date,'UTR-BANK-001','Customer receipt','unmatched')
+on conflict (id) do update set amount=80,status='unmatched',direction='credit',currency_code='INR';
 
 set request.jwt.claim.sub='00000000-0000-4000-8000-000000000011';
 do $invoice_payment_ledger$
-declare v_result jsonb; v_duplicate jsonb; v_overpay jsonb; v_invalid jsonb;
+declare v_result jsonb; v_duplicate jsonb; v_overpay jsonb; v_invalid jsonb; v_bank jsonb; v_bank_duplicate jsonb; v_bank_over jsonb;
 begin
  v_invalid:=public.main_workspace_record_invoice_payment(
   'payment-test-workspace','20000000-0000-4000-8000-000000000011',1.001,'INR',current_date,'cash','','',
@@ -82,6 +95,40 @@ begin
   'payment-test-workspace','20000000-0000-4000-8000-000000000011',61,'INR',current_date,'cash','','',
   '30000000-0000-4000-8000-000000000012');
  if v_overpay->>'reason'<>'payment_exceeds_outstanding' then raise exception 'overpayment was not rejected: %',v_overpay; end if;
+ v_bank:=public.main_workspace_allocate_bank_credit_to_main_invoice(
+  'payment-test-workspace','40000000-0000-4000-8000-000000000011','20000000-0000-4000-8000-000000000012',5000,
+  '30000000-0000-4000-8000-000000000015','First bank allocation');
+ if coalesce((v_bank->>'ok')::boolean,false) is not true or (v_bank->>'remaining_bank_minor')::bigint<>3000 then
+  raise exception 'bank partial allocation failed: %',v_bank;
+ end if;
+ v_bank_duplicate:=public.main_workspace_allocate_bank_credit_to_main_invoice(
+  'payment-test-workspace','40000000-0000-4000-8000-000000000011','20000000-0000-4000-8000-000000000012',5000,
+  '30000000-0000-4000-8000-000000000015','First bank allocation');
+ if coalesce((v_bank_duplicate->>'duplicate')::boolean,false) is not true then
+  raise exception 'bank allocation idempotent retry failed: %',v_bank_duplicate;
+ end if;
+ v_bank_over:=public.main_workspace_allocate_bank_credit_to_main_invoice(
+  'payment-test-workspace','40000000-0000-4000-8000-000000000011','20000000-0000-4000-8000-000000000012',3100,
+  '30000000-0000-4000-8000-000000000016','Over bank allocation');
+ if v_bank_over->>'reason'<>'allocation_exceeds_unallocated_bank_amount' then
+  raise exception 'bank over-allocation was not rejected: %',v_bank_over;
+ end if;
+ v_bank:=public.main_workspace_allocate_bank_credit_to_main_invoice(
+  'payment-test-workspace','40000000-0000-4000-8000-000000000011','20000000-0000-4000-8000-000000000012',3000,
+  '30000000-0000-4000-8000-000000000017','Final bank allocation');
+ if coalesce((v_bank->>'ok')::boolean,false) is not true or v_bank->>'transaction_status'<>'matched' then
+  raise exception 'bank final allocation failed: %',v_bank;
+ end if;
+ if (select status from public.invoices where id='20000000-0000-4000-8000-000000000012')<>'Paid' then
+  raise exception 'bank allocations did not update canonical invoice payment status';
+ end if;
+ if (select count(*) from public.main_workspace_bank_invoice_allocations where transaction_id='40000000-0000-4000-8000-000000000011')<>2 then
+  raise exception 'bank allocation ledger should contain exactly two successful allocations';
+ end if;
+ if (select status from public.bank_statement_transactions where id='40000000-0000-4000-8000-000000000011')<>'matched' then
+  raise exception 'fully allocated bank transaction was not marked matched';
+ end if;
+
  v_result:=public.main_workspace_record_invoice_payment(
   'payment-test-workspace','20000000-0000-4000-8000-000000000011',60,'INR',current_date,'upi','UPI-002','Final instalment',
   '30000000-0000-4000-8000-000000000013');
