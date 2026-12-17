@@ -4,7 +4,7 @@
 **Repository:** `pycgamingstudio-sys/Plivex.in`
 **Working branch:** `feat/buy-stock-ultimate` (legacy branch name; product scope is People & Work)
 **Audit date:** 2026-12-17
-**Status:** Part 1 source audit recorded; Part 2 Team & Roles implementation in progress.
+**Status:** Part 1 audit recorded; Part 2 Team & Roles verified in CI; Part 3 HR implementation in progress.
 
 ## Product boundary
 
@@ -105,8 +105,41 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 
 ### Part 2 verification state
 - Source edits committed to the working branch.
-- Automated CI, lint, typecheck, build and signed-in browser acceptance must pass before this Part is called fully verified.
+- CI validation, lint, typecheck, build, membership tests, desktop/mobile browser smoke tests, preview workflow and migration replay completed successfully on the Part 2 head.
 - No production migration, production data mutation, Edge Function deployment or production release is claimed.
+
+## Part 3 — Human Resources
+
+### Gaps addressed
+- The original employee table required every worker to have an auth.users login, preventing contractors and offline/non-platform staff from being represented.
+- The original HR page combined HR operations and payroll, and its direct reads stopped at 300 rows without a visible truncation state.
+- There was no complete department, shift assignment or private employee-document workflow in the HR surface.
+- Leave requests did not have a database-level overlap guard.
+
+### Delivered in source
+- Added optional employee-to-login linking while preserving workspace-scoped employee identity. Employee records can represent employees, contractors, interns and temporary workers without creating a Plivex login.
+- Added employee code, employment type/status, hire/termination dates, job title, work contact details, department and manager relationship.
+- Added department directory, shift definitions, effective-dated employee shift assignments, and database overlap protection for shift assignments.
+- Added private employee-document storage with a 10 MB PDF/JPG/PNG limit, employee-scoped read access, HR-manager upload permissions, metadata and expiry tracking.
+- Added employee lifecycle, department, shift, assignment, leave-request, attendance-adjustment and document-registration operations through main_workspace_hr_lifecycle_command.
+- Added database overlap protection for requested/approved leave periods; this also protects requests submitted through the pre-existing self-service HR command.
+- Replaced the HR screen with a dedicated People & Work HR workspace: searchable/filterable employee directory, profile lifecycle, attendance, leave, holiday calendar, shifts and document expiry.
+- Added bounded range pagination for HR table reads (up to 5,000 rows per table) with a visible safety-limit message.
+- Moved the existing combined HR/payroll surface to /workspace/payroll to preserve current payroll operations while /workspace/hr becomes the HR workspace. PayrollCard links now point to the payroll route.
+- Added automated helper tests and expanded the disposable PostgreSQL payroll/HR integration test for non-login employees, department creation, shift assignment overlap and leave overlap.
+
+### Backend and security contract
+- New schema changes are additive; the previously applied HR/payroll migration is not edited.
+- HR lifecycle writes require an active workspace member and the server-side hr.manage permission. Client role checks only control visibility; they do not authorize writes.
+- New tables have RLS enabled and direct writes revoked from authenticated users; writes go through the security-definer command with workspace validation, idempotency and audit events.
+- Employee documents are held in a private Storage bucket. HR permission is required to upload/manage; linked employees may read only their own files. No public document URLs are created.
+- Existing payroll command, approvals, payslip publication and accounting posting logic are preserved behind the separate payroll route.
+- Statutory payroll calculations remain outside this HR Part and must continue to fail closed unless reviewed payroll rules are available.
+
+### Part 3 verification state
+- Source and additive migration committed to the working branch.
+- Automated unit tests, SQL migration replay/integration tests, lint, typecheck, application build and desktop/mobile browser acceptance are pending on the current head.
+- No production migration, live employee data mutation, Storage upload against production, deployment or merge is claimed.
 
 ## Delivery plan
 
@@ -114,7 +147,7 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 |---|---|---|
 | 1 | Audit all five modules, architecture, current PRs, risks and integration map | Audit recorded; no unsupported live/production claims |
 | 2 | Team & Roles | Member lifecycle, role/permission boundaries, invitations, audit and responsive UX |
-| 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations |
+| 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations — implementation committed; CI verification pending |
 | 4 | Payroll | Country-aware payroll core, compensation, deductions, approvals, payslips, accounting and compliance capability gates |
 | 5 | Tasks & Projects | Projects, boards/lists, planning, assignments, workload, milestones, record links, collaboration and reporting |
 | 6 | Approvals | Unified workflow, policies, multi-level routing, delegation, escalation, evidence and decision audit |
