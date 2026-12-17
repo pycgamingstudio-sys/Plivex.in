@@ -5,7 +5,7 @@ create table public.workspace_invoice_templates (
   workspace_id text not null references public.workspace_settings(workspace_id),
   name text not null check (length(btrim(name)) between 1 and 120),
   tax_rate numeric(8,4) not null default 0 check (tax_rate between 0 and 100),
-  currency_code text not null check (currency_code ~ '^[A-Z]{3}$'),
+  display_currency text not null check (display_currency ~ '^[A-Z]{3}$'),
   notes text not null default '' check (length(notes) <= 2000),
   terms text not null default '' check (length(terms) <= 4000),
   created_by uuid not null default auth.uid() references auth.users(id),
