@@ -73,6 +73,8 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Added a new workspace-scoped client activity timeline migration with note/call/email/meeting/task/follow-up types, due dates, completion timestamps, creator attribution, composite client/workspace foreign key, indexes, and role-based RLS.
 - Added activity timeline logging and follow-up completion UI inside Customer 360.
 - Added linked invoice and quotation summaries plus a Create invoice handoff from the canonical client record.
+- Added a workspace-authorized invoice-to-client linking RPC; the save-invoice Edge Function now links a unique existing CRM client for all countries and preserves non-India draft auto-creation only for admin/manager roles. Ambiguous matches fail closed and a customer-link warning is returned without falsely reporting the invoice save as failed.
+- Added migration `20261217123000_customer_invoice_client_link.sql`; it verifies the authenticated workspace, invoice ownership, client workspace, and role before linking.
 - Added duplicate checks to both client forms.
 - Routed Workspace CRM client create/update through the authenticated `workspace-records` Edge Function instead of direct table writes.
 - Added workspace-scoped server-side duplicate validation for client create/update, using normalized email, phone digits, and contact/company matching. Existing record is excluded during edits.
@@ -85,10 +87,10 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - [x] Workspace-scoped server-side duplicate guard added to the authenticated records API; ambiguous matches are rejected.
 - [x] Client activity timeline schema, RLS policies, and logging/completion UI added on the feature branch.
 - [x] Pure helper behavior manually exercised with Node assertions (filtering, sorting, CSV quoting/formula neutralization, and duplicate matching).
-- [ ] Latest branch head still requires full CI rerun after the activity timeline and duplicate-match changes.
-- [ ] Browser acceptance of the new Clients flows and the new migration on a disposable database is still required.
+- [ ] Final CI rerun is pending after the latest code changes; current checks already show global tests, lint, TypeScript checks, standard build, unified build, Edge Function typecheck, and CodeQL passing.
+- [ ] Browser acceptance and the dedicated migration-branch validation workflow are still running; the Global Foundation migration replay passed.
 - [ ] Supabase Edge Function deployment and production behavior are not verified; no production function or migration was deployed by this branch work.
-- [ ] Invoice/quotation stable-ID linking for every country and Customer Portal identity reconciliation still need end-to-end review before Part 2 can be closed.
+- [ ] Quotation creation still needs to persist `client_id` from the customer context, and Customer Portal identity reconciliation still needs end-to-end review before Part 2 can be closed.
 
 ### 2026-12-17 — Branch and benchmark baseline
 - Created `feat/customer-ultimate` from `main` at `280aed3740da593efe01692c3afe6d5f27105d9e`.
