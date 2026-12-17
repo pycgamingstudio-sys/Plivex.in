@@ -160,7 +160,8 @@ begin
     jsonb_build_object('invoice_id',p_invoice_id,'invoice_payment_id',v_payment_id,
       'amount_minor',p_amount_minor,'currency_code',v_currency,'allocated_total_minor',v_allocated));
   return jsonb_build_object('ok',true,'duplicate',false,'payment',v_payment_result->'payment',
-    'invoice',v_payment_result->'invoice','allocated_minor',p_amount_minor,
+    'amount_paid',v_payment_result->'amount_paid','outstanding_amount',v_payment_result->'outstanding_amount',
+    'invoice_status',v_payment_result->'invoice_status','allocated_minor',p_amount_minor,
     'remaining_bank_minor',greatest(0,v_tx_minor-v_allocated),
     'transaction_status',case when v_allocated>=v_tx_minor then 'matched' else 'partially_matched' end);
 end;
