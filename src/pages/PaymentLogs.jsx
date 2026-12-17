@@ -38,7 +38,7 @@ export default function PaymentLogs() {
         currencyCode: reversal.currency_code || invoice.currency,
       })));
     setPayments([...receipts, ...reversals].sort((a, b) =>
-      String(b.payment_date || b.reversal_date || "").localeCompare(String(a.payment_date || a.reversal_date || "")));
+      String(b.payment_date || b.reversal_date || "").localeCompare(String(a.payment_date || a.reversal_date || ""))));
   }, []);
 
   useEffect(() => {
