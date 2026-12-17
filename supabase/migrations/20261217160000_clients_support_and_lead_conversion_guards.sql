@@ -344,7 +344,7 @@ create or replace function public.main_workspace_create_recurring_invoice_schedu
   p_workspace_id text,p_source_invoice_id uuid,p_frequency text,p_interval_count integer,
   p_next_run_on date,p_end_on date,p_idempotency_key uuid,p_total_cycles integer
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $$
-declare v_result jsonb; v_schedule_id uuid; v_existing_cycles integer;
+declare v_result jsonb; v_schedule_id uuid; v_existing_cycles integer; v_cycles_completed integer;
 begin
   if p_total_cycles is not null and p_total_cycles not between 1 and 1200 then
     return jsonb_build_object('ok',false,'reason','invalid_cycle_count');
@@ -355,9 +355,10 @@ begin
   );
   if coalesce((v_result->>'ok')::boolean,false)=false then return v_result; end if;
   v_schedule_id:=(v_result->>'schedule_id')::uuid;
-  select total_cycles into v_existing_cycles from public.recurring_invoice_schedules
+  select total_cycles,cycles_completed into v_existing_cycles,v_cycles_completed from public.recurring_invoice_schedules
    where workspace_id=p_workspace_id and id=v_schedule_id and created_by=auth.uid() for update;
   if not found then return jsonb_build_object('ok',false,'reason','schedule_unavailable'); end if;
+  if p_total_cycles is not null and p_total_cycles<v_cycles_completed then return jsonb_build_object('ok',false,'reason','invalid_cycle_count'); end if;
   if coalesce((v_result->>'duplicate')::boolean,false) and v_existing_cycles is distinct from p_total_cycles then
     return jsonb_build_object('ok',false,'reason','idempotency_conflict');
   end if;
