@@ -11,8 +11,10 @@ const FIELDS: Record<string, string[]> = {
   services: ["name","rate","gst_rate","description"],
   leads: ["name","phone","requirement","value","stage","company","email","source","score","next_follow_up_at","owner_id","lost_reason","activity_timeline"],
   quotations: ["number","client_name","date","total","status","tax_rate","items","tax_estimate"],
+  templates: ["name","tax_rate","currency_code","notes","terms"],
   business_profile: ["name","email","phone","gstin","address","logo_url","upi_id","country_code","locale_code","tax_registration_number","tax_registration_type","tax_registration_status","tax_registration_effective_from","tax_jurisdiction_code"],
 };
+const TABLE_NAMES: Record<string,string> = { templates: "workspace_invoice_templates" };
 const CURRENCY_TABLES = new Set(["expenses", "stock", "services", "leads", "quotations"]);
 const COUNTRY_LOCALES: Record<string, string[]> = {
   IN: ["en-IN", "hi-IN"], US: ["en-US", "es-US"], GB: ["en-GB"],
@@ -45,6 +47,7 @@ Deno.serve(async (req: Request) => {
     const action = typeof body?.action === "string" ? body.action : "";
     if (!Object.hasOwn(FIELDS, table)) return json({ error: "Unsupported table." }, 400, origin);
     const fields = FIELDS[table];
+    const tableName = TABLE_NAMES[table] || table;
     let workspaceCurrencyCode = "";
     if (CURRENCY_TABLES.has(table)) {
       const { data: settings, error: settingsError } = await db.from("workspace_settings")
@@ -57,7 +60,7 @@ Deno.serve(async (req: Request) => {
     }
     if (table === "business_profile") {
       if (action === "get") {
-        const { data, error } = await db.from(table).select("*").eq("workspace_id", profile.workspace_id).maybeSingle();
+        const { data, error } = await db.from(tableName).select("*").eq("workspace_id", profile.workspace_id).maybeSingle();
         if (error) return json({ error: "Could not load business profile." }, error.code === "42501" ? 403 : 400, origin);
         return json({ record: data || null }, 200, origin);
       }
