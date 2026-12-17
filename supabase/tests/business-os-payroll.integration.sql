@@ -62,6 +62,17 @@ begin
  perform public.main_workspace_hr_command(w,'leave_type',leave_type_id,jsonb_build_object('name','QA Annual Leave'));
  perform public.main_workspace_hr_lifecycle_command(w,'leave_request',gen_random_uuid(),
   jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-01','ends_on','2026-04-03'));
+ perform set_config('request.jwt.claim.sub',staff,true);
+ begin
+  perform public.main_workspace_hr_lifecycle_command(w,'department',gen_random_uuid(),jsonb_build_object('name','Staff Must Not Create Departments'));
+  raise exception 'non-HR employee was allowed to run an HR lifecycle command';
+ exception when insufficient_privilege then null; end;
+ begin
+  insert into public.workspace_hr_departments(workspace_id,name,created_by)
+   values(w,'Direct Write Must Be Denied',staff::uuid);
+  raise exception 'authenticated user was allowed to write directly to HR tables';
+ exception when insufficient_privilege then null; end;
+ perform set_config('request.jwt.claim.sub',actor::text,true);
  begin
   perform public.main_workspace_hr_lifecycle_command(w,'leave_request',gen_random_uuid(),
    jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-02','ends_on','2026-04-04'));
