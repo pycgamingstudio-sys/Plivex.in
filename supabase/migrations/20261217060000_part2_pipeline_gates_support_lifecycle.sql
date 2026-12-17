@@ -235,7 +235,9 @@ begin
     if not found then return jsonb_build_object('ok',false,'reason','Ticket unavailable'); end if;
     if p_action='set_status' then
       v_status:=lower(btrim(coalesce(p_values->>'status','')));
-      if v_status !~ '^(open|in_progress|waiting|resolved|closed)
+      if v_status !~ '^(open|in_progress|waiting|resolved|closed)$' then
+        return jsonb_build_object('ok',false,'reason','Choose a ticket status');
+      end if;
       update public.workspace_support_tickets set status=v_status,updated_at=now()
         where workspace_id=p_workspace_id and id=v_id and status<>v_status;
       v_changed:=found;
