@@ -8,7 +8,8 @@ insert into auth.users(id,email) values
  ('eeeeeeee-0000-4000-8000-000000000006','hr-colleague@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000004','hr-accountant@example.test'),
  ('eeeeeeee-0000-4000-8000-000000000005','hr-staff@example.test'),
- ('eeeeeeee-0000-4000-8000-000000000003','business-task-outsider@example.test')
+ ('eeeeeeee-0000-4000-8000-000000000003','business-task-outsider@example.test'),
+ ('eeeeeeee-0000-4000-8000-000000000007','qa-uae-owner@example.test')
 on conflict(id) do nothing;
 set local session_replication_role=origin;
 select set_config('request.jwt.claim.role','service_role',true);
@@ -18,25 +19,26 @@ insert into public.profiles(id,role,workspace_id,email,full_name) values
  ('eeeeeeee-0000-4000-8000-000000000006','employee','qa-contracts','hr-colleague@example.test','Other employee'),
  ('eeeeeeee-0000-4000-8000-000000000004','accountant','qa-contracts','hr-accountant@example.test','QA Accountant'),
  ('eeeeeeee-0000-4000-8000-000000000005','employee','qa-contracts','hr-staff@example.test','QA Employee'),
- ('eeeeeeee-0000-4000-8000-000000000003','admin','qa-contract-other','business-task-outsider@example.test','Outside owner');
+ ('eeeeeeee-0000-4000-8000-000000000003','admin','qa-contract-other','business-task-outsider@example.test','Outside owner'),
+ ('eeeeeeee-0000-4000-8000-000000000007','admin','qa-uae','qa-uae-owner@example.test','UAE QA owner');
 insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by) values
  ('qa-contracts','IN','en-IN','INR','eeeeeeee-0000-4000-8000-000000000001'),
  ('qa-contract-other','SG','en-SG','SGD','eeeeeeee-0000-4000-8000-000000000003'),
- ('qa-uae','AE','en-AE','AED','eeeeeeee-0000-4000-8000-000000000001');
+ ('qa-uae','AE','en-AE','AED','eeeeeeee-0000-4000-8000-000000000007');
 insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,status,started_at,expires_at) values
  ('eeeeeeee-0000-4000-8000-000000000001','business-task-owner@example.test','qa-contracts','pro','pro','active',now()-interval '1 day',now()+interval '1 year'),
  ('eeeeeeee-0000-4000-8000-000000000003','business-task-outsider@example.test','qa-contract-other','pro','pro','active',now()-interval '1 day',now()+interval '1 year'),
- ('eeeeeeee-0000-4000-8000-000000000001','business-task-owner@example.test','qa-uae','pro','pro','active',now()-interval '1 day',now()+interval '1 year');
+ ('eeeeeeee-0000-4000-8000-000000000007','qa-uae-owner@example.test','qa-uae','pro','pro','active',now()-interval '1 day',now()+interval '1 year');
 insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
  select workspace_id||id::text,workspace_id,id,case when workspace_id='qa-contracts'
    then 'eeeeeeee-0000-4000-8000-000000000001'::uuid else id end,email,full_name,role,'active'
  from public.profiles where workspace_id in ('qa-contracts','qa-contract-other') on conflict do nothing;
 insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status) values
- ('qa-uae-owner','qa-uae','eeeeeeee-0000-4000-8000-000000000001','eeeeeeee-0000-4000-8000-000000000001','business-task-owner@example.test','Task owner','admin','active'),
- ('qa-uae-approver','qa-uae','eeeeeeee-0000-4000-8000-000000000002','eeeeeeee-0000-4000-8000-000000000001','business-task-staff@example.test','Task staff','admin','active'),
- ('qa-uae-accountant','qa-uae','eeeeeeee-0000-4000-8000-000000000004','eeeeeeee-0000-4000-8000-000000000001','hr-accountant@example.test','QA Accountant','accountant','active'),
- ('qa-uae-staff','qa-uae','eeeeeeee-0000-4000-8000-000000000005','eeeeeeee-0000-4000-8000-000000000001','hr-staff@example.test','QA Employee','employee','active'),
- ('qa-uae-colleague','qa-uae','eeeeeeee-0000-4000-8000-000000000006','eeeeeeee-0000-4000-8000-000000000001','hr-colleague@example.test','Other employee','employee','active')
+ ('qa-uae-owner','qa-uae','eeeeeeee-0000-4000-8000-000000000007','eeeeeeee-0000-4000-8000-000000000007','qa-uae-owner@example.test','UAE QA owner','admin','active'),
+ ('qa-uae-approver','qa-uae','eeeeeeee-0000-4000-8000-000000000002','eeeeeeee-0000-4000-8000-000000000007','business-task-staff@example.test','Task staff','admin','active'),
+ ('qa-uae-accountant','qa-uae','eeeeeeee-0000-4000-8000-000000000004','eeeeeeee-0000-4000-8000-000000000007','hr-accountant@example.test','QA Accountant','accountant','active'),
+ ('qa-uae-staff','qa-uae','eeeeeeee-0000-4000-8000-000000000005','eeeeeeee-0000-4000-8000-000000000007','hr-staff@example.test','QA Employee','employee','active'),
+ ('qa-uae-colleague','qa-uae','eeeeeeee-0000-4000-8000-000000000006','eeeeeeee-0000-4000-8000-000000000007','hr-colleague@example.test','Other employee','employee','active')
 on conflict do nothing;
 
 insert into public.accounting_accounts(id,workspace_id,legacy_global_workspace_id,code,name,account_type,normal_balance,is_active) values
@@ -213,7 +215,7 @@ reset role;
 set local role authenticated;
 do $
 declare
- w text:='qa-uae'; owner_id uuid:='eeeeeeee-0000-4000-8000-000000000001';
+ w text:='qa-uae'; owner_id uuid:='eeeeeeee-0000-4000-8000-000000000007';
  approver_id uuid:='eeeeeeee-0000-4000-8000-000000000002';
  accountant_id uuid:='eeeeeeee-0000-4000-8000-000000000004';
  staff_id uuid:='eeeeeeee-0000-4000-8000-000000000005';
