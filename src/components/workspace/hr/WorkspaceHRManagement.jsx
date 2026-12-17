@@ -94,6 +94,7 @@ export default function WorkspaceHRManagement() {
       mapped.truncated = results.some((result) => result.truncated);
       setData(mapped);
     } catch (issue) {
+      setCanManage(false);
       setError(issue?.message || "HR records could not be loaded. Check access and retry.");
       setData(null);
     } finally {
