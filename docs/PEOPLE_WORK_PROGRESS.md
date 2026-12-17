@@ -4,7 +4,7 @@
 **Repository:** `pycgamingstudio-sys/Plivex.in`
 **Working branch:** `feat/buy-stock-ultimate` (legacy branch name; product scope is People & Work)
 **Audit date:** 2026-12-17
-**Status:** Part 1 audit recorded; Part 2 Team & Roles verified; Part 3 HR and Part 4 Payroll database verification passed; desktop/mobile browser verification pending.
+**Status:** Parts 1–4 implementation and verification passed on the working branch. PR #465 remains Draft and unmerged pending owner acceptance.
 
 ## Product boundary
 
@@ -145,7 +145,7 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 ### Part 3 verification state
 - PostgreSQL Global Foundation migration replay and HR/payroll integration: PASS on code head c632197d, including HR authorization, direct-write denial, private document access, non-login employees, login linking, shift/leave overlap and termination lifecycle.
 - Lint, typecheck, application build, CodeQL and isolated PR preview: PASS on code head c632197d.
-- Desktop/mobile browser smoke tests: running at the time of this ledger update.
+- Desktop/mobile browser smoke tests: PASS on PR head d4e49011.
 - No production migration, live employee data mutation, Storage upload against production, deployment or merge is claimed.
 
 ## Part 4 — Payroll
@@ -170,7 +170,7 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 ### Part 4 verification state
 - PostgreSQL Global Foundation migration replay and payroll integration: PASS on code head c632197d, including missing-pension-rule fail-closed behavior, idempotent pay-item retry, independent accountant review, approval decision through the service-role Edge Function boundary, balanced journal finalization, employee-only payslip access, masked review queue, WPS awaiting-activation state and AED currency lock.
 - Static payroll tests, lint, typecheck, application build, CodeQL and isolated PR preview: PASS on code head c632197d.
-- Desktop/mobile browser smoke tests: running at the time of this ledger update; Part 4 remains pending final browser verification.
+- Desktop/mobile browser smoke tests: PASS on PR head d4e49011.
 - No production payroll run, production journal, live payslip publication, provider activation, WPS transmission, deployment or merge is claimed.
 
 ### Part 3 verification state
