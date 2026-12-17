@@ -234,7 +234,7 @@ revoke all on public.workspace_hr_uae_documents from public,anon,authenticated;
 grant select on public.workspace_hr_uae_documents to authenticated;
 
 create function public.main_workspace_hr_uae_pay_item_create(w text,k uuid,v jsonb)
-returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $
+returns jsonb language plpgsql security definer set search_path=pg_catalog,public as $payitem$
 declare actor uuid:=auth.uid(); emp uuid:=(v->>'employee_id')::uuid; item_id uuid:=coalesce(k,gen_random_uuid());
   effective_start date:=(v->>'effective_from')::date; effective_end date:=nullif(v->>'effective_to','')::date;
   item_kind text:=v->>'item_type'; item_code text:=btrim(v->>'code'); item_amount numeric:=(v->>'amount')::numeric;
@@ -259,7 +259,7 @@ begin
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,correlation_id,metadata)
  values(w,actor,'hr.uae.pay_item.create','hr_uae_pay_item',item_id::text,item_id,jsonb_build_object('employee_id',emp,'item_type',item_kind));
  return jsonb_build_object('ok',true,'item_id',item_id,'replayed',false);
-end; $;
+end; $payitem$;
 revoke all on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) from public,anon,authenticated;
 grant execute on function public.main_workspace_hr_uae_pay_item_create(text,uuid,jsonb) to authenticated;
 
