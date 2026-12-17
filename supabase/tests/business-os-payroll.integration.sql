@@ -50,6 +50,14 @@ begin
   jsonb_build_object('name','Independent Worker','state_code','KA','department_id',dept,'employment_type','contractor','employment_status','active'));
  if not exists(select 1 from public.workspace_hr_employees where workspace_id=w and id=non_login_emp and user_id is null and department_id=dept)
   then raise exception 'non-login employee profile was not created'; end if;
+ perform public.main_workspace_hr_lifecycle_command(w,'employee_update',gen_random_uuid(),
+  jsonb_build_object('employee_id',non_login_emp,'user_id','eeeeeeee-0000-4000-8000-000000000006'));
+ if not exists(select 1 from public.workspace_hr_employees where workspace_id=w and id=non_login_emp and user_id='eeeeeeee-0000-4000-8000-000000000006')
+  then raise exception 'employee login linking failed'; end if;
+ perform public.main_workspace_hr_lifecycle_command(w,'employee_update',gen_random_uuid(),
+  jsonb_build_object('employee_id',non_login_emp,'user_id',''));
+ if not exists(select 1 from public.workspace_hr_employees where workspace_id=w and id=non_login_emp and user_id is null)
+  then raise exception 'employee login unlinking failed'; end if;
  insert into storage.objects(bucket_id,name,owner_id) values
   ('workspace-hr-documents',w||'/'||non_login_emp::text||'/private-non-login.pdf',actor),
   ('workspace-hr-documents',w||'/'||emp::text||'/private-linked.pdf',actor);
