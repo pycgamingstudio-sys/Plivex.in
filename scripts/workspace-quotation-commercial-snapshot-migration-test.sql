@@ -14,6 +14,19 @@ create table if not exists public.quotations (
   currency_code text not null default 'INR',
   created_at timestamptz not null default now()
 );
+alter table public.quotations
+  add column if not exists workspace_id text,
+  add column if not exists number text not null default '',
+  add column if not exists client_name text not null default '',
+  add column if not exists date date not null default current_date,
+  add column if not exists total numeric(18,2) not null default 0,
+  add column if not exists status text not null default 'draft',
+  add column if not exists tax_rate numeric(7,4) not null default 0,
+  add column if not exists items jsonb not null default '[]'::jsonb,
+  add column if not exists tax_estimate jsonb,
+  add column if not exists currency_code text not null default 'INR',
+  add column if not exists created_at timestamptz not null default now();
+
 insert into public.quotations(workspace_id,number,client_name,date,total,items)
 values ('sell-quote-test','QTN-BEFORE-MIGRATION','Existing customer',current_date,100,'[]'::jsonb)
 on conflict (id) do nothing;
