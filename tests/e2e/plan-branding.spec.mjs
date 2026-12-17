@@ -250,14 +250,14 @@ test("invoice All and History tabs route to reminder lists while shared links re
   const tabs = () => page.locator('nav[aria-label="Invoice workspace tabs"]:visible').first();
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "History" }).click();
-  await expect(page).toHaveURL(/invoice-history\\?view=reminders/);
+  await expect(page).toHaveURL(/invoice-history\?view=reminders/);
   await expect(page.getByRole("heading", { name: "Reminder history" })).toBeVisible();
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "Shared links" }).click();
   await expect(page).toHaveURL(/invoice-shares/);
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "All", exact: true }).click();
-  await expect(page).toHaveURL(/workspace\\/reminders/);
+  await expect(page).toHaveURL(/workspace\/reminders/);
   await expect(page.getByRole("navigation", { name: "Reminder destinations" })).toBeVisible();
 });
 
