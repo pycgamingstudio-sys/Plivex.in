@@ -142,7 +142,7 @@ const MAPPERS = {
     toDb: (i) => ({
       number: str(i.number), client_name: str(i.clientName), client_email: str(i.clientEmail).slice(0, 254),
       business_name: str(i.business?.name || i.businessName).slice(0, 200), date: dateOrNull(i.date),
-      total: num(i.total), status: ["draft", "sent", "accepted", "rejected", "expired", "converted"].includes(String(i.status)) ? String(i.status) : "draft", tax_rate: num(i.taxRate),
+      total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate),
       shipping: num(i.shipping), flat_discount: num(i.flatDiscount), pct_discount: num(i.pctDiscount),
       payment_instructions: str(i.bank).slice(0, 240), terms: str(i.terms).slice(0, 4000),
       notes: str(i.notes).slice(0, 4000), attachment_name: str(i.attachmentName).slice(0, 255),
