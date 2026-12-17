@@ -43,6 +43,16 @@ begin
    raise exception 'partial payment failed: %',v_result;
  end if;
  if v_result->>'invoice_status'<>'Pending' then raise exception 'partial payment must keep invoice pending'; end if;
+ begin
+  update public.invoices set status='Paid' where id='20000000-0000-4000-8000-000000000011';
+  raise exception 'direct Paid status change unexpectedly succeeded';
+ exception when check_violation then null;
+ end;
+ begin
+  update public.invoices set total=90 where id='20000000-0000-4000-8000-000000000011';
+  raise exception 'invoice total edit after payment unexpectedly succeeded';
+ exception when SQLSTATE '55000' then null;
+ end;
  v_duplicate:=public.main_workspace_record_invoice_payment(
   'payment-test-workspace','20000000-0000-4000-8000-000000000011',40,'INR',current_date,'bank_transfer','UTR-001','First instalment',
   '30000000-0000-4000-8000-000000000011');
@@ -63,6 +73,11 @@ begin
  if (select status from public.invoices where id='20000000-0000-4000-8000-000000000011')<>'Paid' then
    raise exception 'invoice status did not update after full payment';
  end if;
+ begin
+  update public.invoices set status='Pending' where id='20000000-0000-4000-8000-000000000011';
+  raise exception 'paid invoice was unexpectedly reopened';
+ exception when SQLSTATE '55000' then null;
+ end;
 end;
 $invoice_payment_ledger$;
 select 'Main Workspace invoice payment ledger integration tests passed' as result;
