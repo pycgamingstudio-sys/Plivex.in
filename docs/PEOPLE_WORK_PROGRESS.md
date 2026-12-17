@@ -121,12 +121,14 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Added employee code, employment type/status, hire/termination dates, job title, work contact details, department and manager relationship.
 - Added department directory, shift definitions, effective-dated employee shift assignments, and database overlap protection for shift assignments.
 - Added private employee-document storage with a 10 MB PDF/JPG/PNG limit, employee-scoped read access, HR-manager upload permissions, metadata and expiry tracking.
-- Added employee lifecycle, department, shift, assignment, leave-request, attendance-adjustment and document-registration operations through main_workspace_hr_lifecycle_command.
+- Added employee lifecycle, department, shift, assignment, leave-request, manual attendance, attendance-adjustment and document-registration operations through main_workspace_hr_lifecycle_command.
+- Added employment contract management to the HR workspace while preserving the existing payroll data and approval commands.
+- Attendance check-ins automatically link to the employee's effective shift assignment using that shift's timezone and scheduled weekdays; terminated employees cannot check in.
 - Added database overlap protection for requested/approved leave periods; this also protects requests submitted through the pre-existing self-service HR command.
-- Replaced the HR screen with a dedicated People & Work HR workspace: searchable/filterable employee directory, profile lifecycle, attendance, leave, holiday calendar, shifts and document expiry.
+- Replaced the HR screen with a dedicated People & Work HR workspace: searchable/filterable employee directory, profile lifecycle, contracts, attendance, leave, holiday calendar, shifts and document expiry.
 - Added bounded range pagination for HR table reads (up to 5,000 rows per table) with a visible safety-limit message.
 - Moved the existing combined HR/payroll surface to /workspace/payroll to preserve current payroll operations while /workspace/hr becomes the HR workspace. PayrollCard links now point to the payroll route.
-- Added automated helper tests and expanded the disposable PostgreSQL payroll/HR integration test for non-login employees, department creation, shift assignment overlap and leave overlap.
+- Added automated helper tests and expanded the disposable PostgreSQL payroll/HR integration test for non-login employees, department creation, shift assignment overlap, leave overlap, server-side authorization, direct-write denial and shift-linked manual attendance.
 
 ### Backend and security contract
 - New schema changes are additive; the previously applied HR/payroll migration is not edited.
@@ -134,7 +136,8 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - New tables have RLS enabled and direct writes revoked from authenticated users; writes go through the security-definer command with workspace validation, idempotency and audit events.
 - Employee documents are held in a private Storage bucket. HR permission is required to upload/manage; linked employees may read only their own files. No public document URLs are created.
 - Existing payroll command, approvals, payslip publication and accounting posting logic are preserved behind the separate payroll route.
-- Statutory payroll calculations remain outside this HR Part and must continue to fail closed unless reviewed payroll rules are available.
+- Automatic leave accrual/balance calculations, statutory employment-law determinations and payroll statutory calculations are not invented in this HR Part. Those require reviewed country-specific policy sources and are not represented as available.
+- The HR workspace is a functional employee/attendance/leave foundation; external time-clock integrations and automated document-expiry notifications are not claimed.
 
 ### Part 3 verification state
 - Source and additive migration committed to the working branch.
