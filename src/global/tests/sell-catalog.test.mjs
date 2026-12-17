@@ -71,6 +71,7 @@ test("quotation workspace mapper preserves customer, commercial terms, discounts
   assert.match(records, /Invalid quotation status/);
   assert.match(records, /validateQuotationValues/);
   assert.match(records, /pct_discount.*100/);
+  assert.match(records, /tax_estimate.*12000/);
 });
 
 test("quotation commercial snapshot migration adds constrained workspace persistence columns", () => {
