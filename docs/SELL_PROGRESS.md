@@ -34,7 +34,8 @@ UI/UX quality is a cross-cutting requirement in every Part, not deferred until P
 | Quotations | `/quotations` redirects to dashboard Sales → Quotations | Quotation management is inside the invoice/sales desk, not a standalone route. Sales Orders currently read eligible quotations and link a source quotation. |
 | Invoice history | `/invoice-history` → `src/pages/InvoiceHistory.jsx` | All, drafts, final and reminder-history filters; invoice preview/download/share and reminder controls. |
 | Shared invoice links | `/invoice-shares` → `src/pages/InvoiceShareManagement.jsx` | Feature-gated route; shared-link navigation is part of invoice navigation. |
-| Invoice templates | `/templates` → `src/pages/QuickTemplates.jsx` | Currently browser-local persistence; not workspace/server-backed. |\n| Items & services | `/service-catalog` → `src/pages/ServiceCatalog.jsx` | Currently service-only and browser-local persistence; no server-backed shared item/service master was found in this entry point. |
+| Invoice templates | `/templates` → `src/pages/QuickTemplates.jsx` | Currently browser-local persistence; not workspace/server-backed. |
+| Items & services | `/service-catalog` → `src/pages/ServiceCatalog.jsx` | Currently service-only and browser-local persistence; no server-backed shared item/service master was found in this entry point. |
 | Reminders | `/workspace/reminders` → `ReminderCentre` | Confirmation-first sending for due reminder events; history is also shown in Invoice History. |
 | Sales Orders | `WorkspaceSalesDocuments` | Create, confirm/cancel, quote link, invoice link and item-level fulfilment visibility. |
 | Delivery Challans | `WorkspaceSalesDocuments` + `WorkspaceFulfilment` | Dispatch metadata, stock reservation/availability, dispatch and received transitions. |
