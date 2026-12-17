@@ -101,7 +101,7 @@ begin
 end;
 $$;
 
-do $
+do $project_execution_test$
 declare
   v_work constant text:='qa-business-task';
   v_staff constant uuid:='eeeeeeee-0000-4000-8000-000000000002';
@@ -154,7 +154,26 @@ begin
   end if;
   v_result:=public.main_workspace_project_execution('qa-business-other','list','{}',gen_random_uuid());
   if v_result->>'ok' is distinct from 'false' then raise exception 'Cross-workspace project report was allowed'; end if;
+
+  perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
+  if public.main_workspace_project_execution(v_work,'rename_project',
+    jsonb_build_object('project_id',v_project,'name','Customer onboarding updated'),gen_random_uuid())->>'ok' is distinct from 'true' then
+    raise exception 'Project rename failed';
+  end if;
+  if public.main_workspace_project_execution(v_work,'archive_project',
+    jsonb_build_object('project_id',v_project),gen_random_uuid())->>'ok' is distinct from 'false' then
+    raise exception 'Project with open tasks was archived';
+  end if;
+  perform public.main_workspace_task_command(v_work,'set_status',
+    jsonb_build_object('task_id',v_first,'previous_status','todo','status','done'),gen_random_uuid());
+  perform public.main_workspace_task_command(v_work,'set_status',
+    jsonb_build_object('task_id',v_second,'previous_status','todo','status','done'),gen_random_uuid());
+  if public.main_workspace_project_execution(v_work,'archive_project',
+    jsonb_build_object('project_id',v_project),gen_random_uuid())->>'ok' is distinct from 'true'
+    or exists(select 1 from public.workspace_projects where workspace_id=v_work and id=v_project and deleted_at is null) then
+    raise exception 'Completed project could not be archived';
+  end if;
 end;
-$;
+$project_execution_test$;
 
 rollback;
