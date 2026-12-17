@@ -69,8 +69,7 @@ begin
     or nullif(btrim(p_supplier_name),'') is null
     or length(p_supplier_name)>200
     or jsonb_typeof(coalesce(p_items,'null'::jsonb)) is distinct from 'array'
-    or jsonb_array_length(case when jsonb_typeof(p_items)='array' then p_items else '[]'::jsonb end) not between 1 and 200
-    or (p_expected_date is not null and p_expected_date<current_date) then
+    or jsonb_array_length(case when jsonb_typeof(p_items)='array' then p_items else '[]'::jsonb end) not between 1 and 200 then
     return jsonb_build_object('ok',false,'reason','invalid_purchase_order');
   end if;
 
