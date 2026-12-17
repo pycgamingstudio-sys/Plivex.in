@@ -181,6 +181,28 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
         <p className="break-all">{rule.source_title} · {rule.source_url}</p>
         {!rule.verified_at && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_statutory_rule_verify", { rule_id: rule.id })}>Verify pension rule</Button>}
       </div>)}
+      <form className="grid gap-3 border-t pt-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_pension_rule_create")}>
+        <p className="text-sm text-slate-600 sm:col-span-2">Create a sourced draft; a different reviewer must verify it before payroll can use the rule.</p>
+        <label className={label}>Scheme<select name="scheme" className={field}><option value="gpssa_federal">GPSSA federal</option><option value="abu_dhabi_pension">Abu Dhabi pension</option><option value="sharjah_pension">Sharjah pension</option><option value="gcc_extension">GCC extension</option></select></label>
+        <label className={label}>Law code<select name="law_code" className={field}><option value="federal_law_7_1999">Federal Law 7/1999</option><option value="federal_law_57_2023">Federal Law 57/2023</option><option value="abu_dhabi_law">Abu Dhabi law</option><option value="sharjah_law">Sharjah law</option><option value="gcc_extension">GCC extension</option></select></label>
+        <label className={label}>Worker category<select name="worker_category" className={field}><option value="uae_national">UAE national</option><option value="gcc_national">GCC national</option></select></label>
+        <label className={label}>Employment sector<select name="employment_sector" className={field}><option value="private">Private</option><option value="government">Government</option></select></label>
+        <label className={label}>First insured from<input name="first_insured_from" type="date" className={field} required /></label>
+        <label className={label}>First insured through<input name="first_insured_to" type="date" className={field} /></label>
+        <label className={label}>Employee rate<input name="employee_rate" type="number" min="0" max="1" step="0.000001" className={field} required /></label>
+        <label className={label}>Employer rate<input name="employer_rate" type="number" min="0" max="1" step="0.000001" className={field} required /></label>
+        <label className={label}>Government support rate<input name="government_rate" type="number" min="0" max="1" step="0.000001" className={field} defaultValue="0" /></label>
+        <label className={label}>Government support salary limit<input name="government_support_salary_limit" type="number" min="0" step="0.01" className={field} /></label>
+        <label className={label}>Contribution salary minimum<input name="contribution_salary_min" type="number" min="0" step="0.01" className={field} /></label>
+        <label className={label}>Contribution salary maximum<input name="contribution_salary_max" type="number" min="0" step="0.01" className={field} /></label>
+        <label className={label}>Salary basis<select name="salary_basis" className={field}><option value="basic_plus_fixed_allowances">Basic + fixed allowances</option><option value="basic_only">Basic only</option></select></label>
+        <label className={label}>Effective from<input name="effective_from" type="date" className={field} required /></label>
+        <label className={label}>Effective to<input name="effective_to" type="date" className={field} /></label>
+        <label className={label}>Source title<input name="source_title" className={field} required /></label>
+        <label className={label}>Official HTTPS source URL<input name="source_url" type="url" className={field} required /></label>
+        <label className={label}>Source checked at<input name="source_checked_at" type="datetime-local" className={field} required /></label>
+        <Button disabled={busy}>Create pension rule draft</Button>
+      </form>
     </section>
     <section className={panel}>
       <h3 className="font-semibold">WPS provider specifications</h3>
@@ -284,7 +306,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
           <label className={label}>Employment sector<select name="pension_employment_sector" className={field}><option value="private">Private</option><option value="government">Government</option></select></label>
           <Button disabled={busy}>Save pension classification</Button>
         </form>
-        <form className="grid gap-3 border-t pt-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_pension_rule_create")}>
+        {data.canReview && <form className="grid gap-3 border-t pt-3 sm:grid-cols-2" onSubmit={submit("main_workspace_hr_uae_pension_rule_create")}>
           <label className={label}>Scheme<select name="scheme" className={field}><option value="gpssa_federal">GPSSA federal</option><option value="abu_dhabi_pension">Abu Dhabi pension</option><option value="sharjah_pension">Sharjah pension</option><option value="gcc_extension">GCC extension</option></select></label>
           <label className={label}>Law code<select name="law_code" className={field}><option value="federal_law_7_1999">Federal Law 7/1999</option><option value="federal_law_57_2023">Federal Law 57/2023</option><option value="abu_dhabi_law">Abu Dhabi law</option><option value="sharjah_law">Sharjah law</option><option value="gcc_extension">GCC extension</option></select></label>
           <label className={label}>Worker category<select name="worker_category" className={field}><option value="uae_national">UAE national</option><option value="gcc_national">GCC national</option></select></label>
@@ -304,7 +326,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
           <label className={label}>Official HTTPS source URL<input name="source_url" type="url" className={field} required /></label>
           <label className={label}>Source checked at<input name="source_checked_at" type="datetime-local" className={field} required /></label>
           <Button disabled={busy}>Save pension rule draft</Button>
-        </form>
+        </form>}
         <div className="space-y-2 border-t pt-3 text-sm">{data.rules.map((rule) => <div key={rule.id}><p className="font-medium">{rule.scheme.replaceAll("_", " ")} · {rule.law_code} · {rule.verified_at ? "Verified" : "Draft"}</p><p>{rule.worker_category} · {rule.employment_sector} · {rule.effective_from} to {rule.effective_to || "open"} · {rule.employee_rate}/{rule.employer_rate}</p><p className="break-all">{rule.source_title} · {rule.source_url}</p>{!rule.verified_at && data.canReview && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_pension_rule_verify", { rule_id: rule.id })}>Verify rule independently</Button>}</div>)}</div>
       </section>
 
