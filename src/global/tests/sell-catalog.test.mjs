@@ -67,8 +67,7 @@ test("quotation workspace mapper preserves customer, commercial terms, discounts
   assert.match(stores, /clientEmail: str\(r\.client_email\)/);
   assert.match(stores, /terms: str\(r\.terms\)/);
   assert.match(stores, /taxContext: r\.tax_context/);
-  assert.match(stores, /"accepted", "rejected", "expired", "converted"\]\.?includes/);
-  assert.match(records, /Invalid quotation status/);
+  assert.match(stores, /status: i\.status === "sent" \? "sent" : "draft"/);
   assert.match(records, /validateQuotationValues/);
   assert.match(records, /pct_discount.*100/);
   assert.match(records, /tax_estimate.*12000/);
