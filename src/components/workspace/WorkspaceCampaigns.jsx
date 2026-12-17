@@ -36,6 +36,7 @@ export default function WorkspaceCampaigns(){
   const [data,setData]=useState(null),[error,setError]=useState(""),[busy,setBusy]=useState(false);
   const [reload,refresh]=useState(0),[preview,setPreview]=useState(null),[notice,setNotice]=useState("");
   const [results,setResults]=useState(null);
+  const [providerBlocked,setProviderBlocked]=useState(false);
   const [audienceSearch,setAudienceSearch]=useState("");
   const [selectedAudience,setSelectedAudience]=useState("");
   const [selectedExperiment,setSelectedExperiment]=useState("");
@@ -54,14 +55,14 @@ export default function WorkspaceCampaigns(){
     try{
       if(cmd==="request"){
         const {data:readiness,error:readinessError}=await supabase.functions.invoke("workspace-platform",{body:{action:"marketing.readiness",campaignId:values.campaign}});
-        if(readinessError || !readiness?.ready)throw new Error(readiness?.blockers?.join(" ") || "Provider readiness could not be verified. Keep this campaign in Draft and retry after setup.");
+        if(readinessError || !readiness?.ready){setProviderBlocked(true);throw new Error(readiness?.blockers?.join(" ") || "Provider readiness could not be verified. Keep this campaign in Draft and retry after setup.");}setProviderBlocked(false);
       }
       const {data:r,error:problem}=await supabase.rpc("main_workspace_campaign_command",{w:ws,cmd,k:keys.current.get(fingerprint),v:values});
       if(problem || !r?.ok)throw new Error(problem?.message || "Could not save.");
       keys.current.delete(fingerprint);
       if(cmd==="preview")setPreview(r);
       else {if(cmd==="draft")setParams({campaign:r.id});if(cmd==="audience")setSelectedAudience(r.id);if(cmd==="experiment")setSelectedExperiment(r.id);refresh(x=>x+1);setNotice(cmd==="queue"?"Approved campaign queued. Delivery is pending.":"Saved.");}
-    }catch(issue){setError(friendlyError(issue.message));}finally{setBusy(false);}
+    }catch(issue){if(cmd==="request")setProviderBlocked(true);setError(friendlyError(issue.message));}finally{setBusy(false);}
   };
   const submit=cmd=>e=>{e.preventDefault();const values=Object.fromEntries(new FormData(e.currentTarget));
     if(cmd==="draft")values.schedule=new Date(values.schedule).toISOString();
@@ -170,7 +171,7 @@ export default function WorkspaceCampaigns(){
         {results?.id===selected && <div><p>Messages: {Object.entries(results.messages).map(([k,v])=>k+" "+v).join(", ")||"None"}</p><p>Attributed invoice revenue: {Object.entries(results.attributed_revenue).map(([k,v])=>k+" "+v).join(", ")||"None"}</p>
           {results.variants?.length>0 && <div className="mt-2 border-t pt-2"><strong>Variant results</strong>{results.variants.map(item=><p key={item.variant}>{item.variant} · {item.sent} sent · {Object.entries(item.attributed_revenue||{}).map(([currency,total])=>currency+" "+total).join(", ")||"No attributed revenue"}</p>)}</div>}</div>}
         {preview && <div><p>{preview.count} consenting recipients</p><strong>{preview.subject}</strong><p>{preview.body}</p></div>}
-        {current.status==="draft" && <Button disabled={busy} onClick={()=>run("request",{campaign:selected})}>Request send approval</Button>}
+        {current.status==="draft" && <><Button disabled={busy} onClick={()=>run("request",{campaign:selected})}>Request send approval</Button>{providerBlocked&&<div role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-sm text-amber-950"><strong>Campaign safely remains in Draft.</strong><p className="mt-1">Provider readiness could not be verified. Configure the required channel, sender identity and provider credentials, then retry approval.</p><div className="mt-2 flex flex-wrap gap-3"><Link className="font-semibold underline" to="/settings" state={{moduleId:"email"}}>Email provider settings</Link><Link className="font-semibold underline" to="/platform">WhatsApp / SMS integrations</Link></div></div>}</>}
         {current.status==="queued" && <Button disabled={busy} onClick={async()=>{setBusy(true);setError("");try{
           const {data:r,error:issue}=await supabase.functions.invoke("workspace-platform",{body:{action:"marketing.dispatch",campaignId:selected}});
           if(issue || !r?.ok)throw new Error("Could not confirm delivery. Check the campaign before retrying.");
