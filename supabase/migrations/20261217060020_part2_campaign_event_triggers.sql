@@ -121,7 +121,7 @@ begin
  left join global.business_profiles bp on bp.workspace_id=w.id;
  return jsonb_build_object('ok',true,'workspaces',v_workspaces);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.global_customer_portal_respond_to_quotation(p_workspace_id uuid, p_quotation_id uuid, p_response text, p_message text DEFAULT NULL::text)
  RETURNS jsonb
@@ -159,7 +159,7 @@ begin
   case when p_response='accept' then 'quotation_accepted' else 'quotation_rejected' end,nullif(trim(p_message),''));
  return jsonb_build_object('ok',true,'status',v_new_status,'responded_at',now());
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.global_customer_portal_list(p_workspace_id uuid)
  RETURNS jsonb
@@ -202,7 +202,7 @@ begin
  where q.workspace_id=p_workspace_id and q.client_id=v_client_id and q.status in ('sent','accepted','rejected','expired');
  return jsonb_build_object('ok',true,'invoices',v_invoices,'quotations',v_quotations);
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_support_portal(p_portal_workspace uuid, p_client uuid, p_action text, p_values jsonb, p_key uuid)
  RETURNS jsonb
@@ -286,6 +286,6 @@ begin
 exception when invalid_text_representation or check_violation or not_null_violation or invalid_parameter_value or unique_violation then
   return jsonb_build_object('ok',false,'reason','Check the ticket details and try again');
 end;
-$function$
+$function$;
 
 commit;
