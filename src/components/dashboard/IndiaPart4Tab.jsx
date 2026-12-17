@@ -204,7 +204,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
             </select>
           </label>
           <label className="text-xs font-semibold text-slate-600">Supplier reference
-            <input className={field+" mt-1"} placeholder="Supplier quote / reference" value={po.reference} onChange={e=>setPo(current=>({...current,reference:e.target.value}))}/>
+            <input maxLength={200} className={field+" mt-1"} placeholder="Supplier quote / reference" value={po.reference} onChange={e=>setPo(current=>({...current,reference:e.target.value}))}/>
           </label>
           <label className="text-xs font-semibold text-slate-600">Expected delivery
             <input type="date" min={localDate()} className={field+" mt-1"} value={po.expected} onChange={e=>setPo(current=>({...current,expected:e.target.value}))}/>
