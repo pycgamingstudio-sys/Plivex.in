@@ -294,9 +294,12 @@ begin
  end if;
  request_result:=public.main_workspace_hr_command(w,'request',gen_random_uuid(),jsonb_build_object('run',v_run_id));
  perform set_config('request.jwt.claim.sub',approver_id::text,true);
+ -- The production workspace-approvals Edge Function verifies approval.decide, then invokes this RPC with service-role credentials.
+ perform set_config('role','service_role',true);
  if public.main_workspace_decide_approval_v2(w,approver_id,(request_result->>'request_id')::uuid,'approve','UAE QA approval')->>'ok' is distinct from 'true' then
   raise exception 'UAE payroll approval failed';
  end if;
+ perform set_config('role','authenticated',true);
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  perform public.main_workspace_hr_command(w,'finalize',gen_random_uuid(),jsonb_build_object('run',v_run_id));
  if not exists(select 1 from public.workspace_hr_payroll_runs where workspace_id=w and id=v_run_id and status='finalized' and journal_id is not null)
