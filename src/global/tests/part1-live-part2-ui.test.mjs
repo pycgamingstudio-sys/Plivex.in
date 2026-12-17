@@ -24,6 +24,10 @@ test("pipeline forecast explains weighting, keeps currencies separate and shows 
   assert.match(pipelines, /Commit \(80%\+ probability\)/);
   assert.match(pipelines, /Best Case \(50%\+ probability\)/);
   assert.match(pipelines, /Deal risk alerts/);
+  assert.match(pipelines, /stageGateFields/);
+  assert.match(pipelines, /required_fields/);
+  assert.match(pipelines, /Stage-change audit history/);
+  assert.match(pipelines, /14\+ days/);
 });
 
 test("campaigns expose saved audiences, contact validation, suppression and launch readiness", async () => {
