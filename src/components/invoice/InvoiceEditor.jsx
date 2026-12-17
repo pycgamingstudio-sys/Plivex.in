@@ -51,6 +51,8 @@ function SectionCard({ icon: Icon, title, eyebrow, children, action }) {
 function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalTaxCalculation, errors, onClearError, onToast, onSignature, canAccess = () => true, onLocked = () => {}, design }) {
   const stockItems = loadList(KEYS.stock);
   const serviceItems = loadList(KEYS.services);
+  const variantParentIds = new Set(stockItems.filter((item) => item.variantOf).map((item) => item.variantOf));
+  const invoiceSelectableStock = stockItems.filter((item) => !item.variantOf && !variantParentIds.has(item.id));
   const [savedClients, setSavedClients] = useState(() => loadList(KEYS.clients));
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const matchingClients = searchWorkspaceClients(savedClients, invoice.client.name, 6);
@@ -84,7 +86,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
   };
   const selectCatalogItem = (lineId, selection) => {
     const [type, recordId] = String(selection || "").split(":");
-    const record = type === "stock" ? stockItems.find((item) => item.id === recordId) : type === "service" ? serviceItems.find((item) => item.id === recordId) : null;
+    const record = type === "stock" ? invoiceSelectableStock.find((item) => item.id === recordId) : type === "service" ? serviceItems.find((item) => item.id === recordId) : null;
     if (!record) return;
     const rate = type === "stock" ? record.price : record.rate;
     setInvoice((old) => ({ ...old, items: old.items.map((item) => item.id === lineId
@@ -125,7 +127,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
                 <div className="min-w-0 flex-1 w-full">
                   <select aria-label={`Choose saved product or service for line ${index + 1}`} className={smallInputClass + " mb-2"} value="" onChange={(event) => selectCatalogItem(item.id, event.target.value)}>
                     <option value="">Choose saved product or service (optional)</option>
-                    {stockItems.length > 0 && <optgroup label="Products">{stockItems.map((product) => <option key={product.id} value={`stock:${product.id}`}>{product.name}{product.sku ? ` · ${product.sku}` : ""} · {invoice.currency} {Number(product.price || 0).toFixed(2)}</option>)}</optgroup>}
+                    {invoiceSelectableStock.length > 0 && <optgroup label="Products">{invoiceSelectableStock.map((product) => <option key={product.id} value={`stock:${product.id}`}>{product.name}{product.sku ? ` · ${product.sku}` : ""} · {invoice.currency} {Number(product.price || 0).toFixed(2)}</option>)}</optgroup>}
                     {serviceItems.length > 0 && <optgroup label="Services">{serviceItems.map((service) => <option key={service.id} value={`service:${service.id}`}>{service.name} · {invoice.currency} {Number(service.rate || 0).toFixed(2)}</option>)}</optgroup>}
                   </select>
                   <Field label="" error={errors[`item.${item.id}.description`]}>
