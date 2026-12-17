@@ -133,7 +133,7 @@ export default function WorkspaceHRManagement() {
 
   const submitForm = (event, rpc, cmd, transform = (values) => values) => {
     event.preventDefault();
-    const values = Object.fromEntries([...new FormData(event.currentTarget)].filter(([, value]) => value !== ""));
+    const values = Object.fromEntries(new FormData(event.currentTarget));
     void command(rpc, cmd, transform(values));
     event.currentTarget.reset();
   };
@@ -179,14 +179,21 @@ export default function WorkspaceHRManagement() {
   };
 
   const openDocument = async (path) => {
+    const tab = window.open("about:blank", "_blank");
+    if (!tab) {
+      setError("Allow pop-ups to open this private document.");
+      return;
+    }
+    tab.opener = null;
     const { data: signed, error: signedError } = await supabase.storage
       .from("workspace-hr-documents")
       .createSignedUrl(path, 60);
     if (signedError || !signed?.signedUrl) {
+      tab.close();
       setError(signedError?.message || "This document is not available.");
       return;
     }
-    window.open(signed.signedUrl, "_blank", "noopener,noreferrer");
+    tab.location.href = signed.signedUrl;
   };
 
   const requestLeave = (event) => {
@@ -199,12 +206,14 @@ export default function WorkspaceHRManagement() {
         starts_on: values.starts_on,
         ends_on: values.ends_on,
       });
-    } else {
+    } else if (myEmployee) {
       void command("main_workspace_hr_command", "leave", {
         type: values.leave_type_id,
         from: values.starts_on,
         to: values.ends_on,
       });
+    } else {
+      setError("Link your employee profile to your Plivex account before submitting a personal leave request.");
     }
     event.currentTarget.reset();
   };
@@ -332,7 +341,7 @@ export default function WorkspaceHRManagement() {
         <h2 className="text-lg font-semibold">Leave and holidays</h2>
         <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={requestLeave}>
           <label className={label}>Leave type<select name="leave_type_id" className={field} required><option value="">Choose leave type</option>{data.leaveTypes.map((type) => <option key={type.id} value={type.id}>{type.name}</option>)}</select></label>
-          {canManage && <label className={label}>Employee<select name="employee_id" className={field}><option value="">Submit as my own request</option>{data.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>}
+          {canManage && <label className={label}>Employee<select name="employee_id" className={field} required={!myEmployee}><option value="">Submit as my own request</option>{data.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>}
           <label className={label}>First day<input name="starts_on" type="date" className={field} required /></label>
           <label className={label}>Last day<input name="ends_on" type="date" className={field} required /></label>
           <div className="sm:col-span-2"><Button className={buttonClass} disabled={busy || !data.leaveTypes.length}>Submit leave request</Button></div>
@@ -364,7 +373,7 @@ export default function WorkspaceHRManagement() {
           <label className={label}>Shift name<input name="name" className={field} required maxLength="100" placeholder="Day shift" /></label>
           <label className={label}>Start time<input name="starts_at" type="time" className={field} required /></label>
           <label className={label}>End time<input name="ends_at" type="time" className={field} required /></label>
-          <label className={label}>Timezone<input name="timezone" className={field} required defaultValue="UTC" placeholder="Asia/Kolkata" /></label>
+          <label className={label}>Timezone<input name="timezone" className={field} required defaultValue={Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"} placeholder="Asia/Kolkata" /></label>
           <label className={label}>Break (minutes)<input name="break_minutes" type="number" min="0" max="720" className={field} defaultValue="0" /></label>
           <label className={label}>Days (0=Sun … 6=Sat)<input name="days_of_week" className={field} defaultValue="1,2,3,4,5" /></label>
           <div className="lg:col-span-3"><Button className={buttonClass} disabled={busy}>Create shift</Button></div>
