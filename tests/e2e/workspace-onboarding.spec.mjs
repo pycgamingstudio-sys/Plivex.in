@@ -6,6 +6,7 @@ const user = {
   aud: "authenticated",
   role: "authenticated",
   email: "workspace-onboarding@example.invalid",
+  email_confirmed_at: "2026-01-01T00:00:00Z",
   app_metadata: {},
   user_metadata: {},
   created_at: "2026-01-01T00:00:00Z",
@@ -116,6 +117,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       }
       if (path === "/functions/v1/workspace-platform" && request.method() === "POST") {
         const body = request.postDataJSON();
+        if (body?.action === "marketing.readiness") return respond({ok:true,ready:true,blockers:[]});
         if (body?.action === "finance.fx_asset") return respond({ok:true,base_currency:currency,positions:[],events:[],accounts:[]});
         if (body?.action === "finance.entity_allocation") return respond({ok:true,complete:false,missing_allocations:1,missing_rates:1,
           currency:body.input.presentation,formula:"Multiply by the dated closing rate.",journals:[{id:"fixture-cad-journal",entry_number:"FIXTURE-CAD-89",currency_code:"CAD"}],entities:[],accounts:[]});
@@ -458,7 +460,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }
     if (countryCode === "US") {
       await page.goto("/workspace/campaigns");
+      await page.getByLabel("New audience name").fill("Retail launch audience");
+      await page.getByRole("button",{name:"Save audience"}).click();
+      await expect(page.getByText("Saved audiences (1)")).toBeVisible();
+      await page.getByLabel("Template name").fill("Retail launch template");
+      await page.getByLabel("Subject").fill("Retail launch");
+      await page.getByLabel("Message").fill("New collection available.");
+      await page.getByRole("button",{name:"Save template"}).click();
       await page.getByLabel("Campaign name").fill("Retail launch");
+      await page.getByLabel("Audience").selectOption({label:"Retail launch audience"});
+      await page.getByLabel("Template").selectOption({label:"Retail launch template"});
       await page.getByLabel("Scheduled time").fill("2027-01-01T10:00");
       await page.getByRole("button",{name:"Save draft"}).click();
       await page.getByRole("button",{name:"Preview audience and message"}).click();
