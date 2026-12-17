@@ -231,7 +231,7 @@ declare
  staff_id uuid:='eeeeeeee-0000-4000-8000-000000000005';
  colleague_id uuid:='eeeeeeee-0000-4000-8000-000000000009';
  expat_id uuid:=gen_random_uuid(); national_id uuid:=gen_random_uuid();
- run_id uuid:=gen_random_uuid(); provider_id uuid:=gen_random_uuid(); rule_id uuid:=gen_random_uuid();
+ v_run_id uuid:=gen_random_uuid(); provider_id uuid:=gen_random_uuid(); rule_id uuid:=gen_random_uuid();
  pay_item_id uuid:=gen_random_uuid();
  request_result jsonb; result jsonb; batch_result jsonb; review_queue jsonb;
 begin
@@ -263,12 +263,12 @@ begin
  perform public.main_workspace_hr_uae_pay_item_create(w,gen_random_uuid(),jsonb_build_object(
   'employee_id',expat_id,'effective_from','2026-01-15','effective_to','2026-01-15',
   'item_type','deduction','code','QA_ADVANCE','amount',100,'taxable_or_wage_treatment','requires_review'));
- perform public.main_workspace_hr_uae_payroll_run_create(w,run_id,jsonb_build_object(
+ perform public.main_workspace_hr_uae_payroll_run_create(w,v_run_id,jsonb_build_object(
   'period','2026-01-01','expense_account','44444444-0000-4000-8000-000000000004',
   'wages_account','44444444-0000-4000-8000-000000000005',
   'statutory_account','44444444-0000-4000-8000-000000000006'));
  begin
-  perform public.main_workspace_hr_uae_payroll_calculate(w,gen_random_uuid(),jsonb_build_object('run',run_id));
+  perform public.main_workspace_hr_uae_payroll_calculate(w,gen_random_uuid(),jsonb_build_object('run',v_run_id));
   raise exception 'UAE payroll accepted a national employee without a verified pension rule';
  exception when raise_exception then
   if sqlerrm not like 'verified_pension_rule_required_for_employee%' then raise; end if;
@@ -282,25 +282,25 @@ begin
  perform set_config('request.jwt.claim.sub',reviewer_id::text,true);
  perform public.main_workspace_hr_uae_statutory_rule_verify(w,gen_random_uuid(),jsonb_build_object('rule_id',rule_id));
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
- result:=public.main_workspace_hr_uae_payroll_calculate(w,gen_random_uuid(),jsonb_build_object('run',run_id));
+ result:=public.main_workspace_hr_uae_payroll_calculate(w,gen_random_uuid(),jsonb_build_object('run',v_run_id));
  if result->>'status'<>'review' or result->>'employee_count'<>'2' then
   raise exception 'UAE payroll calculation did not include both eligible employees: %',result;
  end if;
- if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id
+ if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id
    and employee_id=expat_id and gross=11500 and deductions=100 and net=11400 and employer_cost=0)
-  or not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id
+  or not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id
    and employee_id=national_id and gross=10000 and deductions=500 and net=9500 and employer_cost=1000) then
   raise exception 'UAE payroll pay item or verified pension calculation is incorrect';
  end if;
- request_result:=public.main_workspace_hr_command(w,'request',gen_random_uuid(),jsonb_build_object('run',run_id));
+ request_result:=public.main_workspace_hr_command(w,'request',gen_random_uuid(),jsonb_build_object('run',v_run_id));
  perform set_config('request.jwt.claim.sub',approver_id::text,true);
  if public.main_workspace_decide_approval_v2(w,approver_id,(request_result->>'request_id')::uuid,'approve','UAE QA approval')->>'ok' is distinct from 'true' then
   raise exception 'UAE payroll approval failed';
  end if;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
- perform public.main_workspace_hr_command(w,'finalize',gen_random_uuid(),jsonb_build_object('run',run_id));
- if not exists(select 1 from public.workspace_hr_payroll_runs where workspace_id=w and id=run_id and status='finalized' and journal_id is not null)
-  or not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id and published_at is not null) then
+ perform public.main_workspace_hr_command(w,'finalize',gen_random_uuid(),jsonb_build_object('run',v_run_id));
+ if not exists(select 1 from public.workspace_hr_payroll_runs where workspace_id=w and id=v_run_id and status='finalized' and journal_id is not null)
+  or not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id and published_at is not null) then
   raise exception 'UAE payroll did not finalize, post accounting, and publish payslips';
  end if;
  perform public.main_workspace_hr_uae_wps_provider_create(w,provider_id,jsonb_build_object(
@@ -325,15 +325,15 @@ begin
  end if;
  perform set_config('request.jwt.claim.sub',owner_id::text,true);
  batch_result:=public.main_workspace_hr_uae_wps_batch_prepare(w,gen_random_uuid(),jsonb_build_object(
-  'payroll_run_id',run_id,'provider_code','qa_bank'));
+  'payroll_run_id',v_run_id,'provider_code','qa_bank'));
  if batch_result->>'status'<>'awaiting_provider_activation' then
   raise exception 'WPS metadata must not claim readiness before provider activation: %',batch_result;
  end if;
  perform set_config('request.jwt.claim.sub',staff_id::text,true);
- if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id and employee_id=expat_id)
+ if not exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id and employee_id=expat_id)
   then raise exception 'linked employee cannot read their own published payslip'; end if;
  perform set_config('request.jwt.claim.sub',colleague_id::text,true);
- if exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=run_id)
+ if exists(select 1 from public.workspace_hr_payslips p where p.workspace_id=w and p.run_id=v_run_id)
   then raise exception 'colleague can read another employee payslip'; end if;
 end; $uae_test$;
 reset role;
