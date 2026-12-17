@@ -2,6 +2,12 @@ name: Manual production database backup
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - ".github/workflows/manual-production-db-backup.yml"
+      - "supabase/migrations/20261217043222_main_workspace_crm_lost_reason_timeline.sql"
+      - "supabase/migrations/20261217043234_main_workspace_accounting_zero_rows.sql"
 
 permissions:
   contents: read
