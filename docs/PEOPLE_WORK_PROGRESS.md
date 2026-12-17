@@ -143,7 +143,9 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Termination closes active employment contracts and shift assignments and blocks new attendance, leave and shift assignments for terminated employees.
 
 ### Part 3 verification state
-- Source and additive migration committed to the working branch.
+- PostgreSQL Global Foundation migration replay and HR/payroll integration: PASS on code head c632197d, including HR authorization, direct-write denial, private document access, non-login employees, login linking, shift/leave overlap and termination lifecycle.
+- Lint, typecheck, application build, CodeQL and isolated PR preview: PASS on code head c632197d.
+- Desktop/mobile browser smoke tests: running at the time of this ledger update.
 - No production migration, live employee data mutation, Storage upload against production, deployment or merge is claimed.
 
 ## Part 4 — Payroll
@@ -156,7 +158,7 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Included basic salary, fixed allowances, period-effective earnings/deductions and manually entered overtime items. For UAE/GCC nationals, payroll requires a current independently verified pension rule matching scheme, law cohort, employment sector and first-insured date. Expatriate pension is not guessed.
 - Reused the shared payroll approval request and finalization path, then posts the payroll journal through the existing accounting ledger and publishes employee payslips.
 - Added UAE manager payroll operations for employee profiles, variable pay items, pension classification/rule review, payroll runs, payslips and provider readiness; employees without HR manager permission can read only their own published payslips.
-- Added stable retry handling for UAE pay-item creation and a PostgreSQL integration scenario covering calculations, missing-rule fail-closed behavior, independent rule review, approval, balanced accounting, payslip privacy and WPS readiness state.
+- Added stable retry handling for UAE pay-item creation, an AED currency invariant that locks country/base-currency changes after UAE payroll history exists, and a sanitized accountant review queue for pension rules, WPS provider specifications and masked payout references.
 
 ### Payroll boundaries that remain explicit
 - India calculation is a configurable flat-rule foundation; full progressive TDS/slab regimes, every state-specific professional-tax rule, current statutory source synchronization and attendance/leave-driven payroll are not claimed.
@@ -166,8 +168,9 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - No country is labelled payroll-compliant solely because a workspace country is selected.
 
 ### Part 4 verification state
-- Source, UI routing, additive migrations, and test fixtures are committed to the working branch.
-- Static payroll tests, lint, typecheck and application build have passed on an earlier head; the latest PostgreSQL replay and end-to-end integration tests must pass before Part 4 is called verified.
+- PostgreSQL Global Foundation migration replay and payroll integration: PASS on code head c632197d, including missing-pension-rule fail-closed behavior, idempotent pay-item retry, independent accountant review, approval decision through the service-role Edge Function boundary, balanced journal finalization, employee-only payslip access, masked review queue, WPS awaiting-activation state and AED currency lock.
+- Static payroll tests, lint, typecheck, application build, CodeQL and isolated PR preview: PASS on code head c632197d.
+- Desktop/mobile browser smoke tests: running at the time of this ledger update; Part 4 remains pending final browser verification.
 - No production payroll run, production journal, live payslip publication, provider activation, WPS transmission, deployment or merge is claimed.
 
 ### Part 3 verification state
