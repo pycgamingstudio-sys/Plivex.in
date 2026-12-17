@@ -164,6 +164,17 @@ create policy hr_employee_documents_read on public.workspace_hr_employee_documen
 revoke all on public.workspace_hr_employee_documents from public,anon,authenticated;
 grant select on public.workspace_hr_employee_documents to authenticated;
 
+create function business_access.hr_employee_document_access(object_name text)
+returns boolean language sql stable security definer set search_path=pg_catalog,public as $hr_doc_access$
+ select exists(
+  select 1 from public.workspace_hr_employee_documents d
+  join public.workspace_hr_employees e on e.workspace_id=d.workspace_id and e.id=d.employee_id
+  where d.storage_path=object_name and d.deleted_at is null and e.user_id=auth.uid() and e.deleted_at is null
+ );
+$hr_doc_access$;
+revoke all on function business_access.hr_employee_document_access(text) from public,anon,authenticated;
+grant execute on function business_access.hr_employee_document_access(text) to authenticated;
+
 -- Private storage: managers upload/manage; an employee can only read their own files.
 insert into storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 values('workspace-hr-documents','workspace-hr-documents',false,10485760,
@@ -174,10 +185,7 @@ on conflict(id) do update set public=false,file_size_limit=10485760,
 create policy hr_document_objects_read on storage.objects for select to authenticated
  using(bucket_id='workspace-hr-documents' and (
   business_access.hr_permission(split_part(name,'/',1),'hr.manage')
-  or exists(select 1 from public.workspace_hr_employee_documents d
-   join public.workspace_hr_employees e on e.workspace_id=d.workspace_id and e.id=d.employee_id
-   where d.workspace_id=split_part(name,'/',1) and d.employee_id::text=split_part(name,'/',2)
-    and d.storage_path=name and d.deleted_at is null and e.user_id=auth.uid() and e.deleted_at is null)));
+  or business_access.hr_employee_document_access(name)));
 create policy hr_document_objects_insert on storage.objects for insert to authenticated
  with check(bucket_id='workspace-hr-documents'
   and business_access.hr_permission(split_part(name,'/',1),'hr.manage'));
