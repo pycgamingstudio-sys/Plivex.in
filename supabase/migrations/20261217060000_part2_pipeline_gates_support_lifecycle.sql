@@ -126,7 +126,7 @@ begin
  select * into strict pipe from public.workspace_sales_pipelines where workspace_id=p_workspace and id=p_pipeline and deleted_at is null for update;
  select * into strict lead from public.leads where workspace_id=p_workspace and id=p_lead for update;
  select value into strict stage from jsonb_array_elements(pipe.stages) where value->>'name'=p_stage;
- select stage into prev_stage from public.workspace_sales_deals where workspace_id=p_workspace and lead_id=p_lead and deleted_at is null;
+ select d.stage into prev_stage from public.workspace_sales_deals d where d.workspace_id=p_workspace and d.lead_id=p_lead and d.deleted_at is null;
  if exists(select 1 from jsonb_array_elements_text(coalesce(stage->'required_fields','[]'::jsonb)) f(field)
    where case f.field
     when 'email' then nullif(btrim(lead.email),'') is null

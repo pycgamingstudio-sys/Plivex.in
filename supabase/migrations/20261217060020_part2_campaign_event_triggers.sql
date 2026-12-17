@@ -73,6 +73,6 @@ grant execute on function public.main_workspace_marketing_sweep_overdue_invoices
 drop trigger if exists marketing_lead_created on public.leads;
 create trigger marketing_lead_created after insert on public.leads for each row execute function public.main_workspace_marketing_on_lead_created();
 drop trigger if exists marketing_deal_won on public.workspace_sales_deals;
-create trigger marketing_deal_won after insert or update of stage on public.workspace_sales_deals for each row execute function public.main_workspace_marketing_on_deal_won();
+create trigger marketing_deal_won after insert or update on public.workspace_sales_deals for each row execute function public.main_workspace_marketing_on_deal_won();
 select cron.schedule('plivex-marketing-invoice-overdue-events','15 * * * *','select public.main_workspace_marketing_sweep_overdue_invoices()');
 commit;
