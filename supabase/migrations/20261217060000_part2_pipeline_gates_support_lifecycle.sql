@@ -39,71 +39,80 @@ create policy workspace_sales_stage_history_read on public.workspace_sales_deal_
  using(business_access.pipeline_permission(workspace_id,'crm.pipeline.read'));
 revoke all on public.workspace_sales_deal_stage_history from public,anon,authenticated;
 grant select on public.workspace_sales_deal_stage_history to authenticated;
-CREATE OR REPLACE FUNCTION public.main_workspace_configure_pipeline(p_workspace text, p_id uuid, p_name text, p_stages jsonb, p_scoring jsonb, p_pool uuid[], p_capture boolean)
- RETURNS uuid
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'pg_catalog', 'public'
+CREATE OR REPLACE FUNCTION public.main_workspace_configure_pipeline(
+ p_workspace text,p_id uuid,p_name text,p_stages jsonb,p_scoring jsonb,p_pool uuid[],p_capture boolean
+) RETURNS uuid
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'pg_catalog','public'
 AS $function$
-declare s jsonb; country text; prev public.workspace_sales_pipelines%rowtype;
+declare
+ s jsonb;
+ country text;
+ prev public.workspace_sales_pipelines%rowtype;
 begin
- if not business_access.pipeline_permission(p_workspace,'crm.pipeline.manage') then raise exception using errcode='42501',message='pipeline_access_denied'; end if;
- if p_id is null or jsonb_typeof(p_stages) is distinct from 'array' or jsonb_array_length(p_stages) not between 2 and 30
- or jsonb_typeof(p_scoring) is distinct from 'object' or p_capture is null or cardinality(p_pool)>100 then raise exception 'invalid_pipeline'; end if;
+ if not business_access.pipeline_permission(p_workspace,'crm.pipeline.manage') then
+  raise exception using errcode='42501',message='pipeline_access_denied';
+ end if;
+ if p_id is null or nullif(btrim(p_name),'') is null
+  or jsonb_typeof(p_stages) is distinct from 'array'
+  or jsonb_array_length(p_stages) not between 2 and 30
+  or jsonb_typeof(p_scoring) is distinct from 'object'
+  or p_capture is null or cardinality(coalesce(p_pool,'{}'))>100 then
+  raise exception 'invalid_pipeline';
+ end if;
  for s in select value from jsonb_array_elements(p_stages) loop
-  if s->>'name' is null or length(btrim(s->>'name')) not between 1 and 48 or s->>'kind' is null or s->>'kind' not in ('open','won','lost')
-   or (s->>'probability') is null or (s->>'probability') !~ '^[0-9]{1,3}
- end loop;
- if (p_stages->0->>'kind')<>'open' or (select count(distinct lower(value->>'name')) from jsonb_array_elements(p_stages))<>jsonb_array_length(p_stages) then raise exception 'invalid_stages'; end if;
- if exists(select 1 from jsonb_each_text(p_scoring) where key not in ('email','phone','company','requirement','value','followup') or value !~ '^[0-9]{1,2}$') then raise exception 'invalid_score_rule'; end if;
- if exists(select 1 from unnest(p_pool) u where not exists(select 1 from public.workspace_members m where m.workspace_id=p_workspace and m.user_id=u and m.status='active'))
- or cardinality(p_pool)<>(select count(distinct u) from unnest(p_pool) u) then raise exception 'invalid_assignment_pool'; end if;
- select country_code into strict country from public.workspace_settings where workspace_id=p_workspace;
- perform pg_advisory_xact_lock(hashtextextended(p_id::text,0));
- select * into prev from public.workspace_sales_pipelines where id=p_id for update;
- if found then
-  if prev.workspace_id<>p_workspace or prev.deleted_at is not null then raise exception 'pipeline_unavailable'; end if;
-  if exists(select 1 from public.workspace_sales_deals d where d.workspace_id=p_workspace and d.pipeline_id=p_id and d.deleted_at is null
-   and not exists(select 1 from jsonb_array_elements(p_stages) j join jsonb_array_elements(prev.stages) old on old->>'name'=j->>'name'
-    where j->>'name'=d.stage and j->>'kind'=old->>'kind')) then raise exception 'move_existing_deals_before_removing_or_changing_stage'; end if;
-  update public.workspace_sales_pipelines set name=btrim(p_name),stages=p_stages,scoring=p_scoring,assignment_pool=coalesce(p_pool,'{}'),
-  capture_key=case when p_capture then coalesce(capture_key,gen_random_uuid()) end,updated_at=now() where id=p_id;
- else
-  insert into public.workspace_sales_pipelines(id,workspace_id,country_code,name,stages,scoring,assignment_pool,capture_key,created_by)
-  values(p_id,p_workspace,country,btrim(p_name),p_stages,p_scoring,coalesce(p_pool,'{}'),case when p_capture then gen_random_uuid() end,auth.uid());
- end if;
- insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id) values(p_workspace,auth.uid(),'crm.pipeline_configured','pipeline',p_id::text);
- return p_id;
-end;
-$function$
- or (s->>'probability')::int>100 then raise exception 'invalid_stage'; end if;
-  if s ? 'required_fields' and (jsonb_typeof(s->'required_fields') is distinct from 'array'
-    or exists(select 1 from jsonb_array_elements_text(s->'required_fields') f where f not in ('email','phone','company','requirement','value','next_follow_up_at'))) then
-    raise exception 'invalid_stage_gate_fields';
+  if nullif(btrim(s->>'name'),'') is null or length(btrim(s->>'name'))>48
+   or s->>'kind' not in ('open','won','lost')
+   or coalesce(s->>'probability','') !~ '^[0-9]{1,3}$'
+   or (s->>'probability')::int>100 then
+   raise exception 'invalid_stage';
   end if;
+  if s ? 'required_fields' and (
+   jsonb_typeof(s->'required_fields') is distinct from 'array'
+   or exists(select 1 from jsonb_array_elements_text(s->'required_fields') f
+    where f not in ('email','phone','company','requirement','value','next_follow_up_at'))
+  ) then raise exception 'invalid_stage_gate_fields'; end if;
  end loop;
- if (p_stages->0->>'kind')<>'open' or (select count(distinct lower(value->>'name')) from jsonb_array_elements(p_stages))<>jsonb_array_length(p_stages) then raise exception 'invalid_stages'; end if;
- if exists(select 1 from jsonb_each_text(p_scoring) where key not in ('email','phone','company','requirement','value','followup') or value !~ '^[0-9]{1,2}$') then raise exception 'invalid_score_rule'; end if;
- if exists(select 1 from unnest(p_pool) u where not exists(select 1 from public.workspace_members m where m.workspace_id=p_workspace and m.user_id=u and m.status='active'))
- or cardinality(p_pool)<>(select count(distinct u) from unnest(p_pool) u) then raise exception 'invalid_assignment_pool'; end if;
+ if (p_stages->0->>'kind')<>'open'
+  or (select count(distinct lower(value->>'name')) from jsonb_array_elements(p_stages))<>jsonb_array_length(p_stages) then
+  raise exception 'invalid_stages';
+ end if;
+ if exists(select 1 from jsonb_each_text(p_scoring)
+  where key not in ('email','phone','company','requirement','value','followup')
+   or value !~ '^[0-9]{1,2}$') then raise exception 'invalid_score_rule'; end if;
+ if exists(select 1 from unnest(coalesce(p_pool,'{}')) u
+  where not exists(select 1 from public.workspace_members m
+   where m.workspace_id=p_workspace and m.user_id=u and m.status='active'))
+  or cardinality(coalesce(p_pool,'{}'))<>(select count(distinct u) from unnest(coalesce(p_pool,'{}')) u) then
+  raise exception 'invalid_assignment_pool';
+ end if;
  select country_code into strict country from public.workspace_settings where workspace_id=p_workspace;
  perform pg_advisory_xact_lock(hashtextextended(p_id::text,0));
  select * into prev from public.workspace_sales_pipelines where id=p_id for update;
  if found then
   if prev.workspace_id<>p_workspace or prev.deleted_at is not null then raise exception 'pipeline_unavailable'; end if;
-  if exists(select 1 from public.workspace_sales_deals d where d.workspace_id=p_workspace and d.pipeline_id=p_id and d.deleted_at is null
-   and not exists(select 1 from jsonb_array_elements(p_stages) j join jsonb_array_elements(prev.stages) old on old->>'name'=j->>'name'
-    where j->>'name'=d.stage and j->>'kind'=old->>'kind')) then raise exception 'move_existing_deals_before_removing_or_changing_stage'; end if;
-  update public.workspace_sales_pipelines set name=btrim(p_name),stages=p_stages,scoring=p_scoring,assignment_pool=coalesce(p_pool,'{}'),
-  capture_key=case when p_capture then coalesce(capture_key,gen_random_uuid()) end,updated_at=now() where id=p_id;
+  if exists(select 1 from public.workspace_sales_deals d
+   where d.workspace_id=p_workspace and d.pipeline_id=p_id and d.deleted_at is null
+    and not exists(
+     select 1 from jsonb_array_elements(p_stages) j
+     join jsonb_array_elements(prev.stages) old on old->>'name'=j->>'name'
+     where j->>'name'=d.stage and j->>'kind'=old->>'kind'
+    )) then raise exception 'move_existing_deals_before_removing_or_changing_stage'; end if;
+  update public.workspace_sales_pipelines
+   set name=btrim(p_name),stages=p_stages,scoring=p_scoring,
+    assignment_pool=coalesce(p_pool,'{}'),
+    capture_key=case when p_capture then coalesce(capture_key,gen_random_uuid()) end,
+    updated_at=now()
+   where id=p_id and workspace_id=p_workspace;
  else
   insert into public.workspace_sales_pipelines(id,workspace_id,country_code,name,stages,scoring,assignment_pool,capture_key,created_by)
-  values(p_id,p_workspace,country,btrim(p_name),p_stages,p_scoring,coalesce(p_pool,'{}'),case when p_capture then gen_random_uuid() end,auth.uid());
+   values(p_id,p_workspace,country,btrim(p_name),p_stages,p_scoring,coalesce(p_pool,'{}'),
+    case when p_capture then gen_random_uuid() end,auth.uid());
  end if;
- insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id) values(p_workspace,auth.uid(),'crm.pipeline_configured','pipeline',p_id::text);
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id)
+  values(p_workspace,auth.uid(),'crm.pipeline_configured','pipeline',p_id::text);
  return p_id;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_save_deal(p_workspace text, p_pipeline uuid, p_lead uuid, p_stage text, p_probability integer, p_close date, p_reason text, p_owner uuid, p_rotate boolean, p_key uuid DEFAULT gen_random_uuid())
  RETURNS uuid
