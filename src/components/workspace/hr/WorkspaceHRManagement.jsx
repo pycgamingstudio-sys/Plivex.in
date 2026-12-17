@@ -79,17 +79,19 @@ export default function WorkspaceHRManagement() {
         ["documents", "workspace_hr_employee_documents", "id,employee_id,document_type,title,storage_path,issued_on,expires_on,created_at"],
       ];
       const results = await Promise.all(specs.map(([, table, columns]) => readAll(table, columns, workspaceId)));
-      const memberResult = manager
-        ? await supabase.from("workspace_members").select("user_id,name,email").eq("workspace_id", workspaceId).eq("status", "active").order("name").limit(500)
-        : { data: [], error: null };
-      if (memberResult.error) throw memberResult.error;
+      let members = [];
+      if (manager) {
+        const { data: memberRows, error: memberError } = await supabase.from("workspace_members")
+          .select("user_id,name,email").eq("workspace_id", workspaceId).eq("status", "active").order("name").limit(500);
+        if (!memberError) members = memberRows || [];
+      }
       const mapped = Object.fromEntries(specs.map(([key], index) => [key, results[index].rows]));
       const departmentsById = new Map(mapped.departments.map((item) => [item.id, item.name]));
       mapped.employees = mapped.employees.map((employee) => ({
         ...employee,
         department_name: departmentsById.get(employee.department_id) || "",
       }));
-      mapped.members = memberResult.data || [];
+      mapped.members = members;
       mapped.canManage = manager;
       mapped.truncated = results.some((result) => result.truncated);
       setData(mapped);
