@@ -100,3 +100,31 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Completed initial capability research using official Salesforce, Microsoft Dynamics 365, HubSpot, Zoho, and Pipedrive material.
 - All implementation commits so far are isolated to `feat/customer-ultimate`; `main` and production data have not been modified.
 - Part 2 remains in progress and is not marked complete.
+
+
+## Part 3 — Leads: implementation delivered on feature branch
+
+### Implemented
+- Reused the existing Main Workspace lead table, RLS policies, employee ownership rules, contact-match RPC, conversion RPC, activity/reminder system, configurable CRM stages, and audit trigger. No parallel lead store or replacement CRM was introduced.
+- Added deterministic, explainable lead scoring using six visible data signals: email (15), phone (20), company (15), requirement (20), potential value (20), and scheduled next follow-up (10). The score is a completeness/qualification heuristic, not a prediction or AI probability.
+- Lead cards now show the earned scoring signals and score breakdown; the same scoring helper is used when saving leads.
+- Added lead views for all leads, the current user's leads, unassigned leads, overdue follow-ups, and high-score leads (70+), while preserving workspace/RLS visibility.
+- Wired the existing `lost_reason` field into lead creation/editing and stage changes. A reason is required before a lead can enter a lost stage, and the reason is visible in the selected lead record.
+- Preserved duplicate-contact review, canonical client linking, existing atomic lead-to-client conversion, owner assignment at creation, currency, source attribution, follow-up scheduling, activity completion, and reminder opt-out.
+- Added unit tests for scoring weights, earned/missing factors, lead filters, overdue handling, and source-level UI contracts.
+
+### Verification gates
+- [x] Existing lead lifecycle and security architecture inspected before changes.
+- [x] Explainable scoring helper and unit tests added.
+- [x] Lead filters added without changing underlying workspace data access.
+- [x] Lost-reason requirement wired to the existing database field and custom lost-stage configuration.
+- [x] Existing employee ownership and manager/admin policies retained; no new permission bypass or direct production mutation added.
+- [ ] Run the complete current-head CI, lint, type-check, build, CodeQL, migration validation, and preview workflows; verify the exact final commit before calling Part 3 verified.
+- [ ] Real signed-in workspace testing remains a separate production-like acceptance step; no live customer data was changed.
+- [ ] No production migration or Edge Function deployment was performed.
+
+### 2026-12-17 — Part 3 implementation
+- Added `src/global/crm/lead-management.js` and `lead-management.test.mjs`.
+- Updated `WorkspaceCRMPanel.jsx` to use explainable scoring, lead views, and required loss reasons.
+- Added CRM source-contract coverage for the new lead behavior.
+- All work remains isolated to `feat/customer-ultimate`; PR #464 stays draft and unmerged.
