@@ -4,6 +4,7 @@ import { test } from "node:test";
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const migration = read("../../../supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql");
+const bankBridge = read("../../../supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql");
 const paymentFunction = read("../../../supabase/functions/record-invoice-payment/index.ts");
 const listInvoices = read("../../../supabase/functions/list-invoices/index.ts");
 const statusFunction = read("../../../supabase/functions/set-invoice-status/index.ts");
@@ -27,6 +28,16 @@ test("recorded receipts, not a manual status toggle, determine Paid status", () 
   assert.match(paymentFunction, /main_workspace_record_invoice_payment/);
   assert.match(paymentFunction, /db\.rpc\("main_workspace_record_invoice_payment"/);
   assert.match(statusFunction, /Payment status is derived from recorded receipts/);
+});
+
+test("bank statement credits settle invoices through the canonical Main Workspace payment ledger", () => {
+  assert.match(bankBridge, /main_workspace_bank_invoice_allocations/);
+  assert.match(bankBridge, /main_workspace_record_invoice_payment/);
+  assert.match(bankBridge, /main_workspace_list_bank_payment_invoices/);
+  assert.match(bankBridge, /allocation_exceeds_unallocated_bank_amount/);
+  assert.match(bankBridge, /partially_matched/);
+  assert.match(sales, /main_workspace_list_bank_payment_invoices/);
+  assert.match(sales, /main_workspace_allocate_bank_credit_to_main_invoice/);
 });
 
 test("invoice list and workspace mapper expose persisted payment history and balances", () => {
