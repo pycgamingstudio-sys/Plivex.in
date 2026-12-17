@@ -27,8 +27,8 @@ alter table public.quotations
   add column if not exists currency_code text not null default 'INR',
   add column if not exists created_at timestamptz not null default now();
 
-insert into public.quotations(workspace_id,number,client_name,date,total,items)
-values ('sell-quote-test','QTN-BEFORE-MIGRATION','Existing customer',current_date,100,'[]'::jsonb)
+insert into public.quotations(id,workspace_id,number,client_name,date,total,items)
+values ('20000000-0000-4000-8000-000000000001','sell-quote-test','QTN-BEFORE-MIGRATION','Existing customer',current_date,100,'[]'::jsonb)
 on conflict (id) do nothing;
 
 \i supabase/migrations/20261217210000_workspace_quotation_commercial_snapshot.sql
@@ -42,11 +42,11 @@ begin
     raise exception 'existing quotation defaults were not preserved by the migration';
   end if;
   insert into public.quotations(
-    workspace_id,number,client_name,date,total,items,client_email,business_name,
+    id,workspace_id,number,client_name,date,total,items,client_email,business_name,
     shipping,flat_discount,pct_discount,payment_instructions,terms,notes,
     attachment_name,signature,design,tax_context
   ) values (
-    'sell-quote-test','QTN-COMPLETE','Customer',current_date,90,'[]'::jsonb,
+    '20000000-0000-4000-8000-000000000002','sell-quote-test','QTN-COMPLETE','Customer',current_date,90,'[]'::jsonb,
     'buyer@example.com','Plivex Demo',5,10,5,'Verified payment instructions',
     'Net 15','Thank you','scope.pdf','Approved by owner','executive',
     '{"countryCode":"IN","mode":"estimate"}'::jsonb
