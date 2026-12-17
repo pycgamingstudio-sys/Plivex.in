@@ -124,7 +124,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const filteredClients = useMemo(() => filterAndSortClients(clients, q, clientFilter, clientSort), [clients, q, clientFilter, clientSort]);
   const exportClients = () => {
     if (!filteredClients.length) return;
-    const blob = new Blob(["\\uFEFF", toClientCsv(filteredClients)], { type: "text/csv;charset=utf-8" });
+    const blob = new Blob(["\uFEFF", toClientCsv(filteredClients)], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
     const link = document.createElement("a");
     link.href = url;
