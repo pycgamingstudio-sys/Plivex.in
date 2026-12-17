@@ -5,6 +5,7 @@ import { formatWorkspaceDateTime } from "@/global/localization/date-format.js";
 import { Activity, FileText, MessageCircle } from "lucide-react";
 import PageShell from "@/components/PageShell";
 import { KEYS, loadList, saveList } from "@/lib/stores";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const iconFor = (type) => (type === "share" ? MessageCircle : FileText);
 const toneFor = (type) => (type === "share" ? "bg-[#25D366]/15 text-[#1da851]" : "bg-primary/15 text-primary");
@@ -12,6 +13,7 @@ const toneFor = (type) => (type === "share" ? "bg-[#25D366]/15 text-[#1da851]" :
 
 export default function AccountActivity() {
   const { user } = useAuth();
+  const { confirm } = useBrandedDialog();
   const country = getCountryExperience(user?.country_code || "IN");
   const locale = user?.locale_code || country?.defaultLocale || "en-IN";
   const needsWorkspaceZone = country?.timeZonePolicy === "workspace-select";
@@ -23,7 +25,7 @@ export default function AccountActivity() {
     catch { return "—"; }
   };
   const [items, setItems] = useState(() => loadList(KEYS.activity));
-  const clear = () => { if (window.confirm("Clear all activity?")) { saveList(KEYS.activity, []); setItems([]); } };
+  const clear = async () => { if (await confirm("Clear all activity?", { title: "Clear activity history?", confirmLabel: "Clear history", destructive: true })) { saveList(KEYS.activity, []); setItems([]); } };
   return (
     <PageShell icon={Activity} title="Account activity" subtitle="A timeline of your recent actions in this workspace." action={items.length ? <button onClick={clear} className="rounded-lg border px-3 py-2 text-[12px] font-semibold text-destructive hover:bg-destructive/10">Clear</button> : null}>
       {items.length === 0 ? (

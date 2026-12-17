@@ -1,4 +1,5 @@
 import { Toaster } from "@/components/ui/toaster"
+import { BrandedDialogProvider } from "@/components/ui/branded-dialog"
 import { useToast } from "@/components/ui/use-toast"
 import { lazy, Suspense, useEffect } from "react"
 import LanguagePrompt from "@/components/LanguagePrompt"
@@ -290,6 +291,7 @@ function App() {
 
   return (
     <AuthProvider>
+      <BrandedDialogProvider>
       <Router>
         <PaywallProvider>
           <AppErrorBoundary>
@@ -305,6 +307,7 @@ function App() {
           </AppErrorBoundary>
         </PaywallProvider>
       </Router>
+      </BrandedDialogProvider>
     </AuthProvider>
   )
 }

@@ -8,8 +8,15 @@ import { Button } from "@/components/ui/button";
 import { RecordTasks } from "./tasks/WorkspaceTasks";
 
 const field = "block w-full rounded-lg border border-slate-300 p-2 text-sm";
-const ticketColumns = "id,subject,status,priority,channel,sla_due_at,assignee,customer_id";
+const ticketColumns = "id,subject,status,priority,channel,sla_due_at,sla_escalated_at,assignee,customer_id,linked_invoice_id,linked_order_id";
 const ticketId = value => /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value || "") ? value : "";
+const priorityStyle = { urgent:"border-red-200 bg-red-50 text-red-700", high:"border-orange-200 bg-orange-50 text-orange-700", normal:"border-blue-200 bg-blue-50 text-blue-700", low:"border-slate-200 bg-slate-50 text-slate-600" };
+const slaLabel = value => {
+  const remaining = Date.parse(value) - Date.now();
+  if (!Number.isFinite(remaining)) return "SLA unavailable";
+  const hours = Math.ceil(Math.abs(remaining) / 3600000);
+  return remaining < 0 ? `Overdue by ${hours}h` : `Due in ${hours}h`;
+};
 
 export function SupportCard({ home = false, onRetry } = {}) {
   const { user } = useAuth();
@@ -18,7 +25,7 @@ export function SupportCard({ home = false, onRetry } = {}) {
     let current = true;
     if (!user?.workspace_id) return;
     const count = () => supabase.from("workspace_support_tickets").select("id", { head: true, count: "exact" })
-      .eq("workspace_id", user.workspace_id).neq("status", "resolved");
+      .eq("workspace_id", user.workspace_id).neq("status", "resolved").neq("status", "closed");
     Promise.all([count(), count().lt("sla_due_at", new Date().toISOString())]).then(([open, breach]) => {
       if (current) setCounts({ open: open.count, breach: breach.count, error: open.error || breach.error });
     });
@@ -45,6 +52,7 @@ export default function WorkspaceSupport() {
   const [tickets, setTickets] = useState([]);
   const [templates, setTemplates] = useState([]);
   const [members, setMembers] = useState([]);
+  const [customers, setCustomers] = useState([]);
   const [context, setContext] = useState({ messages: [], tags: [], invoices: [], orders: [], customer: null });
   const [reply, setReply] = useState("");
   const [revision, setRevision] = useState(0);
@@ -68,12 +76,14 @@ export default function WorkspaceSupport() {
       query.order("sla_due_at").limit(200),
       supabase.from("workspace_support_canned_replies").select("id,title,body").eq("workspace_id",workspaceId).order("title"),
       canManage ? supabase.from("workspace_members").select("name,user_id").eq("workspace_id",workspaceId).eq("status","active") : Promise.resolve({ data: [] }),
-    ]).then(([items, responses, staff]) => {
+      canManage ? supabase.from("clients").select("id,name,company").eq("workspace_id",workspaceId).order("name").limit(500) : Promise.resolve({ data: [] }),
+    ]).then(([items, responses, staff, clientRows]) => {
       if (!active) return;
-      if (items.error || responses.error) setError("Could not load support tickets.");
+      if (items.error || responses.error || clientRows.error) setError("Could not load support tickets or customer choices.");
       setTickets(items.data || []);
       setTemplates(responses.data || []);
       setMembers(staff.data || []);
+      setCustomers(clientRows.data || []);
       setLoading(false);
     });
     return () => { active = false; };
@@ -92,8 +102,8 @@ export default function WorkspaceSupport() {
     Promise.all([
       filter("workspace_support_messages").order("created_at", { ascending: false }).limit(100),
       filter("workspace_support_ticket_tags"),
-      selectedCustomer ? supabase.from("invoices").select("number,status,issue_date").eq("workspace_id",workspaceId).eq("client_id",selectedCustomer).order("issue_date",{ ascending:false }).limit(10) : Promise.resolve({ data: [] }),
-      selectedCustomer ? supabase.from("sales_orders").select("order_number,status,order_date").eq("workspace_id",workspaceId).eq("client_id",selectedCustomer).order("order_date",{ ascending:false }).limit(10) : Promise.resolve({ data: [] }),
+      selectedCustomer ? supabase.from("invoices").select("id,number,status,issue_date").eq("workspace_id",workspaceId).eq("client_id",selectedCustomer).order("issue_date",{ ascending:false }).limit(10) : Promise.resolve({ data: [] }),
+      selectedCustomer ? supabase.from("sales_orders").select("id,order_number,status,order_date").eq("workspace_id",workspaceId).eq("client_id",selectedCustomer).order("order_date",{ ascending:false }).limit(10) : Promise.resolve({ data: [] }),
       selectedCustomer ? supabase.from("clients").select("name,company").eq("workspace_id",workspaceId).eq("id",selectedCustomer).maybeSingle() : Promise.resolve({ data: null }),
       portalTicket ? supabase.rpc("main_workspace_support_customer_history", { p_workspace_id: workspaceId, p_ticket_id: selectedId }) : Promise.resolve({ data: null }),
     ]).then(([messages, tags, invoices, orders, customer, portal]) => {
@@ -137,16 +147,18 @@ export default function WorkspaceSupport() {
     {(customerId || requested) && <Link to="/workspace/support" className="text-sm text-violet-700 underline">All tickets</Link>}
     <details className="rounded-xl border p-3 text-sm">
       <summary className="cursor-pointer font-semibold">Intake channels</summary>
+      <p className="mt-2 text-xs text-slate-500">Priority order: Urgent → High → Normal → Low. SLA countdowns use each ticket's recorded due time.</p>
       <ul className="list-disc pt-2 pl-5">
         <li>Portal form · verified customers can submit tickets.</li>
-        <li>Email · PENDING CREDENTIALS and inbound verification.</li>
-        <li>WhatsApp · PENDING CREDENTIALS and inbound verification.</li>
+        <li>Email · Not connected. Configure the provider and verify inbound delivery before enabling this channel.</li>
+        <li>WhatsApp · Not connected. Configure the provider and complete webhook verification before enabling this channel.</li>
       </ul>
       <Link to="/platform" className="text-violet-700 underline">Open integration settings</Link>
     </details>
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
-    <form onSubmit={simpleForm("create_ticket", { customer_id: customerId || null })} className="grid gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2">
+    <form onSubmit={simpleForm("create_ticket")} className="grid gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2">
       <label>Subject<input required name="subject" maxLength={160} className={field} /></label>
+      {canManage ? <label>Customer (optional)<select name="customer_id" defaultValue={customerId || ""} className={field}><option value="">No customer linked</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.name}{customer.company?" · "+customer.company:""}</option>)}</select></label> : customerId && <input type="hidden" name="customer_id" value={customerId} />}
       <label>Priority<select name="priority" defaultValue="normal" className={field}>
         {["low", "normal", "high", "urgent"].map(priority => <option key={priority}>{priority}</option>)}</select></label>
       <label className="sm:col-span-2">Initial note<textarea name="body" maxLength={6000} className={field} /></label>
@@ -161,10 +173,10 @@ export default function WorkspaceSupport() {
       </form>
     </details>}
     {loading ? <p role="status">Loading tickets…</p> : !tickets.length ? <p>No visible tickets.</p> :
-      <ul className="space-y-2">{tickets.map(ticket => <li key={ticket.id} className="rounded-xl border p-3">
+      <ul className="space-y-2">{[...tickets].sort((a,b)=>({urgent:0,high:1,normal:2,low:3}[a.priority]??4)-({urgent:0,high:1,normal:2,low:3}[b.priority]??4) || Date.parse(a.sla_due_at)-Date.parse(b.sla_due_at)).map(ticket => <li key={ticket.id} className="rounded-xl border p-3">
         <button type="button" onClick={() => { setReply(""); setSelect(ticket.id); }} className="text-left font-semibold text-violet-700">{ticket.subject}</button>
-        <p className="text-xs text-slate-600">{ticket.status} · {ticket.priority} · {ticket.channel} · SLA {new Date(ticket.sla_due_at).toLocaleString()}</p>
-        {ticket.status !== "resolved" && Date.parse(ticket.sla_due_at) < Date.now() && <p className="text-xs font-semibold text-red-700">Past SLA</p>}
+        <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-slate-600"><span>Ticket TKT-{ticket.id.slice(0,8).toUpperCase()}</span><span>{({open:"Open",in_progress:"In Progress",waiting:"Waiting on Customer",resolved:"Resolved",closed:"Closed"})[ticket.status]||ticket.status}</span><span className={"rounded-full border px-2 py-0.5 font-semibold "+(priorityStyle[ticket.priority]||priorityStyle.normal)}>{({urgent:"Urgent",high:"High",normal:"Normal",low:"Low"})[ticket.priority]||ticket.priority}</span><span>{ticket.channel}</span><span className={Date.parse(ticket.sla_due_at)<Date.now()?"font-semibold text-red-700":"text-slate-500"}>{slaLabel(ticket.sla_due_at)} · {new Date(ticket.sla_due_at).toLocaleString()}</span><span>Assignee: {members.find(member=>member.user_id===ticket.assignee)?.name||"Unassigned"}</span></div>
+        {ticket.status !== "resolved" && ticket.status !== "closed" && Date.parse(ticket.sla_due_at) < Date.now() && <p className="text-xs font-semibold text-red-700">Past SLA {ticket.sla_escalated_at ? "· Escalated to workspace management" : ""}</p>}
       </li>)}</ul>}
     {selected && <section className="space-y-3 rounded-xl border bg-white p-3" aria-label="Ticket details">
       <h2 className="font-bold">{selected.subject}</h2>
@@ -174,9 +186,10 @@ export default function WorkspaceSupport() {
           setError("");
         } catch { setDetailError("Could not copy the Nova prompt."); }
       }}>Copy Nova prompt</Button>
+      <p className="text-sm font-semibold">Ticket ID: TKT-{selected.id.slice(0,8).toUpperCase()}</p>
       <label>Status<select className={field} value={selected.status} disabled={busy}
         onChange={e => command("set_status", { ticket_id: selected.id, status: e.target.value })}>
-        {["open","waiting","resolved"].map(value => <option key={value}>{value}</option>)}</select></label>
+        <option value="open">Open</option><option value="in_progress">In Progress</option><option value="waiting">Waiting on Customer</option><option value="resolved">Resolved</option><option value="closed">Closed</option></select></label>
       {canManage && <>
         <label>Ticket priority<select className={field} value={selected.priority} disabled={busy}
           onChange={e => command("set_priority", { ticket_id: selected.id, priority: e.target.value })}>
@@ -193,6 +206,11 @@ export default function WorkspaceSupport() {
       {detailLoading && <p role="status">Loading conversation and customer history…</p>}
       {detailError && <p role="alert" className="text-sm text-red-700">{detailError}</p>}
       {context.tags.length > 0 && <p className="text-xs">{context.tags.map(tag => tag.label).join(" · ")}</p>}
+      {canManage && <form className="grid gap-2 rounded-lg border p-3 sm:grid-cols-2" onSubmit={simpleForm("link_records",{ticket_id:selected.id})}>
+        <label>Linked invoice<select name="invoice_id" defaultValue={selected.linked_invoice_id||""} className={field}><option value="">No invoice linked</option>{context.invoices.map(item=><option key={item.id} value={item.id}>{item.number} · {item.status}</option>)}</select></label>
+        <label>Linked order<select name="order_id" defaultValue={selected.linked_order_id||""} className={field}><option value="">No order linked</option>{context.orders.map(item=><option key={item.id} value={item.id}>{item.order_number} · {item.status}</option>)}</select></label>
+        <Button disabled={busy} className="sm:col-span-2">Save linked records</Button>
+      </form>}
       {context.customer && <aside className="rounded-lg border p-3 text-sm">
         <h3 className="font-semibold">{context.customer.name} · Recent activity</h3>
         <p>Invoices</p>{context.invoices.map((invoice, index) => <p key={index}>{invoice.number} · {invoice.status}</p>)}

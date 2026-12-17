@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
 import { supabase } from "@/api/backendClient";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const actionClass = "min-h-11 rounded-xl border border-blue-200 px-3 text-sm font-semibold text-[#123BB0] disabled:opacity-50";
 const errors = {
@@ -30,6 +31,7 @@ export default function NovaWhatsAppDialog({ open, onOpenChange, workspaceId }) 
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [edit, setEdit] = useState(null);
+  const { confirm } = useBrandedDialog();
 
   const invoke = useCallback(async (operation, body = {}) => {
     const { data, error: issue } = await supabase.functions.invoke("workspace-platform", {
@@ -141,8 +143,8 @@ export default function NovaWhatsAppDialog({ open, onOpenChange, workspaceId }) 
               {draft.kind === "document" && draft.details.suggested_category === "Supplier bill" &&
                 <a className={actionClass + " inline-flex items-center"} href="/workspace/purchase">Open Purchases to enter the bill</a>}
               {draft.saved_to_vault ? <span className="text-sm text-emerald-800">Saved to Document Vault</span> :
-                draft.file_available && <button type="button" className={actionClass} disabled={busy || !status.enabled} onClick={() => {
-                  if (window.confirm("Save the original file to the private Document Vault?")) act("save_file", { linkId: draft.id, consent: true });
+                draft.file_available && <button type="button" className={actionClass} disabled={busy || !status.enabled} onClick={async () => {
+                  if (await confirm("Save the original file to the private Document Vault?", { title: "Save original document?", confirmLabel: "Save to Vault" })) act("save_file", { linkId: draft.id, consent: true });
                 }}>Save original to Vault</button>}
               <button type="button" className={actionClass} disabled={busy} onClick={() => act("cancel_draft", { linkId: draft.id })}>Discard draft</button>
             </div>

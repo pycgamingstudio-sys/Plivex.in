@@ -31,16 +31,26 @@ do $$
 declare
  pipe uuid:=gen_random_uuid(); first_lead uuid:=gen_random_uuid(); second_lead uuid:=gen_random_uuid(); cap uuid; evt uuid:=gen_random_uuid(); report jsonb;
  pool uuid[]:=array['eeeeeeee-0000-4000-8000-000000000001'::uuid,'eeeeeeee-0000-4000-8000-000000000002'::uuid];
- stages jsonb:='[{"name":"New","kind":"open","probability":10},{"name":"Review","kind":"open","probability":50},{"name":"Lost","kind":"lost","probability":0}]';
+ stages jsonb:='[{"name":"New","kind":"open","probability":10},{"name":"Review","kind":"open","probability":50,"required_fields":["email"]},{"name":"Lost","kind":"lost","probability":0}]';
 begin
  perform public.main_workspace_configure_pipeline('qa-contracts',pipe,'Retail',stages,'{"value":40,"email":20}',pool,true);
  insert into public.leads(id,workspace_id,name,value,email,currency_code) values(first_lead,'qa-contracts','First',200,'first@example.test','INR'),(second_lead,'qa-contracts','Second',400,null,'INR');
- perform public.main_workspace_save_deal('qa-contracts',pipe,first_lead,'Review',null,current_date,null,null,true,evt);
- perform public.main_workspace_save_deal('qa-contracts',pipe,first_lead,'Review',null,current_date,null,null,true,evt);
+ perform public.main_workspace_save_deal('qa-contracts',pipe,first_lead,'Review',null,current_date-1,null,null,true,evt);
+ perform public.main_workspace_save_deal('qa-contracts',pipe,first_lead,'Review',null,current_date-1,null,null,true,evt);
+ begin
+  perform public.main_workspace_save_deal('qa-contracts',pipe,second_lead,'Review',null,current_date,null,null,true);
+  raise exception 'server-side stage gate was not enforced';
+ exception when others then
+  if sqlerrm not like '%stage_gate_required_fields_missing%' then raise; end if;
+ end;
  perform public.main_workspace_save_deal('qa-contracts',pipe,second_lead,'New',null,current_date,null,null,true);
  if (select owner_id from public.leads where id=first_lead) is distinct from pool[1] or (select owner_id from public.leads where id=second_lead) is distinct from pool[2] then raise exception 'rotation failed'; end if;
  report:=public.main_workspace_pipeline_report('qa-contracts',pipe);
  if (report#>>'{currencies,0,weighted}')::numeric<>140 or (report#>>'{deals,0,score}')::int<>60 then raise exception 'wrong forecast or score: %',report; end if;
+ if report#>>'{deals,0,risk}' is distinct from 'overdue'
+   or not exists(select 1 from public.workspace_sales_deal_stage_history where workspace_id='qa-contracts' and pipeline_id=pipe and to_stage='Review') then
+  raise exception 'server-side risk flag or stage history missing: %',report;
+ end if;
  perform public.main_workspace_save_deal('qa-contracts',pipe,second_lead,'Lost',90,null,'Price',null,false);
  if public.main_workspace_pipeline_report('qa-contracts',pipe)#>>'{losses,0,lost_reason}' is distinct from 'Price' then raise exception 'lost reason missing'; end if;
  if not exists(select 1 from public.main_workspace_pipeline_funnel('qa-contracts',pipe) where stage='Lost' and entered=1 and total=2) then raise exception 'incorrect funnel'; end if;

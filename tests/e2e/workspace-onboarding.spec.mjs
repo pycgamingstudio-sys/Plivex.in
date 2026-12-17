@@ -6,6 +6,7 @@ const user = {
   aud: "authenticated",
   role: "authenticated",
   email: "workspace-onboarding@example.invalid",
+  email_confirmed_at: "2026-01-01T00:00:00Z",
   app_metadata: {},
   user_metadata: {},
   created_at: "2026-01-01T00:00:00Z",
@@ -52,6 +53,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     const attendance=[];
     const hrRuns=[{id:"eeeeeeee-0000-4000-8000-000000000001",period:"2026-01-01",status:"draft"}];
     const marketingCampaigns=[];
+    const marketingAudiences=[];
+    const marketingTemplates=[];
     const staffTickets = [];
     const contracts = [], revisions = [], signatures = [], pipelines = [], deals = [];
     const portalTickets = [];
@@ -116,6 +119,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       }
       if (path === "/functions/v1/workspace-platform" && request.method() === "POST") {
         const body = request.postDataJSON();
+        if (body?.action === "marketing.readiness") return respond({ok:true,ready:true,blockers:[]});
         if (body?.action === "finance.fx_asset") return respond({ok:true,base_currency:currency,positions:[],events:[],accounts:[]});
         if (body?.action === "finance.entity_allocation") return respond({ok:true,complete:false,missing_allocations:1,missing_rates:1,
           currency:body.input.presentation,formula:"Multiply by the dated closing rate.",journals:[{id:"fixture-cad-journal",entry_number:"FIXTURE-CAD-89",currency_code:"CAD"}],entities:[],accounts:[]});
@@ -176,11 +180,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         return respond({ok:true,id:k});
       }
       if (path === "/rest/v1/workspace_marketing_campaigns") return respond(marketingCampaigns);
-      if (path === "/rest/v1/workspace_marketing_audiences") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000001",name:"Retail"}]);
-      if (path === "/rest/v1/workspace_marketing_templates") return respond([{id:"aaaaaaaa-0000-4000-8000-000000000002",name:"Launch template"}]);
+      if (path === "/rest/v1/workspace_marketing_audiences") return respond(marketingAudiences);
+      if (path === "/rest/v1/workspace_marketing_templates") return respond(marketingTemplates);
       if (path === "/rest/v1/rpc/main_workspace_campaign_command") {
         const {cmd,k,v}=request.postDataJSON();
-        if(cmd==="draft")marketingCampaigns.push({id:k,name:v.name,status:"draft"});
+        if(cmd==="audience")marketingAudiences.push({id:k,name:v.name,company_filter:v.company||""});
+        if(cmd==="template")marketingTemplates.push({id:k,name:v.name,channel:v.channel||"email"});
+        if(cmd==="draft")marketingCampaigns.push({id:k,name:v.name,status:"draft",audience_id:v.audience,template_id:v.template});
         if(cmd==="preview")return respond({ok:true,count:1,subject:"Launch",body:"New collection"});
         if(cmd==="request")marketingCampaigns[0].status="awaiting_approval";
         return respond({ok:true,id:k});
@@ -396,8 +402,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByText(/PENDING CREDENTIALS/)).toHaveCount(6);
       await page.goto("/platform/integrations/public-api");
       await expect(page.getByText(/Fixture reader · plx_abcdef/)).toBeVisible();
-      page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "Rotate", exact: true }).click();
+      await page.getByRole("button", { name: "Create replacement", exact: true }).click();
       await expect(page.getByText("plx_fixture_replacement", { exact: true })).toBeVisible();
       await expect(page.getByText(/Fixture reader · plx_ghijkl/)).toBeVisible();
       await page.goto("/platform/integrations/automation-rules");
@@ -458,7 +464,17 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }
     if (countryCode === "US") {
       await page.goto("/workspace/campaigns");
+      await page.getByLabel("New audience name").fill("Retail launch audience");
+      await page.getByRole("button",{name:"Save audience"}).click();
+      await expect(page.getByText("Saved audiences (1)")).toBeVisible();
+      await page.getByText("Create message template", { exact: true }).click();
+      await page.getByLabel("Template name", { exact: true }).fill("Retail launch template");
+      await page.getByLabel("Subject").fill("Retail launch");
+      await page.getByLabel("Message").fill("New collection available.");
+      await page.getByRole("button",{name:"Save template"}).click();
       await page.getByLabel("Campaign name").fill("Retail launch");
+      await page.locator('select[name="audience"]').selectOption({label:"Retail launch audience"});
+      await page.locator('select[name="template"]').selectOption({label:"Retail launch template"});
       await page.getByLabel("Scheduled time").fill("2027-01-01T10:00");
       await page.getByRole("button",{name:"Save draft"}).click();
       await page.getByRole("button",{name:"Preview audience and message"}).click();
@@ -564,8 +580,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("link", { name: "Share documents" }).click();
       await expect(page.getByPlaceholder("supplier record ID")).toHaveValue(vendorId);
       await expect(page.getByRole("button", { name: "Share with supplier" })).toBeVisible();
-      page.once("dialog", dialog => dialog.accept());
       await page.getByRole("button", { name: "Share with supplier" }).click();
+      await page.getByRole("button", { name: "Share file", exact: true }).click();
       await expect(page.getByText("File shared with the supplier.")).toBeVisible();
       await expect(page.getByRole("button", { name: "Remove supplier access" })).toBeVisible();
       await page.goto("/supplier-portal");

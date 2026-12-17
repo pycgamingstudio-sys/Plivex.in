@@ -3,6 +3,7 @@ import { CalendarDays, Sparkles, Zap, Ban } from "lucide-react";
 import { backend as db } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { usePaywall } from "@/lib/paywall";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const formatDate = (value) => {
   if (!value) return "—";
@@ -14,6 +15,7 @@ const TONES = { active: "bg-emerald-100 text-emerald-700", free: "bg-slate-100 t
 export default function PlanStatusCard() {
   const { isPremium, planName, planStartedAt, planExpiresAt, planResetsAt, limits, usage, openPaywall, planLoading } = usePaywall();
   const { user } = useAuth();
+  const { confirm } = useBrandedDialog();
   const [cancelLoading, setCancelLoading] = useState(false);
   const [cancelMessage, setCancelMessage] = useState("");
   const [cancelScheduled, setCancelScheduled] = useState(false);
@@ -40,7 +42,7 @@ export default function PlanStatusCard() {
   }, [user?.role, isPremium, planExpiresAt]);
   const scheduleCancellation = async () => {
     const action = cancelScheduled ? "resume" : "cancel";
-    if (action === "cancel" && !window.confirm("Schedule cancellation at the end of the current paid period? Your access will remain active until expiry.")) return;
+    if (action === "cancel" && !(await confirm("Schedule cancellation at the end of the current paid period? Your access will remain active until expiry.", { title: "Schedule subscription cancellation?", confirmLabel: "Schedule cancellation" }))) return;
     setCancelLoading(true);
     setCancelMessage("");
     try {

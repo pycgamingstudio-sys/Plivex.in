@@ -76,7 +76,7 @@ export default function CustomerSupportPortal({ portalWorkspace, clientId }) {
     {loading ? <p role="status">Loading tickets…</p> : !items.length ? <p>No support tickets yet.</p> :
       <ul>{items.map(item => <li key={item.id} className="border-t py-2 text-sm">
         <button type="button" className="font-semibold text-violet-700" onClick={() => { setThread([]); setSelected(item.id); }}>{item.subject}</button>
-        <span className="ml-2">{item.status}</span>
+        <span className="ml-2">{({open:"Open",waiting:"Waiting on Customer",resolved:"Resolved"})[item.status]||item.status}</span>
       </li>)}</ul>}
     {selected && <div className="space-y-2" aria-label="Customer support conversation">
       {threadLoading ? <p role="status">Loading messages…</p> : thread.map(message => <article key={message.id} className="border-t py-2 text-sm">

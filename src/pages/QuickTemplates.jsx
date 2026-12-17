@@ -7,18 +7,20 @@ import { useNavigate } from "react-router-dom";
 import PageShell from "@/components/PageShell";
 import { KEYS, loadList, saveList, genId, loadState, saveState } from "@/lib/stores";
 import { inputCls, btnPrimary, btnGhost } from "@/lib/ui";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const blank = { name: "", taxRate: 18, currency: "INR", notes: "", terms: "" };
 
 export default function QuickTemplates() {
   const { user } = useAuth();
+  const { confirm } = useBrandedDialog();
   const isIndiaWorkspace = user?.country_code === "IN";
   const currencyCode = isSupportedCurrency(user?.currency_code) ? user.currency_code : "INR";
   const [templates, setTemplates] = useState(() => loadList(KEYS.templates));
   const [adding, setAdding] = useState(false);
   const navigate = useNavigate();
   const persist = (next) => { setTemplates(next); saveList(KEYS.templates, next); };
-  const remove = (id) => { const record = templates.find((template) => template.id === id); if (!record || !window.confirm(`Delete template “${record.name || "Untitled template"}”? This cannot be undone.`)) return; persist(templates.filter((template) => template.id !== id)); };
+  const remove = async (id) => { const record = templates.find((template) => template.id === id); if (!record || !(await confirm(`Delete template “${record.name || "Untitled template"}”? This cannot be undone.`, { title: "Delete template?", confirmLabel: "Delete template", destructive: true }))) return; persist(templates.filter((template) => template.id !== id)); };
   const use = (tpl) => {
     const draft = loadState(KEYS.draft, {});
     saveState(KEYS.draft, { ...draft, taxRate: tpl.taxRate, currency: tpl.currency, notes: tpl.notes, terms: tpl.terms });

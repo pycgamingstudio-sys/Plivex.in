@@ -1,6 +1,6 @@
 import { transactionalWhatsApp } from "./whatsapp-transaction.ts";
 import { handleNovaWhatsAppApp } from "./nova-whatsapp.ts";
-import {dispatchMarketing,unsubscribeMarketing} from "./marketing.ts";
+import {dispatchMarketing,marketingReadiness,unsubscribeMarketing} from "./marketing.ts";
 import { releaseContract, contractSigning } from "./contracts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
@@ -805,6 +805,23 @@ Deno.serve(async (req: Request) => {
     let body: any;
     try { body = JSON.parse(rawBody); } catch { return json({error:"INVALID_JSON"},400,origin); }
     if (!isObject(body)) return json({error:"Invalid request"},400,origin);
+    if (body.action === "marketing.webhook" || ["email.bounced","email.complained"].includes(String(body.type||""))) {
+      const secret=Deno.env.get("RESEND_WEBHOOK_SECRET")||"", sid=req.headers.get("svix-id")||"", stamp=req.headers.get("svix-timestamp")||"", signature=req.headers.get("svix-signature")||"";
+      const seconds=Number(stamp);
+      if(!secret.startsWith("whsec_") || !sid || !Number.isFinite(seconds) || Math.abs(Date.now()/1000-seconds)>300 || !signature) return json({error:"WEBHOOK_SIGNATURE_INVALID"},401,origin);
+      const rawSecret=atob(secret.slice(6)),key=await crypto.subtle.importKey("raw",Uint8Array.from(rawSecret,c=>c.charCodeAt(0)),{name:"HMAC",hash:"SHA-256"},false,["sign"]);
+      const signed=await crypto.subtle.sign("HMAC",key,encoder.encode(sid+"."+stamp+"."+rawBody));
+      const expected="v1,"+btoa(String.fromCharCode(...new Uint8Array(signed)));
+      if(!signature.split(" ").includes(expected)) return json({error:"WEBHOOK_SIGNATURE_INVALID"},401,origin);
+      const eventType=String(body.type||"");
+      if(!["email.bounced","email.complained"].includes(eventType)) return json({ok:true,ignored:true},200,origin);
+      const providerId=String(body.data?.email_id||body.data?.id||"");
+      if(!providerId) return json({error:"PROVIDER_MESSAGE_ID_REQUIRED"},400,origin);
+      const admin=createClient(Deno.env.get("SUPABASE_URL")!,Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
+      const {data,error}=await admin.rpc("main_workspace_marketing_bounce",{p_provider_id:providerId,p_reason:eventType});
+      if(error) throw new Error("MARKETING_SUPPRESSION_FAILED");
+      return json({ok:data===true},200,origin);
+    }
     const mcpRoute = routeMcpRequest(body);
     if (mcpRoute.kind === "notification") return new Response(null,{status:202,headers:cors(origin)});
     if (mcpRoute.kind === "invalid" || mcpRoute.kind === "unknown") {
@@ -862,6 +879,7 @@ Deno.serve(async (req: Request) => {
     }
     else if (body.action?.startsWith("nova.whatsapp.")) result = await handleNovaWhatsAppApp(ctx,body);
     else if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
+    else if (body.action === "marketing.readiness") result=await marketingReadiness(ctx,body.campaignId);
     else if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
     else if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {

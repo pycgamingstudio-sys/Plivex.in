@@ -8,9 +8,11 @@ import { formatMoney } from "@/lib/currency";
 import { supabase } from "@/api/backendClient";
 import InvoiceNavigation from "./InvoiceNavigation";
 import { ErrorState } from "../ui/workspace";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 export default function ReminderCentre({ compact = false }) {
   const { user } = useAuth();
+  const { confirm } = useBrandedDialog();
   const { role, canAccessRoute, canAccessTab } = useRole();
   const [readError, setReadError] = useState(false);
   const [reload, setReload] = useState(0);
@@ -57,7 +59,7 @@ export default function ReminderCentre({ compact = false }) {
   }, [role, reload, user?.workspace_id]);
 
   const confirmReminder = async (event) => {
-    if (!window.confirm("Confirm that this customer has still NOT paid? Plivex will send the reminder email now.")) return;
+    if (!(await confirm("Confirm that this customer has still NOT paid? Plivex will send the reminder email now.", { title: "Confirm payment reminder?", confirmLabel: "Send reminder" }))) return;
     setReminderBusyId(event.id);
     setReminderNotice("");
     try {

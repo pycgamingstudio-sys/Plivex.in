@@ -9,6 +9,8 @@ import { paginate, totalPages } from "@/lib/paging";
 import { usePaywall } from "@/lib/paywall";
 import { useRole } from "@/lib/roles";
 import SummaryCard from "@/components/dashboard/SummaryCard";
+import { useToast } from "@/components/ui/use-toast";
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 
 const CATS = ["Rent", "Raw Materials", "Utilities", "Salary", "Logistics", "Software", "Marketing", "Other"];
 const localDate = (offsetDays = 0) => { const now = new Date(); now.setDate(now.getDate() + offsetDays); return now.getFullYear() + "-" + String(now.getMonth() + 1).padStart(2, "0") + "-" + String(now.getDate()).padStart(2, "0"); };
@@ -16,6 +18,8 @@ const blank = { vendor: "", category: "Raw Materials", amount: "", date: localDa
 
 export default function PurchaseTab({ intent, onConsumeIntent }) {
   const { requestAction, limits, usage, openPaywall } = usePaywall();
+  const { toast } = useToast();
+  const { confirm } = useBrandedDialog();
   const { user } = useAuth();
   const currencyCode = user?.currency_code || "INR";
   const recordedExpenseAmount = (expense) => /^[A-Z]{3}$/.test(String(expense?.currencyCode || "").trim().toUpperCase())
@@ -89,11 +93,11 @@ export default function PurchaseTab({ intent, onConsumeIntent }) {
   const rows = paginate(filtered, page);
   const pages = totalPages(filtered);
 
-  const remove = (id) => { const expense = expenses.find((item) => item.id === id); if (!expense || !window.confirm("Delete expense for " + expense.vendor + "? This cannot be undone.")) return; setExpenses(removeItem(KEYS.expenses, id)); setExpanded(null); };
+  const remove = async (id) => { const expense = expenses.find((item) => item.id === id); if (!expense || !(await confirm("Delete expense for " + expense.vendor + "? This cannot be undone.", { title: "Delete expense?", destructive: true }))) return; setExpenses(removeItem(KEYS.expenses, id)); setExpanded(null); };
   // Status changes (Pending → Received / Paid / Cancelled) persist to the store and refresh the UI immediately.
-  const setStatus = (id, status) => {
+  const setStatus = async (id, status) => {
     const expense = expenses.find((item) => item.id === id);
-    if (!expense || !window.confirm("Change expense status from " + expenseStatus(expense) + " to " + status + "?")) return;
+    if (!expense || !(await confirm("Change expense status from " + expenseStatus(expense) + " to " + status + "?", { title: "Change expense status?" }))) return;
     const updated = expenses.map((x) => (x.id === id ? { ...x, status } : x));
     setExpenses(updated);
     saveList(KEYS.expenses, updated);
@@ -103,9 +107,9 @@ export default function PurchaseTab({ intent, onConsumeIntent }) {
     const [year, month, day] = String(entry.date || "").split("-").map(Number);
     const calendarDate = new Date(year, month - 1, day);
     const validDate = /^\d{4}-\d{2}-\d{2}$/.test(entry.date) && calendarDate.getFullYear() === year && calendarDate.getMonth() === month - 1 && calendarDate.getDate() === day;
-    if (!entry.vendor.trim()) { window.alert("Enter a vendor or payee name."); return; }
-    if (!Number.isFinite(amount) || amount <= 0) { window.alert("Enter an amount greater than zero."); return; }
-    if (!validDate) { window.alert("Choose a valid expense date."); return; }
+    if (!entry.vendor.trim()) { toast({ title: "Vendor required", description: "Enter a vendor or payee name.", variant: "destructive" }); return; }
+    if (!Number.isFinite(amount) || amount <= 0) { toast({ title: "Invalid expense amount", description: "Enter an amount greater than zero.", variant: "destructive" }); return; }
+    if (!validDate) { toast({ title: "Invalid expense date", description: "Choose a valid expense date.", variant: "destructive" }); return; }
     if (!requestAction()) return;
     const next = [{ ...entry, currencyCode, id: genId("exp"), amount }, ...expenses];
     setExpenses(next); saveList(KEYS.expenses, next); setOpen(false);
