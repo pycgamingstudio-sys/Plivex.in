@@ -174,7 +174,7 @@ begin
  values(w,actor,'marketing.'||cmd,'campaign_command',coalesce(v->>'campaign',k::text),k,jsonb_build_object('hash',digest,'result',result));
  return result;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_marketing_claim(w text, p_message uuid, p_token_hash text)
  RETURNS jsonb
@@ -203,7 +203,7 @@ begin
  or (select count(*) from public.workspace_marketing_messages where workspace_id=w and status in ('sending','sent','failed') and updated_at>now()-interval '1 minute')>=10 then return jsonb_build_object('ok',false,'reason','rate_limit'); end if;
  update public.workspace_marketing_messages set status='sending',unsubscribe_hash=p_token_hash,updated_at=now() where id=m.id;
  return jsonb_build_object('ok',true,'to',dest,'subject',t.subject,'body',t.body,'channel',t.channel,'template',t.provider_template,'country',c.country_code);
-end; $function$
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_marketing_receipt(w text, p_message uuid, p_provider text)
  RETURNS boolean
@@ -224,7 +224,7 @@ begin
   update public.workspace_marketing_campaigns set status='finished',updated_at=now() where workspace_id=w and id=m.campaign_id;
  end if;
  return true;
-end; $function$
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_campaign_result(w text, p_campaign uuid)
  RETURNS jsonb
@@ -254,7 +254,7 @@ begin
    where x.workspace_id=w and x.experiment_id in (select id from public.workspace_marketing_experiments where workspace_id=w and campaign_id=p_campaign)
    group by x.id,x.variant_key) v;
  return jsonb_build_object('messages',coalesce(statuses,'{}'),'attributed_revenue',coalesce(amounts,'{}'),'variants',coalesce(variants,'[]'::jsonb));
-end; $function$
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_pipeline_report(p_workspace text, p_pipeline uuid DEFAULT NULL::uuid)
  RETURNS jsonb
@@ -291,6 +291,6 @@ begin
  'deals',coalesce((select jsonb_agg(to_jsonb(t) order by t.probability desc,t.expected_close nulls last) from dataset t),'[]')) into result;
  return result;
 end;
-$function$
+$function$;
 
 commit;
