@@ -36,7 +36,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     ? money2(amount, String(currency).trim().toUpperCase())
     : "Currency not recorded";
   const invoiceAmount = (record) => amountInRecordedCurrency(record?.total, recordedCurrency(record));
-  const { isAccountant, canAccessRoute } = useRole();
+  const { isAccountant, canAccessRoute, role } = useRole();
   const [sub, setSub] = useState(initialSub === "quotations" ? "quotations" : "invoices");
   useEffect(() => {
     if (initialSub) setSub(initialSub === "quotations" ? "quotations" : "invoices");
@@ -69,7 +69,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     if (paid > 0) return outstanding <= 0 ? "Paid" : "Partially paid";
     return it.status === "Paid" ? "Paid · legacy" : "Pending";
   };
-  const canRecordPayments = isAccountant || ["admin", "manager"].includes(String(user?.role || "").toLowerCase());
+  const canRecordPayments = ["admin", "manager", "accountant"].includes(role);
   const openPaymentDialog = (record) => setPaymentDialog({ record, idempotencyKey: crypto.randomUUID() });
   const recordPayment = async (values) => {
     if (!paymentDialog?.record || paymentBusy) return;
@@ -577,7 +577,7 @@ function RecordInvoicePaymentDialog({ record, idempotencyKey, busy, onClose, onS
           <div><p className="text-slate-500">Outstanding</p><p className="mt-1 font-bold text-emerald-700">{( /^[A-Z]{3}$/.test(currency) ? money2(record.outstandingAmount ?? record.total, currency) : "Currency not recorded")}</p></div>
         </div>
         <label className="mt-4 block text-xs font-semibold text-slate-700">Amount received
-          <input required type="number" min="0.0001" max={Number(record.outstandingAmount ?? record.total)} step="0.0001" value={form.amount} onChange={(event) => set("amount", event.target.value)} className={`${inputCls} mt-1`} />
+          <input required type="number" min="0.01" max={Number(record.outstandingAmount ?? record.total)} step="0.01" value={form.amount} onChange={(event) => set("amount", event.target.value)} className={`${inputCls} mt-1`} />
         </label>
         <div className="mt-3 grid grid-cols-2 gap-3">
           <label className="block text-xs font-semibold text-slate-700">Payment date
