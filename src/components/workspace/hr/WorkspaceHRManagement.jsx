@@ -28,6 +28,22 @@ async function readAll(table, columns, workspaceId) {
   return { rows, truncated: true };
 }
 
+async function readActiveMembers(workspaceId) {
+  const rows = [];
+  for (let offset = 0; offset < MAX_ROWS; offset += PAGE_SIZE) {
+    const { data, error } = await supabase.from("workspace_members")
+      .select("user_id,name,email")
+      .eq("workspace_id", workspaceId)
+      .eq("status", "active")
+      .order("name")
+      .range(offset, offset + PAGE_SIZE - 1);
+    if (error) throw error;
+    rows.push(...(data || []));
+    if (!data || data.length < PAGE_SIZE) break;
+  }
+  return rows;
+}
+
 function dateLabel(value) {
   if (!value) return "—";
   const date = new Date(`${value}T00:00:00`);
@@ -81,9 +97,7 @@ export default function WorkspaceHRManagement() {
       const results = await Promise.all(specs.map(([, table, columns]) => readAll(table, columns, workspaceId)));
       let members = [];
       if (manager) {
-        const { data: memberRows, error: memberError } = await supabase.from("workspace_members")
-          .select("user_id,name,email").eq("workspace_id", workspaceId).eq("status", "active").order("name").limit(500);
-        if (!memberError) members = memberRows || [];
+        try { members = await readActiveMembers(workspaceId); } catch { members = []; }
       }
       const mapped = Object.fromEntries(specs.map(([key], index) => [key, results[index].rows]));
       const departmentsById = new Map(mapped.departments.map((item) => [item.id, item.name]));
