@@ -25,6 +25,21 @@ Deno.serve(async (req: Request) => {
     if (!["admin", "manager", "accountant"].includes(profile.role)) return jsonResponse({ error: "You do not have permission to send payment reminders." }, 403, origin);
 
     const body = await req.json().catch(() => ({}));
+    if (body?.action === "provider_status") {
+      const brevoConfigured = Boolean(Deno.env.get("BREVO_API_KEY"));
+      const resendConfigured = Boolean(Deno.env.get("RESEND_API_KEY"));
+      const fromAddress = (Deno.env.get("MAIL_FROM") || "").trim();
+      const senderMatch = fromAddress.match(/^\s*"?([^"<]*)"?\s*<([^<>]+)>\s*$/);
+      const senderEmail = (senderMatch ? senderMatch[2] : fromAddress).trim();
+      const fromReady = validEmail(senderEmail);
+      const provider = brevoConfigured ? "Brevo" : resendConfigured ? "Resend" : "Not configured";
+      return jsonResponse({
+        ok: true, provider, brevoConfigured, resendConfigured,
+        fallbackConfigured: brevoConfigured && resendConfigured,
+        fromAddress: fromReady ? fromAddress : null, fromReady,
+        ready: fromReady && (brevoConfigured || resendConfigured),
+      }, 200, origin);
+    }
     const to = typeof body?.to === "string" ? body.to.trim().toLowerCase() : "";
     if (!validEmail(to)) return jsonResponse({ error: "Invalid email" }, 400, origin);
     const clientName = text(body.clientName, 100);
