@@ -474,7 +474,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("button",{name:"Save template"}).click();
       await page.getByLabel("Campaign name").fill("Retail launch");
       await page.locator('select[name="audience"]').selectOption({label:"Retail launch audience"});
-      await page.getByLabel("Template").selectOption({label:"Retail launch template"});
+      await page.locator('select[name="template"]').selectOption({label:"Retail launch template"});
       await page.getByLabel("Scheduled time").fill("2027-01-01T10:00");
       await page.getByRole("button",{name:"Save draft"}).click();
       await page.getByRole("button",{name:"Preview audience and message"}).click();
