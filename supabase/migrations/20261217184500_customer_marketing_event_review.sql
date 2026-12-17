@@ -14,7 +14,7 @@ begin
  if v_actor is null or not business_access.marketing_access(w) then
    return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
- if p_decision not in ('processed','skipped') then
+ if p_decision is null or p_decision not in ('processed','skipped') then
    return jsonb_build_object('ok',false,'reason','invalid_decision');
  end if;
  select * into v_event
