@@ -68,6 +68,8 @@ begin
   if p_idempotency_key is null
     or nullif(btrim(p_supplier_name),'') is null
     or length(p_supplier_name)>200
+    or length(coalesce(p_supplier_reference,''))>200
+    or length(coalesce(p_notes,''))>1000
     or jsonb_typeof(coalesce(p_items,'null'::jsonb)) is distinct from 'array'
     or jsonb_array_length(case when jsonb_typeof(p_items)='array' then p_items else '[]'::jsonb end) not between 1 and 200 then
     return jsonb_build_object('ok',false,'reason','invalid_purchase_order');
