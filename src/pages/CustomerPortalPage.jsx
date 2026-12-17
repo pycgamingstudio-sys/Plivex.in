@@ -96,7 +96,7 @@ export default function CustomerPortalPage() {
           workspaces.length === 0 ? <div className={panel}>
             <h2 className="font-semibold">No customer portal access</h2>
             <p className="mt-2 text-sm text-slate-500">No active business document-access grant was found for <strong>{authEmail || user?.email || "this account"}</strong>. Ask the workspace administrator to connect this verified email to the correct customer record.</p>
-            <div className="mt-3 flex flex-wrap gap-2"><Link to="/workspace/clients" className={outline}>Workspace admin: open Clients</Link><Link to="/workspace" className={outline}>Return to workspace</Link></div>
+            <div className="mt-3 flex flex-wrap gap-2">{user?.workspace_id && <Link to="/workspace/clients" className={outline}>Workspace admin: open Clients</Link>}{user?.workspace_id ? <Link to="/workspace" className={outline}>Return to workspace</Link> : <Link to="/" className={outline}>Back to Plivex</Link>}</div>
           </div> :
           <div className="space-y-6">
             {workspaces.map((workspace) => {
