@@ -78,7 +78,7 @@ begin
   end if;
   select * into v_supplier
   from public.suppliers
-  where workspace_id=v_workspace and id=p_supplier_id and status='approved';
+  where workspace_id=v_workspace and id=p_supplier_id;
   if not found then
     return jsonb_build_object('ok',false,'reason','approved_supplier_required');
   end if;
@@ -105,6 +105,10 @@ begin
       return jsonb_build_object('ok',false,'reason','idempotency_conflict');
     end if;
     return jsonb_build_object('ok',true,'duplicate',true,'purchase_order_id',v_existing.id);
+  end if;
+
+  if v_supplier.status<>'approved' then
+    return jsonb_build_object('ok',false,'reason','approved_supplier_required');
   end if;
 
   insert into public.purchase_orders(
