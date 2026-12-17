@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { join } from "node:path";
 
 const root = new URL("../../../", import.meta.url);
 const read = path => readFile(new URL(path, root), "utf8");
@@ -48,4 +49,30 @@ test("customer portal shows account identity and a return path", async () => {
   assert.match(portal, /Return to workspace/);
   assert.match(portal, /Signed in account:/);
   assert.match(portal, /Access granted to/);
+});
+
+
+async function sourceFiles(directory) {
+  const files = [];
+  for (const entry of await readdir(directory, { withFileTypes: true })) {
+    const fullPath = join(directory, entry.name);
+    if (entry.isDirectory()) files.push(...await sourceFiles(fullPath));
+    else if (/\.(?:js|jsx|ts|tsx)$/.test(entry.name)) files.push(fullPath);
+  }
+  return files;
+}
+
+test("application source contains no native browser alert, confirm or prompt calls", async () => {
+  const base = new URL("../../../", import.meta.url);
+  const roots = [new URL("src/", base), new URL("supabase/functions/", base)];
+  const matches = [];
+  for (const rootUrl of roots) {
+    const files = await sourceFiles(rootUrl.pathname);
+    for (const file of files) {
+      if (file.includes("/global/tests/")) continue;
+      const source = await readFile(file, "utf8");
+      if (/\b(?:window\.)?(?:alert|confirm|prompt)\s*\(/.test(source)) matches.push(file.replace(rootUrl.pathname, ""));
+    }
+  }
+  assert.deepEqual(matches, [], "Replace native browser popups with branded in-app dialogs or notifications.");
 });
