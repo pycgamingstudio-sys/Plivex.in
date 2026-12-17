@@ -30,9 +30,9 @@ export function PayrollCard({ home = false, onRetry } = {}){
  useEffect(()=>{let live=true;if(user?.workspace_id)supabase.from("workspace_hr_payroll_runs").select("id,period,status").eq("workspace_id",user.workspace_id).neq("status","finalized").order("period").limit(3).then(x=>{if(live)set(x);});return()=>{live=false;};},[user?.workspace_id]);
  if (r?.error && home) return null;
   if (r?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
-  return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/hr?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<Link to="/workspace/hr" className="text-violet-700 underline">Attendance, leave and payslips</Link></section>;
+  return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/payroll?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<Link to="/workspace/payroll" className="text-violet-700 underline">Attendance, leave and payslips</Link></section>;
 }
-export default function WorkspaceHR(){
+export function WorkspacePayroll(){
  const {user}=useAuth(), ws=user?.workspace_id;const [params]=useSearchParams();
  const [data,setData]=useState(null),[reload,refresh]=useState(0),[notice,setNotice]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false);
  const keys=useRef(new Map());
@@ -80,3 +80,5 @@ export default function WorkspaceHR(){
     {r.status!=="finalized"&&<Button disabled={busy} onClick={()=>run(({draft:"calculate",review:"request",awaiting_approval:"finalize"})[r.status],{run:r.id})}>{({draft:"Calculate",review:"Request payroll approval",awaiting_approval:"Finalize approved run"})[r.status]}</Button>}</div>)}</section>
   </>}</div>;
 }
+
+export default function WorkspaceHR(){ return <WorkspaceHRManagement />; }
