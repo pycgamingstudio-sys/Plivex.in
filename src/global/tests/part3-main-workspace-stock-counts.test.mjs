@@ -15,6 +15,13 @@ test("stock count references enforce workspace-composite warehouse and stock rel
  assert.match(migration,/inventory_stock_counts_workspace_warehouse_fk/);
  assert.match(migration,/inventory_stock_count_lines_workspace_stock_fk/);
  assert.match(migration,/not valid/);
+ assert.match(migration,/stock_changed_since_count_started/);
+ assert.match(migration,/for update of s/);
+});
+
+test("approval rejects stale stock snapshots rather than overwriting intervening movements",()=>{
+ assert.match(migration,/s\.quantity is distinct from l\.system_quantity/);
+ assert.match(migration,/snapshot_quantity/);
 });
 
 test("UI uses the existing transactional count workflow and does not query service-only tables directly",()=>{
