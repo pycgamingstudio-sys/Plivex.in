@@ -28,14 +28,15 @@ export default function QuickTemplates() {
   const importLegacyTemplates = async () => {
     if (!legacyTemplates.length || importing) return;
     setImporting(true); setSyncNotice(""); setSyncError("");
+    const currentTemplates=await refreshWorkspaceKey(KEYS.templates);setTemplates(currentTemplates);
     const fingerprint = (item) => JSON.stringify([String(item.name||"").trim(),Number(item.taxRate||0),String(item.currency||""),String(item.notes||""),String(item.terms||"")]);
-    const pending = legacyTemplates.filter((legacy) => !templates.some((saved) => fingerprint(saved) === fingerprint(legacy)));
+    const pending = legacyTemplates.filter((legacy) => !currentTemplates.some((saved) => fingerprint(saved) === fingerprint(legacy)));
     if (!pending.length) {
       clearLegacyList(KEYS.templates); setLegacyTemplates([]); setSyncNotice("Your existing device templates are already in the workspace.");
       setImporting(false); return;
     }
     const staged = pending.map((item) => ({ ...item, id: genId("tpl") }));
-    persist([...staged, ...templates]);
+    persist([...staged, ...currentTemplates]);
     const savedIds = await Promise.all(staged.map((item) => persistedRecordId(item.id)));
     setTemplates(await refreshWorkspaceKey(KEYS.templates));
     if (savedIds.every(Boolean)) {
