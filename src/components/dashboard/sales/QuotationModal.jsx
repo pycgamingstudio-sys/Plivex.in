@@ -16,7 +16,6 @@ function toMinor(value) {
   return Number(minor);
 }
 
-const BANKS = ["HDFC Bank · 501000123456789", "ICICI Bank · 623400987654321", "State Bank of India · 30012345678901", "Axis Bank · 910000456789012"];
 
 export default function QuotationModal({ onClose, onSave, workspaceId, currencyCode, countryCode, canPremiumDesigns, onLockedDesign, initialClient = null }) {
   const isIndia = countryCode === "IN";
@@ -122,10 +121,10 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const save = () => {
     if (!form.clientName.trim() || (taxMode === "published" && !currentPricing)) return;
     onSave({
-      id: genId("quo"), number: `QTN-${String(Date.now()).slice(-4)}`, clientName: form.clientName,
+      id: genId("quo"), number: `QTN-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, clientName: form.clientName,
       clientEmail: form.clientEmail, date: currentPricing?.issueDate || new Date().toISOString().slice(0, 10),
       total: currentPricing ? currentPricing.total_minor / 100 : total, currency: currencyCode,
-      countryCode, status: "sent", taxRate: currentPricing ? currentPricing.tax_rate_bps / 100 : isIndia ? Number(form.taxRate) : 0,
+      countryCode, status: "draft", taxRate: currentPricing ? currentPricing.tax_rate_bps / 100 : isIndia ? Number(form.taxRate) : 0,
       taxEstimate: currentPricing ? {
         rule: currentPricing.tax_snapshot, subtotalMinor: currentPricing.subtotal_minor,
         discountMinor: currentPricing.discount_minor, shippingMinor: currentPricing.shipping_minor,
@@ -223,7 +222,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
             <label className="block text-[12px] font-semibold text-slate-500">Shipping / handling ({currencyCode})<input type="number" className={inputCls} value={form.shipping} onChange={(e) => set("shipping", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Flat discount ({currencyCode})<input type="number" className={inputCls} value={form.flatDiscount} onChange={(e) => set("flatDiscount", e.target.value)} placeholder="0" /></label>
             <label className="block text-[12px] font-semibold text-slate-500">Percentage discount (%)<input type="number" className={inputCls} value={form.pctDiscount} onChange={(e) => set("pctDiscount", e.target.value)} placeholder="0" /></label>
-            <label className="block text-[12px] font-semibold text-slate-500">Bank account<select className={inputCls} value={form.bank} onChange={(e) => set("bank", e.target.value)}><option value="">Select account</option>{BANKS.map((b) => <option key={b} value={b}>{b}</option>)}</select></label>
+            <label className="block text-[12px] font-semibold text-slate-500">Payment instructions<input className={inputCls} value={form.bank} onChange={(e) => set("bank", e.target.value)} placeholder="Enter verified bank or UPI details (optional)" maxLength={240} /><span className="mt-1 block text-[10px] font-normal text-slate-400">Use only payment details verified for your business. No sample account is prefilled.</span></label>
             <label className="block text-[12px] font-semibold text-slate-500 sm:col-span-2">Terms & conditions<textarea className={`${inputCls} min-h-[72px]`} value={form.terms} onChange={(e) => set("terms", e.target.value)} /></label>
             <label className="block text-[12px] font-semibold text-slate-500 sm:col-span-2">Notes<textarea className={`${inputCls} min-h-[56px]`} value={form.notes} onChange={(e) => set("notes", e.target.value)} placeholder="Optional note for the client" /></label>
             <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-dashed border-[#E5E7EB] px-3 py-2 text-[11px] font-semibold text-slate-500 hover:border-[#1749D8] hover:text-[#1749D8]"><Paperclip className="h-3.5 w-3.5" />{form.attachmentName || "Add attachment"}<input type="file" className="hidden" onChange={onAttach} /></label>
