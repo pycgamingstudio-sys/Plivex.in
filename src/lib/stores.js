@@ -120,8 +120,8 @@ const MAPPERS = {
     toDb: (i) => ({ name: str(i.name), rate: num(i.rate), gst_rate: num(i.gstRate), description: str(i.description) }),
   },
   templates: {
-    toUi: (r) => ({ id: r.id, name: str(r.name), taxRate: num(r.tax_rate), currency: str(r.currency_code).toUpperCase(), notes: str(r.notes), terms: str(r.terms) }),
-    toDb: (i) => ({ name: str(i.name).slice(0, 120), tax_rate: num(i.taxRate), currency_code: str(i.currency).toUpperCase(), notes: str(i.notes).slice(0, 2000), terms: str(i.terms).slice(0, 4000) }),
+    toUi: (r) => ({ id: r.id, name: str(r.name), taxRate: num(r.tax_rate), currency: str(r.display_currency).toUpperCase(), notes: str(r.notes), terms: str(r.terms) }),
+    toDb: (i) => ({ name: str(i.name).slice(0, 120), tax_rate: num(i.taxRate), display_currency: str(i.currency).toUpperCase(), notes: str(i.notes).slice(0, 2000), terms: str(i.terms).slice(0, 4000) }),
   },
   leads: {
     toUi: (r) => ({ id: r.id, name: str(r.name), phone: str(r.phone), email: str(r.email), company: str(r.company), source: str(r.source), requirement: str(r.requirement), value: num(r.value), currencyCode: str(r.currency_code).toUpperCase(), stage: str(r.stage), score: num(r.score), nextFollowUpAt: str(r.next_follow_up_at), ownerId: str(r.owner_id), lostReason: str(r.lost_reason), activityTimeline: Array.isArray(r.activity_timeline) ? r.activity_timeline : [] }),
