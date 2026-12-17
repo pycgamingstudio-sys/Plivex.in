@@ -1,7 +1,7 @@
 import { useState } from "react";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
-import { searchWorkspaceClients, toInvoiceClient } from "@/global/crm/client-directory.js";
-import { KEYS, loadList } from "@/lib/stores";
+import { findDuplicateClient, searchWorkspaceClients, toInvoiceClient } from "@/global/crm/client-directory.js";
+import { KEYS, loadList, saveList, genId } from "@/lib/stores";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { getCountryByCode } from "@/global/countries/country-registry.js";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
@@ -50,7 +50,7 @@ function SectionCard({ icon: Icon, title, eyebrow, children, action }) {
 
 function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalTaxCalculation, errors, onClearError, onToast, onSignature, canAccess = () => true, onLocked = () => {}, design }) {
   const stockItems = loadList(KEYS.stock);
-  const savedClients = loadList(KEYS.clients);
+  const [savedClients, setSavedClients] = useState(() => loadList(KEYS.clients));
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const matchingClients = searchWorkspaceClients(savedClients, invoice.client.name, 6);
   const chooseClient = (client) => {
@@ -58,6 +58,16 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
     onClearError("clientName");
     setClientSearchOpen(false);
     onToast("Client details filled from your saved directory");
+  };
+  const addClientToDirectory = () => {
+    if (!invoice.client.name.trim()) return;
+    const candidate = toInvoiceClient(invoice.client);
+    const duplicate = findDuplicateClient(savedClients, candidate);
+    if (duplicate) { chooseClient(duplicate); onToast("Existing client selected; no duplicate was created"); return; }
+    const next = [{ ...candidate, id: genId("client") }, ...savedClients];
+    setSavedClients(next);
+    saveList(KEYS.clients, next);
+    onToast("Client added to your saved directory");
   };
   const activeWorkspaceCountry = workspaceTaxProfile?.countryCode || user?.country_code || "";
   const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
@@ -87,6 +97,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
       </SectionCard>
       <SectionCard icon={WalletCards} eyebrow="Bill to" title="Client details">
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Contact / Client Name" error={errors.clientName}><div className="relative"><input required data-testid="input-client-name" role="combobox" aria-autocomplete="list" aria-expanded={clientSearchOpen && matchingClients.length > 0} aria-controls="invoice-client-suggestions" className={withErrorClass(inputClass, errors.clientName)} value={invoice.client.name} onFocus={() => setClientSearchOpen(true)} onChange={(e) => { setClient("name", e.target.value); setClientSearchOpen(true); }} onBlur={() => window.setTimeout(() => setClientSearchOpen(false), 120)} placeholder="Contact or client name (required)" />{clientSearchOpen && matchingClients.length > 0 && <div id="invoice-client-suggestions" role="listbox" className="absolute z-30 mt-1 max-h-64 w-full overflow-y-auto rounded-xl border border-border bg-card p-1 shadow-xl">{matchingClients.map((client) => <button key={client.id} type="button" role="option" aria-selected="false" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseClient(client)} className="flex w-full flex-col items-start rounded-lg px-3 py-2 text-left hover:bg-muted"><span className="text-[13px] font-semibold text-foreground">{client.name}</span><span className="text-[11px] text-muted-foreground">{[client.company, client.email, client.phone].filter(Boolean).join(" · ")}</span></button>)}</div>}</div></Field><Field label="Company Name" hint="Optional"><input data-testid="input-client-company" className={inputClass} value={invoice.client.company} onChange={(e) => setClient("company", e.target.value)} placeholder="Company name (optional)" /></Field><Field label="Email"><input data-testid="input-client-email" type="email" className={inputClass} value={invoice.client.email} onChange={(e) => setClient("email", e.target.value)} placeholder="accounts@client.com" /></Field><Field label="Phone"><input data-testid="input-client-phone" className={inputClass} value={invoice.client.phone} onChange={(e) => setClient("phone", e.target.value)} placeholder={getCountryByCode(activeWorkspaceCountry)?.phoneCode || ""} /></Field><Field label={isGlobalWorkspace ? "Client tax registration number" : "GSTIN"} hint="Optional"><input data-testid="input-client-gstin" className={inputClass} value={invoice.client.gstin} onChange={(e) => setClient("gstin", e.target.value)} placeholder={isGlobalWorkspace ? "Enter local tax number (optional)" : "22AAAAA0000A1Z5"} /></Field></div><Field label="Client address"><textarea data-testid="input-client-address" className={`${inputClass} min-h-[68px]`} value={invoice.client.address} onChange={(e) => setClient("address", e.target.value)} placeholder="Enter address (optional)" /></Field>
+        {invoice.client.name.trim() && <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-dashed border-border px-3 py-2"><span className="text-[11px] text-muted-foreground">{findDuplicateClient(savedClients, invoice.client) ? "A matching client is already saved. Select it from the suggestions to fill the saved details." : "Save these contact details to reuse them from CRM and future invoices."}</span>{!findDuplicateClient(savedClients, invoice.client) && <button type="button" onClick={addClientToDirectory} className="min-h-8 rounded-lg border border-primary/30 px-3 text-[11px] font-semibold text-primary hover:bg-primary/5">Add to Clients</button>}</div>}
       </SectionCard>
       <SectionCard icon={CalendarDays} eyebrow="Control the details" title="Invoice settings">
         <div className="grid gap-3 sm:grid-cols-2"><Field label="Invoice no."><input data-testid="input-invoice-number" className={inputClass} value={invoice.number} onChange={(e) => setInvoice((old) => ({ ...old, number: e.target.value }))} placeholder="INV-0001 (optional)" /></Field>{!canUseMultiCurrency ? <Field label={`Workspace base currency · ${baseCurrencyCode || invoice.currency}`}><div data-testid="workspace-base-currency" className={`${inputClass} flex min-h-10 items-center justify-between gap-2 bg-muted/40`}><span className="font-semibold">{baseCurrencyCode || invoice.currency}</span><span className="text-[10px] text-muted-foreground">Included on every plan</span></div><p className="mt-1.5 text-[10px] leading-4 text-muted-foreground">Invoices always use your Workspace's verified base currency. Additional currencies are a separate feature.</p>{!isGlobalWorkspace && <button type="button" onClick={onLocked} className="relative mt-1 flex min-h-7 items-center gap-1 pe-11 text-[10px] font-semibold text-primary hover:underline"><LockKeyhole className="h-3 w-3" />Unlock additional currencies<PlanFeatureIcon feature="multi_currency" /></button>}</Field> : <Field label="Currency"><div className="relative"><PlanFeatureIcon feature="multi_currency" className="end-7 top-3" /><select data-testid="select-currency" className={inputClass} value={invoice.currency} onChange={(e) => setInvoice((old) => ({ ...old, currency: e.target.value }))}>{SUPPORTED_CURRENCIES.map((currency) => <option key={currency.code} value={currency.code}>{currency.label}</option>)}</select></div></Field>}<Field label="Issue date" error={errors.issueDate}><input data-testid="input-issue-date" type="date" onClick={openPicker} className={withErrorClass(dateInputClass, errors.issueDate)} value={invoice.issueDate} onChange={(e) => { setInvoice((old) => ({ ...old, issueDate: e.target.value })); if (e.target.value) onClearError("issueDate"); }} /></Field><Field label="Due date"><input data-testid="input-due-date" type="date" min={invoice.issueDate || undefined} onClick={openPicker} className={dateInputClass} value={invoice.dueDate} onChange={(e) => setInvoice((old) => ({ ...old, dueDate: e.target.value }))} /></Field></div>
