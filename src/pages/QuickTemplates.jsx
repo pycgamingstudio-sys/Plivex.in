@@ -83,12 +83,13 @@ function TemplateModal({ onClose, onSave, currencyCode, isIndiaWorkspace }) {
   const [error,setError]=useState("");
   const dialogRef = useDialogA11y(true, onClose);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
-  const save = () => {
+  const save = async () => {
     const name=String(form.name||"").trim(), taxRate=Number(form.taxRate);
     if(!name){setError("Enter a template name.");return;}
     if(!Number.isFinite(taxRate)||taxRate<0||taxRate>100){setError("Enter a tax percentage from 0 to 100.");return;}
     if(!isSupportedCurrency(form.currency)){setError("Choose a supported currency.");return;}
-    onSave({...form,name,taxRate});
+    const saved=await onSave({...form,name,taxRate});
+    if(saved!==false)onClose();
   };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
