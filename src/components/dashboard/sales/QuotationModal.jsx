@@ -104,10 +104,13 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       setBusy(false);
     }
   };
-  const save = () => {
+  const save = async () => {
     if (!form.clientName.trim() || (taxMode === "published" && !currentPricing)) return;
-    onSave({
-      id: genId("quo"), number: `QTN-${String(Date.now()).slice(-4)}`, clientName: form.clientName,
+    setBusy(true);
+    setError("");
+    try {
+      const result = await onSave({
+      id: genId("quo"), clientId: initialClient?.id || null, number: `QTN-${String(Date.now()).slice(-4)}`, clientName: form.clientName,
       clientEmail: form.clientEmail, date: currentPricing?.issueDate || new Date().toISOString().slice(0, 10),
       total: currentPricing ? currentPricing.total_minor / 100 : total, currency: currencyCode,
       countryCode, status: "sent", taxRate: currentPricing ? currentPricing.tax_rate_bps / 100 : isIndia ? Number(form.taxRate) : 0,
@@ -133,7 +136,14 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       items: form.items, shipping, flatDiscount: flatDisc, pctDiscount: Number(form.pctDiscount) || 0,
       terms: form.terms, bank: form.bank, notes: form.notes, attachmentName: form.attachmentName, signature: form.signature,
       design: selectedDesign, business: loadState(KEYS.businessProfile, {}) || {},
-    });
+      });
+      if (result === false) return;
+      onClose();
+    } catch (saveError) {
+      setError(saveError?.message || "Could not save quotation. Please try again.");
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
