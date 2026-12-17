@@ -41,7 +41,8 @@ test("Sell UI records partial receipts and displays the real payment history", (
   assert.match(sales, /Record payment/);
   assert.match(sales, /Partially paid/);
   assert.match(sales, /paymentDialog/);
-  assert.match(sales, /payment_exceeds_outstanding/);
+  assert.match(paymentFunction, /payment_exceeds_outstanding/);
+  assert.match(sales, /outstandingAmount/);
   assert.doesNotMatch(sales, /onClick=\{\(\) => toggleStatus\(it\)\} title="Change status"/);
 });
 
