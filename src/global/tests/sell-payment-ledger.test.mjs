@@ -1,0 +1,52 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { test } from "node:test";
+
+const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const migration = read("../../../supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql");
+const paymentFunction = read("../../../supabase/functions/record-invoice-payment/index.ts");
+const listInvoices = read("../../../supabase/functions/list-invoices/index.ts");
+const statusFunction = read("../../../supabase/functions/set-invoice-status/index.ts");
+const stores = read("../../lib/stores.js");
+const sales = read("../../components/dashboard/SalesTab.jsx");
+const paymentLogs = read("../../pages/PaymentLogs.jsx");
+
+test("Main Workspace payment ledger is workspace-scoped, append-only and idempotent", () => {
+  assert.match(migration, /unique \(workspace_id, idempotency_key\)/);
+  assert.match(migration, /public\.has_ws_role\(p_workspace_id,array\['admin'.*'manager'.*'accountant'/s);
+  assert.match(migration, /pg_advisory_xact_lock/);
+  assert.match(migration, /payment_exceeds_outstanding/);
+  assert.match(migration, /grant select on public\.main_workspace_invoice_payments to authenticated/);
+  assert.match(migration, /revoke all on public\.main_workspace_invoice_payments from public, anon, authenticated/);
+});
+
+test("recorded receipts, not a manual status toggle, determine Paid status", () => {
+  assert.match(migration, /invoice_paid_status_requires_full_payment_ledger/);
+  assert.match(migration, /invoice_with_recorded_payments_is_immutable/);
+  assert.match(migration, /invoice_lines_cannot_change_after_payment_is_recorded/);
+  assert.match(paymentFunction, /main_workspace_record_invoice_payment/);
+  assert.match(paymentFunction, /db\.rpc\("main_workspace_record_invoice_payment"/);
+  assert.match(statusFunction, /Payment status is derived from recorded receipts/);
+});
+
+test("invoice list and workspace mapper expose persisted payment history and balances", () => {
+  assert.match(listInvoices, /main_workspace_invoice_payments\(\*\)/);
+  assert.match(stores, /main_workspace_invoice_payments/);
+  assert.match(stores, /amountPaid:/);
+  assert.match(stores, /outstandingAmount:/);
+});
+
+test("Sell UI records partial receipts and displays the real payment history", () => {
+  assert.match(sales, /recordInvoicePayment/);
+  assert.match(sales, /Record payment/);
+  assert.match(sales, /Partially paid/);
+  assert.match(sales, /paymentDialog/);
+  assert.match(sales, /payment_exceeds_outstanding/);
+  assert.doesNotMatch(sales, /onClick=\{\(\) => toggleStatus\(it\)\} title="Change status"/);
+});
+
+test("Payment Logs reads server invoice payment records instead of local editable mock entries", () => {
+  assert.match(paymentLogs, /listInvoices/);
+  assert.match(paymentLogs, /main_workspace_invoice_payments/);
+  assert.doesNotMatch(paymentLogs, /KEYS\.paymentLogs|saveList|cycle\(id/);
+});
