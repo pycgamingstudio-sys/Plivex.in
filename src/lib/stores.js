@@ -188,7 +188,7 @@ const invoiceToUi = (r) => {
       id: p.id, paymentId: p.payment_id, amount: num(p.amount), currencyCode: str(p.currency_code).toUpperCase(),
       date: str(p.reversal_date).slice(0, 10), reason: str(p.reason), reference: str(p.reference),
     })).sort((a, b) => b.date.localeCompare(a.date)),
-    amountPaid,
+    amountPaid: amountPaid,
     outstandingAmount: Math.max(0, num(r.total) - amountPaid),
     issueDate: str(r.issue_date).slice(0, 10), dueDate: str(r.due_date).slice(0, 10), createdDate: str(r.created_at), currency: r.currency || str(r.invoice_snapshot?.currency).toUpperCase() || "",
     itemCount: items.length, taxMode: r.tax_mode || "split", taxRate: num(r.tax_rate), discountType: r.discount_type || "percent", discount: num(r.discount), notes: str(r.notes), terms: str(r.terms), status: r.status || "Pending", isDraft: !!r.is_draft,
