@@ -121,6 +121,7 @@ test("invoice templates are workspace-backed and protected by invoice permission
   assert.match(records, /db\.from\(tableName\)/);
   assert.doesNotMatch(records, /db\.from\(table\)/);
   assert.match(templateMigration, /enable row level security/);
+  assert.doesNotMatch(templateMigration, /main_workspace_user_can_access_scope/);
   assert.match(templateMigration, /main_workspace_user_has_permission\(workspace_id,auth\.uid\(\),'invoice\.read'\)/);
   assert.match(templateMigration, /main_workspace_user_has_permission\(workspace_id,auth\.uid\(\),'invoice\.write'\)/);
   assert.match(quickTemplates, /Import to workspace/);
