@@ -18,6 +18,8 @@ test("UAE HR schema supports non-login employees and explicitly separates employ
   assert.match(sql, /main_workspace_hr_uae_payroll_preview/);
   assert.match(sql, /main_workspace_hr_uae_document_create/);
   assert.match(sql, /main_workspace_hr_uae_pay_item_create/);
+  assert.match(sql, /hr_pay_item_idempotency_conflict/);
+  assert.match(sql, /replayed',true/);
   assert.match(sql, /main_workspace_hr_uae_statutory_rule_create/);
   assert.match(sql, /main_workspace_hr_uae_statutory_rule_verify/);
   assert.match(sql, /now\(\)-interval '30 days'/);
