@@ -40,8 +40,35 @@ set local role authenticated;
 do $$
 declare w text:='qa-contracts'; actor uuid:=auth.uid(); emp uuid:=gen_random_uuid();rid uuid:=gen_random_uuid(); rule_id uuid; kind text; rule_input jsonb;
  acct text:='eeeeeeee-0000-4000-8000-000000000004'; staff text:='eeeeeeee-0000-4000-8000-000000000005';req jsonb;
+ dept uuid:=gen_random_uuid(); non_login_emp uuid:=gen_random_uuid(); shift_id uuid:=gen_random_uuid(); leave_type_id uuid:=gen_random_uuid();
 begin
  perform public.main_workspace_hr_command(w,'employee',emp,jsonb_build_object('user',staff,'name','QA Employee','state','KA'));
+ perform public.main_workspace_hr_lifecycle_command(w,'department',dept,jsonb_build_object('name','QA Operations','code','OPS'));
+ perform public.main_workspace_hr_lifecycle_command(w,'employee_profile',non_login_emp,
+  jsonb_build_object('name','Independent Worker','state_code','KA','department_id',dept,'employment_type','contractor','employment_status','active'));
+ if not exists(select 1 from public.workspace_hr_employees where workspace_id=w and id=non_login_emp and user_id is null and department_id=dept)
+  then raise exception 'non-login employee profile was not created'; end if;
+ perform public.main_workspace_hr_lifecycle_command(w,'shift',shift_id,
+  jsonb_build_object('name','QA Day Shift','starts_at','09:00','ends_at','17:00','timezone','Asia/Kolkata','break_minutes',30,'days_of_week','1,2,3,4,5'));
+ perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
+  jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on','2026-01-01','ends_on','2026-12-31'));
+ begin
+  perform public.main_workspace_hr_lifecycle_command(w,'shift_assign',gen_random_uuid(),
+   jsonb_build_object('employee_id',non_login_emp,'shift_id',shift_id,'starts_on','2026-06-01','ends_on','2026-12-31'));
+  raise exception 'overlapping shift assignment was accepted';
+ exception when raise_exception then
+  if sqlerrm<>'overlapping_shift_assignment' then raise; end if;
+ end;
+ perform public.main_workspace_hr_command(w,'leave_type',leave_type_id,jsonb_build_object('name','QA Annual Leave'));
+ perform public.main_workspace_hr_lifecycle_command(w,'leave_request',gen_random_uuid(),
+  jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-01','ends_on','2026-04-03'));
+ begin
+  perform public.main_workspace_hr_lifecycle_command(w,'leave_request',gen_random_uuid(),
+   jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-02','ends_on','2026-04-04'));
+  raise exception 'overlapping leave request was accepted';
+ exception when raise_exception then
+  if sqlerrm<>'overlapping_leave_request' then raise; end if;
+ end;
  perform public.main_workspace_hr_command(w,'contract',gen_random_uuid(),jsonb_build_object('employee',emp,'from','2026-01-01'));
  perform public.main_workspace_hr_command(w,'salary',gen_random_uuid(),jsonb_build_object('employee',emp,'from','2026-01-01','gross',1000,'pf_base',400,'esi_base',500));
  perform public.main_workspace_hr_command(w,'run',rid,'{"period":"2026-01-01","expense_account":"44444444-0000-4000-8000-000000000001","wages_account":"44444444-0000-4000-8000-000000000002","statutory_account":"44444444-0000-4000-8000-000000000003"}');
