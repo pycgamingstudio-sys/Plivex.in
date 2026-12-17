@@ -77,6 +77,22 @@ BEGIN
     RAISE EXCEPTION 'workspace A modified a template owned by workspace B';
   END IF;
   BEGIN
+    UPDATE public.workspace_invoice_templates
+    SET created_by='00000000-0000-4000-8000-000000000012'
+    WHERE name='Consulting default';
+    RAISE EXCEPTION 'template creator identity unexpectedly changed';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    NULL;
+  END;
+  BEGIN
+    UPDATE public.workspace_invoice_templates
+    SET workspace_id='sell-workspace-b'
+    WHERE name='Consulting default';
+    RAISE EXCEPTION 'template workspace identity unexpectedly changed';
+  EXCEPTION WHEN SQLSTATE '42501' THEN
+    NULL;
+  END;
+  BEGIN
     INSERT INTO public.workspace_invoice_templates(workspace_id,name,tax_rate,display_currency)
     VALUES ('sell-workspace-a','Invalid tax rate',101,'INR');
     RAISE EXCEPTION 'out-of-range template tax rate unexpectedly succeeded';
