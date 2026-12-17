@@ -1,6 +1,6 @@
 import { transactionalWhatsApp } from "./whatsapp-transaction.ts";
 import { handleNovaWhatsAppApp } from "./nova-whatsapp.ts";
-import {dispatchMarketing,unsubscribeMarketing} from "./marketing.ts";
+import {dispatchMarketing,marketingReadiness,unsubscribeMarketing} from "./marketing.ts";
 import { releaseContract, contractSigning } from "./contracts.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { validateOcrExtraction } from "./ocr-validation.mjs";
@@ -862,6 +862,7 @@ Deno.serve(async (req: Request) => {
     }
     else if (body.action?.startsWith("nova.whatsapp.")) result = await handleNovaWhatsAppApp(ctx,body);
     else if (body.action === "marketing.dispatch") result=await dispatchMarketing(ctx,body.campaignId);
+    else if (body.action === "marketing.readiness") result=await marketingReadiness(ctx,body.campaignId);
     else if (body.action === "contract.release") result = await releaseContract(ctx,body.requestId);
     else if (body.action === "signature.create") result = await signatureCreate(ctx,body);
     else if (body.action === "signature.revoke") {
