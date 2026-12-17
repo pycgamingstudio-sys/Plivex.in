@@ -113,7 +113,8 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         quantity_ordered:Number(item.quantity),
         unit_cost:Number(item.unitCost),
       }));
-      if(items.some(item=>!item.stock_id||!Number.isFinite(item.quantity_ordered)||item.quantity_ordered<=0||!Number.isFinite(item.unit_cost)||item.unit_cost<0))
+      if(po.items.some(item=>!item.stockId||!String(item.quantity).trim()||!String(item.unitCost).trim())
+        ||items.some(item=>!item.stock_id||!Number.isFinite(item.quantity_ordered)||item.quantity_ordered<=0||!Number.isFinite(item.unit_cost)||item.unit_cost<0))
         throw new Error("Complete every product line with a valid quantity and unit cost.");
       const {data,error}=await supabase.rpc("india_part4_create_purchase_order",{
         p_supplier_name:supplier.supplier_name,
