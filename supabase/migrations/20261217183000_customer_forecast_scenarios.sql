@@ -111,9 +111,61 @@ begin
    values(p_workspace_id,v_actor,'forecast.scenario_deleted','cashflow_scenario',v_id::text);
    return jsonb_build_object('ok',true,'id',v_id);
  elsif p_action='save_target' then
-   if (p_values->>'month')::date is null or extract(day from (p_values->>'month')::date)<>1
-     or upper(coalesce(p_values->>'currency_code','')) !~ '^[A-Z]{3}$'
-     or p_values->>'target_net' is null then
+   if (p_values->>'month' is null or extract(day from (p_values->>'month')::date)<>1
+     or upper(coalesce(p_values->>'currency_code','')) !~ '^[A-Z]{3}
+     return jsonb_build_object('ok',false,'reason','invalid_target');
+   end if;
+   insert into public.workspace_cashflow_targets(workspace_id,month,currency_code,target_net,created_by,updated_by)
+   values(p_workspace_id,(p_values->>'month')::date,upper(p_values->>'currency_code'),
+     (p_values->>'target_net')::numeric,v_actor,v_actor)
+   on conflict(workspace_id,month,currency_code) do update set
+     target_net=excluded.target_net,updated_by=v_actor,updated_at=now()
+   returning id into v_id;
+   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+   values(p_workspace_id,v_actor,'forecast.target_saved','cashflow_target',v_id::text,
+     jsonb_build_object('month',p_values->>'month','currency_code',upper(p_values->>'currency_code'),'target_net',p_values->>'target_net'));
+   return jsonb_build_object('ok',true,'id',v_id);
+ else
+   return jsonb_build_object('ok',false,'reason','unknown_action');
+ end if;
+exception
+ when invalid_text_representation or numeric_value_out_of_range or check_violation or unique_violation then
+   return jsonb_build_object('ok',false,'reason','invalid_forecast_plan');
+end;
+$function$;
+
+revoke all on function public.main_workspace_forecast_plan(text,text,jsonb) from public,anon;
+grant execute on function public.main_workspace_forecast_plan(text,text,jsonb) to authenticated;
+
+commit;
+
+     or coalesce(p_values->>'target_net','') !~ '^-?[0-9]{1,16}([.][0-9]{1,4})?
+     return jsonb_build_object('ok',false,'reason','invalid_target');
+   end if;
+   insert into public.workspace_cashflow_targets(workspace_id,month,currency_code,target_net,created_by,updated_by)
+   values(p_workspace_id,(p_values->>'month')::date,upper(p_values->>'currency_code'),
+     (p_values->>'target_net')::numeric,v_actor,v_actor)
+   on conflict(workspace_id,month,currency_code) do update set
+     target_net=excluded.target_net,updated_by=v_actor,updated_at=now()
+   returning id into v_id;
+   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+   values(p_workspace_id,v_actor,'forecast.target_saved','cashflow_target',v_id::text,
+     jsonb_build_object('month',p_values->>'month','currency_code',upper(p_values->>'currency_code'),'target_net',p_values->>'target_net'));
+   return jsonb_build_object('ok',true,'id',v_id);
+ else
+   return jsonb_build_object('ok',false,'reason','unknown_action');
+ end if;
+exception
+ when invalid_text_representation or numeric_value_out_of_range or check_violation or unique_violation then
+   return jsonb_build_object('ok',false,'reason','invalid_forecast_plan');
+end;
+$function$;
+
+revoke all on function public.main_workspace_forecast_plan(text,text,jsonb) from public,anon;
+grant execute on function public.main_workspace_forecast_plan(text,text,jsonb) to authenticated;
+
+commit;
+ then
      return jsonb_build_object('ok',false,'reason','invalid_target');
    end if;
    insert into public.workspace_cashflow_targets(workspace_id,month,currency_code,target_net,created_by,updated_by)
