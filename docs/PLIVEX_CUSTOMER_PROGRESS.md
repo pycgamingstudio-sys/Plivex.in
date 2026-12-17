@@ -63,10 +63,31 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - [ ] Regression tests cover existing CRM, invoices, quotations, and lead conversion.
 - [ ] CI, build, static analysis, and relevant integration/browser tests pass.
 
-## Progress entries
+## Part 2 — Current implementation status
+
+### Implemented on `feat/customer-ultimate`
+- Added shared client directory filtering and sorting: all, companies, individuals, records with email, and records with phone; normalized name sorting and newest-first sorting when timestamps exist.
+- Added CSV export with field quoting and spreadsheet-formula neutralization.
+- Added the same client filters and export action to both the dashboard CRM and Workspace CRM client views.
+- Added Workspace CRM customer 360 disclosure with contact details, linked leads, direct email/call actions, ticket navigation, and customer task visibility.
+- Added duplicate checks to both client forms.
+- Routed Workspace CRM client create/update through the authenticated `workspace-records` Edge Function instead of direct table writes.
+- Added workspace-scoped server-side duplicate validation for client create/update, using normalized email, phone digits, and contact/company matching. Existing record is excluded during edits.
+- Added Node tests for client filters, sorting, CSV formula safety, duplicate matching, and source-level cross-surface/API contracts.
+
+### Part 2 verification status
+- [x] Production client schema inspected; existing supported fields retained (no speculative schema expansion).
+- [x] Client directory filtering, sorting, and CSV export implemented in both CRM surfaces.
+- [x] Customer 360 details and related lead links implemented in Workspace CRM.
+- [x] Workspace-scoped server-side duplicate guard added to the existing authenticated records API.
+- [x] Pure helper behavior manually exercised with Node assertions (filtering, sorting, CSV quoting/formula neutralization).
+- [ ] Full repository Node test suite not yet executed in this environment.
+- [ ] Vite production build, ESLint, TypeScript checks, and browser acceptance not yet executed.
+- [ ] Supabase Edge Function deployment and production behavior not yet verified; no production function was deployed by this branch work.
+- [ ] Invoice/quotation/customer-portal relationship contract still needs a deeper end-to-end review before Part 2 can be closed.
 
 ### 2026-12-17 — Branch and benchmark baseline
-- Created `feat/customer-ultimate` from the then-current `main` commit listed above.
-- Added this progress log before implementation.
-- Completed initial competitor capability research from official Salesforce, Microsoft, HubSpot, Zoho, and Pipedrive material.
-- Part 2 implementation has not yet been marked complete. No production data or production functions were changed by this branch setup.
+- Created `feat/customer-ultimate` from `main` at `280aed3740da593efe01692c3afe6d5f27105d9e`.
+- Completed initial capability research using official Salesforce, Microsoft Dynamics 365, HubSpot, Zoho, and Pipedrive material.
+- All implementation commits so far are isolated to `feat/customer-ultimate`; `main` and production data have not been modified.
+- Part 2 remains in progress and is not marked complete.
