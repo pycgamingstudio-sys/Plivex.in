@@ -32,13 +32,11 @@ export function WorkspacePayroll(){
  const keys=useRef(new Map());
  useEffect(()=>{if(!ws)return;let live=true;
   const lookup=queries.map(([,table,cols])=>supabase.from(table).select(cols).eq("workspace_id",ws).order("created_at",{ascending:false}).limit(300));
-  Promise.all([...lookup,supabase.from("workspace_members").select("user_id,name").eq("workspace_id",ws).eq("status","active"),
-    supabase.from("accounting_accounts").select("id,name,account_type").eq("workspace_id",ws).eq("is_active",true)]).then(rows=>{
+  Promise.all([...lookup,supabase.from("accounting_accounts").select("id,name,account_type").eq("workspace_id",ws).eq("is_active",true)]).then(rows=>{
    if(!live)return;
    if(rows.slice(0,queries.length).some(r=>r.error))setError("Some HR records could not load. Check your access and retry.");
    const out=Object.fromEntries(queries.map(([k],i)=>[k,rows[i].data||[]]));
-   out.members=(rows[queries.length].data||[]).map(m=>({id:m.user_id,name:m.name}));
-   const accounts=rows[queries.length+1].data||[];
+   const accounts=rows[queries.length].data||[];
    out.expenses=accounts.filter(a=>a.account_type==="expense");out.liabilities=accounts.filter(a=>a.account_type==="liability");
    out.kinds=["PF","ESI","PT","TDS"].map(id=>({id,name:id}));setData(out);
   });return()=>{live=false;};
