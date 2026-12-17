@@ -126,7 +126,7 @@ begin
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   if p_invoice_id is null or p_amount is null or p_amount <= 0 or p_amount > 99999999999999
-    or p_amount <> round(p_amount,4)
+    or p_amount <> round(p_amount,2)
     or upper(coalesce(p_currency_code,'')) !~ '^[A-Z]{3}$'
     or p_payment_date is null
     or coalesce(p_method,'') not in ('bank_transfer','cash','card','upi','cheque','other')
@@ -142,7 +142,8 @@ begin
   if found then
     if v_existing.invoice_id <> p_invoice_id or v_existing.amount <> p_amount
       or v_existing.currency_code <> upper(p_currency_code) or v_existing.method <> p_method
-      or v_existing.payment_date <> p_payment_date then
+      or v_existing.payment_date <> p_payment_date or v_existing.reference <> btrim(coalesce(p_reference,''))
+      or v_existing.notes <> btrim(coalesce(p_notes,'')) then
       return jsonb_build_object('ok',false,'reason','idempotency_conflict');
     end if;
     select * into v_invoice from public.invoices
