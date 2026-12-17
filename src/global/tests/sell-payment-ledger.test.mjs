@@ -5,6 +5,7 @@ import { test } from "node:test";
 const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
 const migration = read("../../../supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql");
 const bankBridge = read("../../../supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql");
+const reversals = read("../../../supabase/migrations/20261217240000_main_workspace_invoice_payment_reversals.sql");
 const paymentFunction = read("../../../supabase/functions/record-invoice-payment/index.ts");
 const listInvoices = read("../../../supabase/functions/list-invoices/index.ts");
 const statusFunction = read("../../../supabase/functions/set-invoice-status/index.ts");
@@ -29,6 +30,18 @@ test("recorded receipts, not a manual status toggle, determine Paid status", () 
   assert.match(paymentFunction, /main_workspace_record_invoice_payment/);
   assert.match(paymentFunction, /db\.rpc\("main_workspace_record_invoice_payment"/);
   assert.match(statusFunction, /Payment status is derived from recorded receipts/);
+});
+
+test("payment reversals are append-only, permissioned and restore net invoice balances", () => {
+  assert.match(reversals, /main_workspace_invoice_payment_reversals/);
+  assert.match(reversals, /main_workspace_reverse_invoice_payment/);
+  assert.match(reversals, /reversal_exceeds_unreversed_payment/);
+  assert.match(reversals, /sales\.invoice_payment_reversed/);
+  assert.match(reversals, /greatest\(0,.*sum\(amount\)/s);
+  assert.match(listInvoices, /main_workspace_invoice_payment_reversals\(\*\)/);
+  assert.match(stores, /reversals:/);
+  assert.match(paymentLogs, /Record payment reversal/);
+  assert.match(paymentLogs, /main_workspace_reverse_invoice_payment/);
 });
 
 test("bank statement credits settle invoices through the canonical Main Workspace payment ledger", () => {
