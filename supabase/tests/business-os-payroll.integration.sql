@@ -40,8 +40,10 @@ set local role authenticated;
 do $$
 declare w text:='qa-contracts'; actor uuid:=auth.uid(); emp uuid:=gen_random_uuid();rid uuid:=gen_random_uuid(); rule_id uuid; kind text; rule_input jsonb;
  acct text:='eeeeeeee-0000-4000-8000-000000000004'; staff text:='eeeeeeee-0000-4000-8000-000000000005';req jsonb;
- dept uuid:=gen_random_uuid(); non_login_emp uuid:=gen_random_uuid(); shift_id uuid:=gen_random_uuid(); leave_type_id uuid:=gen_random_uuid();
+ dept uuid:=gen_random_uuid(); non_login_emp uuid:=gen_random_uuid(); shift_id uuid:=gen_random_uuid(); leave_type_id uuid:=gen_random_uuid(); can_manage boolean;
 begin
+ select public.main_workspace_hr_can_manage(w) into can_manage;
+ if not can_manage then raise exception 'HR administrator permission was not detected'; end if;
  perform public.main_workspace_hr_command(w,'employee',emp,jsonb_build_object('user',staff,'name','QA Employee','state','KA'));
  perform public.main_workspace_hr_lifecycle_command(w,'department',dept,jsonb_build_object('name','QA Operations','code','OPS'));
  perform public.main_workspace_hr_lifecycle_command(w,'employee_profile',non_login_emp,
@@ -65,6 +67,7 @@ begin
  perform public.main_workspace_hr_lifecycle_command(w,'leave_request',gen_random_uuid(),
   jsonb_build_object('employee_id',non_login_emp,'leave_type_id',leave_type_id,'starts_on','2026-04-01','ends_on','2026-04-03'));
  perform set_config('request.jwt.claim.sub',staff,true);
+ if public.main_workspace_hr_can_manage(w) then raise exception 'non-HR employee received HR manage permission'; end if;
  begin
   perform public.main_workspace_hr_lifecycle_command(w,'department',gen_random_uuid(),jsonb_build_object('name','Staff Must Not Create Departments'));
   raise exception 'non-HR employee was allowed to run an HR lifecycle command';
