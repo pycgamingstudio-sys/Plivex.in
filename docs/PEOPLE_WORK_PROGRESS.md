@@ -213,7 +213,7 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 | 2 | Team & Roles | Member lifecycle, role/permission boundaries, invitations, audit and responsive UX |
 | 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations — implementation committed; current-head verification pending |
 | 4 | Payroll | India/UAE country-separated calculation paths, compensation, verified pension cohorts, approvals, payslips, accounting and fail-closed country gates — implementation committed; current-head verification pending |
-| 5 | Tasks & Projects | Projects, boards/lists, planning, assignments, workload, milestones, record links, collaboration and reporting |
+| 5 | Tasks & Projects | Project lifecycle, task pagination, milestones, same-project dependencies, workload summaries, record links and collaboration — implementation and verification passed |
 | 6 | Approvals | Unified workflow, policies, multi-level routing, delegation, escalation, evidence and decision audit |
 | 7 | Cross-module integration | Verified employee/member, payroll/accounting, tasks/records, approvals and notification integrations |
 | 8 | Final quality & release readiness | Accessibility, responsive/browser E2E, security/RLS, migration replay, lint, typecheck, builds and regression checks |
