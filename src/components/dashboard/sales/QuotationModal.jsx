@@ -41,7 +41,11 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   const setItem = (id, k, v) => setForm((f) => ({ ...f, items: f.items.map((i) => (i.id === id ? { ...i, [k]: v, ...(k === "description" || k === "rate" ? { catalogRef: null, catalogType: null } : {}) } : i)) }));
   const selectCatalogItem = (lineId, selection) => {
-    const [type, recordId] = String(selection || "").split(":");
+    if (!selection) {
+      setForm((current) => ({ ...current, items: current.items.map((line) => line.id === lineId ? { ...line, catalogRef: null, catalogType: null } : line) }));
+      return;
+    }
+    const [type, recordId] = String(selection).split(":");
     const record = type === "stock" ? catalogProducts.find((item) => item.id === recordId) : type === "service" ? catalogServices.find((item) => item.id === recordId) : null;
     if (!record) return;
     const price = type === "stock" ? record.price : record.rate;
