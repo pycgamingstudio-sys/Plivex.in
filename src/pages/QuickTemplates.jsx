@@ -80,8 +80,16 @@ export default function QuickTemplates() {
 
 function TemplateModal({ onClose, onSave, currencyCode, isIndiaWorkspace }) {
   const [form, setForm] = useState(() => ({ ...blank, currency: currencyCode, taxRate: isIndiaWorkspace ? 18 : 0 }));
+  const [error,setError]=useState("");
   const dialogRef = useDialogA11y(true, onClose);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const save = () => {
+    const name=String(form.name||"").trim(), taxRate=Number(form.taxRate);
+    if(!name){setError("Enter a template name.");return;}
+    if(!Number.isFinite(taxRate)||taxRate<0||taxRate>100){setError("Enter a tax percentage from 0 to 100.");return;}
+    if(!isSupportedCurrency(form.currency)){setError("Choose a supported currency.");return;}
+    onSave({...form,name,taxRate});
+  };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="template-dialog-title" tabIndex={-1} className="max-h-[min(88dvh,700px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-2xl border bg-card p-5 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>
@@ -95,7 +103,8 @@ function TemplateModal({ onClose, onSave, currencyCode, isIndiaWorkspace }) {
           <label className="block text-[12px] font-semibold text-muted-foreground">Default note<textarea maxLength={2000} className={`${inputCls} min-h-[64px]`} value={form.notes} onChange={(e) => set("notes", e.target.value)} /></label>
           <label className="block text-[12px] font-semibold text-muted-foreground">Default terms<textarea maxLength={4000} className={`${inputCls} min-h-[64px]`} value={form.terms} onChange={(e) => set("terms", e.target.value)} /></label>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={() => onSave(form)} className={btnPrimary}>Save template</button></div>
+        {error&&<p role="alert" className="mt-3 rounded-lg bg-destructive/10 p-3 text-xs text-destructive">{error}</p>}
+        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} className={btnPrimary}>Save template</button></div>
       </div>
     </div>
   );
