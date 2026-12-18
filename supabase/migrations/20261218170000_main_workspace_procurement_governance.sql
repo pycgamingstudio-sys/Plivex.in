@@ -405,7 +405,7 @@ begin
     end if;
     return jsonb_build_object('ok',true,'duplicate',true,'quote_id',v_existing.id);
   end if;
-  insert into public.supplier_purchase_quotes(workspace_id,supplier_id,quote_reference,currency_code,valid_until,lead_time_days,payment_terms,notes,created_by)
+  insert into public.supplier_purchase_quotes(workspace_id,supplier_id,quote_reference,currency_code,valid_until,lead_time_days,payment_terms,notes,request_fingerprint,created_by)
   values(p_workspace_id,p_supplier_id,btrim(p_quote_reference),p_currency_code,p_valid_until,p_lead_time_days,
     left(nullif(btrim(coalesce(p_payment_terms,'')),''),200),left(nullif(btrim(coalesce(p_notes,'')),''),1000),v_fingerprint,v_user)
   returning * into v_quote;
