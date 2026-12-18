@@ -8,14 +8,16 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
   const [records, setRecords] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [stock, setStock] = useState([]);
-  const [draftInvoices, setDraftInvoices] = useState([]);\n  const [returns, setReturns] = useState([]);
+  const [draftInvoices, setDraftInvoices] = useState([]);
+  const [returns, setReturns] = useState([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [selectedStockId,setSelectedStockId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const retries = useRef(new Map());
-  const canClose = role === "admin" || role === "manager";\n  const canInspectReturns = canClose || role === "storekeeper";
+  const canClose = role === "admin" || role === "manager";
+  const canInspectReturns = canClose || role === "storekeeper";
 
   const refresh = useCallback(async () => {
     const [fulfilments, locations, items, invoices, returnRows] = await Promise.all([
@@ -31,7 +33,8 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     setRecords(fulfilments.data.fulfilments);
     setWarehouses(locations.data || []);
     setStock(items.data?.items || []);
-    setDraftInvoices(invoices.data || []);\n    setReturns(returnRows.data?.returns || []);
+    setDraftInvoices(invoices.data || []);
+    setReturns(returnRows.data?.returns || []);
   }, [workspaceId, canClose]);
 
   useEffect(() => {
