@@ -65,6 +65,7 @@ const PublicLeadForm = lazy(() => import("./pages/PublicLeadForm"));
 const WorkspaceFinancialIntelligence = lazy(() => import("./components/workspace/WorkspaceFinancialIntelligence"));
 const WorkspaceImport = lazy(() => import("./components/workspace/imports/WorkspaceImport"));
 const WorkspaceHR = lazy(() => import("./components/workspace/WorkspaceHR"));
+const WorkspacePeopleWork = lazy(() => import("./pages/WorkspacePeopleWork"));
 const WorkspaceApprovals = lazy(() => import("./components/workspace/WorkspaceApprovals"));
 const WorkspacePayroll = lazy(() => import("./components/workspace/WorkspaceHR").then((module) => ({ default: module.WorkspacePayroll })));
 const WorkspaceCampaigns = lazy(() => import("./components/workspace/WorkspaceCampaigns"));
@@ -186,6 +187,7 @@ const AuthenticatedApp = () => {
         <Route element={<TrialGate />}>
           <Route element={<RoleGuard />}>
             <Route path="/workspace/tasks" element={<HomeGate workspacePage={<WorkspaceTasks />} workspaceTitle="Projects & Tasks" menuSection="home" />} />
+            <Route path="/workspace/people-work" element={<WorkspaceSection title="People & Work"><WorkspacePeopleWork /></WorkspaceSection>} />
             <Route path="/workspace/approvals" element={<WorkspaceSection title="Approvals"><WorkspaceApprovals /></WorkspaceSection>} />
             <Route path="/workspace/financial-intelligence" element={<WorkspaceSection title="Financial Intelligence"><WorkspaceFinancialIntelligence /></WorkspaceSection>} />
             <Route path="/workspace/financial-intelligence/entities" element={<WorkspaceSection title="Entity consolidation"><WorkspaceEntityConsolidation /></WorkspaceSection>} />
