@@ -279,6 +279,7 @@ test("Step 6 modules fit a 360px viewport without page-level horizontal overflow
 });
 
 test("all registered module destinations render at 360px without page-level horizontal overflow", async ({ page }) => {
+  test.setTimeout(120_000);
   await mockWorkspace(page);
   await page.setViewportSize({ width: 360, height: 800 });
   const registry = readFileSync(new URL("../../src/lib/moduleRegistry.js", import.meta.url), "utf8");

@@ -4,7 +4,7 @@ alter table public.main_workspace_invoice_payments add column if not exists coun
 update public.main_workspace_invoice_payments p
 set country_code=coalesce(
   (select upper(nullif(btrim(ws.country_code),'')) from public.workspace_settings ws where ws.workspace_id=p.workspace_id),
-  case when upper(p.currency_code)='GBP' then 'GB' else 'IN' end
+  case upper(p.currency_code) when 'GBP' then 'GB' when 'USD' then 'US' when 'AUD' then 'AU' when 'CAD' then 'CA' when 'AED' then 'AE' when 'SGD' then 'SG' else 'IN' end
 )
 where country_code is null or country_code !~ '^[A-Z]{2}$';
 alter table public.main_workspace_invoice_payments alter column country_code set not null;
@@ -63,8 +63,10 @@ begin
       return jsonb_build_object('ok',false,'reason','idempotency_conflict');
     end if;
     select * into v_invoice from public.invoices where id=p_invoice_id and workspace_id=p_workspace_id;
-    select coalesce(sum(amount),0) into v_paid from public.main_workspace_invoice_payments
-    where workspace_id=p_workspace_id and invoice_id=p_invoice_id;
+    select greatest(0,
+      coalesce((select sum(amount) from public.main_workspace_invoice_payments where workspace_id=p_workspace_id and invoice_id=p_invoice_id),0)
+      - coalesce((select sum(amount) from public.main_workspace_invoice_payment_reversals where workspace_id=p_workspace_id and invoice_id=p_invoice_id),0))
+      into v_paid;
     return jsonb_build_object('ok',true,'duplicate',true,'payment',to_jsonb(v_existing),
       'amount_paid',v_paid,'outstanding_amount',greatest(0,v_invoice.total-v_paid),'invoice_status',v_invoice.status);
   end if;
@@ -72,13 +74,16 @@ begin
   select * into v_invoice from public.invoices
   where id=p_invoice_id and workspace_id=p_workspace_id for update;
   if not found then return jsonb_build_object('ok',false,'reason','invoice_not_found');end if;
+  if lower(v_invoice.status)='paid' then return jsonb_build_object('ok',false,'reason','invoice_already_paid');end if;
   if v_invoice.is_draft or lower(coalesce(v_invoice.status,'')) in ('draft','cancelled','canceled','void') then
     return jsonb_build_object('ok',false,'reason','invoice_not_payable');
   end if;
   if upper(v_invoice.currency)<>upper(p_currency_code) then return jsonb_build_object('ok',false,'reason','currency_mismatch');end if;
 
-  select coalesce(sum(amount),0) into v_paid from public.main_workspace_invoice_payments
-  where workspace_id=p_workspace_id and invoice_id=p_invoice_id;
+  select greatest(0,
+      coalesce((select sum(amount) from public.main_workspace_invoice_payments where workspace_id=p_workspace_id and invoice_id=p_invoice_id),0)
+      - coalesce((select sum(amount) from public.main_workspace_invoice_payment_reversals where workspace_id=p_workspace_id and invoice_id=p_invoice_id),0))
+      into v_paid;
   v_outstanding:=greatest(0,round(v_invoice.total-v_paid,4));
   if v_outstanding<=0 then return jsonb_build_object('ok',false,'reason','invoice_already_paid');end if;
   if p_amount>v_outstanding then
@@ -118,7 +123,7 @@ begin
   select upper(nullif(btrim(country_code),'')) into v_country
   from public.workspace_settings where workspace_id=p_workspace_id;
   if v_country is null or v_country !~ '^[A-Z]{2}$' then
-    v_country:=case when upper(coalesce(p_currency_code,''))='GBP' then 'GB' else 'IN' end;
+    v_country:=case upper(coalesce(p_currency_code,'')) when 'GBP' then 'GB' when 'USD' then 'US' when 'AUD' then 'AU' when 'CAD' then 'CA' when 'AED' then 'AE' when 'SGD' then 'SG' else 'IN' end;
   end if;
   return public.main_workspace_record_invoice_payment(
     p_workspace_id,p_invoice_id,p_amount,p_currency_code,v_country,p_payment_date,p_method,p_reference,p_notes,p_idempotency_key

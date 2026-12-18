@@ -175,7 +175,7 @@ const invoiceToUi = (r) => {
   }));
   const receipts = Array.isArray(r.main_workspace_invoice_payments) ? r.main_workspace_invoice_payments : [];
   const reversals = Array.isArray(r.main_workspace_invoice_payment_reversals) ? r.main_workspace_invoice_payment_reversals : [];
-  const amountPaid = Math.max(0, receipts.reduce((sum, p) => sum + num(p.amount), 0) - reversals.reduce((sum, p) => sum + num(p.amount), 0));
+  const amountPaid = !receipts.length && str(r.status).toLowerCase() === "paid" ? num(r.total) : Math.max(0, receipts.reduce((sum, p) => sum + num(p.amount), 0) - reversals.reduce((sum, p) => sum + num(p.amount), 0));
   return {
     id: r.id, number: str(r.number), clientName: str(r.client_name), clientEmail: str(r.client_email), businessName: str(r.business_name),
     invoiceSnapshot: r.invoice_snapshot && typeof r.invoice_snapshot === "object" ? r.invoice_snapshot : null,

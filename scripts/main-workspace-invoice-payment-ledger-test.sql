@@ -49,6 +49,8 @@ on conflict (id) do update set total=excluded.total,status='Pending',is_draft=fa
 \i supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql
 \i supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql
 \i supabase/migrations/20261217240000_main_workspace_invoice_payment_reversals.sql
+alter table public.workspace_settings add column if not exists country_code text;
+\i supabase/migrations/20261218230000_main_workspace_invoice_payment_country_context.sql
 
 insert into public.invoices(id,workspace_id,number,status,is_draft,total,currency)
 values ('20000000-0000-4000-8000-000000000012','payment-test-workspace','INV-BANK-001','Pending',false,80,'INR')

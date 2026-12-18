@@ -22,7 +22,7 @@ export async function handleInvoiceShare(req: Request, connect = createClient) {
   if(action==="public_view"||action==="track") {
    const raw=String(body.token||""); if(!/^[a-f0-9]{64}$/.test(raw)) return json({error:"This invoice link is invalid or unavailable."},404,origin);
    const hash=await sha256(raw);
-   const {data:link,error:linkError}=await admin.from("invoice_share_links").select("id,invoice_id,workspace_id,expires_at,revoked_at,quotation_snapshot").eq("token_hash",hash).maybeSingle();
+   const {data:link,error:linkError}=await admin.from("invoice_share_links").select("id,invoice_id,workspace_id,created_by,expires_at,revoked_at,quotation_snapshot").eq("token_hash",hash).maybeSingle();
    if(linkError||!link||link.revoked_at||new Date(link.expires_at)<=new Date()) return json({error:"This invoice link has expired or was revoked."},404,origin);
    const {data:allowedRequest,error:limitError}=await admin.rpc("consume_invoice_share_rate_limit",{
     p_share_link_id:link.id,
