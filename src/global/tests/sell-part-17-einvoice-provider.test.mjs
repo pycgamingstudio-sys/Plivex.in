@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../../../supabase/migrations/20261218160000_sell_part_17_einvoice_provider_lifecycle.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../../supabase/migrations/20261218165000_sell_part_17_einvoice_provider_lifecycle.sql", import.meta.url), "utf8");
 const callbackMigration = readFileSync(new URL("../../../supabase/migrations/20261218190000_sell_part_17_signed_einvoice_webhooks.sql", import.meta.url), "utf8");
 const callback = readFileSync(new URL("../../../supabase/functions/einvoice-webhook/index.ts", import.meta.url), "utf8");
 const ui = readFileSync(new URL("../../../src/components/workspace/WorkspaceEInvoice.jsx", import.meta.url), "utf8");
