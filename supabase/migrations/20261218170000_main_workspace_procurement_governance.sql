@@ -28,6 +28,30 @@ $constraints$;
 create index if not exists purchase_orders_approval_queue_idx
   on public.purchase_orders(workspace_id,approval_status,created_at desc);
 
+create or replace function public.main_workspace_guard_approved_purchase_order_snapshot()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+begin
+  if old.approval_status='approved' and (
+    new.approval_status is distinct from old.approval_status
+    or new.approved_snapshot is distinct from old.approved_snapshot
+    or new.approved_by is distinct from old.approved_by
+    or new.approved_at is distinct from old.approved_at
+    or new.approval_revision is distinct from old.approval_revision
+  ) then
+    raise exception using errcode='23514',message='approved_purchase_order_snapshot_is_immutable';
+  end if;
+  return new;
+end;
+$function$;
+revoke all on function public.main_workspace_guard_approved_purchase_order_snapshot() from public,anon,authenticated;
+drop trigger if exists approved_purchase_order_snapshot_immutable on public.purchase_orders;
+create trigger approved_purchase_order_snapshot_immutable
+  before update on public.purchase_orders
+  for each row execute function public.main_workspace_guard_approved_purchase_order_snapshot();
+
+
+
 -- Block receiving until a manager has approved the immutable order snapshot.
 create or replace function public.main_workspace_guard_purchase_receipt_approval()
 returns trigger language plpgsql security definer set search_path=pg_catalog,public
@@ -225,7 +249,10 @@ begin
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   if exists(select 1 from public.purchase_order_items i
-    where i.workspace_id=p_workspace_id and i.purchase_order_id=p_purchase_order_id and i.quantity_received>0) then
+    where i.workspace_id=p_workspace_id and i.purchase_order_id=p_purchase_order_id and i.quantity_received>0)
+    or exists(select 1 from public.purchase_receipt_items ri
+      join public.purchase_order_items i on i.workspace_id=ri.workspace_id and i.id=ri.purchase_order_item_id
+      where ri.workspace_id=p_workspace_id and i.purchase_order_id=p_purchase_order_id) then
     return jsonb_build_object('ok',false,'reason','received_order_cannot_be_revised');
   end if;
   delete from public.purchase_order_items where workspace_id=p_workspace_id and purchase_order_id=p_purchase_order_id;
