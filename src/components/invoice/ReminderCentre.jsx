@@ -82,10 +82,6 @@ export default function ReminderCentre({ compact = false }) {
   if (!canAccessTab("sales")) return <Navigate to="/workspace/apps" replace />;
   return <PageShell title="Reminders" subtitle="Review payment reminders and open their invoice history or settings." icon={BellRing} group="sell"><section>
     <InvoiceNavigation />
-    <nav aria-label="Reminder destinations" className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-primary">
-      {canAccessRoute("/invoice-history") && <Link to="/invoice-history?view=reminders">Reminder history by invoice</Link>}
-      {canAccessRoute("/settings") && <Link to="/settings" state={{ moduleId: "email" }}>{user?.country_code === "IN" ? "Auto-reminder settings" : "Email integrations"}</Link>}
-    </nav>
     {readError ? <ErrorState message="Could not load pending reminders." onRetry={() => setReload(value => value + 1)} /> :
       reminderLoading ? <p role="status">Checking reminders…</p> :
       !reminderItems.length && !reminderNotice && <p>{canConfirmReminders ? "No reminders awaiting confirmation." : "Open an invoice to review its reminder history."}</p>}
