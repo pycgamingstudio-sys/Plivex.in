@@ -79,7 +79,7 @@ begin
  if v_event_type is null then return new; end if;
 
  v_payload:=jsonb_build_object(
-   'status',v_new->>'status','delivery_state',v_new->>'delivery_state',
+   'status',v_new->>'status','stage',v_new->>'delivery_state','delivery_state',v_new->>'delivery_state',
    'client_name',v_new->>'client_name','total',v_new->>'total',
    'currency_code',v_new->>'currency_code','sales_order_id',case when v_entity_type='sales_order' then v_entity_id end,
    'fulfilment_id',case when v_entity_type='sales_fulfilment' then v_entity_id end,
@@ -108,7 +108,7 @@ create trigger quotations_automation_outbox after insert or update of status on 
 for each row execute function public.publish_main_workspace_sales_automation_event();
 
 create or replace function public.main_workspace_create_sales_automation_rule(
- p_workspace_id text,p_name text,p_event_type text,p_status_equals text,
+ p_workspace_id text,p_name text,p_event_type text,p_status_equals text,p_stage_equals text,
  p_task_title text,p_task_description text,p_due_in_hours integer,p_timezone text
 ) returns jsonb language plpgsql security definer
 set search_path=pg_catalog,public
@@ -119,7 +119,7 @@ begin
    return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
  if length(btrim(coalesce(p_name,''))) not between 2 and 100
-   or p_event_type not in (
+   or p_event_type is null or p_event_type not in (
     'sales.order_created','sales.order_confirmed','sales.order_status_changed','sales.price_approval_required',
     'sales.fulfilment_created','sales.fulfilment_status_changed','sales.fulfilment_tracking_changed',
     'sales.delivery_failed','sales.return_to_sender','sales.return_recorded',
@@ -132,7 +132,10 @@ begin
    return jsonb_build_object('ok',false,'reason','invalid_sales_automation_rule');
  end if;
  if nullif(btrim(coalesce(p_status_equals,'')),'') is not null then
-   v_conditions:=jsonb_build_object('status_equals',btrim(p_status_equals));
+   v_conditions:=v_conditions||jsonb_build_object('status_equals',btrim(p_status_equals));
+ end if;
+ if nullif(btrim(coalesce(p_stage_equals,'')),'') is not null then
+   v_conditions:=v_conditions||jsonb_build_object('stage_equals',btrim(p_stage_equals));
  end if;
  v_config:=jsonb_build_object('title',btrim(p_task_title),'description',coalesce(p_task_description,''));
  if p_due_in_hours is not null then v_config:=v_config||jsonb_build_object('due_in_hours',p_due_in_hours); end if;
@@ -191,10 +194,10 @@ begin
 end;
 $function$;
 
-revoke all on function public.main_workspace_create_sales_automation_rule(text,text,text,text,text,text,integer,text) from public,anon;
+revoke all on function public.main_workspace_create_sales_automation_rule(text,text,text,text,text,text,text,integer,text) from public,anon;
 revoke all on function public.main_workspace_list_sales_automation_rules(text) from public,anon;
 revoke all on function public.main_workspace_set_sales_automation_rule_active(text,uuid,boolean) from public,anon;
-grant execute on function public.main_workspace_create_sales_automation_rule(text,text,text,text,text,text,integer,text) to authenticated;
+grant execute on function public.main_workspace_create_sales_automation_rule(text,text,text,text,text,text,text,integer,text) to authenticated;
 grant execute on function public.main_workspace_list_sales_automation_rules(text) to authenticated;
 grant execute on function public.main_workspace_set_sales_automation_rule_active(text,uuid,boolean) to authenticated;
 
