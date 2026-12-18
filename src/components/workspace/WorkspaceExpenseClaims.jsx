@@ -36,7 +36,7 @@ export default function WorkspaceExpenseClaims({workspaceId,userId,currencyCode=
   }
   return <section className="space-y-3 rounded-2xl border bg-orange-50/60 p-4 shadow-sm">
     <h2 className="font-semibold">Expense claims</h2>
-    {issue&&<p role="alert">{issue}</p>}{notice&&<p role="status">{notice}</p>}
+    {issue&&<p role="alert">{issue} <button type="button" className="underline" onClick={()=>refresh(n=>n+1)}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
     <form className="flex flex-wrap items-end gap-2" onSubmit={event=>submit(event,"submit")}>
       <label>Description<input name="description" required minLength={3} maxLength={500} className="block rounded-xl border p-2"/></label>
       <label>Date<input name="date" required type="date" className="block rounded-xl border p-2"/></label>
