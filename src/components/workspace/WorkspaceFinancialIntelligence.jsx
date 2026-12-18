@@ -72,7 +72,7 @@ export default function WorkspaceFinancialIntelligence() {
       </>}
     </section>
     <WorkspaceProfitability workspaceId={workspaceId} month={month} />
-    <div id="module-claims" tabIndex={-1} className="scroll-mt-36"><WorkspaceExpenseClaims workspaceId={workspaceId} userId={user?.id} /></div>
+    <div id="module-claims" tabIndex={-1} className="scroll-mt-36"><WorkspaceExpenseClaims workspaceId={workspaceId} userId={user?.id} currencyCode={user?.currency_code||"INR"} canReview={["owner","admin","manager","accountant"].includes(user?.role)} /></div>
     <WorkspaceFixedAssets workspaceId={workspaceId} month={month} />
   </div>;
 }
