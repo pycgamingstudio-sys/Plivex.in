@@ -477,7 +477,8 @@ begin
   from public.supplier_purchase_quotes q join public.suppliers s on s.workspace_id=q.workspace_id and s.id=q.supplier_id
   where q.workspace_id=p_workspace_id;
   select coalesce(jsonb_agg(jsonb_build_object('id',po.id,'supplier_name',po.supplier_name,
-    'status',po.status,'approval_status',po.approval_status,'approval_revision',po.approval_revision,
+    'status',po.status,'currency_code',po.currency_code,'supplier_reference',po.supplier_reference,
+    'approval_status',po.approval_status,'approval_revision',po.approval_revision,
     'created_by',po.created_by,'created_at',po.created_at,'approved_at',po.approved_at,
     'total',coalesce((select sum(i.quantity_ordered*i.unit_cost) from public.purchase_order_items i
       where i.workspace_id=po.workspace_id and i.purchase_order_id=po.id),0),
