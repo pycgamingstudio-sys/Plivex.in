@@ -23,9 +23,9 @@ test("all Buy & Stock capabilities remain integrated in the existing Inventory &
   for (const [id, label] of [
     ["warehouses", "Stock & warehouses"], ["transfers", "Transfers"], ["counts", "Stock counts"],
     ["traceability", "Serials & batches"], ["logistics", "Warehouse logistics"],
-    ["purchasing", "Purchase orders"], ["intelligence", "Intelligence"], ["history", "Movement history"],
+    ["purchasing", "Purchase orders"], ["returns", "Supplier returns"], ["intelligence", "Intelligence"], ["history", "Movement history"],
   ]) assert.ok(tab.includes(`["${id}","${label}"`), `Missing integrated section: ${label}`);
-  for (const component of ["WorkspaceInventoryCounts", "WorkspaceSerialTraceability", "WorkspaceBatchQualityControls", "WorkspaceWarehouseLogistics", "WorkspaceInventoryIntelligence"]) {
+  for (const component of ["WorkspaceInventoryCounts", "WorkspaceSerialTraceability", "WorkspaceBatchQualityControls", "WorkspaceWarehouseLogistics", "WorkspaceInventoryIntelligence", "WorkspaceSupplierPurchaseReturns"]) {
     assert.ok(tab.includes(component), `Missing integrated component: ${component}`);
   }
 });
