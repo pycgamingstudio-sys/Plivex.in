@@ -144,7 +144,7 @@ export default function WorkspaceProcurementGovernance({ user }) {
     }, "Supplier bill comparison recorded.");
   };
 
-  if (!["admin", "manager", "accountant", "storekeeper"].includes(user?.role)) return null;
+  if (!["admin", "manager", "accountant"].includes(user?.role)) return null;
   const pending = data.purchase_orders.filter((order) => order.approval_status === "pending" || order.approval_status === "revision_requested");
   const money = (value, currency) => {
     try { return new Intl.NumberFormat(undefined, { style: "currency", currency: currency || "USD", maximumFractionDigits: 2 }).format(Number(value || 0)); }
