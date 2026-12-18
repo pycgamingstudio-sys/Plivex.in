@@ -102,7 +102,7 @@ returns jsonb language plpgsql stable security definer set search_path=pg_catalo
 as $function$
 declare v_user uuid:=auth.uid(); v_policy public.workspace_procurement_approval_policies%rowtype;
 begin
-  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   select * into v_policy from public.workspace_procurement_approval_policies where workspace_id=p_workspace_id;
