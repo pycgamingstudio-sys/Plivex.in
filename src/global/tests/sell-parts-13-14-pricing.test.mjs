@@ -36,3 +36,8 @@ test("commercial pricing stays separate from the Tax Engine", () => {
   assert.doesNotMatch(migration, /alter table public\.(invoices|invoice_items|tax_rules)/i);
   assert.doesNotMatch(migration, /tax_rate\s*=/i);
 });
+
+test("numeric tier validation accepts decimals using a single escaped decimal point", () => {
+  assert.match(migration, /\[0-9\]\{1,14\}\\\(\[0-9\]\{1,4\}\)/);
+  assert.doesNotMatch(migration, /\\\\\\\\\./);
+});
