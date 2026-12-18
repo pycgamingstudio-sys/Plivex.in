@@ -22,7 +22,7 @@ returns jsonb language plpgsql security definer set search_path=pg_catalog,publi
 declare
  actor uuid:=auth.uid(); asset public.workspace_fixed_assets%rowtype; booking date; months int; entry jsonb;
  cost numeric; residual numeric; depreciation numeric; currency text; country text;
- acquire uuid; asset_acct uuid; dr uuid; cr uuid; po uuid; posted_amount numeric;
+ acquire uuid; asset_acct uuid; dr uuid; cr uuid; po uuid; posted_amount numeric; po_received boolean;
 begin
  if actor is null or not business_access.finance_workspace_access(w) then
   raise exception using errcode='42501',message='fixed_asset_access_denied';
@@ -52,8 +52,8 @@ begin
   if po is not null then
     if to_regclass('public.purchase_orders') is null then raise exception 'asset_purchase_order_module_unavailable';end if;
     execute 'select exists(select 1 from public.purchase_orders where workspace_id=$1 and id=$2 and status=''received'')'
-      into posted_amount using w,po;
-    if not coalesce(posted_amount,0)::boolean then raise exception 'asset_purchase_order_must_be_received';end if;
+      into po_received using w,po;
+    if not coalesce(po_received,false) then raise exception 'asset_purchase_order_must_be_received';end if;
   end if;
   insert into public.workspace_fixed_assets(
    id,workspace_id,country_code,currency_code,name,acquisition_entry,asset_account,purchase_order_id,
