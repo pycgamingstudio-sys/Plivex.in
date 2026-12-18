@@ -82,7 +82,7 @@ end;
 $$;
 reset role;
 select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
-do $$
+do $invoice_followup_test$
 declare v_invoice uuid;
 begin
   insert into public.invoices(workspace_id,number,created_by,currency,is_draft,subtotal,total,due_date)
@@ -99,5 +99,98 @@ begin
     raise exception 'Follow-up task or its audit entry was missing';
   end if;
 end;
-$$;
+$invoice_followup_test$;
+
+set local role authenticated;
+do $project_execution_test$
+declare
+  v_work constant text:='qa-business-task';
+  v_staff constant uuid:='eeeeeeee-0000-4000-8000-000000000002';
+  v_project uuid;
+  v_first uuid;
+  v_second uuid;
+  v_milestone uuid;
+  v_result jsonb;
+  v_open record;
+begin
+  select id into strict v_project from public.workspace_projects
+    where workspace_id=v_work and name='Customer onboarding' and deleted_at is null;
+  v_result:=public.main_workspace_task_command(v_work,'create_task',
+    jsonb_build_object('title','Prepare kickoff','assignee',v_staff,'project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'First project task failed: %',v_result; end if;
+  v_first:=(v_result->>'id')::uuid;
+  v_result:=public.main_workspace_task_command(v_work,'create_task',
+    jsonb_build_object('title','Send welcome pack','assignee',v_staff,'project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Second project task failed: %',v_result; end if;
+  v_second:=(v_result->>'id')::uuid;
+  v_result:=public.main_workspace_project_execution(v_work,'create_milestone',
+    jsonb_build_object('project_id',v_project,'title','Kickoff complete','due_date',current_date+7),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Milestone creation failed: %',v_result; end if;
+  v_milestone:=(v_result#>>'{data,id}')::uuid;
+  if public.main_workspace_project_execution(v_work,'set_milestone_status',
+    jsonb_build_object('milestone_id',v_milestone,'status','done'),gen_random_uuid())->>'ok' is distinct from 'true' then
+    raise exception 'Milestone status update failed';
+  end if;
+  v_result:=public.main_workspace_project_execution(v_work,'add_dependency',
+    jsonb_build_object('task_id',v_first,'depends_on_task_id',v_second),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true' then raise exception 'Dependency creation failed: %',v_result; end if;
+  if public.main_workspace_project_execution(v_work,'add_dependency',
+    jsonb_build_object('task_id',v_second,'depends_on_task_id',v_first),gen_random_uuid())->>'ok' is distinct from 'false' then
+    raise exception 'Circular dependency was accepted';
+  end if;
+  v_result:=public.main_workspace_project_execution(v_work,'list',jsonb_build_object('project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true'
+    or jsonb_array_length(v_result#>'{data,milestones}')<>1
+    or jsonb_array_length(v_result#>'{data,dependencies}')<>1
+    or jsonb_array_length(v_result#>'{data,workload}')<1 then
+    raise exception 'Project execution read did not return milestone, dependency and workload: %',v_result;
+  end if;
+  perform set_config('request.jwt.claim.sub',v_staff::text,true);
+  if public.main_workspace_project_execution(v_work,'create_milestone',
+    jsonb_build_object('project_id',v_project,'title','Unauthorized milestone'),gen_random_uuid())->>'ok' is distinct from 'false' then
+    raise exception 'Non-manager created a milestone';
+  end if;
+  if (select count(*) from public.workspace_project_milestones where workspace_id=v_work and id=v_milestone)<>1
+    or (select count(*) from public.workspace_task_dependencies where workspace_id=v_work and task_id=v_first)<>1 then
+    raise exception 'Assigned employee could not read project execution records';
+  end if;
+  v_result:=public.main_workspace_project_execution(v_work,'list',jsonb_build_object('project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true'
+    or jsonb_array_length(v_result#>'{data,workload}')<>1
+    or v_result#>>'{data,workload,0,user_id}'<>v_staff::text then
+    raise exception 'Employee workload view exposed other members or omitted own workload: %',v_result;
+  end if;
+  v_result:=public.main_workspace_project_execution('qa-business-other','list','{}',gen_random_uuid());
+  if v_result->>'ok' is distinct from 'false' then raise exception 'Cross-workspace project report was allowed'; end if;
+
+  perform set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
+  if public.main_workspace_project_execution(v_work,'rename_project',
+    jsonb_build_object('project_id',v_project,'name','Customer onboarding updated'),gen_random_uuid())->>'ok' is distinct from 'true' then
+    raise exception 'Project rename failed';
+  end if;
+  if public.main_workspace_project_execution(v_work,'archive_project',
+    jsonb_build_object('project_id',v_project),gen_random_uuid())->>'ok' is distinct from 'false' then
+    raise exception 'Project with open tasks was archived';
+  end if;
+  for v_open in select id,status from public.workspace_tasks
+    where workspace_id=v_work and project_id=v_project and deleted_at is null and status<>'done'
+  loop
+    v_result:=public.main_workspace_task_command(v_work,'set_status',
+      jsonb_build_object('task_id',v_open.id,'previous_status',v_open.status,'status','done'),gen_random_uuid());
+    if v_result->>'ok' is distinct from 'true' then
+      raise exception 'Could not complete task % before archive: %',v_open.id,v_result;
+    end if;
+  end loop;
+  v_result:=public.main_workspace_project_execution(v_work,'archive_project',
+    jsonb_build_object('project_id',v_project),gen_random_uuid());
+  if v_result->>'ok' is distinct from 'true'
+    or exists(select 1 from public.workspace_projects where workspace_id=v_work and id=v_project and deleted_at is null) then
+    raise exception 'Completed project could not be archived: %, remaining tasks: %',v_result,
+      (select jsonb_agg(jsonb_build_object('id',id,'status',status)) from public.workspace_tasks
+        where workspace_id=v_work and project_id=v_project and deleted_at is null and status<>'done');
+  end if;
+end;
+$project_execution_test$;
+reset role;
+
 rollback;
