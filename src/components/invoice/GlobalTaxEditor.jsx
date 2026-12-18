@@ -37,6 +37,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
       collectionObligationAttested: false,
       destinationJurisdiction: { state: "", county: "", city: "", province: "" },
       components: [{ id: "manual-tax-1", name: "", rateBps: 0 }],
+      reverseChargeEvidence: {},
     ...(invoice.globalTax || {}),
     taxDetailsConfirmed: invoice.globalTax?.taxDetailsConfirmed === true,
   };
@@ -140,8 +141,12 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
         <label className={labelClass}>Tax treatment
           <select className={fieldClass} value={config.taxTreatment || "standard"} onChange={(e) => update({ taxTreatment: e.target.value, taxCategory: "", taxCategoryConfirmed: false, taxDetailsConfirmed: false })}>
             <option value="standard">Standard-rated</option>
-            {["GB","AE","AU","SG"].includes(countryCode) && <option value="zero-rated">{countryCode === "AU" ? "GST-free · qualifying supplies" : "Zero-rated · qualifying supplies"}</option>}
+            {["GB","AE","SG"].includes(countryCode) && <option value="zero-rated">Zero-rated · qualifying supplies</option>}
+            {countryCode === "AU" && <option value="gst-free">GST-free · qualifying supplies</option>}
             {countryCode === "GB" && <option value="reduced">Reduced-rated · qualifying domestic fuel/power</option>}
+            {["GB","AE","AU","SG"].includes(countryCode) && <option value="exempt">Exempt · qualifying supplies only</option>}
+            {countryCode === "SG" && <option value="out-of-scope">Out of scope · qualifying overseas goods only</option>}
+            {["GB","AE"].includes(countryCode) && <option value="reverse-charge">Reverse charge · recipient accounts</option>}
           </select>
         </label>
         <label className={labelClass}>{format?.classificationLabel || "Goods/services tax category"}
@@ -150,13 +155,53 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
             <option value="standard-rated">Standard-rated taxable supply</option>
             {countryCode === "GB" && config.taxTreatment === "reduced" && <option value="GB_REDUCED_DOMESTIC_FUEL_POWER">Qualifying domestic fuel and power</option>}
             {countryCode === "GB" && config.taxTreatment === "zero-rated" && <><option value="GB_ZERO_RATED_BOOKS_PRINTED_MATTER">Qualifying books and printed matter</option><option value="GB_ZERO_RATED_CHILDRENS_CLOTHING">Qualifying children's clothing and footwear</option></>}
-            {countryCode === "AE" && config.taxTreatment === "zero-rated" && <option value="AE_ZERO_RATED_EXPORTS">Qualifying exports outside GCC</option>}
-            {countryCode === "AU" && config.taxTreatment === "zero-rated" && <option value="AU_GST_FREE_BASIC_FOOD">Qualifying basic food</option>}
+            {countryCode === "GB" && config.taxTreatment === "exempt" && <option value="GB_EXEMPT_ELIGIBLE_BODY_EDUCATION">Qualifying education by an eligible body</option>}
+            {countryCode === "AE" && config.taxTreatment === "zero-rated" && <><option value="AE_ZERO_RATED_EXPORTS">Qualifying exports outside GCC</option><option value="AE_ZERO_RATED_QUALIFYING_HEALTHCARE">Qualifying healthcare</option><option value="AE_ZERO_RATED_QUALIFYING_EDUCATION">Qualifying education</option></>}
+            {countryCode === "AE" && config.taxTreatment === "exempt" && <option value="AE_EXEMPT_FINANCIAL_SERVICES">Qualifying exempt financial services</option>}
+            {countryCode === "AU" && config.taxTreatment === "gst-free" && <option value="AU_GST_FREE_BASIC_FOOD">Qualifying basic food</option>}
+            {countryCode === "AU" && config.taxTreatment === "exempt" && <option value="AU_INPUT_TAXED_FINANCIAL_SERVICES">Qualifying input-taxed financial services</option>}
             {countryCode === "SG" && config.taxTreatment === "zero-rated" && <option value="SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES">Qualifying exports / international services</option>}
+            {countryCode === "SG" && config.taxTreatment === "exempt" && <><option value="SG_EXEMPT_FINANCIAL_SERVICES">Qualifying exempt financial services</option><option value="SG_EXEMPT_RESIDENTIAL_PROPERTY">Qualifying residential property</option><option value="SG_EXEMPT_INVESTMENT_PRECIOUS_METALS">Qualifying investment precious metals</option></>}
+            {countryCode === "SG" && config.taxTreatment === "out-of-scope" && <option value="SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS">Goods delivered from overseas to overseas</option>}
+            {countryCode === "GB" && config.taxTreatment === "reverse-charge" && <><option value="GB_REVERSE_CHARGE_CONSTRUCTION_STANDARD">Standard-rated CIS construction services</option><option value="GB_REVERSE_CHARGE_CONSTRUCTION_REDUCED">Reduced-rated CIS construction services</option></>}
+            {countryCode === "AE" && config.taxTreatment === "reverse-charge" && <><option value="AE_REVERSE_CHARGE_PRECIOUS_METALS_STONES">Qualifying precious metals / stones</option><option value="AE_REVERSE_CHARGE_ELECTRONIC_DEVICES">Qualifying electronic devices</option></>}
           </select>
         </label>
       </div>
 
+      {config.taxTreatment === "reverse-charge" && ["GB","AE"].includes(countryCode) && (
+        <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950">
+          <p className="font-bold">Recipient evidence required — seller does not collect this tax.</p>
+          {countryCode === "GB" && <>
+            {[
+              ["recipientVatRegisteredConfirmed","Recipient VAT registration is confirmed"],
+              ["constructionIndustrySchemeConfirmed","The supply is within the Construction Industry Scheme"],
+              ["recipientNotEndUserConfirmed","Recipient is not an end user"],
+              ["supplyWithinConstructionIndustryScheme","The supply falls within the construction reverse-charge scope"],
+              ["employmentBusinessExcluded","The employment-business exclusion does not apply"],
+            ].map(([key,label]) => <label key={key} className="mt-2 flex items-start gap-2">
+              <input type="checkbox" checked={config.reverseChargeEvidence?.[key] === true} onChange={(e) => update({
+                reverseChargeEvidence:{ ...(config.reverseChargeEvidence || {}), [key]:e.target.checked },
+                taxDetailsConfirmed:false,
+              })} />
+              <span>{label}</span>
+            </label>)}
+          </>}
+          {countryCode === "AE" && <>
+            {[
+              ["recipientVatRegisteredConfirmed","Recipient VAT registration is confirmed"],
+              ["recipientIntendedResaleOrManufacture","Recipient intends resale or manufacturing use"],
+              ["recipientDeclarationReceived","Required recipient declaration has been received before supply"],
+            ].map(([key,label]) => <label key={key} className="mt-2 flex items-start gap-2">
+              <input type="checkbox" checked={config.reverseChargeEvidence?.[key] === true} onChange={(e) => update({
+                reverseChargeEvidence:{ ...(config.reverseChargeEvidence || {}), [key]:e.target.checked },
+                taxDetailsConfirmed:false,
+              })} />
+              <span>{label}</span>
+            </label>)}
+          </>}
+        </div>
+      )}
       <div className="mt-3 rounded-lg bg-muted/40 p-3 text-xs">
         <label className="flex min-h-11 cursor-pointer items-start gap-3">
           <input
@@ -224,8 +269,9 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
         {result?.ok ? (
           <>
             <p className="flex items-center gap-2 text-xs font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" />{result.status === "not_applicable" ? "No tax charged · commercial invoice" : result.status === "manual_unverified" ? "Manual calculation · unverified" : "Verified tax treatment calculation"}</p>
-            <p className="mt-2 text-sm font-semibold">Tax: {(result.taxMinor / 100).toFixed(2)} {currency} · Total: {(result.totalMinor / 100).toFixed(2)} {currency}</p>
-            {(result.warning || result.disclosure) && <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{result.warning || result.disclosure}</p>}
+            <p className="mt-2 text-sm font-semibold">Tax charged by seller: {(result.taxMinor / 100).toFixed(2)} {currency} · Seller total: {(result.totalMinor / 100).toFixed(2)} {currency}</p>
+            {result.recipientAccountingRequired === true && <p className="mt-2 rounded-md bg-amber-50 p-2 text-xs font-semibold text-amber-900">Recipient accounts for: {(result.recipientTaxMinor / 100).toFixed(2)} {currency}. This amount is not added to the seller's payable total.</p>}
+            {(result.taxDisclosure || result.warning || result.disclosure) && <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{result.taxDisclosure || result.warning || result.disclosure}</p>}
             {result.ruleSnapshot?.source && <a className="mt-2 inline-block text-[11px] text-primary underline" href={result.ruleSnapshot.source} target="_blank" rel="noreferrer">View tax rule source</a>}
           </>
         ) : (

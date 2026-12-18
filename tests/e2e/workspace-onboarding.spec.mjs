@@ -546,6 +546,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByPlaceholder("Description", { exact: true }).fill("Fixture service");
       await page.getByPlaceholder("Rate", { exact: true }).fill("100");
       await page.getByLabel("Quotation tax").selectOption("published");
+      await page.getByLabel(/I confirm every quotation line matches the selected tax category/).check();
       const save = page.getByRole("button", { name: "Save quotation", exact: true });
       await expect(save).toBeDisabled();
       await page.getByRole("button", { name: "Calculate tax estimate" }).click();

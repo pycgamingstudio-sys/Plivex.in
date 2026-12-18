@@ -102,6 +102,73 @@ Deno.test("Canadian PST and QST components resolve to provincial primary sources
   }
 });
 
+Deno.test("non-standard tax treatments require an exact supported country and category mapping", async () => {
+  const cases = [
+    ["GB", "GB", "reduced", "GB_REDUCED_DOMESTIC_FUEL_POWER", "VAT_RED", 500],
+    ["GB", "GB", "zero-rated", "GB_ZERO_RATED_BOOKS_PRINTED_MATTER", "VAT_ZERO", 0],
+    ["AE", "AE", "zero-rated", "AE_ZERO_RATED_EXPORTS", "VAT_ZERO", 0],
+    ["AU", "AU", "gst-free", "AU_GST_FREE_BASIC_FOOD", "AU-GST-FREE", 0],
+    ["SG", "SG", "zero-rated", "SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES", "GST_ZERO", 0],
+  ] as const;
+  for (const [countryCode, jurisdictionId, treatment, taxCategoryId, taxCode, rateBps] of cases) {
+    const sourceRow = row({
+      country_code: countryCode, jurisdiction_id: jurisdictionId,
+      currency_code: ({ GB: "GBP", AE: "AED", AU: "AUD", SG: "SGD" } as Record<string, string>)[countryCode],
+      treatment, tax_code: taxCode, components: [{ id: taxCode, rateBps, baselineOnly: true }],
+    });
+    const result = await resolveSupabaseTaxRule(fixtureDatabase([sourceRow]), {
+      countryCode, jurisdictionId, invoiceDate: "2026-12-01", treatment, taxCategoryId,
+    }, false);
+    assert(result.ok, `${countryCode} ${taxCategoryId}`);
+    assertEquals(result.rule.treatment, treatment);
+    assertEquals(result.rule.taxCategoryId, taxCategoryId);
+    assertEquals(result.rule.components[0].rateBps, rateBps);
+  }
+  const unsupported = await resolveSupabaseTaxRule(fixtureDatabase([]), {
+    countryCode: "AE", jurisdictionId: "AE", invoiceDate: "2026-12-01",
+    treatment: "exempt", taxCategoryId: "AE_EXEMPT_NOT_IN_CATALOGUE",
+  }, false);
+  assert(!unsupported.ok);
+  assertEquals(unsupported.code, "UNSUPPORTED_TAX_CATEGORY");
+});
+
+Deno.test("source-backed special categories resolve from the versioned country rule registry", async () => {
+  const cases = [
+    ["GB", "exempt", "GB_EXEMPT_ELIGIBLE_BODY_EDUCATION"],
+    ["AE", "exempt", "AE_EXEMPT_FINANCIAL_SERVICES"],
+    ["AE", "zero-rated", "AE_ZERO_RATED_QUALIFYING_HEALTHCARE"],
+    ["AE", "zero-rated", "AE_ZERO_RATED_QUALIFYING_EDUCATION"],
+    ["AU", "exempt", "AU_INPUT_TAXED_FINANCIAL_SERVICES"],
+    ["SG", "exempt", "SG_EXEMPT_FINANCIAL_SERVICES"],
+    ["SG", "exempt", "SG_EXEMPT_RESIDENTIAL_PROPERTY"],
+    ["SG", "exempt", "SG_EXEMPT_INVESTMENT_PRECIOUS_METALS"],
+    ["SG", "out-of-scope", "SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS"],
+    ["GB", "reverse-charge", "GB_REVERSE_CHARGE_CONSTRUCTION_STANDARD"],
+    ["AE", "reverse-charge", "AE_REVERSE_CHARGE_PRECIOUS_METALS_STONES"],
+  ] as const;
+  const currencies: Record<string,string> = { GB:"GBP", AE:"AED", AU:"AUD", SG:"SGD" };
+  for (const [countryCode, treatment, taxCategoryId] of cases) {
+    const result = await resolveSupabaseTaxRule(fixtureDatabase([]), {
+      countryCode, jurisdictionId:countryCode, invoiceDate:"2026-12-01", treatment, taxCategoryId,
+    }, false);
+    assert(result.ok, `${countryCode} ${taxCategoryId}`);
+    assertEquals(result.mode, "verified");
+    assertEquals(result.rule.treatment, treatment);
+    assertEquals(result.rule.taxCategoryId, taxCategoryId);
+    assertEquals(result.rule.currencyCode, currencies[countryCode]);
+    assertEquals(result.rule.components.every(component => component.baselineOnly === false), true);
+  }
+});
+
+Deno.test("Canadian special treatments remain blocked until province-specific components are verified", async () => {
+  const result = await resolveSupabaseTaxRule(fixtureDatabase([]), {
+    countryCode:"CA", jurisdictionId:"ON", invoiceDate:"2026-12-01",
+    treatment:"zero-rated", taxCategoryId:"CA_ZERO_RATED_EXPORTS",
+  }, false);
+  assert(!result.ok);
+  assertEquals(result.code, "UNSUPPORTED_TAX_CATEGORY");
+});
+
 Deno.test("destination rules do not fall back to another province or draft status", async () => {
   const records = [
     row({ country_code: "CA", jurisdiction_id: "ON", currency_code: "CAD", tax_code: "HST_ON", status: "draft" }),

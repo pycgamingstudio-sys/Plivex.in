@@ -43,6 +43,28 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
           status: "verified", components: rates.map((rateBps, index) => ({ id: String(index), name: "Tax", rateBps, baselineOnly: country_code === "US" })),
         }] : [],
     };
+    if (url.pathname.endsWith("/functions/v1/tax-api-integration")) {
+      if (country_code === "US") return Promise.resolve(Response.json({
+        ok: true, provider: "taxautomator", cache_status: "MISS_REFRESHED", degraded: false,
+        data: { source_updated_at: "2026-12-01T00:00:00Z", data: {
+          total_rate: 0.0725, effective_period: "[2026-01-01,2027-01-01)",
+        } },
+      }));
+      if (country_code === "CA") return Promise.resolve(Response.json({
+        ok: true, provider: "canada_sales_tax", cache_status: "MISS_REFRESHED", degraded: false,
+        data: { source_updated_at: "2026-12-01T00:00:00Z", data: [{
+          province: "qc", start: "2026-01-01", gst: 0.05, pst: 0.09975, applicable: 0.14975,
+          source: "Canada Sales Tax API fixture", updated_at: "2026-12-01T00:00:00Z",
+        }] },
+      }));
+      const standardRate = country_code === "GB" ? 20 : 10;
+      return Promise.resolve(Response.json({
+        ok: true, provider: "avatcado", cache_status: "MISS_REFRESHED", degraded: false,
+        data: { source_updated_at: "2026-12-01T00:00:00Z", data: {
+          standard_rate: standardRate, effective_from: "2026-01-01", effective_to: "2027-01-01",
+        } },
+      }));
+    }
     if (!(url.pathname in responses)) throw new Error("Unexpected test request " + url.pathname);
     return Promise.resolve(Response.json(responses[url.pathname]));
   };
@@ -55,9 +77,10 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         body: JSON.stringify({
           action: "calculate", workspace_id: "qa-workspace", currency_code: market[1],
           tax_jurisdiction_id: market[2], india_supply_type: "INTRA", tax_code: market[3],
+          tax_treatment:"standard", tax_category_id:"standard-rated", tax_treatment_confirmed:true,
           issue_date: "2026-12-01", collection_obligation_attested:true,
           items: [{ description: "Fixture", quantity: 0.07, unit_price_minor: 150000 }],
-          discount_minor: 500, shipping_minor: 400, ...overrides,
+          discount_minor: 500, shipping_minor: 400, shipping_taxable: false, shipping_taxability_confirmed: true, ...overrides,
         }),
       }));
       if (!response) throw new Error("Quotation handler was not registered.");
@@ -67,22 +90,33 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
     for (const entry of countries) {
       market = entry;
       if (entry[0] === "US") {
-        const manualReview = await invoke({
+        const missingPostal = await invoke({
+          tax_city:"Los Angeles", tax_county:"Los Angeles",
+          collection_obligation_attested:true, nexus_confirmed:true, product_taxability_confirmed:true,
+        });
+        assertEquals(missingPostal.status, 422);
+        assertEquals(missingPostal.body.code, "US_TAX_CONFIRMATIONS_REQUIRED");
+        const usEstimate = await invoke({
           tax_city:"Los Angeles", tax_county:"Los Angeles", tax_postal_code:"90012",
           collection_obligation_attested:true, nexus_confirmed:true, product_taxability_confirmed:true,
         });
-        assertEquals(manualReview.status, 422);
-        assertEquals(manualReview.body.code, "US_TAX_MANUAL_REVIEW_REQUIRED");
+        assertEquals(usEstimate.status, 200, JSON.stringify(usEstimate.body));
+        assertEquals(usEstimate.body.status, "baseline_estimate");
+        assertEquals(usEstimate.body.tax_minor, 725);
+        assertEquals(usEstimate.body.tax_snapshot.apiRateSource, "taxautomator");
+        assertEquals(usEstimate.body.tax_snapshot.destinationJurisdiction.city, "Los Angeles");
+        assertEquals(usEstimate.body.tax_snapshot.destinationJurisdiction.county, "Los Angeles");
+        assertEquals(usEstimate.body.tax_snapshot.destinationJurisdiction.postalCode, "90012");
         continue;
       }
       const { status, body } = await invoke();
       assertEquals(status, 200, JSON.stringify(body));
-      assertEquals(body.status, "verified");
+      assertEquals(body.status, entry[0] === "CA" ? "baseline_estimate" : "verified");
       assertEquals(body.tax_minor, entry[5], entry[0]);
       assertEquals(body.total_minor, 10400 + entry[5]);
-      assertEquals(body.tax_snapshot.version, "test-1");
+      assertEquals(body.tax_snapshot.version, ["IN", "AE", "SG"].includes(entry[0]) ? "test-1" : "provider-api");
       assertEquals(body.tax_snapshot.jurisdictionId, entry[2]);
-      assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === false), true);
+      assertEquals(body.components.every((component: { baselineOnly: boolean }) => component.baselineOnly === (entry[0] === "CA")), true);
       if (["CA", "US"].includes(entry[0])) {
         const prefixed = await invoke({ tax_jurisdiction_id: entry[0] + "-" + entry[2] });
         assertEquals(prefixed.body.tax_minor, entry[5]);
@@ -94,10 +128,59 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
         assertEquals(interstate.body.components[0].id, "IGST");
       }
     }
-    assertEquals((await invoke({ currency_code: "GBP" })).status, 422);
+    market = countries.find((entry) => entry[0] === "GB")!;
+    const taxableShipping = await invoke({ shipping_taxable: true });
+    assertEquals(taxableShipping.status, 200);
+    assertEquals(taxableShipping.body.taxable_minor, 10400);
+    assertEquals(taxableShipping.body.tax_minor, 2080);
+    assertEquals(taxableShipping.body.total_minor, 12480);
+    assertEquals(taxableShipping.body.tax_snapshot.shippingTaxable, true);
+    const missingShippingConfirmation = await invoke({ shipping_taxability_confirmed: false });
+    assertEquals(missingShippingConfirmation.status, 422);
+    assertEquals(missingShippingConfirmation.body.code, "SHIPPING_TAXABILITY_CONFIRMATION_REQUIRED");
+
+    const reverseChargeQuote = await invoke({
+      tax_treatment:"reverse-charge", tax_category_id:"GB_REVERSE_CHARGE_CONSTRUCTION_STANDARD",
+    });
+    assertEquals(reverseChargeQuote.status, 422);
+    assertEquals(reverseChargeQuote.body.code, "REVERSE_CHARGE_QUOTATION_REVIEW_REQUIRED");
+
+    const missingTreatmentConfirmation = await invoke({ tax_treatment_confirmed: false });
+    assertEquals(missingTreatmentConfirmation.status, 422);
+    assertEquals(missingTreatmentConfirmation.body.code, "TAX_TREATMENT_CONFIRMATION_REQUIRED");
+    const missingCategory = await invoke({ tax_category_id: "unknown-category" });
+    assertEquals(missingCategory.status, 422);
+    assertEquals(missingCategory.body.code, "TAX_CATEGORY_CONFIRMATION_REQUIRED");
+    assertEquals((await invoke({ currency_code: "USD" })).status, 422);
     assertEquals((await invoke({ issue_date: "2026-02-30" })).status, 400);
     assertEquals((await invoke({}, false)).status, 401);
     assertEquals((await invoke({ workspace_id: "other-workspace" })).status, 403);
+    market = countries.find((entry) => entry[0] === "AE")!;
+    const aeExempt = await invoke({
+      tax_treatment:"exempt", tax_category_id:"AE_EXEMPT_FINANCIAL_SERVICES",
+    });
+    assertEquals(aeExempt.status, 200);
+    assertEquals(aeExempt.body.tax_snapshot.treatment, "exempt");
+    assertEquals(aeExempt.body.tax_minor, 0);
+    assertEquals(aeExempt.body.total_minor, 10400);
+
+    market = countries.find((entry) => entry[0] === "AU")!;
+    const auGstFree = await invoke({
+      tax_treatment:"gst-free", tax_category_id:"AU_GST_FREE_BASIC_FOOD",
+    });
+    assertEquals(auGstFree.status, 200);
+    assertEquals(auGstFree.body.tax_snapshot.treatment, "gst-free");
+    assertEquals(auGstFree.body.tax_minor, 0);
+
+    market = countries.find((entry) => entry[0] === "SG")!;
+    const sgOutOfScope = await invoke({
+      tax_treatment:"out-of-scope", tax_category_id:"SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS",
+    });
+    assertEquals(sgOutOfScope.status, 200);
+    assertEquals(sgOutOfScope.body.tax_snapshot.treatment, "out-of-scope");
+    assertEquals(sgOutOfScope.body.tax_minor, 0);
+
+    market = countries.find((entry) => entry[0] === "AE")!;
     published = false;
     const missing = await invoke();
     assertEquals(missing.status, 422);

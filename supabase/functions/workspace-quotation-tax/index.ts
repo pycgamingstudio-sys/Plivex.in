@@ -87,12 +87,23 @@ Deno.serve(async(req:Request)=>{
     if(regional&&!/^[A-Z]{2}$/.test(jurisdictionId))
       return json({error:"Enter the customer state or province for this quotation"},422,origin);
     if(countryCode==="US"&&(!String(body.tax_county||"").trim()||!String(body.tax_city||"").trim()
+      ||!String(body.tax_postal_code||body.destination_postal_code||"").trim()
       ||body.collection_obligation_attested!==true||body.nexus_confirmed!==true||body.product_taxability_confirmed!==true))
-      return json({error:"US tax estimates require destination county and city plus explicit nexus, product-taxability and collection-obligation confirmations",code:"US_TAX_CONFIRMATIONS_REQUIRED"},422,origin);
+      return json({error:"US tax estimates require destination city, county and ZIP plus explicit nexus, product-taxability and collection-obligation confirmations",code:"US_TAX_CONFIRMATIONS_REQUIRED"},422,origin);
     if(countryCode==="CA"&&body.collection_obligation_attested!==true)
       return json({error:"Confirm the GST/HST collection obligation for the selected destination province",code:"COLLECTION_OBLIGATION_ATTESTATION_REQUIRED"},422,origin);
+    if(body.shipping_minor>0 && (typeof body.shipping_taxable!=="boolean" || body.shipping_taxability_confirmed!==true))
+      return json({error:"Confirm whether shipping is taxable for this destination and supply before calculating quotation tax.",code:"SHIPPING_TAXABILITY_CONFIRMATION_REQUIRED"},422,origin);
+    const shippingTaxable=body.shipping_minor>0 && body.shipping_taxable===true;
     const taxCode=String(body.tax_code||"").trim();
     const treatment=String(body.tax_treatment||(taxCode==="GST_0"?"zero-rated":taxCode==="GST_5"?"reduced":"standard")).replace("standard-rated","standard");
+    const taxCategoryId=typeof body.tax_category_id==="string"?body.tax_category_id.trim():"";
+    if(treatment==="reverse-charge")
+      return json({error:"Reverse-charge quotations require recipient evidence and a dedicated recipient-tax disclosure. Use invoice review; this estimate endpoint will not add recipient tax to the seller's payable total.",code:"REVERSE_CHARGE_QUOTATION_REVIEW_REQUIRED"},422,origin);
+    if(countryCode!=="IN" && body.tax_treatment_confirmed!==true)
+      return json({error:"Confirm the tax treatment for every quotation line before calculating tax.",code:"TAX_TREATMENT_CONFIRMATION_REQUIRED"},422,origin);
+    if(countryCode!=="IN" && ((treatment==="standard" && taxCategoryId!=="standard-rated") || (treatment!=="standard" && !taxCategoryId)))
+      return json({error:"Select the exact supported product/service tax category; Plivex will not infer it.",code:"TAX_CATEGORY_CONFIRMATION_REQUIRED"},422,origin);
     const authorization=req.headers.get("Authorization")||"";
     const supabaseUrl=Deno.env.get("SUPABASE_URL")||"";
     const anonKey=Deno.env.get("SUPABASE_ANON_KEY")||"";
@@ -102,7 +113,7 @@ Deno.serve(async(req:Request)=>{
       invoiceDate:body.issue_date,
       postalCode:body.tax_postal_code||body.destination_postal_code||null,
       treatment,
-      taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
+      taxCategoryId:taxCategoryId||null,
       nexusConfirmed:body.nexus_confirmed===true,
       productTaxabilityConfirmed:body.product_taxability_confirmed===true,
     }):null;
@@ -110,8 +121,8 @@ Deno.serve(async(req:Request)=>{
       ok:true as const,mode:"verified" as const,
       rule:{
         id:apiResolution.component.id,version:"provider-api",countryCode,currencyCode,jurisdictionId,
-        treatment,taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
-        effectiveFrom:body.issue_date,effectiveTo:null,source:apiResolution.component.source,
+        treatment,taxCategoryId:taxCategoryId||null,
+        effectiveFrom:apiResolution.effectiveFrom||body.issue_date,effectiveTo:apiResolution.effectiveTo||null,source:apiResolution.component.source,
         reviewedOn:null,reviewedBy:null,status:"verified",components:apiResolution.components,
       },
     }:await resolveSupabaseTaxRule(admin,{
@@ -139,7 +150,7 @@ Deno.serve(async(req:Request)=>{
     try{
       money=calculateQuotationMoney({
         items:body.items,discountMinor:body.discount_minor,
-        shippingMinor:body.shipping_minor,components,
+        shippingMinor:body.shipping_minor,shippingTaxable,components,
       });
     }catch(error){
       const code=error instanceof Error?error.message:"quotation_money_calculation_failed";
@@ -155,8 +166,25 @@ Deno.serve(async(req:Request)=>{
     const taxSnapshot={
       countryCode,currencyCode,jurisdictionId,ruleId:resolved.rule.id,version:resolved.rule.version,
       effectiveFrom:resolved.rule.effectiveFrom,effectiveTo:resolved.rule.effectiveTo,
-      treatment,components,status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,disclosure:baselineEstimate?"Baseline database rate only; local and product-specific tax treatment may be incomplete.":null,taxableMinor,taxMinor,totalRateBps,
-      source:resolved.rule.source,apiRateSource:apiResolution?.provider||null,apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
+      treatment,taxCategoryId:taxCategoryId||null,taxTreatmentConfirmed:body.tax_treatment_confirmed===true,
+      components,shippingTaxable,shippingTaxabilityConfirmed:body.shipping_taxability_confirmed===true,
+      status:baselineEstimate?"baseline_estimate":resolved.mode,baselineOnly,
+      disclosure:baselineEstimate
+        ?countryCode==="US"
+          ?"TaxAutomator ZIP-level estimate only; city/county/special-district rates and product taxability are not independently determined by this provider."
+          :"Baseline provider/database rate only; local and product-specific tax treatment may be incomplete."
+        :shippingTaxable?"Shipping taxability was explicitly confirmed by the workspace; verify the jurisdiction's treatment.":null,
+      taxableMinor,taxMinor,totalRateBps,
+      source:resolved.rule.source,sourceAuthority:resolved.rule.sourceAuthority||null,
+      reviewedOn:resolved.rule.reviewedOn||null,reviewedBy:resolved.rule.reviewedBy||null,
+      scope:resolved.rule.scope||null,coverage:resolved.rule.coverage||null,
+      destinationJurisdiction:countryCode==="US"?{
+        state:jurisdictionId,city:String(body.tax_city||"").trim(),
+        county:String(body.tax_county||"").trim(),
+        postalCode:String(body.tax_postal_code||body.destination_postal_code||"").trim(),
+      }:null,
+      apiRateSource:apiResolution?.provider||null,apiSourceUpdatedAt:apiResolution?.sourceUpdatedAt||null,
+      apiCacheStatus:apiResolution?.cacheStatus||null,apiCacheDegraded:apiResolution?.degraded===true,indiaSupplyType:countryCode==="IN"?body.india_supply_type:null,
       calculatedAt:new Date().toISOString(),
     };
     return json({ok:true,country_code:countryCode,currency_code:currencyCode,jurisdiction_id:jurisdictionId,

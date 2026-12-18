@@ -142,8 +142,10 @@ test("save-invoice Edge Function bundles the exact shared tax engine sources", (
     ["../money/currency-precision.js", "../../../supabase/functions/save-invoice/_shared/money/currency-precision.js"],
   ];
   for (const [sourcePath, bundlePath] of pairs) {
-    const source = read(sourcePath);
-    const bundle = read(bundlePath).replace(/^\/\/ Bundled copy for the save-invoice Edge Function\. Keep in sync with .+\n/, "");
+    const source = read(sourcePath).replace("../../../shared/tax/treatment-rule-registry.mjs", "__SHARED_TREATMENT_RULES__");
+    const bundle = read(bundlePath)
+      .replace(/^\/\/ Bundled copy for the save-invoice Edge Function\. Keep in sync with .+\n/, "")
+      .replace("../../../../../shared/tax/treatment-rule-registry.mjs", "__SHARED_TREATMENT_RULES__");
     assert.equal(bundle, source, `Bundled tax module differs from ${sourcePath}`);
   }
 });

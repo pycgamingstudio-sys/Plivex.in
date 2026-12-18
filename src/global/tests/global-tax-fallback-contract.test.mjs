@@ -83,14 +83,24 @@ test("quotations send the selected non-India tax treatment to the server resolve
   assert.doesNotMatch(panel, /tax_treatment: countryCode === "IN" \? form\.tax_treatment : null/);
 });
 
-test("invoice tax editor exposes only categories backed by the database resolver", async () => {
+test("invoice tax editor exposes only categories backed by the versioned country rule registry", async () => {
   const editor = await read("../../components/invoice/GlobalTaxEditor.jsx");
   assert.match(editor, /GB_REDUCED_DOMESTIC_FUEL_POWER/);
   assert.match(editor, /GB_ZERO_RATED_BOOKS_PRINTED_MATTER/);
+  assert.match(editor, /GB_EXEMPT_ELIGIBLE_BODY_EDUCATION/);
   assert.match(editor, /AE_ZERO_RATED_EXPORTS/);
+  assert.match(editor, /AE_EXEMPT_FINANCIAL_SERVICES/);
   assert.match(editor, /AU_GST_FREE_BASIC_FOOD/);
+  assert.match(editor, /AU_INPUT_TAXED_FINANCIAL_SERVICES/);
   assert.match(editor, /SG_ZERO_RATED_EXPORTS_INTERNATIONAL_SERVICES/);
-  assert.doesNotMatch(editor, /CA_ZERO_RATED_BASIC_GROCERIES|AE_EXEMPT_FINANCIAL_SERVICES|AU_INPUT_TAXED_FINANCIAL_SERVICES|SG_EXEMPT_FINANCIAL_SERVICES|SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS/);
+  assert.match(editor, /SG_EXEMPT_FINANCIAL_SERVICES/);
+  assert.match(editor, /SG_OUT_OF_SCOPE_OVERSEAS_TO_OVERSEAS_GOODS/);
+  assert.match(editor, /GB_REVERSE_CHARGE_CONSTRUCTION_STANDARD/);
+  assert.match(editor, /AE_REVERSE_CHARGE_PRECIOUS_METALS_STONES/);
+  assert.match(editor, /recipientVatRegisteredConfirmed/);
+  assert.match(editor, /recipientDeclarationReceived/);
+  assert.match(editor, /recipientAccountingRequired/);
+  assert.doesNotMatch(editor, /CA_ZERO_RATED_BASIC_GROCERIES/);
 });
 
 test("quotation UI requires an exact database-backed category for non-standard tax", async () => {
@@ -112,4 +122,14 @@ test("invoice and quotation server handlers pass the selected tax category into 
   assert.match(quotation, /taxCategoryId:typeof body\.tax_category === "string"/);
   assert.match(invoice, /taxCategoryId:resolved\.rule\.taxCategoryId/);
   assert.match(quotation, /taxCategoryId:resolved\.rule\.taxCategoryId/);
+});
+
+test("main quotation requires explicit product treatment and shipping taxability", async () => {
+  const modal = await read("../../components/dashboard/sales/QuotationModal.jsx");
+  assert.match(modal, /tax_treatment_confirmed/);
+  assert.match(modal, /shipping_taxability_confirmed/);
+  assert.match(modal, /taxTreatmentConfirmed/);
+  assert.match(modal, /shippingTaxable/);
+  assert.match(modal, /Standard sales-tax treatment confirmed/);
+  assert.match(modal, /!taxTreatmentConfirmed/);
 });

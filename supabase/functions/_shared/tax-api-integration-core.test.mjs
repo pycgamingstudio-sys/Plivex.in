@@ -125,15 +125,15 @@ test("expired refresh with changed value preserves old payload and hash", async 
   const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => ({ provider: "rel_tax", country_code: "GB", data: { yearly: { net: 41000 } }, source_updated_at: null }) });
   assert.equal(result.value_changed, true); assert.deepEqual(repo.row.previous_payload, oldResponse); assert.equal(repo.row.previous_hash, await sha256Hex(oldResponse));
 });
-test("upstream failure returns stale payload and records an incident", async () => {
+test("upstream failure never uses an expired tax cache and records an incident", async () => {
   const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z", fetched_at: "2020-01-01T00:00:00Z" });
-  const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("timeout"), { code: "UPSTREAM_TIMEOUT" }); } });
-  assert.equal(result.cache_status, "FALLBACK_STALE"); assert.equal(result.degraded, true); assert.equal(repo.incidents[0].code, "UPSTREAM_TIMEOUT");
+  await assert.rejects(() => executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("timeout"), { code: "UPSTREAM_TIMEOUT" }); } }), /UPSTREAM_TIMEOUT/);
+  assert.equal(repo.incidents[0].code, "UPSTREAM_TIMEOUT");
 });
-test("quota exhaustion returns stale data without upstream call", async () => {
+test("quota exhaustion fails when only an expired cache is available", async () => {
   const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z" }, { quota: false }); let calls = 0;
-  const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 1, fetcher: async () => { calls++; return {}; } });
-  assert.equal(result.cache_status, "FALLBACK_STALE"); assert.equal(result.warning_code, "MONTHLY_QUOTA_LIMIT_REACHED"); assert.equal(calls, 0);
+  await assert.rejects(() => executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 1, fetcher: async () => { calls++; return {}; } }), /MONTHLY_QUOTA_LIMIT_REACHED/);
+  assert.equal(calls, 0);
 });
 test("provider failure without cached payload returns a structured error", async () => {
   const repo = fakeRepository();
@@ -153,13 +153,11 @@ test("each retry attempt reserves an additional monthly quota unit", async () =>
   const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z" });
   let reservations = 0;
   repo.reserveQuota = async () => ++reservations === 1;
-  const result = await executeWithCache({
+  await assert.rejects(() => executeWithCache({
     workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100,
     fetcher: async (beforeRetry) => { await beforeRetry(); return { fresh: true }; },
-  });
+  }), /MONTHLY_QUOTA_LIMIT_REACHED/);
   assert.equal(reservations, 2);
-  assert.equal(result.cache_status, "FALLBACK_STALE");
-  assert.equal(result.warning_code, "MONTHLY_QUOTA_LIMIT_REACHED");
 });
 
 test("Canadian postal codes normalize to the provider's canonical spaced format", () => {
@@ -179,13 +177,24 @@ test("fresh cached data remains available if the hit counter RPC fails", async (
   assert.equal(result.warning_code, "CACHE_HIT_UPDATE_FAILED");
   assert.equal(calls, 0);
 });
-test("incident and lease-release logging failures do not hide a stale fallback", async () => {
+test("provider failure may use only a fresh cache entry matching the exact request", async () => {
+  const repo = fakeRepository({ response_payload: { cached: true }, expires_at: new Date(Date.now() + 60000).toISOString() });
+  repo.incrementHit = async () => false;
+  const result = await executeWithCache({
+    workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input,
+    repository: repo, quotaLimit: 100,
+    fetcher: async () => { throw Object.assign(new Error("offline"), { code: "UPSTREAM_UNAVAILABLE" }); },
+  });
+  assert.equal(result.cache_status, "FALLBACK_FRESH");
+  assert.equal(result.degraded, true);
+  assert.deepEqual(result.data, { cached: true });
+});
+
+test("incident and lease-release logging failures never allow an expired cache fallback", async () => {
   const repo = fakeRepository({ response_payload: { old: true }, expires_at: "2020-01-01T00:00:00Z" });
   repo.recordIncident = async () => { throw new Error("incident table unavailable"); };
   repo.release = async () => { throw new Error("release RPC unavailable"); };
-  const result = await executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("offline"), { code: "UPSTREAM_UNAVAILABLE" }); } });
-  assert.equal(result.cache_status, "FALLBACK_STALE");
-  assert.equal(result.degraded, true);
+  await assert.rejects(() => executeWithCache({ workspaceId: "w1", providerKey: "rel_tax", normalizedInput: input, repository: repo, quotaLimit: 100, fetcher: async () => { throw Object.assign(new Error("offline"), { code: "UPSTREAM_UNAVAILABLE" }); } }), /UPSTREAM_UNAVAILABLE/);
 });
 
 test("provider normalizer preserves Avatcado array rates and metadata", () => {
