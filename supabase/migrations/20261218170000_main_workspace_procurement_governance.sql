@@ -540,7 +540,7 @@ begin
   select coalesce(sum(i.quantity_ordered*i.unit_cost),0) into v_order_total
     from public.purchase_order_items i
     where i.workspace_id=p_workspace_id and i.purchase_order_id=p_purchase_order_id;
-  select coalesce(sum(ri.quantity*poi.unit_cost),0) into v_received_total
+  select coalesce(sum(greatest(ri.quantity-coalesce(ri.returned_quantity,0),0)*poi.unit_cost),0) into v_received_total
     from public.purchase_receipt_items ri
     join public.purchase_order_items poi
       on poi.workspace_id=ri.workspace_id and poi.id=ri.purchase_order_item_id
