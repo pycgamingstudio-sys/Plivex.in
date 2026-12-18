@@ -115,7 +115,7 @@ create or replace function public.main_workspace_set_procurement_approval_policy
   p_workspace_id text,p_require_approval boolean,p_threshold_amount numeric default null
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public
 as $function$
-declare v_user uuid:=auth.uid(); v_currency text;
+declare v_user uuid:=auth.uid();
 begin
   if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
