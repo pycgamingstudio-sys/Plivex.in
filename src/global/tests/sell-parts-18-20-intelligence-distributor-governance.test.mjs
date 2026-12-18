@@ -2,12 +2,12 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-const root = new URL("../../../", import.meta.url);
 const migration = readFileSync(new URL("../../../supabase/migrations/20261218170000_sell_parts_18_19_20_intelligence_distributors_governance.sql", import.meta.url), "utf8");
 const intelligence = readFileSync(new URL("../../../src/components/workspace/WorkspaceSalesIntelligence.jsx", import.meta.url), "utf8");
 const distributors = readFileSync(new URL("../../../src/components/workspace/WorkspaceDistributorNetwork.jsx", import.meta.url), "utf8");
 const customerRfq = readFileSync(new URL("../../../src/components/workspace/CustomerDistributorRFQ.jsx", import.meta.url), "utf8");
 const governance = readFileSync(new URL("../../../src/components/workspace/WorkspaceSalesGovernance.jsx", import.meta.url), "utf8");
+const einvoice = readFileSync(new URL("../../../src/components/workspace/WorkspaceEInvoice.jsx", import.meta.url), "utf8");
 const salesPage = readFileSync(new URL("../../../src/components/workspace/WorkspaceSalesDocuments.jsx", import.meta.url), "utf8");
 const portalPage = readFileSync(new URL("../../../src/pages/CustomerPortalPage.jsx", import.meta.url), "utf8");
 
@@ -46,6 +46,9 @@ test("Part 20 governance approval, export and security events are auditable and 
   assert.ok(governance.includes("Enterprise governance & security"));
   assert.ok(governance.includes("main_workspace_request_sales_export"));
   assert.ok(salesPage.includes("WorkspaceSalesGovernance"));
+  assert.ok(einvoice.includes("Global e-invoicing"));
+  assert.ok(einvoice.includes("main_workspace_set_einvoice_provider_config"));
+  assert.ok(salesPage.includes("WorkspaceEInvoice"));
 });
 
 test("Tax Engine tables and tax calculation fields are not modified by Parts 18-20", () => {
