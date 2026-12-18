@@ -59,8 +59,11 @@ INSERT INTO warehouses(id,workspace_id,name) VALUES
 INSERT INTO stock(id,workspace_id,warehouse_id,name,sku,unit,quantity) VALUES
  ('10000000-0000-4000-8000-000000000001','ws-a','20000000-0000-4000-8000-000000000001','Widget','W-1','pcs',100),
  ('10000000-0000-4000-8000-000000000002','ws-b','20000000-0000-4000-8000-000000000002','Other widget','W-2','pcs',50);
-INSERT INTO inventory_stock_reservations(id,workspace_id,stock_id,warehouse_id,source_document_type,source_document_id,quantity)
-VALUES ('30000000-0000-4000-8000-000000000001','ws-a','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales_order','SO-1',15);
+INSERT INTO inventory_stock_reservations(id,workspace_id,stock_id,warehouse_id,source_document_type,source_document_id,quantity,expires_at)
+VALUES
+ ('30000000-0000-4000-8000-000000000001','ws-a','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales_order','SO-1',15,null),
+ ('30000000-0000-4000-8000-000000000002','ws-a','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales_order','SO-2',80,null),
+ ('30000000-0000-4000-8000-000000000003','ws-a','10000000-0000-4000-8000-000000000001','20000000-0000-4000-8000-000000000001','sales_order','SO-EXPIRED',1,now()-interval '1 day');
 
 DO $$ BEGIN
   IF NOT (SELECT relrowsecurity FROM pg_class WHERE oid='public.warehouse_bins'::regclass)
@@ -93,10 +96,12 @@ DO $$ DECLARE v jsonb; b1 uuid; b2 uuid; BEGIN
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'reserved dispatch failed: %',v; END IF;
   v:=main_workspace_dispatch_from_bin('ws-a','10000000-0000-4000-8000-000000000001',b1,5,'Unreserved dispatch','sales_order','SO-2',null,'40000000-0000-4000-8000-000000000005');
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'unreserved dispatch failed: %',v; END IF;
-  v:=main_workspace_dispatch_from_bin('ws-a','10000000-0000-4000-8000-000000000001',b1,1,'Cross workspace test','sales_order','SO-3',null,'40000000-0000-4000-8000-000000000006');
-  IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'available stock dispatch failed: %',v; END IF;
+  v:=main_workspace_dispatch_from_bin('ws-a','10000000-0000-4000-8000-000000000001',b2,1,'Expired reservation test','sales_order','SO-EXPIRED','30000000-0000-4000-8000-000000000003','40000000-0000-4000-8000-000000000006');
+  IF v->>'reason'<>'reservation_not_available_for_dispatch' THEN RAISE EXCEPTION 'expired reservation guard failed: %',v; END IF;
+  v:=main_workspace_dispatch_from_bin('ws-a','10000000-0000-4000-8000-000000000001',b1,1,'Reserved stock guard','sales_order','SO-3',null,'40000000-0000-4000-8000-000000000007');
+  IF v->>'reason'<>'stock_reserved_for_other_documents' THEN RAISE EXCEPTION 'reservation protection failed: %',v; END IF;
   v:=main_workspace_list_warehouse_logistics('ws-a');
-  IF v->>'ok'<>'true' OR jsonb_array_length(v->'bins')<>2 OR jsonb_array_length(v->'movements')<>5 THEN
+  IF v->>'ok'<>'true' OR jsonb_array_length(v->'bins')<>2 OR jsonb_array_length(v->'movements')<>4 THEN
     RAISE EXCEPTION 'logistics list failed: %',v;
   END IF;
   v:=main_workspace_list_warehouse_logistics('ws-b');
