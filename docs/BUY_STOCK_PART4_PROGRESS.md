@@ -13,6 +13,6 @@
 - Uses authenticated, role-checked RPCs; browser clients do not access service-only batch control/event tables.
 
 ## Verification boundary
-- Static SQL/UI contract tests are added and CI is required.
-- The migration has not been executed against a local or live Supabase database in this environment.
+- GitHub Actions CI run 50213263868 completed successfully: global tests, lint, TypeScript, standard build, unified build, browser smoke tests and the separate Controls/Part 2 migration job all passed.
+- The new Part 4 SQL migration itself has not been executed against a local or live Supabase database; the successful migration job covered a different migration set.
 - No production database, inventory records, deployed Edge Function or secrets were changed.
