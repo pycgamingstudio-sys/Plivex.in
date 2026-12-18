@@ -35,7 +35,9 @@ test("campaigns expose saved audiences, contact validation, suppression and laun
   assert.match(campaigns, /Saved audiences/);
   assert.match(campaigns, /Search audiences/);
   assert.match(campaigns, /customer\?\.email/);
-  assert.match(campaigns, /value="email"/);\n  assert.match(campaigns, /Delivery provider: Brevo/);\n  assert.doesNotMatch(campaigns, /whatsapp/i);
+  assert.match(campaigns, /value="email"/);
+  assert.match(campaigns, /Delivery provider: Brevo/);
+  assert.doesNotMatch(campaigns, /whatsapp/i);
   assert.match(campaigns, /Suppressed contacts/);
   assert.match(campaigns, /Launch readiness checklist/);
   assert.match(campaigns, /A\/B testing/);
