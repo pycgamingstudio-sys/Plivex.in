@@ -27,7 +27,7 @@ export default function WorkspaceInventoryIntelligence({
     <div className={panel}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><h3 className="text-base font-bold text-slate-900">Enterprise procurement intelligence</h3>
-          <p className="mt-1 text-xs text-slate-500">Evidence-based inventory signals from this workspace's loaded stock, purchase and movement records. No automatic purchasing.</p></div>
+          <p className="mt-1 text-xs text-slate-500">Evidence-based inventory signals from this workspace's paginated stock, purchase and movement records. No automatic purchasing.</p></div>
         <span className="rounded-full bg-slate-100 px-2.5 py-1 text-[10px] font-semibold text-slate-600">90-day analysis window</span>
       </div>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
@@ -91,6 +91,6 @@ export default function WorkspaceInventoryIntelligence({
         return <tr key={order.id}><td className="py-2 font-mono">{order.supplier_reference || String(order.id).slice(0, 8)}</td><td className="py-2">{supplier?.name || order.supplier_name || "—"}</td><td className="py-2">{dateKey(order.order_date || order.created_at)}</td><td className="py-2 capitalize">{label(order.status)}</td><td className="py-2 text-right tabular-nums">{formatMoney(value, currency, locale)}</td></tr>;
       })}</tbody></table>{!recentOrders.length && <p className="py-4 text-center text-xs text-slate-500">No purchase orders to report yet.</p>}</div>
     </div>
-    <p className="text-[10px] text-slate-400">Data coverage: up to 500 records per source are loaded by the Inventory & Procurement workspace. Forecast and anomaly results are limited to that sample. No purchase order is submitted automatically.</p>
+    <p className="text-[10px] text-slate-400">Data coverage: analysis uses the records loaded from the current workspace through range pagination. Very large tenants still need server-side aggregate reporting to reduce browser memory use. No purchase order is submitted automatically.</p>
   </section>;
 }
