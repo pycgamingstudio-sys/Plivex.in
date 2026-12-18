@@ -19,7 +19,7 @@ set search_path=pg_catalog,public
 as $function$
 declare
  v_user uuid:=auth.uid();v_monthly jsonb;v_customers jsonb;v_products jsonb;
- v_summary jsonb;v_forecast jsonb;v_demand jsonb;v_currency text;
+ v_summary jsonb;v_forecast jsonb;v_demand jsonb;v_currency_totals jsonb;v_currency text;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
   return jsonb_build_object('ok',false,'reason','forbidden');
@@ -66,7 +66,7 @@ begin
  from public.invoices i where i.workspace_id=p_workspace_id and i.issue_date between p_from and p_to;
 
  select coalesce(jsonb_agg(jsonb_build_object('currency',x.currency,'invoice_total',x.invoice_total,
-  'sales_order_total',x.sales_order_total) order by x.currency),'[]'::jsonb) into v_demand
+  'sales_order_total',x.sales_order_total) order by x.currency),'[]'::jsonb) into v_currency_totals
  from (
   select c.currency,coalesce(i.invoice_total,0) invoice_total,coalesce(o.sales_order_total,0) sales_order_total
   from (select distinct upper(coalesce(currency,v_currency,'UNK')) currency from public.invoices
@@ -151,7 +151,7 @@ begin
   group by si.stock_id
  ) x;
  return jsonb_build_object('ok',true,'range',jsonb_build_object('from',p_from,'to',p_to),
-  'summary',coalesce(v_summary,'{}'::jsonb),'currency_totals',coalesce(v_demand,'[]'::jsonb),'monthly_actuals',coalesce(v_monthly,'[]'::jsonb),
+  'summary',coalesce(v_summary,'{}'::jsonb),'currency_totals',coalesce(v_currency_totals,'[]'::jsonb),'monthly_actuals',coalesce(v_monthly,'[]'::jsonb),
   'top_customers',coalesce(v_customers,'[]'::jsonb),'product_profitability_estimate',coalesce(v_products,'[]'::jsonb),
   'forecast',coalesce(v_forecast,'[]'::jsonb),'product_demand_forecast',coalesce(v_demand,'[]'::jsonb),
   'forecast_disclaimer','Forecast is a simple historical average, not a guarantee. Product cost is estimated from current purchase_cost.');
