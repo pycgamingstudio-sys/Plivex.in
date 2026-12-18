@@ -65,6 +65,7 @@ const PublicLeadForm = lazy(() => import("./pages/PublicLeadForm"));
 const WorkspaceFinancialIntelligence = lazy(() => import("./components/workspace/WorkspaceFinancialIntelligence"));
 const WorkspaceImport = lazy(() => import("./components/workspace/imports/WorkspaceImport"));
 const WorkspaceHR = lazy(() => import("./components/workspace/WorkspaceHR"));
+const WorkspaceApprovals = lazy(() => import("./components/workspace/WorkspaceApprovals"));
 const WorkspacePayroll = lazy(() => import("./components/workspace/WorkspaceHR").then((module) => ({ default: module.WorkspacePayroll })));
 const WorkspaceCampaigns = lazy(() => import("./components/workspace/WorkspaceCampaigns"));
 const WorkspacePipelines = lazy(() => import("./components/workspace/WorkspacePipelines"));
