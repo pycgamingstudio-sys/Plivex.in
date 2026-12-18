@@ -112,6 +112,10 @@ begin
 
   v:=public.main_workspace_match_supplier_bill('ws-a',v_order,'BILL-001',current_date,'INR',50,0.01);
   if v->>'ok'<>'true' or v->>'match_status'<>'matched' then raise exception 'Three-way bill match failed: %',v; end if;
+  v:=public.main_workspace_match_supplier_bill('ws-a',v_order,'BILL-001',current_date,'INR',50,0.01);
+  if v->>'ok'<>'true' or v->>'duplicate'<>'true' then raise exception 'Supplier bill retry was not idempotent: %',v; end if;
+  v:=public.main_workspace_match_supplier_bill('ws-a',v_order,'BILL-001',current_date,'INR',55,0.01);
+  if v->>'reason'<>'bill_reference_conflict' then raise exception 'Changed bill retry was not rejected: %',v; end if;
 
   insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_id,status,currency_code,created_by)
     values(v_revision_order,'ws-a','Approved Supplier',v_supplier,'ordered','INR','00000000-0000-4000-8000-000000000001');
