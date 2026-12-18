@@ -82,8 +82,8 @@ export async function resolveApiTaxRate(input) {
     const raw = Number(providerData.total_rate);
     // TaxAutomator returns total_rate as a decimal fraction. Require its
     // documented effective period to cover the invoice date.
-    const period = /^\[(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})\)$/.exec(String(providerData.effective_period || ""));
-    if (!period || input.invoiceDate < period[1] || input.invoiceDate >= period[2]) return null;
+    const period = /^\[(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})?\)$/.exec(String(providerData.effective_period || ""));
+    if (!period || input.invoiceDate < period[1] || (period[2] && input.invoiceDate >= period[2])) return null;
     if (!Number.isFinite(raw) || raw <= 0 || raw > 1) return null;
     rate = raw;
     source = "TaxAutomator";

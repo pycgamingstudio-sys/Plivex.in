@@ -38,16 +38,16 @@ export function TaxAutomatorAdapter(
   if (p.c === "CA") url.searchParams.set("country", "CA");
   return {
     url: String(url),
-    init: bearer(key),
+    init: { headers: { ...bearer(key).headers, "X-TA-Origin": "https://plivex.in" } },
     parse(r) {
       if (r.project_id !== project) {
         throw new Fault("PROJECT_NOT_VERIFIED", 502);
       }
       const period = String(r.effective_period),
-        m = /^\[(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)\)$/.exec(period);
+        m = /^\[(\d{4}-\d\d-\d\d),(\d{4}-\d\d-\d\d)?\)$/.exec(period);
       const rate = number(r.total_rate);
       if (
-        !m || p.date < m[1] || p.date >= m[2] || r.country_code !== p.c ||
+        !m || p.date < m[1] || (m[2] && p.date >= m[2]) || r.country_code !== p.c ||
         compact(r.zip_code) !== p.postal ||
         !(/^[A-Z]{2}$/).test(upper(r.state_code)) || rate < 0 || rate > 1
       ) return invalid();

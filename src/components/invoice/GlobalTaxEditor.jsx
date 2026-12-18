@@ -199,7 +199,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
               <input className={fieldClass} value={workspaceProfile?.registeredJurisdiction || ""} readOnly />
             </label>
           </div>
-          {isUS && [["nexusConfirmed","I confirmed nexus in the destination state."],["productTaxabilityConfirmed","I confirmed product taxability for this destination."]].map(([key,label]) => <label key={key} className="mt-3 flex items-start gap-2"><input className="size-5" type="checkbox" checked={config[key] === true} onChange={e=>update({[key]:e.target.checked})}/>{label}</label>)}
+          {isUS && [["nexusConfirmed","I confirmed nexus in the destination state."],["productTaxabilityConfirmed","I independently checked product taxability and the destination rate. ZIP estimates alone cannot establish the final tax."]].map(([key,label]) => <label key={key} className="mt-3 flex items-start gap-2"><input className="size-5" type="checkbox" checked={config[key] === true} onChange={e=>update({[key]:e.target.checked})}/>{label}</label>)}
           <label className="mt-3 flex items-start gap-2"><input type="checkbox" checked={config.collectionObligationAttested === true} onChange={(e) => update({ collectionObligationAttested: e.target.checked })} /><span>I attest that I have checked whether this business must collect tax in this destination jurisdiction. Plivex does not independently verify nexus or collection obligations.</span></label>
         </div>
       )}

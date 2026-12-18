@@ -82,7 +82,7 @@ supabase functions list --project-ref "$ref"
 Deploy the consumers first because they accept the older rate envelope during transition. Keep verify_jwt enabled. Build the preview against the same staging backend. Inspect the SQL output as a database operator.
 
 ```sql
-select version from supabase_migrations.schema_migrations where version='20261218190000';
+select version from supabase_migrations.schema_migrations where version in ('20261218134713','20261218135057');
 select country_code,currency_code,is_verified,count(*) from public.workspaces group by 1,2,3;
 select provider,month_bucket,call_count,quota_cap,soft_warn_pct from public.api_usage_monthly
 where month_bucket=to_char(now() at time zone 'UTC','YYYY-MM');
@@ -124,3 +124,9 @@ from public.audit_logs order by created_at desc limit 100;
 - [ ] After release approval, repeat secret-name checks, dry run, migration, consumer and gateway deploys for the explicit production project. Release the matching frontend last. Inspect audit and error counts before signing off.
 
 If a gate fails, hold release. For a deployed regression restore the prior frontend, gateway and consumers from the recorded revision. Pause affected lookups if compatibility or quota accounting is uncertain. Keep the additive schema, budget history and immutable audit events. Use a reviewed corrective migration for database changes.
+
+## December 18 release evidence
+
+The Supabase migration ledger assigned 20261218134713 to the vault and 20261218135057 to the restricted rule projection. Deploy both before updating the consumers. The production Data API rejects direct global schema queries with PGRST106. The service-only tax_gateway_rules projection keeps that schema private.
+
+The provider check used fixed examples in a separate release-check-487 cache scope. All seven rate paths and all seven contractor paths returned fresh data and then HIT_FRESH. Avatcado returned an ABR match and a negative HMRC result for the documentation examples. These tests did not exercise signed-in customer sessions. The initial TaxAutomator responses identified a Free Sandbox credential and required an origin. The Plivex origin and matching project ID were verified for both postal examples. Treat postal results as reference estimates. Check production entitlement with the provider before relying on sustained traffic. No subscription change was made.

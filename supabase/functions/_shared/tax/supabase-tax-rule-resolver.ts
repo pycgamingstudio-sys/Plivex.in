@@ -79,7 +79,7 @@ export async function resolveSupabaseTaxRule(
     return { ok:false, code:"UNSUPPORTED_TAX_CATEGORY", message:"Choose a supported standard-rated tax category." };
   }
   const statuses = allowDraft ? ["verified","draft"] : ["verified"];
-  const { data, error } = await db.schema("global").from("tax_rule_versions")
+  const { data, error } = await db.schema("public").from("tax_gateway_rules")
     .select("country_code,jurisdiction_id,currency_code,tax_code,version,treatment,effective_from,effective_to,reviewed_on,reviewed_by,source_url,components,status")
     .eq("country_code", countryCode)
     .eq("jurisdiction_id", jurisdictionId)

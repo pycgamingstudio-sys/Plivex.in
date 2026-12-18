@@ -99,6 +99,8 @@ test("provider evidence, year and identity checks", () => {
     total_rate: 0.13,
   };
   assert.equal(ca.parse(rate).rate_percent, 13);
+  assert.equal(ca.init.headers["X-TA-Origin"], "https://plivex.in");
+  assert.equal(ca.parse({...rate, effective_period:"[2026-06-07,)"}).rate_percent,13);
   assert.throws(() => ca.parse({ ...rate, project_id: "other" }));
   assert.throws(
     () =>
@@ -123,12 +125,12 @@ test("PostgreSQL vault lifecycle, leases, budgets, fallback and append-only audi
   const db = new PGlite();
   t.after(() => db.close());
   await db.exec(
-    "create role anon;create role authenticated;create role service_role;create schema global;create table global.tax_rule_versions(country_code text,currency_code text,status text,effective_from date,effective_to date);create table workspace_settings(workspace_id text,country_code text,currency_code text,created_at timestamptz,updated_at timestamptz);create table business_profile(workspace_id text,name text,tax_registration_status text)",
+    "create role anon;create role authenticated;create role service_role;create schema global;create table global.tax_rule_versions(country_code text,currency_code text,status text,effective_from date,effective_to date,jurisdiction_id text,tax_code text,version text,treatment text,reviewed_on date,reviewed_by text,source_url text,components jsonb);create table workspace_settings(workspace_id text,country_code text,currency_code text,created_at timestamptz,updated_at timestamptz);create table business_profile(workspace_id text,name text,tax_registration_status text)",
   );
   const dir = new URL("../migrations/", import.meta.url);
   for (const name of fs
     .readdirSync(dir)
-    .filter((n) => /^202612(15000[45]|181900)/.test(n))
+    .filter((n) => /^202612(15000[45]|18134713|18135057)/.test(n))
     .sort())
     await db.exec(fs.readFileSync(new URL(name, dir), "utf8"));
   const one = async (sql, ...params) => (await db.query(sql, params)).rows[0];
