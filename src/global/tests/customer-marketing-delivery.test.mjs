@@ -21,7 +21,7 @@ test("marketing delivery is workspace-bound and sends through Brevo only", () =>
 });
 
 test("campaign send remains consent, approval, daily-cap and provider gated", () => {
-  assert.match(sql, /s\.granted/);
+  assert.match(sql, /s\\.granted/);
   assert.match(sql, /main_workspace_request_approval_v2/);
   assert.match(sql, /daily_cap_reached/);
 });
@@ -35,14 +35,13 @@ test("A/B variants must use matching channel and exactly 100 percent allocation 
 
 test("trigger events have an audited review or skip action without implicit sending", () => {
   assert.match(reviewMigration, /status='pending_review'/);
-  assert.match(reviewMigration, /marketing\.trigger_event_/);
-  assert.match(reviewMigration, /business_access\.marketing_access\(w\)/);
+  assert.match(reviewMigration, /marketing\\.trigger_event_/);
+  assert.match(reviewMigration, /business_access\\.marketing_access\\(w\\)/);
   assert.match(campaignUi, /main_workspace_marketing_review_event/);
   assert.match(campaignUi, /Mark reviewed/);
   assert.match(campaignUi, /Skip event/);
   assert.match(campaignUi, /No message was sent/);
 });
-
 
 test("marketing schema rejects new non-email templates and campaign references", () => {
   assert.match(emailOnlyMigration, /workspace_marketing_templates_email_only/);
