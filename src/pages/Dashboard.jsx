@@ -269,7 +269,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
         <div className="shrink-0"><WorkspaceHeader asHeading={!workspacePage} title={currentLabel || workspaceTitle || (tab === "dashboard" ? "Home" : active.label)}
           features={workspaceFeaturesReady ? workspaceFeatures : null} isDark={isDark} setIsDark={setIsDark} onCreate={go} /></div>
         <main ref={dashboardMainRef} data-testid="dashboard-main" className="plivex-dashboard-main min-h-0 flex-1 overflow-y-auto overscroll-y-contain p-4 sm:p-6 !pb-[calc(9rem+env(safe-area-inset-bottom))] md:!pb-24">
-          {workspacePage ? <><ModuleSummaries key={user?.workspace_id} items={directory.items} ready={directory.ready} />{pathname === "/workspace/reminders" && <nav aria-label="Reminder destinations" className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-primary"><NavLink to="/invoice-history?view=reminders">Reminder history by invoice</NavLink><NavLink to="/settings" state={{ moduleId: "email" }}>Auto-reminder settings</NavLink></nav>}{workspacePage}</> : <>
+          {workspacePage ? <><ModuleSummaries key={user?.workspace_id} items={directory.items} ready={directory.ready} />{workspacePage}</> : <>
           {tab === "dashboard" && <DashboardTab onNavigate={go} onCreateInvoice={createInvoice} role={role} teamUnlocked={teamUnlocked} />}
           {tab === "sales" && <SalesTab intent={intent} initialSub={initialSub} onConsumeIntent={consume} />}
           {tab === "purchase" && <PurchaseTab intent={intent} onConsumeIntent={consume} />}
