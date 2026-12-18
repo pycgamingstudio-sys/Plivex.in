@@ -185,6 +185,7 @@ const AuthenticatedApp = () => {
         <Route element={<TrialGate />}>
           <Route element={<RoleGuard />}>
             <Route path="/workspace/tasks" element={<HomeGate workspacePage={<WorkspaceTasks />} workspaceTitle="Projects & Tasks" menuSection="home" />} />
+            <Route path="/workspace/approvals" element={<WorkspaceSection title="Approvals"><WorkspaceApprovals /></WorkspaceSection>} />
             <Route path="/workspace/financial-intelligence" element={<WorkspaceSection title="Financial Intelligence"><WorkspaceFinancialIntelligence /></WorkspaceSection>} />
             <Route path="/workspace/financial-intelligence/entities" element={<WorkspaceSection title="Entity consolidation"><WorkspaceEntityConsolidation /></WorkspaceSection>} />
             <Route path="/workspace/import" element={<WorkspaceSection title="Data Import"><WorkspaceImport /></WorkspaceSection>} />
