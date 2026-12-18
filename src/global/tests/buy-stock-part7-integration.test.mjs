@@ -174,6 +174,8 @@ test("Part 8 exposes a scoped read-only v1 inventory API with admin-managed one-
   assert.match(apiFunction, /procurement:read/);
   assert.match(apiFunction, /consume_inventory_api_rate_limit/);
   assert.match(apiFunction, /next_cursor/);
+  assert.match(apiFunction, /invalid_cursor/);
+  assert.match(apiFunction, /X-RateLimit-Limit/);
   assert.match(apiMigration, /token_hash text not null unique/);
   assert.match(apiMigration, /workspace_id text not null/);
   assert.match(apiMigration, /service_role/);
