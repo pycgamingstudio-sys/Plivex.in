@@ -244,8 +244,9 @@ begin
   return jsonb_build_object('ok',false,'reason','client_not_found');
  end if;
  if p_price_list_id is not null and not exists(select 1 from public.sales_price_lists
-  where workspace_id=p_workspace_id and id=p_price_list_id and is_active) then
-  return jsonb_build_object('ok',false,'reason','price_list_not_found');
+  where workspace_id=p_workspace_id and id=p_price_list_id and is_active
+   and currency_code=p_currency_code and (client_id is null or client_id=p_client_id)) then
+  return jsonb_build_object('ok',false,'reason','price_list_not_found_or_mismatch');
  end if;
  insert into public.workspace_distributor_accounts(workspace_id,client_id,price_list_id,distributor_code,
   credit_limit,currency_code,notes,created_by)
