@@ -28,6 +28,7 @@ alter table public.workspace_inventory_api_keys enable row level security;
 alter table public.workspace_inventory_api_rate_limits enable row level security;
 revoke all on public.workspace_inventory_api_keys,public.workspace_inventory_api_rate_limits from public,anon,authenticated;
 grant select on public.workspace_inventory_api_keys,public.workspace_inventory_api_rate_limits to service_role;
+grant update(last_used_at) on public.workspace_inventory_api_keys to service_role;
 drop policy if exists workspace_inventory_api_keys_deny_client on public.workspace_inventory_api_keys;
 create policy workspace_inventory_api_keys_deny_client on public.workspace_inventory_api_keys
   for all to anon,authenticated using(false) with check(false);
