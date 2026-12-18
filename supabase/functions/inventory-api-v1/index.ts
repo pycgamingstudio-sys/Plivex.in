@@ -76,7 +76,7 @@ Deno.serve(async (request: Request) => {
     const rows = data || [];
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit);
-    return json({ ok: true, version: "v1", data: items, page: { limit, next_cursor: hasMore ? items[items.length - 1].id : null } }, 200, { "X-RateLimit-Remaining": String(rate.remaining ?? 0) });
+    return json({ ok: true, version: "v1", data: items, page: { limit, next_cursor: hasMore ? items[items.length - 1].id : null } }, 200, rateHeaders);
   }
 
   return json({ ok: false, error: "endpoint_not_found", available: ["/v1/inventory/stock", "/v1/procurement/purchase-orders"] }, 404);
