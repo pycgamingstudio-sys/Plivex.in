@@ -7,10 +7,11 @@ export default function WorkspaceDistributorNetwork({workspaceId,role,clients=[]
  const [rows,setRows]=useState([]);const [rfqs,setRfqs]=useState([]);const [priceLists,setPriceLists]=useState([]);const [form,setForm]=useState({client_id:"",code:"",price_list_id:"",credit_limit:"0",notes:""});
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const canManage=["admin","manager"].includes(role);const canView=["admin","manager","accountant"].includes(role);
- const load=useCallback(async()=>{if(!workspaceId||!canView)return;const [d,r]=await Promise.all([
+ const load=useCallback(async()=>{if(!workspaceId||!canView)return;const [d,r,p]=await Promise.all([
   supabase.rpc("main_workspace_list_distributors",{p_workspace_id:workspaceId}),
-  supabase.rpc("main_workspace_list_distributor_rfqs",{p_workspace_id:workspaceId})
- ]);if(d.error)throw d.error;if(r.error)throw r.error;if(!d.data?.ok||!r.data?.ok)throw new Error(d.data?.reason||r.data?.reason||"Distributor records unavailable.");setRows(d.data.distributors||[]);setRfqs(r.data.rfqs||[]);},[workspaceId,canView,canManage]);
+  supabase.rpc("main_workspace_list_distributor_rfqs",{p_workspace_id:workspaceId}),
+  canManage?supabase.rpc("main_workspace_list_sales_price_lists",{p_workspace_id:workspaceId}):Promise.resolve({data:{ok:true,price_lists:[]},error:null})
+ ]);if(d.error)throw d.error;if(r.error)throw r.error;if(p.error)throw p.error;if(!d.data?.ok||!r.data?.ok||!p.data?.ok)throw new Error(d.data?.reason||r.data?.reason||p.data?.reason||"Distributor records unavailable.");setRows(d.data.distributors||[]);setRfqs(r.data.rfqs||[]);setPriceLists(p.data.price_lists||[]);},[workspaceId,canView,canManage]);
  useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
  const create=async e=>{e.preventDefault();setBusy(true);setError("");setNotice("");try{const {data,error:rpcError}=await supabase.rpc("main_workspace_upsert_distributor",{p_workspace_id:workspaceId,p_client_id:form.client_id,p_distributor_code:form.code,p_price_list_id:form.price_list_id||null,p_credit_limit:Number(form.credit_limit),p_currency_code:currency,p_notes:form.notes||null});if(rpcError)throw rpcError;if(!data?.ok)throw new Error(data?.reason||"Distributor could not be saved.");setNotice("Distributor account saved.");setForm({client_id:"",code:"",price_list_id:"",credit_limit:"0",notes:""});await load();}catch(e){setError(e.message);}finally{setBusy(false);}};
  const update=async(rfq,status)=>{setBusy(true);setError("");try{const {data,error:rpcError}=await supabase.rpc("main_workspace_set_distributor_rfq_status",{p_workspace_id:workspaceId,p_rfq_id:rfq.id,p_status:status});if(rpcError)throw rpcError;if(!data?.ok)throw new Error(data?.reason||"RFQ status could not be changed.");setNotice("RFQ status updated.");await load();}catch(e){setError(e.message);}finally{setBusy(false);}};
