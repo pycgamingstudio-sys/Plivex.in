@@ -105,7 +105,7 @@ test("supplier returns are receipt-scoped, idempotent and post negative stock mo
   assert.match(tab, /WorkspaceSupplierPurchaseReturns user=\{workspaceUser\}/);
   assert.match(supplierReturns, /main_workspace_list_purchase_returns/);
   assert.match(supplierReturns, /main_workspace_create_purchase_return/);
-  assert.match(supplierReturns, /supplier credit note fields are reference evidence only/i);
+  assert.match(supplierReturns, /credit note fields are reference evidence only/i);
   assert.match(supplierReturnSql, /return_exceeds_received_quantity/);
   assert.match(supplierReturnSql, /purchase_return_items/);
   assert.match(supplierReturnSql, /'supplier_return',-v_quantity/);
