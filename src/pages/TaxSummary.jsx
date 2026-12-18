@@ -137,9 +137,15 @@ export default function TaxSummary() {
       <div className="grid gap-3 sm:grid-cols-3"><Card label="CGST collected" value={formatTaxTotal("cgst")} /><Card label="SGST collected" value={formatTaxTotal("sgst")} /><Card label="IGST collected" value={formatTaxTotal("igst")} accent /></div>
       <div className="rounded-xl border bg-card p-5">
         <div className="flex items-center justify-between"><p className="text-[13px] font-bold">Total tax</p><p className="text-[22px] font-bold tracking-[-0.03em] text-primary">{totalTaxByCurrency.map((entry) => money(entry.amount, entry.currency, user?.locale_code)).join(" · ") || money(0, user?.currency_code || "INR", user?.locale_code)}</p></div>
-        <p className="mt-1 text-[11px] text-muted-foreground">{filtered.length} invoice(s) in this period.</p>
+        <p className="mt-1 text-[11px] text-muted-foreground">{filtered.length} invoice(s) in this period.</p>{!loading&&filtered.length===0&&<p className="mt-3 rounded-lg bg-muted/40 p-3 text-xs text-muted-foreground">No issued invoices in this period. Issue an invoice with a verified tax breakdown to populate this summary.</p>}
         {taxByCurrency.length > 1 && <p className="mt-2 text-[11px] text-muted-foreground">Amounts are grouped by recorded invoice currency. No foreign-exchange conversion is performed.</p>}
         {hasForeignCurrencyInvoices && <p className="mt-2 rounded-lg border border-amber-300 bg-amber-50 p-3 text-[11px] text-amber-900">GSTR-1 export is paused for periods containing foreign-currency invoices. Verify the required INR amounts before filing; Plivex will not guess an exchange rate.</p>}
+      </div>
+      <div className="rounded-xl border bg-card p-5">
+        <h3 className="text-[13px] font-bold">Tax rules & filing readiness</h3>
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">GST totals are derived from the tax values saved on issued invoices and remain grouped by their recorded currency. Before filing, verify the business GSTIN, place of supply, exemptions and each invoice's tax treatment against the applicable GST rules.</p>
+        <p className="mt-2 text-xs text-muted-foreground">GSTR-1 export is a review file, not an automatic filing. Periods containing foreign-currency invoices are paused until their required INR values are verified; Plivex does not guess an exchange rate.</p>
+        <p className="mt-2 text-xs font-semibold text-amber-700">Status: Review tax treatment and filing readiness before submission.</p>
       </div>
       <div className="rounded-xl border bg-card p-5">
         <div className="mb-4 flex items-center gap-2"><Download className="h-4 w-4 text-primary" /><h3 className="text-[13px] font-bold">Export GSTR-1 Return (JSON)</h3></div>
