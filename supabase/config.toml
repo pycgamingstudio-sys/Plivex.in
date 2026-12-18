@@ -91,3 +91,6 @@ verify_jwt = false
 # On-demand tax API integration authenticates a Supabase JWT and resolves Main Workspace membership in-handler.
 [functions.tax-api-integration]
 verify_jwt = true
+
+[functions.workspace-email-readiness]
+verify_jwt = true
