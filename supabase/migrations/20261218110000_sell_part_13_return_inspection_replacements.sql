@@ -361,6 +361,8 @@ begin
  end if;
  select coalesce(jsonb_agg(jsonb_build_object(
    'return_id',r.id,'fulfilment_id',r.fulfilment_id,'credit_note_id',r.credit_note_id,
+   'replacement',(select jsonb_build_object('id',rr.id,'fulfilment_id',rr.fulfilment_id)
+     from public.sales_return_replacements rr where rr.workspace_id=r.workspace_id and rr.return_id=r.id),
    'credit_note_number',n.note_number,'reason',r.reason,'created_at',r.created_at,
    'lines',(select coalesce(jsonb_agg(jsonb_build_object(
      'return_line_id',rl.id,'fulfilment_line_id',rl.fulfilment_line_id,'stock_id',rl.stock_id,
