@@ -3,7 +3,7 @@ alter table public.credit_debit_notes
  add column if not exists taxable_amount numeric(20,4) not null default 0,
  add column if not exists tax_amount numeric(20,4) not null default 0;
 create or replace function public.main_workspace_fill_credit_debit_note_tax()
-returns trigger language plpgsql security definer set search_path=pg_catalog,public as $
+returns trigger language plpgsql security definer set search_path=pg_catalog,public as $$
 declare v_subtotal numeric;v_tax numeric;v_rate numeric;
 begin
  if new.amount>0 and coalesce(new.taxable_amount,0)=0 and coalesce(new.tax_amount,0)=0 then
@@ -14,12 +14,12 @@ begin
   new.tax_amount:=round(new.amount-new.taxable_amount,4);
  end if;
  return new;
-end $;
+end $$;
 drop trigger if exists credit_debit_notes_fill_tax on public.credit_debit_notes;
 create trigger credit_debit_notes_fill_tax before insert or update of amount,invoice_id,taxable_amount,tax_amount
  on public.credit_debit_notes for each row execute function public.main_workspace_fill_credit_debit_note_tax();
 
-do $
+do $$
 begin
  if not exists(select 1 from pg_constraint where conrelid='public.credit_debit_notes'::regclass and conname='credit_debit_notes_tax_breakdown_check') then
   alter table public.credit_debit_notes add constraint credit_debit_notes_tax_breakdown_check

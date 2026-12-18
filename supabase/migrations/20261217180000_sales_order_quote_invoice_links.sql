@@ -124,7 +124,7 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('id',n.id,'note_number',n.note_number,'invoice_id',n.invoice_id,'invoice_number',i.number,'note_type',n.note_type,'reason',n.reason,'amount',n.amount,'taxable_amount',n.taxable_amount,'tax_amount',n.tax_amount,'currency_code',n.currency_code,'status',n.status,'created_at',n.created_at) order by n.created_at desc),'[]'::jsonb)
  into v_notes from public.credit_debit_notes n join public.invoices i on i.workspace_id=n.workspace_id and i.id=n.invoice_id where n.workspace_id=p_workspace_id;
  return jsonb_build_object('ok',true,'sales_orders',v_rows,'delivery_challans',v_challans,'credit_debit_notes',v_notes);
-end; $function$
+end; $function$;
 
 
 commit;

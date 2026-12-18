@@ -385,7 +385,7 @@ begin
  select coalesce(jsonb_agg(jsonb_build_object('id',s.id,'source_invoice_id',s.source_invoice_id,'invoice_number',i.number,'frequency',s.frequency,'interval_count',s.interval_count,'next_run_on',s.next_run_on,'end_on',s.end_on,'total_cycles',s.total_cycles,'cycles_completed',s.cycles_completed,'source_currency_code',s.source_currency_code,'created_at',s.created_at,'status',s.status,'last_generated_at',s.last_generated_at,'created_at',s.created_at) order by s.created_at desc),'[]'::jsonb)
  into v_rows from public.recurring_invoice_schedules s join public.invoices i on i.id=s.source_invoice_id where s.workspace_id=p_workspace_id;
  return jsonb_build_object('ok',true,'schedules',v_rows);
-end; $function$
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_generate_recurring_invoice_drafts()
  RETURNS integer
@@ -530,7 +530,7 @@ begin
  end loop;
  return v_count;
 end;
-$function$
+$function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_set_sales_document_status(p_workspace_id text, p_document_type text, p_document_id uuid, p_status text)
  RETURNS jsonb
@@ -634,6 +634,6 @@ begin
  if v_found is null then return jsonb_build_object('ok',false,'reason','document_not_found_or_transition_invalid'); end if;
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata) values(p_workspace_id,v_user,p_document_type||'.'||p_status,p_document_type,v_found::text,jsonb_build_object('status',p_status));
  return jsonb_build_object('ok',true);
-end; $function$
+end; $function$;
 
 commit;

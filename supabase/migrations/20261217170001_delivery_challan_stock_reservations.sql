@@ -51,7 +51,7 @@ begin
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata) values(p_workspace_id,v_user,'delivery_challan.created','delivery_challan',v_challan.id::text,jsonb_build_object('challan_number',v_number,'sales_order_id',v_order.id));
  return jsonb_build_object('ok',true,'delivery_challan_id',v_challan.id,'challan_number',v_number);
 exception when others then if sqlerrm in ('sales_order_item_not_found','challan_quantity_exceeds_order','invalid_challan_item') then return jsonb_build_object('ok',false,'reason',sqlerrm); end if; if sqlerrm='challan_stock_reservation_failed' then return jsonb_build_object('ok',false,'reason','insufficient_available_stock'); end if; if sqlstate in ('22P02','22003') then return jsonb_build_object('ok',false,'reason','invalid_challan_item'); end if; raise;
-end; $function$
+end; $function$;
 
 CREATE OR REPLACE FUNCTION public.main_workspace_set_sales_document_status(p_workspace_id text, p_document_type text, p_document_id uuid, p_status text)
  RETURNS jsonb
@@ -196,6 +196,6 @@ begin
  if v_found is null then return jsonb_build_object('ok',false,'reason','document_not_found_or_transition_invalid'); end if;
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata) values(p_workspace_id,v_user,p_document_type||'.'||p_status,p_document_type,v_found::text,jsonb_build_object('status',p_status));
  return jsonb_build_object('ok',true);
-end; $function$
+end; $function$;
 
 commit;
