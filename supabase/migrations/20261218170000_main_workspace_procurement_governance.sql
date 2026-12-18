@@ -477,7 +477,7 @@ begin
   from public.supplier_purchase_quotes q join public.suppliers s on s.workspace_id=q.workspace_id and s.id=q.supplier_id
   where q.workspace_id=p_workspace_id;
   select coalesce(jsonb_agg(jsonb_build_object('id',po.id,'supplier_name',po.supplier_name,
-    'status',po.status,'currency_code',po.currency_code,'supplier_reference',po.supplier_reference,
+    'status',po.status,'currency_code',coalesce(po.currency_code,(select ws.currency_code from public.workspace_settings ws where ws.workspace_id=po.workspace_id)),'supplier_reference',po.supplier_reference,
     'approval_status',po.approval_status,'approval_revision',po.approval_revision,
     'created_by',po.created_by,'created_at',po.created_at,'approved_at',po.approved_at,
     'total',coalesce((select sum(i.quantity_ordered*i.unit_cost) from public.purchase_order_items i
@@ -505,7 +505,7 @@ as $function$
 declare v_user uuid:=auth.uid(); v_order public.purchase_orders%rowtype;
   v_supplier uuid; v_order_total numeric; v_received_total numeric; v_status text;
   v_variance numeric; v_details jsonb; v_bill public.supplier_purchase_bills%rowtype;
-  v_existing public.supplier_purchase_bills%rowtype; v_fingerprint text;
+  v_existing public.supplier_purchase_bills%rowtype; v_fingerprint text; v_workspace_currency text;
 begin
   if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
@@ -522,7 +522,8 @@ begin
   end if;
   v_supplier:=v_order.supplier_id;
   if v_supplier is null then return jsonb_build_object('ok',false,'reason','supplier_identity_missing'); end if;
-  if coalesce(v_order.currency_code,p_currency_code)<>p_currency_code then
+  select currency_code into v_workspace_currency from public.workspace_settings where workspace_id=p_workspace_id;
+  if coalesce(v_order.currency_code,v_workspace_currency)<>p_currency_code then
     return jsonb_build_object('ok',false,'reason','currency_mismatch');
   end if;
   v_fingerprint:=md5(jsonb_build_array(p_purchase_order_id,btrim(p_bill_reference),p_bill_date,
