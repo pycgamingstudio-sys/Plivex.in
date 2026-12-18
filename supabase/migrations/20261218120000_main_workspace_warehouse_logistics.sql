@@ -297,6 +297,7 @@ begin
   if not found then return jsonb_build_object('ok',false,'reason','stock_item_not_found'); end if;
   select * into v_bin from public.warehouse_bins where workspace_id=p_workspace_id and id=p_bin_id and is_active for update;
   if not found or v_bin.warehouse_id<>v_stock.warehouse_id then return jsonb_build_object('ok',false,'reason','bin_not_found_for_stock_warehouse'); end if;
+  if v_bin.bin_type='quarantine' then return jsonb_build_object('ok',false,'reason','quarantine_bin_cannot_dispatch'); end if;
   select quantity into v_balance from public.inventory_bin_balances
     where workspace_id=p_workspace_id and bin_id=p_bin_id and stock_id=p_stock_id for update;
   if coalesce(v_balance,0)<p_quantity then return jsonb_build_object('ok',false,'reason','insufficient_bin_quantity'); end if;
