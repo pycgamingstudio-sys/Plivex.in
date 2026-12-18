@@ -137,6 +137,39 @@ begin
 end;
 $function$;
 
+alter function public.main_workspace_list_sales_documents(text)
+  rename to main_workspace_list_sales_documents_unpriced;
+
+create function public.main_workspace_list_sales_documents(p_workspace_id text)
+returns jsonb language plpgsql security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+ v_user uuid:=auth.uid();v_result jsonb;v_order jsonb;v_orders jsonb:='[]'::jsonb;
+ v_items jsonb;v_order_id uuid;v_approval text;
+begin
+ if v_user is null then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ v_result:=public.main_workspace_list_sales_documents_unpriced(p_workspace_id);
+ if coalesce((v_result->>'ok')::boolean,false) is not true then return v_result; end if;
+ for v_order in select value from jsonb_array_elements(coalesce(v_result->'sales_orders','[]'::jsonb)) loop
+   v_order_id:=(v_order->>'id')::uuid;
+   select pricing_approval_status into v_approval from public.sales_orders
+   where workspace_id=p_workspace_id and id=v_order_id;
+   select coalesce(jsonb_agg(
+     jsonb_set(jsonb_set(item.value,'{price_list_id}',to_jsonb(si.price_list_id),true),
+       '{commercial_price_snapshot}',si.commercial_price_snapshot,true)
+     order by si.id),'[]'::jsonb) into v_items
+   from jsonb_array_elements(coalesce(v_order->'items','[]'::jsonb)) item(value)
+   join public.sales_order_items si on si.workspace_id=p_workspace_id
+     and si.sales_order_id=v_order_id and si.id=(item.value->>'id')::uuid;
+   v_order:=jsonb_set(v_order,'{items}',coalesce(v_items,'[]'::jsonb),true);
+   v_order:=jsonb_set(v_order,'{pricing_approval_status}',to_jsonb(coalesce(v_approval,'not_required')),true);
+   v_orders:=v_orders||jsonb_build_array(v_order);
+ end loop;
+ return jsonb_set(v_result,'{sales_orders}',v_orders,true);
+end;
+$function$;
+
 create or replace function public.main_workspace_approve_sales_pricing_exception(
  p_workspace_id text,p_sales_order_id uuid,p_reason text
 ) returns jsonb language plpgsql security definer
@@ -161,11 +194,14 @@ begin
 end;
 $function$;
 
+revoke all on function public.main_workspace_list_sales_documents_unpriced(text) from public,anon,authenticated;
+revoke all on function public.main_workspace_list_sales_documents(text) from public,anon;
 revoke all on function public.main_workspace_create_sales_order_unpriced(text,uuid,text,jsonb,date,text,uuid) from public,anon,authenticated;
 revoke all on function public.main_workspace_set_sales_document_status_unpriced(text,text,uuid,text) from public,anon,authenticated;
 revoke all on function public.main_workspace_create_sales_order(text,uuid,text,jsonb,date,text,uuid) from public,anon;
 revoke all on function public.main_workspace_set_sales_document_status(text,text,uuid,text) from public,anon;
 revoke all on function public.main_workspace_approve_sales_pricing_exception(text,uuid,text) from public,anon;
+grant execute on function public.main_workspace_list_sales_documents(text) to authenticated;
 grant execute on function public.main_workspace_create_sales_order(text,uuid,text,jsonb,date,text,uuid) to authenticated;
 grant execute on function public.main_workspace_set_sales_document_status(text,text,uuid,text) to authenticated;
 grant execute on function public.main_workspace_approve_sales_pricing_exception(text,uuid,text) to authenticated;
