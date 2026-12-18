@@ -1,0 +1,90 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+
+const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+
+const [tab, counts, serials, quality, logistics, intelligence, procurement, countSql, qualitySql, logisticsSql, procurementSql] = await Promise.all([
+  read("../../components/dashboard/IndiaPart4Tab.jsx"),
+  read("../../components/workspace/WorkspaceInventoryCounts.jsx"),
+  read("../../components/workspace/WorkspaceSerialTraceability.jsx"),
+  read("../../components/workspace/WorkspaceBatchQualityControls.jsx"),
+  read("../../components/workspace/WorkspaceWarehouseLogistics.jsx"),
+  read("../../components/workspace/WorkspaceInventoryIntelligence.jsx"),
+  read("../../../supabase/migrations/20261217130000_main_workspace_procurement_supplier_po_hardening.sql"),
+  read("../../../supabase/migrations/20261217150000_main_workspace_stock_count_register.sql"),
+  read("../../../supabase/migrations/20261218090000_main_workspace_batch_quality_audit.sql"),
+  read("../../../supabase/migrations/20261218120000_main_workspace_warehouse_logistics.sql"),
+  read("../../../supabase/migrations/20261217130000_main_workspace_procurement_supplier_po_hardening.sql"),
+]);
+
+test("all Buy & Stock capabilities remain integrated in the existing Inventory & Procurement workspace", () => {
+  for (const [id, label] of [
+    ["warehouses", "Stock & warehouses"], ["transfers", "Transfers"], ["counts", "Stock counts"],
+    ["traceability", "Serials & batches"], ["logistics", "Warehouse logistics"],
+    ["purchasing", "Purchase orders"], ["intelligence", "Intelligence"], ["history", "Movement history"],
+  ]) assert.ok(tab.includes(`["${id}","${label}"`), `Missing integrated section: ${label}`);
+  for (const component of ["WorkspaceInventoryCounts", "WorkspaceSerialTraceability", "WorkspaceBatchQualityControls", "WorkspaceWarehouseLogistics", "WorkspaceInventoryIntelligence"]) {
+    assert.ok(tab.includes(component), `Missing integrated component: ${component}`);
+  }
+});
+
+test("parent inventory data reads are workspace-filtered and bounded", () => {
+  assert.match(tab, /\.eq\("workspace_id",workspaceId\)/);
+  assert.match(tab, /\.limit\(500\)/);
+  for (const table of ["warehouses", "stock", "purchase_orders", "purchase_order_items", "stock_movements", "stock_transfers", "inventory_batches"]) {
+    assert.ok(tab.includes(`"${table}"`), `Missing shared data source: ${table}`);
+  }
+  assert.match(tab, /purchase\.directory/);
+});
+
+test("procurement writes require an approved workspace supplier and use idempotent RPC creation", () => {
+  assert.match(tab, /india_part4_create_purchase_order/);
+  assert.match(tab, /Choose an approved supplier/);
+  assert.match(procurementSql, /has_ws_role\(v_workspace,ARRAY\['admin'::app_role,'manager'::app_role\]\)/);
+  assert.match(procurementSql, /v_supplier\.status<>'approved'/);
+  assert.match(procurementSql, /purchase_orders_workspace_idempotency_uidx/);
+  assert.match(procurementSql, /idempotency_conflict/);
+});
+
+test("receiving and stock movement remain transactional RPC operations", () => {
+  assert.match(tab, /india_part4_receive_purchase_order/);
+  assert.match(tab, /india_part4_transfer_stock/);
+  assert.match(tab, /p_idempotency_key/);
+});
+
+test("cycle counts preserve stale-snapshot protection and manager approval", () => {
+  for (const rpc of ["main_workspace_list_stock_counts", "main_workspace_create_stock_count", "main_workspace_set_stock_count_line", "main_workspace_submit_stock_count", "main_workspace_approve_stock_count"]) {
+    assert.ok(counts.includes(rpc), `Missing stock count RPC: ${rpc}`);
+  }
+  assert.match(countSql, /stock_changed_since_count_started/);
+  assert.match(countSql, /has_ws_role\(p_workspace_id,array\['admin'::app_role,'manager'::app_role\]\)/);
+  assert.match(counts, /role/);
+});
+
+test("serial and batch controls retain workspace-scoped traceability and auditable quality actions", () => {
+  assert.match(serials, /main_workspace_list_inventory_serials/);
+  assert.match(serials, /main_workspace_register_inventory_serials/);
+  assert.match(quality, /main_workspace_list_batch_quality/);
+  assert.match(quality, /main_workspace_set_batch_quality/);
+  assert.match(qualitySql, /batch_quality_events_are_immutable/);
+  assert.match(qualitySql, /expired_batch_cannot_be_released/);
+  assert.match(qualitySql, /manager_approval_required/);
+});
+
+test("warehouse logistics retains reservation-aware dispatch and immutable movement history", () => {
+  for (const rpc of ["main_workspace_list_warehouse_logistics", "main_workspace_create_warehouse_bin", "main_workspace_putaway_to_bin", "main_workspace_move_between_bins", "main_workspace_reserve_stock", "main_workspace_release_stock_reservation", "main_workspace_dispatch_from_bin"]) {
+    assert.ok(logistics.includes(rpc), `Missing warehouse logistics RPC: ${rpc}`);
+  }
+  assert.match(logisticsSql, /stock_reserved_for_other_documents/);
+  assert.match(logisticsSql, /inventory_bin_movements_are_immutable/);
+  assert.match(logisticsSql, /quarantine/);
+});
+
+test("intelligence is advisory only and never submits a purchase order automatically", () => {
+  assert.match(intelligence, /Prepare purchase-order draft/);
+  assert.match(intelligence, /No automatic purchasing/);
+  assert.doesNotMatch(intelligence, /supabase\.rpc|supabase\.from/);
+  assert.match(tab, /supplierId:"",supplier:"",reference:"",expected:"",notes:""/);
+  assert.match(tab, /setShowOrderForm\(true\)/);
+});
