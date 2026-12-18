@@ -167,7 +167,7 @@ jobs:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/part5-warehouse-logistics-migration-test.sql
 
-  part8-supplier-purchase-returns-migration:
+  part8-procurement-governance-migration:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     services:
@@ -188,7 +188,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Install PostgreSQL client
         run: sudo apt-get update && sudo apt-get install -y postgresql-client
-      - name: Replay Part 8 supplier returns and verify stock, receipt and tenant controls
+      - name: Replay Part 8 supplier returns and procurement governance; verify approval, revision, quote and bill-match controls
         env:
           PGPASSWORD: postgres
         run: psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/part8-supplier-purchase-returns-migration-test.sql
