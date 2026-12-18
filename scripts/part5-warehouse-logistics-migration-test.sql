@@ -96,7 +96,7 @@ DO $$ DECLARE v jsonb; b1 uuid; b2 uuid; BEGIN
   v:=main_workspace_dispatch_from_bin('ws-a','10000000-0000-4000-8000-000000000001',b1,1,'Cross workspace test','sales_order','SO-3',null,'40000000-0000-4000-8000-000000000006');
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'available stock dispatch failed: %',v; END IF;
   v:=main_workspace_list_warehouse_logistics('ws-a');
-  IF v->>'ok'<>'true' OR jsonb_array_length(v->'bins')<>2 OR jsonb_array_length(v->'movements')<>4 THEN
+  IF v->>'ok'<>'true' OR jsonb_array_length(v->'bins')<>2 OR jsonb_array_length(v->'movements')<>5 THEN
     RAISE EXCEPTION 'logistics list failed: %',v;
   END IF;
   v:=main_workspace_list_warehouse_logistics('ws-b');
