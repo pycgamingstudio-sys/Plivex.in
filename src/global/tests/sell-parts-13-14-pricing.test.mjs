@@ -43,12 +43,12 @@ test("numeric tier validation accepts decimals using a single escaped decimal po
 });
 
 test("pricing supports discounts, product bundles and margin approval policies", () => {
-  assert.match(migration, /create table if not exists public\\.sales_price_list_discounts/);
+  assert.match(migration, /create table if not exists public\.sales_price_list_discounts/);
   assert.match(migration, /main_workspace_create_sales_price_discount/);
-  assert.match(migration, /create table if not exists public\\.sales_product_bundles/);
+  assert.match(migration, /create table if not exists public\.sales_product_bundles/);
   assert.match(migration, /main_workspace_create_sales_bundle/);
-  assert.match(migration, /create table if not exists public\\.sales_product_bundle_items/);
-  assert.match(migration, /create table if not exists public\\.sales_pricing_policies/);
+  assert.match(migration, /create table if not exists public\.sales_product_bundle_items/);
+  assert.match(migration, /create table if not exists public\.sales_pricing_policies/);
   assert.match(migration, /main_workspace_set_sales_pricing_policy/);
   assert.match(migration, /requires_approval/);
   assert.match(migration, /margin_percent/);
@@ -57,6 +57,6 @@ test("pricing supports discounts, product bundles and margin approval policies",
 test("price list UI APIs are workspace-scoped and return saved tiers and discounts", () => {
   assert.match(migration, /main_workspace_list_sales_price_lists/);
   assert.match(migration, /main_workspace_list_sales_bundles/);
-  assert.match(migration, /where l\\.workspace_id=p_workspace_id/);
-  assert.match(migration, /where d\\.workspace_id=l\\.workspace_id and d\\.price_list_id=l\\.id/);
+  assert.match(migration, /where l\.workspace_id=p_workspace_id/);
+  assert.match(migration, /where d\.workspace_id=l\.workspace_id and d\.price_list_id=l\.id/);
 });
