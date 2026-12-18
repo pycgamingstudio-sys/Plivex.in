@@ -506,7 +506,33 @@ begin
 end;
 $function$;
 
-revoke all on function public.main_workspace_upsert_distributor(text,uuid,text,uuid,numeric,text,text) from public,anon;
+create or replace function public.global_customer_portal_list_distributor_catalog(p_workspace_id uuid)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public,global
+as $function$
+declare v_user uuid:=auth.uid();v_client uuid;v_distributor public.workspace_distributor_accounts%rowtype;v_items jsonb;
+begin
+ if v_user is null then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ select a.client_id into v_client from global.customer_portal_access a
+ where a.workspace_id=p_workspace_id and a.user_id=v_user and a.revoked_at is null
+ order by a.granted_at desc limit 1;
+ if v_client is null then return jsonb_build_object('ok',false,'reason','customer_portal_access_required'); end if;
+ select * into v_distributor from public.workspace_distributor_accounts
+ where workspace_id=p_workspace_id::text and client_id=v_client and status='active';
+ if not found then return jsonb_build_object('ok',false,'reason','distributor_not_active'); end if;
+ select coalesce(jsonb_agg(jsonb_build_object('stock_id',s.id,'name',s.name,'sku',s.sku,'unit',s.unit,
+  'price_tiers',(select coalesce(jsonb_agg(jsonb_build_object('minimum_quantity',t.minimum_quantity,'unit_price',t.unit_price)
+    order by t.minimum_quantity),'[]'::jsonb)
+    from public.sales_price_list_tiers t where t.workspace_id=s.workspace_id
+     and t.price_list_id=v_distributor.price_list_id and t.stock_id=s.id)
+ ) order by s.name),'[]'::jsonb) into v_items
+ from public.stock s where s.workspace_id=p_workspace_id::text
+  and (v_distributor.price_list_id is null or exists(select 1 from public.sales_price_list_tiers t
+   where t.workspace_id=s.workspace_id and t.price_list_id=v_distributor.price_list_id and t.stock_id=s.id));
+ return jsonb_build_object('ok',true,'items',coalesce(v_items,'[]'::jsonb),'currency_code',v_distributor.currency_code);
+end;
+$function$;
+
+revoke all on function public.global_customer_portal_list_distributor_catalog(uuid) from public,anon;\nrevoke all on function public.main_workspace_upsert_distributor(text,uuid,text,uuid,numeric,text,text) from public,anon;
 revoke all on function public.main_workspace_list_distributors(text) from public,anon;
 revoke all on function public.main_workspace_create_distributor_rfq(text,jsonb,text) from public,anon;
 revoke all on function public.main_workspace_list_distributor_rfqs(text) from public,anon;
@@ -515,7 +541,7 @@ revoke all on function public.main_workspace_set_sales_governance(text,boolean,b
 revoke all on function public.main_workspace_request_sales_export(text,text,date,date) from public,anon;
 revoke all on function public.main_workspace_decide_sales_export(text,uuid,boolean,text) from public,anon;
 revoke all on function public.main_workspace_list_sales_governance(text) from public,anon;
-grant execute on function public.main_workspace_upsert_distributor(text,uuid,text,uuid,numeric,text,text) to authenticated;
+grant execute on function public.global_customer_portal_list_distributor_catalog(uuid) to authenticated;\ngrant execute on function public.main_workspace_upsert_distributor(text,uuid,text,uuid,numeric,text,text) to authenticated;
 grant execute on function public.main_workspace_list_distributors(text) to authenticated;
 grant execute on function public.main_workspace_create_distributor_rfq(text,jsonb,text) to authenticated;
 grant execute on function public.main_workspace_list_distributor_rfqs(text) to authenticated;
