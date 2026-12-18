@@ -272,3 +272,12 @@ A feature is only labelled **implemented** when source and the actual runtime pa
 - Part 8 source documentation commit: `4ebac635afebd8a2e4a14ee710ea1c2a877ba25c`.
 - **Verification status:** documentation committed; full Part 8 acceptance remains pending until all required workflows are run and inspected against the final Part 8 commit SHA.
 - Part 8 is the final planned part; no Part 9 is planned.
+
+
+## Part 8 website delivery
+
+- Added `src/pages/WorkspacePeopleWork.jsx`, a responsive People & Work hub that renders the Part 8 blueprint inside the product rather than leaving it only in documentation.
+- Added the protected `/workspace/people-work` route and exposed the hub in the People & Work app directory.
+- Hub links open the existing Team & Roles, HR, Payroll, Tasks & Projects and Approvals destinations. No duplicate workflow or fake operational metric was introduced.
+- Published the integration contract, capability boundaries, acceptance gate and production/release restrictions in the in-product page.
+- Added contract assertions for route registration, blueprint sections and module destinations. Runtime/build/browser verification remains tied to the exact resulting commit and must pass before Part 8 is marked complete.
