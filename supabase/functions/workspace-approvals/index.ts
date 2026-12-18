@@ -12,7 +12,7 @@ const json = (body: unknown, status = 200, origin: string | null = null) =>
   new Response(JSON.stringify(body), { status, headers: { ...cors(origin), "Content-Type": "application/json", "Cache-Control": "no-store" } });
 const isObject = (value: unknown): value is Record<string, any> => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const clean = (value: unknown, max = 200) => String(value ?? "").trim().slice(0, max);
-const ACTIONS = new Set(["expense.create","expense.update","invoice.issue","invoice.payment.record","invoice.refund","purchase_order.approve","purchase_order.receive","journal.post","bank.credit.allocate","bank.debit.allocate","bank.pay","payment.refund","tax.activate","period.reopen","stock.adjustment","stock.transfer","inventory.writeoff","document.delete","document.export"]);
+const ACTIONS = new Set(["expense.create","expense.update","invoice.issue","invoice.payment.record","invoice.refund","payroll.finalize","purchase_order.approve","purchase_order.receive","journal.post","bank.credit.allocate","bank.debit.allocate","bank.pay","payment.refund","tax.activate","period.reopen","stock.adjustment","stock.transfer","inventory.writeoff","document.delete","document.export"]);
 const ROLES = new Set(["admin","manager","accountant","employee","storekeeper"]);
 const CONDITION_KEYS = new Set(["entity_types","document_types","branch_ids","cost_centres","risk_levels"]);
 const safeStringList = (value: unknown, max = 40) =>
