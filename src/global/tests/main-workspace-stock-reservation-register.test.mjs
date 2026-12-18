@@ -5,6 +5,7 @@ import { readFile } from "node:fs/promises";
 const migration = await readFile(new URL("../../../supabase/migrations/20261218330000_main_workspace_stock_reservation_register.sql", import.meta.url), "utf8");
 const existing = await readFile(new URL("../../../supabase/migrations/20261130245000_part2_inventory_movement_posting.sql", import.meta.url), "utf8");
 const page = await readFile(new URL("../../components/dashboard/IndiaPart4Tab.jsx", import.meta.url), "utf8");
+const transfer = await readFile(new URL("../../../supabase/migrations/20261218340000_main_workspace_transfer_reservation_guard.sql", import.meta.url), "utf8");
 
 test("warehouse reservation register reuses the canonical immutable inventory reservation ledger", () => {
   assert.match(migration, /inventory_stock_reservations/);
@@ -24,4 +25,7 @@ test("warehouse UI shows on-hand, reserved and available quantities and supports
   assert.match(page, /main_workspace_fulfill_stock_reservation/);
   assert.match(page, /main_workspace_release_stock_reservation/);
   assert.match(page, /Partial fulfilment quantity/);
+  assert.match(transfer, /inventory_stock_reservations/);
+  assert.match(transfer, /insufficient_available_stock/);
+  assert.match(transfer, /available/);
 });
