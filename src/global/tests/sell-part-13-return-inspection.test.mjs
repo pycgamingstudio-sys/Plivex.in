@@ -13,6 +13,7 @@ test("customer return persists per-line evidence linked to the issued credit not
   assert.match(migration, /rma_number text/);
   assert.match(migration, /sales_fulfilment_returns_rma_number_uidx/);
   assert.match(migration, /immutable audit payload/);
+  assert.match(migration, /e\.metadata->>'return_id'=r\.id::text/);
   assert.match(migration, /on conflict\(workspace_id,return_id,fulfilment_line_id\) do nothing/);
 });
 
