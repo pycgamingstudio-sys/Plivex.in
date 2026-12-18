@@ -369,7 +369,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
       const homeMenu = page.getByRole("navigation", { name: "Main workspace navigation" });
       await expect(homeMenu.getByRole("link", { name: "Apps", exact: true })).toHaveAttribute("aria-current", "page");
-      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Customers", "Money", "Apps"]);
+      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Customers", "Money", "Approvals", "Apps"]);
       await page.getByLabel("Task title").fill("Call Mira about the invoice");
       await page.getByLabel("Due date", { exact: true }).fill("2026-01-15");
       await page.getByRole("button", { name: "Create task", exact: true }).click();
