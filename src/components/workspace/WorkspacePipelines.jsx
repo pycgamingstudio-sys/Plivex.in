@@ -27,7 +27,7 @@ function scenarioRows(deals=[]){
   return [...currencies.values()].sort((a,b)=>a.currency_code.localeCompare(b.currency_code));
 }
 function Forecast({report}) {
-  return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<div><p>No open deals are available for this forecast yet.</p><Link className="mt-2 inline-flex rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white" to="/workspace">Open workspace to add a lead</Link></div>;
+  return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<div><p>No open deals are available for this forecast yet.</p><Link className="mt-2 inline-flex rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white" to="/crm">Open Leads to add a lead</Link></div>;
 }
 export function ForecastCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();

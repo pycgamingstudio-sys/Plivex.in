@@ -162,6 +162,7 @@ const AuthenticatedApp = () => {
       <Route path="/supplier-onboarding/:token" element={<PublicSupplierOnboardingPage />} />
       <Route path="/" element={<HomeGate />} />
       <Route path="/dashboard" element={<HomeGate />} />
+      <Route path="/workspace" element={<Navigate to="/workspace/dashboard" replace />} />
       <Route path="/workspace/dashboard" element={<HomeGate initialTab="dashboard" />} />
       <Route path="/workspace/sales" element={<HomeGate initialTab="sales" />} />
       <Route path="/workspace/books" element={<HomeGate initialTab="books" />} />
