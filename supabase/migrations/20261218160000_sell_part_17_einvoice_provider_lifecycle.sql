@@ -131,7 +131,14 @@ begin
  if p_status not in ('submitted','acknowledged','rejected','failed')
    or jsonb_typeof(coalesce(p_response_metadata,'{}'::jsonb))<>'object'
    or jsonb_typeof(coalesce(p_validation_errors,'[]'::jsonb))<>'array'
-   or (p_content_sha256 is not null and p_content_sha256 !~ '^[0-9a-f]{64}
+   or (p_content_sha256 is not null and p_content_sha256 !~ '^[0-9a-f]{64}$')
+   or (p_signed_archive_path is not null and length(p_signed_archive_path)>500)
+   or (p_signed_invoice is not null and jsonb_typeof(p_signed_invoice)<>'object')
+   or (p_status='acknowledged' and (
+     nullif(btrim(coalesce(p_irn,'')),'') is null
+     or nullif(btrim(coalesce(p_acknowledgement_number,'')),'') is null
+     or p_acknowledgement_date is null
+   )) then
    return jsonb_build_object('ok',false,'reason','invalid_provider_result');
  end if;
  select * into v_record from public.workspace_einvoice_records
