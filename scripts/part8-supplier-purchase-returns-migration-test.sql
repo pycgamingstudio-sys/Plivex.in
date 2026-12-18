@@ -31,14 +31,15 @@ create table public.suppliers(
 );
 create table public.purchase_orders(
   id uuid primary key,workspace_id text not null,supplier_name text not null,supplier_id uuid,
-  supplier_reference text,status text not null default 'ordered',
+  supplier_reference text,status text not null default 'ordered',currency_code text default 'INR',
+  created_by uuid,created_at timestamptz not null default now(),updated_at timestamptz not null default now(),
   unique(workspace_id,id),
   foreign key(workspace_id,supplier_id) references public.suppliers(workspace_id,id)
 );
 create table public.purchase_order_items(
   id uuid primary key,workspace_id text not null,purchase_order_id uuid not null,stock_id uuid not null,
   quantity_ordered numeric(18,4) not null,quantity_received numeric(18,4) not null default 0,
-  unit_cost numeric(18,4) not null,unique(workspace_id,id),
+  unit_cost numeric(18,4) not null,currency_code text,unique(workspace_id,id),
   foreign key(workspace_id,purchase_order_id) references public.purchase_orders(workspace_id,id),
   foreign key(workspace_id,stock_id) references public.stock(workspace_id,id)
 );
@@ -221,3 +222,6 @@ $isolation$;
 reset role;
 
 select 'Part 8 Main Workspace supplier purchase return tests passed' as result;
+
+\i supabase/migrations/20261218170000_main_workspace_procurement_governance.sql
+\i supabase/tests/main-workspace-procurement-governance.integration.sql
