@@ -3,6 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../../../supabase/migrations/20261218110000_sell_part_13_return_inspection_replacements.sql", import.meta.url), "utf8");
+const portal = readFileSync(new URL("../../../src/components/workspace/CustomerReturnStatus.jsx", import.meta.url), "utf8");
+const portalPage = readFileSync(new URL("../../../src/pages/CustomerPortalPage.jsx", import.meta.url), "utf8");
 const component = readFileSync(new URL("../../components/workspace/WorkspaceFulfilment.jsx", import.meta.url), "utf8");
 
 test("customer return persists per-line evidence linked to the issued credit note return", () => {
@@ -73,4 +75,12 @@ test("Part 13 migration is a single valid transaction with guarded legacy backfi
 
 test("replacement idempotency rejects a different key or changed request payload", () => {
   assert.ok(migration.includes("v_existing.idempotency_key<>p_idempotency_key or v_existing.request_fingerprint<>v_fingerprint"));
+});
+
+test("verified customer portal can view only its own RMA and inspection status", () => {
+  assert.ok(migration.includes("global_customer_portal_list_sales_returns"));
+  assert.ok(migration.includes("a.workspace_id=p_workspace_id and a.user_id=v_user and a.revoked_at is null"));
+  assert.ok(migration.includes("i.client_id=v_client"));
+  assert.ok(portal.includes("global_customer_portal_list_sales_returns"));
+  assert.ok(portalPage.includes("CustomerReturnStatus"));
 });
