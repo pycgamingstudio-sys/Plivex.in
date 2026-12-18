@@ -8,7 +8,7 @@ import { FileDown, Printer, ShieldCheck, AlertCircle } from "lucide-react";
 
 const resolveLocale=(invoice)=>{
  const business=invoice?.invoice_snapshot?.business||{};
- const requested=invoice?.invoice_snapshot?.locale_code||business.locale||business.countryLocale||invoice?.invoice_snapshot?.globalTaxProfileSnapshot?.localeCode||invoice?.invoice_snapshot?.globalTax?.localeCode;
+ const requested=invoice?.invoice_snapshot?.workspaceLocaleCode||invoice?.invoice_snapshot?.locale_code||business.locale||business.countryLocale||invoice?.invoice_snapshot?.globalTaxProfileSnapshot?.localeCode||invoice?.invoice_snapshot?.globalTax?.localeCode;
  if(requested){try{return new Intl.Locale(requested).toString()}catch{}}
  try{return getCurrencyLocale(invoice?.currency||"INR")}catch{return "en-IN"}
 };
@@ -80,7 +80,7 @@ function PublicQuotation({ quotation, token }) {
  const article = useRef(null);
  const [busy, setBusy] = useState(false);
  const [error, setError] = useState("");
- const money = value => formatMoney(value, quotation.currency, getCurrencyLocale(quotation.currency));
+ const money = value => formatMoney(value, quotation.currency, quotation.workspaceLocaleCode || getCurrencyLocale(quotation.currency));
  async function download() {
   setBusy(true); setError("");
   try {
@@ -140,7 +140,7 @@ function SharedDocument({token}){
    const {data,error:invokeError}=await supabase.functions.invoke("invoice-share",{body:{action:"public_view",token}});
    if(invokeError)throw new Error("This invoice link has expired or is unavailable.");
    if(data?.error)throw new Error(data.error);
-   if(live){setInvoice(data.invoice);setQuotation(data.quotation || null);}
+   if(live){setInvoice(data.invoice?{...data.invoice,invoice_snapshot:{...(data.invoice.invoice_snapshot||{}),workspaceLocaleCode:data.workspaceLocaleCode||data.invoice.invoice_snapshot?.workspaceLocaleCode}}:null);setQuotation(data.quotation || null);}
   }catch(e){if(live)setError(e.message||"Invoice unavailable.");}
   finally{if(live)setLoading(false);}
  })();return()=>{live=false}},[token]);

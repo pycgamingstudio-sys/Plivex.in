@@ -91,3 +91,19 @@ verify_jwt = false
 # On-demand tax API integration authenticates a Supabase JWT and resolves Main Workspace membership in-handler.
 [functions.tax-api-integration]
 verify_jwt = true
+
+# Public versioned inventory API authenticates each request with a workspace-scoped API key.
+[functions.inventory-api-v1]
+verify_jwt = false
+
+# Workspace email readiness and test-send actions require an authenticated finance role.
+[functions.workspace-email-readiness]
+verify_jwt = true
+
+# Carrier events are authenticated by per-subscription HMAC signatures in the handler.
+[functions.carrier-webhook]
+verify_jwt = false
+
+# E-invoice provider callbacks are authenticated by per-subscription HMAC signatures.
+[functions.einvoice-webhook]
+verify_jwt = false

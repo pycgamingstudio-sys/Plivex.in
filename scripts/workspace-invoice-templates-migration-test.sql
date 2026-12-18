@@ -40,7 +40,7 @@ INSERT INTO public.profiles(id,workspace_id) VALUES
   ('00000000-0000-4000-8000-000000000012','sell-workspace-b')
 ON CONFLICT (id) DO UPDATE SET workspace_id=EXCLUDED.workspace_id;
 
-\i supabase/migrations/20261217200000_workspace_invoice_templates.sql
+\i supabase/migrations/20261217200001_workspace_invoice_templates.sql
 
 SET ROLE authenticated;
 SET request.jwt.claim.sub = '00000000-0000-4000-8000-000000000011';

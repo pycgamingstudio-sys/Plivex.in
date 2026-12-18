@@ -7,6 +7,7 @@ import {Button} from "@/components/ui/button";
 
 const panel="space-y-3 rounded-xl border bg-white p-4";
 const field="block w-full rounded-lg border p-2";
+const formatWorkspaceMoney=(value,currency,locale)=>{const code=/^[A-Z]{3}$/.test(String(currency||""))?currency:"INR";return new Intl.NumberFormat(locale||"en-IN",{style:"currency",currency:code}).format(Number(value||0));};
 const controls={
  employee:["Add employee",["user","Team member","members"],["name","Employee name"],["state","State code"]],
  contract:["Employment contract",["employee","Employee","employees"],["from","Start date","date"],["to","End date","date",true]],
@@ -65,7 +66,7 @@ export default function WorkspaceHR(){
   {error&&<p role="alert">{error} <button onClick={()=>refresh(x=>x+1)}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
   {!data?<p>Loading HR records…</p>:<>
    <section className={panel}><h2>Attendance</h2><Button disabled={busy} onClick={()=>run("check_in")}>Check in</Button> <Button disabled={busy} onClick={()=>run("check_out")}>Check out</Button>
-    {!data.attendance.length?<p>No attendance recorded.</p>:data.attendance.map(a=><p key={a.id}>{new Date(a.checked_in).toLocaleString()} · {a.checked_out?new Date(a.checked_out).toLocaleString():"Checked in"}</p>)}</section>
+    {!data.attendance.length?<p>No attendance recorded.</p>:data.attendance.map(a=><p key={a.id}>{new Date(a.checked_in).toLocaleString(user?.locale_code||"en-IN")} · {a.checked_out?new Date(a.checked_out).toLocaleString(user?.locale_code||"en-IN"):"Checked in"}</p>)}</section>
    {form("leave")}<section className={panel}><h2>Leave and holidays</h2>{!data.leave.length&&<p>No leave requests.</p>}{data.leave.map(l=><p key={l.id}>{l.starts_on} – {l.ends_on} · {l.status}
     {l.status==="requested"&&["approved","rejected"].map(status=><button className="ml-3 underline" key={status} disabled={busy} onClick={()=>run("decide_leave",{id:l.id,status})}>{status==="approved"?"Approve":"Reject"}</button>)}</p>)}{data.holidays.map(h=><p key={h.id}>{h.day} · {h.name}</p>)}</section>
    <section className={panel}><h2>Payslips</h2>{!data.slips.length?<p>No payslips available.</p>:data.slips.filter(s=>!params.get("employee") || params.get("employee")===s.employee_id).map(s=><details key={s.id}><summary>{data.employees.find(e=>e.id===s.employee_id)?.name} · net {user?.currency_code} {s.net} · {s.published_at?"Published":"Review"}</summary><p>Gross {s.gross} · deductions {s.deductions} · employer contribution {s.employer_cost}</p>
@@ -76,7 +77,7 @@ export default function WorkspaceHR(){
      <p>{r.starts_on} – {r.ends_on} · employee rate {r.employee_rate} · employer rate {r.employer_rate} · fixed {r.fixed_amount}</p><p>Gross range {r.wage_floor} to {r.wage_limit??"unlimited"} · contribution base cap {r.base_cap??"none"} · assessment {r.assessment_employee||"general"}</p><p>{r.evidence}</p>
      {!r.verified_at&&<Button disabled={busy} onClick={()=>run("verify_rule",{id:r.id})}>Verify rule as accountant</Button>}</details>)}</section>
    <section className={panel}><h2>Run payroll</h2>{!data.runs.length&&<p>No payroll runs.</p>}{data.runs.filter(r=>!params.get("run")||r.id===params.get("run")).map(r=><div key={r.id}><p>{r.period} · {r.status} {r.journal_id&&"· Posted to Books"}</p>
-    <p>Gross {data.slips.filter(s=>s.run_id===r.id).reduce((n,s)=>n+Number(s.gross),0).toFixed(2)} · net {data.slips.filter(s=>s.run_id===r.id).reduce((n,s)=>n+Number(s.net),0).toFixed(2)} (loaded payslips)</p>
+    <p>Gross {formatWorkspaceMoney(data.slips.filter(s=>s.run_id===r.id).reduce((n,s)=>n+Number(s.gross),0),user?.currency_code,user?.locale_code)} · net {formatWorkspaceMoney(data.slips.filter(s=>s.run_id===r.id).reduce((n,s)=>n+Number(s.net),0),user?.currency_code,user?.locale_code)} (loaded payslips)</p>
     {r.status!=="finalized"&&<Button disabled={busy} onClick={()=>run(({draft:"calculate",review:"request",awaiting_approval:"finalize"})[r.status],{run:r.id})}>{({draft:"Calculate",review:"Request payroll approval",awaiting_approval:"Finalize approved run"})[r.status]}</Button>}</div>)}</section>
   </>}</div>;
 }

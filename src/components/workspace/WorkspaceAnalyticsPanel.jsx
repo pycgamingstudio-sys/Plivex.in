@@ -10,25 +10,42 @@ const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white 
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const METRICS=[["invoice_count","Invoice count"],["invoice_total","Invoice total"],["expense_total","Expense total"],["lead_count","Lead count"],["lead_value","Lead value"],["low_stock_count","Low-stock items"]];
 const startDate=days=>{const d=new Date();d.setDate(d.getDate()-days);return d.toISOString().slice(0,10);};
+const monthValue=offset=>{const now=new Date();const d=new Date(Date.UTC(now.getFullYear(),now.getMonth()+offset,1));return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`;};
+const monthStart=value=>value+"-01";
+const monthEnd=value=>{const [year,month]=value.split("-").map(Number);return new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);};
 export default function WorkspaceAnalyticsPanel(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;
  const [reports,setReports]=useState([]);const [reportName,setReportName]=useState("");const [metrics,setMetrics]=useState(["invoice_count","invoice_total","expense_total"]);const [groupBy,setGroupBy]=useState("month");const [days,setDays]=useState("90");const [rows,setRows]=useState([]);
  const [forecast,setForecast]=useState({rows:[],method:""});const [sales,setSales]=useState([]);
+  const [forecastFrom,setForecastFrom]=useState(monthValue(0));const [forecastTo,setForecastTo]=useState(monthValue(2));const [forecastCurrency,setForecastCurrency]=useState("all");
+  const [bankPositions,setBankPositions]=useState([]);const [fxPositions,setFxPositions]=useState([]);const [sourceEvents,setSourceEvents]=useState([]);const [forecastRunId,setForecastRunId]=useState("");
 
  const [healthReview,setHealthReview]=useState(null);const [reviewBusy,setReviewBusy]=useState(false);
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Analytics request failed.");return data;};
- const load=useCallback(async()=>{
-  if(!workspaceId)return;
-  const [r,c,s]=await Promise.all([
-   rpc("main_workspace_list_custom_reports",{p_workspace_id:workspaceId}),
-   rpc("main_workspace_cashflow_forecast",{p_workspace_id:workspaceId}),
-   rpc("main_workspace_sales_analytics",{p_workspace_id:workspaceId})
-  ]);
-  setReports(r.reports||[]);setForecast({rows:c.forecast||[],method:c.method||""});setSales(s.sales||[]);
- },[workspaceId]);
+  const fetchTreasuryForecast=useCallback(async(mode="preview")=>{
+   if(!workspaceId)return null;
+   const result=await rpc("main_workspace_run_treasury_forecast",{
+    p_workspace_id:workspaceId,p_from:monthStart(forecastFrom),p_to:monthEnd(forecastTo),
+    p_currency_code:forecastCurrency==="all"?null:forecastCurrency,p_mode:mode
+   });
+   setForecast({rows:result.forecast||[],method:result.method||""});
+   setBankPositions(result.bank_positions||[]);setFxPositions(result.fx_positions||[]);
+   setSourceEvents(result.source_events||[]);setForecastRunId(result.run_id||"");
+   return result;
+  },[workspaceId,forecastFrom,forecastTo,forecastCurrency]);
+  const load=useCallback(async()=>{
+   if(!workspaceId)return;
+   const [r,s]=await Promise.all([
+    rpc("main_workspace_list_custom_reports",{p_workspace_id:workspaceId}),
+    rpc("main_workspace_sales_analytics",{p_workspace_id:workspaceId})
+   ]);
+   setReports(r.reports||[]);setSales(s.sales||[]);
+   await fetchTreasuryForecast("preview");
+  },[workspaceId,fetchTreasuryForecast]);
  useEffect(()=>{if(["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message));},[load,user?.role]);
  const toggleMetric=m=>setMetrics(v=>v.includes(m)?v.filter(x=>x!==m):[...v,m]);
+  const runTreasuryForecast=async(mode)=>{setBusy(true);setError("");setNotice("");try{const result=await fetchTreasuryForecast(mode);setNotice(mode==="run"?"Treasury forecast run saved with an audit record.":"Treasury forecast preview refreshed.");if(mode==="run"&&result?.run_id)setForecastRunId(result.run_id);}catch(problem){setError(problem.message||"Treasury forecast could not be generated.");}finally{setBusy(false);}};
  const runReport=async(config={metrics,groupBy,days:Number(days)})=>{
   const since=startDate(config.days);const [i,e,l,st]=await Promise.all([
    supabase.from("invoices").select("issue_date,total,currency,status,is_draft").eq("workspace_id",workspaceId).gte("issue_date",since).eq("is_draft",false).not("status","in","(cancelled,void,draft)"),
@@ -97,25 +114,25 @@ export default function WorkspaceAnalyticsPanel(){
   <div className="mt-3 flex flex-wrap gap-2"><button className={button} disabled={busy||!metrics.length} onClick={()=>run(()=>runReport(),"Custom report generated.")}>Run report</button><button className={outline} disabled={busy||!reportName.trim()||!metrics.length} onClick={save}><Save className="mr-1 inline h-3.5 w-3.5"/>Save report</button><button className={outline} disabled={busy} onClick={()=>load().catch(e=>setError(e.message))}><RefreshCw className="mr-1 inline h-3.5 w-3.5"/>Refresh</button></div>
   <div className="mt-4 overflow-x-auto"><table className="w-full min-w-[540px] text-left text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2">Group</th><th>Currency</th>{metrics.map(m=><th key={m} className="text-right">{m.replaceAll("_"," ")}</th>)}</tr></thead><tbody>{rows.map((r,i)=><tr key={i} className="border-b"><td className="py-2">{r.group}</td><td>{r.currency}</td>{metrics.map(m=><td key={m} className="text-right tabular-nums">{Number(r[m]||0).toLocaleString(undefined,{maximumFractionDigits:2})}</td>)}</tr>)}{!rows.length&&<tr><td colSpan={metrics.length+2} className="py-4 text-center text-slate-500">Run a report to see results.</td></tr>}</tbody></table></div>
   <div className="mt-5 border-t pt-4"><h3 className="text-sm font-semibold">Saved reports</h3><div className="mt-2 space-y-2">{reports.map(r=><div key={r.id} className="flex flex-wrap items-center justify-between gap-2 border-b py-2 text-xs"><button className="text-left font-semibold text-violet-700" onClick={()=>{setMetrics(r.metrics);setGroupBy(r.group_by);setDays(String(r.date_window_days));run(()=>runReport({metrics:r.metrics,groupBy:r.group_by,days:r.date_window_days}),"Saved report loaded.");}}>{r.report_name} · {r.group_by} · {r.date_window_days} days</button><button className={outline} disabled={busy} onClick={()=>deleteReport(r.id)}><Trash2 className="h-3.5 w-3.5"/></button></div>)}{!reports.length&&<p className="text-xs text-slate-500">No saved reports yet.</p>}</div></div>
-  <div className="mt-5 border-t pt-4">
-   <h3 className="text-sm font-semibold">3-month cash-flow forecast</h3>
-   {forecast.method&&<p className="mt-1 text-xs text-slate-500">{forecast.method}</p>}
-   <div className="mt-2 overflow-x-auto">
-    <table className="w-full min-w-[650px] text-xs">
-     <thead><tr className="border-b text-slate-500">
-      <th className="py-2 text-left">Month</th><th className="text-left">Currency</th>
-      <th className="text-right">Receivables</th><th className="text-right">Supplier dues</th>
-      <th className="text-right">Projected expenses</th><th className="text-right">Net estimate</th>
-     </tr></thead>
-     <tbody>{forecast.rows.map(r=><tr key={r.month+"-"+r.currency} className="border-b">
-      <td className="py-2">{String(r.month).slice(0,7)}</td><td>{r.currency}</td>
-      {[r.expected_receivables,r.expected_payables,r.projected_expenses,r.projected_net].map((value,index)=>
-       <td key={index} className="text-right tabular-nums">{value==null?"—":Number(value).toLocaleString(undefined,{maximumFractionDigits:2})}</td>)}
-     </tr>)}</tbody>
-    </table>
+   <div className="mt-5 border-t pt-4">
+    <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Cash & treasury forecast</h3><p className="mt-1 text-xs text-slate-500">Select a monthly range, review source positions and events, preview assumptions, then save an auditable run.</p></div>{forecastRunId&&<span className="text-[10px] text-slate-500">Run {forecastRunId.slice(0,8)}</span>}</div>
+    <div className="mt-3 grid gap-2 sm:grid-cols-4">
+     <label className="text-xs">From month<input className={input+" mt-1"} type="month" value={forecastFrom} onChange={e=>setForecastFrom(e.target.value)}/></label>
+     <label className="text-xs">To month<input className={input+" mt-1"} type="month" min={forecastFrom} value={forecastTo} onChange={e=>setForecastTo(e.target.value)}/></label>
+     <label className="text-xs">Currency<select className={input+" mt-1"} value={forecastCurrency} onChange={e=>setForecastCurrency(e.target.value)}><option value="all">All currencies (separate)</option>{[...new Set([...forecast.rows.map(row=>row.currency),...bankPositions.map(row=>row.currency_code),...fxPositions.map(row=>row.functional_currency)])].filter(Boolean).sort().map(code=><option key={code}>{code}</option>)}</select></label>
+     <div className="flex items-end gap-2"><button type="button" className={outline+" flex-1"} disabled={busy||!forecastFrom||!forecastTo||forecastTo<forecastFrom} onClick={()=>runTreasuryForecast("preview")}>Preview</button><button type="button" className={button+" flex-1"} disabled={busy||!forecastFrom||!forecastTo||forecastTo<forecastFrom} onClick={()=>runTreasuryForecast("run")}>Run forecast</button></div>
+    </div>
+    {forecast.method&&<p className="mt-2 rounded-lg bg-slate-50 p-2 text-[11px] text-slate-600">{forecast.method}</p>}
+    <h4 className="mt-4 text-xs font-semibold">Current source positions</h4>
+    <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[560px] text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2 text-left">Bank / account</th><th>Last 4</th><th>Currency</th><th className="text-right">Current position</th></tr></thead><tbody>{bankPositions.map(position=><tr key={position.id} className="border-b"><td className="py-2">{position.bank_name} · {position.account_name}</td><td>{position.account_last4||"—"}</td><td>{position.currency_code}</td><td className="text-right tabular-nums">{Number(position.current_balance).toLocaleString(user?.locale_code||"en-IN",{maximumFractionDigits:2})}</td></tr>)}</tbody></table>{!bankPositions.length&&<p className="py-3 text-xs text-slate-500">No active bank positions. Add and link a bank account in Banking & Accounting to include current cash.</p>}</div>
+    <h4 className="mt-4 text-xs font-semibold">Foreign-currency positions</h4>
+    <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[520px] text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2 text-left">Reference</th><th>Asset</th><th>Foreign</th><th>Functional</th><th className="text-right">Carrying value</th></tr></thead><tbody>{fxPositions.map(position=><tr key={position.id} className="border-b"><td className="py-2">{position.reference}</td><td>{position.asset_type}</td><td>{position.foreign_currency} · {position.opening_foreign_minor}</td><td>{position.functional_currency}</td><td className="text-right tabular-nums">{position.opening_carrying_minor}</td></tr>)}</tbody></table>{!fxPositions.length&&<p className="py-3 text-xs text-slate-500">No foreign-currency asset positions are registered for this range.</p>}</div>
+    <h4 className="mt-4 text-xs font-semibold">Forecast by month and currency</h4>
+    <div className="mt-2 overflow-x-auto"><table className="w-full min-w-[900px] text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2 text-left">Month</th><th>Currency</th><th className="text-right">Current cash</th><th className="text-right">Receivables</th><th className="text-right">Payables</th><th className="text-right">Projected expenses</th><th className="text-right">Net estimate</th><th className="text-right">Closing position</th></tr></thead><tbody>{forecast.rows.map(row=><tr key={row.month+"-"+row.currency} className="border-b"><td className="py-2">{String(row.month).slice(0,7)}</td><td>{row.currency}</td>{[row.current_bank_position,row.expected_receivables,row.expected_payables,row.projected_expenses,row.projected_net,row.projected_closing_position].map((value,index)=><td key={index} className="text-right tabular-nums">{value==null?"—":Number(value).toLocaleString(user?.locale_code||"en-IN",{maximumFractionDigits:2})}</td>)}</tr>)}</tbody></table>{!forecast.rows.length&&<p className="py-3 text-xs text-slate-500">No forecast events or expense history in this window. Add invoices, expenses, bank positions or purchase commitments to build a source-backed forecast.</p>}</div>
+    <h4 className="mt-4 text-xs font-semibold">Source events</h4>
+    <div className="mt-2 max-h-64 overflow-auto rounded-lg border"><table className="w-full min-w-[680px] text-xs"><thead className="sticky top-0 bg-slate-50"><tr><th className="py-2 text-left">Date</th><th>Type</th><th>Reference</th><th>Currency</th><th className="text-right">Amount</th><th>Status</th></tr></thead><tbody>{sourceEvents.slice(0,100).map((event,index)=><tr key={event.reference+"-"+event.date+"-"+index} className="border-t"><td className="py-2">{event.date}</td><td>{String(event.type||event.event_type||"event").replaceAll("_"," ")}</td><td>{event.reference||"—"}</td><td>{event.currency||"—"}</td><td className="text-right tabular-nums">{event.amount==null?"—":Number(event.amount).toLocaleString(user?.locale_code||"en-IN",{maximumFractionDigits:2})}</td><td>{event.status||"—"}</td></tr>)}</tbody></table>{!sourceEvents.length&&<p className="p-3 text-xs text-slate-500">No source events found for this period.</p>}</div>
+    {sourceEvents.length>100&&<p className="mt-1 text-[10px] text-slate-500">Showing first 100 of {sourceEvents.length} source events.</p>}
    </div>
-   {!forecast.rows.length&&<p className="mt-2 text-xs text-slate-500">No balances or expense history in this forecast window.</p>}
-  </div>
   <div className="mt-5 border-t pt-4"><h3 className="text-sm font-semibold">Six-month sales analytics</h3><div className="mt-2 overflow-x-auto"><table className="w-full min-w-[500px] text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2">Month</th><th>Currency</th><th className="text-right">Invoices</th><th className="text-right">Sales</th><th className="text-right">Paid</th><th className="text-right">Open</th></tr></thead><tbody>{sales.map((r,i)=><tr key={i} className="border-b"><td className="py-2">{String(r.month).slice(0,7)}</td><td>{r.currency}</td><td className="text-right">{r.invoice_count}</td><td className="text-right">{Number(r.sales_total).toLocaleString()}</td><td className="text-right">{r.paid_count}</td><td className="text-right">{r.open_count}</td></tr>)}</tbody></table></div></div>
   {(error||notice)&&<p role={error?"alert":"status"} className={"mt-3 rounded-lg p-2 text-xs "+(error?"bg-red-50 text-red-700":"bg-emerald-50 text-emerald-700")}>{error||notice}</p>}
  </section>;

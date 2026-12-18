@@ -132,5 +132,14 @@ export function parseBankStatementImport(csvText, { dateFormat = "iso" } = {}) {
     rejected: errors.length - duplicateCount,
     reviewRequired: valid.filter((row) => !row.reference).length,
   };
-  return { rows: valid, errors, totalRows: rows.length - 1, summary };
+  const mapping = {
+    date: dateIndex >= 0 ? rows[0][dateIndex] : null,
+    description: descriptionIndex >= 0 ? rows[0][descriptionIndex] : null,
+    reference: referenceIndex >= 0 ? rows[0][referenceIndex] : null,
+    amount: amountIndex >= 0 ? rows[0][amountIndex] : null,
+    debit: debitIndex >= 0 ? rows[0][debitIndex] : null,
+    credit: creditIndex >= 0 ? rows[0][creditIndex] : null,
+    direction: directionIndex >= 0 ? rows[0][directionIndex] : null,
+  };
+  return { rows: valid, errors, totalRows: rows.length - 1, summary, mapping };
 }

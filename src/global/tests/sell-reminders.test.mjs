@@ -8,6 +8,7 @@ const scheduler = read("../../../supabase/functions/sweep-invoice-reminders/inde
 const settings = read("../../../supabase/functions/set-invoice-reminder/index.ts");
 const centre = read("../../components/invoice/ReminderCentre.jsx");
 const history = read("../../pages/InvoiceHistory.jsx");
+const salesTab = read("../../components/dashboard/SalesTab.jsx");
 
 test("manual reminder confirmation supports the same configured Resend and Brevo providers as the scheduler", () => {
   assert.match(manual, /RESEND_API_KEY/);
@@ -34,6 +35,17 @@ test("automatic reminders create a versioned five-stage schedule and cancel it w
   assert.match(settings, /"cancelled"/);
   assert.match(scheduler, /schedule_version/);
   assert.match(scheduler, /attempt_count/);
+});
+
+test("legacy invoice reminder uses the server-configured provider without transmitting stored SMTP credentials", () => {
+  assert.match(salesTab, /amount: Number\(it\.total\)/);
+  assert.match(salesTab, /currency: recordedCurrency\(it\)/);
+  assert.doesNotMatch(salesTab, /appPassword|senderEmail/);
+});
+
+test("Sales invoice-card reminder action opens the email dialog before sending", () => {
+  assert.match(salesTab, /status !== "Paid" && status !== "Paid · legacy" && <button onClick=\{\(\) => openReminder\(it\)\}/);
+  assert.doesNotMatch(salesTab, /status === "Pending" && <button onClick=\{\(\) => sendReminder\(it\)\}/);
 });
 
 test("Sell reminder surfaces preserve explicit confirmation and history", () => {

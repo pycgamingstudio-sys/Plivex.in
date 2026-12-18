@@ -10,7 +10,7 @@ const FIELDS: Record<string, string[]> = {
   stock: ["name","sku","quantity","unit","price","low_stock","image_path"],
   services: ["name","rate","gst_rate","description"],
   leads: ["name","phone","requirement","value","stage","company","email","source","score","next_follow_up_at","owner_id","lost_reason","activity_timeline"],
-  quotations: ["number","client_name","date","total","status","tax_rate","items","tax_estimate"],
+  quotations: ["number","client_name","client_email","business_name","date","total","status","tax_rate","shipping","flat_discount","pct_discount","payment_instructions","terms","notes","attachment_name","signature","design","tax_context","items","tax_estimate"],
   templates: ["name","tax_rate","display_currency","notes","terms"],
   business_profile: ["name","email","phone","gstin","address","logo_url","upi_id","country_code","locale_code","tax_registration_number","tax_registration_type","tax_registration_status","tax_registration_effective_from","tax_jurisdiction_code"],
 };
@@ -26,6 +26,35 @@ const pick = (value: unknown, fields: string[]) => {
   const input = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   return Object.fromEntries(fields.filter((f) => Object.prototype.hasOwnProperty.call(input, f)).map((f) => [f, input[f]]));
 };
+
+const validateQuotationValues = (value: unknown) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "Invalid quotation payload.";
+  const row = value as Record<string, unknown>;
+  const textLimits: Record<string, number> = {
+    number: 80, client_name: 200, client_email: 254, business_name: 200,
+    payment_instructions: 240, terms: 4000, notes: 4000,
+    attachment_name: 255, signature: 120,
+  };
+  for (const [field, max] of Object.entries(textLimits)) {
+    if (row[field] !== undefined && (typeof row[field] !== "string" || row[field].length > max)) return `Invalid quotation field: ${field}.`;
+  }
+  for (const field of ["total", "tax_rate", "shipping", "flat_discount", "pct_discount"]) {
+    if (row[field] !== undefined && (!Number.isFinite(Number(row[field])) || Number(row[field]) < 0)) return `Invalid quotation amount: ${field}.`;
+  }
+  if (row.pct_discount !== undefined && Number(row.pct_discount) > 100) return "Quotation percentage discount cannot exceed 100%.";
+  if (row.design !== undefined && !["classic", "modern", "minimal", "executive", "elegant"].includes(String(row.design))) return "Unsupported quotation design.";
+  for (const field of ["tax_context", "tax_estimate"]) {
+    const maxBytes = field === "tax_estimate" ? 12000 : 16000;
+    if (row[field] !== undefined && row[field] !== null &&
+      (typeof row[field] !== "object" || Array.isArray(row[field]) || new TextEncoder().encode(JSON.stringify(row[field])).length > maxBytes)) {
+      return `Invalid quotation ${field.replace("_", " ")}.`;
+    }
+  }
+  if (row.items !== undefined && (!Array.isArray(row.items) || row.items.length < 1 || row.items.length > 100 ||
+    new TextEncoder().encode(JSON.stringify(row.items)).length > 48000)) return "Invalid quotation items.";
+  return null;
+};
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (!allowed(origin)) return json({ error: "Origin not allowed" }, 403, origin);
@@ -47,6 +76,10 @@ Deno.serve(async (req: Request) => {
     const action = typeof body?.action === "string" ? body.action : "";
     if (!Object.hasOwn(FIELDS, table)) return json({ error: "Unsupported table." }, 400, origin);
     const fields = FIELDS[table];
+    if (table === "quotations" && ["create", "update"].includes(action)) {
+      const validationError = validateQuotationValues(body.values);
+      if (validationError) return json({ error: validationError }, 400, origin);
+    }
     const tableName = TABLE_NAMES[table] || table;
     let workspaceCurrencyCode = "";
     if (CURRENCY_TABLES.has(table)) {
