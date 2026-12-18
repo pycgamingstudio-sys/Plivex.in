@@ -152,6 +152,7 @@ declare
   v_existing public.purchase_returns%rowtype;
   v_return public.purchase_returns%rowtype;
   v_line public.purchase_receipt_items%rowtype;
+  v_stock public.stock%rowtype;
   v_item jsonb;
   v_items jsonb;
   v_line_id uuid;
@@ -222,6 +223,11 @@ begin
       where poi.workspace_id=p_workspace_id and poi.id=v_line.purchase_order_item_id
         and poi.purchase_order_id=v_receipt.purchase_order_id and poi.stock_id=v_line.stock_id) then
       return jsonb_build_object('ok',false,'reason','receipt_line_order_mismatch');
+    end if;
+    select * into v_stock from public.stock
+      where workspace_id=p_workspace_id and id=v_line.stock_id for update;
+    if not found or v_stock.warehouse_id<>v_receipt.warehouse_id then
+      return jsonb_build_object('ok',false,'reason','return_stock_warehouse_mismatch');
     end if;
     if exists(select 1 from public.inventory_stock_reservations r
       where r.workspace_id=p_workspace_id and r.stock_id=v_line.stock_id
