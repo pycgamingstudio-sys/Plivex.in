@@ -33,6 +33,24 @@ create table if not exists public.sales_fulfilment_return_lines (
   foreign key(workspace_id,stock_id) references public.stock(workspace_id,id) on delete restrict
 );
 
+-- Backfill return-line evidence from the immutable audit payload for returns recorded before this migration.
+insert into public.sales_fulfilment_return_lines(
+ workspace_id,return_id,fulfilment_id,fulfilment_line_id,stock_id,returned_quantity
+)
+select r.workspace_id,r.id,r.fulfilment_id,l.id,l.stock_id,(x.value->>'quantity')::numeric
+from public.sales_fulfilment_returns r
+join public.workspace_audit_events e
+  on e.workspace_id=r.workspace_id and e.action='fulfilment.customer_return'
+ and (e.metadata->>'return_id')::uuid=r.id
+cross join lateral jsonb_array_elements(
+ case when jsonb_typeof(e.metadata->'items')='array' then e.metadata->'items' else '[]'::jsonb end
+) x(value)
+join public.sales_fulfilment_lines l
+  on l.workspace_id=r.workspace_id and l.fulfilment_id=r.fulfilment_id
+ and l.id=(x.value->>'line_id')::uuid
+where (x.value->>'quantity')::numeric>0
+on conflict(workspace_id,return_id,fulfilment_line_id) do nothing;
+
 create table if not exists public.sales_return_line_inspections (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null,
