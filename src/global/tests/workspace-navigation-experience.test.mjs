@@ -10,6 +10,31 @@ const appLayout = read("../../components/AppLayout.jsx");
 const nav = read("../../lib/nav.js");
 const tools = read("../../pages/WorkspacePlatformPage.jsx");
 
+test("the workspace root redirects to dashboard and pipeline lead actions open Leads", () => {
+  assert.ok(app.includes('path="/workspace" element={<Navigate to="/workspace/dashboard" replace />}'));
+  const pipelines = read("../../components/workspace/WorkspacePipelines.jsx");
+  assert.ok(pipelines.includes('to="/crm">Open Leads to add a lead</Link>'));
+});
+
+test("support tickets use the searchable customer combobox and preserve the selected customer", () => {
+  const support = read("../../components/workspace/WorkspaceSupport.jsx");
+  assert.ok(support.includes("function CustomerCombobox"));
+  assert.ok(support.includes('role="listbox"'));
+  assert.ok(support.includes('type="hidden" name="customer_id" value={value || ""}'));
+  assert.ok(support.includes("Description / Initial message"));
+  assert.ok(support.includes("main_workspace_support_command"));
+  assert.ok(support.includes("retryKeys.current"));
+});
+
+test("campaign approval fails closed when provider readiness is unknown", () => {
+  const campaigns = read("../../components/workspace/WorkspaceCampaigns.jsx");
+  assert.ok(campaigns.includes('action:"marketing.readiness"'));
+  assert.ok(campaigns.includes("readinessError || !readiness?.ready"));
+  assert.ok(campaigns.includes('/settings#module-email'));
+  assert.ok(campaigns.includes('/platform/integrations/whatsapp-cloud'));
+  assert.ok(campaigns.includes('/platform/integrations/integration-registry'));
+});
+
 test("primary workspace modules have stable direct URLs", () => {
   for (const route of ["dashboard", "sales", "purchase", "books", "ai", "reports", "crm", "stock", "warehouses", "reconciliation", "more"]) {
     assert.match(app, new RegExp('path="/workspace/' + route + '"'));
