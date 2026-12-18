@@ -3,6 +3,7 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../../../supabase/migrations/20261218110000_sell_part_13_return_inspection_replacements.sql", import.meta.url), "utf8");
+const component = readFileSync(new URL("../../components/workspace/WorkspaceFulfilment.jsx", import.meta.url), "utf8");
 
 test("customer return persists per-line evidence linked to the issued credit note return", () => {
   assert.match(migration, /create table if not exists public\.sales_fulfilment_return_lines/);
@@ -47,4 +48,11 @@ test("return and inspection mutations are permission-gated and auditable", () =>
   assert.match(migration, /has_ws_role\(p_workspace_id,array\['admin'::app_role,'manager'::app_role,'storekeeper'::app_role\]\)/);
   assert.match(migration, /fulfilment\.return_inspected/);
   assert.match(migration, /fulfilment\.return_replacement_created/);
+});
+
+test("fulfilment UI loads RMA records and exposes inspection and replacement actions", () => {
+  assert.match(component, /main_workspace_list_fulfilment_returns/);
+  assert.match(component, /main_workspace_inspect_fulfilment_return_line/);
+  assert.match(component, /main_workspace_create_return_replacement/);
+  assert.match(component, /returnRecord\.rma_number/);
 });
