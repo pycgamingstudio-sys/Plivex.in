@@ -18,6 +18,8 @@ export default function WorkspaceProcurementGovernance({ user }) {
   const [notice, setNotice] = useState("");
   const [quote, setQuote] = useState({ supplierId: "", reference: "", currency: "INR", validUntil: "", leadTime: "", stockId: "", quantity: "1", price: "", tax: "0", terms: "" });
   const [bill, setBill] = useState({ orderId: "", reference: "", date: new Date().toISOString().slice(0, 10), currency: "INR", total: "", tolerance: "0.01" });
+  const [revisionOrder, setRevisionOrder] = useState(null);
+  const [revisionItems, setRevisionItems] = useState([]);
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
@@ -58,6 +60,29 @@ export default function WorkspaceProcurementGovernance({ user }) {
     if (error) throw error;
     if (result?.ok !== true) throw new Error(result?.reason || "Purchase order review failed.");
   }, decision === "approved" ? "Purchase order approved. Its line snapshot is now locked for receiving." : decision === "rejected" ? "Purchase order rejected." : "Purchase order returned for revision.");
+
+  const startRevision = (order) => {
+    setRevisionOrder(order);
+    setRevisionItems((order.items || []).map((item) => ({ stock_id: item.stock_id, quantity_ordered: String(item.quantity_ordered), unit_cost: String(item.unit_cost) })));
+  };
+
+  const submitRevision = (event) => {
+    event.preventDefault();
+    act(async () => {
+      if (!revisionOrder || !revisionItems.length || revisionItems.some((item) => !Number.isFinite(Number(item.quantity_ordered))
+        || Number(item.quantity_ordered) <= 0 || !Number.isFinite(Number(item.unit_cost)) || Number(item.unit_cost) < 0)) {
+        throw new Error("Every revised purchase line needs a valid quantity and unit cost.");
+      }
+      const { data: result, error } = await supabase.rpc("main_workspace_revise_purchase_order", {
+        p_workspace_id: workspaceId, p_purchase_order_id: revisionOrder.id,
+        p_expected_revision: revisionOrder.approval_revision,
+        p_items: revisionItems.map((item) => ({ stock_id: item.stock_id, quantity_ordered: Number(item.quantity_ordered), unit_cost: Number(item.unit_cost) })),
+      });
+      if (error) throw error;
+      if (result?.ok !== true) throw new Error(result?.reason || "Purchase order revision failed.");
+      setRevisionOrder(null); setRevisionItems([]);
+    }, "Revised purchase order submitted for fresh approval.");
+  };
 
   const createQuote = (event) => {
     event.preventDefault();
@@ -114,9 +139,15 @@ export default function WorkspaceProcurementGovernance({ user }) {
       <div className="border-b border-slate-100 px-4 py-3"><div className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 text-blue-700"/><h4 className="text-sm font-bold text-slate-900">Purchase order approval queue</h4><span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-700">{pending.length} pending</span></div><p className="mt-1 text-xs text-slate-500">Receiving is blocked until a manager or admin approves the order.</p></div>
       {!pending.length ? <p className="p-4 text-xs text-slate-500">No purchase orders waiting for approval.</p> : <div className="divide-y divide-slate-100">{pending.map((order) => <div key={order.id} className="flex flex-wrap items-center justify-between gap-3 p-4">
         <div><p className="text-sm font-semibold text-slate-900">{order.supplier_name} · {money(order.total, order.currency_code)}</p><p className="text-[11px] text-slate-500">PO {order.id.slice(0, 8)} · Revision {order.approval_revision} · {new Date(order.created_at).toLocaleDateString()}</p></div>
-        {canReview && <div className="flex gap-2"><button type="button" className={secondary} disabled={busy} onClick={() => review(order, "revision_requested")}>Request revision</button><button type="button" className={primary} disabled={busy} onClick={() => review(order, "approved")}>Approve</button><button type="button" className={secondary} disabled={busy} onClick={() => review(order, "rejected")}>Reject</button></div>}
+        {canReview && <div className="flex flex-wrap gap-2">{order.approval_status === "revision_requested" && <button type="button" className={secondary} disabled={busy} onClick={() => startRevision(order)}>Revise & resubmit</button>}<button type="button" className={secondary} disabled={busy} onClick={() => review(order, "revision_requested")}>Request revision</button><button type="button" className={primary} disabled={busy} onClick={() => review(order, "approved")}>Approve</button><button type="button" className={secondary} disabled={busy} onClick={() => review(order, "rejected")}>Reject</button></div>}
       </div>)}</div>}
     </div>
+
+    {revisionOrder && <form onSubmit={submitRevision} className="space-y-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h4 className="text-sm font-bold text-slate-900">Revise purchase order</h4><p className="text-xs text-slate-500">PO {revisionOrder.id.slice(0, 8)} · Revision {revisionOrder.approval_revision} will advance after submission.</p></div><button type="button" className={secondary} onClick={() => setRevisionOrder(null)}>Cancel</button></div>
+      {revisionItems.map((item, index) => <div key={item.stock_id} className="grid grid-cols-[1fr_110px_130px] gap-2"><span className="self-center text-xs font-semibold text-slate-700">{stock.find((row) => row.id === item.stock_id)?.name || "Stock item"}</span><input aria-label="Revised quantity" type="number" min="0.0001" step="0.0001" className={field} value={item.quantity_ordered} onChange={(e) => setRevisionItems((rows) => rows.map((row, i) => i === index ? { ...row, quantity_ordered: e.target.value } : row))}/><input aria-label="Revised unit cost" type="number" min="0" step="0.0001" className={field} value={item.unit_cost} onChange={(e) => setRevisionItems((rows) => rows.map((row, i) => i === index ? { ...row, unit_cost: e.target.value } : row))}/></div>)}
+      <button className={primary} disabled={busy}>Submit revised order for approval</button>
+    </form>}
 
     {canCreate && <div className="grid gap-4 lg:grid-cols-2">
       <form onSubmit={createQuote} className="space-y-3 rounded-xl border border-slate-200 p-4">
