@@ -52,6 +52,95 @@ create trigger approved_purchase_order_snapshot_immutable
 
 
 
+
+-- Optional workspace-currency threshold lets small operators auto-release low-value POs.
+create table if not exists public.workspace_procurement_approval_policies (
+  workspace_id text primary key references public.workspace_settings(workspace_id) on delete cascade,
+  require_approval boolean not null default true,
+  threshold_amount numeric(18,2) check(threshold_amount is null or threshold_amount>=0),
+  updated_by uuid references auth.users(id) on delete set null,
+  updated_at timestamptz not null default now()
+);
+alter table public.workspace_procurement_approval_policies enable row level security;
+revoke all on public.workspace_procurement_approval_policies from public,anon,authenticated;
+grant select on public.workspace_procurement_approval_policies to service_role;
+drop policy if exists workspace_procurement_approval_policies_deny_client on public.workspace_procurement_approval_policies;
+create policy workspace_procurement_approval_policies_deny_client on public.workspace_procurement_approval_policies
+  for all to anon,authenticated using(false) with check(false);
+
+create or replace function public.main_workspace_apply_po_approval_policy()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare v_order public.purchase_orders%rowtype; v_policy public.workspace_procurement_approval_policies%rowtype;
+  v_total numeric(18,4); v_require boolean:=true; v_threshold numeric;
+begin
+  select * into v_order from public.purchase_orders
+    where workspace_id=new.workspace_id and id=new.purchase_order_id for update;
+  if not found or v_order.approval_status not in ('pending','not_required') or v_order.approved_snapshot is not null then
+    return new;
+  end if;
+  select * into v_policy from public.workspace_procurement_approval_policies
+    where workspace_id=new.workspace_id;
+  if found then v_require:=v_policy.require_approval; v_threshold:=v_policy.threshold_amount; end if;
+  select coalesce(sum(quantity_ordered*unit_cost),0) into v_total
+    from public.purchase_order_items where workspace_id=new.workspace_id and purchase_order_id=new.purchase_order_id;
+  update public.purchase_orders set approval_status=case
+    when not v_require or (v_threshold is not null and v_total<=v_threshold) then 'not_required'
+    else 'pending' end,updated_at=now()
+  where workspace_id=new.workspace_id and id=new.purchase_order_id;
+  return new;
+end;
+$function$;
+revoke all on function public.main_workspace_apply_po_approval_policy() from public,anon,authenticated;
+drop trigger if exists purchase_order_apply_approval_policy on public.purchase_order_items;
+create trigger purchase_order_apply_approval_policy
+  after insert or update of quantity_ordered,unit_cost on public.purchase_order_items
+  for each row execute function public.main_workspace_apply_po_approval_policy();
+
+create or replace function public.main_workspace_get_procurement_approval_policy(p_workspace_id text)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid(); v_policy public.workspace_procurement_approval_policies%rowtype;
+begin
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  select * into v_policy from public.workspace_procurement_approval_policies where workspace_id=p_workspace_id;
+  if not found then return jsonb_build_object('ok',true,'require_approval',true,'threshold_amount',null); end if;
+  return jsonb_build_object('ok',true,'require_approval',v_policy.require_approval,'threshold_amount',v_policy.threshold_amount);
+end;
+$function$;
+
+create or replace function public.main_workspace_set_procurement_approval_policy(
+  p_workspace_id text,p_require_approval boolean,p_threshold_amount numeric default null
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid(); v_currency text;
+begin
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  if p_require_approval is null or (p_threshold_amount is not null and (p_threshold_amount<0 or p_threshold_amount>999999999999)) then
+    return jsonb_build_object('ok',false,'reason','invalid_approval_policy');
+  end if;
+  insert into public.workspace_procurement_approval_policies(workspace_id,require_approval,threshold_amount,updated_by,updated_at)
+  values(p_workspace_id,p_require_approval,p_threshold_amount,v_user,now())
+  on conflict(workspace_id) do update set require_approval=excluded.require_approval,
+    threshold_amount=excluded.threshold_amount,updated_by=excluded.updated_by,updated_at=now();
+  update public.purchase_orders po set approval_status=case
+    when not p_require_approval or (p_threshold_amount is not null and
+      (select coalesce(sum(i.quantity_ordered*i.unit_cost),0) from public.purchase_order_items i
+        where i.workspace_id=po.workspace_id and i.purchase_order_id=po.id)<=p_threshold_amount) then 'not_required'
+    else 'pending' end,updated_at=now()
+  where po.workspace_id=p_workspace_id and po.approval_status in ('pending','not_required')
+    and po.approved_snapshot is null;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+  values(p_workspace_id,v_user,'procurement.approval_policy.updated','workspace',p_workspace_id,
+    jsonb_build_object('require_approval',p_require_approval,'threshold_amount',p_threshold_amount));
+  return jsonb_build_object('ok',true,'require_approval',p_require_approval,'threshold_amount',p_threshold_amount);
+end;
+$function$;
+
 -- Block receiving until a manager has approved the immutable order snapshot.
 create or replace function public.main_workspace_guard_purchase_receipt_approval()
 returns trigger language plpgsql security definer set search_path=pg_catalog,public
@@ -60,7 +149,7 @@ declare v_approval text;
 begin
   select approval_status into v_approval from public.purchase_orders
     where workspace_id=new.workspace_id and id=new.purchase_order_id for share;
-  if v_approval is distinct from 'approved' then
+  if v_approval not in ('approved','not_required') or v_approval is null then
     raise exception using errcode='23514',message='purchase_order_approval_required';
   end if;
   return new;
@@ -412,7 +501,7 @@ begin
   end if;
   select * into v_order from public.purchase_orders
     where workspace_id=p_workspace_id and id=p_purchase_order_id for share;
-  if not found or v_order.approval_status<>'approved' then
+  if not found or v_order.approval_status not in ('approved','not_required') then
     return jsonb_build_object('ok',false,'reason','approved_purchase_order_required');
   end if;
   v_supplier:=v_order.supplier_id;
@@ -446,12 +535,16 @@ begin
 end;
 $function$;
 
+revoke all on function public.main_workspace_get_procurement_approval_policy(text) from public,anon;
+revoke all on function public.main_workspace_set_procurement_approval_policy(text,boolean,numeric) from public,anon;
 revoke all on function public.main_workspace_review_purchase_order(text,uuid,text,text) from public,anon;
 revoke all on function public.main_workspace_revise_purchase_order(text,uuid,jsonb,integer) from public,anon;
 revoke all on function public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb) from public,anon;
 revoke all on function public.main_workspace_list_procurement_comparison(text) from public,anon;
 revoke all on function public.main_workspace_set_supplier_quote_status(text,uuid,text) from public,anon;
 revoke all on function public.main_workspace_match_supplier_bill(text,uuid,text,date,text,numeric,numeric) from public,anon;
+grant execute on function public.main_workspace_get_procurement_approval_policy(text) to authenticated;
+grant execute on function public.main_workspace_set_procurement_approval_policy(text,boolean,numeric) to authenticated;
 grant execute on function public.main_workspace_review_purchase_order(text,uuid,text,text) to authenticated;
 grant execute on function public.main_workspace_revise_purchase_order(text,uuid,jsonb,integer) to authenticated;
 grant execute on function public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb) to authenticated;
