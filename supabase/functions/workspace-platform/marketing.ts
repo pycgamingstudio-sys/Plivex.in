@@ -71,6 +71,6 @@ export async function marketingReadiness(ctx:any,campaignId:string) {
     if(Deno.env.get("MARKETING_SENDER_WORKSPACE")!==w)blockers.push("Email sender is not configured for this workspace.");
     if(!Deno.env.get("MAIL_FROM") || !Deno.env.get("MARKETING_SENDER_ADDRESS") || !Deno.env.get("BREVO_API_KEY"))blockers.push("Brevo API credentials or sender identity are missing.");
     if(!(Deno.env.get("MARKETING_REVIEWED_CHANNELS")||"").split(",").map(x=>x.trim()).includes(c.data.country_code+"/email"))blockers.push("Email channel has not passed the workspace country/compliance review.");
-  }else blockers.push("Only email campaigns are supported; WhatsApp and other channels are disabled.");
+  }else blockers.push("Only email campaigns are supported; other channels are disabled.");
   return {ok:true,ready:blockers.length===0,channel:t.data.channel,blockers};
 }
