@@ -97,6 +97,23 @@ begin
 end;
 $function$;
 
+create or replace function public.main_workspace_list_einvoice_provider_configs(p_workspace_id text)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid();v_rows jsonb;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object('id',id,'country_code',country_code,'network_code',network_code,
+  'provider_code',provider_code,'environment',environment,'endpoint_url',endpoint_url,
+  'credential_secret_reference',credential_secret_reference,'is_active',is_active,'updated_at',updated_at)
+  order by country_code,provider_code),'[]'::jsonb) into v_rows
+ from public.workspace_einvoice_provider_configs where workspace_id=p_workspace_id;
+ return jsonb_build_object('ok',true,'providers',v_rows);
+end;
+$function$;
+
 create or replace function public.main_workspace_list_einvoice_records(p_workspace_id text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public
 as $function$
@@ -172,9 +189,11 @@ end;
 $function$;
 
 revoke all on function public.main_workspace_set_einvoice_provider_config(text,text,text,text,text,text,text,boolean) from public,anon;
+revoke all on function public.main_workspace_list_einvoice_provider_configs(text) from public,anon;
 revoke all on function public.main_workspace_list_einvoice_records(text) from public,anon;
 revoke all on function public.service_record_workspace_einvoice_provider_result(text,uuid,text,text,jsonb,jsonb,text,text,text,text,timestamptz,jsonb,text) from public,anon,authenticated;
 grant execute on function public.main_workspace_set_einvoice_provider_config(text,text,text,text,text,text,text,boolean) to authenticated;
+grant execute on function public.main_workspace_list_einvoice_provider_configs(text) to authenticated;
 grant execute on function public.main_workspace_list_einvoice_records(text) to authenticated;
 grant execute on function public.service_record_workspace_einvoice_provider_result(text,uuid,text,text,jsonb,jsonb,text,text,text,text,timestamptz,jsonb,text) to service_role;
 
