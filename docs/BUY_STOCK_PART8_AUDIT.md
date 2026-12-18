@@ -1,37 +1,45 @@
 # Buy & Stock — Part 8 implementation audit
 
-**Audit branch:** `feat/buy-stock-tab`  
-**Audit basis:** repository files inspected on 2026-12-18; this is a source audit, not a production verification.
+**Branch:** `feat/buy-stock-tab`  
+**Pull request:** #479  
+**Audit date:** 2026-12-18  
+**Scope:** Source-level audit of the consolidated branch. This is not a production verification.
 
-## Confirmed in the consolidated branch
+## Verified implementation present in source
 
-| Area | Source evidence | Audit result |
+| Area | Evidence | Status |
 |---|---|---|
-| Procurement foundation (Part 2) | `workspace-supplier-portal`, procurement hardening migration, Inventory & Procurement tab | Approved supplier directory, multi-line PO/receipt flow and workspace-scoped idempotent PO creation are present. |
-| Stock counts (Part 3) | Stock-count component and migration | Count creation, line capture, submit, manager/admin approval and stale-snapshot protection are present. |
-| Batch quality (Part 4) | Batch-quality component and migration | Quarantine/recall/reject/release controls, role checks, expiry guard and immutable event history are present. Existing serial traceability component is reused. |
-| Warehouse execution (Part 5) | Warehouse logistics component and migration | Bin hierarchy, putaway, bin transfers, reservation-aware dispatch and immutable bin movement history are present. |
-| Intelligence (Part 6) | Inventory intelligence component and pure helper tests | Deterministic advisory reorder, supplier-history and anomaly signals are present. Reorder only prefills a PO draft; it does not submit a purchase. |
-| Cross-part integration (Part 7) | Part 7 integration test | Source-contract coverage exists for the integrated Inventory & Procurement workspace. It is not a substitute for authenticated browser or production-database testing. |
+| Part 2 procurement foundation | `supabase/migrations/20261217130000_main_workspace_procurement_supplier_po_hardening.sql`, `workspace-supplier-portal`, Inventory & Procurement tab | Approved-supplier PO creation, multi-line orders, idempotency and partial receiving are present. |
+| Part 3 stock counts | `WorkspaceInventoryCounts.jsx`, stock-count migration and tests | Count lifecycle, manager approval and stale-snapshot protection are present in source. |
+| Part 4 traceability and quality | serial traceability, `WorkspaceBatchQualityControls.jsx`, quality migration/test | Serial/batch traceability and audited quarantine/recall/reject/release controls are present in source. |
+| Part 5 warehouse execution | `WorkspaceWarehouseLogistics.jsx`, warehouse migration/test | Bins, putaway, bin movement, reservations and dispatch controls are present in source. |
+| Part 6 intelligence | `src/lib/inventory-intelligence.js` and tests | Deterministic advisory recommendations; purchase-order creation remains a human action. |
+| Part 7 integration | `src/global/tests/buy-stock-part7-integration.test.mjs` | Source-contract coverage for integrated sections and key RPC/UI safeguards. |
+| Part 8 workspace propagation | `IndiaPart4Tab.jsx` and Part 7 integration test | Resolved Main Workspace identity is passed to counts, quality, intelligence and warehouse panels. |
+| Part 8 parent data pagination | `IndiaPart4Tab.jsx` and Part 7 integration test | Seven parent sources use workspace-filtered 1,000-row range pagination; the former 500-row cap is removed. Data is still accumulated in browser memory. |
+| Branch reconciliation | PR #479 head and GitHub compare metadata | The Part 4 migration-test content was reconciled and the branch ancestry merge was added; compare reported no remaining behind commits at the time of the PR update. |
 
-## Part 8 work completed so far
+## Remaining Part 8 implementation gaps
 
-- Fixed workspace-context propagation from the parent Inventory & Procurement tab into Stock Counts, Batch Quality, Inventory Intelligence and Warehouse Logistics panels. Dependent panels now receive the resolved profile workspace ID rather than independently relying on an auth-user object containing it.
-- Added regression assertions for workspace-context propagation and paginated reads.
-- Replaced the branch's shorter Part 4 migration test with the more complete version present on `main`, retaining its privilege, workspace-isolation and immutable-event assertions.
-- Replaced the first-page-only 500-row reads with workspace-filtered 1,000-row range pagination across the seven parent data sources. The UI now loads subsequent pages until the source returns a short page; this removes the prior hard 500-row truncation but still loads the full result set into browser memory.
-- CI was running for the code-equivalent pre-merge commit `0210771aa73b36070f138c4e1680012e871424e3`; a fresh exact-head run is required after the ancestry merge and audit update.
+These are not claimed as delivered:
 
-## Confirmed remaining gaps — not yet implemented
+1. PO lifecycle governance: approval thresholds/routing, immutable approved snapshots, revision/re-approval, rejection and cancellation transitions.
+2. Supplier quote capture and side-by-side normalized comparison.
+3. Supplier bill capture and server-side PO–receipt–bill three-way matching with exception resolution.
+4. Supplier returns, credit-note linkage and auditable disposition.
+5. Server-side aggregation/cursor pagination for very large tenants; browser-side full-result accumulation is not the enterprise-scale endpoint.
+6. Versioned public inventory APIs, scoped API credentials, signed/replay-safe webhooks and ERP/POS/e-commerce adapters.
+7. Enterprise multi-entity/delegated facility permissions beyond the existing workspace membership model.
+8. Repeatable high-volume/concurrency benchmarks, cross-tenant security tests, import dry-runs and backup/restore drills.
+9. Full Parts 1–7 acceptance trace to exact source history, migration replay evidence and authenticated end-to-end browser tests.
 
-1. Procurement governance: PO approval/revision history, supplier quotation comparison and PO–receipt–supplier-bill three-way matching are not demonstrated by the inspected Part 2 code.
-2. Returns and supplier credit notes: no end-to-end Part 8 implementation was confirmed in the inspected branch files.
-3. Enterprise scale: the parent Inventory & Procurement screen currently loads at most 500 rows per source using a hard `.limit(500)`. This is a known completeness/performance boundary; the intelligence view explicitly describes its analysis as sample-bounded. Enterprise-safe server pagination and large-data reporting remain required.
-4. Integrations: no completed versioned public inventory API, signed inventory webhooks, ERP/POS/e-commerce connector lifecycle or replay-safe sync was confirmed as Part 8 work.
-5. Enterprise operations: multi-entity permissions, delegated facility/3PL access, staged data migration, load tests, restore drills and operational SLO evidence remain acceptance requirements, not delivered capabilities.
-6. Part 1 baseline: the current PR does not introduce a separate Part 1 implementation file or progress report. Its exact inventory/sales foundation must be traced to the pre-existing base before claiming the entire Parts 1–7 history is fully audited.
-7. Branch ancestry: `feat/buy-stock-tab` was one commit behind `main`. The differing Part 4 migration-test content has been copied into the branch, but the branch ancestry itself still needs a verified reconciliation. Do not infer it is resolved from matching file contents alone.
+## Current verification snapshot
 
-## Safety boundary
+- CI run `50233280453` was in progress on branch head `4571209c086c6355f691c25d1e1942effd365aef` when checked.
+- In that run, the Part 4 and Part 5 migration test steps had completed successfully; the corresponding jobs had not yet fully completed at the time of the snapshot.
+- Build and global test steps had completed successfully up to the in-progress job steps shown by GitHub; the overall CI result was not yet final.
+- The branch is a proposal only. No production migration, production data mutation, Edge Function deployment or PR merge was performed.
 
-No production database migration, live stock mutation, Edge Function deployment or PR merge was performed as part of this audit. No enterprise-scale, latency, availability, certification or customer-readiness claim is made.
+## Acceptance rule
+
+Part 8 is complete only when the remaining in-scope workflows above are implemented with workspace-safe server-side authorization, additive migrations, regression/integration tests, and successful checks on the exact final PR head. Performance, availability, certification and customer-readiness claims require separate measured evidence.
