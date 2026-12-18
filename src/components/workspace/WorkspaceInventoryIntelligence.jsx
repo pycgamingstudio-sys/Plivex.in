@@ -3,7 +3,6 @@ import { formatMoney } from "@/lib/currency";
 import { buildInventoryIntelligence } from "@/lib/inventory-intelligence.js";
 
 const number = (value) => Number(value || 0);
-const dayMs = 86400000;
 const dateKey = (value) => String(value || "").slice(0, 10);
 const label = (value) => String(value || "").replaceAll("_", " ");
 const panel = "rounded-xl border border-slate-200 bg-white p-4";
@@ -43,7 +42,7 @@ export default function WorkspaceInventoryIntelligence({
     </div>
 
     <div className={panel}>
-      <h4 className="font-bold text-slate-900">AI procurement assistant</h4>
+      <h4 className="font-bold text-slate-900">Procurement decision assistant</h4>
       <p className="mt-1 text-xs text-slate-500">Transparent rule-based recommendations; signals are not a substitute for reviewing supplier quotes or demand changes.</p>
       {recommendation ? <div className="mt-3 rounded-lg border border-blue-100 bg-blue-50/60 p-3">
         <p className="text-sm font-semibold text-slate-900">Priority: review replenishment for {recommendation.name}</p>
