@@ -1,5 +1,5 @@
 import { Link, useLocation } from "react-router-dom"
-import { House, ReceiptText, Users, Landmark, LayoutGrid } from "lucide-react"
+import { House, ReceiptText, Users, Landmark, LayoutGrid, ClipboardCheck } from "lucide-react"
 import { canAccessTab } from "@/lib/roles"
 import { byModule, modules } from "@/lib/moduleRegistry"
 
@@ -8,6 +8,7 @@ export const primaryLinks = [
   { id: "sales", to: byModule.invoices.route, label: "Sales", Icon: ReceiptText, tab: "sales" },
   { id: "customers", to: byModule.crm.route, label: "Customers", Icon: Users, tab: "crm" },
   { id: "money", to: byModule.books.route, label: "Money", Icon: Landmark, tab: "books" },
+  { id: "approvals", to: "/workspace/approvals", label: "Approvals", Icon: ClipboardCheck },
   { id: "apps", to: "/workspace/apps", label: "Apps", Icon: LayoutGrid },
 ]
 
@@ -34,7 +35,7 @@ export default function MobileWorkspaceNav({ role, section, desktop = false }) {
     ["/workspace/reconciliation", "money"], ["/tax-summary", "money"],
     ["/inventory-procurement", "apps"], ["/workspace/stock", "apps"],
     ["/workspace/warehouses", "apps"], ["/workspace/purchase", "apps"],
-    ["/workspace/hr", "apps"], ["/workspace/tasks", "apps"],
+    ["/workspace/hr", "apps"], ["/workspace/tasks", "apps"], ["/workspace/approvals", "approvals"],
     ["/workspace/reports", "apps"], ["/workspace/import", "apps"],
     ["/workspace/brief", "apps"], ["/workspace/signals", "apps"],
     ["/workspace/apps", "apps"], ["/platform/integrations/whatsapp-cloud", "apps"],
