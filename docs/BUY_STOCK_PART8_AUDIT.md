@@ -17,18 +17,22 @@
 | Part 7 integration | `src/global/tests/buy-stock-part7-integration.test.mjs` | Source-contract coverage for integrated sections and key RPC/UI safeguards. |
 | Part 8 workspace propagation | `IndiaPart4Tab.jsx` and Part 7 integration test | Resolved Main Workspace identity is passed to counts, quality, intelligence and warehouse panels. |
 | Part 8 parent data pagination | `IndiaPart4Tab.jsx` and Part 7 integration test | Seven parent sources use workspace-filtered 1,000-row range pagination; the former 500-row cap is removed. Data is still accumulated in browser memory. |
-| Supplier returns backend | `supabase/migrations/20261218160000_main_workspace_supplier_purchase_returns.sql` | Workspace-scoped, idempotent return creation, received-quantity guard, stock movement and audit event, plus optional credit-note reference are present in the migration. UI workflow and accounting settlement are not confirmed. |
+| Supplier returns | `WorkspaceSupplierPurchaseReturns.jsx`, Part 8 supplier-return migration and integration script | Workspace-scoped, idempotent returns, receipt quantity guard, stock movement, audit event and UI history. Credit-note reference is evidence only; payable settlement remains in accounting. |
+| PO approval and revision | `WorkspaceProcurementGovernance.jsx`, `20261218170000_main_workspace_procurement_governance.sql` | New POs default to pending approval; receiving is blocked until approval; approved line snapshots are frozen while receipt quantity updates remain allowed; revision requests can be resubmitted at a new revision. |
+| Supplier quotation capture | Procurement control centre and Part 8 governance migration | Approved-supplier quote capture stores currency, item quantity, unit price, tax, lead time and terms; comparison register displays captured quotes without FX conversion. |
+| Supplier bill match | Procurement control centre and Part 8 governance migration | Records PO total, received value and bill total; flags currency/amount variances. This is a procurement control result, not an accounting posting. |
+| Governance regression coverage | `supabase/tests/main-workspace-procurement-governance.integration.sql`, `scripts/part8-supplier-purchase-returns-migration-test.sql` | Migration replay script now includes runtime checks for approval snapshot, quote creation, bill matching, revision resubmission and approved-line immutability. CI job is wired to run the script. |
 | Branch reconciliation | GitHub compare `main...feat/buy-stock-tab` | `ahead_by=90`, `behind_by=0`; merge base equals current `main` SHA `1e3c6045396c95d1a6d9535f45afdae3f5188983`. |
 
 ## Remaining Part 8 implementation gaps
 
 These are not claimed as delivered:
 
-1. PO lifecycle governance: approval thresholds/routing, immutable approved snapshots, revision/re-approval, rejection and cancellation transitions.
-2. Supplier quote capture and side-by-side normalized comparison.
-3. Supplier bill capture and server-side PO–receipt–bill three-way matching with exception resolution.
+1. Configurable approval thresholds and multi-step routing; current Part 8 requires approval for every newly created PO, while legacy POs retain their prior approved state. Rejected orders are cancelled; revision resubmission is supported.
+2. Quote status decision workflow (shortlist/accept/reject), true side-by-side comparison, and FX normalization. Quotes are currently displayed with their explicit currency to avoid false cross-currency comparisons.
+3. Bill-line matching and a dedicated variance-resolution workflow. Current matching compares aggregate PO value, received value and declared bill total.
 4. Supplier returns, credit-note linkage and auditable disposition.
-5. Server-side aggregation/cursor pagination for very large tenants; browser-side full-result accumulation is not the enterprise-scale endpoint.
+5. Server-side aggregation/cursor pagination for very large tenants; browser-side range pagination still accumulates parent records in memory.
 6. Versioned public inventory APIs, scoped API credentials, signed/replay-safe webhooks and ERP/POS/e-commerce adapters.
 7. Enterprise multi-entity/delegated facility permissions beyond the existing workspace membership model.
 8. Repeatable high-volume/concurrency benchmarks, cross-tenant security tests, import dry-runs and backup/restore drills.
@@ -36,7 +40,7 @@ These are not claimed as delivered:
 
 ## Current verification snapshot
 
-- CI run `50233280453` was in progress on branch head `4571209c086c6355f691c25d1e1942effd365aef`; the audit refresh commit is newer and has no workflow run returned yet.
+- Part 8 governance migration replay is now included in `scripts/part8-supplier-purchase-returns-migration-test.sql` and the dedicated CI job. Exact-head CI result must be checked after GitHub Actions starts for the latest commit.
 - In that run, the Part 4 and Part 5 migration test steps had completed successfully; the corresponding jobs had not yet fully completed at the time of the snapshot.
 - Build and global test steps had completed successfully up to the in-progress job steps shown by GitHub; the overall CI result was not yet final.
 - The branch is a proposal only. No production migration, production data mutation, Edge Function deployment or PR merge was performed.
