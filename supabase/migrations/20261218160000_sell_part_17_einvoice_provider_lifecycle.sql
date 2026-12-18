@@ -122,7 +122,8 @@ $function$;
 
 create or replace function public.service_record_workspace_einvoice_provider_result(
  p_workspace_id text,p_record_id uuid,p_status text,p_provider_submission_id text,
- p_response_metadata jsonb,p_validation_errors jsonb,p_signed_archive_path text,p_content_sha256 text
+ p_response_metadata jsonb,p_validation_errors jsonb,p_signed_archive_path text,p_content_sha256 text,
+ p_irn text,p_acknowledgement_number text,p_acknowledgement_date timestamptz,p_signed_invoice jsonb,p_signed_qr_code text
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public
 as $function$
 declare v_record public.workspace_einvoice_records%rowtype;v_event text;
@@ -130,8 +131,52 @@ begin
  if p_status not in ('submitted','acknowledged','rejected','failed')
    or jsonb_typeof(coalesce(p_response_metadata,'{}'::jsonb))<>'object'
    or jsonb_typeof(coalesce(p_validation_errors,'[]'::jsonb))<>'array'
-   or (p_content_sha256 is not null and p_content_sha256 !~ '^[0-9a-f]{64}$')
-   or (p_signed_archive_path is not null and length(p_signed_archive_path)>500) then
+   or (p_content_sha256 is not null and p_content_sha256 !~ '^[0-9a-f]{64}
+   return jsonb_build_object('ok',false,'reason','invalid_provider_result');
+ end if;
+ select * into v_record from public.workspace_einvoice_records
+ where workspace_id=p_workspace_id and id=p_record_id for update;
+ if not found then return jsonb_build_object('ok',false,'reason','einvoice_record_not_found'); end if;
+ if v_record.status in ('acknowledged','cancelled') then
+   return jsonb_build_object('ok',false,'reason','einvoice_record_final');
+ end if;
+ update public.workspace_einvoice_records set status=p_status,
+   provider_submission_id=coalesce(p_provider_submission_id,provider_submission_id),
+   response_metadata=coalesce(p_response_metadata,'{}'::jsonb),
+   validation_errors=coalesce(p_validation_errors,'[]'::jsonb),
+   submitted_at=case when p_status='submitted' then coalesce(submitted_at,now()) else submitted_at end,
+   rejected_at=case when p_status='rejected' then now() else null end,
+   signed_archive_path=coalesce(p_signed_archive_path,signed_archive_path),
+   content_sha256=coalesce(p_content_sha256,content_sha256),irn=coalesce(p_irn,irn),
+   acknowledgement_number=coalesce(p_acknowledgement_number,acknowledgement_number),
+   acknowledgement_date=coalesce(p_acknowledgement_date,acknowledgement_date),
+   signed_invoice=coalesce(p_signed_invoice,signed_invoice),signed_qr_code=coalesce(p_signed_qr_code,signed_qr_code),
+   submission_attempts=submission_attempts+case when p_status in ('submitted','failed') then 1 else 0 end,
+   updated_by=null,updated_at=now()
+ where workspace_id=p_workspace_id and id=p_record_id;
+ v_event:=case p_status when 'submitted' then 'submitted' when 'acknowledged' then 'acknowledged'
+   when 'rejected' then 'rejected' else 'failed' end;
+ insert into public.workspace_einvoice_submission_events(workspace_id,einvoice_record_id,event_type,
+   provider_code,provider_event_id,response_metadata,validation_errors,content_sha256)
+ values(p_workspace_id,p_record_id,v_event,v_record.provider,p_provider_submission_id,
+   coalesce(p_response_metadata,'{}'::jsonb),coalesce(p_validation_errors,'[]'::jsonb),p_content_sha256);
+ return jsonb_build_object('ok',true,'status',p_status);
+end;
+$function$;
+
+revoke all on function public.main_workspace_set_einvoice_provider_config(text,text,text,text,text,text,text,boolean) from public,anon;
+revoke all on function public.main_workspace_list_einvoice_records(text) from public,anon;
+revoke all on function public.service_record_workspace_einvoice_provider_result(text,uuid,text,text,jsonb,jsonb,text,text,text,text,timestamptz,jsonb,text) from public,anon,authenticated;
+grant execute on function public.main_workspace_set_einvoice_provider_config(text,text,text,text,text,text,text,boolean) to authenticated;
+grant execute on function public.main_workspace_list_einvoice_records(text) to authenticated;
+grant execute on function public.service_record_workspace_einvoice_provider_result(text,uuid,text,text,jsonb,jsonb,text,text,text,text,timestamptz,jsonb,text) to service_role;
+
+commit;
+)
+   or (p_signed_archive_path is not null and length(p_signed_archive_path)>500)
+   or (p_signed_invoice is not null and jsonb_typeof(p_signed_invoice)<>'object')
+   or (p_status='acknowledged' and (nullif(btrim(coalesce(p_irn,'')),'') is null
+     or nullif(btrim(coalesce(p_acknowledgement_number,'')),'') is null or p_acknowledgement_date is null)) then
    return jsonb_build_object('ok',false,'reason','invalid_provider_result');
  end if;
  select * into v_record from public.workspace_einvoice_records
