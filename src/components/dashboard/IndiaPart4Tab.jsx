@@ -174,7 +174,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   };
 
   const useReorderSuggestion=(item)=>{
-    setPo(current=>({...current,items:[{stockId:item.id,quantity:String(item.suggested),unitCost:String(item.purchase_cost||"") }]}));
+    setPo(current=>({...current,supplierId:"",supplier:"",reference:"",expected:"",notes:"",items:[{stockId:item.id,quantity:String(item.suggested),unitCost:String(item.purchase_cost||"") }]}));
     setTab("purchasing");
     setShowOrderForm(true);
   };
