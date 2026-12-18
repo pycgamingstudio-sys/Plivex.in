@@ -120,9 +120,9 @@ insert into public.warehouses(id,workspace_id,name) values
 insert into public.suppliers(id,workspace_id,supplier_name,status) values
  ('90000000-0000-4000-8000-000000000001','ws-a','Approved Supplier','approved'),
  ('90000000-0000-4000-8000-000000000002','ws-b','Other Supplier','approved');
-insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_id,supplier_reference) values
- ('30000000-0000-4000-8000-000000000001','ws-a','Approved Supplier','90000000-0000-4000-8000-000000000001','PO-1'),
- ('30000000-0000-4000-8000-000000000002','ws-b','Other Supplier','90000000-0000-4000-8000-000000000002','PO-2');
+insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_id,supplier_reference,created_by) values
+ ('30000000-0000-4000-8000-000000000001','ws-a','Approved Supplier','90000000-0000-4000-8000-000000000001','PO-1','00000000-0000-4000-8000-000000000001'),
+ ('30000000-0000-4000-8000-000000000002','ws-b','Other Supplier','90000000-0000-4000-8000-000000000002','PO-2','00000000-0000-4000-8000-000000000001');
 insert into public.purchase_order_items(id,workspace_id,purchase_order_id,stock_id,quantity_ordered,quantity_received,unit_cost) values
  ('40000000-0000-4000-8000-000000000001','ws-a','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',10,10,5),
  ('40000000-0000-4000-8000-000000000002','ws-b','30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002',7,7,8);
