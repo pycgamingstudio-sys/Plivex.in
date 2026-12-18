@@ -86,3 +86,7 @@ See MODULE-OWNERSHIP.md, WORKSPACE-LIFECYCLE.md and AI-REFACTOR-PLAYBOOK.md.
 - Current active large orchestrators: `src/pages/Home.jsx` (~59 KB), `src/components/dashboard/SalesTab.jsx` (~35 KB), `supabase/functions/assistant-chat/index.ts` (~146 KB), and `supabase/functions/assistant-confirm/index.ts` (~81 KB). Continue extracting only cohesive responsibilities with focused tests.
 - `src/components/global/GlobalPart4Panel.jsx`, `GlobalInvoicesPanel.jsx`, and `GlobalEnterprisePanel.jsx` are legacy standalone GlobalApp surfaces, not targets for new Main Workspace feature work. Their size is not a reason to refactor them before the legacy deployment/route audit.
 - Legacy-only Global Workspace UI panels under `src/components/global/Global*Panel.jsx` are not the active unified dashboard implementation. See RETIRED-LEGACY.md before touching them.
+
+## Main Workspace tax gateway
+
+TaxLookup in src/components/workspace/ calls supabase/functions/tax-api-integration/. The invoice and quotation consumers share _shared/tax/api-tax-source-router.mjs. Run `npm run test:tax-vault` on Node 24 and follow the [release gate](../TAX-VAULT-GO-LIVE.md).

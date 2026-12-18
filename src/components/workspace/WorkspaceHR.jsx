@@ -1,3 +1,4 @@
+import TaxLookup from "@/components/workspace/TaxLookup";
 import { ErrorState } from "@/components/ui/workspace";
 import {useEffect,useRef,useState} from "react";
 import {Link,useSearchParams} from "react-router-dom";
@@ -22,12 +23,16 @@ const queries=[
 ];
 export function PayrollCard({ home = false, onRetry } = {}){
  const {user}=useAuth();const [r,set]=useState(null);
- useEffect(()=>{let live=true;if(user?.workspace_id)supabase.from("workspace_hr_payroll_runs").select("id,period,status").eq("workspace_id",user.workspace_id).neq("status","finalized").order("period").limit(3).then(x=>{if(live)set(x);});return()=>{live=false;};},[user?.workspace_id]);
+ useEffect(()=>{let live=true;set(null);if(user?.workspace_id&&user?.country_code)supabase.from("workspace_hr_payroll_runs").select("id,period,status").eq("workspace_id",user.workspace_id).eq("country_code",user.country_code).neq("status","finalized").order("period").limit(3).then(x=>{if(live)set(x);});return()=>{live=false;};},[user?.workspace_id,user?.country_code]);
  if (r?.error && home) return null;
   if (r?.error && onRetry) return <ErrorState message="Could not load this summary." onRetry={onRetry} />;
   return <section className={panel}><h2>Payroll</h2>{!r?<p>Checking payroll…</p>:r.error?<p>Payroll unavailable.</p>:r.data?.length?r.data.map(x=><p key={x.id}><Link to={"/workspace/payroll?run="+x.id}>{x.period} · {x.status.replaceAll("_"," ")}</Link></p>):<p>No open payroll runs.</p>}<div className="flex flex-wrap gap-3"><Link to="/workspace/payroll" className="text-violet-700 underline">Open Payroll workspace</Link><Link to="/workspace/hr" className="text-violet-700 underline">Human Resources</Link></div></section>;
 }
 export function WorkspacePayroll(){
+ const {user}=useAuth();
+ return <PayrollByWorkspace key={[user?.workspace_id,user?.country_code,user?.currency_code].join("|")}/>;
+}
+function PayrollByWorkspace(){
  const {user}=useAuth(), ws=user?.workspace_id;const [params]=useSearchParams();
  const [data,setData]=useState(null),[reload,refresh]=useState(0),[notice,setNotice]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[country,setCountry]=useState("");
  const keys=useRef(new Map());
@@ -35,17 +40,20 @@ export function WorkspacePayroll(){
   const lookup=queries.map(([,table,cols])=>supabase.from(table).select(cols).eq("workspace_id",ws).order("created_at",{ascending:false}).limit(300));
   Promise.all([...lookup,
    supabase.from("accounting_accounts").select("id,name,account_type").eq("workspace_id",ws).eq("is_active",true),
-   supabase.from("workspace_settings").select("country_code").eq("workspace_id",ws).maybeSingle()
+   supabase.from("workspace_settings").select("country_code,currency_code").eq("workspace_id",ws).maybeSingle()
   ]).then(rows=>{
    if(!live)return;
    if(rows.slice(0,queries.length).some(r=>r.error) || rows[queries.length+1].error)setError("Some payroll records or workspace settings could not load. Check your access and retry.");
-   setCountry(rows[queries.length+1].data?.country_code||"");
+   const settings=rows[queries.length+1].data;
+   const matches=settings?.country_code===user?.country_code&&settings?.currency_code===user?.currency_code;
+   setCountry(matches?settings?.country_code:"");
+   if(!matches)setError("Refresh your workspace country and currency before opening payroll.");
    const out=Object.fromEntries(queries.map(([k],i)=>[k,rows[i].data||[]]));
    const accounts=rows[queries.length].data||[];
    out.expenses=accounts.filter(a=>a.account_type==="expense");out.liabilities=accounts.filter(a=>a.account_type==="liability");
    out.kinds=["PF","ESI","PT","TDS"].map(id=>({id,name:id}));setData(out);
   });return()=>{live=false;};
- },[ws,reload]);
+ },[ws,reload,user?.country_code,user?.currency_code]);
  const run=async(cmd,v={})=>{
   const stamp=JSON.stringify([ws,cmd,v]);if(!keys.current.has(stamp))keys.current.set(stamp,crypto.randomUUID());
   setBusy(true);setError("");setNotice("");
@@ -58,10 +66,10 @@ export function WorkspacePayroll(){
      <option value="">Select</option>{data[type].map(o=><option key={o.id} value={o.id}>{o.name||o.period||o.id}</option>)}</select>:
      <input name={key} className={field} type={type||"text"} step={type==="number"?"any":undefined} required={!optional}/>}</label>)}
    <Button disabled={busy}>Save {label.toLowerCase()}</Button></form></details>;};
- if(!country) return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><p>Loading payroll workspace…</p>{error&&<p role="alert">{error}</p>}<button className="rounded-lg border px-3 py-2" onClick={()=>refresh(x=>x+1)}>Retry</button></div>;
- if(country==="AE") return <div className="mx-auto max-w-5xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><WorkspaceUAEPayroll workspaceId={ws}/></div>;
- if(country!=="IN") return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><section className={panel}><p>Payroll calculation is not enabled for this country yet ({country}). Plivex will not apply another country's tax or payroll rules here.</p><p className="text-sm text-slate-600">A reviewed country-specific employee payroll engine and current statutory sources are required before calculations can be enabled.</p></section></div>;
- return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll · India</h1>
+ if(!country||country!==user?.country_code) return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><p>Loading payroll workspace…</p>{error&&<p role="alert">{error}</p>}<button className="rounded-lg border px-3 py-2" onClick={()=>refresh(x=>x+1)}>Retry</button></div>;
+ if(country==="AE") return <div className="mx-auto max-w-5xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><TaxLookup payroll /><WorkspaceUAEPayroll workspaceId={ws}/></div>;
+ if(country!=="IN") return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><TaxLookup payroll /><section className={panel}><p>Payroll calculation is not enabled for this country yet ({country}). Plivex will not apply another country's tax or payroll rules here.</p><p className="text-sm text-slate-600">A reviewed country-specific employee payroll engine and current statutory sources are required before calculations can be enabled.</p></section></div>;
+ return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll · India</h1><TaxLookup payroll />
   {error&&<p role="alert">{error} <button onClick={()=>refresh(x=>x+1)}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
   {!data?<p>Loading HR records…</p>:<>
    <section className={panel}><h2>Payslips</h2>{!data.slips.length?<p>No payslips available.</p>:data.slips.filter(s=>!params.get("employee") || params.get("employee")===s.employee_id).map(s=><details key={s.id}><summary>{data.employees.find(e=>e.id===s.employee_id)?.name} · net {user?.currency_code} {s.net} · {s.published_at?"Published":"Review"}</summary><p>Gross {s.gross} · deductions {s.deductions} · employer contribution {s.employer_cost}</p>

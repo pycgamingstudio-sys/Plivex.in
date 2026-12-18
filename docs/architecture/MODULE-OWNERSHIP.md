@@ -54,3 +54,7 @@ Before creating a module, identify its existing owner and confirm whether a cano
 | Capability | Additional focused owner | Ownership rule |
 | --- | --- | --- |
 | On-demand tax API integration and cache vault | `supabase/functions/tax-api-integration/index.ts`, `supabase/functions/_shared/tax-api-integration-core.mjs`, `supabase/migrations/20261215000400_part2_api_integration_cache_vault.sql` | The Edge Function authenticates and resolves Main Workspace membership; providers and cache/quota writes remain server-side. Keep tax-rate reference data separate from product taxability and existing invoice calculation rules. |
+
+## Main Workspace tax gateway
+
+TaxLookup in src/components/workspace/ calls supabase/functions/tax-api-integration/. The invoice and quotation consumers share _shared/tax/api-tax-source-router.mjs. Run `npm run test:tax-vault` on Node 24 and follow the [release gate](../TAX-VAULT-GO-LIVE.md).

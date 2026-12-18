@@ -28,7 +28,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
       noTaxConfirmed: false,
       priceMode: "exclusive",
       indiaSupplyType: "INTRA",
-      taxCode: "GST_18",
+      taxCode: countryCode === "IN" ? "GST_18" : null,
       placeOfSupply: "",
       placeOfSupplyConfirmed: false,
       taxCategory: "",
@@ -46,6 +46,8 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
     globalTax: { ...config, mode: selectedMode, ...patch, countryCode },
   }));
   const updateJurisdiction = (key, value) => update({
+    taxDetailsConfirmed: false, nexusConfirmed: false, productTaxabilityConfirmed: false, collectionObligationAttested: false,
+    components: (config.components || []).filter(item => item.id !== "reviewed-rate"),
     destinationJurisdiction: { ...(config.destinationJurisdiction || {}), [key]: value },
   });
   const updateComponent = (id, patch) => update({
@@ -182,6 +184,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
             ? (isUS ? "The Supabase baseline resolves the selected state only; local city, county and special-district taxes are not included." : "The Supabase baseline combines applicable provincial GST/HST/PST/QST rows. Product-specific exceptions may still apply.")
             : "US baseline covers the selected state only, not local city, county or special-district taxes. Canadian baseline combines province-level GST/HST/PST/QST components; fractional Quebec QST is supported, while product-specific PST exceptions remain outside this baseline. Manual rates are user-entered and unverified."}</p>
           <div className="mt-3 grid gap-3 sm:grid-cols-2">
+            <label className={labelClass}>{isUS ? "Destination ZIP" : "Destination postal code"}<input className={fieldClass} maxLength={8} value={config.destinationJurisdiction?.postalCode || ""} onChange={(e) => updateJurisdiction("postalCode", e.target.value.toUpperCase())} /></label>
             {isUS ? <>
               <label className={labelClass}>Destination state code<input className={fieldClass} maxLength={8} value={config.destinationJurisdiction?.state || ""} onChange={(e) => updateJurisdiction("state", e.target.value.toUpperCase())} placeholder="e.g. CA" /></label>
               <label className={labelClass}>Destination county<input className={fieldClass} maxLength={100} value={config.destinationJurisdiction?.county || ""} onChange={(e) => updateJurisdiction("county", e.target.value)} /></label>
@@ -196,6 +199,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
               <input className={fieldClass} value={workspaceProfile?.registeredJurisdiction || ""} readOnly />
             </label>
           </div>
+          {isUS && [["nexusConfirmed","I confirmed nexus in the destination state."],["productTaxabilityConfirmed","I confirmed product taxability for this destination."]].map(([key,label]) => <label key={key} className="mt-3 flex items-start gap-2"><input className="size-5" type="checkbox" checked={config[key] === true} onChange={e=>update({[key]:e.target.checked})}/>{label}</label>)}
           <label className="mt-3 flex items-start gap-2"><input type="checkbox" checked={config.collectionObligationAttested === true} onChange={(e) => update({ collectionObligationAttested: e.target.checked })} /><span>I attest that I have checked whether this business must collect tax in this destination jurisdiction. Plivex does not independently verify nexus or collection obligations.</span></label>
         </div>
       )}

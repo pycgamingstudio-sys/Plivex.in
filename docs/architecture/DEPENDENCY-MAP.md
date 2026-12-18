@@ -91,15 +91,15 @@ pg_cron (every six hours)
 Authenticated Main Workspace user action
   └─ tax-api-integration (verify_jwt=true; server resolves profiles.workspace_id + active workspace_members)
        ├─ TaxAutomator (US/CA sales-tax rate lookup)
-       ├─ Avatcado (GB/AU VAT/GST rate lookup)
+       ├─ Avatcado (GB/AU rates and eligible registry checks)
        ├─ rel.tax (seven-country income/take-home calculation)
-       └─ CacheVaultService
+       └─ tax-api-integration/gateway.ts
             ├─ api_cache_vault (workspace/provider/input SHA-256 identity, 30-day TTL)
-            ├─ api_usage_monthly (atomic per-workspace quota reservation)
-            └─ api_cache_incidents (minimal provider error telemetry)
+            ├─ api_usage_monthly (atomic shared provider quota reservation)
+            └─ audit_logs (append-only request outcomes)
 ```
 
-**Invariant:** provider credentials and all cache/quota tables are server-only. Fresh cache hits never call providers. Expired entries refresh under an atomic lease; provider failure or quota exhaustion returns an existing stale payload with an explicit degraded marker. Avatcado rates are reference data, not product taxability rules. The TaxAutomator project-ID header remains subject to account OpenAPI confirmation.
+**Invariant:** provider credentials and all cache/quota tables are server-only. Fresh cache hits never call providers. Expired entries refresh under an atomic lease; provider failure or quota exhaustion returns an existing stale payload with an explicit degraded marker. Avatcado rates are reference data, not product taxability rules. TaxAutomator project_id must match the configured project before caching.
 
 ## Direction of dependency
 

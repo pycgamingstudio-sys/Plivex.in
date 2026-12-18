@@ -132,3 +132,20 @@ test("seven-country tax routing keeps India, UAE and Singapore on the internal e
   for (const country of ["GB", "US", "CA", "AU"]) assert.equal(getTaxRateSource(country), "api");
   assert.equal(getTaxRateSource("FR"), "unsupported");
 });
+
+test("gateway v2 requires matching non-degraded country and postal evidence",async()=>{
+ const original=globalThis.fetch;
+ const payload={ok:true,country_code:"CA",domain:"rate",meta:{cache_status:"HIT_FRESH",provider:"taxautomator",degraded:false},data:{rate_percent:13,state_code:"ON"}};
+ const lookup=()=>resolveApiTaxRate({...input,countryCode:"CA",currencyCode:"CAD",jurisdictionId:"ON",postalCode:"K1A0B1"});
+ globalThis.fetch=async()=>Response.json(payload);
+ try{
+   assert.equal((await lookup()).component.rateBps,1300);
+   payload.meta.degraded=true;
+   assert.equal(await lookup(),null);
+   payload.meta.degraded=false;
+   payload.data.state_code="QC";
+   assert.equal(await lookup(),null);
+   payload.country_code="US";
+   assert.equal(await lookup(),null);
+ }finally{globalThis.fetch=original}
+});

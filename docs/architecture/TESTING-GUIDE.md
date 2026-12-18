@@ -58,3 +58,7 @@ Use docs/architecture/AI-TASK-BENCHMARK.md to evaluate real AI sessions. The ben
 - A successful build does not prove every function path or authorization rule is correct.
 - A source-level import map is not a complete runtime call graph; webhooks, schedules, external providers and stored URLs must be audited separately.
 - Record skipped checks as skipped. Never describe an unrun or pending check as passed.
+
+## Main Workspace tax gateway
+
+TaxLookup in src/components/workspace/ calls supabase/functions/tax-api-integration/. The invoice and quotation consumers share _shared/tax/api-tax-source-router.mjs. Run `npm run test:tax-vault` on Node 24 and follow the [release gate](../TAX-VAULT-GO-LIVE.md).
