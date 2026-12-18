@@ -14,7 +14,10 @@ export default function InvoiceNavigation() {
   const { pathname, search } = useLocation()
   const { canAccessRoute, canAccessTab } = useRole()
   const searchParams = new URLSearchParams(search);
-  const views = defaultViews;
+  const reminderMode = pathname === "/workspace/reminders" || (pathname === "/invoice-history" && searchParams.get("view") === "reminders");
+  const views = reminderMode
+    ? [["All", "/workspace/reminders"], ["History", "/invoice-history?view=reminders"], ...defaultViews.slice(1)]
+    : defaultViews;
   const current = pathname === "/invoice-history" && searchParams.get("view") === "drafts"
     ? "/invoice-history?view=drafts" : pathname === "/invoice-history" && searchParams.get("view") === "reminders"
       ? "/invoice-history?view=reminders" : ["/", "/dashboard"].includes(pathname) ? "/workspace/sales" : pathname
