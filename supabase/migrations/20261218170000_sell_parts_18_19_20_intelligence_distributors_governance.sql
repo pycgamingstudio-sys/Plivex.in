@@ -19,7 +19,7 @@ set search_path=pg_catalog,public
 as $function$
 declare
  v_user uuid:=auth.uid();v_monthly jsonb;v_customers jsonb;v_products jsonb;
- v_summary jsonb;v_forecast jsonb;v_currency text;
+ v_summary jsonb;v_forecast jsonb;v_demand jsonb;v_currency text;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
   return jsonb_build_object('ok',false,'reason','forbidden');
@@ -58,15 +58,28 @@ begin
 
  select jsonb_build_object(
   'invoice_count',count(*) filter(where not i.is_draft and lower(coalesce(i.status,'')) not in ('cancelled','canceled','draft','void')),
-  'invoice_total',coalesce(sum(i.total) filter(where not i.is_draft and lower(coalesce(i.status,'')) not in ('cancelled','canceled','draft','void')),0),
   'paid_invoice_count',count(*) filter(where not i.is_draft and lower(i.status)='paid'),
   'open_invoice_count',count(*) filter(where not i.is_draft and lower(coalesce(i.status,'')) not in ('paid','cancelled','canceled','draft','void')),
   'sales_order_count',(select count(*) from public.sales_orders o where o.workspace_id=p_workspace_id
-    and o.order_date between p_from and p_to and lower(coalesce(o.status,'')) not in ('cancelled','void','draft')),
-  'sales_order_total',(select coalesce(sum(o.total),0) from public.sales_orders o where o.workspace_id=p_workspace_id
     and o.order_date between p_from and p_to and lower(coalesce(o.status,'')) not in ('cancelled','void','draft'))
  ) into v_summary
  from public.invoices i where i.workspace_id=p_workspace_id and i.issue_date between p_from and p_to;
+
+ select coalesce(jsonb_agg(jsonb_build_object('currency',x.currency,'invoice_total',x.invoice_total,
+  'sales_order_total',x.sales_order_total) order by x.currency),'[]'::jsonb) into v_demand
+ from (
+  select c.currency,coalesce(i.invoice_total,0) invoice_total,coalesce(o.sales_order_total,0) sales_order_total
+  from (select distinct upper(coalesce(currency,v_currency,'UNK')) currency from public.invoices
+    where workspace_id=p_workspace_id and issue_date between p_from and p_to and not is_draft
+    union select distinct upper(coalesce(currency_code,v_currency,'UNK')) from public.sales_orders
+    where workspace_id=p_workspace_id and order_date between p_from and p_to) c
+  left join (select upper(coalesce(currency,v_currency,'UNK')) currency,sum(total) invoice_total
+    from public.invoices where workspace_id=p_workspace_id and issue_date between p_from and p_to
+     and not is_draft and lower(coalesce(status,'')) not in ('cancelled','canceled','draft','void') group by 1) i using(currency)
+  left join (select upper(coalesce(currency_code,v_currency,'UNK')) currency,sum(total) sales_order_total
+    from public.sales_orders where workspace_id=p_workspace_id and order_date between p_from and p_to
+     and lower(coalesce(status,'')) not in ('cancelled','void','draft') group by 1) o using(currency)
+ ) x;
 
  select coalesce(jsonb_agg(jsonb_build_object('client_id',x.client_id,'client_name',x.client_name,
    'invoice_count',x.invoice_count,'lifetime_invoice_value',x.lifetime_invoice_value,'currency',x.currency)
@@ -120,10 +133,27 @@ begin
    a.currency,a.average_monthly_value
   from averages a cross join generate_series(1,3) n
  ) f;
+ select coalesce(jsonb_agg(jsonb_build_object('stock_id',x.stock_id,'product_name',x.product_name,
+  'units_sold_last_3_months',x.units_sold,'forecast_units_per_month',x.units_sold/3,
+  'on_hand',x.on_hand,'estimated_months_of_stock',case when x.units_sold>0 then x.on_hand/(x.units_sold/3) else null end,
+  'stockout_risk',case when x.units_sold>0 then x.on_hand<=(x.units_sold/3) else false end)
+  order by case when x.units_sold>0 then x.on_hand/(x.units_sold/3) else 999999 end),'[]'::jsonb) into v_demand
+ from (
+  select si.stock_id,coalesce(max(st.name),max(si.description),'Product') product_name,
+   sum(si.quantity)::numeric units_sold,coalesce(max(st.quantity),0)::numeric on_hand
+  from public.sales_order_items si join public.sales_orders o
+   on o.workspace_id=si.workspace_id and o.id=si.sales_order_id
+  left join public.stock st on st.workspace_id=si.workspace_id and st.id=si.stock_id
+  where si.workspace_id=p_workspace_id and si.stock_id is not null
+   and o.order_date>=date_trunc('month',current_date)-interval '3 months'
+   and o.order_date<date_trunc('month',current_date)
+   and lower(coalesce(o.status,'')) not in ('cancelled','void','draft')
+  group by si.stock_id
+ ) x;
  return jsonb_build_object('ok',true,'range',jsonb_build_object('from',p_from,'to',p_to),
-  'summary',coalesce(v_summary,'{}'::jsonb),'monthly_actuals',coalesce(v_monthly,'[]'::jsonb),
+  'summary',coalesce(v_summary,'{}'::jsonb),'currency_totals',coalesce(v_demand,'[]'::jsonb),'monthly_actuals',coalesce(v_monthly,'[]'::jsonb),
   'top_customers',coalesce(v_customers,'[]'::jsonb),'product_profitability_estimate',coalesce(v_products,'[]'::jsonb),
-  'forecast',coalesce(v_forecast,'[]'::jsonb),
+  'forecast',coalesce(v_forecast,'[]'::jsonb),'product_demand_forecast',coalesce(v_demand,'[]'::jsonb),
   'forecast_disclaimer','Forecast is a simple historical average, not a guarantee. Product cost is estimated from current purchase_cost.');
 end;
 $function$;
