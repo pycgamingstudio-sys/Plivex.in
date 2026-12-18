@@ -67,7 +67,7 @@ declare v jsonb; v_order uuid:='30000000-0000-4000-8000-000000000001';
   v_revision_order uuid:='30000000-0000-4000-8000-000000000003';
   v_supplier uuid:='90000000-0000-4000-8000-000000000001';
   v_stock uuid:='10000000-0000-4000-8000-000000000001';
-  v_snapshot jsonb; v_status text; v_match text;
+  v_snapshot jsonb; v_status text; v_match text; v_quote uuid;
 begin
   v:=public.main_workspace_set_procurement_approval_policy('ws-a',true,10);
   if v->>'ok'<>'true' or v->>'threshold_amount'<>'10' then raise exception 'Approval policy save failed: %',v; end if;
@@ -105,9 +105,13 @@ begin
   v:=public.main_workspace_create_supplier_quote('ws-a',v_supplier,'QUOTE-001','INR',current_date+7,3,'Net 30',null,
     jsonb_build_array(jsonb_build_object('stock_id',v_stock,'quantity',10,'unit_price',4.5,'tax_rate',5)));
   if v->>'ok'<>'true' then raise exception 'Supplier quote creation failed: %',v; end if;
-  v:=public.main_workspace_set_supplier_quote_status('ws-a',(v->>'quote_id')::uuid,'shortlisted');
+  v_quote:=(v->>'quote_id')::uuid;
+  v:=public.main_workspace_create_supplier_quote('ws-a',v_supplier,'QUOTE-001','INR',current_date+7,3,'Net 30',null,
+    jsonb_build_array(jsonb_build_object('stock_id',v_stock,'quantity',10,'unit_price',4.5,'tax_rate',5)));
+  if v->>'ok'<>'true' or v->>'duplicate'<>'true' then raise exception 'Supplier quote retry was not idempotent: %',v; end if;
+  v:=public.main_workspace_set_supplier_quote_status('ws-a',v_quote,'shortlisted');
   if v->>'ok'<>'true' or v->>'status'<>'shortlisted' then raise exception 'Quote shortlist failed: %',v; end if;
-  v:=public.main_workspace_set_supplier_quote_status('ws-a',(select id from public.supplier_purchase_quotes where workspace_id='ws-a' and quote_reference='QUOTE-001'),'accepted');
+  v:=public.main_workspace_set_supplier_quote_status('ws-a',v_quote,'accepted');
   if v->>'ok'<>'true' or v->>'status'<>'accepted' then raise exception 'Quote acceptance failed: %',v; end if;
 
   v:=public.main_workspace_match_supplier_bill('ws-a',v_order,'BILL-001',current_date,'INR',50,0.01);
