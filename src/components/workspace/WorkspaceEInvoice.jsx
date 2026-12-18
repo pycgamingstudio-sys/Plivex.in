@@ -16,7 +16,7 @@ export default function WorkspaceEInvoice({workspaceId,role}){
   setBusy(true);setError("");setNotice("");
   try{
    const {data:authData,error:authError}=await supabase.auth.getUser();if(authError||!authData?.user?.id)throw new Error("Sign in again before creating an e-invoice webhook.");
-   const {data:result,error:rpcError}=await supabase.rpc("main_workspace_create_webhook_subscription",{p_workspace_id:workspaceId,p_user_id:authData.user.id,p_provider_key:"custom",p_label:"E-invoice provider results",p_event_types:["einvoice.provider_result"]});
+   const {data:result,error:rpcError}=await supabase.rpc("main_workspace_create_einvoice_webhook_subscription",{p_workspace_id:workspaceId,p_user_id:authData.user.id,p_label:"E-invoice provider results"});
    if(rpcError)throw rpcError;if(!result?.ok||!result.secret)throw new Error(result?.error||"E-invoice webhook could not be created.");
    setWebhook({subscriptionId:result.subscription_id,secret:result.secret,endpoint:import.meta.env.VITE_SUPABASE_URL+"/functions/v1/einvoice-webhook"});
    setNotice("E-invoice callback created. Copy the signing secret now; it is shown only once.");
