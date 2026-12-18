@@ -48,7 +48,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
 
   const refresh = useCallback(async () => {
     if (!workspaceId) return;
-    const tables=["warehouses","stock","purchase_orders","purchase_order_items","stock_movements","stock_transfers","stock_transfer_items","stock_reservations","stock_reservation_events","inventory_batches"];
+    const tables=["warehouses","stock","purchase_orders","purchase_order_items","stock_movements","stock_transfers","stock_transfer_items","stock_reservations","inventory_batches"];
     const results=await Promise.all(tables.map(async (table)=>{
       const {data,error}=await supabase.from(table).select("*").eq("workspace_id",workspaceId).order(table==="purchase_order_items"?"id":"created_at",{ascending:false}).limit(500);
       if(error) throw error;
@@ -161,6 +161,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   };
 
   const reserveStock=(e)=>{e.preventDefault();return run(async()=>{
+    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reserveForm.referenceId))throw new Error("Enter a valid Sales Order or reference UUID.");
     const {data,error}=await supabase.rpc("india_part4_reserve_stock",{p_stock_id:reserveForm.stockId,p_quantity:Number(reserveForm.quantity),p_reference_type:reserveForm.referenceType,p_reference_id:reserveForm.referenceId,p_idempotency_key:newKey()});
     if(error)throw error;if(!data?.ok)throw new Error(data?.reason==="insufficient_available_stock"?"Not enough available stock after existing reservations.":data?.reason||"Stock could not be reserved.");
     setReserveForm({stockId:"",quantity:"",referenceType:"sales_order",referenceId:""});
@@ -170,6 +171,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     const quantity=Number(reservationQuantities[reservation.id]||remaining);
     const {data,error}=await supabase.rpc("india_part4_fulfill_stock_reservation",{p_reservation_id:reservation.id,p_quantity:quantity,p_idempotency_key:newKey()});
     if(error)throw error;if(!data?.ok)throw new Error(data?.reason||"Reserved stock could not be fulfilled.");
+    setReservationQuantities(v=>({...v,[reservation.id]:""}));
   },"Reserved stock fulfilled and an immutable stock movement was recorded.");
   const releaseReservation=(reservation)=>run(async()=>{
     const {data,error}=await supabase.rpc("india_part4_release_stock_reservation",{p_reservation_id:reservation.id,p_quantity:null,p_idempotency_key:newKey()});
