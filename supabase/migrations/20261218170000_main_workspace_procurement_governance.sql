@@ -46,6 +46,38 @@ drop trigger if exists purchase_receipt_requires_approved_order on public.purcha
 create trigger purchase_receipt_requires_approved_order
   before insert on public.purchase_receipts
   for each row execute function public.main_workspace_guard_purchase_receipt_approval();
+revoke all on function public.main_workspace_guard_purchase_receipt_approval() from public,anon,authenticated;
+
+create or replace function public.main_workspace_guard_approved_purchase_order_lines()
+returns trigger language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare v_workspace text; v_order_id uuid; v_approval text;
+begin
+  v_workspace:=case when tg_op='DELETE' then old.workspace_id else new.workspace_id end;
+  v_order_id:=case when tg_op='DELETE' then old.purchase_order_id else new.purchase_order_id end;
+  select approval_status into v_approval from public.purchase_orders
+    where workspace_id=v_workspace and id=v_order_id for share;
+  if v_approval='approved' then
+    if tg_op='UPDATE'
+      and old.workspace_id=new.workspace_id
+      and old.purchase_order_id=new.purchase_order_id
+      and old.stock_id=new.stock_id
+      and old.quantity_ordered=new.quantity_ordered
+      and old.unit_cost=new.unit_cost
+      and old.currency_code is not distinct from new.currency_code then
+      return new; -- receiving may update quantity_received only.
+    end if;
+    raise exception using errcode='23514',message='approved_purchase_order_lines_are_immutable';
+  end if;
+  if tg_op='DELETE' then return old; end if;
+  return new;
+end;
+$function$;
+revoke all on function public.main_workspace_guard_approved_purchase_order_lines() from public,anon,authenticated;
+drop trigger if exists approved_purchase_order_lines_immutable on public.purchase_order_items;
+create trigger approved_purchase_order_lines_immutable
+  before insert or update or delete on public.purchase_order_items
+  for each row execute function public.main_workspace_guard_approved_purchase_order_lines();
 
 create table if not exists public.supplier_purchase_quotes (
   id uuid primary key default gen_random_uuid(),
