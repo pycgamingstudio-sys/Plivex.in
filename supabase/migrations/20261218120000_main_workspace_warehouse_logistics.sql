@@ -252,6 +252,9 @@ begin
   if v_from.id is null or v_to.id is null or v_from.warehouse_id<>v_stock.warehouse_id or v_to.warehouse_id<>v_stock.warehouse_id then
     return jsonb_build_object('ok',false,'reason','bins_must_be_active_in_same_warehouse');
   end if;
+  if v_from.bin_type='quarantine' and not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','manager_approval_required_for_quarantine_release');
+  end if;
   select quantity into v_balance from public.inventory_bin_balances
     where workspace_id=p_workspace_id and bin_id=p_from_bin_id and stock_id=p_stock_id for update;
   if coalesce(v_balance,0)<p_quantity then return jsonb_build_object('ok',false,'reason','insufficient_bin_quantity'); end if;
