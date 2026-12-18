@@ -1,13 +1,13 @@
 # Supabase Edge Function catalog
 
-**Snapshot:** Part 11 branch, inspected 2026-12-17. Count includes first-level `supabase/functions/<name>/index.ts` files only.
+**Snapshot:** Part 11 branch, inspected 2026-12-18. Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
-There are **68 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
+There are **69 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 
 ## Entry points and gateway JWT configuration
 
 - `verify_jwt = false` is explicitly configured for nine handlers. Each has a documented handler-level authentication contract; see comments in `supabase/config.toml` and the handler itself.
-- `verify_jwt = true` is explicit for eleven handlers.
+- `verify_jwt = true` is explicit for twelve handlers.
 - All remaining functions have no per-function override in `supabase/config.toml`; the Supabase platform default applies. This table does not replace inspection of the deployed project configuration.
 
 | Function | Area | Gateway JWT |
@@ -73,6 +73,7 @@ There are **68 top-level function entrypoints**. A folder name is an externally 
 | `verify-invite-code` | Team & access | platform default — no override |
 | `whatsapp-webhook` | Utility / integration | platform default — no override |
 | `workspace-approvals` | Workspace & operations | platform default — no override |
+| `workspace-email-readiness` | Sales & documents | true — explicit; authenticated handler + finance-role check |
 | `workspace-india-compliance` | Tax & compliance | platform default — no override |
 | `workspace-platform` | Workspace & operations | false — handler verification required |
 | `workspace-quotation-tax` | Tax & compliance | platform default — no override |
