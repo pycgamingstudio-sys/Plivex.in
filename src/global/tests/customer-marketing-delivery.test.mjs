@@ -13,7 +13,10 @@ test("marketing delivery is workspace-bound and sends through Brevo only", () =>
   assert.match(delivery, /MARKETING_SENDER_WORKSPACE/);
   assert.match(delivery, /main_workspace_user_has_permission/);
   assert.match(delivery, /main_workspace_user_can_access_scope/);
-  assert.match(delivery, /BREVO_API_KEY/);\n  assert.match(delivery, /api\\.brevo\\.com\\/v3\\/smtp\\/email/);\n  assert.match(delivery, /receipt\\.messageId/);\n  assert.doesNotMatch(delivery, /RESEND_API_KEY|api\\.resend\\.com|whatsapp/i);
+  assert.match(delivery, /BREVO_API_KEY/);
+  assert.match(delivery, /api\\.brevo\\.com\\/v3\\/smtp\\/email/);
+  assert.match(delivery, /receipt\\.messageId/);
+  assert.doesNotMatch(delivery, /RESEND_API_KEY|api\\.resend\\.com|whatsapp/i);
   assert.match(delivery, /PROVIDER_RECEIPT_REQUIRES_REVIEW/);
 });
 
@@ -39,4 +42,13 @@ test("trigger events have an audited review or skip action without implicit send
   assert.match(campaignUi, /Skip event/);
   assert.match(campaignUi, /No message was sent/);
 });
-\n\ntest("marketing schema rejects new non-email templates and campaign references", () => {\n  assert.match(emailOnlyMigration, /workspace_marketing_templates_email_only/);\n  assert.match(emailOnlyMigration, /workspace_marketing_consents_email_only/);\n  assert.match(emailOnlyMigration, /NOT VALID/);\n  assert.match(emailOnlyMigration, /unsupported_marketing_channel/);\n  assert.match(campaignUi, /value="email"/);\n  assert.doesNotMatch(campaignUi, /whatsapp/i);\n});\n
+
+
+test("marketing schema rejects new non-email templates and campaign references", () => {
+  assert.match(emailOnlyMigration, /workspace_marketing_templates_email_only/);
+  assert.match(emailOnlyMigration, /workspace_marketing_consents_email_only/);
+  assert.match(emailOnlyMigration, /NOT VALID/);
+  assert.match(emailOnlyMigration, /unsupported_marketing_channel/);
+  assert.match(campaignUi, /value="email"/);
+  assert.doesNotMatch(campaignUi, /whatsapp/i);
+});
