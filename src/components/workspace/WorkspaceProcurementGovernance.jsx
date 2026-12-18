@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { supabase } from "@/api/backendClient";
+import WorkspaceInventoryApiAccess from "@/components/workspace/WorkspaceInventoryApiAccess";
 import { CheckCircle2, FileCheck2, GitCompareArrows, RefreshCw } from "lucide-react";
 
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
@@ -188,5 +189,6 @@ export default function WorkspaceProcurementGovernance({ user }) {
       </div>
     </div>
     <p className="text-[10px] text-slate-500">A successful match is a procurement control result, not an accounting journal or payment. Supplier payable settlement remains in the accounting workflow.</p>
+    <WorkspaceInventoryApiAccess user={user}/>
   </section>;
 }
