@@ -262,6 +262,22 @@ begin
 end;
 $function$;
 
+create or replace function public.main_workspace_list_sales_price_lists(p_workspace_id text)
+returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid();v_rows jsonb;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+  return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object('id',l.id,'name',l.name,'currency_code',l.currency_code,
+  'client_id',l.client_id,'valid_from',l.valid_from,'valid_until',l.valid_until)
+  order by l.priority desc,l.name),'[]'::jsonb) into v_rows
+ from public.sales_price_lists l where l.workspace_id=p_workspace_id and l.is_active;
+ return jsonb_build_object('ok',true,'price_lists',v_rows);
+end;
+$function$;
+
 create or replace function public.main_workspace_list_distributors(p_workspace_id text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public
 as $function$
@@ -667,6 +683,7 @@ end;
 $function$;
 
 revoke all on function public.global_customer_portal_list_distributor_catalog(uuid) from public,anon;
+revoke all on function public.main_workspace_list_sales_price_lists(text) from public,anon;
 revoke all on function public.main_workspace_list_distributors(text) from public,anon;
 revoke all on function public.main_workspace_create_distributor_rfq(text,jsonb,text) from public,anon;
 revoke all on function public.main_workspace_list_distributor_rfqs(text) from public,anon;
@@ -676,6 +693,7 @@ revoke all on function public.main_workspace_request_sales_export(text,text,date
 revoke all on function public.main_workspace_decide_sales_export(text,uuid,boolean,text) from public,anon;
 revoke all on function public.main_workspace_list_sales_governance(text) from public,anon;
 grant execute on function public.global_customer_portal_list_distributor_catalog(uuid) to authenticated;
+grant execute on function public.main_workspace_list_sales_price_lists(text) to authenticated;
 grant execute on function public.main_workspace_list_distributors(text) to authenticated;
 grant execute on function public.main_workspace_create_distributor_rfq(text,jsonb,text) to authenticated;
 grant execute on function public.main_workspace_list_distributor_rfqs(text) to authenticated;
