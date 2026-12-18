@@ -43,7 +43,8 @@ test("campaigns expose saved audiences, contact validation, suppression and laun
   assert.match(campaigns, /A\/B testing/);
   assert.match(campaigns, /Event-triggered campaign rules/);
   assert.match(campaigns, /marketing.readiness/);
-  assert.match(campaigns, /SMS — provider not connected/);
+  assert.match(campaigns, /Delivery provider: Brevo/);
+  assert.doesNotMatch(campaigns, /whatsapp/i);
 });
 
 test("support terminology includes stable IDs, priority order and SLA countdowns", async () => {
