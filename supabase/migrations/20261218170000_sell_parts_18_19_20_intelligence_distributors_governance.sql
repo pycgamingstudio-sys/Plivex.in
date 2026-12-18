@@ -499,6 +499,7 @@ begin
 end;
 $function$;
 revoke all on function public.main_workspace_create_sales_order_before_governance(text,uuid,text,jsonb,date,text,uuid) from public,anon,authenticated;
+revoke all on function public.main_workspace_create_sales_order(text,uuid,text,jsonb,date,text,uuid) from public,anon;
 grant execute on function public.main_workspace_create_sales_order(text,uuid,text,jsonb,date,text,uuid) to authenticated;
 
 -- Part 20: auditable governance controls and export request workflow.
