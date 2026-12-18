@@ -385,7 +385,7 @@ begin
   if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
-  if coalesce(p_currency_code,'') !~ '^[A-Z]{3}(btrim(p_quote_reference),'') is null
+  if coalesce(p_currency_code,'') !~ '^[A-Z]{3}$' or nullif(btrim(p_quote_reference),'') is null
     or length(p_quote_reference)>120 or jsonb_typeof(p_items) is distinct from 'array'
     or jsonb_array_length(case when jsonb_typeof(p_items)='array' then p_items else '[]'::jsonb end) not between 1 and 200
     or (p_lead_time_days is not null and p_lead_time_days not between 0 and 3650) then
@@ -510,7 +510,7 @@ begin
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   if nullif(btrim(p_bill_reference),'') is null or length(p_bill_reference)>120
-    or p_bill_date is null or coalesce(p_currency_code,'') !~ '^[A-Z]{3}    or p_declared_total is null or p_declared_total<0
+    or p_bill_date is null or coalesce(p_currency_code,'') !~ '^[A-Z]{3}$'
     or p_tolerance is null or p_tolerance<0 or p_tolerance>100000 then
     return jsonb_build_object('ok',false,'reason','invalid_supplier_bill');
   end if;
