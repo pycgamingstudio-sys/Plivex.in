@@ -451,6 +451,47 @@ begin
 end;
 $function$;
 
+create or replace function public.global_customer_portal_list_sales_returns(p_workspace_id uuid)
+returns jsonb language plpgsql stable security definer
+set search_path=pg_catalog,public,global
+as $function$
+declare v_user uuid:=auth.uid();v_client uuid;v_rows jsonb;
+begin
+ if v_user is null then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ select a.client_id into v_client from global.customer_portal_access a
+ where a.workspace_id=p_workspace_id and a.user_id=v_user and a.revoked_at is null
+ order by a.granted_at desc limit 1;
+ if v_client is null then return jsonb_build_object('ok',false,'reason','customer_portal_access_required'); end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+  'return_id',r.id,'rma_number',r.rma_number,'reason',r.reason,'created_at',r.created_at,
+  'invoice_number',i.number,'credit_note_number',n.note_number,
+  'replacement_status',rf.status,
+  'lines',(select coalesce(jsonb_agg(jsonb_build_object(
+   'product_name',st.name,'returned_quantity',rl.returned_quantity,
+   'inspection_status',case when ins.id is null then 'awaiting_inspection'
+    when ins.quarantine_quantity>0 then 'quarantine_review'
+    when ins.write_off_quantity>0 then 'write_off_recorded' else 'inspected' end,
+   'saleable_quantity',ins.saleable_quantity,'quarantine_quantity',ins.quarantine_quantity,
+   'write_off_quantity',ins.write_off_quantity
+  ) order by st.name),'[]'::jsonb)
+  from public.sales_fulfilment_return_lines rl
+  join public.stock st on st.workspace_id=rl.workspace_id and st.id=rl.stock_id
+  left join public.sales_return_line_inspections ins on ins.workspace_id=rl.workspace_id and ins.return_line_id=rl.id
+  where rl.workspace_id=r.workspace_id and rl.return_id=r.id)
+ ) order by r.created_at desc),'[]'::jsonb) into v_rows
+ from public.sales_fulfilment_returns r
+ join public.credit_debit_notes n on n.workspace_id=r.workspace_id and n.id=r.credit_note_id
+ join public.invoices i on i.workspace_id=n.workspace_id and i.id=n.invoice_id
+ left join public.sales_return_replacements rr on rr.workspace_id=r.workspace_id and rr.return_id=r.id
+ left join public.sales_fulfilments rf on rf.workspace_id=rr.workspace_id and rf.id=rr.fulfilment_id
+ where r.workspace_id=p_workspace_id::text and i.client_id=v_client;
+ return jsonb_build_object('ok',true,'returns',coalesce(v_rows,'[]'::jsonb));
+end;
+$function$;
+
+revoke all on function public.global_customer_portal_list_sales_returns(uuid) from public,anon;
+grant execute on function public.global_customer_portal_list_sales_returns(uuid) to authenticated;
+
 revoke all on function public.main_workspace_inspect_fulfilment_return_line(text,uuid,numeric,numeric,numeric,text) from public,anon;
 revoke all on function public.main_workspace_create_return_replacement(text,uuid,uuid,jsonb,uuid) from public,anon;
 revoke all on function public.main_workspace_list_fulfilment_returns(text) from public,anon;
