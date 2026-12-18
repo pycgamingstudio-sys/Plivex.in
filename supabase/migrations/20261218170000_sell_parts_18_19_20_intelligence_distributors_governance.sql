@@ -97,19 +97,23 @@ begin
 
  select coalesce(jsonb_agg(jsonb_build_object('stock_id',x.stock_id,'product_name',x.product_name,
    'units_sold',x.units_sold,'sales_value',x.sales_value,'estimated_cost',x.estimated_cost,
-   'estimated_margin',x.sales_value-x.estimated_cost,'currency',x.currency)
+   'estimated_margin',case when x.estimated_cost is null then null else x.sales_value-x.estimated_cost end,
+   'currency',x.currency)
    order by x.sales_value desc),'[]'::jsonb) into v_products
  from (
   select si.stock_id,coalesce(max(st.name),max(si.description),'Product') product_name,
+   upper(coalesce(o.currency_code,v_currency,'UNK')) currency,
    sum(si.quantity)::numeric units_sold,sum(si.line_total)::numeric sales_value,
-   sum(si.quantity*coalesce(st.purchase_cost,0))::numeric estimated_cost,
-   upper(coalesce(max(o.currency_code),v_currency,'UNK')) currency
+   case when max(upper(coalesce(st.currency_code,v_currency,'UNK'))) =
+       upper(coalesce(o.currency_code,v_currency,'UNK'))
+       and bool_and(st.purchase_cost is not null)
+     then sum(si.quantity*st.purchase_cost)::numeric else null end estimated_cost
   from public.sales_order_items si join public.sales_orders o
    on o.workspace_id=si.workspace_id and o.id=si.sales_order_id
   left join public.stock st on st.workspace_id=si.workspace_id and st.id=si.stock_id
   where si.workspace_id=p_workspace_id and si.stock_id is not null and o.order_date between p_from and p_to
    and lower(coalesce(o.status,'')) not in ('cancelled','void','draft')
-  group by si.stock_id
+  group by si.stock_id,upper(coalesce(o.currency_code,v_currency,'UNK'))
   order by sum(si.line_total) desc limit 10
  ) x;
 
@@ -325,7 +329,11 @@ begin
   end if;
   v_stock:=(v_line->>'stock_id')::uuid;v_qty:=(v_line->>'quantity')::numeric;
   if v_qty<=0 or v_qty<>round(v_qty,4) or v_stock=any(v_seen)
-   or not exists(select 1 from public.stock where workspace_id=p_workspace_id and id=v_stock) then
+   or v_distributor.price_list_id is null
+   or not exists(select 1 from public.stock where workspace_id=p_workspace_id and id=v_stock)
+   or not exists(select 1 from public.sales_price_list_tiers t
+      where t.workspace_id=p_workspace_id and t.price_list_id=v_distributor.price_list_id
+       and t.stock_id=v_stock) then
    return jsonb_build_object('ok',false,'reason','invalid_rfq_line');
   end if;
   v_seen:=array_append(v_seen,v_stock);
@@ -530,7 +538,7 @@ create table if not exists public.workspace_sales_export_requests (
 create table if not exists public.workspace_sales_security_events (
  id uuid primary key default gen_random_uuid(),
  workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
- actor_id uuid references auth.users(id) on delete set null,
+ actor_id uuid,
  event_type text not null check(event_type in ('permission_denied','approval_override','export_requested','export_decided','api_policy_changed','governance_policy_changed','access_reviewed')),
  severity text not null default 'info' check(severity in ('info','warning','critical')),
  entity_type text,entity_id text,metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),
@@ -690,8 +698,9 @@ begin
      and t.price_list_id=v_distributor.price_list_id and t.stock_id=s.id)
  ) order by s.name),'[]'::jsonb) into v_items
  from public.stock s where s.workspace_id=p_workspace_id::text
-  and (v_distributor.price_list_id is null or exists(select 1 from public.sales_price_list_tiers t
-   where t.workspace_id=s.workspace_id and t.price_list_id=v_distributor.price_list_id and t.stock_id=s.id));
+  and v_distributor.price_list_id is not null
+  and exists(select 1 from public.sales_price_list_tiers t
+   where t.workspace_id=s.workspace_id and t.price_list_id=v_distributor.price_list_id and t.stock_id=s.id);
  return jsonb_build_object('ok',true,'items',coalesce(v_items,'[]'::jsonb),'currency_code',v_distributor.currency_code);
 end;
 $function$;
