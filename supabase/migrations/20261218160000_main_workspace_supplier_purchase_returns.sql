@@ -3,6 +3,11 @@
 -- not post a supplier payable journal; accounting settlement remains a separate workflow.
 begin;
 
+-- The legacy table has a global primary key on id; add the workspace composite
+-- unique index required by tenant-safe foreign keys without changing any rows.
+create unique index if not exists purchase_receipt_items_workspace_id_uidx
+  on public.purchase_receipt_items(workspace_id,id);
+
 alter table public.purchase_receipt_items
   add column if not exists returned_quantity numeric(18,4) not null default 0
   check(returned_quantity>=0 and returned_quantity<=quantity);
