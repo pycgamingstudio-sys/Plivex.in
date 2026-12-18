@@ -24,6 +24,7 @@ export default function WorkspaceApprovals() {
   const workspaceId = user?.workspace_id;
   const [requests, setRequests] = useState([]);
   const [policies, setPolicies] = useState([]);
+  const [canConfigure, setCanConfigure] = useState(false);
   const [levels, setLevels] = useState(["manager"]);
   const [actionType, setActionType] = useState(ACTIONS[0]);
   const [minimumAmount, setMinimumAmount] = useState("0");
@@ -47,9 +48,10 @@ export default function WorkspaceApprovals() {
     if (!workspaceId) { setLoading(false); return; }
     setLoading(true);
     setError("");
-    const [queue, policyResult] = await Promise.all([
+    const [queue, policyResult, settings] = await Promise.all([
       invoke({ action: "request.list" }).catch((issue) => ({ loadError: issue })),
       invoke({ action: "policy.list" }).catch((issue) => ({ loadError: issue })),
+      supabase.from("workspace_settings").select("currency_code").eq("workspace_id", workspaceId).maybeSingle(),
     ]);
     if (queue.loadError && policyResult.loadError) {
       setRequests([]);
@@ -62,6 +64,8 @@ export default function WorkspaceApprovals() {
     else setRequests(queue.requests || []);
     if (!policyResult.loadError) setPolicies(policyResult.policies || []);
     else setPolicies([]);
+    setCanConfigure(!policyResult.loadError);
+    if (settings.data?.currency_code) setCurrencyCode(settings.data.currency_code);
     setLoading(false);
   }, [workspaceId, invoke]);
 
@@ -150,7 +154,7 @@ export default function WorkspaceApprovals() {
       </article>)}
     </section>
 
-    <section className={panel}>
+    {canConfigure ? <section className={panel}>
       <h2 className="font-semibold">Approval policies</h2>
       <p className="text-sm text-slate-600">Configure a minimum amount and up to five sequential role levels. The server enforces the policy, self-approval restrictions and escalation rules.</p>
       <div className="divide-y">
@@ -174,7 +178,7 @@ export default function WorkspaceApprovals() {
         </div>
         <div className="sm:col-span-2"><Button type="submit" disabled={Boolean(busy)}>{busy === "policy" ? "Saving…" : "Save approval policy"}</Button></div>
       </form>
-    </section>
+    </section> : <p className="text-sm text-slate-500">Policy settings are available to workspace members with configuration permission.</p>}
 
     <section className={panel}>
       <h2 className="font-semibold">Recent decisions</h2>
