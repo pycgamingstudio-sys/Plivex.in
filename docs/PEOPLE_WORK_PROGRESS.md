@@ -211,6 +211,7 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Added the shared Approvals workspace at `/workspace/approvals` and linked it from workspace navigation.
 - Added the latest-200 request queue, pending/history separation, sequential and parallel step visibility, decision notes, and approve/reject actions.
 - Added policy listing and creation with minimum amount/currency, up to five sequential role levels, expiry and escalation settings.
+- Added temporary permission delegation to active workspace members with selected permission keys, server-enforced 90-day maximum expiry, and early revocation.
 - Reused the existing `workspace-approvals` Edge Function and approval tables/RPCs. No duplicate approval store or client-side authorization path was introduced.
 - Payroll finalization already uses the shared approval request contract and is surfaced in the same queue.
 - Added UI contract tests and documented the shared workflow's security and product boundaries in `docs/PEOPLE_WORK_APPROVALS.md`.
