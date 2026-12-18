@@ -190,3 +190,172 @@ Part 8 is complete only when:
 - No production rollout is implied by repository CI.
 
 **Status at creation:** Blueprint only. The sections above are requirements and acceptance criteria, not implemented-feature claims.
+
+
+---
+
+# Part 8 Expansion — Universal Wholesale-to-Enterprise Stock Platform
+
+## 15. Product ambition and customer tiers
+
+Part 8 must deliver one coherent product that scales by configuration and capability, not separate disconnected editions.
+
+### 15.1 Micro and small wholesalers
+- A first-time shop owner must be able to set up products, units, suppliers, opening stock and one location through a guided setup.
+- Fast everyday actions: barcode/QR scan where supported, quick receive, quick sale/issue, stock transfer, purchase reorder and stock lookup.
+- Bulk import with column mapping, preview, duplicate detection, validation errors and reversible staging before commit.
+- Keyboard-first workflows for desktop operators and touch-friendly workflows for phones.
+- Simple language by default; advanced controls appear when the user's role and workflow require them.
+- A compact daily work queue: items to reorder, receipts to verify, orders to pick, discrepancies to resolve and approvals waiting.
+- Minimize repeated typing with saved supplier/item defaults, recent selections and safe templates. Never silently reuse a price, tax or unit where it could change financial meaning.
+
+### 15.2 Growing distributors and multi-branch businesses
+- Multi-warehouse, multi-branch and multi-legal-entity visibility with explicit permissions and consolidated views.
+- Inter-branch replenishment, stock-in-transit, transfer approvals, branch-level reorder policy and shared supplier catalogs.
+- Central procurement with branch-specific receiving and controlled local purchasing.
+- Cross-location availability with clear reservation and transfer lead-time semantics.
+- Configurable approval matrix by amount, category, branch, risk and role.
+- Consolidated reporting with drill-down to the source branch, warehouse, bin and transaction.
+
+### 15.3 Large enterprise and high-volume operators
+- High-volume catalog, transaction and warehouse support through server-side pagination, indexed search, aggregation and bounded APIs.
+- Multiple facilities, zones, aisles, racks, bins, staging areas, docks and virtual locations.
+- High-throughput inbound/outbound workflows, wave/batch picking, pick-path optimization, packing stations and dispatch manifests where supported by measured operational needs.
+- Configurable ownership and segregation across business units, legal entities, regions and facilities.
+- Enterprise audit exports, retention controls, approval segregation, incident traceability and administrative access review.
+- Integration-ready architecture for ERP, accounting, e-commerce, marketplaces, POS, shipping, barcode/RFID devices and partner systems.
+- Enterprise onboarding must include data migration validation, mapping sign-off, reconciliation, role setup, integration testing and rollback plan.
+
+**Tier principle:** Do not artificially limit core data integrity, security, auditability or workspace isolation by plan. Any commercial plan limits must be transparent, enforced server-side and must not corrupt or hide customer data.
+
+## 16. Enterprise inventory ownership and multi-tenant boundaries
+
+- Keep each Main Workspace as the authoritative tenant boundary. A customer's stock is owned by that workspace; Plivex must never pool or expose inventory across unrelated customers.
+- Support multiple legal entities and locations under the workspace only through explicit entity/location records and permission rules.
+- Distinguish owned stock, consignment stock, customer-owned stock, supplier-owned stock, third-party logistics stock and stock held on behalf of another party. Each ownership model needs explicit business rules before implementation.
+- Distinguish physical location from financial ownership, custody, availability and reservation. A stock item can be physically present but not owned or sellable by the workspace.
+- Record custody hand-offs and evidence for third-party/consignment arrangements.
+- For shared facilities or 3PL-like operations, enforce tenant partitioning at every API, database query, report, export, file and event. Facility operators may receive narrowly scoped delegated access without gaining ownership of customer data.
+- No cross-customer stock pooling, marketplace visibility or shared supplier intelligence by default. Any future opt-in data sharing requires explicit consent, purpose limitation and revocation.
+- Define data export, customer offboarding, retention and deletion behavior without breaking legally required audit history.
+
+## 17. Inventory execution engine and speed objectives
+
+Treat speed as a measured outcome, not a slogan.
+
+### 17.1 Workflow design
+- Optimize the common path: scan/search item → verify identity and unit → enter quantity → confirm location → save → show authoritative result.
+- Support barcode and QR identifiers with duplicate/conflict detection; design an adapter boundary for supported scanners, not a claim that every device is compatible.
+- Provide bulk receiving, bulk transfer, bulk count and bulk import with row-level validation and a final confirmation summary.
+- Use background processing for large imports/exports and long-running reconciliation, with visible progress, retry safety and downloadable error reports.
+- Use optimistic UI only when the pending state is clearly labelled and reconciled with the server response. Never show an uncommitted stock quantity as final.
+- Provide offline-tolerant capture only for explicitly designed workflows. Queue local drafts, show sync state and resolve conflicts; never permit offline actions to bypass approval, stock availability or authorization.
+- Make search tolerant of SKU, barcode, supplier code and product name, with exact-match preference and clear ambiguity resolution.
+
+### 17.2 Measurable performance objectives
+Set and measure targets under documented test hardware, data volume and concurrency; adjust targets after baseline profiling:
+- Common stock lookup: p95 under 500 ms at the agreed benchmark load.
+- Standard single-item receive/transfer/count save: p95 under 1 second excluding poor client network latency.
+- Common list/search first page: p95 under 1 second with server pagination and indexed filters.
+- No silent 500-row cap in reports or operational registers; completeness must be explicit.
+- Large imports/exports must be asynchronous, resumable where feasible and idempotent.
+- Load-test representative small, mid-market and enterprise datasets, including concurrent users and peak receiving/dispatch windows.
+- Publish benchmark methodology and measured results internally; do not advertise a multiplier until comparative evidence exists.
+
+## 18. Professional UI/UX system
+
+### 18.1 Information architecture
+- One Buy & Stock home with role-aware work queues and navigation to existing procurement, inventory, warehouse, supplier, quality, reporting and settings capabilities.
+- Avoid duplicate pages for the same entity. Product, supplier, purchase order, receipt, stock movement, warehouse and batch/serial each need one canonical detail view.
+- Detail views should use consistent tabs or sections: Overview, Activity/Audit, Documents/Evidence, Related records and permitted Actions.
+- Provide breadcrumbs, contextual actions and clear back-navigation for deep workflows.
+- Global search must return only records the current user is authorized to view.
+
+### 18.2 Work surfaces
+- **Operations dashboard:** actionable exceptions and work queues, not decorative KPI cards.
+- **Fast register:** dense but readable tables, sticky key columns where useful, saved filters, sorting, pagination, bulk actions and export permissions.
+- **Item detail:** identity, units, ownership, stock by location, reservations, movements, batches/serials, suppliers, reorder settings and documents.
+- **Warehouse view:** location hierarchy and bin-level stock with clear available/reserved/quarantined/in-transit distinctions.
+- **Procurement workspace:** requests/quotes/POs/receipts/bills linked in one lifecycle timeline.
+- **Exception center:** discrepancies, approvals, quality holds, stock mismatches, failed syncs and overdue tasks with owner, severity, evidence and resolution path.
+- **Analytics:** filterable and explainable reports with drill-through to authorized source records.
+
+### 18.3 Interaction quality
+- Use consistent status vocabulary and state transitions across cards, tables, detail pages and notifications.
+- Show inline validation beside the affected field, explain how to fix it and preserve safe form input after recoverable errors.
+- Confirm irreversible or high-impact actions with the consequence, affected quantity/records, reason and approver requirement.
+- Avoid modal overload; use inline editing for safe fields and focused confirmation for consequential actions.
+- Every loading, empty, partial, stale, offline, permission-denied and failure state must have a designed experience.
+- Support keyboard navigation, visible focus, screen-reader semantics, accessible contrast, scalable text and reduced motion.
+- Responsive design must prioritize the actual task on each device: scan/receive/lookup on mobile; bulk review, reconciliation and administration on desktop.
+- Provide localization-ready labels, dates, number formats, currencies and units. Do not translate stored identifiers or alter financial precision.
+
+## 19. Integration and extensibility layer
+
+- Define versioned API contracts for products, suppliers, purchase orders, receipts, stock balances, reservations, transfers and movements.
+- Use scoped API credentials, least privilege, rotation/revocation, rate limits, audit events and clear error contracts.
+- Webhooks must be signed, retryable, deduplicated and ordered or versioned so consumers can detect gaps.
+- Use idempotency keys for externally retried writes; expose stable external references for ERP/e-commerce mapping.
+- Provide import/export templates and mapping tools for common ERP/POS/e-commerce data without claiming certified integrations.
+- Add connector health, last successful sync, lag, failed records and replay controls. Replay must not duplicate financial or stock events.
+- Separate integration adapters from the canonical stock ledger. External systems cannot write arbitrary balances directly.
+- Support event/outbox patterns where needed so committed stock movements and outbound events remain consistent.
+- Document API versioning, deprecation policy, pagination, filtering, webhook security and sandbox/test environment expectations.
+- No integration may bypass workspace permissions, approvals, tax configuration or audit history.
+
+## 20. Enterprise reliability, governance and observability
+
+- Define service objectives for availability, latency, data durability, recovery and support response only after infrastructure capability is measured and operational ownership exists.
+- Add structured logs, traces and metrics with correlation IDs across UI, API, RPC, Edge Functions, database and integration jobs.
+- Monitor queue depth, job age, failed retries, webhook delivery, database saturation, lock contention and slow queries.
+- Establish backup/restore validation, disaster recovery objectives, incident runbooks and tested recovery exercises before enterprise reliability claims.
+- Use safe deployment practices: additive migrations, compatibility windows, feature flags where justified, staged rollout and rollback plans.
+- Provide admin audit for role changes, API key creation/revocation, export activity and sensitive record access where appropriate.
+- Ensure observability data does not leak customer stock, supplier banking data, secrets or personal information.
+- Define support diagnostics that customers can share without exposing other workspaces or confidential records.
+
+## 21. Data migration and enterprise onboarding
+
+- Provide a guided onboarding checklist for company profile, entities, warehouses, units, products, suppliers, opening balances, users, roles and integrations.
+- Import into a staging area first. Validate duplicates, invalid units, negative quantities, unknown warehouses, missing ownership and conflicting identifiers.
+- Generate a reconciliation report: source row count/value/quantity versus accepted, rejected and transformed records.
+- Require customer review and explicit sign-off before opening balances become operational stock.
+- Preserve source-system identifiers and import batch references for traceability.
+- Support repeatable dry runs and safe re-import without duplicate creation.
+- Provide an onboarding completion report with unresolved exceptions, data coverage and limitations.
+- Do not promise zero-downtime migration or automatic mapping without a proven migration design for the source system.
+
+## 22. Commercial readiness and customer trust
+
+- Demonstrate real workflows with synthetic demo tenants clearly labelled as demo; never mix demo records with customer production data.
+- Make plan limits, user roles, API usage, storage, retention and support commitments transparent.
+- Provide customer-facing audit exports and data portability appropriate to permissions and legal obligations.
+- Document security controls, subprocessors, data residency options if actually supported, incident communication and privacy practices.
+- Do not claim certifications, compliance, uptime, enterprise references or marketplace integrations until independently evidenced.
+- Provide a clear path from a small single-location workspace to multi-warehouse enterprise operations without forcing a re-platform or duplicate module.
+
+## 23. New acceptance gates for the expanded ambition
+
+### Customer-segment acceptance
+- A small wholesaler can set up a catalog, import stock, receive goods, find available stock and create a reorder without specialist training.
+- A distributor can operate multiple warehouses and branches with controlled transfers, approvals and consolidated reporting.
+- An enterprise test tenant can handle large catalogs, high transaction volume, concurrent operators, integrations and auditable administration within measured benchmark limits.
+- A delegated facility operator cannot see or mutate another tenant's records outside explicit assigned scope.
+
+### Scale and safety acceptance
+- Benchmark datasets and concurrency profiles are documented and repeatable.
+- Load tests cover peak inbound, outbound, search, reporting, imports and webhook bursts.
+- Concurrency tests prove no negative/duplicated stock from competing reservations, picks, receipts, transfers or adjustments.
+- Cross-tenant penetration tests cover UI, APIs, exports, files, background jobs, webhooks and analytics.
+- API/webhook contract tests prove idempotency, version compatibility and replay safety.
+- Restore drills and migration dry runs produce evidence before enterprise reliability claims.
+- Accessibility and responsive tests cover the highest-frequency workflows.
+
+### Product-quality acceptance
+- Every role sees a focused home and only permitted actions.
+- Critical workflows can be completed with keyboard and touch where relevant.
+- Every KPI and stock number drills into authorized source records and states its meaning.
+- No silent data truncation, hidden sync failure, fake forecast confidence or misleading success state.
+- Performance claims are published only after repeatable benchmark evidence.
+
+**Expanded status:** These are additional Part 8 requirements and acceptance criteria. They are not implemented capabilities, customer commitments, certifications or measured performance claims.
