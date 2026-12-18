@@ -142,7 +142,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
       <h3 className="text-sm font-semibold">Customer returns · inspection & replacements</h3>
       {returns.map(returnRecord => <article key={returnRecord.return_id} className="space-y-3 rounded-lg border p-3 text-xs">
         <div className="flex flex-wrap justify-between gap-2">
-          <p className="font-semibold">Credit note {returnRecord.credit_note_number} · {returnRecord.reason}</p>
+          <p className="font-semibold">{returnRecord.rma_number} · Credit note {returnRecord.credit_note_number} · {returnRecord.reason}</p>
           <span className="text-slate-500">{new Date(returnRecord.created_at).toLocaleDateString()}</span>
         </div>
         {returnRecord.lines.map(line => <div key={line.return_line_id} className="rounded-md bg-slate-50 p-3">
