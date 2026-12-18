@@ -292,8 +292,8 @@ begin
   end if;
   if exists(select 1 from jsonb_array_elements(p_items) x
     where coalesce(x->>'stock_id','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-       or coalesce(x->>'quantity','') !~ '^[0-9]{1,14}(\\.[0-9]{1,4})?$'
-       or case when coalesce(x->>'quantity','') ~ '^[0-9]{1,14}(\\.[0-9]{1,4})?$'
+       or coalesce(x->>'quantity','') !~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
+       or case when coalesce(x->>'quantity','') ~ '^[0-9]{1,14}([.][0-9]{1,4})?$'
          then (x->>'quantity')::numeric<=0 else true end)
     or (select count(*) from jsonb_array_elements(p_items))
        <> (select count(distinct value->>'stock_id') from jsonb_array_elements(p_items)) then
@@ -381,7 +381,7 @@ declare
   v_base_price numeric;v_minimum_quantity numeric;v_customer_specific boolean;
   v_discount_type text;v_discount_value numeric:=0;v_discount_amount numeric:=0;
   v_unit_price numeric;v_cost numeric;v_margin_amount numeric;v_margin_percent numeric;
-  v_min_margin numeric:=0;v_max_discount numeric:=100;v_requires_approval boolean:=false;
+  v_min_margin numeric:=0;v_max_discount numeric:=100;v_require_below_margin boolean:=false;v_requires_approval boolean:=false;
 begin
   if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
@@ -413,7 +413,7 @@ begin
     and p_effective_date between d.valid_from and coalesce(d.valid_until,'infinity'::date)
   order by (d.stock_id is not null) desc,d.minimum_quantity desc,d.created_at desc limit 1;
   select minimum_margin_percent,max_discount_percent,require_approval_below_margin
-    into v_min_margin,v_max_discount,v_requires_approval
+    into v_min_margin,v_max_discount,v_require_below_margin
   from public.sales_pricing_policies where workspace_id=p_workspace_id;
   v_discount_value:=coalesce(v_discount_value,0);
   v_discount_amount:=case when v_discount_type='percent' then v_base_price*v_discount_value/100
@@ -426,10 +426,8 @@ begin
   select purchase_cost into v_cost from public.stock where workspace_id=p_workspace_id and id=p_stock_id;
   v_margin_amount:=v_unit_price-coalesce(v_cost,0);
   v_margin_percent:=case when v_unit_price>0 then (v_margin_amount/v_unit_price)*100 else null end;
-  if v_requires_approval and coalesce(v_margin_percent,-100)<v_min_margin then
+  if v_require_below_margin and coalesce(v_margin_percent,-100)<v_min_margin then
     v_requires_approval:=true;
-  elsif v_requires_approval is null then
-    v_requires_approval:=false;
   end if;
   return jsonb_build_object('ok',true,'unit_price',v_unit_price,'base_unit_price',v_base_price,
     'discount_type',v_discount_type,'discount_value',v_discount_value,'discount_amount',v_discount_amount,
