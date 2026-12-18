@@ -10,6 +10,13 @@ const appLayout = read("../../components/AppLayout.jsx");
 const nav = read("../../lib/nav.js");
 const tools = read("../../pages/WorkspacePlatformPage.jsx");
 
+test("the workspace root safely redirects to the dashboard and lead actions open Leads", () => {
+  assert.match(app, /path="\\/workspace" element=\\{<Navigate to="\\/workspace\\/dashboard" replace \\/>\\}/);
+  const pipelines = read("../../components/workspace/WorkspacePipelines.jsx");
+  assert.match(pipelines, /to="\\/crm">Open Leads to add a lead<\\/Link>/);
+  assert.match(pipelines, /to="\\/crm">Open Leads<\\/Link>/);
+});
+
 test("primary workspace modules have stable direct URLs", () => {
   for (const route of ["dashboard", "sales", "purchase", "books", "ai", "reports", "crm", "stock", "warehouses", "reconciliation", "more"]) {
     assert.match(app, new RegExp('path="/workspace/' + route + '"'));
