@@ -5,7 +5,7 @@ import { RefreshCw, RotateCcw } from "lucide-react";
 const field = "w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const primary = "rounded-lg bg-blue-700 px-4 py-2.5 text-xs font-semibold text-white disabled:opacity-50";
 const secondary = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
-const newReturnNumber = () => "RET-" + new Date().toISOString().slice(0,10).replaceAll("-","") + "-" + String(Date.now()).slice(-5);
+const newReturnNumber = () => "RET-" + new Date().toISOString().slice(0,10).replaceAll("-","") + "-" + crypto.randomUUID().slice(0,8);
 
 export default function WorkspaceSupplierPurchaseReturns({ user }) {
   const workspaceId = user?.workspace_id;
