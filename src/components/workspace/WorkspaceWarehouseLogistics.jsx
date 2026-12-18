@@ -8,7 +8,7 @@ const key = () => crypto.randomUUID();
 const quantity = (value) => Number(value || 0).toLocaleString(undefined, { maximumFractionDigits: 4 });
 
 export default function WorkspaceWarehouseLogistics({ user, warehouses = [], stock = [] }) {
-  const [workspaceId, setWorkspaceId] = useState("");
+  const workspaceId = user?.workspace_id;
   const [bins, setBins] = useState([]);
   const [reservations, setReservations] = useState([]);
   const [movements, setMovements] = useState([]);
@@ -32,18 +32,8 @@ export default function WorkspaceWarehouseLogistics({ user, warehouses = [], sto
   }, [workspaceId]);
 
   useEffect(() => {
-    let active = true;
-    (async () => {
-      if (!user?.id) return;
-      const { data, error } = await supabase.from("profiles").select("workspace_id").eq("id", user.id).single();
-      if (error) throw error;
-      if (active) {
-        setWorkspaceId(data.workspace_id);
-        await refresh(data.workspace_id);
-      }
-    })().catch((e) => { if (active) setError(e.message || "Could not load warehouse workspace."); });
-    return () => { active = false; };
-  }, [user?.id, refresh]);
+    refresh().catch((e) => setError(e.message || "Could not load warehouse workspace."));
+  }, [refresh]);
 
   const run = async (action, success) => {
     setBusy(true); setError(""); setNotice("");
