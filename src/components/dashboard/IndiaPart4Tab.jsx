@@ -2,6 +2,7 @@ import { formatMoney } from "@/lib/currency";
 import WorkspaceInventoryCounts from "@/components/workspace/WorkspaceInventoryCounts";
 import WorkspaceSerialTraceability from "@/components/workspace/WorkspaceSerialTraceability";
 import WorkspaceBatchQualityControls from "@/components/workspace/WorkspaceBatchQualityControls";
+import WorkspaceWarehouseLogistics from "@/components/workspace/WorkspaceWarehouseLogistics";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import { ArrowLeftRight, ClipboardList, History, Plus, RefreshCw, Warehouse as WarehouseIcon } from "lucide-react";
@@ -181,7 +182,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
       && (!movementFrom||day>=movementFrom)
       && (!movementTo||day<=movementTo);
   }).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)),[movements,movementQuery,movementType,movementFrom,movementTo,productName]);
-  const tabs=[["warehouses","Stock & warehouses",WarehouseIcon],["transfers","Transfers",ArrowLeftRight],["counts","Stock counts",ClipboardList],["traceability","Serials & batches",ClipboardList],["purchasing","Purchase orders",ClipboardList],["history","Movement history",History]];
+  const tabs=[["warehouses","Stock & warehouses",WarehouseIcon],["transfers","Transfers",ArrowLeftRight],["counts","Stock counts",ClipboardList],["traceability","Serials & batches",ClipboardList],["logistics","Warehouse logistics",WarehouseIcon],["purchasing","Purchase orders",ClipboardList],["history","Movement history",History]];
 
   return <div className="space-y-5">
     <div className="overflow-hidden rounded-2xl border border-[#E7E2F2] bg-white shadow-sm">
@@ -204,6 +205,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     {tab==="counts"&&<WorkspaceInventoryCounts user={user} warehouses={warehouses} stock={stock}/>}
+    {tab==="logistics"&&<WorkspaceWarehouseLogistics user={user} warehouses={warehouses} stock={stock}/>}
     {tab==="traceability"&&<div className="space-y-4"><WorkspaceSerialTraceability/><WorkspaceBatchQualityControls user={user}/></div>}
 
     {tab==="purchasing"&&<>
