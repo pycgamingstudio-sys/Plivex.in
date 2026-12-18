@@ -5,6 +5,7 @@ import WorkspaceBatchQualityControls from "@/components/workspace/WorkspaceBatch
 import WorkspaceWarehouseLogistics from "@/components/workspace/WorkspaceWarehouseLogistics";
 import WorkspaceInventoryIntelligence from "@/components/workspace/WorkspaceInventoryIntelligence";
 import WorkspaceSupplierPurchaseReturns from "@/components/workspace/WorkspaceSupplierPurchaseReturns";
+import WorkspaceProcurementGovernance from "@/components/workspace/WorkspaceProcurementGovernance";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { supabase } from "@/api/backendClient";
 import { ArrowLeftRight, ClipboardList, History, Plus, RefreshCw, Warehouse as WarehouseIcon, Sparkles } from "lucide-react";
@@ -199,7 +200,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
       && (!movementFrom||day>=movementFrom)
       && (!movementTo||day<=movementTo);
   }).sort((a,b)=>new Date(b.created_at)-new Date(a.created_at)),[movements,movementQuery,movementType,movementFrom,movementTo,productName]);
-  const tabs=[["warehouses","Stock & warehouses",WarehouseIcon],["transfers","Transfers",ArrowLeftRight],["counts","Stock counts",ClipboardList],["traceability","Serials & batches",ClipboardList],["logistics","Warehouse logistics",WarehouseIcon],["purchasing","Purchase orders",ClipboardList],["returns","Supplier returns",ClipboardList],["intelligence","Intelligence",Sparkles],["history","Movement history",History]];
+  const tabs=[["warehouses","Stock & warehouses",WarehouseIcon],["transfers","Transfers",ArrowLeftRight],["counts","Stock counts",ClipboardList],["traceability","Serials & batches",ClipboardList],["logistics","Warehouse logistics",WarehouseIcon],["purchasing","Purchase orders",ClipboardList],["returns","Supplier returns",ClipboardList],["governance","Procurement controls",ClipboardList],["intelligence","Intelligence",Sparkles],["history","Movement history",History]];
 
   return <div className="space-y-5">
     <div className="overflow-hidden rounded-2xl border border-[#E7E2F2] bg-white shadow-sm">
@@ -227,6 +228,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     {tab==="intelligence"&&<WorkspaceInventoryIntelligence stock={stock} movements={movements} orders={orders} orderItems={orderItems} suppliers={suppliers} user={workspaceUser} onUseReorderSuggestion={useReorderSuggestion} />}
 
     {tab==="returns"&&<WorkspaceSupplierPurchaseReturns user={workspaceUser}/>}
+    {tab==="governance"&&<WorkspaceProcurementGovernance user={workspaceUser}/>}
 
     {tab==="purchasing"&&<>
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">Purchase order register</h3><p className="text-xs text-slate-500">Supplier commitments, partial receipts and incoming stock.</p></div><div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setShowReceiptForm(v=>!v)}>Receive goods</button><button type="button" className={primary+" inline-flex items-center gap-2"} onClick={()=>setShowOrderForm(v=>!v)}><Plus className="h-4 w-4"/>{showOrderForm?"Close form":"New purchase order"}</button></div></div>
