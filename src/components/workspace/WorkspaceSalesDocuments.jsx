@@ -11,6 +11,7 @@ import WorkspaceSalesAutomation from "./WorkspaceSalesAutomation.jsx";
 import WorkspaceSalesIntelligence from "./WorkspaceSalesIntelligence.jsx";
 import WorkspaceDistributorNetwork from "./WorkspaceDistributorNetwork.jsx";
 import WorkspaceSalesGovernance from "./WorkspaceSalesGovernance.jsx";
+import WorkspaceEInvoice from "./WorkspaceEInvoice.jsx";
 import { ClipboardList,PackageCheck,ReceiptText,Plus,Trash2,Download } from "lucide-react";
 
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
@@ -92,6 +93,7 @@ export default function WorkspaceSalesDocuments(){
   {workspaceId&&<WorkspaceSalesIntelligence workspaceId={workspaceId} role={user?.role} currency={currency}/>}
   {workspaceId&&<WorkspaceDistributorNetwork workspaceId={workspaceId} role={user?.role} clients={clients} currency={currency}/>}
   {workspaceId&&<WorkspaceSalesGovernance workspaceId={workspaceId} role={user?.role}/>}
+  {workspaceId&&<WorkspaceEInvoice workspaceId={workspaceId} role={user?.role}/>}
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-blue-700"/><h2 className="font-semibold" id="module-notes" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Credit & debit notes</h2></div>
    <p className="mt-1 text-xs text-slate-500">Credit notes reduce the receivable; debit notes increase it. Note tax is prorated from the source invoice tax ratio. Issuing a note records its lifecycle; it does not silently post a journal entry or submit a government return.</p>
