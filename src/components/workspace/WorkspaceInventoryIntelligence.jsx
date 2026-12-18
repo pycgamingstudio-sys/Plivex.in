@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { formatMoney } from "@/lib/currency";
+import { buildInventoryIntelligence } from "@/lib/inventory-intelligence.js";
 
 const number = (value) => Number(value || 0);
 const dayMs = 86400000;
@@ -19,59 +20,9 @@ export default function WorkspaceInventoryIntelligence({
   const since30 = new Date(now.getTime() - 30 * dayMs);
   const since90 = new Date(now.getTime() - 90 * dayMs);
 
-  const analysis = useMemo(() => {
-    const recent = movements.filter((m) => m.created_at && new Date(m.created_at) >= since90);
-    const demand = new Map();
-    const movementByStock = new Map();
-    recent.forEach((movement) => {
-      const rows = movementByStock.get(movement.stock_id) || [];
-      rows.push(movement);
-      movementByStock.set(movement.stock_id, rows);
-      const delta = number(movement.quantity_delta);
-      if (delta < 0 && ["sales_dispatch", "sale", "sales", "order_fulfilment"].includes(movement.movement_type)) {
-        demand.set(movement.stock_id, (demand.get(movement.stock_id) || 0) + Math.abs(delta));
-      }
-    });
-
-    const reorder = stock.map((item) => {
-      const sold30 = (movementByStock.get(item.id) || []).filter((m) =>
-        new Date(m.created_at) >= since30 && number(m.quantity_delta) < 0
-        && ["sales_dispatch", "sale", "sales", "order_fulfilment"].includes(m.movement_type)
-      ).reduce((sum, m) => sum + Math.abs(number(m.quantity_delta)), 0);
-      const daily = sold30 / 30;
-      const threshold = Math.max(number(item.low_stock), daily * 14);
-      const target = Math.ceil(daily * 30 + number(item.low_stock));
-      const suggested = Math.max(0, target - number(item.quantity));
-      return { ...item, sold30, daily, threshold, suggested, daysCover: daily > 0 ? number(item.quantity) / daily : null };
-    }).filter((item) => item.suggested > 0)
-      .sort((a, b) => b.suggested * number(b.purchase_cost) - a.suggested * number(a.purchase_cost));
-
-    const supplierStats = suppliers.map((supplier) => {
-      const supplierOrders = orders.filter((order) => order.supplier_id === supplier.id);
-      const delivered = supplierOrders.filter((order) => ["received", "completed", "closed"].includes(String(order.status).toLowerCase()));
-      const overdue = supplierOrders.filter((order) => order.expected_date && order.expected_date < dateKey(now)
-        && !["received", "completed", "closed", "cancelled"].includes(String(order.status).toLowerCase()));
-      const value = supplierOrders.reduce((sum, order) => sum + orderItems.filter((line) => line.purchase_order_id === order.id)
-        .reduce((lineSum, line) => lineSum + number(line.quantity_ordered) * number(line.unit_cost), 0), 0);
-      return { ...supplier, orderCount: supplierOrders.length, deliveredCount: delivered.length, overdueCount: overdue.length, value };
-    }).sort((a, b) => a.overdueCount - b.overdueCount || b.deliveredCount - a.deliveredCount || b.orderCount - a.orderCount);
-
-    const anomalies = [];
-    movementByStock.forEach((rows, stockId) => {
-      const negative = rows.filter((m) => number(m.quantity_delta) < 0);
-      if (negative.length < 4) return;
-      const values = negative.map((m) => Math.abs(number(m.quantity_delta))).sort((a, b) => a - b);
-      const median = values[Math.floor(values.length / 2)] || 0;
-      negative.filter((m) => median > 0 && Math.abs(number(m.quantity_delta)) >= Math.max(median * 5, median + 10))
-        .forEach((m) => anomalies.push({ ...m, stockName: stock.find((item) => item.id === stockId)?.name || "Stock item", median }));
-    });
-    anomalies.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
-
-    const totalValue = stock.reduce((sum, item) => sum + number(item.quantity) * number(item.purchase_cost), 0);
-    const lowCount = stock.filter((item) => number(item.quantity) <= number(item.low_stock)).length;
-    const openOrders = orders.filter((order) => !["received", "completed", "closed", "cancelled"].includes(String(order.status).toLowerCase())).length;
-    return { reorder, supplierStats, anomalies, totalValue, lowCount, openOrders, recentCount: recent.length };
-  }, [stock, movements, orders, orderItems, suppliers, since30.toDateString(), since90.toDateString()]);
+  const analysis = useMemo(() => buildInventoryIntelligence({
+    stock, movements, orders, orderItems, suppliers, now,
+  }), [stock, movements, orders, orderItems, suppliers, now.toDateString()]);
 
   const recommendation = analysis.reorder[0];
   const recentOrders = orders.slice().sort((a, b) => new Date(b.created_at || b.order_date) - new Date(a.created_at || a.order_date)).slice(0, 8);
@@ -120,7 +71,7 @@ export default function WorkspaceInventoryIntelligence({
         <h4 className="font-bold text-slate-900">Supplier intelligence</h4>
         <p className="mt-1 text-xs text-slate-500">Observed purchase-order history only; no external credit or quality claims.</p>
         {analysis.supplierStats.length ? <div className="mt-3 space-y-2">{analysis.supplierStats.slice(0, 10).map((supplier) => <div key={supplier.id} className="rounded-lg bg-slate-50 p-3">
-          <div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold text-slate-800">{supplier.name || supplier.company_name || "Supplier"}</p><span className="text-[10px] text-slate-500">{supplier.orderCount} orders</span></div>
+          <div className="flex items-start justify-between gap-2"><p className="text-sm font-semibold text-slate-800">{supplier.supplier_name || supplier.name || supplier.company_name || "Supplier"}</p><span className="text-[10px] text-slate-500">{supplier.orderCount} orders</span></div>
           <p className="mt-1 text-xs text-slate-600">{supplier.deliveredCount} completed · {supplier.overdueCount} overdue · {formatMoney(supplier.value, currency, locale)} ordered</p>
         </div>)}</div> : <p className="mt-3 text-sm text-slate-500">Approved supplier records will appear after the supplier directory loads.</p>}
       </div>
