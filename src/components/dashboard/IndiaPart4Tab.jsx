@@ -24,6 +24,10 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
   const [warehouseForm,setWarehouseForm]=useState({code:"",name:""});
+  const [warehouseEditId,setWarehouseEditId]=useState("");
+  const [warehouseEditForm,setWarehouseEditForm]=useState({code:"",name:"",address:"",is_active:true});
+  const [inlineWarehouseForm,setInlineWarehouseForm]=useState({code:"",name:""});
+  const [showInlineWarehouse,setShowInlineWarehouse]=useState(false);
   const [po,setPo]=useState({supplier:"",reference:"",stockId:"",quantity:"1",unitCost:"",expected:""});
   const [receipt,setReceipt]=useState({orderId:"",warehouseId:"",itemId:"",quantity:"",batch:"",expiry:""});
   const [transfer,setTransfer]=useState({stockId:"",warehouseId:"",quantity:""});
@@ -78,9 +82,42 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     e.preventDefault();
     return run(async()=>{
       const {error}=await supabase.from("warehouses").insert({workspace_id:workspaceId,code:warehouseForm.code.trim().toUpperCase(),name:warehouseForm.name.trim(),is_default:false});
-      if(error) throw error;
+      if(error) throw new Error(error.message==="warehouse_name_already_exists"?"A warehouse with this name already exists in this workspace.":error.message);
       setWarehouseForm({code:"",name:""});
     },"Warehouse created.");
+  };
+
+  const addWarehouseInline=(e)=>{
+    e.preventDefault();
+    return run(async()=>{
+      const {data,error}=await supabase.from("warehouses").insert({
+        workspace_id:workspaceId,code:inlineWarehouseForm.code.trim().toUpperCase(),
+        name:inlineWarehouseForm.name.trim(),is_default:false,
+      }).select("id").single();
+      if(error) throw new Error(error.message==="warehouse_name_already_exists"?"A warehouse with this name already exists in this workspace.":error.message);
+      setTransfer(current=>({...current,warehouseId:data.id}));
+      setInlineWarehouseForm({code:"",name:""});
+      setShowInlineWarehouse(false);
+    },"Warehouse created and selected as transfer destination.");
+  };
+
+  const editWarehouse=(warehouse)=>{
+    setWarehouseEditId(warehouse.id);
+    setWarehouseEditForm({code:warehouse.code||"",name:warehouse.name||"",address:warehouse.address||"",is_active:Boolean(warehouse.is_active)});
+  };
+
+  const saveWarehouseEdit=(e,id)=>{
+    e.preventDefault();
+    return run(async()=>{
+      const current=warehouses.find(item=>item.id===id);
+      if(current?.is_default&&!warehouseEditForm.is_active)throw new Error("The default warehouse must remain active. Set another default before deactivating it.");
+      const {error}=await supabase.from("warehouses").update({
+        code:warehouseEditForm.code.trim().toUpperCase(),name:warehouseEditForm.name.trim(),
+        address:warehouseEditForm.address.trim()||null,is_active:warehouseEditForm.is_active,updated_at:new Date().toISOString(),
+      }).eq("workspace_id",workspaceId).eq("id",id);
+      if(error)throw new Error(error.message==="warehouse_name_already_exists"?"A warehouse with this name already exists in this workspace.":error.message);
+      setWarehouseEditId("");
+    },"Warehouse details updated.");
   };
 
   const createOrder=(e)=>{
@@ -190,7 +227,15 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         <input required className={field} placeholder="Warehouse name" value={warehouseForm.name} onChange={e=>setWarehouseForm({...warehouseForm,name:e.target.value})}/>
         <button disabled={busy} className={primary}>Save warehouse</button>
       </form>}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[620px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Warehouse","Code","Stock lines","Status","Default"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{warehouses.map(w=><tr key={w.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{w.name}</td><td className="px-4 py-3 text-slate-500">{w.code}</td><td className="px-4 py-3 tabular-nums">{stock.filter(item=>item.warehouse_id===w.id).length}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${w.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500"}`}>{w.is_active?"Active":"Inactive"}</span></td><td className="px-4 py-3 text-slate-500">{w.is_default?"Default":"—"}</td></tr>)}</tbody></table>{!warehouses.length&&<p className="p-8 text-center text-sm text-slate-500">No warehouse locations yet. Add your first warehouse to start tracking stock by location.</p>}</div>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[720px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Warehouse","Code","Stock lines","Status","Default","Actions"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{warehouses.map(w=><tr key={w.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{w.name}</td><td className="px-4 py-3 text-slate-500">{w.code}</td><td className="px-4 py-3 tabular-nums">{stock.filter(item=>item.warehouse_id===w.id).length}</td><td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-bold ${w.is_active?"bg-emerald-50 text-emerald-700":"bg-slate-100 text-slate-500"}`}>{w.is_active?"Active":"Inactive"}</span></td><td className="px-4 py-3 text-slate-500">{w.is_default?"Default":"—"}</td><td className="px-4 py-3"><button type="button" className={secondary} onClick={()=>editWarehouse(w)}>Edit</button></td></tr>)}</tbody></table>{!warehouses.length&&<p className="p-8 text-center text-sm text-slate-500">No warehouse locations yet. Add your first warehouse to start tracking stock by location.</p>}</div>
+      {warehouseEditId&&<form onSubmit={e=>saveWarehouseEdit(e,warehouseEditId)} className="grid gap-3 rounded-xl border border-amber-200 bg-amber-50/40 p-4 sm:grid-cols-2">
+        <h4 className="font-semibold sm:col-span-2">Edit warehouse details</h4>
+        <input required className={field} aria-label="Warehouse code" value={warehouseEditForm.code} onChange={e=>setWarehouseEditForm(v=>({...v,code:e.target.value}))}/>
+        <input required className={field} aria-label="Warehouse name" value={warehouseEditForm.name} onChange={e=>setWarehouseEditForm(v=>({...v,name:e.target.value}))}/>
+        <input className={field+" sm:col-span-2"} aria-label="Warehouse address" placeholder="Address (optional)" value={warehouseEditForm.address} onChange={e=>setWarehouseEditForm(v=>({...v,address:e.target.value}))}/>
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={warehouseEditForm.is_active} onChange={e=>setWarehouseEditForm(v=>({...v,is_active:e.target.checked}))}/>Active warehouse</label>
+        <div className="flex gap-2"><button className={primary} disabled={busy}>Save changes</button><button type="button" className={secondary} disabled={busy} onClick={()=>setWarehouseEditId("")}>Cancel</button></div>
+      </form>}
       <div><div className="mb-2 flex items-end justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">Stock by location</h3><p className="text-xs text-slate-500">Current quantities, SKU details and reorder thresholds.</p></div><span className="text-xs text-slate-400">{stock.length} lines</span></div>
         <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[680px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Item","Warehouse","Quantity","Low-stock level","Status"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{stock.map(item=>{const low=Number(item.quantity||0)<=Number(item.low_stock||0);return <tr key={item.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{item.name}{item.variant_label?<span className="ml-1 text-xs font-normal text-blue-700">· {item.variant_label}</span>:null}{item.barcode?<span className="block text-xs font-normal text-slate-400">{item.barcode}</span>:null}</td><td className="px-4 py-3 text-slate-500">{warehouses.find(w=>w.id===item.warehouse_id)?.name||"—"}</td><td className="px-4 py-3 font-semibold tabular-nums">{item.quantity} {item.unit||""}</td><td className="px-4 py-3 text-slate-500 tabular-nums">{item.low_stock}</td><td className="px-4 py-3">{low?<span className="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700">Reorder</span>:<span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">Healthy</span>}</td></tr>;})}</tbody></table>{!stock.length&&<p className="p-8 text-center text-sm text-slate-500">Stock records will appear here as products are added and received.</p>}</div>
       </div>
@@ -200,11 +245,13 @@ export default function IndiaPart4Tab({ user, initialSub }) {
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">Stock transfer register</h3><p className="text-xs text-slate-500">Move stock between warehouse locations with a recorded source and destination.</p></div><button type="button" className={primary+" inline-flex items-center gap-2"} onClick={()=>setShowTransferForm(v=>!v)}><Plus className="h-4 w-4"/>{showTransferForm?"Close form":"New transfer"}</button></div>
       {showTransferForm&&<form onSubmit={async e=>{if(await moveStock(e))setShowTransferForm(false);}} className="grid gap-3 rounded-xl border border-blue-100 bg-blue-50/40 p-4 sm:grid-cols-3">
         <select required className={field} value={transfer.stockId} onChange={e=>setTransfer({...transfer,stockId:e.target.value})}><option value="">Select source stock</option>{stock.filter(s=>Number(s.quantity)>0).map(s=><option key={s.id} value={s.id}>{s.name} · {warehouses.find(w=>w.id===s.warehouse_id)?.name} · {s.quantity}</option>)}</select>
-        <select required className={field} value={transfer.warehouseId} onChange={e=>setTransfer({...transfer,warehouseId:e.target.value})}><option value="">Destination warehouse</option>{warehouses.filter(w=>w.is_active&&w.id!==selectedStock?.warehouse_id).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>
+        <select required className={field} aria-label="Destination warehouse" value={transfer.warehouseId} onChange={e=>setTransfer({...transfer,warehouseId:e.target.value})}><option value="">Destination warehouse</option>{warehouses.filter(w=>w.is_active&&w.id!==selectedStock?.warehouse_id).map(w=><option key={w.id} value={w.id}>{w.name}</option>)}</select>
+        {selectedStock&&!warehouses.some(w=>w.is_active&&w.id!==selectedStock.warehouse_id)&&<div className="rounded-lg border border-dashed border-blue-300 bg-blue-50/50 p-3 sm:col-span-3"><p className="text-xs text-slate-600">No second active warehouse is available for this transfer.</p><button type="button" className={secondary+" mt-2"} onClick={()=>setShowInlineWarehouse(v=>!v)}><Plus className="mr-1 inline h-3.5 w-3.5"/>Add Warehouse</button></div>}
+        {showInlineWarehouse&&<form onSubmit={addWarehouseInline} className="grid gap-2 rounded-lg border border-blue-200 bg-white p-3 sm:col-span-3 sm:grid-cols-3"><input required className={field} aria-label="New warehouse code" placeholder="Warehouse code" value={inlineWarehouseForm.code} onChange={e=>setInlineWarehouseForm(v=>({...v,code:e.target.value}))}/><input required className={field} aria-label="New warehouse name" placeholder="Warehouse name" value={inlineWarehouseForm.name} onChange={e=>setInlineWarehouseForm(v=>({...v,name:e.target.value}))}/><button className={primary} disabled={busy}>Create and select destination</button></form>}
         <input required type="number" min="0.0001" max={selectedStock?.quantity||undefined} step="0.0001" className={field} placeholder="Quantity to transfer" value={transfer.quantity} onChange={e=>setTransfer({...transfer,quantity:e.target.value})}/>
         <button disabled={busy||!selectedStock||!transfer.warehouseId} className={primary+" sm:col-span-3"}>Confirm stock transfer</button>
       </form>}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[620px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Date","From","To","Reference"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{transfers.map(t=><tr key={t.id} className="hover:bg-blue-50/30"><td className="whitespace-nowrap px-4 py-3 text-slate-500">{new Date(t.created_at).toLocaleString()}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.from_warehouse_id)?.name||"—"}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.to_warehouse_id)?.name||"—"}</td><td className="px-4 py-3 font-mono text-xs text-slate-400">{t.id.slice(0,8)}</td></tr>)}</tbody></table>{!transfers.length&&<p className="p-8 text-center text-sm text-slate-500">No transfers recorded yet.</p>}</div>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[900px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Date & time","From","To","SKU / item","Quantity","Status","Reference"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{transfers.map(t=><tr key={t.id} className="hover:bg-blue-50/30"><td className="whitespace-nowrap px-4 py-3 text-slate-500">{new Date(t.created_at).toLocaleString()}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.from_warehouse_id)?.name||"—"}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.to_warehouse_id)?.name||"—"}</td><td className="px-4 py-3">{t.stock_id?productName(t.stock_id):t.sku||"—"}</td><td className="px-4 py-3 tabular-nums">{t.quantity??t.quantity_transferred??"—"}</td><td className="px-4 py-3 capitalize">{String(t.status||"completed").replaceAll("_"," ")}</td><td className="px-4 py-3 font-mono text-xs text-slate-400">{String(t.id||"").slice(0,8)}</td></tr>)}</tbody></table>{!transfers.length&&<p className="p-8 text-center text-sm text-slate-500">No transfers recorded yet.</p>}</div>
     </>}
 
     {tab==="history"&&<>
