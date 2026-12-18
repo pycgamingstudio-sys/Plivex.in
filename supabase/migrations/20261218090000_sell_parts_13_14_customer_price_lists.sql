@@ -80,8 +80,8 @@ begin
   ) then return jsonb_build_object('ok',false,'reason','client_not_found'); end if;
   for v_item in select value from jsonb_array_elements(p_tiers) loop
     if coalesce(v_item->>'stock_id','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'
-       or coalesce(v_item->>'minimum_quantity','') !~ '^[0-9]{1,14}(\\.[0-9]{1,4})?$'
-       or coalesce(v_item->>'unit_price','') !~ '^[0-9]{1,14}(\\.[0-9]{1,4})?$' then
+       or coalesce(v_item->>'minimum_quantity','') !~ '^[0-9]{1,14}(\.[0-9]{1,4})?$'
+       or coalesce(v_item->>'unit_price','') !~ '^[0-9]{1,14}(\.[0-9]{1,4})?$' then
       return jsonb_build_object('ok',false,'reason','invalid_price_tier');
     end if;
     v_stock:=(v_item->>'stock_id')::uuid;
