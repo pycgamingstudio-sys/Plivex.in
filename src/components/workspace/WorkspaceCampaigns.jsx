@@ -71,11 +71,11 @@ export default function WorkspaceCampaigns(){
     if(cmd==="consent"){
       values.granted=values.granted==="yes";
       const customer=data?.customers?.find(item=>item.id===values.customer);
-      const contact=values.channel==="email"?customer?.email:customer?.phone;
+      const contact=customer?.email;
       if(!contact?.trim()){
         setError(values.channel==="email"
           ? "This customer has no email address saved. Add an email to the customer record, then select it again."
-          : "This customer has no phone number saved. Add a phone number to the customer record, then select it again.");
+          : "This customer has no email address saved. Add an email to the customer record, then select it again.");
         return;
       }
     }
@@ -94,13 +94,13 @@ export default function WorkspaceCampaigns(){
       refresh(x=>x+1);setNotice(decision==="processed"?"Trigger event marked reviewed. No message was sent.":"Trigger event skipped.");
     }catch(problem){setError(friendlyError(problem.message));}finally{setBusy(false);}
   };
-  const options=(list)=>list.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
-  const channel=<label>Channel<select name="channel" className={field}><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="sms" disabled>SMS — provider not connected</option></select></label>;
+  const options=(list)=>list.filter(r=>!r.channel||r.channel==="email").map(r=><option key={r.id} value={r.id}>{r.name}</option>);
+  const channel=<input type="hidden" name="channel" value="email"/>;
   const visibleAudiences=(data?.audiences||[]).filter(a=>[a.name,a.company_filter].join(" ").toLowerCase().includes(audienceSearch.toLowerCase()));
   const friendlyError=message=>{
     if(message?.includes("audience_name_already_exists"))return "An audience with this name already exists in this workspace. Select the saved audience instead of creating a duplicate.";
     if(message?.includes("customer_contact_required"))return "The selected customer does not have a contact for this channel. Add the email or phone number to the customer record and try again.";
-    if(message?.includes("approved_whatsapp_template_required"))return "This WhatsApp template is not approved by the messaging provider yet. Keep the campaign in Draft until provider approval is recorded.";
+    if(message?.includes("unsupported_marketing_channel"))return "Only email campaigns are supported. WhatsApp delivery is disabled.";
     if(message?.includes("recipient_count_outside_daily_cap")||message?.includes("daily_cap_reached"))return "The audience has no eligible recipients or exceeds the workspace daily sending limit. Review consent, filters and the daily cap.";
     if(message?.includes("audience_changed_new_approval_required"))return "The audience or consent changed after approval. Request a new approval before queueing.";
     return message || "Could not save the campaign.";
@@ -126,7 +126,7 @@ export default function WorkspaceCampaigns(){
       </section>
       <details className={section}><summary>Create message template</summary><form onSubmit={submit("template")}>
         <label>Template name<input name="name" required className={field}/></label>{channel}<label>Subject<input name="subject" required className={field}/></label>
-        <label>Message<textarea name="body" required maxLength={8000} className={field}/></label><label>WhatsApp provider template name<input name="provider_template" className={field}/></label><Button disabled={busy}>Save template</Button></form></details>
+        <label>Message<textarea name="body" required maxLength={8000} className={field}/></label><p className="text-xs text-slate-500">Delivery provider: Brevo. Only email campaigns are supported.</p><Button disabled={busy}>Save template</Button></form></details>
       <form className={section} onSubmit={submit("draft")}><h2>New campaign</h2><label>Campaign name<input name="name" required className={field}/></label>
         <label>Audience<select name="audience" required className={field} value={selectedAudience} onChange={event=>setSelectedAudience(event.target.value)}><option value="">Choose a saved audience</option>{options(data.audiences)}</select></label><label>Template<select name="template" required className={field}>{options(data.templates)}</select></label>
         <label>Scheduled time<input name="schedule" type="datetime-local" required className={field}/></label><Button disabled={busy}>Save draft</Button></form>
@@ -136,7 +136,7 @@ export default function WorkspaceCampaigns(){
           <ul className="mt-2 space-y-1 text-slate-700">
             <li>✓ Audience selected: {data.audiences.find(a=>a.id===current.audience_id)?.name||"saved audience"}</li>
             <li>✓ Message template selected: {data.templates.find(t=>t.id===current.template_id)?.name||"saved template"}</li>
-            <li>{data.templates.find(t=>t.id===current.template_id)?.channel==="whatsapp" ? (data.templates.find(t=>t.id===current.template_id)?.provider_approved_at?"✓ WhatsApp template approval recorded":"⚠ WhatsApp provider template approval is missing") : "Email provider connection is checked by the server when send approval is requested."}</li>
+            <li>Brevo email provider connection and sender-country review are checked by the server before approval.</li>
             <li>Consent and recipient suppression are rechecked by the server before messages are queued.</li>
             <li>A/B experiment allocations, when enabled, must total exactly 100% before queueing.</li>
             <li>Campaign remains Draft until provider and compliance checks pass and the required approval is granted.</li>
