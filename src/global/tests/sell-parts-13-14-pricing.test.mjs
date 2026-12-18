@@ -38,6 +38,6 @@ test("commercial pricing stays separate from the Tax Engine", () => {
 });
 
 test("numeric tier validation accepts decimals using a single escaped decimal point", () => {
-  assert.match(migration, /\[0-9\]\{1,14\}\\\(\[0-9\]\{1,4\}\)/);
+  assert.ok(migration.includes("'^[0-9]{1,14}(\\.[0-9]{1,4})?$'"));
   assert.doesNotMatch(migration, /\\\\\\\\\./);
 });
