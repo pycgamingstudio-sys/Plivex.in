@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import CustomerSupportPortal from "@/components/workspace/CustomerSupportPortal";
 import CustomerDistributorRFQ from "@/components/workspace/CustomerDistributorRFQ";
+import CustomerReturnStatus from "@/components/workspace/CustomerReturnStatus";
 import { useCallback, useEffect, useState } from "react";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
@@ -109,6 +110,7 @@ export default function CustomerPortalPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-lg font-bold">{workspace.workspace_name}</h2><span className="rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700">Access granted to {authEmail || user?.email}</span></div>
                 <CustomerSupportPortal key={workspace.client_id} portalWorkspace={workspace.workspace_id} clientId={workspace.client_id} />
                 <CustomerDistributorRFQ key={"distributor-"+workspace.client_id} portalWorkspace={workspace.workspace_id} />
+                <CustomerReturnStatus key={"returns-"+workspace.client_id} portalWorkspace={workspace.workspace_id} />
                 <div className={panel}>
                   <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Invoices</h3><span className="text-xs text-slate-500">{invoices.length} records</span></div>
                   {invoices.length === 0 ? <p className="text-sm text-slate-500">No issued invoices yet.</p> :
