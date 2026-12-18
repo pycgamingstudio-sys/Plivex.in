@@ -133,7 +133,8 @@ begin
         where i.workspace_id=po.workspace_id and i.purchase_order_id=po.id)<=p_threshold_amount) then 'not_required'
     else 'pending' end,updated_at=now()
   where po.workspace_id=p_workspace_id and po.approval_status in ('pending','not_required')
-    and po.approved_snapshot is null;
+    and po.approved_snapshot is null
+    and not exists(select 1 from public.purchase_receipts r where r.workspace_id=po.workspace_id and r.purchase_order_id=po.id);
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
   values(p_workspace_id,v_user,'procurement.approval_policy.updated','workspace',p_workspace_id,
     jsonb_build_object('require_approval',p_require_approval,'threshold_amount',p_threshold_amount));
