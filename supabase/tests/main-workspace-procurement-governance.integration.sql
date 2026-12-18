@@ -8,6 +8,7 @@ begin
     to_regprocedure('public.main_workspace_revise_purchase_order(text,uuid,jsonb,integer)'),
     to_regprocedure('public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb)'),
     to_regprocedure('public.main_workspace_list_procurement_comparison(text)'),
+    to_regprocedure('public.main_workspace_set_supplier_quote_status(text,uuid,text)'),
     to_regprocedure('public.main_workspace_match_supplier_bill(text,uuid,text,date,text,numeric,numeric)')
   ] loop
     if v_proc is null then raise exception 'A Part 8 procurement governance RPC is missing'; end if;
@@ -89,6 +90,10 @@ begin
   v:=public.main_workspace_create_supplier_quote('ws-a',v_supplier,'QUOTE-001','INR',current_date+7,3,'Net 30',null,
     jsonb_build_array(jsonb_build_object('stock_id',v_stock,'quantity',10,'unit_price',4.5,'tax_rate',5)));
   if v->>'ok'<>'true' then raise exception 'Supplier quote creation failed: %',v; end if;
+  v:=public.main_workspace_set_supplier_quote_status('ws-a',(v->>'quote_id')::uuid,'shortlisted');
+  if v->>'ok'<>'true' or v->>'status'<>'shortlisted' then raise exception 'Quote shortlist failed: %',v; end if;
+  v:=public.main_workspace_set_supplier_quote_status('ws-a',(select id from public.supplier_purchase_quotes where workspace_id='ws-a' and quote_reference='QUOTE-001'),'accepted');
+  if v->>'ok'<>'true' or v->>'status'<>'accepted' then raise exception 'Quote acceptance failed: %',v; end if;
 
   v:=public.main_workspace_match_supplier_bill('ws-a',v_order,'BILL-001',current_date,'INR',50,0.01);
   if v->>'ok'<>'true' or v->>'match_status'<>'matched' then raise exception 'Three-way bill match failed: %',v; end if;
