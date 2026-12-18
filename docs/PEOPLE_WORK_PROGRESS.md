@@ -223,8 +223,26 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - No production policy change, live approval decision, production data mutation, deployment or merge is included.
 
 ### Verification state
-- Implementation committed on the Part 6 working branch; automated workflow verification is pending.
-- Part 6 must not be marked complete until the UI contract test, full global test suite, lint, typecheck, build, CodeQL and PR checks pass on the exact resulting head.
+- Part 6 implementation and current-head verification passed on commit `3d7add3422a74c9e863efc2c0508fdc368b19cc3`.
+- Five GitHub pull-request workflows completed successfully on that exact head: CI, Global Foundation CI, CodeQL Security Analysis, migration-branch validation, and isolated Cloudflare PR preview.
+- These results verify the branch/preview only. They do not represent production deployment, live policy changes, production data mutation, or merge.
+
+## Part 7 — Final integration, security and release-readiness
+
+### Integration audit
+- Team & Roles remains the shared workspace membership source. HR employee records retain a separate employee identity and may optionally link to a Plivex login; manager/member reads are workspace-scoped.
+- HR and Payroll remain distinct routes. India and UAE payroll paths stay country-separated; unsupported payroll countries fail closed rather than borrowing another country's rules.
+- Payroll continues to use the existing HR command, shared approval request, payroll finalization and accounting journal path. The approval queue records the decision; it does not itself post payroll journals or publish payslips.
+- Tasks & Projects retain the existing task command and linked business-record model. Invoice follow-up task creation is opt-in and idempotent; project milestones/dependencies use the permission-checked project execution RPC.
+- Approvals remains a shared workflow surface over the existing approval Edge Function, approval tables and database RPCs. No second approval store or client-side authorization mechanism is introduced.
+- Main Workspace and country settings remain the workspace boundary; no retired global-workspace concept is reintroduced.
+
+### Final verification gate
+- Re-run the complete global unit/contract suite, HR/payroll/task SQL integration tests, lint, typecheck, application/unified builds, browser smoke tests, migration replay, CodeQL and PR preview on the final exact Part 7 commit.
+- Inspect route registration and desktop/mobile navigation for Team, HR, Payroll, Tasks & Projects and Approvals.
+- Confirm RLS/server authorization, workspace isolation, idempotency, audit trails, and country-specific fail-closed behavior remain covered by the existing SQL integration tests.
+- Record each check against the exact final commit. A green build alone is not acceptance.
+- No production migration, live payroll run, employee data change, approval policy change, production deployment or merge is included.
 
 ## Delivery plan
 
@@ -232,12 +250,11 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 |---|---|---|
 | 1 | Audit all five modules, architecture, current PRs, risks and integration map | Audit recorded; no unsupported live/production claims |
 | 2 | Team & Roles | Member lifecycle, role/permission boundaries, invitations, audit and responsive UX |
-| 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations — implementation committed; current-head verification pending |
-| 4 | Payroll | India/UAE country-separated calculation paths, compensation, verified pension cohorts, approvals, payslips, accounting and fail-closed country gates — implementation committed; current-head verification pending |
-| 5 | Tasks & Projects | Project lifecycle, task pagination, milestones, same-project dependencies, workload summaries, record links and collaboration — implementation and verification passed |
-| 6 | Approvals | Shared queue, policy configuration, multi-level decisions, audit and payroll approval visibility — implementation committed; current-head verification pending |
-| 7 | Cross-module integration | Verified employee/member, payroll/accounting, tasks/records, approvals and notification integrations |
-| 8 | Final quality & release readiness | Accessibility, responsive/browser E2E, security/RLS, migration replay, lint, typecheck, builds and regression checks |
+| 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations |
+| 4 | Payroll | India/UAE country-separated calculation paths, compensation, reviewed pension cohorts, approvals, payslips, accounting and fail-closed country gates |
+| 5 | Tasks & Projects | Project lifecycle, task pagination, milestones, same-project dependencies, workload summaries, record links and collaboration |
+| 6 | Approvals | Shared queue, policy configuration, multi-level decisions, audit and payroll approval visibility |
+| 7 | Final integration & quality | Cross-module contract verification, accessibility/responsive UX, security/RLS, migration replay, browser E2E, lint, typecheck, builds, CodeQL and release-readiness audit |
 
 ## Verification policy
 
