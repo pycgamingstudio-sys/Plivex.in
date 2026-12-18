@@ -13,7 +13,7 @@ const salesDocuments = read("../../components/workspace/WorkspaceSalesDocuments.
 const invoiceEditor = read("../../components/invoice/InvoiceEditor.jsx");
 const notePdf = read("../../lib/creditDebitNotePdf.js");
 const quickTemplates = read("../../pages/QuickTemplates.jsx");
-const templateMigration = read("../../../supabase/migrations/20261217200000_workspace_invoice_templates.sql");
+const templateMigration = read("../../../supabase/migrations/20261217200001_workspace_invoice_templates.sql");
 const quotationMigration = read("../../../supabase/migrations/20261217210000_workspace_quotation_commercial_snapshot.sql");
 
 test("Sell Items & Services composes the canonical workspace stock and service records", () => {

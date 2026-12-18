@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -8,9 +9,13 @@ const endpoint = await readFile(new URL("../../../supabase/functions/workspace-e
 const panel = await readFile(new URL("../../components/workspace/WorkspaceEmailReadiness.jsx", import.meta.url), "utf8");
 const share = await readFile(new URL("../../../supabase/functions/invoice-share/index.ts", import.meta.url), "utf8");
 
-test("reminder All and History tabs route to their respective reminder views", () => {
-  assert.match(navigation, /\["All", "\/workspace\/reminders"\]/);
-  assert.match(navigation, /\["History", "\/invoice-history\?view=reminders"\]/);
+test("invoice tabs stay distinct from the reminder history destination", () => {
+  const centre = readFileSync(new URL("../../components/invoice/ReminderCentre.jsx", import.meta.url), "utf8");
+  assert.ok(navigation.includes('["All", "/workspace/sales"]'));
+  assert.ok(navigation.includes('["History", "/invoice-history"]'));
+  assert.ok(navigation.includes('["Reminders", "/workspace/reminders"]'));
+  assert.ok(centre.includes('to="/invoice-history?view=reminders"'));
+  assert.match(centre, /import WorkspaceEmailReadiness from/);
   assert.match(reminders, /defaultReminderLanguage/);
 });
 
