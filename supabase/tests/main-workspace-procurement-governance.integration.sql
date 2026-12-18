@@ -4,6 +4,8 @@ do $test$
 declare v_proc regprocedure; v_def text; v_count integer;
 begin
   foreach v_proc in array array[
+    to_regprocedure('public.main_workspace_get_procurement_approval_policy(text)'),
+    to_regprocedure('public.main_workspace_set_procurement_approval_policy(text,boolean,numeric)'),
     to_regprocedure('public.main_workspace_review_purchase_order(text,uuid,text,text)'),
     to_regprocedure('public.main_workspace_revise_purchase_order(text,uuid,jsonb,integer)'),
     to_regprocedure('public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb)'),
@@ -58,7 +60,7 @@ $test$;
 
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 select set_config('plivex.test_workspace','ws-a',false);
-select set_config('plivex.test_role','manager',false);
+select set_config('plivex.test_role','admin',false);
 
 do $behavior$
 declare v jsonb; v_order uuid:='30000000-0000-4000-8000-000000000001';
@@ -67,6 +69,19 @@ declare v jsonb; v_order uuid:='30000000-0000-4000-8000-000000000001';
   v_stock uuid:='10000000-0000-4000-8000-000000000001';
   v_snapshot jsonb; v_status text; v_match text;
 begin
+  v:=public.main_workspace_set_procurement_approval_policy('ws-a',true,10);
+  if v->>'ok'<>'true' or v->>'threshold_amount'<>'10' then raise exception 'Approval policy save failed: %',v; end if;
+
+  insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_id,status,currency_code,created_by)
+    values('30000000-0000-4000-8000-000000000004','ws-a','Approved Supplier',v_supplier,'ordered','INR','00000000-0000-4000-8000-000000000001');
+  insert into public.purchase_order_items(id,workspace_id,purchase_order_id,stock_id,quantity_ordered,quantity_received,unit_cost,currency_code)
+    values('40000000-0000-4000-8000-000000000004','ws-a','30000000-0000-4000-8000-000000000004',v_stock,2,0,2,'INR');
+  select approval_status into v_status from public.purchase_orders
+    where workspace_id='ws-a' and id='30000000-0000-4000-8000-000000000004';
+  if v_status<>'not_required' then raise exception 'Low-value PO should pass configured approval threshold: %',v_status; end if;
+  insert into public.purchase_receipts(id,workspace_id,purchase_order_id,warehouse_id,idempotency_key,received_by)
+    values(gen_random_uuid(),'ws-a','30000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001',gen_random_uuid(),'00000000-0000-4000-8000-000000000001');
+
   update public.purchase_orders set approval_status='pending' where workspace_id='ws-a' and id=v_order;
   begin
     insert into public.purchase_receipts(id,workspace_id,purchase_order_id,warehouse_id,idempotency_key,received_by)
