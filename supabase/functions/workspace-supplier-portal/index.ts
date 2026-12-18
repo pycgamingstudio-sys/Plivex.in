@@ -137,7 +137,8 @@ Deno.serve(async(req:Request)=>{
    const supplierId=clean(body.supplierId,64);
    const {data,error}=await ctx.admin.from("supplier_invitation_tokens").update({revoked_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("supplier_id",supplierId).is("used_at",null).is("revoked_at",null).select("id");
    if(error||!data?.length)throw new Error("INVITE_NOT_FOUND");
-   await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.invitation_revoked",entity_type:"supplier",entity_id:supplierId,metadata:{}});
+   const {error:auditError}=await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.invitation_revoked",entity_type:"supplier",entity_id:supplierId,metadata:{}});
+   if(auditError)throw new Error("SUPPLIER_INVITE_AUDIT_FAILED");
    return json({ok:true},200,origin);
   }
   if(action==="supplier.review"){
@@ -145,7 +146,8 @@ Deno.serve(async(req:Request)=>{
    if(!status)throw new Error("INVALID_REVIEW");
    const {data,error}=await ctx.admin.from("suppliers").update({status,reviewed_by:ctx.user.id,reviewed_at:new Date().toISOString(),review_note:clean(body.reviewNote,1000)||null,updated_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("id",supplierId).eq("status","submitted").select("id").maybeSingle();
    if(error||!data)throw new Error("SUPPLIER_REVIEW_FAILED");
-   await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.profile_"+status,entity_type:"supplier",entity_id:supplierId,metadata:{review_note:clean(body.reviewNote,1000)}});
+   const {error:auditError}=await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.profile_"+status,entity_type:"supplier",entity_id:supplierId,metadata:{review_note:clean(body.reviewNote,1000)}});
+   if(auditError)throw new Error("SUPPLIER_REVIEW_AUDIT_FAILED");
    return json({ok:true},200,origin);
   }
   throw new Error("UNKNOWN_ACTION");
