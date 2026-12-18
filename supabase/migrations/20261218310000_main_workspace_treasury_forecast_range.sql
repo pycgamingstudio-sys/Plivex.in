@@ -48,7 +48,7 @@ begin
  if p_from is null or p_to is null or p_from<>date_trunc('month',p_from)::date
    or p_to<>(date_trunc('month',p_to)+interval '1 month - 1 day')::date
    or p_to<p_from or p_to>(p_from+interval '12 months - 1 day')::date
-   or p_mode not in ('preview','run')
+   or p_mode is null or p_mode not in ('preview','run')
    or (v_currency is not null and v_currency !~ '^[A-Z]{3}$') then
   return jsonb_build_object('ok',false,'reason','invalid_forecast_range_or_currency');
  end if;
@@ -130,7 +130,7 @@ begin
     and coalesce(po.expected_date,$1)<=$4
     and greatest(0,poi.quantity_ordered-coalesce(poi.quantity_received,0))>0
     and ($5 is null or upper(coalesce(to_jsonb(po)->>'currency_code',$2))=$5)
-   group by po.id,po.expected_date,po.supplier_name,po.status
+   group by po.id,po.expected_date,po.supplier_name,po.status,coalesce(to_jsonb(po)->>'currency_code',$2)
   $sql$ into v_po_events using v_from,v_workspace_currency,p_workspace_id,v_to,v_currency;
  end if;
 
@@ -160,7 +160,7 @@ begin
   group by 1
  ), po_payables as(
   select (item->>'date')::date due_date,upper(item->>'currency') currency,sum((item->>'amount')::numeric) amount
-  from jsonb_array_elements(coalesce(v_po_events,'[]'::jsonb)) item
+  from jsonb_array_elements(coalesce(v_po_events,'[]'::jsonb)) as po_item(item)
   group by 1,2
  ), claim_payables as(
   select date_trunc('month',greatest(c.expense_date,v_from))::date month_start,upper(c.currency_code) currency,sum(c.amount) amount
