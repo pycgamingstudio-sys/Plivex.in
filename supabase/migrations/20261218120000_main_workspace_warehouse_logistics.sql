@@ -306,6 +306,7 @@ begin
       where workspace_id=p_workspace_id and id=p_reservation_id for update;
     if not found or v_res.stock_id<>p_stock_id or v_res.warehouse_id<>v_stock.warehouse_id or v_res.status<>'reserved'
       or v_res.source_document_type<>p_source_document_type or v_res.source_document_id<>btrim(p_source_document_id)
+      or (v_res.expires_at is not null and v_res.expires_at<=now())
       or v_res.quantity-v_res.fulfilled_quantity<p_quantity then
       return jsonb_build_object('ok',false,'reason','reservation_not_available_for_dispatch');
     end if;
