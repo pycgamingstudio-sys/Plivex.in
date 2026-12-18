@@ -67,6 +67,12 @@ declare v jsonb; v_order uuid:='30000000-0000-4000-8000-000000000001';
   v_snapshot jsonb; v_status text; v_match text;
 begin
   update public.purchase_orders set approval_status='pending' where workspace_id='ws-a' and id=v_order;
+  begin
+    insert into public.purchase_receipts(id,workspace_id,purchase_order_id,warehouse_id,idempotency_key,received_by)
+    values(gen_random_uuid(),'ws-a',v_order,'20000000-0000-4000-8000-000000000001',gen_random_uuid(),'00000000-0000-4000-8000-000000000001');
+    raise exception 'Pending purchase order accepted a goods receipt';
+  exception when check_violation then null;
+  end;
   v:=public.main_workspace_review_purchase_order('ws-a',v_order,'approved','Verified order');
   if v->>'ok'<>'true' then raise exception 'PO approval failed: %',v; end if;
   select approval_status,approved_snapshot into v_status,v_snapshot
@@ -74,6 +80,11 @@ begin
   if v_status<>'approved' or jsonb_array_length(v_snapshot->'items')<>1 then
     raise exception 'Approved PO snapshot missing: %, %',v_status,v_snapshot;
   end if;
+  begin
+    update public.purchase_orders set approved_snapshot='{}'::jsonb where workspace_id='ws-a' and id=v_order;
+    raise exception 'Approved PO snapshot was mutable';
+  exception when check_violation then null;
+  end;
 
   v:=public.main_workspace_create_supplier_quote('ws-a',v_supplier,'QUOTE-001','INR',current_date+7,3,'Net 30',null,
     jsonb_build_array(jsonb_build_object('stock_id',v_stock,'quantity',10,'unit_price',4.5,'tax_rate',5)));
