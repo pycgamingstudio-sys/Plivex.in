@@ -101,6 +101,14 @@ export default function WorkspaceProcurementGovernance({ user }) {
     }, "Supplier quotation saved for comparison.");
   };
 
+  const setQuoteStatus = (item, status) => act(async () => {
+    const { data: result, error } = await supabase.rpc("main_workspace_set_supplier_quote_status", {
+      p_workspace_id: workspaceId, p_quote_id: item.id, p_status: status,
+    });
+    if (error) throw error;
+    if (result?.ok !== true) throw new Error(result?.reason || "Quote decision failed.");
+  }, "Supplier quote marked " + status + ".");
+
   const matchBill = (event) => {
     event.preventDefault();
     act(async () => {
@@ -173,7 +181,7 @@ export default function WorkspaceProcurementGovernance({ user }) {
 
     <div className="grid gap-4 lg:grid-cols-2">
       <div className="rounded-xl border border-slate-200"><div className="border-b border-slate-100 px-4 py-3"><h4 className="text-sm font-bold text-slate-900">Supplier quote comparison</h4></div>
-        {!data.quotes.length ? <p className="p-4 text-xs text-slate-500">No quotations captured yet.</p> : <div className="divide-y divide-slate-100">{data.quotes.map((q) => <article key={q.id} className="p-4"><div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{q.supplier_name} · {q.quote_reference}</p><span className="text-[10px] font-bold uppercase text-slate-500">{q.status}</span></div><p className="mt-1 text-[11px] text-slate-500">{q.currency_code} · {q.lead_time_days ?? "—"} days · {q.payment_terms || "Terms not set"} · Valid until {q.valid_until || "not specified"}</p>{(q.items || []).map((item) => <p key={item.stock_id} className="mt-2 text-xs text-slate-700">{item.stock_name}: {item.quantity} × {money(item.unit_price, q.currency_code)} + {item.tax_rate}% tax</p>)}</article>)}</div>}
+        {!data.quotes.length ? <p className="p-4 text-xs text-slate-500">No quotations captured yet.</p> : <div className="divide-y divide-slate-100">{data.quotes.map((q) => <article key={q.id} className="p-4"><div className="flex flex-wrap justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{q.supplier_name} · {q.quote_reference}</p><span className="text-[10px] font-bold uppercase text-slate-500">{q.status}</span></div><p className="mt-1 text-[11px] text-slate-500">{q.currency_code} · {q.lead_time_days ?? "—"} days · {q.payment_terms || "Terms not set"} · Valid until {q.valid_until || "not specified"}</p>{(q.items || []).map((item) => <p key={item.stock_id} className="mt-2 text-xs text-slate-700">{item.stock_name}: {item.quantity} × {money(item.unit_price, q.currency_code)} + {item.tax_rate}% tax</p>)}{canReview && !["accepted","rejected","expired"].includes(q.status) && <div className="mt-3 flex flex-wrap gap-2"><button type="button" className={secondary} disabled={busy} onClick={() => setQuoteStatus(q,"shortlisted")}>Shortlist</button><button type="button" className={primary} disabled={busy} onClick={() => setQuoteStatus(q,"accepted")}>Accept quote</button><button type="button" className={secondary} disabled={busy} onClick={() => setQuoteStatus(q,"rejected")}>Reject</button></div>}</article>)}</div>}
       </div>
       <div className="rounded-xl border border-slate-200"><div className="border-b border-slate-100 px-4 py-3"><div className="flex items-center gap-2"><FileCheck2 className="h-4 w-4 text-blue-700"/><h4 className="text-sm font-bold text-slate-900">Supplier bill exceptions</h4></div></div>
         {!data.bills.length ? <p className="p-4 text-xs text-slate-500">No supplier bills matched yet.</p> : <div className="divide-y divide-slate-100">{data.bills.map((item) => <article key={item.id} className="p-4"><div className="flex justify-between gap-2"><p className="text-sm font-semibold text-slate-900">{item.bill_reference}</p><span className={"text-[10px] font-bold uppercase " + (item.match_status === "matched" ? "text-emerald-700" : "text-amber-700")}>{item.match_status}</span></div><p className="mt-1 text-xs text-slate-600">Bill {money(item.declared_total, item.currency_code)} · Received {money(item.matched_total, item.currency_code)} · Variance {money(item.variance_total, item.currency_code)}</p></article>)}</div>}
