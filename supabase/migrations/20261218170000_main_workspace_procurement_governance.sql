@@ -204,6 +204,7 @@ create table if not exists public.supplier_purchase_quotes (
   payment_terms text,
   notes text,
   status text not null default 'received' check(status in ('received','shortlisted','accepted','rejected','expired')),
+  request_fingerprint text not null,
   created_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   unique(workspace_id,id),
@@ -378,6 +379,7 @@ create or replace function public.main_workspace_create_supplier_quote(
 as $function$
 declare
   v_user uuid:=auth.uid(); v_quote public.supplier_purchase_quotes%rowtype;
+  v_existing public.supplier_purchase_quotes%rowtype; v_fingerprint text;
   v_item jsonb; v_stock uuid; v_qty numeric; v_price numeric; v_tax numeric;
 begin
   if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
@@ -392,9 +394,20 @@ begin
   if not exists(select 1 from public.suppliers where workspace_id=p_workspace_id and id=p_supplier_id and status='approved') then
     return jsonb_build_object('ok',false,'reason','approved_supplier_required');
   end if;
+  v_fingerprint:=md5(jsonb_build_array(p_supplier_id,btrim(p_quote_reference),p_currency_code,p_valid_until,
+    p_lead_time_days,p_payment_terms,p_notes,p_items)::text);
+  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':supplier-quote:'||p_supplier_id::text||':'||btrim(p_quote_reference),0));
+  select * into v_existing from public.supplier_purchase_quotes
+    where workspace_id=p_workspace_id and supplier_id=p_supplier_id and quote_reference=btrim(p_quote_reference) for update;
+  if found then
+    if v_existing.request_fingerprint is distinct from v_fingerprint then
+      return jsonb_build_object('ok',false,'reason','quote_reference_conflict');
+    end if;
+    return jsonb_build_object('ok',true,'duplicate',true,'quote_id',v_existing.id);
+  end if;
   insert into public.supplier_purchase_quotes(workspace_id,supplier_id,quote_reference,currency_code,valid_until,lead_time_days,payment_terms,notes,created_by)
   values(p_workspace_id,p_supplier_id,btrim(p_quote_reference),p_currency_code,p_valid_until,p_lead_time_days,
-    left(nullif(btrim(coalesce(p_payment_terms,'')),''),200),left(nullif(btrim(coalesce(p_notes,'')),''),1000),v_user)
+    left(nullif(btrim(coalesce(p_payment_terms,'')),''),200),left(nullif(btrim(coalesce(p_notes,'')),''),1000),v_fingerprint,v_user)
   returning * into v_quote;
   for v_item in select value from jsonb_array_elements(p_items) loop
     begin
