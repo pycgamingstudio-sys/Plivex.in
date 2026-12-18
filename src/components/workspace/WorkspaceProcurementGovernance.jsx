@@ -22,6 +22,7 @@ export default function WorkspaceProcurementGovernance({ user }) {
   const [revisionOrder, setRevisionOrder] = useState(null);
   const [revisionItems, setRevisionItems] = useState([]);
   const [approvalPolicy, setApprovalPolicy] = useState({ require_approval: true, threshold_amount: "" });
+  const [currencyCode, setCurrencyCode] = useState("INR");
 
   const load = useCallback(async () => {
     if (!workspaceId) return;
@@ -44,6 +45,7 @@ export default function WorkspaceProcurementGovernance({ user }) {
     if (policy.data?.ok !== true) throw new Error(policy.data?.reason || "Approval policy unavailable.");
     setApprovalPolicy({ require_approval: policy.data.require_approval !== false, threshold_amount: policy.data.threshold_amount == null ? "" : String(policy.data.threshold_amount) });
     if (settings.data?.currency_code) {
+      setCurrencyCode(settings.data.currency_code);
       setQuote((v) => ({ ...v, currency: v.currency === "INR" ? settings.data.currency_code : v.currency }));
       setBill((v) => ({ ...v, currency: v.currency === "INR" ? settings.data.currency_code : v.currency }));
     }
@@ -164,7 +166,7 @@ export default function WorkspaceProcurementGovernance({ user }) {
       <div><h4 className="text-sm font-bold text-slate-900">Fast-lane approval policy</h4><p className="text-xs text-slate-500">Set a workspace-currency threshold. Orders at or below it can be received without manual approval; higher-value orders stay in the manager queue.</p></div>
       <div className="mt-3 grid gap-3 sm:grid-cols-[1fr_220px_auto] sm:items-end">
         <label className="flex items-center gap-2 text-xs font-semibold text-slate-700"><input type="checkbox" checked={approvalPolicy.require_approval} onChange={(e) => setApprovalPolicy((v) => ({ ...v, require_approval: e.target.checked }))}/>Require approval above threshold</label>
-        <label className="text-xs font-semibold text-slate-600">Threshold amount<input type="number" min="0" step="0.01" className={field+" mt-1"} value={approvalPolicy.threshold_amount} onChange={(e) => setApprovalPolicy((v) => ({ ...v, threshold_amount: e.target.value }))} placeholder="Blank = all orders require approval"/></label>
+        <label className="text-xs font-semibold text-slate-600">Threshold amount ({currencyCode})<input type="number" min="0" step="0.01" className={field+" mt-1"} value={approvalPolicy.threshold_amount} onChange={(e) => setApprovalPolicy((v) => ({ ...v, threshold_amount: e.target.value }))} placeholder="Blank = all orders require approval"/></label>
         <button type="button" className={primary} disabled={busy} onClick={saveApprovalPolicy}>Save policy</button>
       </div>
       <p className="mt-2 text-[10px] text-slate-500">Threshold uses the Main Workspace currency. Set approval off to fast-track every new order. Admin-only setting.</p>
