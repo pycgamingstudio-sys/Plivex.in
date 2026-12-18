@@ -35,6 +35,16 @@ test("campaign approval fails closed when provider readiness is unknown", () => 
   assert.ok(campaigns.includes('/platform/integrations/integration-registry'));
 });
 
+test("lead conversion reports a friendly conflict instead of creating a duplicate client link", () => {
+  const crm = read("../../components/workspace/WorkspaceCRMPanel.jsx");
+  const migration = read("../../../supabase/migrations/20261218124700_part2_support_and_lead_conversion.sql");
+  assert.ok(crm.includes("This customer is already linked to another lead in this workspace."));
+  assert.ok(migration.includes("pg_advisory_xact_lock"));
+  assert.ok(migration.includes("leads_ws_client_id_uq"));
+  assert.ok(migration.includes("'client_already_linked_to_another_lead'"));
+  assert.ok(migration.includes("grant select on public.workspace_support_tickets to authenticated"));
+});
+
 test("primary workspace modules have stable direct URLs", () => {
   for (const route of ["dashboard", "sales", "purchase", "books", "ai", "reports", "crm", "stock", "warehouses", "reconciliation", "more"]) {
     assert.match(app, new RegExp('path="/workspace/' + route + '"'));
