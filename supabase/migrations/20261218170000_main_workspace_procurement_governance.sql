@@ -375,7 +375,7 @@ begin
     'receipt_ids',(select coalesce(jsonb_agg(distinct r.id),'[]'::jsonb)
       from public.purchase_receipts r where r.workspace_id=p_workspace_id and r.purchase_order_id=p_purchase_order_id));
   v_variance:=round(p_declared_total-v_received_total,2);
-  v_status:=case when abs(v_variance)<=p_tolerance and abs(v_order_total-v_received_total)<=p_tolerance then 'matched' else 'variance' end;
+  v_status:=case when abs(v_variance)<=p_tolerance and v_received_total<=v_order_total+p_tolerance then 'matched' else 'variance' end;
   insert into public.supplier_purchase_bills(workspace_id,purchase_order_id,supplier_id,bill_reference,bill_date,
     currency_code,declared_total,matched_total,variance_total,match_status,match_details,created_by)
   values(p_workspace_id,p_purchase_order_id,v_supplier,btrim(p_bill_reference),p_bill_date,p_currency_code,
