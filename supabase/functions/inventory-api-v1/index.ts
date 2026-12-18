@@ -16,7 +16,7 @@ Deno.serve(async (request: Request) => {
   if (request.method !== "GET") return json({ ok: false, error: "method_not_allowed" }, 405);
 
   const token = (request.headers.get("x-plivex-api-key") || "").trim();
-  if (!token.startsWith("plx_live_") || token.length !== 72) {
+  if (!token.startsWith("plx_live_") || token.length !== 73) {
     return json({ ok: false, error: "api_key_required" }, 401);
   }
 
