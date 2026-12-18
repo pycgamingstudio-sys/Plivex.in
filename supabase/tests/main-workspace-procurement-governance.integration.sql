@@ -54,4 +54,52 @@ begin
   end if;
 end
 $test$;
+
+select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
+select set_config('plivex.test_workspace','ws-a',false);
+select set_config('plivex.test_role','manager',false);
+
+do $behavior$
+declare v jsonb; v_order uuid:='30000000-0000-4000-8000-000000000001';
+  v_revision_order uuid:='30000000-0000-4000-8000-000000000003';
+  v_supplier uuid:='90000000-0000-4000-8000-000000000001';
+  v_stock uuid:='10000000-0000-4000-8000-000000000001';
+  v_snapshot jsonb; v_status text; v_match text;
+begin
+  update public.purchase_orders set approval_status='pending' where workspace_id='ws-a' and id=v_order;
+  v:=public.main_workspace_review_purchase_order('ws-a',v_order,'approved','Verified order');
+  if v->>'ok'<>'true' then raise exception 'PO approval failed: %',v; end if;
+  select approval_status,approved_snapshot into v_status,v_snapshot
+    from public.purchase_orders where workspace_id='ws-a' and id=v_order;
+  if v_status<>'approved' or jsonb_array_length(v_snapshot->'items')<>1 then
+    raise exception 'Approved PO snapshot missing: %, %',v_status,v_snapshot;
+  end if;
+
+  v:=public.main_workspace_create_supplier_quote('ws-a',v_supplier,'QUOTE-001','INR',current_date+7,3,'Net 30',null,
+    jsonb_build_array(jsonb_build_object('stock_id',v_stock,'quantity',10,'unit_price',4.5,'tax_rate',5)));
+  if v->>'ok'<>'true' then raise exception 'Supplier quote creation failed: %',v; end if;
+
+  v:=public.main_workspace_match_supplier_bill('ws-a',v_order,'BILL-001',current_date,'INR',50,0.01);
+  if v->>'ok'<>'true' or v->>'match_status'<>'matched' then raise exception 'Three-way bill match failed: %',v; end if;
+
+  insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_id,status,currency_code,created_by)
+    values(v_revision_order,'ws-a','Approved Supplier',v_supplier,'ordered','INR','00000000-0000-4000-8000-000000000001');
+  insert into public.purchase_order_items(id,workspace_id,purchase_order_id,stock_id,quantity_ordered,quantity_received,unit_cost,currency_code)
+    values('40000000-0000-4000-8000-000000000003','ws-a',v_revision_order,v_stock,3,0,2,'INR');
+  update public.purchase_orders set approval_status='revision_requested' where workspace_id='ws-a' and id=v_revision_order;
+  v:=public.main_workspace_revise_purchase_order('ws-a',v_revision_order,
+    jsonb_build_array(jsonb_build_object('stock_id',v_stock,'quantity_ordered',4,'unit_cost',2.25)),1);
+  if v->>'ok'<>'true' or v->>'approval_revision'<>'2' then raise exception 'PO revision failed: %',v; end if;
+  v:=public.main_workspace_review_purchase_order('ws-a',v_revision_order,'approved','Revision accepted');
+  if v->>'ok'<>'true' then raise exception 'Revised PO approval failed: %',v; end if;
+
+  begin
+    update public.purchase_order_items set unit_cost=99
+      where workspace_id='ws-a' and purchase_order_id=v_revision_order;
+    raise exception 'Approved PO lines were mutable';
+  exception when check_violation then null;
+  end;
+end;
+$behavior$;
+
 rollback;
