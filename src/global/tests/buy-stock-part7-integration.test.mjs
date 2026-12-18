@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, governance, countSql, qualitySql, logisticsSql, procurementSql, supplierReturnSql, governanceSql, governanceTest] = await Promise.all([
+const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, governance, apiAccess, countSql, qualitySql, logisticsSql, procurementSql, supplierReturnSql, governanceSql, governanceTest, apiMigration, apiFunction, apiTest] = await Promise.all([
   read("../../components/dashboard/IndiaPart4Tab.jsx"),
   read("../../components/workspace/WorkspaceInventoryCounts.jsx"),
   read("../../components/workspace/WorkspaceSerialTraceability.jsx"),
@@ -13,6 +13,7 @@ const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, 
   read("../../components/workspace/WorkspaceInventoryIntelligence.jsx"),
   read("../../components/workspace/WorkspaceSupplierPurchaseReturns.jsx"),
   read("../../components/workspace/WorkspaceProcurementGovernance.jsx"),
+  read("../../components/workspace/WorkspaceInventoryApiAccess.jsx"),
   read("../../../supabase/migrations/20261217150000_main_workspace_stock_count_register.sql"),
   read("../../../supabase/migrations/20261218090000_main_workspace_batch_quality_audit.sql"),
   read("../../../supabase/migrations/20261218120000_main_workspace_warehouse_logistics.sql"),
@@ -20,6 +21,9 @@ const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, 
   read("../../../supabase/migrations/20261218160000_main_workspace_supplier_purchase_returns.sql"),
   read("../../../supabase/migrations/20261218170000_main_workspace_procurement_governance.sql"),
   read("../../../supabase/tests/main-workspace-procurement-governance.integration.sql"),
+  read("../../../supabase/migrations/20261218180000_main_workspace_inventory_public_api.sql"),
+  read("../../../supabase/functions/inventory-api-v1/index.ts"),
+  read("../../../supabase/tests/main-workspace-inventory-public-api.integration.sql"),
 ]);
 
 test("all Buy & Stock capabilities remain integrated in the existing Inventory & Procurement workspace", () => {
@@ -146,4 +150,21 @@ test("Part 8 captures supplier quotations and compares supplier bills against PO
   assert.match(governanceSql, /received_value/);
   assert.match(governanceSql, /match_status/);
   assert.match(governanceTest, /Three-way bill matching/);
+});
+
+test("Part 8 exposes a scoped read-only v1 inventory API with admin-managed one-time keys", () => {
+  assert.match(governance, /WorkspaceInventoryApiAccess user=\{user\}/);
+  assert.match(apiAccess, /main_workspace_create_inventory_api_key/);
+  assert.match(apiAccess, /main_workspace_list_inventory_api_keys/);
+  assert.match(apiAccess, /main_workspace_revoke_inventory_api_key/);
+  assert.match(apiFunction, /x-plivex-api-key/);
+  assert.match(apiFunction, /inventory:read/);
+  assert.match(apiFunction, /procurement:read/);
+  assert.match(apiFunction, /consume_inventory_api_rate_limit/);
+  assert.match(apiFunction, /next_cursor/);
+  assert.match(apiMigration, /token_hash text not null unique/);
+  assert.match(apiMigration, /workspace_id text not null/);
+  assert.match(apiMigration, /service_role/);
+  assert.match(apiTest, /one-way hash/);
+  assert.match(apiTest, /rate limited/);
 });
