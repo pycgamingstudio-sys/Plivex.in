@@ -255,7 +255,20 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 | 5 | Tasks & Projects | Project lifecycle, task pagination, milestones, same-project dependencies, workload summaries, record links and collaboration |
 | 6 | Approvals | Shared queue, policy configuration, multi-level decisions, audit and payroll approval visibility |
 | 7 | Final integration & quality | Cross-module contract verification, accessibility/responsive UX, security/RLS, migration replay, browser E2E, lint, typecheck, builds, CodeQL and release-readiness audit |
+| 8 | Ultimate final audit & hardening ledger | Reconcile all delivered capabilities, explicit non-delivered boundaries, exact-SHA acceptance gates and release restrictions; no Part 9 planned |
 
 ## Verification policy
 
 A feature is only labelled **implemented** when source and the actual runtime path exist; **verified** requires the relevant automated and/or signed-in acceptance test; **live** requires independent production inspection. A successful build alone is not proof of business correctness.
+
+
+## Part 8 — Ultimate final audit & hardening ledger
+
+- Added `docs/PEOPLE_WORK_FINAL_PART_8.md` as the consolidated final integration contract, capability audit, release boundary and exact-commit acceptance checklist.
+- Reconciled the actual scope across Team & Roles, HR, India/UAE Payroll, Tasks & Projects and shared Approvals.
+- Explicitly recorded important non-delivered capabilities so they cannot be advertised as working: external time clocks, automatic leave accrual, document-expiry notifications, full statutory payroll coverage, WPS SIF/transmission, complete employee self-service, Gantt/recurring/calendar integrations, complete approval gates for every HR/task mutation, and approval history beyond the latest 200 queue results.
+- Reaffirmed Main Workspace isolation, server-authoritative authorization, canonical employee/membership separation, payroll country fail-closed rules, accounting idempotency and approval/domain-command separation.
+- No production deployment, production data mutation, provider activation or merge is included.
+- Part 8 source documentation commit: `4ebac635afebd8a2e4a14ee710ea1c2a877ba25c`.
+- **Verification status:** documentation committed; full Part 8 acceptance remains pending until all required workflows are run and inspected against the final Part 8 commit SHA.
+- Part 8 is the final planned part; no Part 9 is planned.
