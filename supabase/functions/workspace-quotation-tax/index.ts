@@ -106,7 +106,8 @@ Deno.serve(async(req:Request)=>{
       nexusConfirmed:body.nexus_confirmed===true,
       productTaxabilityConfirmed:body.product_taxability_confirmed===true,
     }):null;
-    const resolved=apiResolution?{
+    if(apiResolution?.degraded)return json({error:"A current tax rate is required.",code:"STALE_RATE"},422,origin);
+    const resolved=apiResolution&&countryCode==="US"?{
       ok:true as const,mode:"verified" as const,
       rule:{
         id:apiResolution.component.id,version:"provider-api",countryCode,currencyCode,jurisdictionId,
@@ -119,6 +120,8 @@ Deno.serve(async(req:Request)=>{
       taxCategoryId:typeof body.tax_category_id==="string"?body.tax_category_id:null,
     },isDraftTaxRulesAllowed(Deno.env.get("ALLOW_DRAFT_TAX_RULES")));
     if(!resolved.ok)return json({error:resolved.message||"No effective verified tax rule is available",code:resolved.code},422,origin);
+    if(countryCode!=="US"&&apiResolution&&Math.abs(resolved.rule.components.reduce((sum:number,x:{rateBps:number})=>sum+x.rateBps,0)-apiResolution.components.reduce((sum:number,x:{rateBps:number})=>sum+x.rateBps,0))>0.001)
+      return json({error:"Provider and reviewed rates differ.",code:"TAX_RATE_REVIEW_REQUIRED"},422,origin);
     let components=resolved.rule.components;
     const baselineOnly=components.length>0&&components.every((component:any)=>component.baselineOnly===true);
     const baselineEstimate=baselineOnly&&!["IN","AE","SG"].includes(countryCode);

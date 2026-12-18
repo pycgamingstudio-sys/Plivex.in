@@ -1,3 +1,4 @@
+import TaxLookup from "@/components/workspace/TaxLookup";
 import { formatMoney } from "@/lib/currency";
 import { useEffect, useState, useMemo } from "react";
 import { Receipt, Download } from "lucide-react";
@@ -117,6 +118,7 @@ export default function TaxSummary() {
         : "Available through the existing country adapter";
     return (
       <PageShell icon={Receipt} title={experience ? `${experience.business.taxName} summary` : "Tax summary"} subtitle={experience ? `Tax capability for your ${experience.countryName} workspace.` : "Your workspace country could not be verified."}>
+        <TaxLookup />
         <div className="rounded-xl border bg-card p-5 space-y-3">
           <div><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Tax calculation</p><p className="mt-1 text-base font-semibold">{calculationLabel}</p></div>
           <div><p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">Invoice issuance</p><p className="mt-1 text-base font-semibold">{issuanceLabel}</p></div>
@@ -129,6 +131,7 @@ export default function TaxSummary() {
 
   return (
     <PageShell icon={Receipt} title="Tax summary" subtitle="Breakdown of CGST, SGST and IGST collected.">
+        <TaxLookup />
       {loadError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive">{loadError}</p>}
       {loading && <p className="text-xs text-muted-foreground">Loading invoices from your Main Workspace…</p>}
       <div className="flex gap-1.5 rounded-lg border bg-card p-1">

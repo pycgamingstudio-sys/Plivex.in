@@ -35,7 +35,7 @@ Deno.test("the Main Workspace quotation entrypoint prices verified market fixtur
       "/rest/v1/workspace_settings": { workspace_id: "qa-workspace", country_code, currency_code },
       "/rest/v1/workspace_members": { role: "admin", status: "active" },
       "/rest/v1/business_profile": { country_code },
-      "/rest/v1/tax_rule_versions": published &&
+      "/rest/v1/tax_gateway_rules": published &&
         url.searchParams.get("jurisdiction_id") === "eq." + jurisdiction_id ? [{
           country_code, currency_code, jurisdiction_id, tax_code, version: "test-1",
           treatment: "standard", effective_from: "2026-01-01", effective_to: null,

@@ -1,3 +1,4 @@
+import TaxLookup from "@/components/workspace/TaxLookup";
 import { useState } from "react";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { findDuplicateClient, searchWorkspaceClients, toInvoiceClient } from "@/global/crm/client-directory.js";
@@ -148,6 +149,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
         <datalist id="stock-suggestions">{stockItems.map((p) => <option key={p.id} value={p.name} />)}</datalist>
       </SectionCard>
       <SectionCard icon={Scissors} eyebrow="Tune the total" title="Tax & discount">
+        <TaxLookup invoice={invoice} setInvoice={setInvoice} />
         {isGlobalWorkspace ? (
           <GlobalTaxEditor invoice={invoice} setInvoice={setInvoice} workspaceProfile={workspaceTaxProfile} calculation={globalTaxCalculation} />
         ) : (

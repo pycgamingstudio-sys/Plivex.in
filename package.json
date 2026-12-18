@@ -26,6 +26,7 @@
     "test:nova-benchmark": "node --test scripts/nova-intelligence-benchmark.test.mjs",
     "benchmark:nova-answer-quality": "node scripts/nova-answer-quality-fixtures.mjs",
     "test:nova-answer-quality": "node --test scripts/nova-answer-quality-evaluator.test.mjs",
+    "test:tax-vault": "node --test supabase/tests/tax-vault.test.mjs",
     "test:tax-api-integration": "node --test supabase/functions/_shared/tax-api-integration-core.test.mjs supabase/functions/_shared/tax/api-tax-source-router.test.mjs"
   },
   "dependencies": {
@@ -99,6 +100,7 @@
     "zod": "^3.24.2"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.3",
     "@eslint/js": "^9.19.0",
     "@types/node": "^22.13.5",
     "@types/react": "^18.2.66",
