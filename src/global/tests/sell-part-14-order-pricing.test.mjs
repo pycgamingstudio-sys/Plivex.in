@@ -23,7 +23,7 @@ test("sales order creation resolves approved list pricing server-side and preser
 });
 
 test("idempotent order retries reuse the original snapshot after price-list changes", () => {
-  assert.match(migration, /v_existing\\.request_fingerprint is distinct from v_request_fingerprint/);
+  assert.match(migration, /v_existing\.request_fingerprint is distinct from v_request_fingerprint/);
   assert.match(migration, /request_fingerprint=v_request_fingerprint/);
   assert.match(migration, /perform pg_advisory_xact_lock/);
   assert.match(migration, /'duplicate',true/);
