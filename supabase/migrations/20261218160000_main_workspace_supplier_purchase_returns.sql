@@ -12,6 +12,7 @@ create table if not exists public.purchase_returns (
   workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
   receipt_id uuid not null,
   purchase_order_id uuid not null,
+  supplier_id uuid,
   return_number text not null check(length(btrim(return_number)) between 1 and 100),
   supplier_name text not null check(length(btrim(supplier_name)) between 1 and 200),
   reason text not null check(length(btrim(reason)) between 3 and 500),
@@ -28,6 +29,8 @@ create table if not exists public.purchase_returns (
     references public.purchase_receipts(workspace_id,id) on delete restrict,
   foreign key(workspace_id,purchase_order_id)
     references public.purchase_orders(workspace_id,id) on delete restrict,
+  foreign key(workspace_id,supplier_id)
+    references public.suppliers(workspace_id,id) on delete restrict,
   check(supplier_credit_note_reference is null or length(btrim(supplier_credit_note_reference)) between 1 and 120),
   check(supplier_credit_amount is null or supplier_credit_amount>=0)
 );
@@ -82,7 +85,7 @@ begin
 
   select coalesce(jsonb_agg(jsonb_build_object(
     'id',r.id,'return_number',r.return_number,'receipt_id',r.receipt_id,
-    'purchase_order_id',r.purchase_order_id,'supplier_name',r.supplier_name,
+    'purchase_order_id',r.purchase_order_id,'supplier_id',r.supplier_id,'supplier_name',r.supplier_name,
     'reason',r.reason,'supplier_credit_note_reference',r.supplier_credit_note_reference,
     'supplier_credit_amount',r.supplier_credit_amount,'created_at',r.created_at,
     'items',coalesce((select jsonb_agg(jsonb_build_object(
@@ -206,10 +209,10 @@ begin
     end if;
   end loop;
 
-  insert into public.purchase_returns(workspace_id,receipt_id,purchase_order_id,return_number,
+  insert into public.purchase_returns(workspace_id,receipt_id,purchase_order_id,supplier_id,return_number,
     supplier_name,reason,supplier_credit_note_reference,supplier_credit_amount,
     idempotency_key,request_fingerprint,created_by)
-  values(p_workspace_id,p_receipt_id,v_receipt.purchase_order_id,btrim(p_return_number),
+  values(p_workspace_id,p_receipt_id,v_receipt.purchase_order_id,v_order.supplier_id,btrim(p_return_number),
     v_order.supplier_name,btrim(p_reason),nullif(btrim(coalesce(p_supplier_credit_note_reference,'')),''),
     p_supplier_credit_amount,p_idempotency_key,v_fingerprint,v_user)
   returning * into v_return;
