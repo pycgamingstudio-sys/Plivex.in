@@ -182,7 +182,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
             }, true);
           }}>
             <label>Replacement warehouse<select name="warehouse" className={field} required defaultValue=""><option value="">Choose warehouse</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
-            {returnRecord.lines.map(line => <label key={line.return_line_id}>Replacement quantity · {line.stock_name}<input className={field} name={"qty:" + line.return_line_id} type="number" min="0" max="1000000000000" step="0.000001" defaultValue="0" /></label>)}
+            {returnRecord.lines.map(line => <label key={line.return_line_id}>Replacement quantity · {line.stock_name}<input className={field} name={"qty:" + line.return_line_id} type="number" min="0" max={line.returned_quantity} step="0.000001" defaultValue="0" /></label>)}
             <button className={button} disabled={busy}>Create linked replacement fulfilment</button>
           </form>}
       </article>)}
