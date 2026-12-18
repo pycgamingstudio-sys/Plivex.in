@@ -54,12 +54,12 @@ export default function WorkspaceFixedAssets({workspaceId,month}) {
     {error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
     <details>
       <summary className="cursor-pointer font-semibold text-[#123BB0]">+ Add Fixed Asset</summary>
-      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={event=>{event.preventDefault();act("register",crypto.randomUUID(),Object.fromEntries(new FormData(event.currentTarget)));}}>
+      <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={event=>{event.preventDefault();const values=Object.fromEntries(new FormData(event.currentTarget));values.starts_on=values.starts_on+"-01";act("register",crypto.randomUUID(),values);}}>
         <label>Asset name<input className="block w-full rounded-xl border bg-white p-2" name="name" required maxLength={150}/></label>
         <label>Posted acquisition journal<select className="block w-full rounded-xl border bg-white p-2" name="entry" required defaultValue=""><option value="">Select posted Books journal</option>{journals.filter(entry=>entry.lines?.some(line=>Number(line.debit)>0&&accounts.some(account=>account.id===line.account_id&&account.account_type==="asset"&&account.normal_balance==="debit"))).map(entry=><option key={entry.id} value={entry.id}>{entry.entry_number} · {entry.entry_date} · {entry.description}</option>)}</select></label>
         <label>Asset account<select className="block w-full rounded-xl border bg-white p-2" name="asset" required defaultValue=""><option value="">Select asset account</option>{accounts.filter(account=>account.account_type==="asset"&&account.normal_balance==="debit"&&account.is_active!==false).map(account=><option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></label>
         <label>Purchase order (optional)<select className="block w-full rounded-xl border bg-white p-2" name="purchase_order_id" defaultValue=""><option value="">No purchase order linked</option>{purchaseOrders.map(order=><option key={order.id} value={order.id}>{order.supplier_name} · {order.order_date} · received</option>)}</select></label>
-        <label>First depreciation month<input className="block w-full rounded-xl border bg-white p-2" name="starts_on" type="date" required/></label>
+        <label>First depreciation month<input className="block w-full rounded-xl border bg-white p-2" name="starts_on" type="month" required/></label>
         <label>Acquisition cost<input className="block w-full rounded-xl border bg-white p-2" name="cost" type="number" min="0.0001" step="0.0001" required/></label>
         <label>Residual value<input className="block w-full rounded-xl border bg-white p-2" name="residual" type="number" min="0" step="0.0001" required defaultValue="0"/></label>
         <label>Useful life (months)<input className="block w-full rounded-xl border bg-white p-2" name="months" type="number" min="1" max="600" step="1" required/></label>
