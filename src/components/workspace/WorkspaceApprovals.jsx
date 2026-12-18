@@ -28,7 +28,9 @@ export default function WorkspaceApprovals() {
   const [actionType, setActionType] = useState(ACTIONS[0]);
   const [minimumAmount, setMinimumAmount] = useState("0");
   const [currencyCode, setCurrencyCode] = useState(user?.currency_code || "INR");
+  const [expiresAfterHours, setExpiresAfterHours] = useState("168");
   const [escalationAfterHours, setEscalationAfterHours] = useState("24");
+  const [loading, setLoading] = useState(true);
   const [escalationRole, setEscalationRole] = useState("admin");
   const [notes, setNotes] = useState({});
   const [error, setError] = useState("");
@@ -42,19 +44,25 @@ export default function WorkspaceApprovals() {
   }, []);
 
   const load = useCallback(async () => {
-    if (!workspaceId) return;
+    if (!workspaceId) { setLoading(false); return; }
+    setLoading(true);
     setError("");
     const [queue, policyResult] = await Promise.all([
       invoke({ action: "request.list" }).catch((issue) => ({ loadError: issue })),
       invoke({ action: "policy.list" }).catch((issue) => ({ loadError: issue })),
     ]);
     if (queue.loadError && policyResult.loadError) {
+      setRequests([]);
+      setPolicies([]);
       setError(messageOf(queue.loadError));
+      setLoading(false);
       return;
     }
-    if (queue.loadError) setError(messageOf(queue.loadError));
+    if (queue.loadError) { setRequests([]); setError(messageOf(queue.loadError)); }
     else setRequests(queue.requests || []);
     if (!policyResult.loadError) setPolicies(policyResult.policies || []);
+    else setPolicies([]);
+    setLoading(false);
   }, [workspaceId, invoke]);
 
   useEffect(() => { void load(); }, [load]);
@@ -89,7 +97,7 @@ export default function WorkspaceApprovals() {
         currencyCode: currencyCode.toUpperCase(),
         groups: levels.map((role) => ({ mode: "all", roles: [role] })),
         conditions: {},
-        expiresAfterHours: 168,
+        expiresAfterHours: Number(expiresAfterHours),
         escalationAfterHours: Number(escalationAfterHours),
         escalationRole,
       });
@@ -121,7 +129,8 @@ export default function WorkspaceApprovals() {
         <div><h2 className="font-semibold">Pending approvals</h2><p className="text-sm text-slate-500">{pending.length} pending in the latest 200 requests</p></div>
         <Button variant="outline" disabled={Boolean(busy)} onClick={() => void load()}>Refresh queue</Button>
       </div>
-      {!pending.length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No pending approval requests are available to your account.</p>}
+      {loading && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">Loading approval queue…</p>}
+      {!loading && !pending.length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No pending approval requests are available to your account.</p>}
       {pending.map((request) => <article key={request.id} className="space-y-3 border-t border-slate-200 pt-3">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="font-medium">{String(request.action_type).replaceAll(".", " · ").replaceAll("_", " ")}</h3>
@@ -155,6 +164,7 @@ export default function WorkspaceApprovals() {
         <label className="text-sm font-medium">Action type<select className={field + " mt-1"} value={actionType} onChange={(event) => setActionType(event.target.value)}>{ACTIONS.map((action) => <option key={action}>{action}</option>)}</select></label>
         <label className="text-sm font-medium">Minimum amount<input className={field + " mt-1"} type="number" min="0" step="0.01" required value={minimumAmount} onChange={(event) => setMinimumAmount(event.target.value)} /></label>
         <label className="text-sm font-medium">Currency code<input className={field + " mt-1"} minLength={3} maxLength={3} pattern="[A-Za-z]{3}" required value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value.toUpperCase())} /></label>
+        <label className="text-sm font-medium">Request expiry (hours)<input className={field + " mt-1"} type="number" min="1" max="2160" required value={expiresAfterHours} onChange={(event) => setExpiresAfterHours(event.target.value)} /></label>
         <label className="text-sm font-medium">Escalate after (hours)<input className={field + " mt-1"} type="number" min="1" max="720" required value={escalationAfterHours} onChange={(event) => setEscalationAfterHours(event.target.value)} /></label>
         <label className="text-sm font-medium">Escalation role<select className={field + " mt-1"} value={escalationRole} onChange={(event) => setEscalationRole(event.target.value)}>{["admin", "manager", "accountant"].map((role) => <option key={role}>{role}</option>)}</select></label>
         <div className="space-y-2 sm:col-span-2"><p className="text-sm font-medium">Sequential approver levels</p>
