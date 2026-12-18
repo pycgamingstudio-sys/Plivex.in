@@ -72,5 +72,5 @@ test("Part 13 migration is a single valid transaction with guarded legacy backfi
 });
 
 test("replacement idempotency rejects a different key or changed request payload", () => {
-  assert.match(migration, /v_existing\\.idempotency_key<>p_idempotency_key or v_existing\\.request_fingerprint<>v_fingerprint/);
+  assert.ok(migration.includes("v_existing.idempotency_key<>p_idempotency_key or v_existing.request_fingerprint<>v_fingerprint"));
 });
