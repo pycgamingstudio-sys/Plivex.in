@@ -130,7 +130,7 @@ export default function WorkspaceContracts() {
     } catch(issue) { setError(issue.message); } finally { setBusy(false); }
   };
   return <PageShell title="Contracts" subtitle="Electronic signatures need legal review for your country and document type." group="sell">
-
+    <div className="space-y-3">
     {error && <p role="alert">{error} <button onClick={()=>{setError("");refresh(n=>n+1);}}>Retry</button></p>}
     {notice && <p role="status">{notice}</p>}
     <form className={panel} onSubmit={submit("create")}><h2 className="font-semibold">New contract</h2>
@@ -163,5 +163,6 @@ export default function WorkspaceContracts() {
       {link && <label>Signing link<input readOnly value={link} className={field} onFocus={e=>e.target.select()}/></label>}
       {certificateLink && <div role="status" className="rounded-lg border bg-slate-50 p-3 text-sm"><p className="font-semibold">Signed certificate is ready</p><a className="text-violet-700 underline" href={certificateLink.url} target="_blank" rel="noopener noreferrer" download={certificateLink.fileName}>{certificateLink.fileName || "Open signed PDF"}</a><p className="mt-1 text-xs text-slate-500">Secure link expires in {certificateLink.expiresInSeconds} seconds.</p></div>}
     </section>}
+    </div>
   </PageShell>;
 }
