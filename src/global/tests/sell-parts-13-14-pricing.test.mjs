@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 
-const migration = readFileSync(new URL("../../../supabase/migrations/20261218090000_sell_parts_13_14_customer_price_lists.sql", import.meta.url), "utf8");
+const migration = readFileSync(new URL("../../../supabase/migrations/20261218095000_sell_parts_13_14_customer_price_lists.sql", import.meta.url), "utf8");
 
 test("customer price lists are workspace-scoped and cannot be accessed directly by clients", () => {
   assert.match(migration, /create table if not exists public\.sales_price_lists/);
