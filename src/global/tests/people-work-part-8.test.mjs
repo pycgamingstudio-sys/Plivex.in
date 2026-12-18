@@ -50,8 +50,8 @@ test("the final audit does not advertise unsupported payroll or workflow capabil
   for (const boundary of [
     "no compliant SIF generation",
     "automatic leave accrual",
-    "full statutory payroll coverage",
-    "complete employee self-service",
+    "full India progressive TDS/state professional-tax coverage",
+    "a complete portal",
     "Shared approval gates are not yet added to every HR lifecycle",
   ]) assert.ok(audit.includes(boundary), `missing explicit limitation: ${boundary}`);
 });
