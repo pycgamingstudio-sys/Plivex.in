@@ -48,13 +48,13 @@ create table if not exists public.sales_return_replacements (
   invoice_id uuid not null references public.invoices(id) on delete restrict,
   fulfilment_id uuid not null,
   idempotency_key uuid not null,
+  request_fingerprint text not null,
   created_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   unique(workspace_id,return_id),
   unique(workspace_id,idempotency_key),
   foreign key(workspace_id,return_id) references public.sales_fulfilment_returns(workspace_id,id) on delete restrict,
   foreign key(workspace_id,fulfilment_id) references public.sales_fulfilments(workspace_id,id) on delete restrict,
-  foreign key(workspace_id,invoice_id) references public.invoices(workspace_id,id) on delete restrict
 );
 
 alter table public.sales_fulfilment_return_lines enable row level security;
@@ -315,12 +315,21 @@ begin
    return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
  if p_return_id is null or p_warehouse_id is null or p_idempotency_key is null
-   or jsonb_typeof(p_lines) is distinct from 'array' or jsonb_array_length(p_lines) not between 1 and 100 then
+   or p_lines is null or jsonb_typeof(p_lines) is distinct from 'array' then
    return jsonb_build_object('ok',false,'reason','invalid_replacement_request');
  end if;
+ if jsonb_array_length(p_lines) not between 1 and 100 then
+   return jsonb_build_object('ok',false,'reason','invalid_replacement_request');
+ end if;
+ v_fingerprint:=md5(jsonb_build_array(p_return_id,p_warehouse_id,p_lines)::text);
  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':return-replacement:'||p_return_id::text,0));
  select * into v_existing from public.sales_return_replacements where workspace_id=p_workspace_id and return_id=p_return_id;
- if found then return jsonb_build_object('ok',true,'duplicate',true,'replacement_id',v_existing.id,'fulfilment_id',v_existing.fulfilment_id); end if;
+ if found then
+   if v_existing.idempotency_key=p_idempotency_key and v_existing.request_fingerprint<>v_fingerprint then
+     return jsonb_build_object('ok',false,'reason','idempotency_conflict');
+   end if;
+   return jsonb_build_object('ok',true,'duplicate',true,'replacement_id',v_existing.id,'fulfilment_id',v_existing.fulfilment_id);
+ end if;
  select * into v_return from public.sales_fulfilment_returns where workspace_id=p_workspace_id and id=p_return_id;
  if not found then return jsonb_build_object('ok',false,'reason','return_not_found'); end if;
  if exists(select 1 from public.sales_fulfilment_return_lines l
@@ -330,7 +339,6 @@ begin
  end if;
  select * into v_note from public.credit_debit_notes where workspace_id=p_workspace_id and id=v_return.credit_note_id;
  if not found then return jsonb_build_object('ok',false,'reason','credit_note_not_found'); end if;
- v_fingerprint:=md5(jsonb_build_array(p_return_id,p_warehouse_id,p_lines)::text);
  v_result:=public.main_workspace_create_fulfilment(p_workspace_id,p_warehouse_id,'manual_order',
    'replacement:'||p_return_id::text,p_lines,p_idempotency_key,
    'Replacement for customer return '||p_return_id::text);
@@ -338,8 +346,8 @@ begin
    return jsonb_build_object('ok',false,'reason',coalesce(v_result->>'reason','replacement_fulfilment_failed'));
  end if;
  v_fulfilment_id:=(v_result->>'fulfilment_id')::uuid;
- insert into public.sales_return_replacements(workspace_id,return_id,invoice_id,fulfilment_id,idempotency_key,created_by)
- values(p_workspace_id,p_return_id,v_note.invoice_id,v_fulfilment_id,p_idempotency_key,v_user)
+ insert into public.sales_return_replacements(workspace_id,return_id,invoice_id,fulfilment_id,idempotency_key,request_fingerprint,created_by)
+ values(p_workspace_id,p_return_id,v_note.invoice_id,v_fulfilment_id,p_idempotency_key,v_fingerprint,v_user)
  returning id into v_replacement_id;
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
  values(p_workspace_id,v_user,'fulfilment.return_replacement_created','sales_fulfilment_return',
