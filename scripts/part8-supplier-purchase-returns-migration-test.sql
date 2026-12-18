@@ -113,6 +113,20 @@ select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001'
 select set_config('plivex.test_workspace','ws-a',false);
 select set_config('plivex.test_role','manager',false);
 
+select set_config('plivex.test_role','storekeeper',false);
+do $role_guard$
+declare v jsonb;
+begin
+  v:=public.main_workspace_create_purchase_return(
+    'ws-a','50000000-0000-4000-8000-000000000001','RET-DENIED',
+    '[{"receipt_item_id":"70000000-0000-4000-8000-000000000001","quantity":1}]'::jsonb,
+    'Unauthorized return','80000000-0000-4000-8000-000000000009',null,null
+  );
+  if v->>'reason'<>'forbidden' then raise exception 'storekeeper created a supplier return: %',v; end if;
+end;
+$role_guard$;
+select set_config('plivex.test_role','manager',false);
+
 do $success$
 declare v jsonb;v_qty numeric;v_returned numeric;
 begin
