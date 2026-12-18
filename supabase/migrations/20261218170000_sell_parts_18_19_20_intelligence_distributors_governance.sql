@@ -530,7 +530,7 @@ create table if not exists public.workspace_sales_security_events (
  id uuid primary key default gen_random_uuid(),
  workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
  actor_id uuid references auth.users(id) on delete set null,
- event_type text not null check(event_type in ('permission_denied','approval_override','export_requested','export_decided','api_policy_changed','access_reviewed')),
+ event_type text not null check(event_type in ('permission_denied','approval_override','export_requested','export_decided','api_policy_changed','governance_policy_changed','access_reviewed')),
  severity text not null default 'info' check(severity in ('info','warning','critical')),
  entity_type text,entity_id text,metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),
  occurred_at timestamptz not null default now()
@@ -574,7 +574,7 @@ begin
   export_requires_admin_approval=excluded.export_requires_admin_approval,audit_retention_days=excluded.audit_retention_days,
   session_review_days=excluded.session_review_days,updated_by=v_user,updated_at=now();
  insert into public.workspace_sales_security_events(workspace_id,actor_id,event_type,severity,metadata)
- values(p_workspace_id,v_user,'api_policy_changed','warning',jsonb_build_object('area','sales_governance'));
+ values(p_workspace_id,v_user,'governance_policy_changed','warning',jsonb_build_object('area','sales_governance'));
  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
  values(p_workspace_id,v_user,'sales.governance_policy_updated','sales_governance',p_workspace_id,
   jsonb_build_object('audit_retention_days',p_audit_retention_days,'session_review_days',p_session_review_days));
