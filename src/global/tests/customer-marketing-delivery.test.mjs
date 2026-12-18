@@ -9,8 +9,10 @@ const reviewMigration = await readFile(new URL("../../../supabase/migrations/202
 const emailOnlyMigration = await readFile(new URL("../../../supabase/migrations/20261218100000_customer_marketing_brevo_email_only.sql", import.meta.url), "utf8");
 const campaignUi = await readFile(new URL("../../components/workspace/WorkspaceCampaigns.jsx", import.meta.url), "utf8");
 
-test("marketing delivery is workspace-bound and sends through Brevo only", () => {
-  assert.match(delivery, /MARKETING_SENDER_WORKSPACE/);
+test("marketing delivery uses one central Brevo sender while enforcing workspace authorization", () => {
+  assert.doesNotMatch(delivery, /MARKETING_SENDER_WORKSPACE/);
+  assert.match(delivery, /MARKETING_REVIEWED_COUNTRIES/);
+  assert.match(delivery, /One project-level Brevo sender is shared across workspaces/);
   assert.match(delivery, /main_workspace_user_has_permission/);
   assert.match(delivery, /main_workspace_user_can_access_scope/);
   assert.match(delivery, /BREVO_API_KEY/);
