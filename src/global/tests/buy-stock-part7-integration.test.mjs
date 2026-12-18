@@ -28,6 +28,13 @@ test("all Buy & Stock capabilities remain integrated in the existing Inventory &
   }
 });
 
+test("resolved Main Workspace identity is passed to dependent Buy & Stock panels", () => {
+  assert.match(tab, /const workspaceUser=useMemo\(\(\)=>\(\{\.\.\.user,workspace_id:workspaceId\}\),\[user,workspaceId\]\)/);
+  for (const panel of ["WorkspaceInventoryCounts", "WorkspaceBatchQualityControls", "WorkspaceInventoryIntelligence"]) {
+    assert.match(tab, new RegExp(panel + "[^\\n]*user=\\{workspaceUser\\}"));
+  }
+});
+
 test("parent inventory data reads are workspace-filtered and bounded", () => {
   assert.match(tab, /\.eq\("workspace_id",workspaceId\)/);
   assert.match(tab, /\.limit\(500\)/);
