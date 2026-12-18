@@ -47,6 +47,7 @@ begin
   end if;
   if nullif(btrim(p_name),'') is null or length(p_name)>100
     or p_scopes is null or cardinality(p_scopes)<1 or cardinality(p_scopes)>2
+    or array_position(p_scopes,null) is not null
     or not (p_scopes <@ array['inventory:read','procurement:read']::text[])
     or (p_expires_at is not null and (p_expires_at<=now() or p_expires_at>now()+interval '366 days')) then
     return jsonb_build_object('ok',false,'reason','invalid_api_key_request');
@@ -54,7 +55,7 @@ begin
   v_token:='plx_live_'||encode(extensions.gen_random_bytes(32),'hex');
   insert into public.workspace_inventory_api_keys(workspace_id,name,token_hash,scopes,created_by,expires_at)
   values(p_workspace_id,btrim(p_name),encode(extensions.digest(v_token,'sha256'),'hex'),
-    array(select distinct x from unnest(p_scopes) x order by x),v_user,p_expires_at)
+    array(select distinct scope_name from unnest(p_scopes) as scope(scope_name) order by scope_name),v_user,p_expires_at)
   returning * into v_key;
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
   values(p_workspace_id,v_user,'inventory_api.key_created','inventory_api_key',v_key.id::text,
