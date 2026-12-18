@@ -92,5 +92,10 @@ verify_jwt = false
 [functions.tax-api-integration]
 verify_jwt = true
 
+# Public versioned inventory API authenticates each request with a workspace-scoped API key.
+[functions.inventory-api-v1]
+verify_jwt = false
+
+# Workspace email readiness and test-send actions require an authenticated finance role.
 [functions.workspace-email-readiness]
 verify_jwt = true
