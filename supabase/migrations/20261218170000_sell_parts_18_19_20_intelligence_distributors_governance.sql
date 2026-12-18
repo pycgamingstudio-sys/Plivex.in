@@ -131,6 +131,7 @@ revoke all on function public.main_workspace_sales_intelligence(text,date,date) 
 grant execute on function public.main_workspace_sales_intelligence(text,date,date) to authenticated;
 
 -- Part 19: distributor relationship, negotiated price-list link, RFQs and buyer access.
+create unique index if not exists clients_workspace_id_id_uidx on public.clients(workspace_id,id);
 create table if not exists public.workspace_distributor_accounts (
  id uuid primary key default gen_random_uuid(),
  workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
