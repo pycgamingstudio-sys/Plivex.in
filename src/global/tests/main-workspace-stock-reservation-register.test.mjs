@@ -9,7 +9,7 @@ const page = await readFile(new URL("../../components/dashboard/IndiaPart4Tab.js
 test("warehouse reservation register reuses the canonical immutable inventory reservation ledger", () => {
   assert.match(migration, /inventory_stock_reservations/);
   assert.match(migration, /remaining_quantity/);
-  assert.match(migration, /main_workspace_list_stock_availability/);
+  assert.match(existing, /inventory_stock_available/);
   assert.match(existing, /main_workspace_fulfill_stock_reservation/);
   assert.match(existing, /fulfilled_quantity=fulfilled_quantity\+p_quantity/);
   assert.doesNotMatch(migration, /create table if not exists public\.stock_reservations/);
