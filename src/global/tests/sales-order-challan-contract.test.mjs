@@ -19,8 +19,8 @@ test("contract templates are searchable and signature requests are versioned", (
   assert.match(contracts, /role="combobox"/);
   assert.match(contracts, /contract-template-options/);
   assert.match(contracts, /Save New Version/);
-  assert.match(contracts, /value="7"/);
-  assert.match(contracts, /replaceAll\("_"," "\)/);
-  assert.match(approvals, /awaiting_approval/);
+  assert.match(contracts, /defaultValue=\{7\}/);
+  assert.match(contracts, /replaceAll\("_",\s*" "\)/);
+  assert.match(contracts, /awaiting_approval/);
   assert.match(approvals, /contract\.send/);
 });
