@@ -26,7 +26,7 @@ Deno.serve(async (req: Request) => {
     if ("error" in auth) return json({ error: auth.error }, auth.status || 500, origin);
     const body = await req.json().catch(() => ({}));
     const limit = Math.min(1000, Math.max(1, Number(body?.limit) || 1000));
-    const { data, error } = await auth.db.from("invoices").select("*,invoice_items(*)")
+    const { data, error } = await auth.db.from("invoices").select("*,invoice_items(*),main_workspace_invoice_payments(*),main_workspace_invoice_payment_reversals(*)")
       .eq("workspace_id", auth.workspaceId).order("created_at", { ascending: false }).limit(limit);
     if (error) return json({ error: "Could not load invoices." }, error.code === "42501" ? 403 : 400, origin);
     return json({ invoices: data || [] }, 200, origin);

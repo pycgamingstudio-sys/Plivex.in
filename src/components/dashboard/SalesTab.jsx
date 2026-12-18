@@ -36,7 +36,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     ? money2(amount, String(currency).trim().toUpperCase())
     : "Currency not recorded";
   const invoiceAmount = (record) => amountInRecordedCurrency(record?.total, recordedCurrency(record));
-  const { isAccountant, canAccessRoute } = useRole();
+  const { isAccountant, canAccessRoute, role } = useRole();
   const [sub, setSub] = useState(initialSub === "quotations" ? "quotations" : "invoices");
   useEffect(() => {
     if (initialSub) setSub(initialSub === "quotations" ? "quotations" : "invoices");
@@ -54,6 +54,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const [expanded, setExpanded] = useState(null);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [reminderDialog, setReminderDialog] = useState(null);
+  const [paymentDialog, setPaymentDialog] = useState(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
   const [downloadingId, setDownloadingId] = useState(null);
   const sharing = usePdfShare();
   const { toast } = useToast();
@@ -61,7 +63,42 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
 
   useEffect(() => { if (intent === "new-quotation") { setSub("quotations"); setQOpen(true); onConsumeIntent(); } }, [intent]);
 
-  const statusOf = (it) => (it.status === "Paid" || it.status === "Pending" ? it.status : (paylog.some((l) => l.status === "paid" && l.invoiceNumber === it.number) ? "Paid" : "Pending"));
+  const statusOf = (it) => {
+    const paid = Number(it.amountPaid || 0);
+    const outstanding = Number(it.outstandingAmount ?? Math.max(0, Number(it.total || 0) - paid));
+    if (paid > 0) return outstanding <= 0 ? "Paid" : "Partially paid";
+    return it.status === "Paid" ? "Paid · legacy" : "Pending";
+  };
+  const canRecordPayments = ["admin", "manager", "accountant"].includes(role);
+  const openPaymentDialog = (record) => setPaymentDialog({ record, idempotencyKey: crypto.randomUUID() });
+  const recordPayment = async (values) => {
+    if (!paymentDialog?.record || paymentBusy) return;
+    setPaymentBusy(true);
+    try {
+      const record = paymentDialog.record;
+      const { data } = await db.functions.invoke("recordInvoicePayment", {
+        invoiceId: record.id, amount: Number(values.amount), currencyCode: recordedCurrency(record),
+        countryCode: record.country_code || record.billing_country || user?.country_code || "",
+        paymentDate: values.paymentDate, method: values.method, reference: values.reference,
+        notes: values.notes, idempotencyKey: paymentDialog.idempotencyKey,
+      });
+      const payment = {
+        id: data.payment.id, amount: Number(data.payment.amount), currencyCode: data.payment.currency_code,
+        date: data.payment.payment_date, method: data.payment.method, reference: data.payment.reference || "",
+        notes: data.payment.notes || "",
+      };
+      setInvoices((current) => current.map((item) => item.id === record.id ? {
+        ...item, status: data.invoice_status, amountPaid: Number(data.amount_paid),
+        outstandingAmount: Number(data.outstanding_amount), payments: [payment, ...(item.payments || [])],
+      } : item));
+      setPaymentDialog(null);
+      toast({ title: "Payment recorded", description: `${amountInRecordedCurrency(payment.amount, payment.currencyCode)} received for invoice ${record.number}.` });
+    } catch (error) {
+      toast({ title: "Payment could not be recorded", description: error?.message || "Review the details and try again.", variant: "destructive" });
+    } finally {
+      setPaymentBusy(false);
+    }
+  };
 
   const filteredInv = useMemo(() => invoices.filter((it) => {
     const hay = `${it.clientName} ${it.number} ${it.businessName}`.toLowerCase();
@@ -113,9 +150,11 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       toast({ title: "Invoice currency unavailable", description: "This invoice has no recorded currency. Review it before sending a payment reminder.", variant: "destructive" });
       return;
     }
-    const es = loadState("invoicepulse:emailSettings", {});
     try {
-      const { error } = await db.functions.invoke("sendPaymentReminder", { to: email, clientName: it.clientName, invoiceNumber: it.number, amount: invoiceAmount(it), dueDate: it.dueDate, senderEmail: es.senderEmail, appPassword: es.appPassword });
+      const { error } = await db.functions.invoke("sendPaymentReminder", {
+        to: email, clientName: it.clientName, invoiceNumber: it.number,
+        amount: Number(it.total), currency: recordedCurrency(it), dueDate: it.dueDate,
+      });
       if (error) throw error;
       setReminderDialog(null);
       toast({ title: "Payment reminder sent", description: `Sent to ${email}.` });
@@ -286,12 +325,12 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
 
   const paidCount = invoices.filter((it) => statusOf(it) === "Paid").length;
   const pendingCount = invoices.length - paidCount;
-  const currencyTotals = (records) => {
+  const currencyTotals = (records, amountOf = (record) => record.total) => {
     const totals = new Map();
     records.forEach((record) => {
       const currency = recordedCurrency(record);
       if (!/^[A-Z]{3}$/.test(currency)) return;
-      totals.set(currency, (totals.get(currency) || 0) + Number(record.total || 0));
+      totals.set(currency, (totals.get(currency) || 0) + Number(amountOf(record) || 0));
     });
     const known = [...totals.entries()]
       .sort(([a], [b]) => a === currencyCode ? -1 : b === currencyCode ? 1 : a.localeCompare(b))
@@ -301,8 +340,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     return [known, hasUnknown ? "Currency not recorded" : ""].filter(Boolean).join(" · ") || (records.length ? "Currency not recorded" : money2(0, currencyCode));
   };
   const totalInvoiced = currencyTotals(invoices);
-  const totalPaid = currencyTotals(invoices.filter((it) => statusOf(it) === "Paid"));
-  const totalPending = currencyTotals(invoices.filter((it) => statusOf(it) === "Pending"));
+  const totalPaid = currencyTotals(invoices, (it) => it.amountPaid);
+  const totalPending = currencyTotals(invoices, (it) => it.outstandingAmount ?? Math.max(0, Number(it.total || 0) - Number(it.amountPaid || 0)));
   const totalQuotes = quotations.length;
 
   return (
@@ -344,7 +383,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
               <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className={`${inputCls} w-auto`}>
                 <option value="all">All status</option>
                 <option value="Paid">Paid</option>
+                <option value="Partially paid">Partially paid</option>
                 <option value="Pending">Pending</option>
+                <option value="Paid · legacy">Paid · legacy (unverified)</option>
               </select>
             )}
             <button onClick={resetFilters} className="flex items-center gap-1.5 rounded-lg border border-[#E5E7EB] px-2.5 py-2 text-[11px] font-semibold text-slate-500 hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" />Reset</button>
@@ -376,7 +417,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
               <tbody className="divide-y divide-[#E5E7EB]">
                 {rows.map((it) => {
                   const open = expanded === it.id;
-                  const logs = paylog.filter((l) => l.invoiceNumber === it.number);
+                  const logs = sub === "invoices" ? (it.payments || []) : paylog.filter((l) => l.invoiceNumber === it.number);
                   return (
                     <>
                       <tr key={it.id} className="hover:bg-slate-50">
@@ -389,7 +430,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
                         <td className="px-3 py-3 font-mono-ui text-slate-500">{it.number || "—"}</td>
                         <td className="px-3 py-3 text-slate-500">{dateLabel(sub === "invoices" ? it.issueDate : it.date, dateLocale)}</td>
                         <td className="px-3 py-3 text-right font-bold text-slate-900">{invoiceAmount(it)}</td>
-                        <td className="px-3 py-3"><button onClick={() => toggleStatus(it)} title="Change status" aria-label={`Change status from ${sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft")}`} className={statusBadge(sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft")) + " cursor-pointer transition-opacity hover:opacity-80"}>{sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft")}</button></td>
+                        <td className="px-3 py-3"><span aria-label={`Document status: ${sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft")}`} className={statusBadge(sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"))}>{sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft")}</span></td>
                         <td className="px-3 py-3">
                           <div className="flex items-center justify-end gap-1.5">
                             {sub === "invoices" ? (
@@ -433,9 +474,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
                                 ) : (
                                   <div className="space-y-1.5">
                                     {logs.map((l) => (
-                                      <div key={l.id} className="flex items-center justify-between rounded-lg bg-white px-3 py-1.5 text-[11px]">
-                                        <span className="text-slate-700">{dateLabel(l.date, dateLocale)} · {l.method || "—"}</span>
-                                        <span className={statusBadge(l.status === "paid" ? "Paid" : "Pending")}>{l.status}</span>
+                                      <div key={l.id} className="flex items-center justify-between gap-3 rounded-lg bg-white px-3 py-1.5 text-[11px]">
+                                        <span className="min-w-0 text-slate-700">{dateLabel(l.date, dateLocale)} · {l.method || "—"}{l.reference ? ` · ${l.reference}` : ""}</span>
+                                        <span className="shrink-0 font-semibold text-emerald-700">{amountInRecordedCurrency(l.amount, l.currencyCode || recordedCurrency(it))}</span>
                                       </div>
                                     ))}
                                   </div>
@@ -453,7 +494,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
           </div>
         )}
 
-        {list.length > 0 && <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map((it) => { const open = expanded === it.id; const logs = paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date, dateLocale)}</span><button onClick={() => toggleStatus(it)} title="Change status" className={statusBadge(status) + " cursor-pointer"}>{status}</button></div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status === "Pending" && <button onClick={() => sendReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700">{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}{sub === "invoices" ? "Cancel invoice" : "Delete quotation"}</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="text-slate-700">{dateLabel(log.date, dateLocale)} · {log.method || "—"}</span><span className={statusBadge(log.status === "paid" ? "Paid" : "Pending")}>{log.status}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
+        {list.length > 0 && <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map((it) => { const open = expanded === it.id; const logs = sub === "invoices" ? (it.payments || []) : paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date, dateLocale)}</span>{sub === "invoices" ? <span className={statusBadge(status)}>{status}</span> : <button onClick={() => toggleStatus(it)} title="Change quotation status" className={statusBadge(status) + " cursor-pointer"}>{status}</button>}</div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status !== "Paid" && canRecordPayments && !it.isDraft && <button onClick={() => openPaymentDialog(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Record payment</button>}{status !== "Paid" && status !== "Paid · legacy" && <button onClick={() => openReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700">{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}{sub === "invoices" ? "Cancel invoice" : "Delete quotation"}</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{dateLabel(log.date, dateLocale)} · {log.method || "—"}{log.reference ? ` · ${log.reference}` : ""}</span><span className="shrink-0 font-semibold text-emerald-700">{amountInRecordedCurrency(log.amount, log.currencyCode || recordedCurrency(it))}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
 
         <div className="flex items-center justify-between border-t border-[#E5E7EB] px-4 py-3 text-[11px] text-slate-500">
           <span>{list.length} record{list.length !== 1 ? "s" : ""}</span>
@@ -494,6 +535,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
           </div>
         </section>
       </div>}
+      {paymentDialog && <RecordInvoicePaymentDialog record={paymentDialog.record} idempotencyKey={paymentDialog.idempotencyKey} busy={paymentBusy} onClose={() => !paymentBusy && setPaymentDialog(null)} onSubmit={recordPayment} />}
       {reminderDialog && <div className="fixed inset-0 z-[70] flex items-center justify-center bg-slate-950/40 p-4" onClick={() => setReminderDialog(null)}>
         <form role="dialog" aria-modal="true" aria-labelledby="reminder-title" className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={event => event.stopPropagation()} onSubmit={event => { event.preventDefault(); sendReminder(reminderDialog.record, reminderDialog.email); }}>
           <h2 id="reminder-title" className="text-base font-bold text-slate-900">Send payment reminder</h2>
@@ -514,3 +556,51 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   );
 }
 
+
+function RecordInvoicePaymentDialog({ record, idempotencyKey, busy, onClose, onSubmit }) {
+  const today = new Date();
+  const localToday = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,"0")}-${String(today.getDate()).padStart(2,"0")}`;
+  const [form, setForm] = useState({
+    amount: String(Number(record.outstandingAmount ?? record.total).toFixed(2)),
+    paymentDate: localToday, method: "bank_transfer", reference: "", notes: "",
+  });
+  const set = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  const currency = String(record.currency || "").toUpperCase();
+  return (
+    <div className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-950/50 p-4" onClick={() => !busy && onClose()}>
+      <form role="dialog" aria-modal="true" aria-labelledby="invoice-payment-title" className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-5 shadow-2xl" onClick={(event) => event.stopPropagation()} onSubmit={(event) => { event.preventDefault(); onSubmit({ ...form, amount: Number(form.amount), currencyCode: currency, idempotencyKey }); }}>
+        <div className="flex items-start justify-between gap-3">
+          <div><p className="text-[10px] font-bold uppercase tracking-wider text-emerald-700">Invoice receipt</p><h2 id="invoice-payment-title" className="mt-1 text-lg font-bold text-slate-900">Record payment</h2><p className="mt-1 text-xs text-slate-500">{record.number} · {record.clientName}</p></div>
+          <button type="button" disabled={busy} onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100 disabled:opacity-40"><X className="h-4 w-4" /></button>
+        </div>
+        <div className="mt-4 grid grid-cols-2 gap-3 rounded-xl bg-slate-50 p-3 text-xs">
+          <div><p className="text-slate-500">Invoice total</p><p className="mt-1 font-bold text-slate-900">{( /^[A-Z]{3}$/.test(currency) ? money2(record.total, currency) : "Currency not recorded")}</p></div>
+          <div><p className="text-slate-500">Outstanding</p><p className="mt-1 font-bold text-emerald-700">{( /^[A-Z]{3}$/.test(currency) ? money2(record.outstandingAmount ?? record.total, currency) : "Currency not recorded")}</p></div>
+        </div>
+        <label className="mt-4 block text-xs font-semibold text-slate-700">Amount received
+          <input required type="number" min="0.01" max={Number(record.outstandingAmount ?? record.total)} step="0.01" value={form.amount} onChange={(event) => set("amount", event.target.value)} className={`${inputCls} mt-1`} />
+        </label>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          <label className="block text-xs font-semibold text-slate-700">Payment date
+            <input required type="date" value={form.paymentDate} onChange={(event) => set("paymentDate", event.target.value)} className={`${inputCls} mt-1`} />
+          </label>
+          <label className="block text-xs font-semibold text-slate-700">Method
+            <select value={form.method} onChange={(event) => set("method", event.target.value)} className={`${inputCls} mt-1`}>
+              <option value="bank_transfer">Bank transfer</option><option value="upi">UPI</option><option value="cash">Cash</option><option value="card">Card</option><option value="cheque">Cheque</option><option value="other">Other</option>
+            </select>
+          </label>
+        </div>
+        <label className="mt-3 block text-xs font-semibold text-slate-700">Reference / transaction ID
+          <input maxLength={120} value={form.reference} onChange={(event) => set("reference", event.target.value)} className={`${inputCls} mt-1`} placeholder="Optional bank reference, UTR or receipt number" />
+        </label>
+        <label className="mt-3 block text-xs font-semibold text-slate-700">Notes
+          <textarea maxLength={1000} rows={2} value={form.notes} onChange={(event) => set("notes", event.target.value)} className={`${inputCls} mt-1`} placeholder="Optional internal note" />
+        </label>
+        <div className="mt-5 flex justify-end gap-2">
+          <button type="button" disabled={busy} onClick={onClose} className="min-h-10 rounded-lg border border-slate-200 px-3 text-sm font-semibold text-slate-700 disabled:opacity-40">Cancel</button>
+          <button type="submit" disabled={busy || !Number.isFinite(Number(form.amount)) || Number(form.amount) <= 0 || Number(form.amount) > Number(record.outstandingAmount ?? record.total)} className="min-h-10 rounded-lg bg-emerald-600 px-4 text-sm font-semibold text-white disabled:opacity-50">{busy ? "Recording…" : "Confirm payment"}</button>
+        </div>
+      </form>
+    </div>
+  );
+}

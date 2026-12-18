@@ -8,7 +8,7 @@ import { invoiceSaveSignature } from "@/global/tax/invoice-save-signature.js";
 // and the business profile) now live on the server. They are loaded once after
 // sign-in into an in-memory cache (hydrateWorkspaceData) so every screen can keep
 // reading them synchronously, and every change is written through to the backend.
-// Everything else (templates, activity feed, drafts, settings) stays in the browser.
+// Activity feed, drafts and settings stay in the browser; invoice templates are workspace records.
 // Every record is namespaced under invoicepulse:u:<tenantId>:<base> so that
 // invoices, clients, expenses and workspace state can NEVER leak, merge or be
 // cross-visible between different authenticated users on the same device.
@@ -119,13 +119,37 @@ const MAPPERS = {
     toUi: (r) => ({ id: r.id, name: str(r.name), rate: num(r.rate), currencyCode: str(r.currency_code).toUpperCase(), gstRate: num(r.gst_rate), description: str(r.description) }),
     toDb: (i) => ({ name: str(i.name), rate: num(i.rate), gst_rate: num(i.gstRate), description: str(i.description) }),
   },
+  templates: {
+    toUi: (r) => ({ id: r.id, name: str(r.name), taxRate: num(r.tax_rate), currency: str(r.display_currency).toUpperCase(), notes: str(r.notes), terms: str(r.terms) }),
+    toDb: (i) => ({ name: str(i.name).slice(0, 120), tax_rate: num(i.taxRate), display_currency: str(i.currency).toUpperCase(), notes: str(i.notes).slice(0, 2000), terms: str(i.terms).slice(0, 4000) }),
+  },
   leads: {
     toUi: (r) => ({ id: r.id, name: str(r.name), phone: str(r.phone), email: str(r.email), company: str(r.company), source: str(r.source), requirement: str(r.requirement), value: num(r.value), currencyCode: str(r.currency_code).toUpperCase(), stage: str(r.stage), score: num(r.score), nextFollowUpAt: str(r.next_follow_up_at), ownerId: str(r.owner_id), lostReason: str(r.lost_reason), activityTimeline: Array.isArray(r.activity_timeline) ? r.activity_timeline : [] }),
     toDb: (i) => ({ name: str(i.name), phone: str(i.phone), email: str(i.email), company: str(i.company), source: str(i.source), requirement: str(i.requirement), value: num(i.value), stage: str(i.stage), score: Math.max(0, Math.min(100, num(i.score))), next_follow_up_at: i.nextFollowUpAt || null, owner_id: i.ownerId || null, lost_reason: str(i.lostReason).slice(0, 500), activity_timeline: Array.isArray(i.activityTimeline) ? i.activityTimeline.slice(-100) : [] }),
   },
   quotations: {
-    toUi: (r) => ({ id: r.id, number: str(r.number), clientName: str(r.client_name), date: str(r.date).slice(0, 10), total: num(r.total), currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(), status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null, countryCode: r.tax_estimate?.rule?.countryCode || "", shipping: num(r.tax_estimate?.shippingMinor) / 100, items: Array.isArray(r.items) ? r.items : [] }),
-    toDb: (i) => ({ number: str(i.number), client_name: str(i.clientName), date: dateOrNull(i.date), total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate), ...(i.taxEstimate ? { tax_estimate: i.taxEstimate } : {}), items: Array.isArray(i.items) ? i.items : [] }),
+    toUi: (r) => ({
+      id: r.id, number: str(r.number), clientName: str(r.client_name), clientEmail: str(r.client_email),
+      businessName: str(r.business_name), date: str(r.date).slice(0, 10), total: num(r.total),
+      currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(),
+      status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null,
+      taxContext: r.tax_context || null, countryCode: r.tax_context?.countryCode || r.tax_estimate?.rule?.countryCode || "",
+      shipping: num(r.shipping), flatDiscount: num(r.flat_discount), pctDiscount: num(r.pct_discount),
+      bank: str(r.payment_instructions), terms: str(r.terms), notes: str(r.notes),
+      attachmentName: str(r.attachment_name), signature: str(r.signature), design: str(r.design) || "classic",
+      items: Array.isArray(r.items) ? r.items : [],
+    }),
+    toDb: (i) => ({
+      number: str(i.number), client_name: str(i.clientName), client_email: str(i.clientEmail).slice(0, 254),
+      business_name: str(i.business?.name || i.businessName).slice(0, 200), date: dateOrNull(i.date),
+      total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate),
+      shipping: num(i.shipping), flat_discount: num(i.flatDiscount), pct_discount: num(i.pctDiscount),
+      payment_instructions: str(i.bank).slice(0, 240), terms: str(i.terms).slice(0, 4000),
+      notes: str(i.notes).slice(0, 4000), attachment_name: str(i.attachmentName).slice(0, 255),
+      signature: str(i.signature).slice(0, 120), design: str(i.design) || "classic",
+      tax_context: i.taxContext && typeof i.taxContext === "object" ? i.taxContext : null,
+      ...(i.taxEstimate ? { tax_estimate: i.taxEstimate } : {}), items: Array.isArray(i.items) ? i.items : [],
+    }),
   },
 };
 const RECORD_KEYS = Object.keys(MAPPERS); // everything except invoices (history) and the profile
@@ -149,10 +173,23 @@ const invoiceToUi = (r) => {
     ...(str(item?.hsnSac || item?.hsn_sac_code) ? { hsnSac: str(item.hsnSac || item.hsn_sac_code) } : {}),
     unitCode: str(item?.unitCode || item?.unit_code) || "OTH",
   }));
+  const receipts = Array.isArray(r.main_workspace_invoice_payments) ? r.main_workspace_invoice_payments : [];
+  const reversals = Array.isArray(r.main_workspace_invoice_payment_reversals) ? r.main_workspace_invoice_payment_reversals : [];
+  const amountPaid = Math.max(0, receipts.reduce((sum, p) => sum + num(p.amount), 0) - reversals.reduce((sum, p) => sum + num(p.amount), 0));
   return {
     id: r.id, number: str(r.number), clientName: str(r.client_name), clientEmail: str(r.client_email), businessName: str(r.business_name),
     invoiceSnapshot: r.invoice_snapshot && typeof r.invoice_snapshot === "object" ? r.invoice_snapshot : null,
     total: num(r.total), cgst: num(r.cgst), sgst: num(r.sgst), igst: num(r.igst), taxValue: num(r.tax_value), subtotal: num(r.subtotal),
+    payments: receipts.map((p) => ({
+      id: p.id, amount: num(p.amount), currencyCode: str(p.currency_code).toUpperCase(),
+      date: str(p.payment_date).slice(0, 10), method: str(p.method), reference: str(p.reference), notes: str(p.notes),
+    })).sort((a, b) => b.date.localeCompare(a.date)),
+    reversals: reversals.map((p) => ({
+      id: p.id, paymentId: p.payment_id, amount: num(p.amount), currencyCode: str(p.currency_code).toUpperCase(),
+      date: str(p.reversal_date).slice(0, 10), reason: str(p.reason), reference: str(p.reference),
+    })).sort((a, b) => b.date.localeCompare(a.date)),
+    amountPaid: amountPaid,
+    outstandingAmount: Math.max(0, num(r.total) - amountPaid),
     issueDate: str(r.issue_date).slice(0, 10), dueDate: str(r.due_date).slice(0, 10), createdDate: str(r.created_at), currency: r.currency || str(r.invoice_snapshot?.currency).toUpperCase() || "",
     itemCount: items.length, taxMode: r.tax_mode || "split", taxRate: num(r.tax_rate), discountType: r.discount_type || "percent", discount: num(r.discount), notes: str(r.notes), terms: str(r.terms), status: r.status || "Pending", isDraft: !!r.is_draft,
     reminder: { enabled: !!r.reminder_enabled, language: r.reminder_language === "hi" ? "hi" : "en" },
@@ -299,6 +336,13 @@ async function syncInvoices(prev, next) {
 
 async function syncProfile(next) {
   await api.functions.invoke("workspaceRecords", { table: "business_profile", action: "upsert", values: profileToDb(next) });
+}
+
+export function loadLegacyList(key) {
+  try { const value = localStorage.getItem(tenantKey(key)); const parsed = value ? JSON.parse(value) : []; return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+}
+export function clearLegacyList(key) {
+  try { localStorage.removeItem(tenantKey(key)); } catch { /* best effort */ }
 }
 
 export function loadList(key, opts = {}) {

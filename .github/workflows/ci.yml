@@ -107,13 +107,16 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: Apply Controls and Part 2 cache-vault migrations with integration tests
+      - name: Apply Controls, cache-vault and Sell template migrations with integration tests
         env:
           PGPASSWORD: postgres
         run: |
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/owner-controls-migration-test.sql
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/migrations/20261215000400_part2_api_integration_cache_vault.sql
           psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f supabase/tests/api-cache-vault.integration.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/workspace-invoice-templates-migration-test.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/workspace-quotation-commercial-snapshot-migration-test.sql
+          psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f scripts/main-workspace-invoice-payment-ledger-test.sql
 
   part4-batch-quality-migration:
     runs-on: ubuntu-latest
