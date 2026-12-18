@@ -136,6 +136,9 @@ insert into public.purchase_receipt_items(id,workspace_id,receipt_id,purchase_or
 
 \i supabase/migrations/20261218160000_main_workspace_supplier_purchase_returns.sql
 
+grant select on public.stock,public.purchase_receipt_items,public.inventory_bin_balances,public.inventory_bin_movements to authenticated;
+grant insert on public.inventory_stock_reservations to authenticated;
+
 set role authenticated;
 select set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 select set_config('plivex.test_workspace','ws-a',false);
