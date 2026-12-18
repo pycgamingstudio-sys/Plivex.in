@@ -16,6 +16,7 @@ const localDate = () => { const d=new Date(); return `${d.getFullYear()}-${Strin
 
 export default function IndiaPart4Tab({ user, initialSub }) {
   const [workspaceId,setWorkspaceId]=useState("");
+  const workspaceUser=useMemo(()=>({...user,workspace_id:workspaceId}),[user,workspaceId]);
   const [tab,setTab]=useState("warehouses");
   useEffect(()=>{setTab(initialSub==="purchasing"?"purchasing":"warehouses");},[initialSub]);
   const [warehouses,setWarehouses]=useState([]);
@@ -211,10 +212,10 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     </div>
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
-    {tab==="counts"&&<WorkspaceInventoryCounts user={user} warehouses={warehouses} stock={stock}/>}
+    {tab==="counts"&&<WorkspaceInventoryCounts user={workspaceUser} warehouses={warehouses} stock={stock}/>}
     {tab==="logistics"&&<WorkspaceWarehouseLogistics user={user} warehouses={warehouses} stock={stock}/>}
-    {tab==="traceability"&&<div className="space-y-4"><WorkspaceSerialTraceability/><WorkspaceBatchQualityControls user={user}/></div>}
-    {tab==="intelligence"&&<WorkspaceInventoryIntelligence stock={stock} movements={movements} orders={orders} orderItems={orderItems} suppliers={suppliers} user={user} onUseReorderSuggestion={useReorderSuggestion} />}
+    {tab==="traceability"&&<div className="space-y-4"><WorkspaceSerialTraceability/><WorkspaceBatchQualityControls user={workspaceUser}/></div>}
+    {tab==="intelligence"&&<WorkspaceInventoryIntelligence stock={stock} movements={movements} orders={orders} orderItems={orderItems} suppliers={suppliers} user={workspaceUser} onUseReorderSuggestion={useReorderSuggestion} />}
 
     {tab==="purchasing"&&<>
       <div className="flex flex-wrap items-center justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">Purchase order register</h3><p className="text-xs text-slate-500">Supplier commitments, partial receipts and incoming stock.</p></div><div className="flex flex-wrap gap-2"><button type="button" className={secondary} onClick={()=>setShowReceiptForm(v=>!v)}>Receive goods</button><button type="button" className={primary+" inline-flex items-center gap-2"} onClick={()=>setShowOrderForm(v=>!v)}><Plus className="h-4 w-4"/>{showOrderForm?"Close form":"New purchase order"}</button></div></div>
