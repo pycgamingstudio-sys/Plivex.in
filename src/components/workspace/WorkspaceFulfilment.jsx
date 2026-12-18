@@ -8,30 +8,30 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
   const [records, setRecords] = useState([]);
   const [warehouses, setWarehouses] = useState([]);
   const [stock, setStock] = useState([]);
-  const [draftInvoices, setDraftInvoices] = useState([]);
+  const [draftInvoices, setDraftInvoices] = useState([]);\n  const [returns, setReturns] = useState([]);
   const [warehouseId, setWarehouseId] = useState("");
   const [selectedStockId,setSelectedStockId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const retries = useRef(new Map());
-  const canClose = role === "admin" || role === "manager";
+  const canClose = role === "admin" || role === "manager";\n  const canInspectReturns = canClose || role === "storekeeper";
 
   const refresh = useCallback(async () => {
-    const [fulfilments, locations, items, invoices] = await Promise.all([
+    const [fulfilments, locations, items, invoices, returnRows] = await Promise.all([
       supabase.rpc("main_workspace_list_fulfilments", { p_workspace_id: workspaceId }),
       supabase.from("warehouses").select("id,name").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
       supabase.rpc("main_workspace_list_stock_availability", { p_workspace_id: workspaceId }),
       canClose ? supabase.from("invoices").select("id,number,client_name").eq("workspace_id", workspaceId)
         .eq("is_draft", true).is("fulfilment_id", null).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
     ]);
-    if (fulfilments.error || locations.error || items.error || !fulfilments.data?.ok || !items.data?.ok) {
+    if (fulfilments.error || locations.error || items.error || returnRows.error || !fulfilments.data?.ok || !items.data?.ok || !returnRows.data?.ok) {
       throw new Error("Could not load stock fulfilment.");
     }
     setRecords(fulfilments.data.fulfilments);
     setWarehouses(locations.data || []);
     setStock(items.data?.items || []);
-    setDraftInvoices(invoices.data || []);
+    setDraftInvoices(invoices.data || []);\n    setReturns(returnRows.data?.returns || []);
   }, [workspaceId, canClose]);
 
   useEffect(() => {
@@ -135,6 +135,54 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
         </form>}
       </article>)}
     </div>
+    {canInspectReturns && returns.length > 0 && <section className="mt-5 space-y-3 border-t pt-4">
+      <h3 className="text-sm font-semibold">Customer returns · inspection & replacements</h3>
+      {returns.map(returnRecord => <article key={returnRecord.return_id} className="space-y-3 rounded-lg border p-3 text-xs">
+        <div className="flex flex-wrap justify-between gap-2">
+          <p className="font-semibold">Credit note {returnRecord.credit_note_number} · {returnRecord.reason}</p>
+          <span className="text-slate-500">{new Date(returnRecord.created_at).toLocaleDateString()}</span>
+        </div>
+        {returnRecord.lines.map(line => <div key={line.return_line_id} className="rounded-md bg-slate-50 p-3">
+          <p className="font-semibold">{line.stock_name} · {line.returned_quantity} returned</p>
+          {line.inspection ? <p className="mt-1 text-slate-600">Inspected · Saleable {line.inspection.saleable_quantity} · Quarantine {line.inspection.quarantine_quantity} · Write-off {line.inspection.write_off_quantity}</p> : <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            act("main_workspace_inspect_fulfilment_return_line", {
+              p_return_line_id: line.return_line_id,
+              p_saleable_quantity: values.get("saleable"),
+              p_quarantine_quantity: values.get("quarantine"),
+              p_write_off_quantity: values.get("writeoff"),
+              p_notes: values.get("notes"),
+            });
+          }}>
+            <label>Saleable<input className={field} name="saleable" type="number" min="0" step="0.000001" defaultValue="0" required /></label>
+            <label>Quarantine<input className={field} name="quarantine" type="number" min="0" step="0.000001" defaultValue="0" required /></label>
+            <label>Write-off<input className={field} name="writeoff" type="number" min="0" step="0.000001" defaultValue="0" required /></label>
+            <label>Inspection notes<input className={field} name="notes" minLength={3} maxLength={500} required /></label>
+            <button className={button} disabled={busy}>Save inspection</button>
+          </form>}
+        </div>)}
+        {returnRecord.replacement ? <p className="font-semibold text-emerald-800">Replacement fulfilment created · {returnRecord.replacement.fulfilment_id}</p> :
+          returnRecord.lines.every(line => line.inspection) && canClose && <form className="grid gap-2 border-t pt-3 sm:grid-cols-2" onSubmit={event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            const replacementLines = returnRecord.lines.map(line => ({
+              stock_id: line.stock_id,
+              quantity: values.get("qty:" + line.return_line_id),
+            })).filter(line => Number(line.quantity) > 0);
+            if (!replacementLines.length) { setError("Enter at least one replacement quantity."); return; }
+            act("main_workspace_create_return_replacement", {
+              p_return_id: returnRecord.return_id,
+              p_warehouse_id: values.get("warehouse"),
+              p_lines: replacementLines,
+            }, true);
+          }}>
+            <label>Replacement warehouse<select name="warehouse" className={field} required defaultValue=""><option value="">Choose warehouse</option>{warehouses.map(warehouse => <option key={warehouse.id} value={warehouse.id}>{warehouse.name}</option>)}</select></label>
+            {returnRecord.lines.map(line => <label key={line.return_line_id}>Replacement quantity · {line.stock_name}<input className={field} name={"qty:" + line.return_line_id} type="number" min="0" max="1000000000000" step="0.000001" defaultValue="0" /></label>)}
+            <button className={button} disabled={busy}>Create linked replacement fulfilment</button>
+          </form>}
+      </article>)}
+    </section>}
     {error && <p role="alert" className="mt-3 text-xs text-red-700">{error}</p>}
     {notice && <p role="status" className="mt-3 text-xs text-emerald-800">{notice}</p>}
   </section>;
