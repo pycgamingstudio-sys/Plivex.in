@@ -95,3 +95,14 @@ test("UAE payroll operations retain shared approval/accounting and do not claim 
   assert.match(adapters, /main_workspace_hr_uae_wps_batch_prepare/);
   assert.match(adapters, /provider-neutral/i);
 });
+
+test("both UAE review screens use the independent statutory verification command", async () => {
+  const view = await readFile(new URL("../../components/workspace/payroll/WorkspaceUAEPayroll.jsx", import.meta.url), "utf8");
+  const schema = await readFile(complianceMigrationPath, "utf8");
+  const calls = [...view.matchAll(/call\("(main_workspace_hr_uae_\w+_rule_verify)", \{ rule_id: rule\.id \}/g)];
+  assert.equal(calls.length, 2);
+  for (const [, rpc] of calls) {
+    assert.ok(schema.includes("function public." + rpc + "(w text,k uuid,v jsonb)"), rpc);
+  }
+  assert.match(schema, /rule\.created_by=actor then raise exception 'independent_rule_review_required'/);
+});

@@ -327,7 +327,7 @@ export default function WorkspaceUAEPayroll({ workspaceId }) {
           <label className={label}>Source checked at<input name="source_checked_at" type="datetime-local" className={field} required /></label>
           <Button disabled={busy}>Save pension rule draft</Button>
         </form>}
-        <div className="space-y-2 border-t pt-3 text-sm">{data.rules.map((rule) => <div key={rule.id}><p className="font-medium">{rule.scheme.replaceAll("_", " ")} · {rule.law_code} · {rule.verified_at ? "Verified" : "Draft"}</p><p>{rule.worker_category} · {rule.employment_sector} · {rule.effective_from} to {rule.effective_to || "open"} · {rule.employee_rate}/{rule.employer_rate}</p><p className="break-all">{rule.source_title} · {rule.source_url}</p>{!rule.verified_at && data.canReview && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_pension_rule_verify", { rule_id: rule.id })}>Verify rule independently</Button>}</div>)}</div>
+        <div className="space-y-2 border-t pt-3 text-sm">{data.rules.map((rule) => <div key={rule.id}><p className="font-medium">{rule.scheme.replaceAll("_", " ")} · {rule.law_code} · {rule.verified_at ? "Verified" : "Draft"}</p><p>{rule.worker_category} · {rule.employment_sector} · {rule.effective_from} to {rule.effective_to || "open"} · {rule.employee_rate}/{rule.employer_rate}</p><p className="break-all">{rule.source_title} · {rule.source_url}</p>{!rule.verified_at && data.canReview && <Button size="sm" variant="outline" disabled={busy} onClick={() => void call("main_workspace_hr_uae_statutory_rule_verify", { rule_id: rule.id })}>Verify rule independently</Button>}</div>)}</div>
       </section>
 
       <section className={panel}>
