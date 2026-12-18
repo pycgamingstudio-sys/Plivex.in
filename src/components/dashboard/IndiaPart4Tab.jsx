@@ -20,6 +20,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   const [movements,setMovements]=useState([]);
   const [batches,setBatches]=useState([]);
   const [transfers,setTransfers]=useState([]);
+  const [transferItems,setTransferItems]=useState([]);
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -44,7 +45,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
 
   const refresh = useCallback(async () => {
     if (!workspaceId) return;
-    const tables=["warehouses","stock","purchase_orders","purchase_order_items","stock_movements","stock_transfers","inventory_batches"];
+    const tables=["warehouses","stock","purchase_orders","purchase_order_items","stock_movements","stock_transfers","stock_transfer_items","inventory_batches"];
     const results=await Promise.all(tables.map(async (table)=>{
       const {data,error}=await supabase.from(table).select("*").eq("workspace_id",workspaceId).order(table==="purchase_order_items"?"id":"created_at",{ascending:false}).limit(500);
       if(error) throw error;
@@ -52,7 +53,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     }));
     const m=Object.fromEntries(results);
     setWarehouses(m.warehouses);setStock(m.stock);setOrders(m.purchase_orders);
-    setOrderItems(m.purchase_order_items);setMovements(m.stock_movements);setTransfers(m.stock_transfers);setBatches(m.inventory_batches);
+    setOrderItems(m.purchase_order_items);setMovements(m.stock_movements);setTransfers(m.stock_transfers);setTransferItems(m.stock_transfer_items);setBatches(m.inventory_batches);
   },[workspaceId]);
 
   useEffect(()=>{
@@ -251,7 +252,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         <input required type="number" min="0.0001" max={selectedStock?.quantity||undefined} step="0.0001" className={field} placeholder="Quantity to transfer" value={transfer.quantity} onChange={e=>setTransfer({...transfer,quantity:e.target.value})}/>
         <button disabled={busy||!selectedStock||!transfer.warehouseId} className={primary+" sm:col-span-3"}>Confirm stock transfer</button>
       </form>}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[900px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Date & time","From","To","SKU / item","Quantity","Status","Reference"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{transfers.map(t=><tr key={t.id} className="hover:bg-blue-50/30"><td className="whitespace-nowrap px-4 py-3 text-slate-500">{new Date(t.created_at).toLocaleString()}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.from_warehouse_id)?.name||"—"}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.to_warehouse_id)?.name||"—"}</td><td className="px-4 py-3">{t.stock_id?productName(t.stock_id):t.sku||"—"}</td><td className="px-4 py-3 tabular-nums">{t.quantity??t.quantity_transferred??"—"}</td><td className="px-4 py-3 capitalize">{String(t.status||"completed").replaceAll("_"," ")}</td><td className="px-4 py-3 font-mono text-xs text-slate-400">{String(t.id||"").slice(0,8)}</td></tr>)}</tbody></table>{!transfers.length&&<p className="p-8 text-center text-sm text-slate-500">No transfers recorded yet.</p>}</div>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[1000px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Date & time","From","To","SKU / item","Quantity","Status","Reference"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{transfers.flatMap(t=>{const items=transferItems.filter(item=>item.transfer_id===t.id);const rows=items.length?items:[null];return rows.map((item,index)=><tr key={t.id+":"+(item?.id||index)} className="hover:bg-blue-50/30"><td className="whitespace-nowrap px-4 py-3 text-slate-500">{new Date(t.completed_at||t.created_at).toLocaleString()}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.from_warehouse_id)?.name||"—"}</td><td className="px-4 py-3 font-medium">{warehouses.find(w=>w.id===t.to_warehouse_id)?.name||"—"}</td><td className="px-4 py-3">{item?(stock.find(s=>s.id===item.source_stock_id)?.sku||"No SKU")+" · "+productName(item.source_stock_id):"—"}</td><td className="px-4 py-3 tabular-nums">{item?.quantity??"—"}</td><td className="px-4 py-3 capitalize">{String(t.status||"completed").replaceAll("_"," ")}</td><td className="px-4 py-3 font-mono text-xs text-slate-400">{String(t.id||"").slice(0,8)}</td></tr>);})}</tbody></table>{!transfers.length&&<p className="p-8 text-center text-sm text-slate-500">No transfers recorded yet. Completed transfers will appear here with item, quantity and status.</p>}</div>
     </>}
 
     {tab==="history"&&<>
