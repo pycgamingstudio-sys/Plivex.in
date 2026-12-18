@@ -4,14 +4,13 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-const [tab, counts, serials, quality, logistics, intelligence, procurement, countSql, qualitySql, logisticsSql, procurementSql] = await Promise.all([
+const [tab, counts, serials, quality, logistics, intelligence, countSql, qualitySql, logisticsSql, procurementSql] = await Promise.all([
   read("../../components/dashboard/IndiaPart4Tab.jsx"),
   read("../../components/workspace/WorkspaceInventoryCounts.jsx"),
   read("../../components/workspace/WorkspaceSerialTraceability.jsx"),
   read("../../components/workspace/WorkspaceBatchQualityControls.jsx"),
   read("../../components/workspace/WorkspaceWarehouseLogistics.jsx"),
   read("../../components/workspace/WorkspaceInventoryIntelligence.jsx"),
-  read("../../../supabase/migrations/20261217130000_main_workspace_procurement_supplier_po_hardening.sql"),
   read("../../../supabase/migrations/20261217150000_main_workspace_stock_count_register.sql"),
   read("../../../supabase/migrations/20261218090000_main_workspace_batch_quality_audit.sql"),
   read("../../../supabase/migrations/20261218120000_main_workspace_warehouse_logistics.sql"),
