@@ -19,7 +19,8 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
   if(Date.parse(c.data.schedule_at)>Date.now())return {ok:true,accepted:0,status:"Scheduled"};
   const t=await ctx.admin.from("workspace_marketing_templates").select("channel").eq("workspace_id",w).eq("id",c.data.template_id).single();
   if(t.error || !t.data)throw new Error("TEMPLATE_UNAVAILABLE");
-  // Deployment credentials may belong to one business. Bind the sender and country review to that workspace.
+  // One project-level Brevo sender is shared across workspaces; workspace permissions,
+  // consent, suppression, approval and daily caps remain enforced independently.
   const country=c.data.country_code,channel=t.data.channel;
   const senderRaw=Deno.env.get("MAIL_FROM")||"", address=Deno.env.get("MARKETING_SENDER_ADDRESS"),mailKey=Deno.env.get("BREVO_API_KEY");
   const senderMatch=senderRaw.match(/^\s*"?([^"<]*)"?\s*<([^<>]+)>\s*$/);
@@ -27,8 +28,8 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
   const senderName=(senderMatch?.[1]||Deno.env.get("MAIL_FROM_NAME")||"Plivex").trim().slice(0,80);
   const sender=senderEmail.includes("@")?{email:senderEmail,name:senderName}:null;
   if (channel !== "email") return {ok:true,accepted:0,status:"UNSUPPORTED CHANNEL — EMAIL ONLY"};
-  if(Deno.env.get("MARKETING_SENDER_WORKSPACE")!==w || !address || !sender || !mailKey ||
-    !(Deno.env.get("MARKETING_REVIEWED_CHANNELS") || "").split(",").map(x=>x.trim()).includes(country+"/email"))
+  if(!address || !sender || !mailKey ||
+    !(Deno.env.get("MARKETING_REVIEWED_COUNTRIES") || "").split(",").map(x=>x.trim().toUpperCase()).includes(country.toUpperCase()))
     return {ok:true,accepted:0,status:"PENDING CREDENTIALS / COUNTRY REVIEW"};
   const batch=await ctx.admin.from("workspace_marketing_messages").select("id").eq("workspace_id",w).eq("campaign_id",campaignId).eq("status","queued").order("created_at").limit(10);
   if(batch.error)throw new Error("QUEUE_UNAVAILABLE");
@@ -69,9 +70,8 @@ export async function marketingReadiness(ctx:any,campaignId:string) {
   if(t.error || !t.data)throw new Error("TEMPLATE_UNAVAILABLE");
   const blockers:string[]=[];
   if(t.data.channel==="email"){
-    if(Deno.env.get("MARKETING_SENDER_WORKSPACE")!==w)blockers.push("Email sender is not configured for this workspace.");
-    if(!Deno.env.get("MAIL_FROM") || !Deno.env.get("MARKETING_SENDER_ADDRESS") || !Deno.env.get("BREVO_API_KEY"))blockers.push("Brevo API credentials or sender identity are missing.");
-    if(!(Deno.env.get("MARKETING_REVIEWED_CHANNELS")||"").split(",").map(x=>x.trim()).includes(c.data.country_code+"/email"))blockers.push("Email channel has not passed the workspace country/compliance review.");
+    if(!Deno.env.get("MAIL_FROM") || !Deno.env.get("MARKETING_SENDER_ADDRESS") || !Deno.env.get("BREVO_API_KEY"))blockers.push("Central Brevo credentials or verified sender identity are missing.");
+    if(!(Deno.env.get("MARKETING_REVIEWED_COUNTRIES")||"").split(",").map(x=>x.trim().toUpperCase()).includes(c.data.country_code.toUpperCase()))blockers.push("Email sending is not enabled for this country in the central compliance allowlist.");
   }else blockers.push("Only email campaigns are supported; other channels are disabled.");
   return {ok:true,ready:blockers.length===0,channel:t.data.channel,blockers};
 }
