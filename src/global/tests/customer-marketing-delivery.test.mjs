@@ -16,7 +16,7 @@ test("marketing delivery is workspace-bound and sends through Brevo only", () =>
   assert.match(delivery, /BREVO_API_KEY/);
   assert.ok(delivery.includes("https://api.brevo.com/v3/smtp/email"));
   assert.ok(delivery.includes("receipt.messageId"));
-  assert.ok(!/RESEND_API_KEY|api\\.resend\\.com|whatsapp/i.test(delivery));
+  assert.ok(!delivery.includes("RESEND_API_KEY") && !delivery.includes("https://api.resend.com") && !/whatsapp/i.test(delivery));
   assert.match(delivery, /PROVIDER_RECEIPT_REQUIRES_REVIEW/);
 });
 
