@@ -350,6 +350,110 @@ begin
 end;
 $function$;
 
+create or replace function public.main_workspace_resolve_sales_price(
+  p_workspace_id text,p_client_id uuid,p_stock_id uuid,p_quantity numeric,p_effective_date date default current_date
+) returns jsonb language plpgsql stable security definer
+set search_path=pg_catalog,public
+as $function$
+declare
+  v_user uuid:=auth.uid();v_currency text;v_price_list_id uuid;v_price_list_name text;
+  v_base_price numeric;v_minimum_quantity numeric;v_customer_specific boolean;
+  v_discount_type text;v_discount_value numeric:=0;v_discount_amount numeric:=0;
+  v_unit_price numeric;v_cost numeric;v_margin_amount numeric;v_margin_percent numeric;
+  v_min_margin numeric:=0;v_max_discount numeric:=100;v_require_below_margin boolean:=false;v_requires_approval boolean:=false;v_require_discount_approval boolean:=true;
+begin
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  if p_quantity is null or p_quantity<=0 or p_quantity<>round(p_quantity,4)
+     or p_effective_date is null or p_stock_id is null then
+    return jsonb_build_object('ok',false,'reason','invalid_price_request');
+  end if;
+  if p_client_id is not null and not exists(select 1 from public.clients where workspace_id=p_workspace_id and id=p_client_id) then
+    return jsonb_build_object('ok',false,'reason','client_not_found');
+  end if;
+  select currency_code into v_currency from public.workspace_settings where workspace_id=p_workspace_id;
+  if v_currency is null then return jsonb_build_object('ok',false,'reason','workspace_currency_not_ready'); end if;
+  select t.unit_price,l.id,l.name,t.minimum_quantity,(l.client_id is not null)
+  into v_base_price,v_price_list_id,v_price_list_name,v_minimum_quantity,v_customer_specific
+  from public.sales_price_lists l
+  join public.sales_price_list_tiers t on t.workspace_id=l.workspace_id and t.price_list_id=l.id
+  where l.workspace_id=p_workspace_id and l.is_active and l.currency_code=v_currency
+    and (l.client_id=p_client_id or l.client_id is null)
+    and p_effective_date between l.valid_from and coalesce(l.valid_until,'infinity'::date)
+    and t.stock_id=p_stock_id and t.minimum_quantity<=p_quantity
+  order by (l.client_id is not null) desc,l.priority desc,t.minimum_quantity desc,l.created_at desc limit 1;
+  if not found then return jsonb_build_object('ok',false,'reason','price_not_found','currency_code',v_currency); end if;
+
+  select d.discount_type,d.discount_value into v_discount_type,v_discount_value
+  from public.sales_price_list_discounts d
+  where d.workspace_id=p_workspace_id and d.price_list_id=v_price_list_id
+    and (d.stock_id=p_stock_id or d.stock_id is null) and d.minimum_quantity<=p_quantity
+    and p_effective_date between d.valid_from and coalesce(d.valid_until,'infinity'::date)
+  order by (d.stock_id is not null) desc,d.minimum_quantity desc,d.created_at desc limit 1;
+  select minimum_margin_percent,max_discount_percent,require_approval_below_margin
+    into v_min_margin,v_max_discount,v_require_below_margin
+  from public.sales_pricing_policies where workspace_id=p_workspace_id;
+  select coalesce(require_discount_approval,true) into v_require_discount_approval from public.workspace_sales_governance where workspace_id=p_workspace_id;
+  v_discount_value:=coalesce(v_discount_value,0);
+  if v_require_discount_approval and v_discount_type is not null then v_requires_approval:=true; end if;
+  v_discount_amount:=case when v_discount_type='percent' then v_base_price*v_discount_value/100
+    when v_discount_type='fixed' then v_discount_value else 0 end;
+  v_discount_amount:=least(v_base_price,v_discount_amount);
+  if v_discount_type='percent' and v_discount_value>v_max_discount then
+    v_requires_approval:=true;
+  end if;
+  v_unit_price:=greatest(0,v_base_price-v_discount_amount);
+  select purchase_cost into v_cost from public.stock where workspace_id=p_workspace_id and id=p_stock_id;
+  v_margin_amount:=v_unit_price-coalesce(v_cost,0);
+  v_margin_percent:=case when v_unit_price>0 then (v_margin_amount/v_unit_price)*100 else null end;
+  if v_require_below_margin and coalesce(v_margin_percent,-100)<v_min_margin then
+    v_requires_approval:=true;
+  end if;
+  return jsonb_build_object('ok',true,'unit_price',v_unit_price,'base_unit_price',v_base_price,
+    'discount_type',v_discount_type,'discount_value',v_discount_value,'discount_amount',v_discount_amount,
+    'currency_code',v_currency,'price_list_id',v_price_list_id,'price_list_name',v_price_list_name,
+    'minimum_quantity',v_minimum_quantity,'customer_specific',v_customer_specific,
+    'margin_amount',v_margin_amount,'margin_percent',v_margin_percent,'requires_approval',v_requires_approval);
+end;
+$function$;
+alter function public.main_workspace_create_sales_order(text,uuid,text,jsonb,date,text,uuid)
+ rename to main_workspace_create_sales_order_before_governance;
+create or replace function public.main_workspace_create_sales_order(
+ p_workspace_id text,p_client_id uuid,p_client_name text,p_items jsonb,
+ p_expected_date date default null,p_notes text default null,p_idempotency_key uuid default null
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare v_result jsonb;v_order_id uuid;v_require_manual boolean;
+begin
+ v_result:=public.main_workspace_create_sales_order_before_governance(
+  p_workspace_id,p_client_id,p_client_name,p_items,p_expected_date,p_notes,p_idempotency_key);
+ if coalesce((v_result->>'ok')::boolean,false) is not true
+  or coalesce((v_result->>'duplicate')::boolean,false) then return v_result; end if;
+ select coalesce(require_price_override_approval,true) into v_require_manual
+ from public.workspace_sales_governance where workspace_id=p_workspace_id;
+ if coalesce(v_require_manual,true) then
+  v_order_id:=nullif(v_result->>'sales_order_id','')::uuid;
+  if exists(select 1 from public.sales_order_items i where i.workspace_id=p_workspace_id
+    and i.sales_order_id=v_order_id and i.commercial_price_snapshot->>'source'='manual') then
+   update public.sales_orders set pricing_approval_status='pending',updated_at=now()
+    where workspace_id=p_workspace_id and id=v_order_id and pricing_approval_status='not_required';
+   if found then
+    insert into public.workspace_event_outbox(workspace_id,event_type,entity_type,entity_id,dedupe_key,payload,occurred_at)
+    values(p_workspace_id,'sales.price_approval_required','sales_order',v_order_id::text,
+     'sales-manual-price-approval:'||v_order_id::text,
+     jsonb_build_object('status','pending','sales_order_id',v_order_id,'reason','manual_price_override'),
+     transaction_timestamp()) on conflict(dedupe_key) do nothing;
+    return v_result||jsonb_build_object('pricing_approval_required',true,'pricing_approval_status','pending');
+   end if;
+  end if;
+ end if;
+ return v_result;
+end;
+$function$;
+revoke all on function public.main_workspace_create_sales_order_before_governance(text,uuid,text,jsonb,date,text,uuid) from public,anon,authenticated;
+grant execute on function public.main_workspace_create_sales_order(text,uuid,text,jsonb,date,text,uuid) to authenticated;
+
 -- Part 20: auditable governance controls and export request workflow.
 create table if not exists public.workspace_sales_governance (
  workspace_id text primary key references public.workspace_settings(workspace_id) on delete cascade,
