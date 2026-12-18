@@ -14,14 +14,14 @@ test("marketing delivery is workspace-bound and sends through Brevo only", () =>
   assert.match(delivery, /main_workspace_user_has_permission/);
   assert.match(delivery, /main_workspace_user_can_access_scope/);
   assert.match(delivery, /BREVO_API_KEY/);
-  assert.match(delivery, /api\\.brevo\\.com\\/v3\\/smtp\\/email/);
-  assert.match(delivery, /receipt\\.messageId/);
-  assert.doesNotMatch(delivery, /RESEND_API_KEY|api\\.resend\\.com|whatsapp/i);
+  assert.ok(delivery.includes("https://api.brevo.com/v3/smtp/email"));
+  assert.ok(delivery.includes("receipt.messageId"));
+  assert.ok(!/RESEND_API_KEY|api\\.resend\\.com|whatsapp/i.test(delivery));
   assert.match(delivery, /PROVIDER_RECEIPT_REQUIRES_REVIEW/);
 });
 
 test("campaign send remains consent, approval, daily-cap and provider gated", () => {
-  assert.match(sql, /s\\.granted/);
+  assert.ok(sql.includes("s.granted"));
   assert.match(sql, /main_workspace_request_approval_v2/);
   assert.match(sql, /daily_cap_reached/);
 });
@@ -35,8 +35,8 @@ test("A/B variants must use matching channel and exactly 100 percent allocation 
 
 test("trigger events have an audited review or skip action without implicit sending", () => {
   assert.match(reviewMigration, /status='pending_review'/);
-  assert.match(reviewMigration, /marketing\\.trigger_event_/);
-  assert.match(reviewMigration, /business_access\\.marketing_access\\(w\\)/);
+  assert.ok(reviewMigration.includes("marketing.trigger_event_"));
+  assert.ok(reviewMigration.includes("business_access.marketing_access(w)"));
   assert.match(campaignUi, /main_workspace_marketing_review_event/);
   assert.match(campaignUi, /Mark reviewed/);
   assert.match(campaignUi, /Skip event/);
