@@ -129,6 +129,14 @@ begin
    pricing_approval_status=case when v_requires_approval then 'pending' else 'not_required' end,
    updated_at=now() where workspace_id=p_workspace_id and id=v_order_id
    returning pricing_approval_status into v_approval_status;
+ if v_requires_approval then
+   insert into public.workspace_event_outbox(workspace_id,event_type,entity_type,entity_id,dedupe_key,payload,occurred_at)
+   values(p_workspace_id,'sales.price_approval_required','sales_order',v_order_id::text,
+     'sales-price-approval:'||v_order_id::text,
+     jsonb_build_object('status','pending','client_name',p_client_name,'sales_order_id',v_order_id),
+     transaction_timestamp())
+   on conflict(dedupe_key) do nothing;
+ end if;
  return v_result||jsonb_build_object('pricing_approval_required',v_requires_approval,
    'pricing_approval_status',case when v_requires_approval then 'pending' else 'not_required' end);
 end;
