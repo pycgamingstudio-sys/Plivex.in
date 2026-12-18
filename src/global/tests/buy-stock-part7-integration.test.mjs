@@ -156,6 +156,8 @@ test("Part 8 captures supplier quotations and compares supplier bills against PO
   assert.match(governanceSql, /currency_mismatch/);
   assert.match(governanceSql, /received_value/);
   assert.match(governanceSql, /match_status/);
+  assert.match(governanceSql, /returned_quantity/);
+  assert.match(governanceSql, /currency_code\x27,po.currency_code/);
   assert.match(governanceSql, /quote_reference_conflict/);
   assert.match(governanceSql, /bill_reference_conflict/);
   assert.match(governanceSql, /pg_advisory_xact_lock/);
