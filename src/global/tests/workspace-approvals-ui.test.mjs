@@ -27,3 +27,9 @@ test("Approvals route is reachable from workspace navigation", () => {
   assert.match(nav, /to: "\/workspace\/approvals"/);
   assert.match(nav, /\["\/workspace\/approvals", "approvals"\]/);
 });
+
+test("approval policy form includes expiry and permission-scoped configuration", () => {
+  assert.ok(component.includes("expiresAfterHours: Number(expiresAfterHours)"));
+  assert.ok(component.includes("Loading approval queue"));
+  assert.ok(component.includes("setCanConfigure(!policyResult.loadError)"));
+});
