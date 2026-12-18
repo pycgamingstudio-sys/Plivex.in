@@ -22,7 +22,8 @@ export default function WorkspaceDistributorNetwork({workspaceId,role,clients=[]
    <h3 className="text-sm font-semibold sm:col-span-2">Add or update distributor</h3>
    <select className={field} required value={form.client_id} onChange={e=>setForm(v=>({...v,client_id:e.target.value}))}><option value="">Choose customer</option>{clients.map(c=><option key={c.id} value={c.id}>{c.company||c.name}</option>)}</select>
    <input className={field} required minLength={2} maxLength={60} placeholder="Distributor code" value={form.code} onChange={e=>setForm(v=>({...v,code:e.target.value}))}/>
-   <select className={field} value={form.price_list_id} onChange={e=>setForm(v=>({...v,price_list_id:e.target.value}))}><option value="">No negotiated price list</option>{priceLists.filter(p=>!p.client_id||p.client_id===form.client_id).map(p=><option key={p.id} value={p.id}>{p.name} · {p.currency_code}</option>)}</select>\n   <input className={field} type="number" min="0" step="0.01" placeholder="Credit limit" value={form.credit_limit} onChange={e=>setForm(v=>({...v,credit_limit:e.target.value}))}/>
+   <select className={field} value={form.price_list_id} onChange={e=>setForm(v=>({...v,price_list_id:e.target.value}))}><option value="">No negotiated price list</option>{priceLists.filter(p=>!p.client_id||p.client_id===form.client_id).map(p=><option key={p.id} value={p.id}>{p.name} · {p.currency_code}</option>)}</select> 
+   <input className={field} type="number" min="0" step="0.01" placeholder="Credit limit" value={form.credit_limit} onChange={e=>setForm(v=>({...v,credit_limit:e.target.value}))}/>
    <input className={field} maxLength={1000} placeholder="Notes (optional)" value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/>
    <button className={btn} disabled={busy}><Plus className="mr-1 inline h-3.5 w-3.5"/>Save distributor</button>
   </form>}
