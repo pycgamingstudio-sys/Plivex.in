@@ -80,14 +80,22 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 SELECT set_config('plivex.test_workspace','ws-a',false);
 SELECT set_config('plivex.test_role','manager',false);
-DO $$ DECLARE v jsonb; b1 uuid; b2 uuid; BEGIN
+DO $ DECLARE v jsonb; b1 uuid; b2 uuid; b3 uuid; BEGIN
   v:=main_workspace_create_warehouse_bin('ws-a','20000000-0000-4000-8000-000000000001','A-01','Aisle A / Bin 01','storage');
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'bin create failed: %',v; END IF; b1:=(v->>'bin_id')::uuid;
   v:=main_workspace_create_warehouse_bin('ws-a','20000000-0000-4000-8000-000000000001','A-02','Aisle A / Bin 02','dispatch');
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'second bin create failed: %',v; END IF; b2:=(v->>'bin_id')::uuid;
+  v:=main_workspace_create_warehouse_bin('ws-a','20000000-0000-4000-8000-000000000001','Q-01','Quality quarantine','quarantine');
+  IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'quarantine bin create failed: %',v; END IF; b3:=(v->>'bin_id')::uuid;
   PERFORM set_config('plivex.test_role','storekeeper',false);
   v:=main_workspace_putaway_to_bin('ws-a','10000000-0000-4000-8000-000000000001',b1,60,'Received and shelved', '40000000-0000-4000-8000-000000000001');
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'putaway failed: %',v; END IF;
+  v:=main_workspace_putaway_to_bin('ws-a','10000000-0000-4000-8000-000000000001',b3,5,'Quarantine hold','40000000-0000-4000-8000-000000000008');
+  IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'quarantine putaway failed: %',v; END IF;
+  v:=main_workspace_move_between_bins('ws-a','10000000-0000-4000-8000-000000000001',b3,b1,1,'Attempt quarantine release','40000000-0000-4000-8000-000000000009');
+  IF v->>'reason'<>'manager_approval_required_for_quarantine_release' THEN RAISE EXCEPTION 'quarantine release guard failed: %',v; END IF;
+  v:=main_workspace_dispatch_from_bin('ws-a','10000000-0000-4000-8000-000000000001',b3,1,'Attempt quarantine dispatch','sales_order','SO-Q',null,'40000000-0000-4000-8000-000000000010');
+  IF v->>'reason'<>'quarantine_bin_cannot_dispatch' THEN RAISE EXCEPTION 'quarantine dispatch guard failed: %',v; END IF;
   v:=main_workspace_putaway_to_bin('ws-a','10000000-0000-4000-8000-000000000001',b1,50,'Over allocation test', '40000000-0000-4000-8000-000000000002');
   IF v->>'reason'<>'insufficient_unallocated_stock' THEN RAISE EXCEPTION 'unallocated stock guard failed: %',v; END IF;
   v:=main_workspace_move_between_bins('ws-a','10000000-0000-4000-8000-000000000001',b1,b2,20,'Move to dispatch staging','40000000-0000-4000-8000-000000000003');
@@ -101,7 +109,7 @@ DO $$ DECLARE v jsonb; b1 uuid; b2 uuid; BEGIN
   v:=main_workspace_dispatch_from_bin('ws-a','10000000-0000-4000-8000-000000000001',b1,1,'Reserved stock guard','sales_order','SO-3',null,'40000000-0000-4000-8000-000000000007');
   IF v->>'reason'<>'stock_reserved_for_other_documents' THEN RAISE EXCEPTION 'reservation protection failed: %',v; END IF;
   v:=main_workspace_list_warehouse_logistics('ws-a');
-  IF v->>'ok'<>'true' OR jsonb_array_length(v->'bins')<>2 OR jsonb_array_length(v->'movements')<>4 THEN
+  IF v->>'ok'<>'true' OR jsonb_array_length(v->'bins')<>3 OR jsonb_array_length(v->'movements')<>5 THEN
     RAISE EXCEPTION 'logistics list failed: %',v;
   END IF;
   v:=main_workspace_list_warehouse_logistics('ws-b');
