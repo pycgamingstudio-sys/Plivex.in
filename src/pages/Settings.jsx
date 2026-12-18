@@ -38,7 +38,7 @@ export default function Settings() {
             {user?.country_code && user.country_code !== "IN" && <p className="rounded-lg bg-amber-50 p-3 text-xs leading-5 text-amber-800">Tax defaults are not enabled until verified tax rules are available for your workspace country.</p>}
           </>
         )}
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E8E7EF] bg-[#FAFAFC] p-3.5"><div><p className="text-[13px] font-semibold">Dark theme</p><p className="text-[11px] text-muted-foreground">Toggle the workspace appearance.</p></div><button onClick={() => setDark(!dark)} className={`relative h-6 w-11 rounded-full transition-colors ${dark ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${dark ? "left-[22px]" : "left-0.5"}`} /></button></div>
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-[#E8E7EF] bg-[#FAFAFC] p-3.5"><div><p className="text-[13px] font-semibold">Dark theme</p><p className="text-[11px] text-muted-foreground">Toggle the workspace appearance.</p></div><button type="button" role="switch" aria-label="Dark theme" aria-checked={!!dark} onClick={() => setDark(!dark)} className={`relative h-6 w-11 rounded-full transition-colors ${dark ? "bg-primary" : "bg-muted"}`}><span className={`absolute top-0.5 h-5 w-5 rounded-full bg-white transition-all ${dark ? "left-[22px]" : "left-0.5"}`} /></button></div>
         <p className="flex items-center gap-1.5 text-[11px] text-emerald-600"><Check className="h-3.5 w-3.5" />Saved automatically</p>
       </div>
       <div className="mt-4"><DataImportExport /></div>

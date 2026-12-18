@@ -123,3 +123,20 @@ test("Enterprise pricing offers local quotes and preserves Pro checkout", async 
   await expect(offer.getByText("Request a quote for your workspace country.")).toBeVisible();
   await expect(offer.getByText(/19,999/)).toHaveCount(0);
 });
+
+test("mobile landing sign-in clears dismissed credentials and links to password reset", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  const signIn = page.getByRole("button", { name: "Sign in", exact: true });
+  await signIn.click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Password", { exact: true }).fill("fixture-only");
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+  await signIn.click();
+  await expect(dialog.getByLabel("Password", { exact: true })).toHaveValue("");
+  await dialog.getByRole("link", { name: "Forgot password?" }).click();
+  await expect(page).toHaveURL(/\/forgot-password$/);
+  await page.getByRole("link", { name: "Back to log in" }).click();
+  await expect(page).toHaveURL(/\/login$/);
+});

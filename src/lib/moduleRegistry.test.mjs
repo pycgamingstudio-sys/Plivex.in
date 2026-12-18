@@ -12,7 +12,7 @@ const { modules, appGroups, findModules, homeModules, visibleModules, enabledFor
 
 test("every module has one group, an icon and an existing page", () => {
   assert.equal(appGroups.length, 10)
-  assert.equal(modules.length, 66)
+  assert.equal(modules.length, 67)
   assert.equal(new Set(modules.map(item => item.id)).size, modules.length)
   const app = readFileSync("src/App.jsx", "utf8")
   const platform = readFileSync("src/pages/WorkspacePlatformPage.jsx", "utf8")
@@ -28,7 +28,7 @@ test("every module has one group, an icon and an existing page", () => {
 
 test("existing quick actions and optional cards remain distinct", () => {
   assert.deepEqual(homeModules.filter(m => !m.defaultOff).map(m => m.id).sort(),
-    ["crm","expenses","inventoryWorkspace","invoices","leads","quotations","reports","stock","team"])
+    ["crm","expenses","inventoryWorkspace","invoices","leads","peopleWork","quotations","reports","stock","team"])
   assert.equal(homeModules.filter(m => m.defaultOff).length, 9)
   assert.equal(findModules("customer support")[0].id, "tickets")
   assert.equal(findModules("Plivex help")[0].id, "help")

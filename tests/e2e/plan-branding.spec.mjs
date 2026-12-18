@@ -284,3 +284,113 @@ test("all registered module destinations render at 360px without page-level hori
     expect(overflow, "horizontal overflow on module route " + route).toBe(false);
   }
 });
+
+test("incomplete finance responses leave the workspace usable", async ({ page }) => {
+  (await mockWorkspace(page)).setPlan("pro");
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const [route, message] of [
+    ["/platform/finance/bank-accounting", "Could not load journal entries"],
+    ["/workspace/financial-intelligence", "Could not load the budget report"],
+    ["/workspace/financial-intelligence/entities", "Could not load FX positions"],
+    ["/platform/finance/gst-compliance", "Could not load GST records"],
+  ]) {
+    await page.goto(route);
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await expect(shellMark(page)).toBeVisible();
+    await expect(page.getByText(/Plivex couldn.t load this page/)).toHaveCount(0);
+  }
+});
+
+test("reviewing a reminder uses current invoice details and requires confirmation", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const invoice = { number: "INV-QA", currency: "GBP", total: 50, reminder_enabled: true,
+    status: "Unpaid", client_email: "current@example.test" };
+  let sends = 0;
+  let projection = "";
+  await page.route(origin + "/rest/v1/invoice_reminder_events**", route => {
+    projection = new URL(route.request().url()).searchParams.get("select");
+    return route.fulfill({ json: [
+      { id: "due", invoice, scheduled_for: "2026-01-01", recipient_email: "old@example.test" },
+      { id: "paused", invoice: { ...invoice, number: "INV-PAUSED", reminder_hold: true } },
+      { id: "invalid", invoice: { ...invoice, number: "INV-NOEMAIL", client_email: "" } },
+    ] });
+  });
+  await page.route(origin + "/functions/v1/confirm-payment-reminder", route => {
+    expect(route.request().postDataJSON()).toEqual({ eventId: "due" });
+    sends++;
+    return route.fulfill({ json: { emailSent: true } });
+  });
+  await page.goto("/workspace/reminders");
+  const centre = page.getByRole("region", { name: "Payment reminder centre" });
+  await expect(centre).toContainText("current@example.test");
+  expect(projection).toMatch(/invoice:invoices!inner\(.*client_email.*currency/);
+  await expect(centre).toContainText("£50.00");
+  await expect(centre).not.toContainText("old@example.test");
+  await expect(centre).not.toContainText("INV-PAUSED");
+  await expect(centre.getByRole("button").last()).toBeDisabled();
+  const send = centre.getByRole("button", { name: /Still unpaid/ }).first();
+  await send.click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog).toContainText("current@example.test");
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toBeHidden();
+  expect(sends).toBe(0);
+  await send.click();
+  await dialog.getByRole("button", { name: "Send reminder" }).click();
+  await expect(centre).toContainText("Reminder email sent.");
+  expect(sends).toBe(1);
+});
+
+test("settings theme switch exposes the active choice", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.goto("/settings");
+  const toggle = page.getByRole("switch", { name: "Dark theme" });
+  await expect(toggle).not.toBeChecked();
+  await toggle.click();
+  await expect(toggle).toBeChecked();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await toggle.click();
+  await expect(toggle).not.toBeChecked();
+});
+
+test("mobile payment logs validate amounts and support status changes and cancelled deletion", async ({ page }) => {
+  await mockWorkspace(page, { workspaceSettings: { ...settings, optional_features: ["expenses"] } });
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/payment-logs");
+  await page.getByRole("button", { name: "Log payment" }).click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Invoice no.").fill("INV-LOG-1");
+  const save = dialog.getByRole("button", { name: "Save log" });
+  await save.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Amount (INR)").fill("1234.50");
+  await save.click();
+  await expect(page.getByText("₹1,234.50", { exact: true })).toBeVisible();
+  await page.getByLabel("Payment status for INV-LOG-1").selectOption("paid");
+  await expect(page.getByText("₹1,234.50", { exact: true })).toHaveCount(2);
+  const remove = page.getByRole("button", { name: "Delete payment log" });
+  await remove.click();
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await remove.click();
+  await dialog.getByRole("button", { name: "Delete log" }).click();
+  await expect(page.getByText("No payments logged yet.")).toBeVisible();
+});
+
+test("service catalog explains invalid entries and saves a corrected service", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.goto("/service-catalog");
+  await page.getByRole("button", { name: "Add service" }).click();
+  const dialog = page.getByRole("dialog");
+  const save = dialog.getByRole("button", { name: "Save service" });
+  await save.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Service name").fill("Sample repair");
+  await dialog.getByLabel("Rate (INR)").fill("-50");
+  await save.click();
+  await expect(dialog.getByRole("alert")).toBeVisible();
+  await dialog.getByLabel("Rate (INR)").fill("250");
+  await save.click();
+  await expect(page.getByText("Sample repair")).toBeVisible();
+  await expect(page.getByText("₹250.00")).toBeVisible();
+});

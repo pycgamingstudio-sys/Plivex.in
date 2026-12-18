@@ -16,7 +16,7 @@ test("invoice view links resolve through the existing router and access guards",
 
 test("only explicit confirmation submits a reminder and Home only links to review", () => {
   const centre = source("./ReminderCentre.jsx")
-  assert.match(centre, /if \(!window\.confirm\([\s\S]+?return;[\s\S]+?invoke\("confirm-payment-reminder"/)
+  assert.match(centre, /if \(!\(await confirm\([\s\S]+?return;[\s\S]+?invoke\("confirm-payment-reminder"/)
   assert.match(centre, /if \(compact\) return[\s\S]+?to="\/workspace\/reminders"/)
   assert.ok(source("../dashboard/DashboardTab.jsx").includes("<ReminderCentre compact"))
 })
