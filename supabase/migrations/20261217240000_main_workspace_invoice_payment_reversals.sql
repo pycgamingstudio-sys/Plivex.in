@@ -50,7 +50,8 @@ begin
   where workspace_id=new.workspace_id and invoice_id=new.id;
   v_net_paid:=greatest(0,v_receipts-v_reversed);
 
-  if tg_op='UPDATE' and v_receipts>0 and (
+  -- Older invoices may already have been settled before the ledger was introduced.
+  if tg_op='UPDATE' and (v_receipts>0 or old.status='Paid') and (
     new.total is distinct from old.total
     or upper(new.currency) is distinct from upper(old.currency)
     or new.workspace_id is distinct from old.workspace_id
@@ -61,6 +62,12 @@ begin
   if tg_op='UPDATE' and old.status='Paid' and new.status is distinct from 'Paid'
     and not (new.status='Pending' and v_net_paid<new.total and v_reversed>0) then
     raise exception using errcode='55000',message='paid_invoice_cannot_be_reopened_without_a_payment_reversal';
+  end if;
+  if tg_op='UPDATE' and old.status='Paid' and new.status='Paid' and v_receipts=0 then
+    return new;
+  end if;
+  if v_net_paid>0 and lower(new.status) in ('cancelled','canceled','void') then
+    raise exception using errcode='55000',message='reverse_receipts_before_cancelling_invoice';
   end if;
   if new.status='Paid' and v_net_paid<new.total then
     raise exception using errcode='23514',message='invoice_paid_status_requires_full_net_payment_ledger';

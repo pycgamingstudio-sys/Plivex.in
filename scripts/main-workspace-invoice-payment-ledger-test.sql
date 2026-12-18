@@ -46,6 +46,8 @@ insert into public.invoices(id,workspace_id,number,status,is_draft,total,currenc
 values ('20000000-0000-4000-8000-000000000011','payment-test-workspace','INV-PAY-001','Pending',false,100,'INR')
 on conflict (id) do update set total=excluded.total,status='Pending',is_draft=false,currency='INR';
 
+insert into public.invoices(id,workspace_id,number,status,is_draft,total,currency)
+values ('20000000-0000-4000-8000-000000000099','payment-test-workspace','INV-OLD-099','Paid',false,80,'INR');
 \i supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql
 \i supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql
 \i supabase/migrations/20261217240000_main_workspace_invoice_payment_reversals.sql
@@ -79,6 +81,12 @@ begin
  if coalesce((v_result->>'ok')::boolean,false) is not true or (v_result->>'outstanding_amount')::numeric<>60 then
    raise exception 'partial payment failed: %',v_result;
  end if;
+ update public.invoices set updated_at=now() where id='20000000-0000-4000-8000-000000000099';
+ begin
+  update public.invoices set status='Cancelled' where id='20000000-0000-4000-8000-000000000011';
+  raise exception 'partially paid invoice was cancelled without reversing receipts';
+ exception when SQLSTATE '55000' then null;
+ end;
  if v_result->>'invoice_status'<>'Pending' then raise exception 'partial payment must keep invoice pending'; end if;
  begin
   update public.invoices set status='Paid' where id='20000000-0000-4000-8000-000000000011';
