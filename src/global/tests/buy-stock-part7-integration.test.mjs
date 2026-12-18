@@ -34,7 +34,7 @@ test("resolved Main Workspace identity is passed to dependent Buy & Stock panels
     assert.match(tab, new RegExp(panel + "[^\\n]*user=\\{workspaceUser\\}"));
   }
   assert.match(logistics, /const workspaceId = user\?\.workspace_id/);
-  assert.doesNotMatch(logistics, /from\\("profiles"\\)/);
+  assert.doesNotMatch(logistics, /from\("profiles"\)/);
 });
 
 test("parent inventory data reads are workspace-filtered and paginated", () => {
