@@ -68,7 +68,7 @@ export const modules = [
   entry("tds", "tax", "TDS", "/platform/finance/gst-compliance", "route", "deduction"),
   entry("taxSummary", "tax", "Tax summary", "/tax-summary", "route", "reports"),
   entry("taxRules", "tax", "Tax rules", "/settings", "route", "rates"),
-  entry("peopleWork", "people", "People & Work hub", "/workspace/people-work", "route", "workforce HR payroll projects approvals ultimate integration security", "+People & Work hub"),
+  entry("peopleWork", "people", "People & Work hub", "/workspace/people-work", "route", "workforce HR payroll projects approvals ultimate integration security", "People & Work hub"),
   entry("team", "people", "Team & roles", "/team-management", "route", "members permissions", "team", "team_management"),
   entry("hr", "people", "HR", "/workspace/hr", "route", "attendance leave holidays"),
   entry("payroll", "people", "Payroll", "/workspace/hr", "route", "salary payslips", "+Payroll"),
