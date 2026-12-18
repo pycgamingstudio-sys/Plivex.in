@@ -119,9 +119,9 @@ test("Step 6 destinations expose Banking sections, invoice tabs, reminders, What
   assert.ok(invoices.includes('["Reminders", "/workspace/reminders"]'));
   assert.ok(history.includes("<InvoiceNavigation />"));
   assert.match(shares, /<InvoiceNavigation \/>/);
-  assert.match(dashboard, /aria-label="Reminder destinations"/);
-  assert.match(dashboard, /Reminder history by invoice/);
-  assert.match(dashboard, /Auto-reminder settings/);
+  assert.match(reminders, /aria-label="Reminder destinations"/);
+  assert.match(reminders, /Reminder history by invoice/);
+  assert.match(reminders, /Auto-reminder settings/);
   assert.ok(registry.includes('entry("whatsapp", "connect", "WhatsApp", "/platform/integrations/whatsapp-cloud"'));
   assert.match(platform, /Admin hub destinations/);
   for (const label of ["Business profile", "Workspace settings", "Plan & billing", "Security & audit", "Enterprise controls", "Approval queue", "Help center"]) assert.ok(platform.includes(label), label);
