@@ -305,7 +305,31 @@ begin
  if v_user is null then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
  v_admin:=public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]);
  if not coalesce(v_admin,false) then
-  if p_workspace_id !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{4}-[0-9a-f]{12}
+  if p_workspace_id !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+   return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  v_workspace:=p_workspace_id::uuid;
+  select a.client_id into v_client from global.customer_portal_access a
+   where a.workspace_id=v_workspace and a.user_id=v_user and a.revoked_at is null
+   order by a.granted_at desc limit 1;
+  if v_client is null then return jsonb_build_object('ok',false,'reason','forbidden'); end if;
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object('id',r.id,'rfq_number',r.rfq_number,'status',r.status,
+  'buyer_note',r.buyer_note,'created_at',r.created_at,'client_id',r.client_id,'client_name',c.name,
+  'lines',(select coalesce(jsonb_agg(jsonb_build_object('stock_id',l.stock_id,'product_name',s.name,
+   'quantity',l.quantity,'description',l.buyer_description) order by s.name),'[]'::jsonb)
+   from public.workspace_distributor_rfq_lines l join public.stock s
+    on s.workspace_id=l.workspace_id and s.id=l.stock_id
+   where l.workspace_id=r.workspace_id and l.rfq_id=r.id)
+ ) order by r.created_at desc),'[]'::jsonb) into v_rows
+ from public.workspace_distributor_rfqs r join public.clients c
+  on c.workspace_id=r.workspace_id and c.id=r.client_id
+ where r.workspace_id=p_workspace_id and (coalesce(v_admin,false) or r.client_id=v_client);
+ return jsonb_build_object('ok',true,'rfqs',v_rows);
+end;
+$function$;
+
+create or replace function public.main_workspace_set_distributor_rfq_status(
  p_workspace_id text,p_rfq_id uuid,p_status text
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public
 as $function$
