@@ -169,6 +169,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         if(body.action==="automation.preview")return respond({ok:true,triggerType:"event",taskPreview:{title:body.actionConfig.title}});
       }
       if(path==="/rest/v1/rpc/main_workspace_import")return respond({ok:true,count:1});
+      if(path==="/rest/v1/rpc/main_workspace_hr_can_manage") return respond(true);
+      if(path==="/rest/v1/workspace_hr_employees") return respond([{
+        id:"eeeeeeee-0000-4000-8000-000000000021",user_id:user.id,name:"Fixture Employee",state_code:"KA",
+        employee_code:"FIX-001",employment_type:"employee",employment_status:"active",hire_date:"2026-01-01",
+        termination_date:null,job_title:"Operations",work_email:user.email,work_phone:null,department_id:null,
+        manager_employee_id:null,created_at:"2026-01-01T00:00:00Z",
+      }]);
       if(path==="/rest/v1/workspace_hr_payroll_runs" && countryCode==="IN")return respond(hrRuns);
       if(path==="/rest/v1/workspace_hr_attendance") return respond(attendance);
       if(path==="/rest/v1/rpc/main_workspace_hr_command"){
@@ -348,7 +355,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await settings.getByRole("button", { name: "Save corrections" }).click();
       await settings.getByRole("button", { name: "Request receipt approval" }).click();
       await expect(settings.getByText("Receipt approval requested. No payment has been recorded.")).toBeVisible();
-      await page.goto("/workspace/hr");
+      await page.goto("/workspace/payroll");
       await page.getByRole("button",{name:"Calculate",exact:true}).click();
       await page.getByRole("button",{name:"Request payroll approval",exact:true}).click();
       await expect(page.getByRole("button",{name:"Finalize approved run"})).toBeVisible();
@@ -362,7 +369,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByRole("heading", { name: "Projects and tasks" })).toBeVisible();
       const homeMenu = page.getByRole("navigation", { name: "Main workspace navigation" });
       await expect(homeMenu.getByRole("link", { name: "Apps", exact: true })).toHaveAttribute("aria-current", "page");
-      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Customers", "Money", "Apps"]);
+      await expect(homeMenu.getByRole("link")).toHaveText(["Home", "Sales", "Customers", "Money", "Approvals", "Apps"]);
       await page.getByLabel("Task title").fill("Call Mira about the invoice");
       await page.getByLabel("Due date", { exact: true }).fill("2026-01-15");
       await page.getByRole("button", { name: "Create task", exact: true }).click();
@@ -457,7 +464,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     if(countryCode==="AU"){
       await page.setViewportSize({width:393,height:852});await page.goto("/workspace/hr");
       await page.getByRole("button",{name:"Check in",exact:true}).click();
-      await expect(page.getByText(/· Checked in/)).toBeVisible();
+      await expect(page.getByText(/Currently checked in/)).toBeVisible();
       await page.getByRole("button",{name:"Check out",exact:true}).click();
       await expect.poll(()=>Boolean(attendance[0]?.checked_out)).toBe(true);
       await page.setViewportSize({width:1365,height:900});

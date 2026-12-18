@@ -6,6 +6,7 @@ import { supabase } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { Button } from "@/components/ui/button";
 import { overdueTasks, taskStatuses, todayForWorkspace } from "./taskModel.mjs";
+import ProjectExecutionPanel from "./ProjectExecutionPanel.jsx";
 
 const field = "block w-full rounded-lg border border-slate-300 bg-white p-2 text-sm";
 const taskColumns = "id,title,description,status,priority,due_date,assignee,project_id,linked_entity_type,linked_entity_id";
@@ -58,6 +59,8 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState(query.get("mine") ? "mine" : "all");
   const [tasks, setTasks] = useState([]);
+  const [page, setPage] = useState(0);
+  const [hasMore, setHasMore] = useState(false);
   const [projects, setProjects] = useState([]);
   const [members, setMembers] = useState([]);
   const targetTask = linkedRecordId ? null : query.get("task");
@@ -87,17 +90,19 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       setLoading(true);
       setError("");
       Promise.all([
-        tasksQuery.order("due_date", { nullsFirst: false }).order("id").limit(200),
+        tasksQuery.order("due_date", { nullsFirst: false }).order("id").range(page * 200, page * 200 + 199),
         supabase.from("workspace_projects").select("id,name").eq("workspace_id", workspaceId).order("name"),
         canAssign ? supabase.from("workspace_members").select("user_id,name").eq("workspace_id", workspaceId).eq("status", "active").order("name") : Promise.resolve({ data: [] }),
       ]).then(([taskResult, projectResult, memberResult]) => {
         if (!active) return;
         if (taskResult.error || projectResult.error) {
-          setTasks([]);
+          if (page === 0) setTasks([]);
+          setHasMore(false);
           setProjects([]);
           setError("Could not load tasks. Try refreshing.");
         } else {
-          setTasks(taskResult.data || []);
+          setTasks(current => page === 0 ? (taskResult.data || []) : [...current, ...(taskResult.data || [])]);
+          setHasMore((taskResult.data || []).length === 200);
           setProjects(projectResult.data || []);
         }
         setMembers(memberResult.data || []);
@@ -105,7 +110,9 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       });
     }, search ? 200 : 0);
     return () => { active = false; window.clearTimeout(timer); };
-  }, [workspaceId, linked, type, recordId, filter, search, version, user?.id, user?.country_code, canAssign, targetTask]);
+  }, [workspaceId, linked, type, recordId, filter, search, version, user?.id, user?.country_code, canAssign, targetTask, page]);
+
+  useEffect(() => { setPage(0); }, [workspaceId, linked, type, recordId, filter, search, targetTask]);
 
   useEffect(() => {
     if (targetTask && /^[0-9a-f-]{36}$/i.test(targetTask)) setSelected(targetTask);
@@ -156,6 +163,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
         create_task: "Task created.", create_project: "Project created.", set_status: "Status updated.",
         comment: "Comment added.", watch: "Watching task.", unwatch: "Task unwatched.", set_invoice_followups: "Follow-up preference saved.",
       }[action] || "Saved.");
+      setPage(0);
       setVersion(current => current + 1);
       return true;
     } catch (problem) {
@@ -209,6 +217,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       </select></label>}
       <Button type="submit" disabled={busy || !workspaceId}>Create task</Button>
     </form>
+    {!linked && <ProjectExecutionPanel projects={projects} workspaceId={workspaceId} canManage={canAssign} onChanged={() => { setPage(0); setVersion(current => current + 1); }} />}
     {canAssign && !linked && <details className="task-surface task-project rounded-xl border p-3">
       <summary className="cursor-pointer font-semibold">New project</summary>
       <form className="mt-3 flex flex-wrap items-end gap-2" onSubmit={async event => {
@@ -233,7 +242,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
       </select></label>
       <Button variant="outline" aria-pressed={view === "board"} onClick={() => setView("board")}>Board</Button>
       <Button variant="outline" aria-pressed={view === "list"} onClick={() => setView("list")}>List</Button>
-      <Button variant="outline" onClick={() => setVersion(current => current + 1)}>Refresh</Button>
+      <Button variant="outline" onClick={() => { setPage(0); setVersion(current => current + 1); }}>Refresh</Button>
     </div>
     {notice && <p role="status" className="task-state task-success text-sm">{notice}</p>}
     {error && <p role="alert" className="task-state task-error text-sm text-red-700">{error}</p>}
@@ -243,6 +252,7 @@ export default function WorkspaceTasks({ linkedType, linkedRecordId } = {}) {
         <section key={key} data-task-column={key} className="task-surface space-y-2 rounded-xl bg-slate-50 p-2">
           <h2 className="font-semibold">{label}</h2>{tasks.filter(task => task.status === key).map(taskCard)}
         </section>)}</div>}
+    {hasMore && !loading && <Button variant="outline" disabled={busy} onClick={() => setPage(current => current + 1)}>Load next 200 tasks</Button>}
     {tasks.some(task => task.id === selected) && <section className="task-surface task-discussion space-y-2 rounded-xl border p-3" aria-label="Task discussion">
       <h2 className="font-semibold">Comments and watching</h2>
       {detailsError && <p role="alert">{detailsError}</p>}
