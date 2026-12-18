@@ -124,7 +124,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   const createOrder=(e)=>{
     e.preventDefault();
     return run(async()=>{
-      const {data,error}=await supabase.rpc("india_part4_create_purchase_order",{
+      const {data,error}=await supabase.rpc("india_part4_create_purchase_order_draft",{
         p_supplier_name:po.supplier.trim(),
         p_items:[{stock_id:po.stockId,quantity_ordered:Number(po.quantity),unit_cost:Number(po.unitCost)}],
         p_supplier_reference:po.reference.trim()||null,
@@ -134,8 +134,14 @@ export default function IndiaPart4Tab({ user, initialSub }) {
       if(error) throw error;
       if(!data?.ok) throw new Error(data?.reason||"Purchase order could not be created.");
       setPo({supplier:"",reference:"",stockId:"",quantity:"1",unitCost:"",expected:""});
-    },"Purchase order created.");
+    },"Purchase order draft saved.");
   };
+
+  const setOrderStatus=(orderId,status)=>run(async()=>{
+    const {data,error}=await supabase.rpc("india_part4_set_purchase_order_status",{p_purchase_order_id:orderId,p_status:status});
+    if(error)throw error;
+    if(!data?.ok)throw new Error(data?.reason||"Purchase order status could not be changed.");
+  },status==="ordered"?"Purchase order marked as ordered.":"Purchase order cancelled.");
 
   const receiveGoods=(e)=>{
     e.preventDefault();
@@ -207,7 +213,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         <select required className={field} value={po.stockId} onChange={e=>setPo({...po,stockId:e.target.value})}><option value="">Select stock item</option>{stock.map(s=><option key={s.id} value={s.id}>{s.name} · {s.sku||"No SKU"}</option>)}</select>
         <input required type="number" min="0.0001" step="0.0001" className={field} placeholder="Quantity" value={po.quantity} onChange={e=>setPo({...po,quantity:e.target.value})}/>
         <input required type="number" min="0" step="0.0001" className={field} placeholder={`Unit cost (${user?.currency_code || "INR"})`} value={po.unitCost} onChange={e=>setPo({...po,unitCost:e.target.value})}/>
-        <button disabled={busy||!stock.length} className={primary+" sm:col-span-2 lg:col-span-3"}>Save purchase order</button>
+        <button disabled={busy||!stock.length} className={primary+" sm:col-span-2 lg:col-span-3"}>Save purchase order draft</button>
       </form>}
       {showReceiptForm&&<form onSubmit={async e=>{if(await receiveGoods(e))setShowReceiptForm(false);}} className="grid gap-3 rounded-xl border border-emerald-100 bg-emerald-50/40 p-4 sm:grid-cols-2 lg:grid-cols-3">
         <select required className={field} value={receipt.orderId} onChange={e=>setReceipt({...receipt,orderId:e.target.value,itemId:""})}><option value="">Select order</option>{orders.filter(o=>["ordered","partially_received"].includes(o.status)).map(o=><option key={o.id} value={o.id}>{o.supplier_name} · {o.status}</option>)}</select>
@@ -218,7 +224,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         <input type="date" className={field} value={receipt.expiry} onChange={e=>setReceipt({...receipt,expiry:e.target.value})}/>
         <button disabled={busy||!openItems.length||!warehouses.length} className={primary+" sm:col-span-2 lg:col-span-3"}>Confirm goods receipt</button>
       </form>}
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[620px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Supplier","Order date","Expected","Status"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{orders.map(o=><tr key={o.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{o.supplier_name}</td><td className="px-4 py-3 text-slate-500">{o.order_date}</td><td className="px-4 py-3">{o.expected_date||"—"}</td><td className="px-4 py-3 capitalize">{o.status.replaceAll("_"," ")}</td></tr>)}</tbody></table>{!orders.length&&<p className="p-8 text-center text-sm text-slate-500">No purchase orders yet. Create an order to track incoming stock.</p>}</div>
+      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[760px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Supplier","Order date","Expected","Status","Actions"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{orders.map(o=><tr key={o.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{o.supplier_name}</td><td className="px-4 py-3 text-slate-500">{o.order_date}</td><td className="px-4 py-3">{o.expected_date||"—"}</td><td className="px-4 py-3 capitalize whitespace-nowrap">{o.status.replaceAll("_"," ")}</td><td className="px-4 py-3">{o.status==="draft"&&<button type="button" className={primary+" whitespace-nowrap"} disabled={busy} onClick={()=>setOrderStatus(o.id,"ordered")}>Mark ordered</button>}{["ordered","partially_received"].includes(o.status)&&<span className="text-xs text-slate-500">Ready for receipt</span>}</td></tr>)}</tbody></table>{!orders.length&&<p className="p-8 text-center text-sm text-slate-500">No purchase orders yet. Create a draft to start the supplier commitment workflow.</p>}</div>
     </>}
 
     {tab==="warehouses"&&<>
