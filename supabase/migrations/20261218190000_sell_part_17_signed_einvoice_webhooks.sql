@@ -45,7 +45,11 @@ begin
  if p_provider_event_id is null or length(p_provider_event_id) not between 1 and 180
   or p_provider_code is null or length(p_provider_code) not between 2 and 80
   or p_status not in ('submitted','acknowledged','rejected','failed')
-  or p_payload_sha256 is null or p_payload_sha256 !~ '^[0-9a-f]{64}(coalesce(p_response_metadata,'{}'::jsonb))<>'object'
+  or p_payload_sha256 is null or p_payload_sha256 !~ '^[0-9a-f]{64}$'
+  or (p_content_sha256 is not null and p_content_sha256 !~ '^[0-9a-f]{64}$')
+  or (p_signed_archive_path is not null and length(p_signed_archive_path)>500)
+  or (p_signed_qr_code is not null and length(p_signed_qr_code)>12000)
+  or jsonb_typeof(coalesce(p_response_metadata,'{}'::jsonb))<>'object'
   or jsonb_typeof(coalesce(p_validation_errors,'[]'::jsonb))<>'array'
   or (p_signed_invoice is not null and jsonb_typeof(p_signed_invoice)<>'object')
   or (p_status='acknowledged' and (nullif(btrim(coalesce(p_irn,'')),'') is null
