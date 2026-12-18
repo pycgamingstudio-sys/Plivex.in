@@ -57,7 +57,7 @@ begin
   or p_event_type not in ('picked_up','in_transit','out_for_delivery','delivery_failed','returned_to_sender','delivered')
   or p_event_at is null or p_event_at>now()+interval '1 day'
   or length(coalesce(p_location,''))>160 or length(coalesce(p_description,''))>1000
-  or p_payload_sha256 is null or p_payload_sha256 !~ '^[0-9a-f]{64} jsonb_build_object('ok',false,'reason','invalid_carrier_event');
+  or p_payload_sha256 is null or p_payload_sha256 !~ '^[0-9a-f]{64}
  end if;
  if not exists(select 1 from public.workspace_webhook_subscriptions s
   where s.id=p_subscription_id and s.workspace_id=p_workspace_id and s.provider_key='custom'
