@@ -52,6 +52,19 @@ create table if not exists public.purchase_return_items (
   unique(workspace_id,purchase_return_id,receipt_item_id)
 );
 
+alter table public.inventory_bin_movements
+  drop constraint if exists inventory_bin_movements_movement_type_check;
+alter table public.inventory_bin_movements
+  add constraint inventory_bin_movements_movement_type_check
+  check(movement_type in ('putaway','bin_transfer','dispatch','supplier_return'));
+alter table public.inventory_bin_movements
+  drop constraint if exists inventory_bin_movements_check;
+alter table public.inventory_bin_movements
+  add constraint inventory_bin_movements_check
+  check((movement_type='putaway' and from_bin_id is null and to_bin_id is not null)
+     or (movement_type='bin_transfer' and from_bin_id is not null and to_bin_id is not null and from_bin_id<>to_bin_id)
+     or (movement_type in ('dispatch','supplier_return') and from_bin_id is not null and to_bin_id is null));
+
 create index if not exists purchase_returns_receipt_idx
   on public.purchase_returns(workspace_id,receipt_id,created_at desc);
 create index if not exists purchase_return_items_receipt_line_idx
@@ -145,6 +158,9 @@ declare
   v_quantity numeric(18,4);
   v_fingerprint text;
   v_result jsonb;
+  v_bin record;
+  v_remaining numeric(20,6);
+  v_take numeric(20,6);
   v_count integer:=0;
 begin
   if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
@@ -207,6 +223,12 @@ begin
         and poi.purchase_order_id=v_receipt.purchase_order_id and poi.stock_id=v_line.stock_id) then
       return jsonb_build_object('ok',false,'reason','receipt_line_order_mismatch');
     end if;
+    if exists(select 1 from public.inventory_stock_reservations r
+      where r.workspace_id=p_workspace_id and r.stock_id=v_line.stock_id
+        and r.status='reserved' and (r.expires_at is null or r.expires_at>now())
+        and r.quantity>r.fulfilled_quantity) then
+      return jsonb_build_object('ok',false,'reason','stock_has_active_reservations');
+    end if;
   end loop;
 
   insert into public.purchase_returns(workspace_id,receipt_id,purchase_order_id,supplier_id,return_number,
@@ -226,6 +248,35 @@ begin
       values(p_workspace_id,v_return.id,v_line.id,v_line.stock_id,v_quantity);
     update public.purchase_receipt_items set returned_quantity=returned_quantity+v_quantity
       where workspace_id=p_workspace_id and id=v_line.id;
+
+    -- Keep warehouse-bin balances in sync with the aggregate stock ledger. Active
+    -- reservations are rejected above; consume allocated bin quantities deterministically.
+    v_remaining:=v_quantity;
+    for v_bin in
+      select bb.bin_id,bb.quantity
+      from public.inventory_bin_balances bb
+      where bb.workspace_id=p_workspace_id and bb.warehouse_id=v_receipt.warehouse_id
+        and bb.stock_id=v_line.stock_id and bb.quantity>0
+      order by bb.bin_id
+      for update
+    loop
+      exit when v_remaining<=0;
+      v_take:=least(v_bin.quantity,v_remaining);
+      update public.inventory_bin_balances
+        set quantity=quantity-v_take,updated_at=now()
+        where workspace_id=p_workspace_id and bin_id=v_bin.bin_id and stock_id=v_line.stock_id;
+      insert into public.inventory_bin_movements(
+        workspace_id,warehouse_id,stock_id,movement_type,from_bin_id,quantity,reason,
+        source_document_type,source_document_id,idempotency_key,request_fingerprint,actor_id
+      ) values(
+        p_workspace_id,v_receipt.warehouse_id,v_line.stock_id,'supplier_return',v_bin.bin_id,v_take,
+        btrim(p_reason),'purchase_return',v_return.id::text,
+        md5('purchase-return-bin:'||v_return.id::text||':'||v_line.id::text||':'||v_bin.bin_id::text)::uuid,
+        md5(jsonb_build_object('return_id',v_return.id,'receipt_item_id',v_line.id,
+          'bin_id',v_bin.bin_id,'quantity',v_take,'reason',btrim(p_reason))::text),v_user
+      );
+      v_remaining:=v_remaining-v_take;
+    end loop;
 
     v_result:=public.main_workspace_post_inventory_movement(
       p_workspace_id,v_line.stock_id,'supplier_return',-v_quantity,btrim(p_reason),
