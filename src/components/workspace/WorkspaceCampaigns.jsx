@@ -100,7 +100,7 @@ export default function WorkspaceCampaigns(){
   const friendlyError=message=>{
     if(message?.includes("audience_name_already_exists"))return "An audience with this name already exists in this workspace. Select the saved audience instead of creating a duplicate.";
     if(message?.includes("customer_contact_required"))return "The selected customer does not have a contact for this channel. Add the email or phone number to the customer record and try again.";
-    if(message?.includes("unsupported_marketing_channel"))return "Only email campaigns are supported. WhatsApp delivery is disabled.";
+    if(message?.includes("unsupported_marketing_channel"))return "Only email campaigns are supported.";
     if(message?.includes("recipient_count_outside_daily_cap")||message?.includes("daily_cap_reached"))return "The audience has no eligible recipients or exceeds the workspace daily sending limit. Review consent, filters and the daily cap.";
     if(message?.includes("audience_changed_new_approval_required"))return "The audience or consent changed after approval. Request a new approval before queueing.";
     return message || "Could not save the campaign.";
