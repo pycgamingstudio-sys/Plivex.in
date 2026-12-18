@@ -4,7 +4,7 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, countSql, qualitySql, logisticsSql, procurementSql, supplierReturnSql] = await Promise.all([
+const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, governance, countSql, qualitySql, logisticsSql, procurementSql, supplierReturnSql, governanceSql, governanceTest] = await Promise.all([
   read("../../components/dashboard/IndiaPart4Tab.jsx"),
   read("../../components/workspace/WorkspaceInventoryCounts.jsx"),
   read("../../components/workspace/WorkspaceSerialTraceability.jsx"),
@@ -12,11 +12,14 @@ const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, 
   read("../../components/workspace/WorkspaceWarehouseLogistics.jsx"),
   read("../../components/workspace/WorkspaceInventoryIntelligence.jsx"),
   read("../../components/workspace/WorkspaceSupplierPurchaseReturns.jsx"),
+  read("../../components/workspace/WorkspaceProcurementGovernance.jsx"),
   read("../../../supabase/migrations/20261217150000_main_workspace_stock_count_register.sql"),
   read("../../../supabase/migrations/20261218090000_main_workspace_batch_quality_audit.sql"),
   read("../../../supabase/migrations/20261218120000_main_workspace_warehouse_logistics.sql"),
   read("../../../supabase/migrations/20261217130000_main_workspace_procurement_supplier_po_hardening.sql"),
   read("../../../supabase/migrations/20261218160000_main_workspace_supplier_purchase_returns.sql"),
+  read("../../../supabase/migrations/20261218170000_main_workspace_procurement_governance.sql"),
+  read("../../../supabase/tests/main-workspace-procurement-governance.integration.sql"),
 ]);
 
 test("all Buy & Stock capabilities remain integrated in the existing Inventory & Procurement workspace", () => {
@@ -111,4 +114,34 @@ test("supplier returns are receipt-scoped, idempotent and post negative stock mo
   assert.match(supplierReturnSql, /'supplier_return',-v_quantity/);
   assert.match(supplierReturnSql, /pg_advisory_xact_lock/);
   assert.match(supplierReturnSql, /has_ws_role\(p_workspace_id,array\['admin'::app_role,'manager'::app_role\]\)/);
+});
+
+test("Part 8 procurement controls are integrated into the single Inventory & Procurement workspace", () => {
+  assert.match(tab, /\["governance","Procurement controls"/);
+  assert.match(tab, /WorkspaceProcurementGovernance user=\{workspaceUser\}/);
+  assert.match(governance, /main_workspace_review_purchase_order/);
+  assert.match(governance, /main_workspace_create_supplier_quote/);
+  assert.match(governance, /main_workspace_match_supplier_bill/);
+  assert.match(governance, /main_workspace_list_procurement_comparison/);
+});
+
+test("Part 8 PO approval is required before receiving and stores a review snapshot", () => {
+  assert.match(governanceSql, /approval_status text not null default 'approved'/);
+  assert.match(governanceSql, /alter column approval_status set default 'pending'/);
+  assert.match(governanceSql, /approved_snapshot jsonb/);
+  assert.match(governanceSql, /purchase_receipt_requires_approved_order/);
+  assert.match(governanceSql, /purchase_order_approval_required/);
+  assert.match(governanceSql, /main_workspace_review_purchase_order/);
+  assert.match(governanceSql, /purchase_order_not_reviewable/);
+  assert.match(governanceTest, /Goods receipt must be blocked until PO approval/);
+});
+
+test("Part 8 captures supplier quotations and compares supplier bills against PO and receipts", () => {
+  assert.match(governanceSql, /supplier_purchase_quotes/);
+  assert.match(governanceSql, /supplier_purchase_quote_items/);
+  assert.match(governanceSql, /supplier_purchase_bills/);
+  assert.match(governanceSql, /currency_mismatch/);
+  assert.match(governanceSql, /received_value/);
+  assert.match(governanceSql, /match_status/);
+  assert.match(governanceTest, /Three-way bill matching/);
 });
