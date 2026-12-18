@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 const panel = "space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm";
 const field = "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const ACTIONS = [
-  "expense.create", "expense.update", "invoice.issue", "invoice.payment.record", "invoice.refund",
+  "expense.create", "expense.update", "invoice.issue", "invoice.payment.record", "invoice.refund", "payroll.finalize",
   "purchase_order.approve", "purchase_order.receive", "journal.post", "bank.credit.allocate",
   "bank.debit.allocate", "bank.pay", "payment.refund", "tax.activate", "period.reopen",
   "stock.adjustment", "stock.transfer", "inventory.writeoff", "document.delete", "document.export",
@@ -56,6 +56,7 @@ export default function WorkspaceApprovals() {
     if (queue.loadError && policyResult.loadError) {
       setRequests([]);
       setPolicies([]);
+      setCanConfigure(false);
       setError(messageOf(queue.loadError));
       setLoading(false);
       return;
