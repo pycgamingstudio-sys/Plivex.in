@@ -233,7 +233,7 @@ as $function$
 declare
  v_user uuid:=auth.uid();v_line public.sales_fulfilment_return_lines%rowtype;
  v_existing public.sales_return_line_inspections%rowtype;v_total numeric;
- v_res jsonb;v_reservation_id uuid;v_movement_id uuid;v_inspection_id uuid;
+ v_res jsonb;v_reservation_id uuid;v_movement_id uuid;v_inspection_id uuid;v_available numeric;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
    return jsonb_build_object('ok',false,'reason','forbidden');
@@ -257,6 +257,16 @@ begin
  select * into v_existing from public.sales_return_line_inspections
  where workspace_id=p_workspace_id and return_line_id=p_return_line_id;
  if found then return jsonb_build_object('ok',false,'reason','return_line_already_inspected'); end if;
+ select quantity into v_available from public.stock
+ where workspace_id=p_workspace_id and id=v_line.stock_id for update;
+ if not found then return jsonb_build_object('ok',false,'reason','return_stock_not_found'); end if;
+ select v_available-coalesce(sum(quantity-fulfilled_quantity),0) into v_available
+ from public.inventory_stock_reservations
+ where workspace_id=p_workspace_id and stock_id=v_line.stock_id
+   and status='reserved' and (expires_at is null or expires_at>now());
+ if v_available<p_quarantine_quantity+p_write_off_quantity then
+   return jsonb_build_object('ok',false,'reason','insufficient_unreserved_return_stock');
+ end if;
  if p_quarantine_quantity>0 then
    v_res:=public.main_workspace_reserve_stock(p_workspace_id,v_line.stock_id,p_quarantine_quantity,
      'return_quarantine',p_return_line_id::text,md5('return-quarantine:'||p_return_line_id)::uuid);
