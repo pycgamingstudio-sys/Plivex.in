@@ -4,15 +4,15 @@ import { Store,RefreshCw,Plus } from "lucide-react";
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
 const btn="rounded-lg bg-slate-900 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 export default function WorkspaceDistributorNetwork({workspaceId,role,clients=[],currency="INR"}){
- const [rows,setRows]=useState([]);const [rfqs,setRfqs]=useState([]);const [form,setForm]=useState({client_id:"",code:"",credit_limit:"0",notes:""});
+ const [rows,setRows]=useState([]);const [rfqs,setRfqs]=useState([]);const [priceLists,setPriceLists]=useState([]);const [form,setForm]=useState({client_id:"",code:"",price_list_id:"",credit_limit:"0",notes:""});
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
  const canManage=["admin","manager"].includes(role);const canView=["admin","manager","accountant"].includes(role);
  const load=useCallback(async()=>{if(!workspaceId||!canView)return;const [d,r]=await Promise.all([
   supabase.rpc("main_workspace_list_distributors",{p_workspace_id:workspaceId}),
   supabase.rpc("main_workspace_list_distributor_rfqs",{p_workspace_id:workspaceId})
- ]);if(d.error)throw d.error;if(r.error)throw r.error;if(!d.data?.ok||!r.data?.ok)throw new Error(d.data?.reason||r.data?.reason||"Distributor records unavailable.");setRows(d.data.distributors||[]);setRfqs(r.data.rfqs||[]);},[workspaceId,canView]);
+ ]);if(d.error)throw d.error;if(r.error)throw r.error;if(!d.data?.ok||!r.data?.ok)throw new Error(d.data?.reason||r.data?.reason||"Distributor records unavailable.");setRows(d.data.distributors||[]);setRfqs(r.data.rfqs||[]);},[workspaceId,canView,canManage]);
  useEffect(()=>{load().catch(e=>setError(e.message));},[load]);
- const create=async e=>{e.preventDefault();setBusy(true);setError("");setNotice("");try{const {data,error:rpcError}=await supabase.rpc("main_workspace_upsert_distributor",{p_workspace_id:workspaceId,p_client_id:form.client_id,p_distributor_code:form.code,p_price_list_id:null,p_credit_limit:Number(form.credit_limit),p_currency_code:currency,p_notes:form.notes||null});if(rpcError)throw rpcError;if(!data?.ok)throw new Error(data?.reason||"Distributor could not be saved.");setNotice("Distributor account saved.");setForm({client_id:"",code:"",credit_limit:"0",notes:""});await load();}catch(e){setError(e.message);}finally{setBusy(false);}};
+ const create=async e=>{e.preventDefault();setBusy(true);setError("");setNotice("");try{const {data,error:rpcError}=await supabase.rpc("main_workspace_upsert_distributor",{p_workspace_id:workspaceId,p_client_id:form.client_id,p_distributor_code:form.code,p_price_list_id:form.price_list_id||null,p_credit_limit:Number(form.credit_limit),p_currency_code:currency,p_notes:form.notes||null});if(rpcError)throw rpcError;if(!data?.ok)throw new Error(data?.reason||"Distributor could not be saved.");setNotice("Distributor account saved.");setForm({client_id:"",code:"",price_list_id:"",credit_limit:"0",notes:""});await load();}catch(e){setError(e.message);}finally{setBusy(false);}};
  const update=async(rfq,status)=>{setBusy(true);setError("");try{const {data,error:rpcError}=await supabase.rpc("main_workspace_set_distributor_rfq_status",{p_workspace_id:workspaceId,p_rfq_id:rfq.id,p_status:status});if(rpcError)throw rpcError;if(!data?.ok)throw new Error(data?.reason||"RFQ status could not be changed.");setNotice("RFQ status updated.");await load();}catch(e){setError(e.message);}finally{setBusy(false);}};
  if(!canView)return null;
  return <section className="space-y-4 rounded-2xl border bg-white p-4 sm:p-5">
@@ -22,7 +22,7 @@ export default function WorkspaceDistributorNetwork({workspaceId,role,clients=[]
    <h3 className="text-sm font-semibold sm:col-span-2">Add or update distributor</h3>
    <select className={field} required value={form.client_id} onChange={e=>setForm(v=>({...v,client_id:e.target.value}))}><option value="">Choose customer</option>{clients.map(c=><option key={c.id} value={c.id}>{c.company||c.name}</option>)}</select>
    <input className={field} required minLength={2} maxLength={60} placeholder="Distributor code" value={form.code} onChange={e=>setForm(v=>({...v,code:e.target.value}))}/>
-   <input className={field} type="number" min="0" step="0.01" placeholder="Credit limit" value={form.credit_limit} onChange={e=>setForm(v=>({...v,credit_limit:e.target.value}))}/>
+   <select className={field} value={form.price_list_id} onChange={e=>setForm(v=>({...v,price_list_id:e.target.value}))}><option value="">No negotiated price list</option>{priceLists.filter(p=>!p.client_id||p.client_id===form.client_id).map(p=><option key={p.id} value={p.id}>{p.name} · {p.currency_code}</option>)}</select>\n   <input className={field} type="number" min="0" step="0.01" placeholder="Credit limit" value={form.credit_limit} onChange={e=>setForm(v=>({...v,credit_limit:e.target.value}))}/>
    <input className={field} maxLength={1000} placeholder="Notes (optional)" value={form.notes} onChange={e=>setForm(v=>({...v,notes:e.target.value}))}/>
    <button className={btn} disabled={busy}><Plus className="mr-1 inline h-3.5 w-3.5"/>Save distributor</button>
   </form>}
