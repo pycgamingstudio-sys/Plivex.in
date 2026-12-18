@@ -321,6 +321,37 @@ begin
 end;
 $function$;
 
+
+create or replace function public.main_workspace_set_supplier_quote_status(
+  p_workspace_id text,p_quote_id uuid,p_status text
+) returns jsonb language plpgsql security definer set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid(); v_quote public.supplier_purchase_quotes%rowtype;
+begin
+  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
+    return jsonb_build_object('ok',false,'reason','forbidden');
+  end if;
+  if p_status is null or p_status not in ('shortlisted','accepted','rejected') then
+    return jsonb_build_object('ok',false,'reason','invalid_quote_status');
+  end if;
+  select * into v_quote from public.supplier_purchase_quotes
+    where workspace_id=p_workspace_id and id=p_quote_id for update;
+  if not found then return jsonb_build_object('ok',false,'reason','quote_not_found'); end if;
+  if v_quote.status in ('accepted','rejected','expired') then
+    return jsonb_build_object('ok',false,'reason','quote_decision_is_final');
+  end if;
+  if v_quote.valid_until is not null and v_quote.valid_until<current_date then
+    return jsonb_build_object('ok',false,'reason','quote_expired');
+  end if;
+  update public.supplier_purchase_quotes set status=p_status
+    where workspace_id=p_workspace_id and id=p_quote_id;
+  insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+  values(p_workspace_id,v_user,'procurement.supplier_quote.'||p_status,'supplier_purchase_quote',p_quote_id::text,
+    jsonb_build_object('supplier_id',v_quote.supplier_id,'quote_reference',v_quote.quote_reference));
+  return jsonb_build_object('ok',true,'status',p_status);
+end;
+$function$;
+
 create or replace function public.main_workspace_list_procurement_comparison(p_workspace_id text)
 returns jsonb language plpgsql stable security definer set search_path=pg_catalog,public
 as $function$
@@ -419,11 +450,13 @@ revoke all on function public.main_workspace_review_purchase_order(text,uuid,tex
 revoke all on function public.main_workspace_revise_purchase_order(text,uuid,jsonb,integer) from public,anon;
 revoke all on function public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb) from public,anon;
 revoke all on function public.main_workspace_list_procurement_comparison(text) from public,anon;
+revoke all on function public.main_workspace_set_supplier_quote_status(text,uuid,text) from public,anon;
 revoke all on function public.main_workspace_match_supplier_bill(text,uuid,text,date,text,numeric,numeric) from public,anon;
 grant execute on function public.main_workspace_review_purchase_order(text,uuid,text,text) to authenticated;
 grant execute on function public.main_workspace_revise_purchase_order(text,uuid,jsonb,integer) to authenticated;
 grant execute on function public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb) to authenticated;
 grant execute on function public.main_workspace_list_procurement_comparison(text) to authenticated;
+grant execute on function public.main_workspace_set_supplier_quote_status(text,uuid,text) to authenticated;
 grant execute on function public.main_workspace_match_supplier_bill(text,uuid,text,date,text,numeric,numeric) to authenticated;
 
 commit;
