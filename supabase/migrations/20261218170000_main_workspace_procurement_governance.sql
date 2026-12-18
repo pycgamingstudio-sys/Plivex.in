@@ -239,6 +239,7 @@ create table if not exists public.supplier_purchase_bills (
   variance_total numeric(18,2) not null default 0,
   match_status text not null default 'pending' check(match_status in ('pending','matched','variance','blocked')),
   match_details jsonb not null default '[]'::jsonb,
+  request_fingerprint text not null,
   created_by uuid not null references auth.users(id) on delete restrict,
   created_at timestamptz not null default now(),
   unique(workspace_id,id),
@@ -490,6 +491,7 @@ as $function$
 declare v_user uuid:=auth.uid(); v_order public.purchase_orders%rowtype;
   v_supplier uuid; v_order_total numeric; v_received_total numeric; v_status text;
   v_variance numeric; v_details jsonb; v_bill public.supplier_purchase_bills%rowtype;
+  v_existing public.supplier_purchase_bills%rowtype; v_fingerprint text;
 begin
   if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'accountant'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
@@ -510,6 +512,18 @@ begin
   if coalesce(v_order.currency_code,p_currency_code)<>p_currency_code then
     return jsonb_build_object('ok',false,'reason','currency_mismatch');
   end if;
+  v_fingerprint:=md5(jsonb_build_array(p_purchase_order_id,btrim(p_bill_reference),p_bill_date,
+    p_currency_code,p_declared_total,p_tolerance)::text);
+  perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':supplier-bill:'||v_supplier::text||':'||btrim(p_bill_reference),0));
+  select * into v_existing from public.supplier_purchase_bills
+    where workspace_id=p_workspace_id and supplier_id=v_supplier and bill_reference=btrim(p_bill_reference) for update;
+  if found then
+    if v_existing.request_fingerprint is distinct from v_fingerprint then
+      return jsonb_build_object('ok',false,'reason','bill_reference_conflict');
+    end if;
+    return jsonb_build_object('ok',true,'duplicate',true,'bill_id',v_existing.id,
+      'match_status',v_existing.match_status,'variance_total',v_existing.variance_total);
+  end if;
   select coalesce(sum(i.quantity_ordered*i.unit_cost),0) into v_order_total
     from public.purchase_order_items i
     where i.workspace_id=p_workspace_id and i.purchase_order_id=p_purchase_order_id;
@@ -525,13 +539,13 @@ begin
   v_variance:=round(p_declared_total-v_received_total,2);
   v_status:=case when abs(v_variance)<=p_tolerance and v_received_total<=v_order_total+p_tolerance then 'matched' else 'variance' end;
   insert into public.supplier_purchase_bills(workspace_id,purchase_order_id,supplier_id,bill_reference,bill_date,
-    currency_code,declared_total,matched_total,variance_total,match_status,match_details,created_by)
+    currency_code,declared_total,matched_total,variance_total,match_status,match_details,request_fingerprint,created_by)
   values(p_workspace_id,p_purchase_order_id,v_supplier,btrim(p_bill_reference),p_bill_date,p_currency_code,
-    p_declared_total,v_received_total,v_variance,v_status,v_details,v_user)
+    p_declared_total,v_received_total,v_variance,v_status,v_details,v_fingerprint,v_user)
   returning * into v_bill;
   insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
   values(p_workspace_id,v_user,'procurement.supplier_bill.'||v_status,'supplier_purchase_bill',v_bill.id::text,v_details||jsonb_build_object('variance_total',v_variance));
-  return jsonb_build_object('ok',true,'bill_id',v_bill.id,'match_status',v_status,
+  return jsonb_build_object('ok',true,'duplicate',false,'bill_id',v_bill.id,'match_status',v_status,
     'po_total',v_order_total,'received_total',v_received_total,'bill_total',p_declared_total,'variance_total',v_variance);
 end;
 $function$;
