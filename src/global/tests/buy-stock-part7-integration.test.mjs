@@ -30,14 +30,18 @@ test("all Buy & Stock capabilities remain integrated in the existing Inventory &
 
 test("resolved Main Workspace identity is passed to dependent Buy & Stock panels", () => {
   assert.match(tab, /const workspaceUser=useMemo\(\(\)=>\(\{\.\.\.user,workspace_id:workspaceId\}\),\[user,workspaceId\]\)/);
-  for (const panel of ["WorkspaceInventoryCounts", "WorkspaceBatchQualityControls", "WorkspaceInventoryIntelligence"]) {
+  for (const panel of ["WorkspaceInventoryCounts", "WorkspaceBatchQualityControls", "WorkspaceInventoryIntelligence", "WorkspaceWarehouseLogistics"]) {
     assert.match(tab, new RegExp(panel + "[^\\n]*user=\\{workspaceUser\\}"));
   }
+  assert.match(logistics, /const workspaceId = user\\?\\.workspace_id/);
+  assert.doesNotMatch(logistics, /from\\("profiles"\\)/);
 });
 
-test("parent inventory data reads are workspace-filtered and bounded", () => {
+test("parent inventory data reads are workspace-filtered and paginated", () => {
   assert.match(tab, /\.eq\("workspace_id",workspaceId\)/);
-  assert.match(tab, /\.limit\(500\)/);
+  assert.match(tab, /\.range\(offset,offset\\+999\)/);
+  assert.match(tab, /offset\\+=1000/);
+  assert.doesNotMatch(tab, /\.limit\(500\)/);
   for (const table of ["warehouses", "stock", "purchase_orders", "purchase_order_items", "stock_movements", "stock_transfers", "inventory_batches"]) {
     assert.ok(tab.includes(`"${table}"`), `Missing shared data source: ${table}`);
   }
