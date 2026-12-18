@@ -3,6 +3,16 @@ begin;
 
 create unique index if not exists sales_fulfilment_returns_workspace_id_uidx
   on public.sales_fulfilment_returns(workspace_id,id);
+alter table public.sales_fulfilment_returns
+  add column if not exists rma_number text;
+update public.sales_fulfilment_returns
+set rma_number='RMA-'||upper(substr(id::text,1,8))
+where rma_number is null;
+alter table public.sales_fulfilment_returns
+  alter column rma_number set default ('RMA-'||upper(substr(gen_random_uuid()::text,1,8))),
+  alter column rma_number set not null;
+create unique index if not exists sales_fulfilment_returns_rma_number_uidx
+  on public.sales_fulfilment_returns(workspace_id,rma_number);
 create unique index if not exists sales_fulfilment_lines_workspace_id_uidx
   on public.sales_fulfilment_lines(workspace_id,id);
 
@@ -368,7 +378,7 @@ begin
    return jsonb_build_object('ok',false,'reason','forbidden');
  end if;
  select coalesce(jsonb_agg(jsonb_build_object(
-   'return_id',r.id,'fulfilment_id',r.fulfilment_id,'credit_note_id',r.credit_note_id,
+   'return_id',r.id,'rma_number',r.rma_number,'fulfilment_id',r.fulfilment_id,'credit_note_id',r.credit_note_id,
    'replacement',(select jsonb_build_object('id',rr.id,'fulfilment_id',rr.fulfilment_id)
      from public.sales_return_replacements rr where rr.workspace_id=r.workspace_id and rr.return_id=r.id),
    'credit_note_number',n.note_number,'reason',r.reason,'created_at',r.created_at,
