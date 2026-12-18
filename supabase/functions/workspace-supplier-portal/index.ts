@@ -71,7 +71,17 @@ Deno.serve(async(req:Request)=>{
    if(submitError||!submitted?.ok)throw new Error(submitted?.reason||"SUPPLIER_SUBMIT_FAILED");
    return json({ok:true},200,origin);
   }
-  const ctx=await context(req);if(!canManage(ctx.role))throw new Error("ACCESS_DENIED");
+  const ctx=await context(req);
+  if(action==="purchase.directory"){
+   if(!["admin","manager","accountant"].includes(ctx.role))throw new Error("ACCESS_DENIED");
+   const {data,error}=await ctx.admin.from("suppliers")
+    .select("id,supplier_name,contact_email,payment_terms,tax_country_code")
+    .eq("workspace_id",ctx.workspaceId).eq("status","approved")
+    .order("supplier_name",{ascending:true}).limit(500);
+   if(error)throw new Error("SUPPLIER_DIRECTORY_FAILED");
+   return json({ok:true,suppliers:data||[]},200,origin);
+  }
+  if(!canManage(ctx.role))throw new Error("ACCESS_DENIED");
   if(action==="invite.list"){
    const {data,error}=await ctx.admin.from("suppliers").select("id,supplier_name,contact_email,phone,tax_country_code,tax_id,address,payment_terms,status,submitted_at,reviewed_at,review_note,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(100);
    if(error)throw new Error("SUPPLIER_LIST_FAILED");return json({ok:true,suppliers:data||[]},200,origin);
