@@ -13,6 +13,12 @@ const ACTIONS = [
 ];
 const ROLES = ["admin", "manager", "accountant", "employee", "storekeeper"];
 
+function defaultDelegationExpiry() {
+  const date = new Date();
+  date.setDate(date.getDate() + 7);
+  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+}
+
 function messageOf(error) {
   const code = error?.message || error?.context?.error || "The approval service is unavailable.";
   if (String(code).includes("ACCESS_DENIED")) return "Your workspace role does not have permission for this approval action.";
@@ -25,6 +31,12 @@ export default function WorkspaceApprovals() {
   const [requests, setRequests] = useState([]);
   const [policies, setPolicies] = useState([]);
   const [canConfigure, setCanConfigure] = useState(false);
+  const [canDelegate, setCanDelegate] = useState(false);
+  const [delegations, setDelegations] = useState([]);
+  const [members, setMembers] = useState([]);
+  const [delegateMemberId, setDelegateMemberId] = useState("");
+  const [delegationPermissions, setDelegationPermissions] = useState(["approval.request", "approval.decide", "approval.read"]);
+  const [delegationExpiry, setDelegationExpiry] = useState(defaultDelegationExpiry());
   const [levels, setLevels] = useState(["manager"]);
   const [actionType, setActionType] = useState(ACTIONS[0]);
   const [minimumAmount, setMinimumAmount] = useState("0");
@@ -48,10 +60,12 @@ export default function WorkspaceApprovals() {
     if (!workspaceId) { setLoading(false); return; }
     setLoading(true);
     setError("");
-    const [queue, policyResult, settings] = await Promise.all([
+    const [queue, policyResult, settings, delegationResult, memberResult] = await Promise.all([
       invoke({ action: "request.list" }).catch((issue) => ({ loadError: issue })),
       invoke({ action: "policy.list" }).catch((issue) => ({ loadError: issue })),
       supabase.from("workspace_settings").select("currency_code").eq("workspace_id", workspaceId).maybeSingle(),
+      supabase.rpc("main_workspace_permission_delegation_list", { p_workspace_id: workspaceId }),
+      supabase.from("workspace_members").select("id,name,email").eq("workspace_id", workspaceId).eq("status", "active").order("name").limit(500),
     ]);
     if (queue.loadError && policyResult.loadError) {
       setRequests([]);
@@ -66,6 +80,10 @@ export default function WorkspaceApprovals() {
     if (!policyResult.loadError) setPolicies(policyResult.policies || []);
     else setPolicies([]);
     setCanConfigure(!policyResult.loadError);
+    const delegationAllowed = !delegationResult.error && delegationResult.data?.ok === true && !memberResult.error;
+    setCanDelegate(delegationAllowed);
+    setDelegations(delegationAllowed ? delegationResult.data.delegations || [] : []);
+    setMembers(delegationAllowed ? memberResult.data || [] : []);
     if (settings.data?.currency_code) setCurrencyCode(settings.data.currency_code);
     setLoading(false);
   }, [workspaceId, invoke]);
@@ -115,6 +133,49 @@ export default function WorkspaceApprovals() {
     }
   };
 
+  const saveDelegation = async (event) => {
+    event.preventDefault();
+    setBusy("delegation");
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: issue } = await supabase.rpc("main_workspace_permission_delegation_create", {
+        p_workspace_id: workspaceId,
+        p_delegate_member_id: delegateMemberId,
+        p_permission_keys: delegationPermissions,
+        p_expires_at: new Date(delegationExpiry).toISOString(),
+      });
+      if (issue || !data?.ok) throw new Error(data?.reason || issue?.message || "DELEGATION_CREATE_FAILED");
+      setNotice("Temporary permission delegation created.");
+      await load();
+    } catch (issue) {
+      setError(messageOf(issue));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const revokeDelegation = async (delegation) => {
+    setBusy(delegation.id);
+    setError("");
+    setNotice("");
+    try {
+      const { data, error: issue } = await supabase.rpc("main_workspace_permission_delegation_revoke", {
+        p_workspace_id: workspaceId,
+        p_delegation_id: delegation.id,
+      });
+      if (issue || !data?.ok) throw new Error(data?.reason || issue?.message || "DELEGATION_REVOKE_FAILED");
+      setNotice("Temporary permission delegation revoked.");
+      await load();
+    } catch (issue) {
+      setError(messageOf(issue));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const toggleDelegationPermission = (permission, checked) => setDelegationPermissions((current) =>
+    checked ? [...new Set([...current, permission])] : current.filter((item) => item !== permission));
   const updateLevel = (index, value) => setLevels((current) => current.map((role, i) => i === index ? value : role));
   const pending = requests.filter((request) => request.status === "pending");
   const history = requests.filter((request) => request.status !== "pending");
@@ -144,8 +205,9 @@ export default function WorkspaceApprovals() {
         </div>
         <div className="flex flex-wrap gap-2 text-xs text-slate-600">
           <span className="rounded-full bg-amber-50 px-2 py-1">Level {request.current_level || 1} of {request.approval_levels?.length || request.approval_groups?.length || "—"}</span>
-          {(request.steps || []).map((step) => <span key={step.id} className="rounded-full bg-slate-100 px-2 py-1">{step.approver_role}: {step.status}</span>)}
-          {(request.parallel_steps || []).map((step) => <span key={step.id} className="rounded-full bg-slate-100 px-2 py-1">Group {step.group_no} · {step.approver_role}: {step.status}</span>)}
+          {(request.steps || []).map((step) => <span key={step.id} className="rounded-full bg-slate-100 px-2 py-1">{step.approver_role}: {step.status}{step.escalated_at ? " · escalated" : ""}{step.due_at ? ` · due ${new Date(step.due_at).toLocaleDateString()}` : ""}</span>)}
+          {(request.parallel_steps || []).map((step) => <span key={step.id} className="rounded-full bg-slate-100 px-2 py-1">Group {step.group_no} · {step.approver_role}: {step.status}{step.escalated_at ? " · escalated" : ""}{step.due_at ? ` · due ${new Date(step.due_at).toLocaleDateString()}` : ""}</span>)}
+          {request.approval_snapshot_hash && <span className="rounded-full bg-teal-50 px-2 py-1">Evidence {String(request.approval_snapshot_hash).slice(0, 12)}…</span>}
         </div>
         <label className="block text-sm">Decision note<textarea className={field + " mt-1 min-h-16"} maxLength={1000} value={notes[request.id] || ""} onChange={(event) => setNotes((current) => ({ ...current, [request.id]: event.target.value }))} /></label>
         <div className="flex flex-wrap gap-2">
@@ -180,6 +242,26 @@ export default function WorkspaceApprovals() {
         <div className="sm:col-span-2"><Button type="submit" disabled={Boolean(busy)}>{busy === "policy" ? "Saving…" : "Save approval policy"}</Button></div>
       </form>
     </section> : <p className="text-sm text-slate-500">Policy settings are available to workspace members with configuration permission.</p>}
+
+    {canDelegate && <section className={panel}>
+      <h2 className="font-semibold">Temporary permission delegation</h2>
+      <p className="text-sm text-slate-600">Grant a workspace member selected permissions for a limited period. Delegations expire automatically within 90 days and can be revoked early.</p>
+      <form onSubmit={saveDelegation} className="grid gap-3 sm:grid-cols-2">
+        <label className="text-sm font-medium">Active workspace member<select className={field + " mt-1"} required value={delegateMemberId} onChange={(event) => setDelegateMemberId(event.target.value)}><option value="">Choose member</option>{members.filter((member) => member.id !== user?.id).map((member) => <option key={member.id} value={member.id}>{member.name || member.email}</option>)}</select></label>
+        <label className="text-sm font-medium">Expires at<input className={field + " mt-1"} type="datetime-local" required value={delegationExpiry} onChange={(event) => setDelegationExpiry(event.target.value)} /></label>
+        <fieldset className="space-y-2 sm:col-span-2"><legend className="text-sm font-medium">Permissions to delegate</legend>
+          {["approval.request", "approval.decide", "approval.read", "audit.read", "export.request", "fx.convert", "branch.read", "invoice.read", "invoice.create"].map((permission) => <label key={permission} className="mr-4 inline-flex items-center gap-2 text-sm"><input type="checkbox" checked={delegationPermissions.includes(permission)} onChange={(event) => toggleDelegationPermission(permission, event.target.checked)} />{permission}</label>)}
+        </fieldset>
+        <div className="sm:col-span-2"><Button type="submit" disabled={Boolean(busy) || !delegateMemberId || !delegationPermissions.length}>{busy === "delegation" ? "Saving…" : "Create temporary delegation"}</Button></div>
+      </form>
+      <div className="divide-y">
+        {delegations.map((delegation) => <div key={delegation.id} className="flex flex-wrap items-center justify-between gap-3 py-3 text-sm">
+          <div><p className="font-medium">{delegation.delegate_name || delegation.delegate_email}</p><p className="text-slate-500">{(delegation.permission_keys || []).join(", ")} · expires {new Date(delegation.expires_at).toLocaleString()}{delegation.revoked_at ? " · revoked" : ""}</p></div>
+          {!delegation.revoked_at && <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void revokeDelegation(delegation)}>Revoke</Button>}
+        </div>)}
+        {!delegations.length && <p className="py-2 text-sm text-slate-500">No temporary delegations configured.</p>}
+      </div>
+    </section>}
 
     <section className={panel}>
       <h2 className="font-semibold">Recent decisions</h2>
