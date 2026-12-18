@@ -110,7 +110,7 @@ begin
     array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
-  if p_quality_status not in ('released','quarantined','recalled','quality_rejected')
+  if p_quality_status is null or p_quality_status not in ('released','quarantined','recalled','quality_rejected')
      or nullif(btrim(p_reason),'') is null or length(btrim(p_reason))<3 then
     return jsonb_build_object('ok',false,'reason','invalid_quality_update');
   end if;
