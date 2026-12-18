@@ -29,7 +29,7 @@ test("customer portal sends optional quotation decision notes to the audited RPC
 });
 
 test("customer portal displays outstanding invoice balance from stored minor-unit totals",()=>{
- assert.match(page,/Outstanding<\\/th>/);
+ assert.ok(page.includes("Outstanding</th>"));
  assert.match(page,/BigInt\(invoice\.total_minor/);
  assert.match(page,/BigInt\(invoice\.amount_paid_minor/);
 });
