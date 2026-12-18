@@ -104,8 +104,9 @@ export async function handleInvoiceShare(req: Request, connect = createClient) {
    } else if (input?.currency !== settings.currency_code) {
     return json({error:"Quotation currency does not match this workspace."},400,origin);
    }
-   const snapshot=sanitizeQuotationShare({...input,workspaceLocaleCode:settings.locale_code||settings.default_locale||"en",workspaceCountryCode:settings.default_country||settings.country_code||"IN"});
-   if (!snapshot) return json({error:"Quotation details are invalid."},400,origin);
+   const sanitized=sanitizeQuotationShare(input);
+   if (!sanitized) return json({error:"Quotation details are invalid."},400,origin);
+   const snapshot={...sanitized,workspaceLocaleCode:settings.locale_code||settings.default_locale||"en",workspaceCountryCode:settings.default_country||settings.country_code||"IN"};
    const raw=token(), hash=await sha256(raw);
    const {error}=await admin.from("invoice_share_links").insert({workspace_id:workspaceId,created_by:user.id,token_hash:hash,quotation_snapshot:snapshot});
    if (error) return json({error:"Could not create quotation link."},500,origin);
