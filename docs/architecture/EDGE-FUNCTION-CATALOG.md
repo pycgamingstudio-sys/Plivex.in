@@ -1,6 +1,6 @@
 # Supabase Edge Function catalog
 
-**Snapshot:** Part 11 branch, inspected 2026-12-18. Count includes first-level `supabase/functions/<name>/index.ts` files only.
+**Snapshot:** Integrated Part 2–5 branch, inspected 2026-12-18. Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
 There are **69 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 
@@ -42,6 +42,7 @@ There are **69 top-level function entrypoints**. A folder name is an externally 
 | `global-supplier-portal` | Workspace & operations | false — handler verification required |
 | `global-update-profile` | Workspace & operations | platform default — no override |
 | `global-update-workspace-country` | Workspace & operations | platform default — no override |
+| `inventory-api-v1` | External inventory API | false — workspace-scoped API-key hash, scope and rate-limit verification in handler |
 | `invoice-share` | Sales & documents | `false` — public token resolution, in-handler user auth for management |
 | `list-invoices` | Sales & documents | platform default — no override |
 | `manage-cashfree-subscription` | Payments | true — explicit |
