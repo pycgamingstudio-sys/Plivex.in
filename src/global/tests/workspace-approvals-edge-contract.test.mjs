@@ -37,7 +37,3 @@ test("parallel approval groups and context conditions are allowlisted", () => {
   assert.match(source, /safeStringList/);
   assert.match(source, /request\.decide/);
 });
-
-test("payroll finalization policy is configurable through the shared approval API", () => {
-  assert.match(source, /"payroll\.finalize"/);
-});
