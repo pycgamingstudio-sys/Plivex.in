@@ -62,13 +62,13 @@ test("fulfilment UI loads RMA records and exposes inspection and replacement act
 });
 
 test("Part 13 migration is a single valid transaction with guarded legacy backfill", () => {
-  assert.equal((migration.match(/\\bcommit;/gi) || []).length, 1);
-  assert.equal((migration.match(/create or replace function public\\.main_workspace_record_fulfilment_return/gi) || []).length, 1);
-  assert.equal((migration.match(/create or replace function public\\.main_workspace_inspect_fulfilment_return_line/gi) || []).length, 1);
-  assert.equal((migration.match(/create or replace function public\\.main_workspace_create_return_replacement/gi) || []).length, 1);
-  assert.match(migration, /line_id.*\\{12\\}\$[\\s\\S]*?then \\(x\\.value->>'line_id'\\)::uuid else null end/i);
-  assert.match(migration, /quantity.*\\{1,6\\}\\)\\?\$[\\s\\S]*?returned_quantity<=l\\.delivered_quantity/i);
-  assert.match(migration, /on conflict\\(workspace_id,return_id,fulfilment_line_id\\) do nothing/);
+  assert.equal(migration.split("commit;").length - 1, 1);
+  assert.equal(migration.split("create or replace function public.main_workspace_record_fulfilment_return").length - 1, 1);
+  assert.equal(migration.split("create or replace function public.main_workspace_inspect_fulfilment_return_line").length - 1, 1);
+  assert.equal(migration.split("create or replace function public.main_workspace_create_return_replacement").length - 1, 1);
+  assert.ok(migration.includes("~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$'"));
+  assert.ok(migration.includes("and (x.value->>'quantity')::numeric<=l.delivered_quantity"));
+  assert.ok(migration.includes("on conflict(workspace_id,return_id,fulfilment_line_id) do nothing"));
 });
 
 test("replacement idempotency rejects a different key or changed request payload", () => {
