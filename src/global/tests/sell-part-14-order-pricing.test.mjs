@@ -18,7 +18,7 @@ test("sales order creation resolves approved list pricing server-side and preser
   assert.match(migration, /jsonb_set\(v_item,'\{unit_price\}'/);
   assert.match(migration, /'source','price_list'/);
   assert.match(migration, /'source','manual'/);
-  assert.match(migration, /price_list_id=x\.value->'commercial_price_snapshot'/);
+  assert.match(migration, /price_list_id=nullif\(x\.value->'commercial_price_snapshot'/);
   assert.match(migration, /commercial_price_snapshot=x\.value->'commercial_price_snapshot'/);
 });
 
