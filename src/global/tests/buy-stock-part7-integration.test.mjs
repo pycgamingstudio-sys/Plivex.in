@@ -122,6 +122,7 @@ test("Part 8 procurement controls are integrated into the single Inventory & Pro
   assert.match(governance, /main_workspace_review_purchase_order/);
   assert.match(governance, /main_workspace_revise_purchase_order/);
   assert.match(governance, /main_workspace_create_supplier_quote/);
+  assert.match(governance, /main_workspace_set_supplier_quote_status/);
   assert.match(governance, /main_workspace_match_supplier_bill/);
   assert.match(governance, /main_workspace_list_procurement_comparison/);
 });
