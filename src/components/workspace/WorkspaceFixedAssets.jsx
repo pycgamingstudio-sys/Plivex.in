@@ -7,6 +7,7 @@ export default function WorkspaceFixedAssets({workspaceId,month}) {
   const [accounts,setAccounts]=useState([]);
   const [journals,setJournals]=useState([]);
   const [purchaseOrders,setPurchaseOrders]=useState([]);
+  const [purchaseOrderWarning,setPurchaseOrderWarning]=useState("");
   const [notice,setNotice]=useState("");
   const [error,setError]=useState("");
   const [busy,setBusy]=useState(false);
@@ -35,8 +36,8 @@ export default function WorkspaceFixedAssets({workspaceId,month}) {
       if(journal.error||journal.data?.ok!==true)throw new Error(journal.error?.message||"Posted Books entries could not load.");
       setAccounts(chart.data.chart_accounts||[]);
       setJournals((journal.data.entries||[]).filter(entry=>entry.status==="posted"));
-      if(po.error)throw po.error;
-      setPurchaseOrders(po.data||[]);
+      if(po.error){setPurchaseOrders([]);setPurchaseOrderWarning("Purchase order linking is unavailable until the Procurement module is enabled. You can still register from a posted Books journal.");}
+      else{setPurchaseOrders(po.data||[]);setPurchaseOrderWarning("");}
     }).catch(problem=>{if(active)setError(problem.message||"Fixed asset account options could not load.");});
     return ()=>{active=false;};
   },[workspaceId]);
@@ -67,7 +68,7 @@ export default function WorkspaceFixedAssets({workspaceId,month}) {
         <label>Accumulated depreciation account<select className="block w-full rounded-xl border bg-white p-2" name="accumulated" required defaultValue=""><option value="">Select contra-asset account</option>{accounts.filter(account=>account.account_type==="asset"&&account.normal_balance==="credit"&&account.is_active!==false).map(account=><option key={account.id} value={account.id}>{account.code} · {account.name}</option>)}</select></label>
         <Button className="rounded-xl bg-[#123BB0] sm:col-span-2" disabled={busy||!journals.length||!accounts.length}>Register fixed asset</Button>
       </form>
-      {!journals.length&&<p className="mt-2 text-xs text-amber-700">Post the asset acquisition journal in <Link className="underline" to="/workspace/books">Books</Link> first.</p>}
+      {!journals.length&&<p className="mt-2 text-xs text-amber-700">Post the asset acquisition journal in <Link className="underline" to="/workspace/books">Books</Link> first.</p>}{purchaseOrderWarning&&<p role="status" className="mt-2 text-xs text-amber-700">{purchaseOrderWarning}</p>}
     </details>
     <p className="text-sm">Straight-line depreciation spreads cost less residual value over the useful months. Review each draft in Books before posting.</p>
     {assets===null&&!error?<p role="status">Loading fixed assets…</p>:assets?.length===0?<p>No fixed assets registered yet. Use “+ Add Fixed Asset” above to register an asset from a posted Books entry.</p>:assets?.map(asset=><article className="rounded-2xl border bg-white p-3" key={asset.id}>
