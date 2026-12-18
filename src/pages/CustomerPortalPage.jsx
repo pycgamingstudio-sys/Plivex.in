@@ -30,6 +30,7 @@ export default function CustomerPortalPage() {
   const [notice, setNotice] = useState("");
   const [emailVerified, setEmailVerified] = useState(null);
   const [authEmail, setAuthEmail] = useState("");
+  const [quoteMessages, setQuoteMessages] = useState({});
 
   const load = useCallback(async () => {
     setError("");
@@ -61,11 +62,11 @@ export default function CustomerPortalPage() {
     return () => { active = false; };
   }, [load, isAuthenticated, user?.email]);
 
-  const respond = async (workspaceId, quotationId, response) => {
+  const respond = async (workspaceId, quotationId, response, message = "") => {
     setBusy(quotationId); setError(""); setNotice("");
     try {
       const { data, error: rpcError } = await supabase.rpc("global_customer_portal_respond_to_quotation", {
-        p_workspace_id: workspaceId, p_quotation_id: quotationId, p_response: response, p_message: null,
+        p_workspace_id: workspaceId, p_quotation_id: quotationId, p_response: response, p_message: message.trim() || null,
       });
       if (rpcError) throw rpcError;
       if (data?.ok === false) throw new Error(data.reason || "Quotation response was not accepted.");
@@ -110,12 +111,12 @@ export default function CustomerPortalPage() {
                   <div className="mb-4 flex items-center justify-between"><h3 className="font-semibold">Invoices</h3><span className="text-xs text-slate-500">{invoices.length} records</span></div>
                   {invoices.length === 0 ? <p className="text-sm text-slate-500">No issued invoices yet.</p> :
                     <div className="overflow-x-auto"><table className="w-full min-w-[560px] text-left text-sm">
-                      <thead className="text-xs text-slate-500"><tr><th className="pb-2">Invoice</th><th className="pb-2">Issue date</th><th className="pb-2">Due date</th><th className="pb-2">Status</th><th className="pb-2 text-right">Total</th><th className="pb-2 text-right">Paid</th></tr></thead>
+                      <thead className="text-xs text-slate-500"><tr><th className="pb-2">Invoice</th><th className="pb-2">Issue date</th><th className="pb-2">Due date</th><th className="pb-2">Status</th><th className="pb-2 text-right">Total</th><th className="pb-2 text-right">Paid</th><th className="pb-2 text-right">Outstanding</th></tr></thead>
                       <tbody>{invoices.map((invoice) => <tr key={invoice.id} className="border-t border-slate-100">
                         <td className="py-3 font-semibold">{invoice.invoice_number}</td><td>{date(invoice.issue_date)}</td><td>{date(invoice.due_date)}</td>
                         <td><span className={"rounded-full px-2 py-1 text-xs " + (statusColor[invoice.status] || "bg-slate-100")}>{invoice.status.replaceAll("_", " ")}</span></td>
                         <td className="text-right font-semibold tabular-nums">{money(invoice.total_minor, invoice.currency_code)}</td>
-                        <td className="text-right tabular-nums">{money(invoice.amount_paid_minor, invoice.currency_code)}</td>
+                        <td className="text-right tabular-nums">{money(invoice.amount_paid_minor, invoice.currency_code)}</td><td className="text-right font-semibold tabular-nums">{money((BigInt(invoice.total_minor ?? 0) - BigInt(invoice.amount_paid_minor ?? 0)) > 0n ? BigInt(invoice.total_minor ?? 0) - BigInt(invoice.amount_paid_minor ?? 0) : 0n, invoice.currency_code)}</td>
                       </tr>)}</tbody>
                     </table></div>}
                 </div>
@@ -138,9 +139,14 @@ export default function CustomerPortalPage() {
                       </div>
                       <div className="mt-3 space-y-1 text-sm text-slate-600">{(quote.items || []).map((item, i) =>
                         <div key={i} className="flex justify-between gap-3"><span>{item.description} × {item.quantity}</span><span>{money(item.line_total_minor, quote.currency_code)}</span></div>)}</div>
-                      {quote.status === "sent" && <div className="mt-4 flex flex-wrap gap-2">
-                        <button type="button" disabled={Boolean(busy)} onClick={() => respond(workspace.workspace_id, quote.id, "accept")} className={button}>{busy === quote.id ? "Submitting…" : "Accept quotation"}</button>
-                        <button type="button" disabled={Boolean(busy)} onClick={() => respond(workspace.workspace_id, quote.id, "reject")} className={outline}>Decline</button>
+                      {quote.status === "sent" && <div className="mt-4 space-y-2">
+                        <label className="block text-xs font-medium text-slate-600">Message to the business (optional)
+                          <textarea value={quoteMessages[quote.id] || ""} onChange={(event) => setQuoteMessages((current) => ({ ...current, [quote.id]: event.target.value }))} maxLength={2000} rows={2} className="mt-1 min-h-11 w-full rounded-xl border border-slate-300 p-3 text-sm" placeholder="Add a note with your decision…" />
+                        </label>
+                        <div className="flex flex-wrap gap-2">
+                        <button type="button" disabled={Boolean(busy)} onClick={() => respond(workspace.workspace_id, quote.id, "accept", quoteMessages[quote.id] || "")} className={button}>{busy === quote.id ? "Submitting…" : "Accept quotation"}</button>
+                        <button type="button" disabled={Boolean(busy)} onClick={() => respond(workspace.workspace_id, quote.id, "reject", quoteMessages[quote.id] || "")} className={outline}>Decline</button>
+                        </div>
                       </div>}
                     </article>)}</div>}
                 </div>

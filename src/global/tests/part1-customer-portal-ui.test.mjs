@@ -19,3 +19,17 @@ test("quotation decisions are sent through the scoped server RPC",()=>{
  assert.match(page,/global_customer_portal_respond_to_quotation/);
  assert.match(page,/accept/);assert.match(page,/reject/);
 });
+
+
+test("customer portal sends optional quotation decision notes to the audited RPC",()=>{
+ assert.match(page,/p_message: message\.trim\(\) \|\| null/);
+ assert.match(page,/Message to the business \(optional\)/);
+ assert.match(page,/maxLength=\{2000\}/);
+ assert.match(page,/quoteMessages\[quote\.id\] \|\| ""/);
+});
+
+test("customer portal displays outstanding invoice balance from stored minor-unit totals",()=>{
+ assert.ok(page.includes("Outstanding</th>"));
+ assert.match(page,/BigInt\(invoice\.total_minor/);
+ assert.match(page,/BigInt\(invoice\.amount_paid_minor/);
+});
