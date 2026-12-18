@@ -441,7 +441,7 @@ begin
   select minimum_margin_percent,max_discount_percent,require_approval_below_margin
     into v_min_margin,v_max_discount,v_require_below_margin
   from public.sales_pricing_policies where workspace_id=p_workspace_id;
-  select coalesce(require_discount_approval,true) into v_require_discount_approval from public.workspace_sales_governance where workspace_id=p_workspace_id;
+  select coalesce((select require_discount_approval from public.workspace_sales_governance where workspace_id=p_workspace_id),true) into v_require_discount_approval;
   v_discount_value:=coalesce(v_discount_value,0);
   if v_require_discount_approval and v_discount_type is not null then v_requires_approval:=true; end if;
   v_discount_amount:=case when v_discount_type='percent' then v_base_price*v_discount_value/100
