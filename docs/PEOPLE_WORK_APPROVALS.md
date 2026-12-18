@@ -9,6 +9,7 @@ The page provides:
 - Sequential level and parallel-group status from the shared approval tables.
 - Approve/reject decisions with an optional note capped at 1,000 characters.
 - Policy listing and policy creation for the existing allowlisted business action types.
+- Temporary permission delegation to active workspace members, with permission-key selection, expiry capped by the existing 90-day server rule, and early revocation.
 - Up to five sequential role levels, minimum amount/currency, expiry and escalation settings.
 
 ## Security boundary
