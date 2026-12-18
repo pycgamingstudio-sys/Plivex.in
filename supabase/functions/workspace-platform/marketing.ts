@@ -1,4 +1,5 @@
 const tokenDigest = async (token:string) => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token))),b=>b.toString(16).padStart(2,"0")).join("");
+const escapeMarketingHtml = (value:string) => value.replace(/[&<>]/g,(ch:string)=>({ "&":"&amp;","<":"&lt;",">":"&gt;" } as Record<string,string>)[ch] || ch);
 export async function unsubscribeMarketing(admin:any,token:unknown) {
   if(typeof token!=="string" || !/^[a-f0-9]{64}$/.test(token))return {ok:false};
   const result=await admin.rpc("main_workspace_marketing_unsubscribe",{p_hash:await tokenDigest(token)});
@@ -39,7 +40,7 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
     if(!claim.data?.ok)continue;
     const msg=claim.data,link=(Deno.env.get("PLIVEX_APP_URL") || "https://plivex.in").replace(/\/$/,"")+"/unsubscribe/"+token;
     const textContent=msg.body+"\n\n"+address+"\nUnsubscribe: "+link;
-    const htmlContent="<div style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">"+msg.body.replace(/[&<>]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch]))+"</div><hr><p>"+address.replace(/[&<>]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch]))+"</p><p><a href=\""+link+"\">Unsubscribe</a></p>";
+    const htmlContent="<div style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">"+escapeMarketingHtml(msg.body)+"</div><hr><p>"+escapeMarketingHtml(address)+"</p><p><a href=\""+link+"\">Unsubscribe</a></p>";
     const response=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":mailKey,"Content-Type":"application/json",Accept:"application/json"},
       body:JSON.stringify({sender,to:[{email:msg.to}],subject:msg.subject,textContent,htmlContent,headers:{"List-Unsubscribe":"<"+link+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
     const receipt=await response.json().catch(()=>({}));
