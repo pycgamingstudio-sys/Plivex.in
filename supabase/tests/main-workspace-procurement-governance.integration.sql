@@ -51,7 +51,7 @@ begin
   if v_count<>2 then raise exception 'Procurement comparison indexes are missing'; end if;
 
   v_def:=lower(pg_get_functiondef(to_regprocedure('public.main_workspace_match_supplier_bill(text,uuid,text,date,text,numeric,numeric)')));
-  if position('received_value' in v_def)=0 or position('currency_mismatch' in v_def)=0
+  if position('received_value' in v_def)=0 or position('returned_quantity' in v_def)=0 or position('currency_mismatch' in v_def)=0
     or position('variance' in v_def)=0 or position('has_ws_role' in v_def)=0 then
     raise exception 'Three-way bill matching must compare PO, received stock and bill with workspace authorization';
   end if;
