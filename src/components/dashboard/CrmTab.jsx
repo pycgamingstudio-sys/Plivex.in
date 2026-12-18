@@ -2,17 +2,17 @@ import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { useAuth } from "@/lib/AuthContext";
 import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet } from "lucide-react";
+import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet, Download } from "lucide-react";
 import ClientRiskBadge from "@/components/ClientRiskBadge";
-import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
+import { KEYS, loadList, saveList, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent, subPill, Empty } from "@/lib/dashboardData";
 import { paginate, totalPages } from "@/lib/paging";
 import { usePaywall } from "@/lib/paywall";
 import SummaryCard from "@/components/dashboard/SummaryCard";
 import { getCountryExperience } from "@/global/countries/country-experience.js";
-import { findDuplicateClient, appendLeadTimeline } from "@/global/crm/client-directory.js";
-import { supabase } from "@/api/backendClient";
+import { findDuplicateClient, appendLeadTimeline, filterAndSortClients, toClientCsv } from "@/global/crm/client-directory.js";
+import { supabase, backend as api } from "@/api/backendClient";
 import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 import { useToast } from "@/components/ui/use-toast";
 import { useBrandedDialog } from "@/components/ui/branded-dialog";
@@ -57,11 +57,15 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   const [clientModal, setClientModal] = useState(null);
   const [leadModal, setLeadModal] = useState(false);
   const [q, setQ] = useState("");
+  const [clientFilter, setClientFilter] = useState("all");
+  const [clientSort, setClientSort] = useState("recent");
   const [leadQuery, setLeadQuery] = useState("");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
   const [convertingLeadId, setConvertingLeadId] = useState("");
   const [quotationLead, setQuotationLead] = useState(null);
+  const canManageClients = ["admin", "manager"].includes(user?.role);
+  const [clientsLoading, setClientsLoading] = useState(Boolean(user?.workspace_id));
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -69,15 +73,43 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     if (intent === "new-lead") { setSub("leads"); setLeadModal(true); onConsumeIntent(); }
   }, [intent]);
 
-  const persistClients = (n) => { setClients(n); saveList(KEYS.clients, n); };
+  useEffect(() => {
+    let active = true;
+    if (!user?.workspace_id) { setClients([]); setClientsLoading(false); return () => { active = false; }; }
+    setClientsLoading(true);
+    api.functions.invoke("workspaceRecords", { table: "clients", action: "list" })
+      .then(({ data, error }) => {
+        if (error) throw error;
+        if (active) setClients(Array.isArray(data?.records) ? data.records : []);
+      })
+      .catch((error) => {
+        if (active) toast({ title: "Clients could not load", description: error?.message || "Please retry after checking your connection.", variant: "destructive" });
+      })
+      .finally(() => { if (active) setClientsLoading(false); });
+    return () => { active = false; };
+  }, [user?.workspace_id]);
+  const deleteClient = async (client) => {
+    if (!canManageClients) { toast({ title: "Permission required", description: "Only workspace admins and managers can delete clients.", variant: "destructive" }); return; }
+    if (!(await confirm("Delete client " + client.name + "? This cannot be undone.", { title: "Delete client?", destructive: true }))) return;
+    const { data, error } = await api.functions.invoke("workspaceRecords", { table: "clients", action: "delete", id: client.id });
+    if (error || !data?.ok) { toast({ title: "Client could not be deleted", description: error?.message || data?.error || "Please try again.", variant: "destructive" }); return; }
+    setClients((current) => current.filter((item) => item.id !== client.id));
+    toast({ title: "Client deleted", description: "The workspace client record was removed." });
+  };
   const persistLeads = (n) => { setLeads(n); saveList(KEYS.leads, n); };
-  const saveClient = (entry) => {
+  const saveClient = async (entry) => {
+    if (!canManageClients) { toast({ title: "Permission required", description: "Only workspace admins and managers can manage client records.", variant: "destructive" }); return; }
     if (!entry.name.trim()) { toast({ title: "Contact name required", description: "Enter a contact or client name.", variant: "destructive" }); return; }
     if (entry.email && !(/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim()))) { toast({ title: "Invalid client email", description: "Enter a valid client email address.", variant: "destructive" }); return; }
     if (findDuplicateClient(clients, entry, clientModal?.id)) { toast({ title: "Possible duplicate client", description: "A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate.", variant: "destructive" }); return; }
     if (!requestAction()) return;
-    const n = clientModal.id ? clients.map((c) => (c.id === clientModal.id ? { ...entry, id: clientModal.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
-    persistClients(n); setClientModal(null);
+    const values = { name: entry.name.trim(), company: entry.company?.trim() || null, email: entry.email?.trim() || null, phone: entry.phone?.trim() || null, gstin: entry.gstin?.trim().toUpperCase() || null, address: entry.address?.trim() || null };
+    const { data, error } = await api.functions.invoke("workspaceRecords", { table: "clients", action: clientModal.id ? "update" : "create", ...(clientModal.id ? { id: clientModal.id } : {}), values });
+    if (error || !data?.record?.id) { toast({ title: "Client could not be saved", description: error?.message || data?.error || "The workspace did not return a saved client.", variant: "destructive" }); return; }
+    setClients((current) => clientModal.id
+      ? current.map((client) => client.id === clientModal.id ? data.record : client)
+      : [data.record, ...current]);
+    setClientModal(null);
   };
   const saveLead = (entry) => {
     if (!entry.name.trim()) { toast({ title: "Lead name required", description: "Enter a lead name.", variant: "destructive" }); return; }
@@ -119,10 +151,19 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
   };
   const invoiceFor = (c) => { localStorage.setItem(KEYS.pendingClient, JSON.stringify({ name: c.name, company: c.company, email: c.email, phone: c.phone, gstin: c.gstin, address: c.address })); navigate("/invoice-builder"); };
 
-  const filteredClients = useMemo(() => clients.filter((c) => {
-    const hay = `${c.name} ${c.company} ${c.email} ${c.phone} ${c.gstin}`.toLowerCase();
-    return !q || hay.includes(q.toLowerCase());
-  }), [clients, q]);
+  const filteredClients = useMemo(() => filterAndSortClients(clients, q, clientFilter, clientSort), [clients, q, clientFilter, clientSort]);
+  const exportClients = () => {
+    if (!filteredClients.length) return;
+    const blob = new Blob(["\uFEFF", toClientCsv(filteredClients)], { type: "text/csv;charset=utf-8" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "plivex-clients-" + new Date().toISOString().slice(0, 10) + ".csv";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
   const rows = paginate(filteredClients, page);
   const pages = totalPages(filteredClients);
 
@@ -158,10 +199,17 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
               <Search className="pointer-events-none absolute left-3 top-2.5 h-4 w-4 text-slate-400" />
               <input value={q} onChange={(e) => { setQ(e.target.value); setPage(1); }} placeholder="Search clients…" aria-label="Search clients" className={`${inputCls} pl-9`} />
             </div>
-            <button onClick={() => setClientModal({ ...blankClient })} className={btnAccent}><Plus className="h-3.5 w-3.5" />Add client</button>
+            <div className="flex flex-wrap items-center gap-2">
+              <select aria-label="Filter clients" value={clientFilter} onChange={(e) => { setClientFilter(e.target.value); setPage(1); }} className={`${inputCls} w-auto min-w-32`}><option value="all">All clients</option><option value="companies">Companies</option><option value="individuals">Individuals</option><option value="with-email">With email</option><option value="with-phone">With phone</option></select>
+              <select aria-label="Sort clients" value={clientSort} onChange={(e) => { setClientSort(e.target.value); setPage(1); }} className={`${inputCls} w-auto min-w-36`}><option value="recent">Recently added</option><option value="name-asc">Name A–Z</option><option value="name-desc">Name Z–A</option></select>
+              <button type="button" disabled={!filteredClients.length} onClick={exportClients} className={btnGhost}><Download className="h-3.5 w-3.5" />Export CSV</button>
+              {canManageClients && <button onClick={() => setClientModal({ ...blankClient })} className={btnAccent}><Plus className="h-3.5 w-3.5" />Add client</button>}
+            </div>
           </div>
 
-          {filteredClients.length === 0 ? (
+          {clientsLoading ? (
+            <div className="px-4 py-10 text-center text-sm text-slate-500" role="status">Loading workspace clients…</div>
+          ) : filteredClients.length === 0 ? (
             <Empty label="No clients match your search. Add a client to invoice them in one click." />
           ) : (
             <>
@@ -199,8 +247,8 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                           <td className="px-3 py-3">
                             <div className="flex items-center justify-end gap-1.5">
                               <button onClick={() => invoiceFor(c)} className="inline-flex min-w-max shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-[#1749D8] px-3 py-1.5 text-[11px] font-bold leading-5 text-white hover:bg-[#123BB0]"><ArrowRight className="h-3 w-3" />Invoice</button>
-                              <button onClick={() => setClientModal({ ...c })} className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>
-                              <button onClick={async () => { if (await confirm("Delete client " + c.name + "? This cannot be undone.", { title: "Delete client?", destructive: true })) persistClients(removeItem(KEYS.clients, c.id)); }} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete client"><Trash2 className="h-3.5 w-3.5" /></button>
+                              {canManageClients && <button onClick={() => setClientModal({ ...c })} className="rounded-lg border border-[#E5E7EB] p-1.5 text-slate-500 hover:bg-slate-50" aria-label="Edit"><Pencil className="h-3.5 w-3.5" /></button>}
+                              {canManageClients && <button onClick={() => deleteClient(c)} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label="Delete client"><Trash2 className="h-3.5 w-3.5" /></button>}
                             </div>
                           </td>
                         </tr>
@@ -239,7 +287,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
                 return <article key={client.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5">
                   <div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{client.name}</p><p className="mt-0.5 text-[10px] text-slate-500">{client.company || "Individual client"}</p><p className="mt-1 break-all text-[10px] text-slate-500">{client.email || "No email"}{client.phone ? " · " + client.phone : ""}</p></div><button type="button" onClick={() => setExpanded(clientOpen ? null : client.id)} className="shrink-0 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-600">{clientOpen ? "Hide details" : "Details"}</button></div>
                   {clientOpen && <div className="mt-3 rounded-lg bg-slate-50 p-3"><p className="text-[10px] font-bold uppercase tracking-wide text-slate-500">Invoice history · {clientInvoices.length}</p>{clientInvoices.length ? clientInvoices.slice(0, 5).map((invoice) => <div key={invoice.id} className="flex items-center justify-between gap-2 border-b border-slate-200 py-2 text-[10px] last:border-0"><span className="text-slate-600">{invoice.number} · {invoice.issueDate || "—"}</span><strong className="text-slate-800">{money2(invoice.total, invoice.currency || currencyCode)}</strong></div>) : <p className="mt-2 text-[11px] text-slate-500">No invoices recorded.</p>}{client.address && <p className="mt-2 text-[10px] text-slate-500">{client.address}</p>}</div>}
-                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => invoiceFor(client)} className="min-h-9 rounded-lg bg-[#1749D8] px-3 text-[11px] font-bold text-white">Create invoice</button><button type="button" onClick={() => setClientModal({ ...client })} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-700">Edit</button><button type="button" onClick={async () => { if (await confirm("Delete client " + client.name + "? This cannot be undone.", { title: "Delete client?", destructive: true })) persistClients(removeItem(KEYS.clients, client.id)); }} className="min-h-9 rounded-lg border border-rose-100 px-3 text-[11px] font-semibold text-rose-700">Delete</button></div>
+                  <div className="mt-3 flex flex-wrap justify-end gap-2 border-t border-slate-100 pt-3"><button type="button" onClick={() => invoiceFor(client)} className="min-h-9 rounded-lg bg-[#1749D8] px-3 text-[11px] font-bold text-white">Create invoice</button>{canManageClients && <button type="button" onClick={() => setClientModal({ ...client })} className="min-h-9 rounded-lg border border-slate-200 px-3 text-[11px] font-semibold text-slate-700">Edit</button>}{canManageClients && <button type="button" onClick={() => deleteClient(client)} className="min-h-9 rounded-lg border border-rose-100 px-3 text-[11px] font-semibold text-rose-700">Delete</button>}</div>
                 </article>;
               })}
             </div>
@@ -311,8 +359,8 @@ function ClientModal({ value, onClose, onSave, registrationLabel = "Tax registra
           <label className="block text-[12px] font-semibold text-slate-500">Contact / Client Name<input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="Client name" /></label>
           <label className="block text-[12px] font-semibold text-slate-500">Company Name<input className={inputCls} value={form.company} onChange={(e) => set("company", e.target.value)} placeholder="Company" /></label>
           <label className="block text-[12px] font-semibold text-slate-500">Email<input className={inputCls} value={form.email} onChange={(e) => set("email", e.target.value)} placeholder="email@client.com" /></label>
-          <label className="block text-[12px] font-semibold text-slate-500">Phone<input className={inputCls} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+91" /></label>
-          <label className="block text-[12px] font-semibold text-slate-500">{registrationLabel}<input className={inputCls} value={form.gstin} onChange={(e) => set("gstin", e.target.value)} placeholder="22AAAAA0000A1Z5" /></label>
+          <label className="block text-[12px] font-semibold text-slate-500">Phone<input className={inputCls} value={form.phone} onChange={(e) => set("phone", e.target.value)} placeholder="+country code" /></label>
+          <label className="block text-[12px] font-semibold text-slate-500">{registrationLabel}<input className={inputCls} value={form.gstin} onChange={(e) => set("gstin", e.target.value)} placeholder={registrationLabel === "GSTIN" ? "22AAAAA0000A1Z5" : "Enter tax registration number"} /></label>
         </div>
         <label className="mt-3 block text-[12px] font-semibold text-slate-500">Address<textarea className={`${inputCls} min-h-[64px]`} value={form.address} onChange={(e) => set("address", e.target.value)} /></label>
         <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={() => onSave(form)} className={btnAccent}>Save client</button></div>

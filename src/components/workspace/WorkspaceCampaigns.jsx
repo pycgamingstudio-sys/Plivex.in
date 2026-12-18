@@ -40,11 +40,14 @@ export default function WorkspaceCampaigns(){
   const [selectedAudience,setSelectedAudience]=useState("");
   const [selectedExperiment,setSelectedExperiment]=useState("");
   const keys=useRef(new Map());
-  useEffect(()=>{let live=true;if(!ws)return;
+  useEffect(()=>{let live=true;setData(null);setError("");
+    if(!ws){setError("Choose an active workspace to manage campaigns.");return ()=>{live=false;};}
     const requests=sources.map(([name,cols])=>supabase.from("workspace_marketing_"+name).select(cols).eq("workspace_id",ws).order("created_at",{ascending:false}).limit(200));
     requests.push(supabase.from("clients").select("id,name,company,email,phone").eq("workspace_id",ws).order("name").limit(500));
-    Promise.all(requests).then(rows=>{if(!live)return;if(rows.some(r=>r.error))setError("Could not load marketing records.");
-      setData(Object.fromEntries([...sources.map(s=>s[0]),"customers"].map((key,i)=>[key,rows[i].data||[]])));});
+    Promise.all(requests).then(rows=>{if(!live)return;
+      if(rows.some(r=>r.error)){setData(null);setError("Could not load all marketing records. No partial audience or campaign list is being shown.");return;}
+      setData(Object.fromEntries([...sources.map(s=>s[0]),"customers"].map((key,i)=>[key,rows[i].data||[]])));
+    }).catch(()=>{if(live){setData(null);setError("Could not load marketing records. Retry to check the workspace connection.");}});
     return ()=>{live=false;};
   },[ws,reload]);
   const run=async(cmd,values)=>{
@@ -68,11 +71,11 @@ export default function WorkspaceCampaigns(){
     if(cmd==="consent"){
       values.granted=values.granted==="yes";
       const customer=data?.customers?.find(item=>item.id===values.customer);
-      const contact=values.channel==="email"?customer?.email:customer?.phone;
+      const contact=customer?.email;
       if(!contact?.trim()){
         setError(values.channel==="email"
           ? "This customer has no email address saved. Add an email to the customer record, then select it again."
-          : "This customer has no phone number saved. Add a phone number to the customer record, then select it again.");
+          : "This customer has no email address saved. Add an email to the customer record, then select it again.");
         return;
       }
     }
@@ -84,13 +87,20 @@ export default function WorkspaceCampaigns(){
       return;
     }
     run(cmd,values);};
-  const options=(list)=>list.map(r=><option key={r.id} value={r.id}>{r.name}</option>);
-  const channel=<label>Channel<select name="channel" className={field}><option value="email">Email</option><option value="whatsapp">WhatsApp</option><option value="sms" disabled>SMS — provider not connected</option></select></label>;
+  const reviewAutomationEvent=async(id,decision)=>{
+    setBusy(true);setError("");setNotice("");
+    try{const {data:r,error:issue}=await supabase.rpc("main_workspace_marketing_review_event",{w:ws,p_event:id,p_decision:decision});
+      if(issue||!r?.ok)throw new Error(r?.reason||issue?.message||"Could not update the trigger event.");
+      refresh(x=>x+1);setNotice(decision==="processed"?"Trigger event marked reviewed. No message was sent.":"Trigger event skipped.");
+    }catch(problem){setError(friendlyError(problem.message));}finally{setBusy(false);}
+  };
+  const options=(list)=>list.filter(r=>!r.channel||r.channel==="email").map(r=><option key={r.id} value={r.id}>{r.name}</option>);
+  const channel=<input type="hidden" name="channel" value="email"/>;
   const visibleAudiences=(data?.audiences||[]).filter(a=>[a.name,a.company_filter].join(" ").toLowerCase().includes(audienceSearch.toLowerCase()));
   const friendlyError=message=>{
     if(message?.includes("audience_name_already_exists"))return "An audience with this name already exists in this workspace. Select the saved audience instead of creating a duplicate.";
     if(message?.includes("customer_contact_required"))return "The selected customer does not have a contact for this channel. Add the email or phone number to the customer record and try again.";
-    if(message?.includes("approved_whatsapp_template_required"))return "This WhatsApp template is not approved by the messaging provider yet. Keep the campaign in Draft until provider approval is recorded.";
+    if(message?.includes("unsupported_marketing_channel"))return "Only email campaigns are supported.";
     if(message?.includes("recipient_count_outside_daily_cap")||message?.includes("daily_cap_reached"))return "The audience has no eligible recipients or exceeds the workspace daily sending limit. Review consent, filters and the daily cap.";
     if(message?.includes("audience_changed_new_approval_required"))return "The audience or consent changed after approval. Request a new approval before queueing.";
     return message || "Could not save the campaign.";
@@ -116,7 +126,7 @@ export default function WorkspaceCampaigns(){
       </section>
       <details className={section}><summary>Create message template</summary><form onSubmit={submit("template")}>
         <label>Template name<input name="name" required className={field}/></label>{channel}<label>Subject<input name="subject" required className={field}/></label>
-        <label>Message<textarea name="body" required maxLength={8000} className={field}/></label><label>WhatsApp provider template name<input name="provider_template" className={field}/></label><Button disabled={busy}>Save template</Button></form></details>
+        <label>Message<textarea name="body" required maxLength={8000} className={field}/></label><p className="text-xs text-slate-500">Delivery provider: Brevo. Only email campaigns are supported.</p><Button disabled={busy}>Save template</Button></form></details>
       <form className={section} onSubmit={submit("draft")}><h2>New campaign</h2><label>Campaign name<input name="name" required className={field}/></label>
         <label>Audience<select name="audience" required className={field} value={selectedAudience} onChange={event=>setSelectedAudience(event.target.value)}><option value="">Choose a saved audience</option>{options(data.audiences)}</select></label><label>Template<select name="template" required className={field}>{options(data.templates)}</select></label>
         <label>Scheduled time<input name="schedule" type="datetime-local" required className={field}/></label><Button disabled={busy}>Save draft</Button></form>
@@ -126,22 +136,25 @@ export default function WorkspaceCampaigns(){
           <ul className="mt-2 space-y-1 text-slate-700">
             <li>✓ Audience selected: {data.audiences.find(a=>a.id===current.audience_id)?.name||"saved audience"}</li>
             <li>✓ Message template selected: {data.templates.find(t=>t.id===current.template_id)?.name||"saved template"}</li>
-            <li>{data.templates.find(t=>t.id===current.template_id)?.channel==="whatsapp" ? (data.templates.find(t=>t.id===current.template_id)?.provider_approved_at?"✓ WhatsApp template approval recorded":"⚠ WhatsApp provider template approval is missing") : "Email provider connection is checked by the server when send approval is requested."}</li>
+            <li>Brevo email provider connection and sender-country review are checked by the server before approval.</li>
             <li>Consent and recipient suppression are rechecked by the server before messages are queued.</li>
             <li>A/B experiment allocations, when enabled, must total exactly 100% before queueing.</li>
             <li>Campaign remains Draft until provider and compliance checks pass and the required approval is granted.</li>
           </ul>
         </div>
         {current.status==="draft" && <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">Event-triggered campaign rules</summary>
-          <p className="mt-2 text-xs text-slate-500">Lead created, deal won and invoice overdue events are captured automatically. Each event enters a review queue; it does not bypass customer consent, provider checks or campaign approval.</p>
+          <p className="mt-2 text-xs text-slate-500">Lead created, deal won and invoice overdue events are captured automatically. Review or skip each event; reviewing it does not send a message or bypass consent, provider checks or campaign approval.</p>
           <form onSubmit={submit("automation_rule")} className="mt-3 flex flex-wrap items-end gap-2">
             <label>Trigger<select name="trigger_type" className={field}><option value="lead_created">Lead created</option><option value="deal_won">Deal won</option><option value="invoice_overdue">Invoice overdue</option></select></label>
             <Button disabled={busy}>Add trigger rule</Button>
           </form>
           <ul className="mt-3 space-y-1 text-sm">{data.automation_rules.filter(rule=>rule.campaign_id===selected).map(rule=><li key={rule.id}>{({lead_created:"Lead created",deal_won:"Deal won",invoice_overdue:"Invoice overdue"})[rule.trigger_type]} · {rule.enabled?"Enabled":"Disabled"}</li>)}</ul>
-          <div className="mt-3 border-t pt-2"><strong>Triggered events awaiting review</strong>
+          <div className="mt-3 border-t pt-2"><strong>Triggered events and review queue</strong>
             {data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).length===0?<p className="text-xs text-slate-500">No events captured yet.</p>:
-              data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).slice(0,20).map(event=><p key={event.id} className="text-xs">{event.event_type.replaceAll("_"," ")} · {event.source_entity_id.slice(0,8)} · {event.status}</p>)}
+              <div className="mt-2 space-y-2">{data.automation_events.filter(event=>data.automation_rules.some(rule=>rule.id===event.rule_id && rule.campaign_id===selected)).slice(0,20).map(event=><div key={event.id} className="rounded-lg border bg-white p-2 text-xs">
+                <p>{event.event_type.replaceAll("_"," ")} · {event.source_entity_id.slice(0,8)} · {event.status}</p>
+                {event.status==="pending_review"&&<div className="mt-2 flex gap-2"><button type="button" className="font-semibold text-blue-700 underline" disabled={busy} onClick={()=>reviewAutomationEvent(event.id,"processed")}>Mark reviewed</button><button type="button" className="font-semibold text-slate-600 underline" disabled={busy} onClick={()=>reviewAutomationEvent(event.id,"skipped")}>Skip event</button></div>}
+              </div>)}</div>}
           </div>
         </details>}
         {current.status==="draft" && <details className="rounded-lg border p-3"><summary className="cursor-pointer font-semibold">A/B testing</summary>
@@ -164,7 +177,7 @@ export default function WorkspaceCampaigns(){
           </div>)}
         </details>}
         <Button disabled={busy} onClick={()=>run("preview",{campaign:selected})}>Preview audience and message</Button>
-        <Button disabled={busy} onClick={async()=>{const r=await supabase.rpc("main_workspace_campaign_result",{w:ws,p_campaign:selected});if(r.error)setError("Could not load results.");else setResults({...r.data,id:selected});}}>View campaign results</Button>
+        <Button disabled={busy} onClick={async()=>{setBusy(true);setError("");try{const r=await supabase.rpc("main_workspace_campaign_result",{w:ws,p_campaign:selected});if(r.error||r.data?.ok===false)throw new Error(r.error?.message||"Campaign results are unavailable.");setResults({...r.data,id:selected});}catch(issue){setError(issue.message||"Could not load results.");}finally{setBusy(false);}}}>View campaign results</Button>
         {["queued","finished"].includes(current.status) && <details><summary>Attribute an issued invoice</summary><form onSubmit={submit("attribute")}>
           <label>Sent message ID<input name="message" required className={field}/></label><label>Invoice ID<input name="invoice" required className={field}/></label><Button disabled={busy}>Link invoice</Button></form></details>}
         {results?.id===selected && <div><p>Messages: {Object.entries(results.messages).map(([k,v])=>k+" "+v).join(", ")||"None"}</p><p>Attributed invoice revenue: {Object.entries(results.attributed_revenue).map(([k,v])=>k+" "+v).join(", ")||"None"}</p>

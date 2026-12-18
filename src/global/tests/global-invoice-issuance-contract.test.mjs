@@ -8,6 +8,7 @@ const panel = readFileSync(new URL("../../components/global/GlobalInvoicesPanel.
 const home = readFileSync(new URL("../../pages/Home.jsx", import.meta.url), "utf8");
 const history = readFileSync(new URL("../../pages/InvoiceHistory.jsx", import.meta.url), "utf8");
 const stores = readFileSync(new URL("../../lib/stores.js", import.meta.url), "utf8");
+const customerInvoiceLinkMigration = readFileSync(new URL("../../../supabase/migrations/20261217123000_customer_invoice_client_link.sql", import.meta.url), "utf8");
 
 test("Global invoice issuance is server-authoritative and initially GB-only", () => {
   assert.match(migration, /v_workspace\.country_code <> 'GB'/);
@@ -96,11 +97,16 @@ test("Unified Main Workspace tax issuance requires verified snapshots and preser
   assert.match(unifiedMigration, /save_invoice\(/);
 });
 
-test("canonical invoice drafts remain linked to CRM customer records", async () => {
+test("canonical invoices link to one verified workspace CRM client without direct table writes", () => {
   const canonicalSave = readFileSync(new URL("../../../supabase/functions/save-invoice/index.ts", import.meta.url), "utf8");
-  assert.match(canonicalSave, /db\.from\("clients"\)\.insert/);
-  assert.match(canonicalSave, /client_id: clientId/);
-  assert.match(canonicalSave, /workspace_id: userProfile\.workspace_id/);
+  assert.ok(canonicalSave.includes('db.rpc("main_workspace_link_invoice_client"'));
+  assert.ok(canonicalSave.includes("p_create_if_missing: countryCode !== \"IN\" && body?.issue_invoice !== true"));
+  assert.ok(canonicalSave.includes("customer_link_warning"));
+  assert.ok(customerInvoiceLinkMigration.includes("security definer"));
+  assert.ok(customerInvoiceLinkMigration.includes("public.has_ws_role"));
+  assert.ok(customerInvoiceLinkMigration.includes("c.workspace_id = p_workspace_id"));
+  assert.ok(customerInvoiceLinkMigration.includes("regexp_replace"));
+  assert.ok(customerInvoiceLinkMigration.includes("update public.invoices"));
 });
 
 test("Global invoice manager fails closed until backend migration and Edge Function are ready", () => {

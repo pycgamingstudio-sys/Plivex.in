@@ -1,5 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { isIsoCalendarDate } from "./validation.mjs";
+import { findClientDuplicates, isIsoCalendarDate } from "./validation.mjs";
 const ORIGINS = new Set(["https://plivex.in", "https://www.plivex.in", "https://plivex.netlify.app"]);
 const allowed = (o: string | null) => !o || ORIGINS.has(o) || /^https:\/\/(?:[a-z0-9-]+\.)?[a-z0-9-]+\.(?:pages|workers)\.dev$/.test(o);
 const cors = (o: string | null) => ({ "Access-Control-Allow-Origin": o && allowed(o) ? o : "https://plivex.in", "Vary": "Origin", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" });
@@ -10,7 +10,7 @@ const FIELDS: Record<string, string[]> = {
   stock: ["name","sku","quantity","unit","price","low_stock","image_path"],
   services: ["name","rate","gst_rate","description"],
   leads: ["name","phone","requirement","value","stage","company","email","source","score","next_follow_up_at","owner_id","lost_reason","activity_timeline"],
-  quotations: ["number","client_name","date","total","status","tax_rate","items","tax_estimate"],
+  quotations: ["number","client_id","client_name","date","total","status","tax_rate","items","tax_estimate"],
   business_profile: ["name","email","phone","gstin","address","logo_url","upi_id","country_code","locale_code","tax_registration_number","tax_registration_type","tax_registration_status","tax_registration_effective_from","tax_jurisdiction_code"],
 };
 const CURRENCY_TABLES = new Set(["expenses", "stock", "services", "leads", "quotations"]);
@@ -115,6 +115,12 @@ Deno.serve(async (req: Request) => {
     }
     if (action === "create") {
       const values: Record<string, unknown> = { ...pick(body.values, fields), workspace_id: profile.workspace_id };
+      if (table === "clients") {
+        const { data: existing, error: lookupError } = await db.from("clients").select("id,name,company,email,phone").eq("workspace_id", profile.workspace_id).limit(1000);
+        if (lookupError) return json({ error: "Could not validate duplicate clients." }, lookupError.code === "42501" ? 403 : 400, origin);
+        const duplicates = findClientDuplicates(existing, values);
+        if (duplicates.length) return json({ error: duplicates.length > 1 ? "Multiple existing clients match these contact details. Resolve the duplicates before continuing." : "A client with matching contact details already exists: " + (duplicates[0].name || duplicates[0].company || "existing client") + ". Open the existing record instead." }, 409, origin);
+      }
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
       const { data, error } = await db.from(table).insert(values).select("*").single();
       if (error) {
@@ -128,6 +134,13 @@ Deno.serve(async (req: Request) => {
     if (!isId(body.id)) return json({ error: "Invalid record id." }, 400, origin);
     if (action === "update") {
       const values: Record<string, unknown> = pick(body.values, fields);
+      if (table === "clients") {
+        const { data: existing, error: lookupError } = await db.from("clients").select("id,name,company,email,phone").eq("workspace_id", profile.workspace_id).limit(1000);
+        if (lookupError) return json({ error: "Could not validate duplicate clients." }, lookupError.code === "42501" ? 403 : 400, origin);
+        const current = (existing || []).find((client) => client.id === body.id);
+        const duplicates = findClientDuplicates(existing, { ...(current || {}), ...values }, body.id);
+        if (duplicates.length) return json({ error: duplicates.length > 1 ? "Multiple existing clients match these contact details. Resolve the duplicates before continuing." : "A client with matching contact details already exists: " + (duplicates[0].name || duplicates[0].company || "existing client") + ". Open the existing record instead." }, 409, origin);
+      }
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
       const { data, error } = await db.from(table).update(values).eq("id", body.id).eq("workspace_id", profile.workspace_id).select("*").maybeSingle();
       if (error) {

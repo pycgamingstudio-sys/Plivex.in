@@ -5,6 +5,7 @@ import { Link,useSearchParams } from "react-router-dom";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 import { Button } from "@/components/ui/button";
+import { getPipelineDealRisks } from "@/global/crm/pipeline-health.js";
 
 const field="block w-full rounded-lg border p-2 text-sm";
 const panel="space-y-3 rounded-xl border bg-white p-4";
@@ -103,8 +104,7 @@ export default function WorkspacePipelines() {
   };
   const pipeline=state.pipelines?.find(p=>p.id===selected), pipelineForSave=pipeline, members=state.members||[],report=state.report||{};
   const leadName=id=>state.leads?.find(item=>item.id===id)?.name||"Lead";
-  const today=new Date().toISOString().slice(0,10);
-  const riskDeals=(report.deals||[]).filter(d=>(!selected||d.pipeline_id===selected) && d.risk);
+  const riskDeals=getPipelineDealRisks(state.deals||[],report.deals||[]).filter(d=>!selected||d.pipeline_id===selected);
   const visibleHistory=(state.history||[]).filter(item=>!selected||report.deals?.some(deal=>deal.lead_id===item.lead_id));
   const owner=id=>members.find(m=>m.user_id===id)?.name || "Unassigned";
   const embeddable=pipeline?.capture_key && window.location.origin+"/lead-form/"+pipeline.capture_key;

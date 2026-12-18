@@ -35,7 +35,12 @@ begin
  insert into public.clients(id,workspace_id,name,email,company) values(customer,w,'Test Buyer','buyer@example.test','Retail');
  perform public.main_workspace_campaign_command(w,'audience',aud,'{"name":"Retail","company":"Retail"}');
  perform public.main_workspace_campaign_command(w,'template',tpl,'{"name":"Launch","channel":"email","subject":"New items","body":"See the collection."}');
+ begin
+  perform public.main_workspace_campaign_command(w,'template',gen_random_uuid(),'{"name":"Legacy channel","channel":"whatsapp","subject":"No","body":"No delivery."}'::jsonb);
+  raise exception 'non-email marketing template was accepted';
+ exception when check_violation then null; end;
  perform public.main_workspace_campaign_command(w,'draft',camp,jsonb_build_object('name','Launch','audience',aud,'template',tpl,'schedule',now()));
+ perform public.main_workspace_campaign_command(w,'automation_rule',gen_random_uuid(),jsonb_build_object('campaign',camp,'trigger_type','lead_created'));
  preview:=public.main_workspace_campaign_command(w,'preview',key,jsonb_build_object('campaign',camp));
  if preview->>'count' is distinct from '0' then raise exception 'customer without consent was included'; end if;
  perform public.main_workspace_campaign_command(w,'consent',gen_random_uuid(),jsonb_build_object('customer',customer,'channel','email','granted',true,'evidence','Customer signed the test form'));
@@ -56,6 +61,32 @@ begin
   perform public.main_workspace_campaign_command(w,'preview',gen_random_uuid(),jsonb_build_object('campaign',camp));
   raise exception 'outside owner could preview';
  exception when insufficient_privilege then null; end;
+end; $$;
+reset role;
+do $$
+declare event_id uuid;
+begin
+ insert into public.workspace_marketing_automation_events(workspace_id,rule_id,event_type,source_entity_id,payload)
+ select 'qa-contracts',id,'lead_created','fixture-lead-event','{}'::jsonb
+ from public.workspace_marketing_automation_rules
+ where workspace_id='qa-contracts' and campaign_id=current_setting('test.marketing_campaign')::uuid
+ returning id into event_id;
+ if event_id is null then raise exception 'trigger event fixture was not created'; end if;
+ perform set_config('test.marketing_event',event_id::text,true);
+end; $$;
+select set_config('request.jwt.claim.sub','eeeeeeee-0000-4000-8000-000000000001',true);
+set local role authenticated;
+do $$
+declare result jsonb;
+begin
+ result:=public.main_workspace_marketing_review_event('qa-contracts',current_setting('test.marketing_event')::uuid,'processed');
+ if result->>'ok' is distinct from 'true' or result->>'status' is distinct from 'processed' then
+  raise exception 'Trigger event review failed: %',result;
+ end if;
+ result:=public.main_workspace_marketing_review_event('qa-contracts',current_setting('test.marketing_event')::uuid,'skipped');
+ if result->>'reason' is distinct from 'event_not_pending' then
+  raise exception 'Reviewed trigger event must not be processed twice: %',result;
+ end if;
 end; $$;
 reset role;
 do $$
