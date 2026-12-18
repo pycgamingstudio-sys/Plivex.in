@@ -55,6 +55,14 @@ begin
     or position('variance' in v_def)=0 or position('has_ws_role' in v_def)=0 then
     raise exception 'Three-way bill matching must compare PO, received stock and bill with workspace authorization';
   end if;
+  v_def:=lower(pg_get_functiondef(to_regprocedure('public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb)')));
+  if position('quote_reference_conflict' in v_def)=0 or position('pg_advisory_xact_lock' in v_def)=0 then
+    raise exception 'Supplier quote creation must be safely retryable';
+  end if;
+  v_def:=lower(pg_get_functiondef(to_regprocedure('public.main_workspace_match_supplier_bill(text,uuid,text,date,text,numeric,numeric)')));
+  if position('bill_reference_conflict' in v_def)=0 or position('pg_advisory_xact_lock' in v_def)=0 then
+    raise exception 'Supplier bill matching must be safely retryable';
+  end if;
 end
 $test$;
 
