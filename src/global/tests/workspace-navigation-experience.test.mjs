@@ -11,10 +11,30 @@ const nav = read("../../lib/nav.js");
 const tools = read("../../pages/WorkspacePlatformPage.jsx");
 
 test("the workspace root safely redirects to the dashboard and lead actions open Leads", () => {
-  assert.match(app, /path="\\/workspace" element=\\{<Navigate to="\\/workspace\\/dashboard" replace \\/>\\}/);
+  assert.ok(app.includes('path="/workspace" element={<Navigate to="/workspace/dashboard" replace />}'));
+
   const pipelines = read("../../components/workspace/WorkspacePipelines.jsx");
   assert.match(pipelines, /to="\\/crm">Open Leads to add a lead<\\/Link>/);
   assert.match(pipelines, /to="\\/crm">Open Leads<\\/Link>/);
+});
+
+test("support tickets use the searchable customer combobox and persist the selected customer", () => {
+  const support = read("../../components/workspace/WorkspaceSupport.jsx");
+  assert.match(support, /function CustomerCombobox/);
+  assert.match(support, /role="listbox"/);
+  assert.match(support, /type="hidden" name="customer_id" value=\{value \|\| ""\}/);
+  assert.match(support, /Description \/ Initial message/);
+  assert.match(support, /main_workspace_support_command/);
+  assert.match(support, /retryKeys\.current/);
+});
+
+test("campaign approval blocks when provider readiness cannot be verified and exposes direct setup routes", () => {
+  const campaigns = read("../../components/workspace/WorkspaceCampaigns.jsx");
+  assert.match(campaigns, /marketing\.readiness/);
+  assert.match(campaigns, /readinessError \|\| !readiness\?\.ready/);
+  assert.match(campaigns, /\/settings#module-email/);
+  assert.match(campaigns, /\/platform\/integrations\/whatsapp-cloud/);
+  assert.match(campaigns, /\/platform\/integrations\/integration-registry/);
 });
 
 test("primary workspace modules have stable direct URLs", () => {
