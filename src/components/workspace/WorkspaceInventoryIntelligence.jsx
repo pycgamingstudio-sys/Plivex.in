@@ -16,12 +16,9 @@ export default function WorkspaceInventoryIntelligence({
   const currency = user?.currency_code || "INR";
   const locale = user?.locale_code;
   const now = useMemo(() => new Date(), []);
-  const since30 = new Date(now.getTime() - 30 * dayMs);
-  const since90 = new Date(now.getTime() - 90 * dayMs);
-
   const analysis = useMemo(() => buildInventoryIntelligence({
     stock, movements, orders, orderItems, suppliers, now,
-  }), [stock, movements, orders, orderItems, suppliers, now.toDateString()]);
+  }), [stock, movements, orders, orderItems, suppliers, now]);
 
   const recommendation = analysis.reorder[0];
   const recentOrders = orders.slice().sort((a, b) => new Date(b.created_at || b.order_date) - new Date(a.created_at || a.order_date)).slice(0, 8);
