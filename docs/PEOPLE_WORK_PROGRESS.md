@@ -205,6 +205,26 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 - Migration-branch validation and desktop/mobile browser smoke tests: PASS. CI public and mocked-authenticated Playwright workflows: PASS.
 - No production migration, task/project data mutation, production deployment or merge is claimed.
 
+## Part 6 — Approvals
+
+### Delivered in source
+- Added the shared Approvals workspace at `/workspace/approvals` and linked it from workspace navigation.
+- Added the latest-200 request queue, pending/history separation, sequential and parallel step visibility, decision notes, and approve/reject actions.
+- Added policy listing and creation with minimum amount/currency, up to five sequential role levels, expiry and escalation settings.
+- Reused the existing `workspace-approvals` Edge Function and approval tables/RPCs. No duplicate approval store or client-side authorization path was introduced.
+- Payroll finalization already uses the shared approval request contract and is surfaced in the same queue.
+- Added UI contract tests and documented the shared workflow's security and product boundaries in `docs/PEOPLE_WORK_APPROVALS.md`.
+
+### Explicit boundaries
+- This source change adds the shared approval user interface; it does not add new approval gates to every HR lifecycle or task/project mutation.
+- HR leave decisions remain on their existing server-authorized HR command path pending a separate transactional migration to shared approval policies.
+- The page does not execute payroll finalization, journal posting, payslip publication or other domain operations after a decision. Existing domain commands remain responsible for those actions.
+- No production policy change, live approval decision, production data mutation, deployment or merge is included.
+
+### Verification state
+- Implementation committed on the Part 6 working branch; automated workflow verification is pending.
+- Part 6 must not be marked complete until the UI contract test, full global test suite, lint, typecheck, build, CodeQL and PR checks pass on the exact resulting head.
+
 ## Delivery plan
 
 | Part | Scope | Completion gate |
@@ -214,7 +234,7 @@ The target is one cohesive Main Workspace capability, not five disconnected scre
 | 3 | HR | Employee directory, employment lifecycle, documents, attendance, leave, shifts, policies and self-service foundations — implementation committed; current-head verification pending |
 | 4 | Payroll | India/UAE country-separated calculation paths, compensation, verified pension cohorts, approvals, payslips, accounting and fail-closed country gates — implementation committed; current-head verification pending |
 | 5 | Tasks & Projects | Project lifecycle, task pagination, milestones, same-project dependencies, workload summaries, record links and collaboration — implementation and verification passed |
-| 6 | Approvals | Unified workflow, policies, multi-level routing, delegation, escalation, evidence and decision audit |
+| 6 | Approvals | Shared queue, policy configuration, multi-level decisions, audit and payroll approval visibility — implementation committed; current-head verification pending |
 | 7 | Cross-module integration | Verified employee/member, payroll/accounting, tasks/records, approvals and notification integrations |
 | 8 | Final quality & release readiness | Accessibility, responsive/browser E2E, security/RLS, migration replay, lint, typecheck, builds and regression checks |
 
