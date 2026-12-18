@@ -209,7 +209,10 @@ test("Main Workspace custom BI reports and currency-safe cashflow/sales analytic
   assert.match(biMigration,/partial receipts are not netted/);
   assert.match(biUi,/Business intelligence & cash-flow analytics/);
   assert.match(biUi,/Save report/);
-  assert.match(biUi,/3-month cash-flow forecast/);
+  assert.match(biUi,/Cash & treasury forecast/);
+  assert.match(biUi,/From month/);
+  assert.match(biUi,/To month/);
+  assert.match(biUi,/Run forecast/);
   assert.match(biUi,/Six-month sales analytics/);
 });
 
