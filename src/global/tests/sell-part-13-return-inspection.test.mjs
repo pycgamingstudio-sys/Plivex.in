@@ -32,6 +32,9 @@ test("replacement fulfilment is unique per return, waits for inspection and rema
   assert.match(migration, /main_workspace_create_return_replacement/);
   assert.match(migration, /unique\(workspace_id,return_id\)/);
   assert.match(migration, /return_inspection_incomplete/);
+  assert.match(migration, /invalid_replacement_lines/);
+  assert.match(migration, /replacement_exceeds_returned_quantity/);
+  assert.match(migration, /sum\(returned_quantity\)/);
   assert.match(migration, /v_note\.invoice_id/);
   assert.match(migration, /main_workspace_create_fulfilment/);
   assert.match(migration, /fulfilment\.return_replacement_created/);
