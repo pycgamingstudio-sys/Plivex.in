@@ -8,6 +8,9 @@ import { downloadPdfFile } from "@/lib/pdfFileActions";
 import WorkspaceFulfilment from "./WorkspaceFulfilment.jsx";
 import WorkspaceSalesPricing from "./WorkspaceSalesPricing.jsx";
 import WorkspaceSalesAutomation from "./WorkspaceSalesAutomation.jsx";
+import WorkspaceSalesIntelligence from "./WorkspaceSalesIntelligence.jsx";
+import WorkspaceDistributorNetwork from "./WorkspaceDistributorNetwork.jsx";
+import WorkspaceSalesGovernance from "./WorkspaceSalesGovernance.jsx";
 import { ClipboardList,PackageCheck,ReceiptText,Plus,Trash2,Download } from "lucide-react";
 
 const input="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
@@ -86,6 +89,9 @@ export default function WorkspaceSalesDocuments(){
   {canHandleChallans&&workspaceId&&<WorkspaceFulfilment key={workspaceId} workspaceId={workspaceId} role={user.role}/>}
   {canCreateOrders&&workspaceId&&<WorkspaceSalesPricing key={workspaceId} workspaceId={workspaceId} currency={currency} clients={clients} stockItems={stockItems} canManage={canCreateOrders} isAdmin={user?.role==="admin"}/>}
   {canCreateOrders&&workspaceId&&<WorkspaceSalesAutomation key={workspaceId+"-automation"} workspaceId={workspaceId} canManage={canCreateOrders}/>}
+  {workspaceId&&<WorkspaceSalesIntelligence workspaceId={workspaceId} role={user?.role} currency={currency}/>}
+  {workspaceId&&<WorkspaceDistributorNetwork workspaceId={workspaceId} role={user?.role} clients={clients} currency={currency}/>}
+  {workspaceId&&<WorkspaceSalesGovernance workspaceId={workspaceId} role={user?.role}/>}
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><ReceiptText className="h-5 w-5 text-blue-700"/><h2 className="font-semibold" id="module-notes" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Credit & debit notes</h2></div>
    <p className="mt-1 text-xs text-slate-500">Credit notes reduce the receivable; debit notes increase it. Note tax is prorated from the source invoice tax ratio. Issuing a note records its lifecycle; it does not silently post a journal entry or submit a government return.</p>
