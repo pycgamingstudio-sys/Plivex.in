@@ -80,7 +80,7 @@ SET ROLE authenticated;
 SELECT set_config('request.jwt.claim.sub','00000000-0000-4000-8000-000000000001',false);
 SELECT set_config('plivex.test_workspace','ws-a',false);
 SELECT set_config('plivex.test_role','manager',false);
-DO $ DECLARE v jsonb; b1 uuid; b2 uuid; b3 uuid; BEGIN
+DO $$ DECLARE v jsonb; b1 uuid; b2 uuid; b3 uuid; BEGIN
   v:=main_workspace_create_warehouse_bin('ws-a','20000000-0000-4000-8000-000000000001','A-01','Aisle A / Bin 01','storage');
   IF v->>'ok'<>'true' THEN RAISE EXCEPTION 'bin create failed: %',v; END IF; b1:=(v->>'bin_id')::uuid;
   v:=main_workspace_create_warehouse_bin('ws-a','20000000-0000-4000-8000-000000000001','A-02','Aisle A / Bin 02','dispatch');
