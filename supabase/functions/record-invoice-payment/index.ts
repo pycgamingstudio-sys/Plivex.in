@@ -29,7 +29,7 @@ Deno.serve(async (req: Request) => {
     const { data: { user }, error: authError } = await db.auth.getUser();
     if (authError || !user) return json({ error: "Your session expired. Please sign in again." }, 401, origin);
     const { data: profile, error: profileError } = await db.from("profiles")
-      .select("workspace_id,role").eq("id", user.id).maybeSingle();
+      .select("workspace_id,role,country_code").eq("id", user.id).maybeSingle();
     if (profileError || !profile?.workspace_id) return json({ error: "Workspace not found." }, 403, origin);
     if (!["admin","manager","accountant"].includes(String(profile.role || ""))) {
       return json({ error: "You do not have permission to record invoice payments." }, 403, origin);
@@ -42,11 +42,36 @@ Deno.serve(async (req: Request) => {
       || typeof idempotencyKey !== "string" || !/^[0-9a-f-]{36}$/i.test(idempotencyKey)) {
       return json({ error: "Invalid invoice payment request." }, 400, origin);
     }
+    const [{ data: workspace }, { data: invoice }] = await Promise.all([
+      db.from("workspace_settings").select("*").eq("workspace_id", profile.workspace_id).maybeSingle(),
+      db.from("invoices").select("*").eq("workspace_id", profile.workspace_id).eq("id", invoiceId).maybeSingle(),
+    ]);
+    let client: Record<string, unknown> | null = null;
+    const clientId = invoice?.client_id || invoice?.customer_id;
+    if (typeof clientId === "string") {
+      const { data } = await db.from("clients").select("*").eq("workspace_id", profile.workspace_id).eq("id", clientId).maybeSingle();
+      client = data || null;
+    }
+    const validCountry = (value: unknown): value is string =>
+      typeof value === "string" && /^[A-Z]{2}$/i.test(value.trim());
+    const countryCandidates = [
+      body.countryCode, body.country_code, body.payment?.country_code,
+      invoice?.billing_country, invoice?.country_code,
+      client?.country_code, workspace?.default_country, workspace?.country_code,
+      profile.country_code,
+    ];
+    const countryCode = String(countryCandidates.find(validCountry)
+      || (String(body.currencyCode || "").toUpperCase() === "GBP" ? "GB" : "IN")).trim().toUpperCase();
+    if (!/^[A-Z]{2}$/.test(countryCode)) {
+      return json({ error: "A valid two-letter country code is required to record this payment." }, 422, origin);
+    }
+
     const { data, error } = await db.rpc("main_workspace_record_invoice_payment", {
       p_workspace_id: profile.workspace_id,
       p_invoice_id: invoiceId,
       p_amount: body.amount,
       p_currency_code: body.currencyCode,
+      p_country_code: countryCode,
       p_payment_date: body.paymentDate,
       p_method: body.method,
       p_reference: body.reference || "",
