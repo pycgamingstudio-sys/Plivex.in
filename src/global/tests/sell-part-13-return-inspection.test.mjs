@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { readFileSync } from "node:fs";
+
+const migration = readFileSync(new URL("../../../supabase/migrations/20261218110000_sell_part_13_return_inspection_replacements.sql", import.meta.url), "utf8");
+
+test("customer return persists per-line evidence linked to the issued credit note return", () => {
+  assert.match(migration, /create table if not exists public\.sales_fulfilment_return_lines/);
+  assert.match(migration, /insert into public\.sales_fulfilment_return_lines\(workspace_id,return_id,fulfilment_id,fulfilment_line_id,stock_id,returned_quantity\)/);
+  assert.match(migration, /unique\(workspace_id,return_id,fulfilment_line_id\)/);
+  assert.match(migration, /credit_note_id/);
+});
+
+test("inspection requires exact quantity reconciliation and records saleable, quarantine and write-off", () => {
+  assert.match(migration, /main_workspace_inspect_fulfilment_return_line/);
+  assert.match(migration, /v_total<>v_line\.returned_quantity/);
+  assert.match(migration, /return_line_already_inspected/);
+  assert.match(migration, /saleable_quantity/);
+  assert.match(migration, /quarantine_quantity/);
+  assert.match(migration, /write_off_quantity/);
+  assert.match(migration, /main_workspace_reserve_stock/);
+  assert.match(migration, /main_workspace_post_inventory_movement/);
+  assert.match(migration, /insufficient_unreserved_return_stock/);
+});
+
+test("replacement fulfilment is unique per return, waits for inspection and remains linked to the source invoice", () => {
+  assert.match(migration, /main_workspace_create_return_replacement/);
+  assert.match(migration, /unique\(workspace_id,return_id\)/);
+  assert.match(migration, /return_inspection_incomplete/);
+  assert.match(migration, /v_note\.invoice_id/);
+  assert.match(migration, /main_workspace_create_fulfilment/);
+  assert.match(migration, /fulfilment\.return_replacement_created/);
+});
+
+test("new return data is workspace-scoped and inaccessible by direct client table access", () => {
+  assert.match(migration, /alter table public\.sales_fulfilment_return_lines enable row level security/);
+  assert.match(migration, /alter table public\.sales_return_line_inspections enable row level security/);
+  assert.match(migration, /alter table public\.sales_return_replacements enable row level security/);
+  assert.match(migration, /using\(false\) with check\(false\)/);
+});
+
+test("return and inspection mutations are permission-gated and auditable", () => {
+  assert.match(migration, /has_ws_role\(p_workspace_id,array\['admin'::app_role,'manager'::app_role,'storekeeper'::app_role\]\)/);
+  assert.match(migration, /fulfilment\.return_inspected/);
+  assert.match(migration, /fulfilment\.return_replacement_created/);
+});
