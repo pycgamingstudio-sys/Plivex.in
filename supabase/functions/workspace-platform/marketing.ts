@@ -20,8 +20,12 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
   if(t.error || !t.data)throw new Error("TEMPLATE_UNAVAILABLE");
   // Deployment credentials may belong to one business. Bind the sender and country review to that workspace.
   const country=c.data.country_code,channel=t.data.channel;
-  const sender=Deno.env.get("MAIL_FROM"), address=Deno.env.get("MARKETING_SENDER_ADDRESS"),mailKey=Deno.env.get("RESEND_API_KEY");
-  if (channel !== "email") return {ok:true,accepted:0,status:"WHATSAPP MARKETING DISABLED"};
+  const senderRaw=Deno.env.get("MAIL_FROM")||"", address=Deno.env.get("MARKETING_SENDER_ADDRESS"),mailKey=Deno.env.get("BREVO_API_KEY");
+  const senderMatch=senderRaw.match(/^\s*"?([^"<]*)"?\s*<([^<>]+)>\s*$/);
+  const senderEmail=(senderMatch?senderMatch[2]:senderRaw).trim();
+  const senderName=(senderMatch?.[1]||Deno.env.get("MAIL_FROM_NAME")||"Plivex").trim().slice(0,80);
+  const sender=senderEmail.includes("@")?{email:senderEmail,name:senderName}:null;
+  if (channel !== "email") return {ok:true,accepted:0,status:"UNSUPPORTED CHANNEL — EMAIL ONLY"};
   if(Deno.env.get("MARKETING_SENDER_WORKSPACE")!==w || !address || !sender || !mailKey ||
     !(Deno.env.get("MARKETING_REVIEWED_CHANNELS") || "").split(",").map(x=>x.trim()).includes(country+"/email"))
     return {ok:true,accepted:0,status:"PENDING CREDENTIALS / COUNTRY REVIEW"};
@@ -34,10 +38,12 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
     if(claim.error)throw new Error("CLAIM_FAILED");
     if(!claim.data?.ok)continue;
     const msg=claim.data,link=(Deno.env.get("PLIVEX_APP_URL") || "https://plivex.in").replace(/\/$/,"")+"/unsubscribe/"+token;
-    const response=await fetch("https://api.resend.com/emails",{method:"POST",headers:{Authorization:"Bearer "+mailKey,"Content-Type":"application/json","Idempotency-Key":row.id},
-      body:JSON.stringify({from:sender,to:[msg.to],subject:msg.subject,text:msg.body+"\n\n"+address+"\nUnsubscribe: "+link})});
+    const textContent=msg.body+"\n\n"+address+"\nUnsubscribe: "+link;
+    const htmlContent="<div style=\"font-family:Arial,sans-serif;white-space:pre-wrap\">"+msg.body.replace(/[&<>]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch]))+"</div><hr><p>"+address.replace(/[&<>]/g,ch=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[ch]))+"</p><p><a href=\""+link+"\">Unsubscribe</a></p>";
+    const response=await fetch("https://api.brevo.com/v3/smtp/email",{method:"POST",headers:{"api-key":mailKey,"Content-Type":"application/json",Accept:"application/json"},
+      body:JSON.stringify({sender,to:[{email:msg.to}],subject:msg.subject,textContent,htmlContent,headers:{"List-Unsubscribe":"<"+link+">","List-Unsubscribe-Post":"List-Unsubscribe=One-Click"}})});
     const receipt=await response.json().catch(()=>({}));
-    const providerId=receipt.id;
+    const providerId=receipt.messageId;
     if(!response.ok || !providerId)throw new Error("PROVIDER_RECEIPT_REQUIRES_REVIEW");
     const verified=await ctx.admin.rpc("main_workspace_marketing_receipt",{w,p_message:row.id,p_provider:providerId});
     if(verified.error || verified.data!==true)throw new Error("PROVIDER_RECEIPT_REQUIRES_REVIEW");
@@ -63,11 +69,8 @@ export async function marketingReadiness(ctx:any,campaignId:string) {
   const blockers:string[]=[];
   if(t.data.channel==="email"){
     if(Deno.env.get("MARKETING_SENDER_WORKSPACE")!==w)blockers.push("Email sender is not configured for this workspace.");
-    if(!Deno.env.get("MAIL_FROM") || !Deno.env.get("MARKETING_SENDER_ADDRESS") || !Deno.env.get("RESEND_API_KEY"))blockers.push("Email provider credentials or sender identity are missing.");
+    if(!Deno.env.get("MAIL_FROM") || !Deno.env.get("MARKETING_SENDER_ADDRESS") || !Deno.env.get("BREVO_API_KEY"))blockers.push("Brevo API credentials or sender identity are missing.");
     if(!(Deno.env.get("MARKETING_REVIEWED_CHANNELS")||"").split(",").map(x=>x.trim()).includes(c.data.country_code+"/email"))blockers.push("Email channel has not passed the workspace country/compliance review.");
-  }else if(t.data.channel==="whatsapp"){
-    blockers.push("WhatsApp marketing delivery is not enabled. Configure and verify the marketing provider before requesting approval.");
-    if(!t.data.provider_approved_at || !t.data.provider_template)blockers.push("The WhatsApp template is not approved by the messaging provider.");
-  }else blockers.push("This campaign channel is not supported by the configured delivery service.");
+  }else blockers.push("Only email campaigns are supported; WhatsApp and other channels are disabled.");
   return {ok:true,ready:blockers.length===0,channel:t.data.channel,blockers};
 }
