@@ -107,7 +107,7 @@ begin
   from public.sales_order_items si join public.sales_orders o
    on o.workspace_id=si.workspace_id and o.id=si.sales_order_id
   left join public.stock st on st.workspace_id=si.workspace_id and st.id=si.stock_id
-  where si.workspace_id=p_workspace_id and o.order_date between p_from and p_to
+  where si.workspace_id=p_workspace_id and si.stock_id is not null and o.order_date between p_from and p_to
    and lower(coalesce(o.status,'')) not in ('cancelled','void','draft')
   group by si.stock_id
   order by sum(si.line_total) desc limit 10
@@ -536,6 +536,18 @@ create table if not exists public.workspace_sales_security_events (
  entity_type text,entity_id text,metadata jsonb not null default '{}'::jsonb check(jsonb_typeof(metadata)='object'),
  occurred_at timestamptz not null default now()
 );
+create or replace function public.guard_workspace_sales_security_event_immutable()
+returns trigger language plpgsql set search_path=pg_catalog,public
+as $function$
+begin
+ raise exception using errcode='55000',message='sales_security_events_are_append_only';
+end;
+$function$;
+drop trigger if exists workspace_sales_security_events_immutable on public.workspace_sales_security_events;
+create trigger workspace_sales_security_events_immutable
+before update or delete on public.workspace_sales_security_events
+for each row execute function public.guard_workspace_sales_security_event_immutable();
+
 create index if not exists sales_export_requests_idx on public.workspace_sales_export_requests(workspace_id,status,created_at desc);
 create index if not exists sales_security_events_idx on public.workspace_sales_security_events(workspace_id,occurred_at desc);
 alter table public.workspace_sales_governance enable row level security;
