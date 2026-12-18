@@ -509,7 +509,7 @@ $function$;
 revoke all on function public.main_workspace_upsert_distributor(text,uuid,text,uuid,numeric,text,text) from public,anon;
 revoke all on function public.main_workspace_list_distributors(text) from public,anon;
 revoke all on function public.main_workspace_create_distributor_rfq(text,jsonb,text) from public,anon;
-revoke all on function public.main_workspace_list_distributor_rfqs(text) from public,anon;\nrevoke all on function public.main_workspace_list_distributor_rfqs(text) from public,anon;
+revoke all on function public.main_workspace_list_distributor_rfqs(text) from public,anon;
 revoke all on function public.main_workspace_set_distributor_rfq_status(text,uuid,text) from public,anon;
 revoke all on function public.main_workspace_set_sales_governance(text,boolean,boolean,boolean,boolean,integer,integer) from public,anon;
 revoke all on function public.main_workspace_request_sales_export(text,text,date,date) from public,anon;
@@ -518,7 +518,7 @@ revoke all on function public.main_workspace_list_sales_governance(text) from pu
 grant execute on function public.main_workspace_upsert_distributor(text,uuid,text,uuid,numeric,text,text) to authenticated;
 grant execute on function public.main_workspace_list_distributors(text) to authenticated;
 grant execute on function public.main_workspace_create_distributor_rfq(text,jsonb,text) to authenticated;
-grant execute on function public.main_workspace_list_distributor_rfqs(text) to authenticated;\ngrant execute on function public.main_workspace_list_distributor_rfqs(text) to authenticated;
+grant execute on function public.main_workspace_list_distributor_rfqs(text) to authenticated;
 grant execute on function public.main_workspace_set_distributor_rfq_status(text,uuid,text) to authenticated;
 grant execute on function public.main_workspace_set_sales_governance(text,boolean,boolean,boolean,boolean,integer,integer) to authenticated;
 grant execute on function public.main_workspace_request_sales_export(text,text,date,date) to authenticated;
