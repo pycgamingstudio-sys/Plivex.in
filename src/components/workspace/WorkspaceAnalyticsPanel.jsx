@@ -10,7 +10,7 @@ const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white 
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const METRICS=[["invoice_count","Invoice count"],["invoice_total","Invoice total"],["expense_total","Expense total"],["lead_count","Lead count"],["lead_value","Lead value"],["low_stock_count","Low-stock items"]];
 const startDate=days=>{const d=new Date();d.setDate(d.getDate()-days);return d.toISOString().slice(0,10);};
-const monthValue=offset=>{const d=new Date();d.setDate(1);d.setMonth(d.getMonth()+offset);return d.toISOString().slice(0,7);};
+const monthValue=offset=>{const now=new Date();const d=new Date(Date.UTC(now.getFullYear(),now.getMonth()+offset,1));return `${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`;};
 const monthStart=value=>value+"-01";
 const monthEnd=value=>{const [year,month]=value.split("-").map(Number);return new Date(Date.UTC(year,month,0)).toISOString().slice(0,10);};
 export default function WorkspaceAnalyticsPanel(){
