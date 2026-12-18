@@ -60,3 +60,17 @@ test("fulfilment UI loads RMA records and exposes inspection and replacement act
   assert.match(component, /main_workspace_create_return_replacement/);
   assert.match(component, /returnRecord\.rma_number/);
 });
+
+test("Part 13 migration is a single valid transaction with guarded legacy backfill", () => {
+  assert.equal((migration.match(/\\bcommit;/gi) || []).length, 1);
+  assert.equal((migration.match(/create or replace function public\\.main_workspace_record_fulfilment_return/gi) || []).length, 1);
+  assert.equal((migration.match(/create or replace function public\\.main_workspace_inspect_fulfilment_return_line/gi) || []).length, 1);
+  assert.equal((migration.match(/create or replace function public\\.main_workspace_create_return_replacement/gi) || []).length, 1);
+  assert.match(migration, /line_id.*\\{12\\}\$[\\s\\S]*?then \\(x\\.value->>'line_id'\\)::uuid else null end/i);
+  assert.match(migration, /quantity.*\\{1,6\\}\\)\\?\$[\\s\\S]*?returned_quantity<=l\\.delivered_quantity/i);
+  assert.match(migration, /on conflict\\(workspace_id,return_id,fulfilment_line_id\\) do nothing/);
+});
+
+test("replacement idempotency rejects a different key or changed request payload", () => {
+  assert.match(migration, /v_existing\\.idempotency_key<>p_idempotency_key or v_existing\\.request_fingerprint<>v_fingerprint/);
+});
