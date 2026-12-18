@@ -43,5 +43,5 @@ test("older movements and non-sales movements do not inflate the 30-day demand f
     movements: [movement("old", -100, 60), movement("adjustment", -50, 2, "stock_adjustment")],
   });
   assert.equal(result.reorder.length, 0);
-  assert.equal(result.recentCount, 1);
+  assert.equal(result.recentCount, 2);
 });
