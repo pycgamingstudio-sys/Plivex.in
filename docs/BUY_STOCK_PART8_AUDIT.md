@@ -18,7 +18,7 @@
 | Part 8 workspace propagation | `IndiaPart4Tab.jsx` and Part 7 integration test | Resolved Main Workspace identity is passed to counts, quality, intelligence and warehouse panels. |
 | Part 8 parent data pagination | `IndiaPart4Tab.jsx` and Part 7 integration test | Seven parent sources use workspace-filtered 1,000-row range pagination; the former 500-row cap is removed. Data is still accumulated in browser memory. |
 | Supplier returns | `WorkspaceSupplierPurchaseReturns.jsx`, Part 8 supplier-return migration and integration script | Workspace-scoped, idempotent returns, receipt quantity guard, stock movement, audit event and UI history. Credit-note reference is evidence only; payable settlement remains in accounting. |
-| PO approval and revision | `WorkspaceProcurementGovernance.jsx`, `20261218170000_main_workspace_procurement_governance.sql` | New POs default to pending approval; receiving is blocked until approval; approved snapshots and order lines are frozen while receipt quantity updates remain allowed; revision requests can be resubmitted with optimistic revision checks. |
+| PO approval and revision | `WorkspaceProcurementGovernance.jsx`, `20261218170000_main_workspace_procurement_governance.sql` | New POs default to pending approval; admin-configurable workspace-currency thresholds fast-track low-value orders; receiving is blocked for orders requiring approval; approved snapshots and lines are frozen while receipt quantity updates remain allowed; revision requests can be resubmitted with optimistic revision checks. |
 | Supplier quotation capture | Procurement control centre and Part 8 governance migration | Approved-supplier quote capture stores currency, item quantity, unit price, tax, lead time and terms; comparison register displays captured quotes without FX conversion. |
 | Supplier bill match | Procurement control centre and Part 8 governance migration | Records PO total, received value and bill total; flags currency/amount variances. This is a procurement control result, not an accounting posting. |
 | Governance regression coverage | `supabase/tests/main-workspace-procurement-governance.integration.sql`, `scripts/part8-supplier-purchase-returns-migration-test.sql` | Migration replay script includes runtime checks for the pending-receipt gate, approval snapshot immutability, quote decisions, bill matching, revision resubmission and approved-line immutability. |
@@ -29,7 +29,7 @@
 
 These are not claimed as delivered:
 
-1. Configurable approval thresholds and multi-step routing; current Part 8 requires approval for every newly created PO, while legacy POs retain their prior approved state. Rejected orders are cancelled; revision resubmission is supported.
+1. Multi-step approval routing and approval separation-of-duties policy. Configurable fast-lane thresholds, approval-required toggle, revision resubmission and rejection/cancellation are implemented.
 2. Quote status decision workflow (shortlist/accept/reject), true side-by-side comparison, and FX normalization. Quotes are currently displayed with their explicit currency to avoid false cross-currency comparisons.
 3. Bill-line matching and a dedicated variance-resolution workflow. Current matching compares aggregate PO value, received value and declared bill total.
 4. Supplier returns, credit-note linkage and auditable disposition.
