@@ -56,11 +56,17 @@ begin
  select currency_code into v_workspace_currency from public.workspace_settings where workspace_id=p_workspace_id;
  if v_workspace_currency is null then return jsonb_build_object('ok',false,'reason','workspace_currency_missing');end if;
 
- v_bank:=public.main_workspace_list_bank_data(p_workspace_id);
- if coalesce((v_bank->>'ok')::boolean,false) is not true then
-  return jsonb_build_object('ok',false,'reason','bank_positions_unavailable');
- end if;
- v_bank_positions:=coalesce(v_bank->'bank_accounts','[]'::jsonb);
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'id',b.id,'bank_name',b.bank_name,'account_name',b.account_name,'account_last4',b.account_last4,
+   'currency_code',upper(b.currency_code),'opening_balance',b.opening_balance,
+   'current_balance',b.opening_balance+coalesce(sum(l.debit-l.credit),0)
+ ) order by b.bank_name,b.account_name),'[]'::jsonb)
+ into v_bank_positions
+ from public.workspace_bank_accounts b
+ left join public.journal_entries j on j.workspace_id=b.workspace_id and j.status='posted' and j.currency_code=b.currency_code
+ left join public.journal_entry_lines l on l.workspace_id=j.workspace_id and l.entry_id=j.id and l.account_id=b.chart_account_id
+ where b.workspace_id=p_workspace_id and b.is_active
+ group by b.id;
 
  select coalesce(jsonb_agg(jsonb_build_object(
    'id',p.id,'asset_type',p.asset_type,'reference',p.reference,'foreign_currency',p.foreign_currency,
@@ -88,7 +94,7 @@ begin
 
  select coalesce(jsonb_agg(jsonb_build_object(
    'type','expense','date',e.date,'currency',upper(e.currency_code),
-   'reference',coalesce(e.vendor,e.category,'Expense'),'amount',e.amount,'status',e.status
+   'reference',e.id::text,'amount',e.amount,'status',e.status
  ) order by e.date,e.id),'[]'::jsonb)
  into v_expense_events
  from public.expenses e
@@ -174,13 +180,20 @@ begin
   select month_start,currency,amount from claim_payables
  ), payables_monthly as(
   select month_start,currency,sum(amount) amount from payables group by 1,2
+ ), bank_totals as(
+  select upper(position->>'currency_code') currency,sum((position->>'current_balance')::numeric) amount
+  from jsonb_array_elements(coalesce(v_bank_positions,'[]'::jsonb)) as bank_position(position)
+  group by upper(position->>'currency_code')
  ), currencies as(
   select currency from receipts
   union select currency from expense_average
   union select currency from payables_monthly
+  union select currency from bank_totals
  )
  select coalesce(jsonb_agg(jsonb_build_object(
   'month',m.month_start,'currency',c.currency,
+  'current_bank_position',b.amount,
+  'projected_closing_position',case when b.amount is null or e.amount is null then null else b.amount+coalesce(r.amount,0)-coalesce(p.amount,0)-e.amount end,
   'expected_receivables',coalesce(r.amount,0),
   'expected_payables',coalesce(p.amount,0),
   'projected_expenses',e.amount,
@@ -191,7 +204,8 @@ begin
  from months m cross join currencies c
  left join receipts r on r.month_start=m.month_start and r.currency=c.currency
  left join payables_monthly p on p.month_start=m.month_start and p.currency=c.currency
- left join expense_average e on e.currency=c.currency;
+ left join expense_average e on e.currency=c.currency
+ left join bank_totals b on b.currency=c.currency;
 
  v_snapshot:=jsonb_build_object(
   'period_start',v_from,'period_end',v_to,'currency_filter',v_currency,
