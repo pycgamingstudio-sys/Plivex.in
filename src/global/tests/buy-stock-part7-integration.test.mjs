@@ -123,6 +123,9 @@ test("supplier returns are receipt-scoped, idempotent and post negative stock mo
 test("Part 8 procurement controls are integrated into the single Inventory & Procurement workspace", () => {
   assert.match(tab, /\["governance","Procurement controls"/);
   assert.match(tab, /WorkspaceProcurementGovernance user=\{workspaceUser\}/);
+  assert.match(governance, /main_workspace_get_procurement_approval_policy/);
+  assert.match(governance, /main_workspace_set_procurement_approval_policy/);
+  assert.match(governance, /Fast-lane approval policy/);
   assert.match(governance, /main_workspace_review_purchase_order/);
   assert.match(governance, /main_workspace_revise_purchase_order/);
   assert.match(governance, /main_workspace_create_supplier_quote/);
@@ -139,6 +142,10 @@ test("Part 8 PO approval is required before receiving and stores a review snapsh
   assert.match(governanceSql, /purchase_order_approval_required/);
   assert.match(governanceSql, /main_workspace_review_purchase_order/);
   assert.match(governanceSql, /purchase_order_not_reviewable/);
+  assert.match(governanceSql, /workspace_procurement_approval_policies/);
+  assert.match(governanceSql, /main_workspace_apply_po_approval_policy/);
+  assert.match(governanceSql, /not_required/);
+  assert.match(governanceTest, /Low-value PO should pass configured approval threshold/);
   assert.match(governanceTest, /Goods receipt must be blocked until PO approval/);
 });
 
