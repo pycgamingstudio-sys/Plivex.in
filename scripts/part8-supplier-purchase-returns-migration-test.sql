@@ -4,6 +4,8 @@ create role anon nologin;
 create role authenticated nologin;
 create role service_role nologin bypassrls;
 create schema auth;
+create schema extensions;
+create extension if not exists pgcrypto with schema extensions;
 create table auth.users(id uuid primary key);
 create or replace function auth.uid() returns uuid language sql stable as $$
   select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid
@@ -225,3 +227,5 @@ select 'Part 8 Main Workspace supplier purchase return tests passed' as result;
 
 \i supabase/migrations/20261218170000_main_workspace_procurement_governance.sql
 \i supabase/tests/main-workspace-procurement-governance.integration.sql
+\i supabase/migrations/20261218180000_main_workspace_inventory_public_api.sql
+\i supabase/tests/main-workspace-inventory-public-api.integration.sql
