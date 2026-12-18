@@ -8,7 +8,9 @@ test("customer return persists per-line evidence linked to the issued credit not
   assert.match(migration, /create table if not exists public\.sales_fulfilment_return_lines/);
   assert.match(migration, /insert into public\.sales_fulfilment_return_lines\(workspace_id,return_id,fulfilment_id,fulfilment_line_id,stock_id,returned_quantity\)/);
   assert.match(migration, /unique\(workspace_id,return_id,fulfilment_line_id\)/);
-  assert.match(migration, /credit_note_id/);\n  assert.match(migration, /rma_number text/);\n  assert.match(migration, /sales_fulfilment_returns_rma_number_uidx/);
+  assert.match(migration, /credit_note_id/);
+  assert.match(migration, /rma_number text/);
+  assert.match(migration, /sales_fulfilment_returns_rma_number_uidx/);
 });
 
 test("inspection requires exact quantity reconciliation and records saleable, quarantine and write-off", () => {
