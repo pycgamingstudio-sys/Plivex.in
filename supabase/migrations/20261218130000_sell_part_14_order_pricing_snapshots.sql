@@ -161,6 +161,8 @@ begin
 end;
 $function$;
 
+revoke all on function public.main_workspace_create_sales_order_unpriced(text,uuid,text,jsonb,date,text,uuid) from public,anon,authenticated;
+revoke all on function public.main_workspace_set_sales_document_status_unpriced(text,text,uuid,text) from public,anon,authenticated;
 revoke all on function public.main_workspace_create_sales_order(text,uuid,text,jsonb,date,text,uuid) from public,anon;
 revoke all on function public.main_workspace_set_sales_document_status(text,text,uuid,text) from public,anon;
 revoke all on function public.main_workspace_approve_sales_pricing_exception(text,uuid,text) from public,anon;
