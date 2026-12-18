@@ -8,7 +8,7 @@ const secondary = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs
 const newTier = () => ({ stock_id: "", minimum_quantity: "1", unit_price: "0" });
 const newBundleLine = () => ({ stock_id: "", quantity: "1" });
 
-export default function WorkspaceSalesPricing({ workspaceId, currency, clients = [], stockItems = [], canManage = false }) {
+export default function WorkspaceSalesPricing({ workspaceId, currency, clients = [], stockItems = [], canManage = false, isAdmin = false }) {
   const [lists, setLists] = useState([]);
   const [bundles, setBundles] = useState([]);
   const [policy, setPolicy] = useState({ minimum_margin_percent: "0", max_discount_percent: "100", require_approval_below_margin: false });
@@ -200,7 +200,7 @@ export default function WorkspaceSalesPricing({ workspaceId, currency, clients =
             <label className="block text-xs text-slate-600">Minimum margin %<input className={field} type="number" min="0" max="100" step="0.01" value={policy.minimum_margin_percent} onChange={e => setPolicy(v => ({ ...v, minimum_margin_percent: e.target.value }))} /></label>
             <label className="block text-xs text-slate-600">Maximum automatic discount %<input className={field} type="number" min="0" max="100" step="0.01" value={policy.max_discount_percent} onChange={e => setPolicy(v => ({ ...v, max_discount_percent: e.target.value }))} /></label>
             <label className="flex items-center gap-2 text-xs"><input type="checkbox" checked={policy.require_approval_below_margin} onChange={e => setPolicy(v => ({ ...v, require_approval_below_margin: e.target.checked }))} />Require approval below minimum margin</label>
-            <button className={primary} disabled={busy}>Save policy (admin only)</button>
+            <button className={primary} disabled={busy || !isAdmin}>Save policy (admin only)</button>
           </form>
           <form onSubmit={resolvePrice} className="space-y-2 border-t pt-3">
             <h4 className="text-xs font-semibold">Resolve an effective customer price</h4>
