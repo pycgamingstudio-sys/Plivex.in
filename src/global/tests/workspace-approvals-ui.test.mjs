@@ -33,3 +33,11 @@ test("approval policy form includes expiry and permission-scoped configuration",
   assert.ok(component.includes("Loading approval queue"));
   assert.ok(component.includes("setCanConfigure(!policyResult.loadError)"));
 });
+
+test("Approvals workspace exposes temporary permission delegation with early revocation", () => {
+  assert.ok(component.includes("main_workspace_permission_delegation_list"));
+  assert.ok(component.includes("main_workspace_permission_delegation_create"));
+  assert.ok(component.includes("main_workspace_permission_delegation_revoke"));
+  assert.ok(component.includes("expires_at"));
+  assert.ok(component.includes("approval.decide"));
+});
