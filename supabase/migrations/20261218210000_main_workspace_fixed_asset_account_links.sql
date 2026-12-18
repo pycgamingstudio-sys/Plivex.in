@@ -10,10 +10,7 @@ begin
     alter table public.workspace_fixed_assets add constraint workspace_fixed_assets_asset_account_fk
       foreign key(workspace_id,asset_account) references public.accounting_accounts(workspace_id,id);
   end if;
-  if not exists(select 1 from pg_constraint where conname='workspace_fixed_assets_purchase_order_fk') then
-    alter table public.workspace_fixed_assets add constraint workspace_fixed_assets_purchase_order_fk
-      foreign key(workspace_id,purchase_order_id) references public.purchase_orders(workspace_id,id);
-  end if;
+  -- Purchase order FK is installed by the procurement release; keep the UUID link optional here.
 end
 $constraints$;
 
@@ -52,8 +49,12 @@ begin
    or not exists(select 1 from public.accounting_accounts where id=dr and workspace_id=w and account_type='expense' and is_active)
    or not exists(select 1 from public.accounting_accounts where id=cr and workspace_id=w and account_type='asset' and normal_balance='credit' and is_active)
   then raise exception 'asset_and_depreciation_accounts_required';end if;
-  if po is not null and not exists(select 1 from public.purchase_orders where workspace_id=w and id=po and status='received')
-  then raise exception 'asset_purchase_order_must_be_received';end if;
+  if po is not null then
+    if to_regclass('public.purchase_orders') is null then raise exception 'asset_purchase_order_module_unavailable';end if;
+    execute 'select exists(select 1 from public.purchase_orders where workspace_id=$1 and id=$2 and status=''received'')'
+      into posted_amount using w,po;
+    if not coalesce(posted_amount,0)::boolean then raise exception 'asset_purchase_order_must_be_received';end if;
+  end if;
   insert into public.workspace_fixed_assets(
    id,workspace_id,country_code,currency_code,name,acquisition_entry,asset_account,purchase_order_id,
    starts_on,cost,residual,useful_months,depreciation_account,accumulated_account,created_by
