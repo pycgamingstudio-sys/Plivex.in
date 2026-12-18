@@ -26,7 +26,11 @@ export default function WorkspaceGSTCompliance(){
    rpc("main_workspace_list_gst_compliance",{p_workspace_id:workspaceId}),
    supabase.from("expenses").select("id,vendor,amount,date,currency_code").eq("workspace_id",workspaceId).eq("currency_code","INR").order("date",{ascending:false}).limit(200)
   ]);
-  if(exp.error)throw exp.error;setData(gst);setExpenses(exp.data||[]);
+  if(exp.error)throw exp.error;
+  if(!["gstr1_drafts","gstr2b_lines","gstr3b_worksheets","calendar"].every(key=>Array.isArray(gst?.[key]))) {
+   throw new Error("Could not load GST records. Please reload the page.");
+  }
+  setData(gst);setExpenses(exp.data||[]);
  },[workspaceId]);
  useEffect(()=>{if(user?.country_code==="IN"&&["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message||"GST workspace module unavailable."));},[load,user?.role,user?.country_code]);
  const run=async(fn,msg,onLoaded)=>{setBusy(true);setError("");setNotice("");try{const result=await fn();setNotice(typeof msg==="function"?msg(result):msg);await load();onLoaded?.();}catch(e){setError(e.message||"Operation failed.");}finally{setBusy(false);}};

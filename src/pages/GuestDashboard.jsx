@@ -192,7 +192,7 @@ export default function GuestDashboard() {
         </footer>
       </main>
 
-      <AuthModal open={authAction !== null} actionLabel={authAction} onClose={() => setAuthAction(null)} />
+      {authAction !== null && <AuthModal open actionLabel={authAction} onClose={() => setAuthAction(null)} />}
     </div>
   );
 }

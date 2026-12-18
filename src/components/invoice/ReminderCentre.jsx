@@ -4,7 +4,7 @@ import { Link, Navigate } from "react-router-dom";
 import { BellRing, Send } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { useRole } from "@/lib/roles";
-import { formatMoney } from "@/lib/currency";
+import { formatMoney, isSupportedCurrency } from "@/lib/currency";
 import { supabase } from "@/api/backendClient";
 import InvoiceNavigation from "./InvoiceNavigation";
 import { ErrorState } from "../ui/workspace";
@@ -29,37 +29,35 @@ export default function ReminderCentre({ compact = false }) {
       setReminderLoading(true);
       const today = new Date().toISOString().slice(0, 10);
       const { data: events, error } = await supabase.from("invoice_reminder_events")
-        .select("id,invoice_id,stage,scheduled_for,recipient_email,status")
+        .select("id,invoice_id,stage,scheduled_for,status,invoice:invoices!inner(id,number,client_name,client_email,total,currency,status,is_draft,reminder_enabled,reminder_hold)")
         .eq("status", "on_hold").lte("scheduled_for", today)
+        .eq("invoice.reminder_enabled", true).eq("invoice.reminder_hold", false)
+        .not("invoice.is_draft", "is", true).not("invoice.status", "in", "(Paid,Cancelled)")
         .order("scheduled_for", { ascending: true }).limit(8);
       if (!active) return;
-      if (error || !events?.length) {
-        setReadError(Boolean(error));
-        setReminderItems([]);
-        setReminderLoading(false);
-        return;
-      }
-      const invoiceIds = [...new Set(events.map((event) => event.invoice_id))];
-      const { data: invoices, error: invoicesError } = await supabase.from("invoices")
-        .select("id,number,client_name,total,status,is_draft,reminder_enabled")
-        .in("id", invoiceIds);
-      if (!active) return;
-      setReadError(Boolean(invoicesError));
-      const byId = new Map((invoices || []).map((invoice) => [invoice.id, invoice]));
-      setReminderItems(events.filter((event) => {
-        const invoice = byId.get(event.invoice_id);
-        return invoice && String(invoice.status).toLowerCase() !== "paid" &&
-          String(invoice.status).toLowerCase() !== "cancelled" && !invoice.is_draft && invoice.reminder_enabled;
-      }).map((event) => ({ ...event, invoice: byId.get(event.invoice_id) })));
+      setReadError(Boolean(error));
+      setReminderItems(error ? [] : (events || []).filter(({ invoice }) =>
+        invoice?.reminder_enabled && !invoice.reminder_hold && !invoice.is_draft &&
+        !["paid", "cancelled"].includes(String(invoice.status).toLowerCase())
+      ).map(event => {
+        const recipient = String(event.invoice.client_email || "").trim().toLowerCase();
+        const canSend = recipient.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(recipient);
+        const currency = event.invoice.currency || user?.currency_code;
+        const amount = isSupportedCurrency(currency)
+          ? formatMoney(Number(event.invoice.total || 0), currency, user?.locale_code)
+          : [currency, event.invoice.total].filter(value => value != null).join(" ");
+        return { ...event, recipient, canSend, amount };
+      }));
       setReminderLoading(false);
     };
     loadReminders();
     const timer = window.setInterval(loadReminders, 60000);
     return () => { active = false; window.clearInterval(timer); };
-  }, [role, reload, user?.workspace_id]);
+  }, [canConfirmReminders, reload, user?.workspace_id, user?.currency_code, user?.locale_code]);
 
   const confirmReminder = async (event) => {
-    if (!(await confirm("Confirm that this customer has still NOT paid? Plivex will send the reminder email now.", { title: "Confirm payment reminder?", confirmLabel: "Send reminder" }))) return;
+    if (!event.canSend || reminderBusyId) return;
+    if (!(await confirm(`Is ${event.invoice.number} (${event.amount}) still unpaid? Send a reminder to ${event.recipient} now?`, { title: "Confirm payment reminder?", confirmLabel: "Send reminder" }))) return;
     setReminderBusyId(event.id);
     setReminderNotice("");
     try {
@@ -105,8 +103,8 @@ export default function ReminderCentre({ compact = false }) {
             <div className="mt-3 space-y-2">
               {reminderItems.map((event) => (
                 <div key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200 p-3">
-                  <div className="min-w-0"><p className="text-xs font-bold text-slate-900">{event.invoice?.number || "Invoice"} · {event.invoice?.client_name || "Customer"}</p><p className="mt-0.5 text-[11px] text-slate-500">Due reminder · {event.scheduled_for} · {event.recipient_email}</p><p className="mt-0.5 text-xs font-semibold text-slate-700">{formatMoney(Number(event.invoice?.total || 0), event.invoice?.currency || user?.currency_code || "INR", user?.locale_code)}</p></div>
-                  <button onClick={() => confirmReminder(event)} disabled={!!reminderBusyId} className="inline-flex items-center gap-1.5 rounded-lg bg-[#123BB0] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reminderBusyId === event.id ? "Sending…" : <><Send className="h-3.5 w-3.5" /> Still unpaid · Send</>}</button>
+                  <div className="min-w-0 [overflow-wrap:anywhere]"><p className="text-xs font-bold text-slate-900">{event.invoice?.number || "Invoice"} · {event.invoice?.client_name || "Customer"}</p><p className="mt-0.5 text-[11px] text-slate-500">Due reminder · {event.scheduled_for} · {event.canSend ? event.recipient : "Add a valid customer email to this invoice before sending."}</p><p className="mt-0.5 text-xs font-semibold text-slate-700">{event.amount}</p></div>
+                  <button onClick={() => confirmReminder(event)} disabled={!event.canSend || !!reminderBusyId} className="inline-flex min-h-11 items-center gap-1.5 rounded-lg disabled:cursor-not-allowed bg-[#123BB0] px-3 py-2 text-xs font-semibold text-white disabled:opacity-50">{reminderBusyId === event.id ? "Sending…" : <><Send className="h-3.5 w-3.5" /> Still unpaid · Send</>}</button>
                 </div>
               ))}
             </div>

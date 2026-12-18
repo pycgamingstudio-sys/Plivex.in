@@ -49,20 +49,31 @@ export default function ServiceCatalog() {
 function ServiceModal({ value, onClose, onSave, currencyCode, isIndiaWorkspace, taxLabel }) {
   const [form, setForm] = useState(value);
   const dialogRef = useDialogA11y(true, onClose);
-  const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
+  const [error, setError] = useState("");
+  const set = (k, v) => {
+    setError("");
+    setForm((f) => ({ ...f, [k]: v }));
+  };
+  const save = () => {
+    if (!form.name.trim()) return setError("Enter a service name.");
+    if (!Number.isFinite(Number(form.rate)) || Number(form.rate) < 0) return setError("Enter a rate of zero or more.");
+    if (!Number.isFinite(Number(form.gstRate)) || form.gstRate < 0 || form.gstRate > 100) return setError("Enter a tax rate from 0 to 100%.");
+    onSave({ ...form, name: form.name.trim() });
+  };
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
       <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="service-dialog-title" tabIndex={-1} className="max-h-[min(88dvh,700px)] w-full max-w-[440px] overflow-y-auto overscroll-contain rounded-2xl border bg-card p-5 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between"><h3 id="service-dialog-title" className="text-lg font-bold">{value.id ? "Edit service" : "Add service"}</h3><button onClick={onClose} className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"><X className="h-4 w-4" /></button></div>
+        <div className="flex items-center justify-between"><h3 id="service-dialog-title" className="text-lg font-bold">{value.id ? "Edit service" : "Add service"}</h3><button aria-label="Close" onClick={onClose} className="rounded-lg p-2 text-muted-foreground hover:bg-secondary"><X className="h-4 w-4" /></button></div>
         <div className="mt-4 grid gap-3">
           <label className="block text-[12px] font-semibold text-muted-foreground">Service name<input className={inputCls} value={form.name} onChange={(e) => set("name", e.target.value)} placeholder="e.g. Logo design" /></label>
           <div className="grid grid-cols-2 gap-3">
-            <label className="block text-[12px] font-semibold text-muted-foreground">Rate ({currencyCode})<input type="number" className={inputCls} value={form.rate} onChange={(e) => set("rate", e.target.value)} placeholder="0.00" /></label>
+            <label className="block text-[12px] font-semibold text-muted-foreground">Rate ({currencyCode})<input type="number" min="0" step="any" className={inputCls} value={form.rate} onChange={(e) => set("rate", e.target.value)} placeholder="0.00" /></label>
             {isIndiaWorkspace ? <label className="block text-[12px] font-semibold text-muted-foreground">{taxLabel}<select className={inputCls} value={form.gstRate} onChange={(e) => set("gstRate", Number(e.target.value))}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></label> : <label className="block text-[12px] font-semibold text-muted-foreground">{taxLabel}<input type="number" min="0" max="100" step="0.01" className={inputCls} value={form.gstRate} onChange={(e) => set("gstRate", Number(e.target.value))} /></label>}
           </div>
           <label className="block text-[12px] font-semibold text-muted-foreground">Description<textarea className={`${inputCls} min-h-[64px]`} value={form.description} onChange={(e) => set("description", e.target.value)} /></label>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={() => onSave(form)} className={btnPrimary}>Save service</button></div>
+        {error && <p role="alert" className="mt-3 text-sm text-red-700">{error}</p>}
+        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} className={btnPrimary}>Save service</button></div>
       </div>
     </div>
   );
