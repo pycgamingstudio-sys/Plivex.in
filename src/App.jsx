@@ -65,6 +65,9 @@ const PublicLeadForm = lazy(() => import("./pages/PublicLeadForm"));
 const WorkspaceFinancialIntelligence = lazy(() => import("./components/workspace/WorkspaceFinancialIntelligence"));
 const WorkspaceImport = lazy(() => import("./components/workspace/imports/WorkspaceImport"));
 const WorkspaceHR = lazy(() => import("./components/workspace/WorkspaceHR"));
+const WorkspacePeopleWork = lazy(() => import("./pages/WorkspacePeopleWork"));
+const WorkspaceApprovals = lazy(() => import("./components/workspace/WorkspaceApprovals"));
+const WorkspacePayroll = lazy(() => import("./components/workspace/WorkspaceHR").then((module) => ({ default: module.WorkspacePayroll })));
 const WorkspaceCampaigns = lazy(() => import("./components/workspace/WorkspaceCampaigns"));
 const WorkspacePipelines = lazy(() => import("./components/workspace/WorkspacePipelines"));
 const WorkspaceContracts = lazy(() => import("./components/workspace/WorkspaceContracts"));
@@ -184,10 +187,13 @@ const AuthenticatedApp = () => {
         <Route element={<TrialGate />}>
           <Route element={<RoleGuard />}>
             <Route path="/workspace/tasks" element={<HomeGate workspacePage={<WorkspaceTasks />} workspaceTitle="Projects & Tasks" menuSection="home" />} />
+            <Route path="/workspace/people-work" element={<WorkspaceSection title="People & Work"><WorkspacePeopleWork /></WorkspaceSection>} />
+            <Route path="/workspace/approvals" element={<WorkspaceSection title="Approvals"><WorkspaceApprovals /></WorkspaceSection>} />
             <Route path="/workspace/financial-intelligence" element={<WorkspaceSection title="Financial Intelligence"><WorkspaceFinancialIntelligence /></WorkspaceSection>} />
             <Route path="/workspace/financial-intelligence/entities" element={<WorkspaceSection title="Entity consolidation"><WorkspaceEntityConsolidation /></WorkspaceSection>} />
             <Route path="/workspace/import" element={<WorkspaceSection title="Data Import"><WorkspaceImport /></WorkspaceSection>} />
-            <Route path="/workspace/hr" element={<WorkspaceSection title="HR & Payroll" tab="team"><WorkspaceHR /></WorkspaceSection>} />
+            <Route path="/workspace/hr" element={<WorkspaceSection title="Human Resources" tab="team"><WorkspaceHR /></WorkspaceSection>} />
+            <Route path="/workspace/payroll" element={<WorkspaceSection title="Payroll" tab="team"><WorkspacePayroll /></WorkspaceSection>} />
             <Route path="/workspace/campaigns" element={<WorkspaceSection title="Campaigns" tab="crm"><WorkspaceCampaigns /></WorkspaceSection>} />
             <Route path="/workspace/pipelines" element={<WorkspaceSection title="Pipelines" tab="crm"><WorkspacePipelines /></WorkspaceSection>} />
             <Route path="/workspace/contracts" element={<WorkspaceSection title="Contracts" tab="sales"><WorkspaceContracts /></WorkspaceSection>} />
