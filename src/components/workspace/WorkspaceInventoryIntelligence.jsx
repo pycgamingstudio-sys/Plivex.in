@@ -15,7 +15,7 @@ export default function WorkspaceInventoryIntelligence({
 }) {
   const currency = user?.currency_code || "INR";
   const locale = user?.locale_code;
-  const now = new Date();
+  const now = useMemo(() => new Date(), []);
   const since30 = new Date(now.getTime() - 30 * dayMs);
   const since90 = new Date(now.getTime() - 90 * dayMs);
 
