@@ -17,7 +17,7 @@ test("reminder All and History tabs route to their respective reminder views", (
 test("Brevo readiness exposes provider, key status, sender and opt-in test send", () => {
   assert.match(endpoint, /BREVO_API_KEY/);
   assert.match(endpoint, /BREVO_FROM_EMAIL/);
-  assert.match(endpoint, /action==="test_send"/);
+  assert.match(endpoint, /action!=="test_send"/);
   assert.match(endpoint, /api\.brevo\.com\/v3\/smtp\/email/);
   assert.match(panel, /Provider/);
   assert.match(panel, /API key status/);
