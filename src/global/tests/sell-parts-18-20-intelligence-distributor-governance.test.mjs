@@ -21,11 +21,17 @@ test("Part 18 analytics is workspace-authorized and keeps actuals separate from 
   assert.ok(migration.includes("three_completed_month_average"));
   assert.ok(intelligence.includes("Sales intelligence"));
   assert.ok(intelligence.includes("Stockout risk"));
+  assert.ok(intelligence.includes("Actual totals by currency"));
+  assert.ok(migration.includes("group by si.stock_id,upper(coalesce(o.currency_code,v_currency,'UNK'))"));
+  assert.ok(migration.includes("actor_id uuid,"));
 });
 
 test("Part 19 distributor RFQs are tied to verified customer portal grants and workspace products", () => {
   assert.ok(migration.includes("global.customer_portal_access"));
   assert.ok(migration.includes("main_workspace_create_distributor_rfq"));
+  assert.ok(migration.includes("v_distributor.price_list_id is not null"));
+  assert.ok(migration.includes("v_distributor.price_list_id is null"));
+  assert.ok(migration.includes("where t.workspace_id=p_workspace_id and t.price_list_id=v_distributor.price_list_id"));
   assert.ok(migration.includes("global_customer_portal_list_distributor_catalog"));
   assert.ok(migration.includes("main_workspace_list_distributor_rfqs"));
   assert.ok(migration.includes("foreign key(workspace_id,client_id)"));
