@@ -26,6 +26,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
       supabase.rpc("main_workspace_list_stock_availability", { p_workspace_id: workspaceId }),
       canClose ? supabase.from("invoices").select("id,number,client_name").eq("workspace_id", workspaceId)
         .eq("is_draft", true).is("fulfilment_id", null).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
+      canInspectReturns ? supabase.rpc("main_workspace_list_fulfilment_returns", { p_workspace_id: workspaceId }) : Promise.resolve({ data: { ok: true, returns: [] } }),
     ]);
     if (fulfilments.error || locations.error || items.error || returnRows.error || !fulfilments.data?.ok || !items.data?.ok || !returnRows.data?.ok) {
       throw new Error("Could not load stock fulfilment.");
@@ -35,7 +36,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     setStock(items.data?.items || []);
     setDraftInvoices(invoices.data || []);
     setReturns(returnRows.data?.returns || []);
-  }, [workspaceId, canClose]);
+  }, [workspaceId, canClose, canInspectReturns]);
 
   useEffect(() => {
     refresh().catch(failure => setError(failure.message));
