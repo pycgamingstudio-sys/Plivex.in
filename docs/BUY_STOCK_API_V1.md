@@ -21,7 +21,7 @@ Required scope: `inventory:read`
 Returns workspace stock records with a stable ID cursor. Supported query parameters:
 
 - `limit`: 1–200; default 50.
-- `cursor`: last returned record ID from the previous page.
+- `cursor`: last returned record ID from the previous page (UUID format). Invalid cursors return `400 invalid_cursor`.
 
 ### `GET /v1/procurement/purchase-orders`
 
@@ -38,7 +38,7 @@ Returns workspace purchase-order headers (not supplier credentials or accounting
 - `429`: per-key rate limit reached; retry after the supplied `Retry-After` value.
 - `500` / `503`: read or service error; retry with backoff.
 
-Responses include `version: "v1"`, `data`, and `page.next_cursor`.
+Responses include `version: "v1"`, `data`, and `page.next_cursor`, plus `X-RateLimit-Limit` and `X-RateLimit-Remaining` headers.
 
 ## Security boundaries
 
