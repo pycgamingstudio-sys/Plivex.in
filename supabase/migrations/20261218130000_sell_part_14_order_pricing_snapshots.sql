@@ -48,10 +48,26 @@ declare
  v_user uuid:=auth.uid();v_item jsonb;v_items jsonb:='[]'::jsonb;
  v_pricing jsonb;v_snapshot jsonb;v_result jsonb;v_order_id uuid;
  v_stock_id uuid;v_quantity numeric;v_unit_price numeric;v_currency text;
+ v_existing public.sales_orders%rowtype;v_request_fingerprint text;v_approval_status text;
  v_requires_approval boolean:=false;
 begin
  if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
    return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ if p_idempotency_key is null then return jsonb_build_object('ok',false,'reason','invalid_order'); end if;
+ v_request_fingerprint:=encode(pg_catalog.sha256(convert_to(jsonb_build_object(
+   'client_id',p_client_id,'client_name',btrim(p_client_name),'items',p_items,
+   'expected_date',p_expected_date,'notes',nullif(btrim(p_notes),''))::text,'UTF8')),'hex');
+ perform pg_advisory_xact_lock(hashtextextended(p_workspace_id||':'||p_idempotency_key::text,0));
+ select * into v_existing from public.sales_orders
+ where workspace_id=p_workspace_id and idempotency_key=p_idempotency_key for update;
+ if found then
+   if v_existing.request_fingerprint is distinct from v_request_fingerprint then
+     return jsonb_build_object('ok',false,'reason','idempotency_conflict');
+   end if;
+   return jsonb_build_object('ok',true,'sales_order_id',v_existing.id,'duplicate',true,
+     'pricing_approval_required',v_existing.pricing_approval_status='pending',
+     'pricing_approval_status',v_existing.pricing_approval_status);
  end if;
  if jsonb_typeof(p_items) is distinct from 'array' then
    return public.main_workspace_create_sales_order_unpriced(
@@ -109,8 +125,10 @@ begin
    and soi.stock_id is not distinct from nullif(x.value->>'stock_id','')::uuid
    and soi.quantity=(x.value->>'quantity')::numeric
    and soi.description=x.value->>'description';
- update public.sales_orders set pricing_approval_status=case when v_requires_approval then 'pending' else 'not_required' end,
-   updated_at=now() where workspace_id=p_workspace_id and id=v_order_id;
+ update public.sales_orders set request_fingerprint=v_request_fingerprint,
+   pricing_approval_status=case when v_requires_approval then 'pending' else 'not_required' end,
+   updated_at=now() where workspace_id=p_workspace_id and id=v_order_id
+   returning pricing_approval_status into v_approval_status;
  return v_result||jsonb_build_object('pricing_approval_required',v_requires_approval,
    'pricing_approval_status',case when v_requires_approval then 'pending' else 'not_required' end);
 end;
