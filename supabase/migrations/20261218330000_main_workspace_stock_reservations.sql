@@ -141,7 +141,8 @@ begin
  select * into v_stock from public.stock where workspace_id=v_workspace and id=v_reservation.stock_id for update;
  if not found or v_stock.quantity<p_quantity or v_stock.reserved_quantity<p_quantity then return jsonb_build_object('ok',false,'reason','reserved_stock_integrity_error');end if;
  v_new_fulfilled:=v_reservation.fulfilled_quantity+p_quantity;
- v_status:=case when v_new_fulfilled+v_reservation.released_quantity=v_reservation.quantity then 'fulfilled'
+ v_status:=case when v_new_fulfilled+v_reservation.released_quantity=v_reservation.quantity then
+   case when v_reservation.released_quantity>0 then 'partially_fulfilled' else 'fulfilled' end
   when v_new_fulfilled>0 then 'partially_fulfilled' else 'active' end;
  update public.stock set quantity=quantity-p_quantity,reserved_quantity=reserved_quantity-p_quantity
   where workspace_id=v_workspace and id=v_stock.id;
@@ -182,7 +183,7 @@ begin
  if not found or v_stock.reserved_quantity<v_release then return jsonb_build_object('ok',false,'reason','reserved_stock_integrity_error');end if;
  v_new_released:=v_reservation.released_quantity+v_release;
  v_status:=case when v_reservation.fulfilled_quantity+v_new_released=v_reservation.quantity then
-   case when v_reservation.fulfilled_quantity>0 then 'fulfilled' else 'released' end
+   case when v_reservation.fulfilled_quantity>0 then 'partially_fulfilled' else 'released' end
   when v_reservation.fulfilled_quantity>0 then 'partially_fulfilled' else 'active' end;
  update public.stock set reserved_quantity=reserved_quantity-v_release where workspace_id=v_workspace and id=v_stock.id;
  update public.stock_reservations set released_quantity=v_new_released,status=v_status,updated_at=now()
