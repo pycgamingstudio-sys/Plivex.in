@@ -72,6 +72,7 @@ select set_config('plivex.test_role','admin',false);
 
 do $behavior$
 declare v jsonb; v_order uuid:='30000000-0000-4000-8000-000000000001';
+  v_pending_order uuid:='30000000-0000-4000-8000-000000000005';
   v_revision_order uuid:='30000000-0000-4000-8000-000000000003';
   v_supplier uuid:='90000000-0000-4000-8000-000000000001';
   v_stock uuid:='10000000-0000-4000-8000-000000000001';
@@ -90,22 +91,27 @@ begin
   insert into public.purchase_receipts(id,workspace_id,purchase_order_id,warehouse_id,idempotency_key,received_by)
     values(gen_random_uuid(),'ws-a','30000000-0000-4000-8000-000000000004','20000000-0000-4000-8000-000000000001',gen_random_uuid(),'00000000-0000-4000-8000-000000000001');
 
-  update public.purchase_orders set approval_status='pending' where workspace_id='ws-a' and id=v_order;
+  insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_id,status,currency_code,created_by)
+    values(v_pending_order,'ws-a','Approved Supplier',v_supplier,'ordered','INR','00000000-0000-4000-8000-000000000001');
+  insert into public.purchase_order_items(workspace_id,purchase_order_id,stock_id,quantity_ordered,quantity_received,unit_cost,currency_code)
+    values('ws-a',v_pending_order,v_stock,10,0,5,'INR');
+  select approval_status into v_status from public.purchase_orders where workspace_id='ws-a' and id=v_pending_order;
+  if v_status<>'pending' then raise exception 'High-value PO should require approval: %',v_status; end if;
   begin
     insert into public.purchase_receipts(id,workspace_id,purchase_order_id,warehouse_id,idempotency_key,received_by)
-    values(gen_random_uuid(),'ws-a',v_order,'20000000-0000-4000-8000-000000000001',gen_random_uuid(),'00000000-0000-4000-8000-000000000001');
+    values(gen_random_uuid(),'ws-a',v_pending_order,'20000000-0000-4000-8000-000000000001',gen_random_uuid(),'00000000-0000-4000-8000-000000000001');
     raise exception 'Pending purchase order accepted a goods receipt';
   exception when check_violation then null;
   end;
-  v:=public.main_workspace_review_purchase_order('ws-a',v_order,'approved','Verified order');
+  v:=public.main_workspace_review_purchase_order('ws-a',v_pending_order,'approved','Verified order');
   if v->>'ok'<>'true' then raise exception 'PO approval failed: %',v; end if;
   select approval_status,approved_snapshot into v_status,v_snapshot
-    from public.purchase_orders where workspace_id='ws-a' and id=v_order;
+    from public.purchase_orders where workspace_id='ws-a' and id=v_pending_order;
   if v_status<>'approved' or jsonb_array_length(v_snapshot->'items')<>1 then
     raise exception 'Approved PO snapshot missing: %, %',v_status,v_snapshot;
   end if;
   begin
-    update public.purchase_orders set approved_snapshot='{}'::jsonb where workspace_id='ws-a' and id=v_order;
+    update public.purchase_orders set approved_snapshot='{}'::jsonb where workspace_id='ws-a' and id=v_pending_order;
     raise exception 'Approved PO snapshot was mutable';
   exception when check_violation then null;
   end;
