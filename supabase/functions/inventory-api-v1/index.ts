@@ -44,6 +44,10 @@ Deno.serve(async (request: Request) => {
   const params = new URL(request.url).searchParams;
   const limit = Math.min(200, Math.max(1, Number.parseInt(params.get("limit") || "50", 10) || 50));
   const cursor = params.get("cursor");
+  if (cursor && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(cursor)) {
+    return json({ ok: false, error: "invalid_cursor" }, 400);
+  }
+  const rateHeaders = { "X-RateLimit-Limit": "120", "X-RateLimit-Remaining": String(rate.remaining ?? 0) };
 
   if (pathname.endsWith("/v1/inventory/stock")) {
     if (!key.scopes?.includes("inventory:read")) return json({ ok: false, error: "scope_required", required_scope: "inventory:read" }, 403);
@@ -57,7 +61,7 @@ Deno.serve(async (request: Request) => {
     const rows = data || [];
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit);
-    return json({ ok: true, version: "v1", data: items, page: { limit, next_cursor: hasMore ? items[items.length - 1].id : null } }, 200, { "X-RateLimit-Remaining": String(rate.remaining ?? 0) });
+    return json({ ok: true, version: "v1", data: items, page: { limit, next_cursor: hasMore ? items[items.length - 1].id : null } }, 200, rateHeaders);
   }
 
   if (pathname.endsWith("/v1/procurement/purchase-orders")) {
