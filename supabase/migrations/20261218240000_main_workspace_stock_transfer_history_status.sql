@@ -8,6 +8,9 @@ update public.stock_transfers
 set status='completed',completed_at=coalesce(completed_at,created_at)
 where status is null or status not in ('completed','cancelled') or completed_at is null;
 
+alter table public.stock_transfers alter column completed_at set default now();
+alter table public.stock_transfers alter column completed_at set not null;
+
 alter table public.stock_transfers
   drop constraint if exists stock_transfers_status_check;
 alter table public.stock_transfers
