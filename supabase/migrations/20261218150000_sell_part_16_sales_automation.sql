@@ -1,5 +1,6 @@
 -- Part 16: extend the existing workspace automation engine with sales lifecycle events.
 -- Existing retries, dead-letter handling, schedules and escalation workers are reused.
+-- The existing process_main_workspace_automation_events worker consumes these outbox events.
 begin;
 
 alter table public.workspace_event_outbox drop constraint if exists workspace_event_outbox_event_type_check;
