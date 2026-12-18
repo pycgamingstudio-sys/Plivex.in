@@ -122,24 +122,9 @@ begin
     for update;
 
     if v_linked_lead_id is not null then
-      update public.leads
-      set stage=v_won_stage,updated_at=now()
-      where workspace_id=p_workspace_id and id=p_lead_id;
-
-      insert into public.lead_activities(
-        workspace_id,lead_id,activity_type,body,created_by
-      ) values (
-        p_workspace_id,p_lead_id,'note',
-        'Lead converted. Existing client '||v_client_id::text||
-        ' is already linked to lead '||v_linked_lead_id::text||
-        '; no duplicate client link was created.',
-        v_user
-      );
-
       return jsonb_build_object(
-        'ok',true,'client_id',v_client_id,'duplicate',true,
-        'linked_existing',true,'client_linked',false,
-        'already_linked_to_lead_id',v_linked_lead_id,'won_stage',v_won_stage
+        'ok',false,'reason','client_already_linked_to_another_lead',
+        'client_id',v_client_id,'already_linked_to_lead_id',v_linked_lead_id
       );
     end if;
 
