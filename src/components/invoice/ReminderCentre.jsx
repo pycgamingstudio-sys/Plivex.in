@@ -114,5 +114,6 @@ export default function ReminderCentre({ compact = false }) {
         </section>
       )}
 
+    {canConfirmReminders&&<WorkspaceEmailReadiness />}
   </section></PageShell>;
 }
