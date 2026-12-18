@@ -41,7 +41,7 @@ begin
   return jsonb_build_object('ok',false,'reason','warehouse_not_found');
  end if;
  select * into v_dest from public.stock where workspace_id=v_workspace and warehouse_id=p_to_warehouse_id
-  and ((v_source.sku is not null and sku=v_source.sku) or (v_source.sku is null and name=v_source.name and unit is not distinct from v_source.unit and coalesce(variant_label,'')=coalesce(v_source.variant_label,''))
+  and ((v_source.sku is not null and sku=v_source.sku) or (v_source.sku is null and name=v_source.name and unit is not distinct from v_source.unit and coalesce(variant_label,'')=coalesce(v_source.variant_label,'')))
   order by created_at limit 1 for update;
  insert into public.stock_transfers(workspace_id,from_warehouse_id,to_warehouse_id,idempotency_key,request_fingerprint,created_by)
  values(v_workspace,v_source.warehouse_id,p_to_warehouse_id,p_idempotency_key,v_fingerprint,v_user) returning * into v_transfer;
