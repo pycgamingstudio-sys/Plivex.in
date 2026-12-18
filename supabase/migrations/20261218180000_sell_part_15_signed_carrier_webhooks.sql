@@ -48,7 +48,9 @@ create or replace function public.service_record_carrier_tracking_event(
  p_location text,p_description text,p_payload_sha256 text
 ) returns jsonb language plpgsql security definer set search_path=pg_catalog,public
 as $function$
-declare v_f public.sales_fulfilments%rowtype;v_existing public.sales_fulfilment_tracking_events%rowtype;
+declare
+ v_f public.sales_fulfilments%rowtype;
+ v_existing public.sales_fulfilment_tracking_events%rowtype;
  v_state text;v_fingerprint text;v_id uuid;v_key uuid;
 begin
  if p_provider_event_id is null or length(p_provider_event_id) not between 1 and 180
