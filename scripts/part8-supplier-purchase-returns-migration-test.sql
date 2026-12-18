@@ -25,10 +25,15 @@ create table public.warehouses(
   id uuid primary key,workspace_id text not null references public.workspace_settings(workspace_id),
   name text not null,unique(workspace_id,id)
 );
-create table public.purchase_orders(
-  id uuid primary key,workspace_id text not null,supplier_name text not null,
-  supplier_reference text,status text not null default 'ordered',
+create table public.suppliers(
+  id uuid primary key,workspace_id text not null,supplier_name text not null,status text not null,
   unique(workspace_id,id)
+);
+create table public.purchase_orders(
+  id uuid primary key,workspace_id text not null,supplier_name text not null,supplier_id uuid,
+  supplier_reference text,status text not null default 'ordered',
+  unique(workspace_id,id),
+  foreign key(workspace_id,supplier_id) references public.suppliers(workspace_id,id)
 );
 create table public.purchase_order_items(
   id uuid primary key,workspace_id text not null,purchase_order_id uuid not null,stock_id uuid not null,
@@ -85,9 +90,12 @@ insert into public.stock(id,workspace_id,name,sku,quantity) values
 insert into public.warehouses(id,workspace_id,name) values
  ('20000000-0000-4000-8000-000000000001','ws-a','Main'),
  ('20000000-0000-4000-8000-000000000002','ws-b','Other');
-insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_reference) values
- ('30000000-0000-4000-8000-000000000001','ws-a','Approved Supplier','PO-1'),
- ('30000000-0000-4000-8000-000000000002','ws-b','Other Supplier','PO-2');
+insert into public.suppliers(id,workspace_id,supplier_name,status) values
+ ('90000000-0000-4000-8000-000000000001','ws-a','Approved Supplier','approved'),
+ ('90000000-0000-4000-8000-000000000002','ws-b','Other Supplier','approved');
+insert into public.purchase_orders(id,workspace_id,supplier_name,supplier_id,supplier_reference) values
+ ('30000000-0000-4000-8000-000000000001','ws-a','Approved Supplier','90000000-0000-4000-8000-000000000001','PO-1'),
+ ('30000000-0000-4000-8000-000000000002','ws-b','Other Supplier','90000000-0000-4000-8000-000000000002','PO-2');
 insert into public.purchase_order_items(id,workspace_id,purchase_order_id,stock_id,quantity_ordered,quantity_received,unit_cost) values
  ('40000000-0000-4000-8000-000000000001','ws-a','30000000-0000-4000-8000-000000000001','10000000-0000-4000-8000-000000000001',10,10,5),
  ('40000000-0000-4000-8000-000000000002','ws-b','30000000-0000-4000-8000-000000000002','10000000-0000-4000-8000-000000000002',7,7,8);
