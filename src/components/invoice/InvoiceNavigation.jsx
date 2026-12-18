@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom"
 import { useRole } from "@/lib/roles"
 
-const views = [
+const defaultViews = [
   ["All", "/workspace/sales"],
   ["Drafts", "/invoice-history?view=drafts"],
   ["History", "/invoice-history"],
@@ -13,8 +13,12 @@ const views = [
 export default function InvoiceNavigation() {
   const { pathname, search } = useLocation()
   const { canAccessRoute, canAccessTab } = useRole()
-  const current = pathname === "/invoice-history" && new URLSearchParams(search).get("view") === "drafts"
-    ? "/invoice-history?view=drafts" : ["/", "/dashboard"].includes(pathname) ? "/workspace/sales" : pathname
+  const searchParams = new URLSearchParams(search);
+  const reminderMode = pathname === "/workspace/reminders" || (pathname === "/invoice-history" && searchParams.get("view") === "reminders");
+  const views = reminderMode ? [["All", "/workspace/reminders"], ["History", "/invoice-history?view=reminders"]] : defaultViews;
+  const current = pathname === "/invoice-history" && searchParams.get("view") === "drafts"
+    ? "/invoice-history?view=drafts" : pathname === "/invoice-history" && searchParams.get("view") === "reminders"
+      ? "/invoice-history?view=reminders" : ["/", "/dashboard"].includes(pathname) ? "/workspace/sales" : pathname
   return <nav aria-label="Invoice workspace tabs" className="mb-3 flex flex-wrap gap-1 rounded-2xl border bg-card p-1.5">
     {views.map(([label, url]) => {
       const path = url.split("?")[0]
