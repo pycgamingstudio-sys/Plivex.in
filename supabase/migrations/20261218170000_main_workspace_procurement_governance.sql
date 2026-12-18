@@ -221,7 +221,7 @@ begin
   if v_order.approval_status<>'revision_requested' or v_order.approval_revision<>p_expected_revision then
     return jsonb_build_object('ok',false,'reason','purchase_order_revision_conflict');
   end if;
-  if v_order.created_by<>v_user and not public.has_ws_role(p_workspace_id,array['admin'::app_role]) then
+  if v_order.created_by<>v_user and not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role]) then
     return jsonb_build_object('ok',false,'reason','forbidden');
   end if;
   if exists(select 1 from public.purchase_order_items i
@@ -316,9 +316,12 @@ begin
   where q.workspace_id=p_workspace_id;
   select coalesce(jsonb_agg(jsonb_build_object('id',po.id,'supplier_name',po.supplier_name,
     'status',po.status,'approval_status',po.approval_status,'approval_revision',po.approval_revision,
-    'created_at',po.created_at,'approved_at',po.approved_at,
+    'created_by',po.created_by,'created_at',po.created_at,'approved_at',po.approved_at,
     'total',coalesce((select sum(i.quantity_ordered*i.unit_cost) from public.purchase_order_items i
-      where i.workspace_id=po.workspace_id and i.purchase_order_id=po.id),0)
+      where i.workspace_id=po.workspace_id and i.purchase_order_id=po.id),0),
+    'items',coalesce((select jsonb_agg(jsonb_build_object('id',i.id,'stock_id',i.stock_id,
+      'quantity_ordered',i.quantity_ordered,'unit_cost',i.unit_cost) order by i.id)
+      from public.purchase_order_items i where i.workspace_id=po.workspace_id and i.purchase_order_id=po.id),'[]'::jsonb)
   ) order by po.created_at desc),'[]'::jsonb) into v_orders
   from public.purchase_orders po where po.workspace_id=p_workspace_id;
   select coalesce(jsonb_agg(jsonb_build_object('id',b.id,'purchase_order_id',b.purchase_order_id,
