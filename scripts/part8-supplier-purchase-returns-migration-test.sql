@@ -39,7 +39,7 @@ create table public.purchase_orders(
   foreign key(workspace_id,supplier_id) references public.suppliers(workspace_id,id)
 );
 create table public.purchase_order_items(
-  id uuid primary key,workspace_id text not null,purchase_order_id uuid not null,stock_id uuid not null,
+  id uuid primary key default gen_random_uuid(),workspace_id text not null,purchase_order_id uuid not null,stock_id uuid not null,
   quantity_ordered numeric(18,4) not null,quantity_received numeric(18,4) not null default 0,
   unit_cost numeric(18,4) not null,currency_code text,unique(workspace_id,id),
   foreign key(workspace_id,purchase_order_id) references public.purchase_orders(workspace_id,id),
