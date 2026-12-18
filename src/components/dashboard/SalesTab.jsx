@@ -78,6 +78,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       const record = paymentDialog.record;
       const { data } = await db.functions.invoke("recordInvoicePayment", {
         invoiceId: record.id, amount: Number(values.amount), currencyCode: recordedCurrency(record),
+        countryCode: record.country_code || record.billing_country || user?.country_code || "",
         paymentDate: values.paymentDate, method: values.method, reference: values.reference,
         notes: values.notes, idempotencyKey: paymentDialog.idempotencyKey,
       });
