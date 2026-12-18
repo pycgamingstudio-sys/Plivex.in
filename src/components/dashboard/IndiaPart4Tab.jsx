@@ -21,9 +21,6 @@ export default function IndiaPart4Tab({ user, initialSub }) {
   const [batches,setBatches]=useState([]);
   const [transfers,setTransfers]=useState([]);
   const [transferItems,setTransferItems]=useState([]);
-  const [reservations,setReservations]=useState([]);
-  const [reservationQuantities,setReservationQuantities]=useState({});
-  const [reserveForm,setReserveForm]=useState({stockId:"",quantity:"",referenceType:"sales_order",referenceId:""});
   const [busy,setBusy]=useState(false);
   const [error,setError]=useState("");
   const [notice,setNotice]=useState("");
@@ -48,7 +45,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
 
   const refresh = useCallback(async () => {
     if (!workspaceId) return;
-    const tables=["warehouses","stock","purchase_orders","purchase_order_items","stock_movements","stock_transfers","stock_transfer_items","stock_reservations","inventory_batches"];
+    const tables=["warehouses","stock","purchase_orders","purchase_order_items","stock_movements","stock_transfers","stock_transfer_items","inventory_batches"];
     const results=await Promise.all(tables.map(async (table)=>{
       const {data,error}=await supabase.from(table).select("*").eq("workspace_id",workspaceId).order(table==="purchase_order_items"?"id":"created_at",{ascending:false}).limit(500);
       if(error) throw error;
@@ -56,7 +53,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     }));
     const m=Object.fromEntries(results);
     setWarehouses(m.warehouses);setStock(m.stock);setOrders(m.purchase_orders);
-    setOrderItems(m.purchase_order_items);setMovements(m.stock_movements);setTransfers(m.stock_transfers);setTransferItems(m.stock_transfer_items);setReservations(m.stock_reservations);setBatches(m.inventory_batches);
+    setOrderItems(m.purchase_order_items);setMovements(m.stock_movements);setTransfers(m.stock_transfers);setTransferItems(m.stock_transfer_items);setBatches(m.inventory_batches);
   },[workspaceId]);
 
   useEffect(()=>{
@@ -160,23 +157,6 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     },"Goods received and stock movement recorded.");
   };
 
-  const reserveStock=(e)=>{e.preventDefault();return run(async()=>{
-    if(!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(reserveForm.referenceId))throw new Error("Enter a valid Sales Order or reference UUID.");
-    const {data,error}=await supabase.rpc("india_part4_reserve_stock",{p_stock_id:reserveForm.stockId,p_quantity:Number(reserveForm.quantity),p_reference_type:reserveForm.referenceType,p_reference_id:reserveForm.referenceId,p_idempotency_key:newKey()});
-    if(error)throw error;if(!data?.ok)throw new Error(data?.reason==="insufficient_available_stock"?"Not enough available stock after existing reservations.":data?.reason||"Stock could not be reserved.");
-    setReserveForm({stockId:"",quantity:"",referenceType:"sales_order",referenceId:""});
-  },"Stock reserved atomically. Available quantity has been updated.");};
-  const fulfillReservation=(reservation)=>run(async()=>{
-    const remaining=Number(reservation.quantity)-Number(reservation.fulfilled_quantity)-Number(reservation.released_quantity);
-    const quantity=Number(reservationQuantities[reservation.id]||remaining);
-    const {data,error}=await supabase.rpc("india_part4_fulfill_stock_reservation",{p_reservation_id:reservation.id,p_quantity:quantity,p_idempotency_key:newKey()});
-    if(error)throw error;if(!data?.ok)throw new Error(data?.reason||"Reserved stock could not be fulfilled.");
-    setReservationQuantities(v=>({...v,[reservation.id]:""}));
-  },"Reserved stock fulfilled and an immutable stock movement was recorded.");
-  const releaseReservation=(reservation)=>run(async()=>{
-    const {data,error}=await supabase.rpc("india_part4_release_stock_reservation",{p_reservation_id:reservation.id,p_quantity:null,p_idempotency_key:newKey()});
-    if(error)throw error;if(!data?.ok)throw new Error(data?.reason||"Remaining reservation could not be released.");
-  },"Remaining stock reservation released.");
   const moveStock=(e)=>{
     e.preventDefault();
     return run(async()=>{
@@ -264,21 +244,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
         <div className="flex gap-2"><button className={primary} disabled={busy}>Save changes</button><button type="button" className={secondary} disabled={busy} onClick={()=>setWarehouseEditId("")}>Cancel</button></div>
       </form>}
       <div><div className="mb-2 flex items-end justify-between gap-3"><div><h3 className="text-base font-bold text-slate-900">Stock by location</h3><p className="text-xs text-slate-500">Current quantities, SKU details and reorder thresholds.</p></div><span className="text-xs text-slate-400">{stock.length} lines</span></div>
-        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[680px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Item","Warehouse","Quantity","Low-stock level","Status"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{stock.map(item=>{const low=Number(item.available_quantity??(Number(item.quantity||0)-Number(item.reserved_quantity||0)))<=Number(item.low_stock||0);return <tr key={item.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{item.name}{item.variant_label?<span className="ml-1 text-xs font-normal text-blue-700">· {item.variant_label}</span>:null}{item.barcode?<span className="block text-xs font-normal text-slate-400">{item.barcode}</span>:null}</td><td className="px-4 py-3 text-slate-500">{warehouses.find(w=>w.id===item.warehouse_id)?.name||"—"}</td><td className="px-4 py-3 text-xs tabular-nums"><span className="font-semibold">{item.quantity} {item.unit||""} on hand</span><span className="block text-slate-500">{Number(item.reserved_quantity||0)} reserved · {Number(item.available_quantity??(Number(item.quantity||0)-Number(item.reserved_quantity||0)))} available</span></td><td className="px-4 py-3 text-slate-500 tabular-nums">{item.low_stock}</td><td className="px-4 py-3">{low?<span className="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700">Reorder</span>:<span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">Healthy</span>}</td></tr>;})}</tbody></table>{!stock.length&&<p className="p-8 text-center text-sm text-slate-500">Stock records will appear here as products are added and received.</p>}</div>
-      <section className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
-        <div><h3 className="text-base font-bold text-slate-900">Reserve stock for a sales order</h3><p className="mt-1 text-xs text-slate-500">Reservations lock available quantity atomically. Over-allocation is rejected by the database.</p></div>
-        <form onSubmit={reserveStock} className="mt-3 grid gap-2 sm:grid-cols-2 lg:grid-cols-4">
-          <select required className={field} value={reserveForm.stockId} onChange={e=>setReserveForm(v=>({...v,stockId:e.target.value}))}><option value="">Select stock item</option>{stock.map(item=><option key={item.id} value={item.id}>{item.name} · {item.sku||"No SKU"} · available {item.available_quantity??(item.quantity-item.reserved_quantity)}</option>)}</select>
-          <input required className={field} type="number" min="0.0001" step="0.0001" placeholder="Quantity to reserve" value={reserveForm.quantity} onChange={e=>setReserveForm(v=>({...v,quantity:e.target.value}))}/>
-          <select className={field} value={reserveForm.referenceType} onChange={e=>setReserveForm(v=>({...v,referenceType:e.target.value}))}><option value="sales_order">Sales order</option><option value="manual">Manual allocation</option></select>
-          <input required className={field} placeholder="Sales order / reference UUID" value={reserveForm.referenceId} onChange={e=>setReserveForm(v=>({...v,referenceId:e.target.value.trim()}))}/>
-          <button className={primary+" sm:col-span-2 lg:col-span-4"} disabled={busy||!stock.length}>Reserve available stock</button>
-        </form>
-      </section>
-      <section className="mt-5 rounded-xl border border-slate-200 bg-white p-4">
-        <div><h3 className="text-base font-bold text-slate-900">Reserved items</h3><p className="mt-1 text-xs text-slate-500">Partially fulfil reserved quantities or release the remaining allocation. Each fulfilment creates an immutable stock movement.</p></div>
-        <div className="mt-3 overflow-x-auto"><table className="w-full min-w-[1000px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Item","Warehouse","Reference","Reserved","Fulfilled","Released","Remaining","Status","Actions"].map(label=><th key={label} className="px-3 py-3 text-left">{label}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{reservations.map(reservation=>{const remaining=Number(reservation.quantity)-Number(reservation.fulfilled_quantity)-Number(reservation.released_quantity);const item=stock.find(row=>row.id===reservation.stock_id);return <tr key={reservation.id}><td className="px-3 py-3 font-semibold">{item?.sku||"No SKU"} · {productName(reservation.stock_id)}</td><td className="px-3 py-3">{warehouses.find(row=>row.id===reservation.warehouse_id)?.name||"—"}</td><td className="px-3 py-3 font-mono text-xs">{reservation.reference_type} · {String(reservation.reference_id).slice(0,8)}</td><td className="px-3 py-3 tabular-nums">{reservation.quantity}</td><td className="px-3 py-3 tabular-nums">{reservation.fulfilled_quantity}</td><td className="px-3 py-3 tabular-nums">{reservation.released_quantity}</td><td className="px-3 py-3 tabular-nums">{remaining}</td><td className="px-3 py-3 capitalize">{reservation.status.replaceAll("_"," ")}</td><td className="px-3 py-3">{remaining>0?<div className="flex min-w-[210px] gap-1"><input aria-label="Partial fulfilment quantity" className={field+" w-20"} type="number" min="0.0001" max={remaining} step="0.0001" value={reservationQuantities[reservation.id]??""} onChange={e=>setReservationQuantities(v=>({...v,[reservation.id]:e.target.value}))} placeholder={String(remaining)}/><button type="button" className={primary} disabled={busy} onClick={()=>fulfillReservation(reservation)}>Fulfil</button><button type="button" className={secondary} disabled={busy} onClick={()=>releaseReservation(reservation)}>Release</button></div>:<span className="text-xs text-slate-400">Closed</span>}</td></tr>;})}</tbody></table>{!reservations.length&&<p className="p-8 text-center text-sm text-slate-500">No stock is reserved yet. Select an item and allocate it to a sales order to see it here.</p>}</div>
-      </section>
+        <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white shadow-sm"><table className="w-full min-w-[680px] text-sm"><thead className="bg-[#F5F8FF] text-[10px] font-bold uppercase tracking-wider text-slate-500"><tr>{["Item","Warehouse","Quantity","Low-stock level","Status"].map(x=><th key={x} className="px-4 py-3 text-left">{x}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{stock.map(item=>{const low=Number(item.quantity||0)<=Number(item.low_stock||0);return <tr key={item.id} className="hover:bg-blue-50/30"><td className="px-4 py-3 font-semibold">{item.name}{item.variant_label?<span className="ml-1 text-xs font-normal text-blue-700">· {item.variant_label}</span>:null}{item.barcode?<span className="block text-xs font-normal text-slate-400">{item.barcode}</span>:null}</td><td className="px-4 py-3 text-slate-500">{warehouses.find(w=>w.id===item.warehouse_id)?.name||"—"}</td><td className="px-4 py-3 font-semibold tabular-nums">{item.quantity} {item.unit||""}</td><td className="px-4 py-3 text-slate-500 tabular-nums">{item.low_stock}</td><td className="px-4 py-3">{low?<span className="rounded-full bg-rose-50 px-2 py-1 text-[10px] font-bold text-rose-700">Reorder</span>:<span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-bold text-emerald-700">Healthy</span>}</td></tr>;})}</tbody></table>{!stock.length&&<p className="p-8 text-center text-sm text-slate-500">Stock records will appear here as products are added and received.</p>}</div>
       </div>
     </>}
 
