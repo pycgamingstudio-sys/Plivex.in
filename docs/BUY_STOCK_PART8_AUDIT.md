@@ -20,7 +20,7 @@
 - Added regression assertions for workspace-context propagation and paginated reads.
 - Replaced the branch's shorter Part 4 migration test with the more complete version present on `main`, retaining its privilege, workspace-isolation and immutable-event assertions.
 - Replaced the first-page-only 500-row reads with workspace-filtered 1,000-row range pagination across the seven parent data sources. The UI now loads subsequent pages until the source returns a short page; this removes the prior hard 500-row truncation but still loads the full result set into browser memory.
-- Exact-head CI for commit `40169f786d577215592a4d75d66a9c3055920c9e` is running; final results must be checked after the latest code changes.
+- CI was running for the code-equivalent pre-merge commit `0210771aa73b36070f138c4e1680012e871424e3`; a fresh exact-head run is required after the ancestry merge and audit update.
 
 ## Confirmed remaining gaps — not yet implemented
 
