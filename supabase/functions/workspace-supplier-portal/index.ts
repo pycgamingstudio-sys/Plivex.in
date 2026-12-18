@@ -41,6 +41,26 @@ async function sendInvite(email:string,name:string,link:string){
  }
  return "copy_link";
 }
+async function issueInvite(ctx:any,supplierId:string,name:string,email:string){
+ const now=new Date().toISOString(),expires=new Date(Date.now()+7*86400000).toISOString();
+ const {error:revokeError}=await ctx.admin.from("supplier_invitation_tokens").update({revoked_at:now})
+  .eq("workspace_id",ctx.workspaceId).eq("supplier_id",supplierId).is("used_at",null).is("revoked_at",null);
+ if(revokeError)throw new Error("SUPPLIER_INVITE_ROTATION_FAILED");
+ const raw=newToken();
+ const {error:tokenError}=await ctx.admin.from("supplier_invitation_tokens").insert({
+  workspace_id:ctx.workspaceId,supplier_id:supplierId,token_hash:await sha(raw),expires_at:expires,created_by:ctx.user.id
+ });
+ if(tokenError)throw new Error("SUPPLIER_INVITE_CREATE_FAILED");
+ const base=(Deno.env.get("PLIVEX_APP_URL")||"https://plivex.in").replace(/\/$/,"");
+ const link=base+"/supplier-onboarding/"+raw;
+ const provider=await sendInvite(email,name,link);
+ const {error:auditError}=await ctx.admin.from("workspace_audit_events").insert({
+  workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.invitation_created",
+  entity_type:"supplier",entity_id:supplierId,metadata:{email,provider,expires_at:expires}
+ });
+ if(auditError)throw new Error("SUPPLIER_INVITE_AUDIT_FAILED");
+ return {ok:true,supplierId,inviteUrl:link,expiresAt:expires,emailProvider:provider};
+}
 async function publicPreview(admin:any,secret:string){
  if(secret.length<30)throw new Error("INVITE_NOT_FOUND");
  const {data:invite,error}=await admin.from("supplier_invitation_tokens").select("id,workspace_id,supplier_id,expires_at,used_at,revoked_at").eq("token_hash",await sha(secret)).maybeSingle();
@@ -71,48 +91,54 @@ Deno.serve(async(req:Request)=>{
    if(submitError||!submitted?.ok)throw new Error(submitted?.reason||"SUPPLIER_SUBMIT_FAILED");
    return json({ok:true},200,origin);
   }
-  const ctx=await context(req);
-  if(action==="purchase.directory"){
-   if(!["admin","manager","accountant"].includes(ctx.role))throw new Error("ACCESS_DENIED");
-   const {data,error}=await ctx.admin.from("suppliers")
-    .select("id,supplier_name,contact_email,payment_terms,tax_country_code")
-    .eq("workspace_id",ctx.workspaceId).eq("status","approved")
-    .order("supplier_name",{ascending:true}).limit(500);
-   if(error)throw new Error("SUPPLIER_DIRECTORY_FAILED");
-   return json({ok:true,suppliers:data||[]},200,origin);
-  }
-  if(!canManage(ctx.role))throw new Error("ACCESS_DENIED");
+  const ctx=await context(req);if(!canManage(ctx.role))throw new Error("ACCESS_DENIED");
   if(action==="invite.list"){
-   const {data,error}=await ctx.admin.from("suppliers").select("id,supplier_name,contact_email,phone,tax_country_code,tax_id,address,payment_terms,status,submitted_at,reviewed_at,review_note,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(100);
-   if(error)throw new Error("SUPPLIER_LIST_FAILED");return json({ok:true,suppliers:data||[]},200,origin);
+   const [{data:suppliers,error},{data:tokens,error:tokenError}]=await Promise.all([
+    ctx.admin.from("suppliers").select("id,supplier_name,contact_email,phone,tax_country_code,tax_id,address,payment_terms,status,submitted_at,reviewed_at,review_note,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(100),
+    ctx.admin.from("supplier_invitation_tokens").select("supplier_id,expires_at,used_at,revoked_at,created_at").eq("workspace_id",ctx.workspaceId).order("created_at",{ascending:false}).limit(500)
+   ]);
+   if(error||tokenError)throw new Error("SUPPLIER_LIST_FAILED");
+   const latest=new Map();
+   for(const token of tokens||[])if(!latest.has(token.supplier_id)){
+    const state=token.used_at?"used":token.revoked_at?"revoked":new Date(token.expires_at).getTime()<=Date.now()?"expired":"active";
+    latest.set(token.supplier_id,{state,expiresAt:token.expires_at,usedAt:token.used_at,revokedAt:token.revoked_at});
+   }
+   return json({ok:true,suppliers:(suppliers||[]).map(s=>({...s,invitation:latest.get(s.id)||null}))},200,origin);
   }
   if(action==="invite.create"){
    const name=clean(body.supplierName,200),email=clean(body.email,254).toLowerCase();
    if(name.length<2||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new Error("INVALID_SUPPLIER");
+   const {data:existing,error:existingError}=await ctx.admin.from("suppliers").select("id,status").eq("workspace_id",ctx.workspaceId).eq("contact_email",email).maybeSingle();
+   if(existingError)throw new Error("SUPPLIER_LOOKUP_FAILED");
    let supplier:any;
-   const {data:existing}=await ctx.admin.from("suppliers").select("id,status").eq("workspace_id",ctx.workspaceId).eq("contact_email",email).maybeSingle();
    if(existing){
     if(["approved","archived"].includes(existing.status))throw new Error("SUPPLIER_ALREADY_EXISTS");
-    const {data,error}=await ctx.admin.from("suppliers").update({supplier_name:name,status:"invited",updated_at:new Date().toISOString()}).eq("id",existing.id).select("id").single();
+    if(existing.status==="submitted")throw new Error("SUPPLIER_REVIEW_PENDING");
+    const {data,error}=await ctx.admin.from("suppliers").update({supplier_name:name,status:"invited",updated_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("id",existing.id).select("id").single();
     if(error)throw new Error("SUPPLIER_UPDATE_FAILED");supplier=data;
    }else{
     const {data,error}=await ctx.admin.from("suppliers").insert({workspace_id:ctx.workspaceId,supplier_name:name,contact_email:email,status:"invited",created_by:ctx.user.id}).select("id").single();
     if(error)throw new Error("SUPPLIER_CREATE_FAILED");supplier=data;
    }
-   await ctx.admin.from("supplier_invitation_tokens").update({revoked_at:new Date().toISOString()}).eq("supplier_id",supplier.id).is("used_at",null).is("revoked_at",null);
-   const raw=newToken(),expires=new Date(Date.now()+7*86400000).toISOString();
-   const {error:tokenError}=await ctx.admin.from("supplier_invitation_tokens").insert({workspace_id:ctx.workspaceId,supplier_id:supplier.id,token_hash:await sha(raw),expires_at:expires,created_by:ctx.user.id});
-   if(tokenError)throw new Error("SUPPLIER_INVITE_CREATE_FAILED");
-   const base=(Deno.env.get("PLIVEX_APP_URL")||"https://plivex.in").replace(/\/$/,""),link=base+"/supplier-onboarding/"+raw;
-   const provider=await sendInvite(email,name,link);
-   await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.invitation_created",entity_type:"supplier",entity_id:supplier.id,metadata:{email,provider,expires_at:expires}});
-   return json({ok:true,supplierId:supplier.id,inviteUrl:link,expiresAt:expires,emailProvider:provider},200,origin);
+   return json(await issueInvite(ctx,supplier.id,name,email),200,origin);
+  }
+  if(action==="invite.resend"){
+   const supplierId=clean(body.supplierId,64);
+   const {data:supplier,error}=await ctx.admin.from("suppliers").select("id,supplier_name,contact_email,status")
+    .eq("workspace_id",ctx.workspaceId).eq("id",supplierId).maybeSingle();
+   if(error||!supplier)throw new Error("SUPPLIER_NOT_FOUND");
+   if(!["invited","rejected"].includes(supplier.status))throw new Error(supplier.status==="submitted"?"SUPPLIER_REVIEW_PENDING":"SUPPLIER_CANNOT_BE_REINVITED");
+   const {data:updated,error:updateError}=await ctx.admin.from("suppliers").update({status:"invited",updated_at:new Date().toISOString()})
+    .eq("workspace_id",ctx.workspaceId).eq("id",supplierId).in("status",["invited","rejected"]).select("id").maybeSingle();
+   if(updateError||!updated)throw new Error("SUPPLIER_UPDATE_FAILED");
+   return json(await issueInvite(ctx,supplier.id,supplier.supplier_name,supplier.contact_email),200,origin);
   }
   if(action==="invite.revoke"){
    const supplierId=clean(body.supplierId,64);
    const {data,error}=await ctx.admin.from("supplier_invitation_tokens").update({revoked_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("supplier_id",supplierId).is("used_at",null).is("revoked_at",null).select("id");
    if(error||!data?.length)throw new Error("INVITE_NOT_FOUND");
-   await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.invitation_revoked",entity_type:"supplier",entity_id:supplierId,metadata:{}});
+   const {error:auditError}=await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.invitation_revoked",entity_type:"supplier",entity_id:supplierId,metadata:{}});
+   if(auditError)throw new Error("SUPPLIER_INVITE_AUDIT_FAILED");
    return json({ok:true},200,origin);
   }
   if(action==="supplier.review"){
@@ -120,7 +146,8 @@ Deno.serve(async(req:Request)=>{
    if(!status)throw new Error("INVALID_REVIEW");
    const {data,error}=await ctx.admin.from("suppliers").update({status,reviewed_by:ctx.user.id,reviewed_at:new Date().toISOString(),review_note:clean(body.reviewNote,1000)||null,updated_at:new Date().toISOString()}).eq("workspace_id",ctx.workspaceId).eq("id",supplierId).eq("status","submitted").select("id").maybeSingle();
    if(error||!data)throw new Error("SUPPLIER_REVIEW_FAILED");
-   await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.profile_"+status,entity_type:"supplier",entity_id:supplierId,metadata:{review_note:clean(body.reviewNote,1000)}});
+   const {error:auditError}=await ctx.admin.from("workspace_audit_events").insert({workspace_id:ctx.workspaceId,actor_id:ctx.user.id,action:"supplier.profile_"+status,entity_type:"supplier",entity_id:supplierId,metadata:{review_note:clean(body.reviewNote,1000)}});
+   if(auditError)throw new Error("SUPPLIER_REVIEW_AUDIT_FAILED");
    return json({ok:true},200,origin);
   }
   throw new Error("UNKNOWN_ACTION");
