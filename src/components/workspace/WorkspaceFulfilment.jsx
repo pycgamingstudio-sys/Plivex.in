@@ -15,6 +15,8 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [carrierWebhook, setCarrierWebhook] = useState(null);
+  const [webhookBusy, setWebhookBusy] = useState(false);
   const retries = useRef(new Map());
   const canClose = role === "admin" || role === "manager";
   const canInspectReturns = canClose || role === "storekeeper";
@@ -65,6 +67,34 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     }
   };
 
+  const createCarrierWebhook = async () => {
+    setWebhookBusy(true); setError(""); setNotice("");
+    try {
+      const { data: authData, error: authError } = await supabase.auth.getUser();
+      if (authError || !authData?.user?.id) throw new Error("Sign in again before creating a carrier webhook.");
+      const { data, error: rpcError } = await supabase.rpc("main_workspace_create_webhook_subscription", {
+        p_workspace_id: workspaceId, p_user_id: authData.user.id, p_provider_key: "custom",
+        p_label: "Carrier tracking updates", p_event_types: ["carrier.tracking_updated"],
+      });
+      if (rpcError) throw rpcError;
+      if (!data?.ok || !data.secret || !data.subscription_id) throw new Error(data?.error || "Carrier webhook could not be created.");
+      setCarrierWebhook({
+        subscriptionId: data.subscription_id, secret: data.secret,
+        endpoint: import.meta.env.VITE_SUPABASE_URL + "/functions/v1/carrier-webhook",
+      });
+      setNotice("Carrier webhook created. Copy the signing secret now; it is shown only once.");
+    } catch (failure) { setError(failure.message || "Carrier webhook could not be created."); }
+    finally { setWebhookBusy(false); }
+  };
+
+  const copyCarrierWebhook = async () => {
+    if (!carrierWebhook) return;
+    try {
+      await navigator.clipboard.writeText(JSON.stringify(carrierWebhook, null, 2));
+      setNotice("Carrier webhook endpoint and one-time secret copied.");
+    } catch { setError("Clipboard access is unavailable. Copy the displayed endpoint, subscription ID and secret manually."); }
+  };
+
   const selectedStock=stock.find(item=>item.id===selectedStockId);
   const create = event => {
     event.preventDefault();
@@ -82,6 +112,19 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
   return <section className="rounded-2xl border bg-white p-4 sm:p-5">
     <h2 className="font-semibold">Warehouse fulfilment</h2>
     <p className="mt-1 text-xs text-slate-600">Reserve and ship stock by warehouse. Use a separate order reference from any delivery challan that already reserves these units.</p>
+    {(role === "admin" || role === "manager") && <div className="mt-3 rounded-xl border border-slate-200 bg-slate-50 p-3">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><h3 className="text-sm font-semibold">Signed carrier tracking updates</h3><p className="mt-1 text-xs text-slate-500">Create a one-time HMAC webhook secret for normalized carrier status events.</p></div>
+        <button type="button" className={button} disabled={webhookBusy} onClick={createCarrierWebhook}>Enable carrier webhook</button>
+      </div>
+      {carrierWebhook && <div className="mt-3 space-y-2 text-xs">
+        <p className="break-all"><strong>Endpoint:</strong> {carrierWebhook.endpoint}</p>
+        <p className="break-all"><strong>Subscription ID:</strong> {carrierWebhook.subscriptionId}</p>
+        <p className="break-all"><strong>One-time signing secret:</strong> {carrierWebhook.secret}</p>
+        <button type="button" className={button} onClick={copyCarrierWebhook}>Copy setup details</button>
+        <button type="button" className={button} onClick={()=>setCarrierWebhook(null)}>Hide secret</button>
+        <p className="text-slate-500">Store the secret in your carrier adapter. The webhook requires an HMAC-SHA256 signature and a unique provider event ID.</p>
+      </div>}
+    </div>}
     <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={create}>
       <label className="text-xs">Warehouse<select value={warehouseId} required className={field} onChange={event => {setWarehouseId(event.target.value);setSelectedStockId("");}}>
         <option value="">Choose warehouse</option>
