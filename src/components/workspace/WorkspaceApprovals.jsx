@@ -71,6 +71,9 @@ export default function WorkspaceApprovals() {
       setRequests([]);
       setPolicies([]);
       setCanConfigure(false);
+      setCanDelegate(false);
+      setDelegations([]);
+      setMembers([]);
       setError(messageOf(queue.loadError));
       setLoading(false);
       return;
