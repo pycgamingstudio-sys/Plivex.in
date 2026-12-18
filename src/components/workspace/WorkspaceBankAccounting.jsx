@@ -1,3 +1,4 @@
+import { useBrandedDialog } from "@/components/ui/branded-dialog";
 import { useCallback,useEffect,useState } from "react";
 import WorkspaceEntityReports from "./WorkspaceEntityReports";
 import { useAuth } from "@/lib/AuthContext";
@@ -8,9 +9,25 @@ import { matchesPdfStatementBalances } from "@/global/banking/pdf-statement-tabl
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm";
 const button="rounded-lg bg-blue-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
 const outline="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
+async function loadAccountingPeriods(workspaceId) {
+ const {data,error}=await supabase.rpc("main_workspace_list_accounting_periods",{p_workspace_id:workspaceId});
+ // Only older installations without the monthly RPC use named periods.
+ if(error?.code==="PGRST202") {
+  const legacy=await supabase.from("workspace_accounting_periods")
+   .select("id,period_name,period_start,period_end,status,closed_at")
+   .eq("workspace_id",workspaceId).order("period_start",{ascending:false}).limit(100);
+  return legacy.error ? null : {mode:"named",rows:legacy.data};
+ }
+ if(error || data?.ok!==true || !Array.isArray(data.periods)) return null;
+ return {mode:"monthly",rows:data.periods};
+}
+
 export default function WorkspaceBankAccounting(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;const baseCurrency=user?.currency_code||"";
  const [data,setData]=useState({bank_accounts:[],imports:[],transactions:[],chart_accounts:[]});const [allocationInvoices,setAllocationInvoices]=useState([]);const [allocationBills,setAllocationBills]=useState([]);const [allocationDrafts,setAllocationDrafts]=useState({});const [adjustments,setAdjustments]=useState([]);const [adjustmentDrafts,setAdjustmentDrafts]=useState({});const [adjustmentOpenId,setAdjustmentOpenId]=useState(null);const [partyBalances,setPartyBalances]=useState(null);const [partyAging,setPartyAging]=useState(null);const [journals,setJournals]=useState([]);const [rates,setRates]=useState([]);const [fx,setFx]=useState([]);const [periods,setPeriods]=useState([]);const [periodForm,setPeriodForm]=useState({name:"",start:"",end:""});
+ const {confirm}=useBrandedDialog();
+ const [periodMode,setPeriodMode]=useState("loading");
+ const [month,setMonth]=useState("");
  const [accountForm,setAccountForm]=useState({bank:"",name:"",last4:"",currency:baseCurrency,chart:"",opening:"0"});
  const [statement,setStatement]=useState({account:"",start:"",end:"",opening:"0",closing:"0"});const [file,setFile]=useState(null);const [importRequestKey,setImportRequestKey]=useState(null);
  const [journal,setJournal]=useState({date:new Date().toISOString().slice(0,10),description:"Manual journal entry",debitAccount:"",creditAccount:"",amount:"",currency:baseCurrency});
@@ -20,7 +37,12 @@ export default function WorkspaceBankAccounting(){
  const isPdf=/\.pdf$/i.test(file?.name||"");
  const [previewSnapshot,setPreview]=useState(null);
  const preview=previewSnapshot?.file===file&&previewSnapshot?.dateFormat===dateFormat?previewSnapshot.result:null;
- const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(data.reason||"Accounting request failed.");return data;};
+ const rpc=async(name,args)=>{const {data,error}=await supabase.rpc(name,args);if(error)throw error;if(data?.ok===false)throw new Error(({
+  period_not_completed:"Choose a month that has already ended.",
+  unposted_journals_exist:"Post or resolve draft journals before closing this month.",
+  posted_journal_unbalanced:"Review unbalanced journals before closing this month.",
+  period_journal_totals_unbalanced:"Review the monthly debit and credit totals before closing."
+ })[data.reason]||data.reason||"Accounting request failed.");return data;};
  const load=useCallback(async()=>{
   if(!workspaceId)return;
   const [b,j,r,f,p,a,v,adj]=await Promise.all([
@@ -28,14 +50,14 @@ export default function WorkspaceBankAccounting(){
    rpc("main_workspace_list_journal_entries",{p_workspace_id:workspaceId}),
    rpc("main_workspace_list_fx_rates",{p_workspace_id:workspaceId}),
    rpc("main_workspace_fx_reconciliation",{p_workspace_id:workspaceId}),
-   supabase.from("workspace_accounting_periods").select("id,period_name,period_start,period_end,status,closed_at,close_note").eq("workspace_id",workspaceId).order("period_start",{ascending:false}).limit(100),
+   loadAccountingPeriods(workspaceId),
    rpc("main_workspace_list_bank_allocation_invoices",{p_workspace_id:workspaceId}),
    ["admin","accountant"].includes(user?.role)?rpc("main_workspace_list_bank_allocation_bills",{p_workspace_id:workspaceId}):Promise.resolve({bills:[]}),
     supabase.from("bank_reconciliation_adjustments").select("id,import_id,adjustment_minor,currency_code,reason,created_at,created_by").eq("workspace_id",workspaceId).order("created_at",{ascending:false}).limit(100)
   ]);
-  if(p.error)throw p.error;if(adj.error)throw adj.error;
+  if(adj.error)throw adj.error;
   if(!Array.isArray(j?.entries)) throw new Error("Could not load journal entries. Please reload the page.");
-  setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setAdjustments(adj.data||[]);setAllocationInvoices(a.invoices||[]);setAllocationBills(v.bills||[]);setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);setPeriods(p.data||[]);
+  setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setAdjustments(adj.data||[]);setAllocationInvoices(a.invoices||[]);setAllocationBills(v.bills||[]);setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);setPeriods(p?.rows||[]);setPeriodMode(p?.mode||"unavailable");
   try{const reconciliation=await rpc("main_workspace_party_balance_reconciliation",{p_workspace_id:workspaceId});setPartyBalances(reconciliation);}catch{setPartyBalances(null);}
   try{const aging=await rpc("main_workspace_party_balance_aging",{p_workspace_id:workspaceId});setPartyAging(aging);}catch{setPartyAging(null);}
  },[workspaceId,user?.role]);
@@ -85,6 +107,18 @@ export default function WorkspaceBankAccounting(){
  const createJournal=e=>{e.preventDefault();const amount=Number(journal.amount);return run(()=>rpc("main_workspace_create_journal_entry",{p_workspace_id:workspaceId,p_entry_date:journal.date,p_description:journal.description,p_currency_code:journal.currency,p_idempotency_key:crypto.randomUUID(),p_lines:[{account_id:journal.debitAccount,debit:amount,credit:0,memo:"Debit"},{account_id:journal.creditAccount,debit:0,credit:amount,memo:"Credit"}]}),"Balanced journal draft created. Post it after review.");};
  const postJournal=id=>run(()=>rpc("main_workspace_post_journal_entry",{p_workspace_id:workspaceId,p_entry_id:id}),"Journal entry posted.");
  const saveFx=e=>{e.preventDefault();return run(()=>rpc("main_workspace_save_fx_rate",{p_workspace_id:workspaceId,p_from_currency:fxForm.from,p_to_currency:fxForm.to,p_rate:Number(fxForm.rate),p_effective_date:fxForm.date,p_source:fxForm.source}),"FX rate snapshot saved.");};
+ const closeMonth=async event=>{
+  event.preventDefault();
+  if(busy || !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return;
+  const start=month+"-01";
+  const end=new Date(Date.UTC(Number(month.slice(0,4)),Number(month.slice(5)),0)).toISOString().slice(0,10);
+  if(!await confirm("Close "+start+" through "+end+"? Confirm all statements are reconciled and approvals are complete. Closing locks journal changes.",{title:"Review accounting month",confirmLabel:"Close month"})) return;
+  await run(async()=>{
+   const result=await rpc("main_workspace_close_accounting_period",{p_workspace_id:workspaceId,p_period_start:start,p_period_end:end,p_notes:"Reviewed and closed from Main Workspace accounting."});
+   if(result?.ok!==true || result.status!=="closed") throw new Error("The server did not confirm the accounting close.");
+   setMonth("");
+  },"Accounting month closed.");
+ };
  const createPeriod=e=>{e.preventDefault();return run(async()=>{const result=await rpc("main_workspace_create_accounting_period",{p_workspace_id:workspaceId,p_period_name:periodForm.name,p_period_start:periodForm.start,p_period_end:periodForm.end});if(result?.ok===false)throw new Error(result.reason||"Could not create accounting period.");setPeriodForm({name:"",start:"",end:""});},"Accounting period created.");};
  const closePeriod=id=>run(async()=>{const result=await rpc("main_workspace_close_accounting_period",{p_workspace_id:workspaceId,p_period_id:id,p_close_note:"Reviewed and closed from Main Workspace accounting."});if(result?.ok===false)throw new Error(result.reason==="period_has_open_items"?("Close blocked: "+(result.unreconciled_statements||0)+" unreconciled statements, "+(result.draft_journals||0)+" draft journals, "+(result.pending_approvals||0)+" pending approvals."):result.reason||"Could not close period.");},"Accounting period closed and audit record saved.");
  if(!["admin","manager","accountant"].includes(user?.role))return null;
@@ -128,8 +162,14 @@ export default function WorkspaceBankAccounting(){
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Accounting period control</h2></div>
    <p className="mt-1 text-xs text-slate-500">Close periods only after every statement is reconciled, draft journals are resolved and pending approvals are cleared. Closed periods reject later journal and statement writes at the database boundary.</p>
-   {["admin","accountant"].includes(user?.role)&&<form onSubmit={createPeriod} className="mt-4 grid gap-2 sm:grid-cols-4"><input className={field} required maxLength={80} placeholder="Period name (e.g. FY 2026)" value={periodForm.name} onChange={e=>setPeriodForm(v=>({...v,name:e.target.value}))}/><input className={field} required type="date" value={periodForm.start} onChange={e=>setPeriodForm(v=>({...v,start:e.target.value}))}/><input className={field} required type="date" value={periodForm.end} min={periodForm.start||undefined} onChange={e=>setPeriodForm(v=>({...v,end:e.target.value}))}/><button className={button} disabled={busy}>Create period</button></form>}
-   <div className="mt-3 space-y-2">{periods.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span><strong>{p.period_name}</strong> · {p.period_start} to {p.period_end} · {p.status}{p.closed_at?" · closed "+new Date(p.closed_at).toLocaleString():""}</span>{p.status==="open"&&["admin","accountant"].includes(user?.role)&&<button className={outline} disabled={busy} onClick={()=>closePeriod(p.id)}>Review & close</button>}</div>)}{!periods.length&&<p className="text-xs text-slate-500">No accounting periods created yet.</p>}</div>
+   {periodMode==="unavailable"&&<p role="alert">Accounting periods could not be loaded. <button className={outline} onClick={()=>load().catch(e=>setError(e.message))}>Retry</button></p>}
+   {periodMode==="monthly"&&user?.role==="admin"&&<form onSubmit={closeMonth} className="mt-4 flex flex-wrap items-end gap-2">
+    <label className="text-xs">Completed month<input type="month" required className={field} value={month} onChange={e=>setMonth(e.target.value)}/></label>
+    <button disabled={busy||!month} className={button}>Review &amp; close month</button>
+   </form>}
+   {periodMode==="named"&&<>
+   {["admin","accountant"].includes(user?.role)&&<form onSubmit={createPeriod} className="mt-4 grid gap-2 sm:grid-cols-4"><input className={field} required maxLength={80} placeholder="Period name (e.g. FY 2026)" value={periodForm.name} onChange={e=>setPeriodForm(v=>({...v,name:e.target.value}))}/><input className={field} required type="date" value={periodForm.start} onChange={e=>setPeriodForm(v=>({...v,start:e.target.value}))}/><input className={field} required type="date" value={periodForm.end} min={periodForm.start||undefined} onChange={e=>setPeriodForm(v=>({...v,end:e.target.value}))}/><button className={button} disabled={busy}>Create period</button></form>}</>}
+   <div className="mt-3 space-y-2">{periods.map(p=><div key={p.id} className="flex flex-wrap items-center justify-between gap-2 border-t py-2 text-xs"><span>{p.period_name&&<strong>{p.period_name} · </strong>}{p.period_start} to {p.period_end} · {p.status}{p.closed_at?" · closed "+new Date(p.closed_at).toLocaleString():""}</span>{p.status==="open"&&["admin","accountant"].includes(user?.role)&&<button className={outline} disabled={busy} onClick={()=>closePeriod(p.id)}>Review & close</button>}</div>)}{["named","monthly"].includes(periodMode)&&!periods.length&&<p className="text-xs text-slate-500">No accounting periods created yet.</p>}</div>
   </section>
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><ArrowLeftRight className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">FX rates & reconciliation</h2></div>
