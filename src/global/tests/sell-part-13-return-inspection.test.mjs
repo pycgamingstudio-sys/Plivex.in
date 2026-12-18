@@ -11,6 +11,8 @@ test("customer return persists per-line evidence linked to the issued credit not
   assert.match(migration, /credit_note_id/);
   assert.match(migration, /rma_number text/);
   assert.match(migration, /sales_fulfilment_returns_rma_number_uidx/);
+  assert.match(migration, /immutable audit payload/);
+  assert.match(migration, /on conflict\(workspace_id,return_id,fulfilment_line_id\) do nothing/);
 });
 
 test("inspection requires exact quantity reconciliation and records saleable, quarantine and write-off", () => {
