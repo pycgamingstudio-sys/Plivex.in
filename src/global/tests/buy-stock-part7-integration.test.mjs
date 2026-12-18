@@ -4,17 +4,19 @@ import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
 
-const [tab, counts, serials, quality, logistics, intelligence, countSql, qualitySql, logisticsSql, procurementSql] = await Promise.all([
+const [tab, counts, serials, quality, logistics, intelligence, supplierReturns, countSql, qualitySql, logisticsSql, procurementSql, supplierReturnSql] = await Promise.all([
   read("../../components/dashboard/IndiaPart4Tab.jsx"),
   read("../../components/workspace/WorkspaceInventoryCounts.jsx"),
   read("../../components/workspace/WorkspaceSerialTraceability.jsx"),
   read("../../components/workspace/WorkspaceBatchQualityControls.jsx"),
   read("../../components/workspace/WorkspaceWarehouseLogistics.jsx"),
   read("../../components/workspace/WorkspaceInventoryIntelligence.jsx"),
+  read("../../components/workspace/WorkspaceSupplierPurchaseReturns.jsx"),
   read("../../../supabase/migrations/20261217150000_main_workspace_stock_count_register.sql"),
   read("../../../supabase/migrations/20261218090000_main_workspace_batch_quality_audit.sql"),
   read("../../../supabase/migrations/20261218120000_main_workspace_warehouse_logistics.sql"),
   read("../../../supabase/migrations/20261217130000_main_workspace_procurement_supplier_po_hardening.sql"),
+  read("../../../supabase/migrations/20261218160000_main_workspace_supplier_purchase_returns.sql"),
 ]);
 
 test("all Buy & Stock capabilities remain integrated in the existing Inventory & Procurement workspace", () => {
@@ -97,4 +99,16 @@ test("intelligence is advisory only and never submits a purchase order automatic
   assert.doesNotMatch(intelligence, /supabase\.rpc|supabase\.from/);
   assert.match(tab, /supplierId:"",supplier:"",reference:"",expected:"",notes:""/);
   assert.match(tab, /setShowOrderForm\(true\)/);
+});
+test("supplier returns are receipt-scoped, idempotent and post negative stock movements", () => {
+  assert.match(tab, /\["returns","Supplier returns"/);
+  assert.match(tab, /WorkspaceSupplierPurchaseReturns user=\{workspaceUser\}/);
+  assert.match(supplierReturns, /main_workspace_list_purchase_returns/);
+  assert.match(supplierReturns, /main_workspace_create_purchase_return/);
+  assert.match(supplierReturns, /supplier credit note fields are reference evidence only/i);
+  assert.match(supplierReturnSql, /return_exceeds_received_quantity/);
+  assert.match(supplierReturnSql, /purchase_return_items/);
+  assert.match(supplierReturnSql, /'supplier_return',-v_quantity/);
+  assert.match(supplierReturnSql, /pg_advisory_xact_lock/);
+  assert.match(supplierReturnSql, /has_ws_role\(p_workspace_id,array\['admin'::app_role,'manager'::app_role\]\)/);
 });
