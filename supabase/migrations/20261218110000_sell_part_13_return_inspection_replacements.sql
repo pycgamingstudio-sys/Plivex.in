@@ -54,7 +54,7 @@ create table if not exists public.sales_return_replacements (
   unique(workspace_id,return_id),
   unique(workspace_id,idempotency_key),
   foreign key(workspace_id,return_id) references public.sales_fulfilment_returns(workspace_id,id) on delete restrict,
-  foreign key(workspace_id,fulfilment_id) references public.sales_fulfilments(workspace_id,id) on delete restrict,
+  foreign key(workspace_id,fulfilment_id) references public.sales_fulfilments(workspace_id,id) on delete restrict
 );
 
 alter table public.sales_fulfilment_return_lines enable row level security;
@@ -66,7 +66,7 @@ create policy sales_fulfilment_return_lines_deny_client on public.sales_fulfilme
 create policy sales_return_line_inspections_deny_client on public.sales_return_line_inspections for all to anon,authenticated using(false) with check(false);
 create policy sales_return_replacements_deny_client on public.sales_return_replacements for all to anon,authenticated using(false) with check(false);
 
-create function public.main_workspace_record_fulfilment_return(
+create or replace function public.main_workspace_record_fulfilment_return(
   p_workspace_id text,p_fulfilment_id uuid,p_credit_note_number text,p_items jsonb,
   p_tax_amount numeric,p_reason text,p_idempotency_key uuid
 ) returns jsonb language plpgsql security definer
