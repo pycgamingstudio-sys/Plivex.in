@@ -394,3 +394,40 @@ test("service catalog explains invalid entries and saves a corrected service", a
   await expect(page.getByText("Sample repair")).toBeVisible();
   await expect(page.getByText("₹250.00")).toBeVisible();
 });
+
+test("bank accounting loads monthly periods and confirms a full month before closing", async ({ page }) => {
+  await mockWorkspace(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const closes = [];
+  let directReads = 0;
+  await page.route(origin + "/rest/v1/workspace_accounting_periods**", route => {
+    directReads++;
+    return route.fulfill({ status: 400, json: { code: "42703" } });
+  });
+  await page.route(origin + "/rest/v1/rpc/main_workspace_list_journal_entries", route =>
+    route.fulfill({ json: { entries: [] } }));
+  await page.route(origin + "/rest/v1/rpc/main_workspace_list_accounting_periods", route =>
+    route.fulfill({ json: { ok: true, periods: [
+      { id: "prior", status: "closed", period_start: "2024-01-01", period_end: "2024-01-31" },
+    ] } }));
+  await page.route(origin + "/rest/v1/rpc/main_workspace_close_accounting_period", route => {
+    closes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ok: true, status: "closed" } });
+  });
+  await page.goto("/platform/finance/bank-accounting");
+  await expect(page.getByText(/2024-01-01 to 2024-01-31/)).toBeVisible();
+  await page.getByLabel("Completed month").fill("2024-02");
+  const review = page.getByRole("button", { name: "Review & close month" });
+  await review.click();
+  const dialog = page.getByRole("dialog", { name: "Review accounting month" });
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  expect(closes).toHaveLength(0);
+  await review.click();
+  await dialog.getByRole("button", { name: "Close month" }).click();
+  await expect(page.getByText("Accounting month closed.")).toBeVisible();
+  expect(closes).toHaveLength(1);
+  expect(closes[0]).toMatchObject({
+    p_workspace_id: "branding-test-workspace", p_period_start: "2024-02-01", p_period_end: "2024-02-29",
+  });
+  expect(directReads).toBe(0);
+});
