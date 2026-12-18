@@ -51,9 +51,17 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     if (!workspaceId) return;
     const tables=["warehouses","stock","purchase_orders","purchase_order_items","stock_movements","stock_transfers","inventory_batches"];
     const results=await Promise.all(tables.map(async (table)=>{
-      const {data,error}=await supabase.from(table).select("*").eq("workspace_id",workspaceId).order(table==="purchase_order_items"?"id":"created_at",{ascending:false}).limit(500);
-      if(error) throw error;
-      return [table,data||[]];
+      const orderColumn=table==="purchase_order_items"?"id":"created_at";
+      const rows=[];
+      for(let offset=0;;offset+=1000){
+        const {data,error}=await supabase.from(table).select("*").eq("workspace_id",workspaceId)
+          .order(orderColumn,{ascending:table==="purchase_order_items"})
+          .range(offset,offset+999);
+        if(error) throw error;
+        rows.push(...(data||[]));
+        if(!data||data.length<1000) break;
+      }
+      return [table,rows];
     }));
     const m=Object.fromEntries(results);
     setWarehouses(m.warehouses);setStock(m.stock);setOrders(m.purchase_orders);
@@ -213,7 +221,7 @@ export default function IndiaPart4Tab({ user, initialSub }) {
     {error&&<p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice&&<p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{notice}</p>}
     {tab==="counts"&&<WorkspaceInventoryCounts user={workspaceUser} warehouses={warehouses} stock={stock}/>}
-    {tab==="logistics"&&<WorkspaceWarehouseLogistics user={user} warehouses={warehouses} stock={stock}/>}
+    {tab==="logistics"&&<WorkspaceWarehouseLogistics user={workspaceUser} warehouses={warehouses} stock={stock}/>}
     {tab==="traceability"&&<div className="space-y-4"><WorkspaceSerialTraceability/><WorkspaceBatchQualityControls user={workspaceUser}/></div>}
     {tab==="intelligence"&&<WorkspaceInventoryIntelligence stock={stock} movements={movements} orders={orders} orderItems={orderItems} suppliers={suppliers} user={workspaceUser} onUseReorderSuggestion={useReorderSuggestion} />}
 
