@@ -21,7 +21,8 @@
 | PO approval and revision | `WorkspaceProcurementGovernance.jsx`, `20261218170000_main_workspace_procurement_governance.sql` | New POs default to pending approval; receiving is blocked until approval; approved snapshots and order lines are frozen while receipt quantity updates remain allowed; revision requests can be resubmitted with optimistic revision checks. |
 | Supplier quotation capture | Procurement control centre and Part 8 governance migration | Approved-supplier quote capture stores currency, item quantity, unit price, tax, lead time and terms; comparison register displays captured quotes without FX conversion. |
 | Supplier bill match | Procurement control centre and Part 8 governance migration | Records PO total, received value and bill total; flags currency/amount variances. This is a procurement control result, not an accounting posting. |
-| Governance regression coverage | `supabase/tests/main-workspace-procurement-governance.integration.sql`, `scripts/part8-supplier-purchase-returns-migration-test.sql` | Migration replay script now includes runtime checks for the pending-receipt gate, approval snapshot immutability, quote creation, bill matching, revision resubmission and approved-line immutability. CI job is wired to run the script. |
+| Governance regression coverage | `supabase/tests/main-workspace-procurement-governance.integration.sql`, `scripts/part8-supplier-purchase-returns-migration-test.sql` | Migration replay script includes runtime checks for the pending-receipt gate, approval snapshot immutability, quote decisions, bill matching, revision resubmission and approved-line immutability. |
+| Read-only Inventory API v1 | `supabase/functions/inventory-api-v1/index.ts`, `WorkspaceInventoryApiAccess.jsx`, API migration and docs | Admin-issued workspace-scoped keys are SHA-256 hashed, one-time displayed and revocable; scopes separate stock and PO reads; edge endpoint uses key validation, per-key 120/minute rate limit and cursor pagination. No write endpoints. CI migration replay and Deno entrypoint type-check are configured. |
 | Branch reconciliation | GitHub compare `main...feat/buy-stock-tab` | `ahead_by=90`, `behind_by=0`; merge base equals current `main` SHA `1e3c6045396c95d1a6d9535f45afdae3f5188983`. |
 
 ## Remaining Part 8 implementation gaps
@@ -33,7 +34,7 @@ These are not claimed as delivered:
 3. Bill-line matching and a dedicated variance-resolution workflow. Current matching compares aggregate PO value, received value and declared bill total.
 4. Supplier returns, credit-note linkage and auditable disposition.
 5. Server-side aggregation/cursor pagination for very large tenants; browser-side range pagination still accumulates parent records in memory.
-6. Versioned public inventory APIs, scoped API credentials, signed/replay-safe webhooks and ERP/POS/e-commerce adapters.
+6. Signed/replay-safe outbound webhooks and ERP/POS-specific adapters. A read-only v1 API and scoped API credentials now exist; write scopes are intentionally not exposed.
 7. Enterprise multi-entity/delegated facility permissions beyond the existing workspace membership model.
 8. Repeatable high-volume/concurrency benchmarks, cross-tenant security tests, import dry-runs and backup/restore drills.
 9. Full Parts 1–7 acceptance trace to exact source history, migration replay evidence and authenticated end-to-end browser tests.
@@ -42,7 +43,8 @@ These are not claimed as delivered:
 
 - Part 8 governance migration replay is included in `scripts/part8-supplier-purchase-returns-migration-test.sql` and the dedicated CI job.
 - Latest branch commit: `7ba9b4aa1a670e2513feabb442a21b4b8069b26f` (refresh this value after any subsequent edit).
-- CI status is pending verification on the exact latest commit.
+- Latest branch commit at this audit edit: `a5114557d2517ce9247945cc20a14765109d9200`.
+- GitHub Actions runs are queued/pending for the current branch head; exact-head green results are still required.
 - In that run, the Part 4 and Part 5 migration test steps had completed successfully; the corresponding jobs had not yet fully completed at the time of the snapshot.
 - Build and global test steps had completed successfully up to the in-progress job steps shown by GitHub; the overall CI result was not yet final.
 - The branch is a proposal only. No production migration, production data mutation, Edge Function deployment or PR merge was performed.
