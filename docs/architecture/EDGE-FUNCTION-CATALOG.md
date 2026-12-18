@@ -2,11 +2,11 @@
 
 **Snapshot:** Integrated Part 2–5 branch, inspected 2026-12-18. Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
-There are **69 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
+There are **71 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 
 ## Entry points and gateway JWT configuration
 
-- `verify_jwt = false` is explicitly configured for nine handlers. Each has a documented handler-level authentication contract; see comments in `supabase/config.toml` and the handler itself.
+- `verify_jwt = false` is explicitly configured for eleven handlers. Each has a documented handler-level authentication contract; see comments in `supabase/config.toml` and the handler itself.
 - `verify_jwt = true` is explicit for twelve handlers.
 - All remaining functions have no per-function override in `supabase/config.toml`; the Supabase platform default applies. This table does not replace inspection of the deployed project configuration.
 
@@ -18,12 +18,14 @@ There are **69 top-level function entrypoints**. A folder name is an externally 
 | `assistant-confirm` | Nova | true — explicit |
 | `cashfree-return` | Payments | false — handler verification required |
 | `cashfree-webhook` | Payments | false — handler verification required |
+| `carrier-webhook` | Sales & fulfilment | false — per-subscription HMAC verified in handler |
 | `confirm-payment-reminder` | Utility / integration | platform default — no override |
 | `create-cashfree-order` | Payments | true — explicit |
 | `create-paddle-transaction` | Payments | platform default — no override |
 | `create-payu-order` | Payments | platform default — no override |
 | `create-phonepe-order` | Payments | platform default — no override |
 | `dynamic-api` | Utility / integration | platform default — no override |
+| `einvoice-webhook` | Sales & compliance | false — per-subscription HMAC verified in handler |
 | `ensure-owner-role` | Team & access | platform default — no override |
 | `get-access-status` | Utility / integration | platform default — no override |
 | `get-team-presence` | Team & access | platform default — no override |
@@ -89,6 +91,8 @@ There are **69 top-level function entrypoints**. A folder name is an externally 
 | --- | --- |
 | `cashfree-webhook` | Cashfree HMAC webhook signature. |
 | `cashfree-return` | Signed opaque order ID followed by server-to-server Cashfree verification. |
+| `carrier-webhook` | Per-subscription HMAC-SHA256 signature; the handler resolves a unique workspace/carrier/tracking match. |
+| `einvoice-webhook` | Per-subscription HMAC-SHA256 signature; the handler verifies the configured provider record before recording a result. |
 | `global-supplier-portal` | Single-use hashed public tokens for portal actions; management actions validate Supabase JWT in-handler. |
 | `nova-scheduled-runner` | Private random cron secret is checked in-handler; browser JWT is not accepted as scheduler authorization. |
 | `agti-source-watch` | GitHub OIDC signature, issuer, audience, repository, main ref and exact scheduled workflow identity. |
