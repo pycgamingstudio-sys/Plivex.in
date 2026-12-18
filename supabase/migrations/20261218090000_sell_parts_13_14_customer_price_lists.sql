@@ -367,7 +367,10 @@ begin
       where d.workspace_id=l.workspace_id and d.price_list_id=l.id)
   ) order by l.priority desc,l.created_at desc),'[]'::jsonb) into v_rows
   from public.sales_price_lists l where l.workspace_id=p_workspace_id;
-  return jsonb_build_object('ok',true,'price_lists',v_rows);
+  return jsonb_build_object('ok',true,'price_lists',v_rows,
+    'policy',(select jsonb_build_object('minimum_margin_percent',minimum_margin_percent,
+      'max_discount_percent',max_discount_percent,'require_approval_below_margin',require_approval_below_margin)
+      from public.sales_pricing_policies where workspace_id=p_workspace_id));
 end;
 $function$;
 
