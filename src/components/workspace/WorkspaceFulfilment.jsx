@@ -10,6 +10,7 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
   const [stock, setStock] = useState([]);
   const [draftInvoices, setDraftInvoices] = useState([]);
   const [warehouseId, setWarehouseId] = useState("");
+  const [selectedStockId,setSelectedStockId] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -20,16 +21,16 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     const [fulfilments, locations, items, invoices] = await Promise.all([
       supabase.rpc("main_workspace_list_fulfilments", { p_workspace_id: workspaceId }),
       supabase.from("warehouses").select("id,name").eq("workspace_id", workspaceId).eq("is_active", true).order("name"),
-      supabase.from("stock").select("id,name,warehouse_id").eq("workspace_id", workspaceId).order("name").limit(500),
+      supabase.rpc("main_workspace_list_stock_availability", { p_workspace_id: workspaceId }),
       canClose ? supabase.from("invoices").select("id,number,client_name").eq("workspace_id", workspaceId)
         .eq("is_draft", true).is("fulfilment_id", null).order("created_at", { ascending: false }).limit(100) : Promise.resolve({ data: [] }),
     ]);
-    if (fulfilments.error || locations.error || items.error || !fulfilments.data?.ok) {
+    if (fulfilments.error || locations.error || items.error || !fulfilments.data?.ok || !items.data?.ok) {
       throw new Error("Could not load stock fulfilment.");
     }
     setRecords(fulfilments.data.fulfilments);
     setWarehouses(locations.data || []);
-    setStock(items.data || []);
+    setStock(items.data?.items || []);
     setDraftInvoices(invoices.data || []);
   }, [workspaceId, canClose]);
 
@@ -60,9 +61,12 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     }
   };
 
+  const selectedStock=stock.find(item=>item.id===selectedStockId);
   const create = event => {
     event.preventDefault();
     const values = new FormData(event.currentTarget);
+    const quantity=Number(values.get("quantity"));
+    if(!selectedStock || !Number.isFinite(quantity) || quantity<=0 || quantity>Number(selectedStock.available)){setError("Requested quantity exceeds available stock. Check On-hand, Reserved and Available values.");return;}
     act("main_workspace_create_fulfilment", {
       p_warehouse_id: warehouseId,
       p_source_document_type: "manual_order",
@@ -75,19 +79,20 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
     <h2 className="font-semibold">Warehouse fulfilment</h2>
     <p className="mt-1 text-xs text-slate-600">Reserve and ship stock by warehouse. Use a separate order reference from any delivery challan that already reserves these units.</p>
     <form className="mt-3 grid gap-2 sm:grid-cols-2" onSubmit={create}>
-      <label className="text-xs">Warehouse<select value={warehouseId} required className={field} onChange={event => setWarehouseId(event.target.value)}>
+      <label className="text-xs">Warehouse<select value={warehouseId} required className={field} onChange={event => {setWarehouseId(event.target.value);setSelectedStockId("");}}>
         <option value="">Choose warehouse</option>
         {warehouses.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
       </select></label>
-      <label className="text-xs">Stock item<select key={warehouseId} name="stock" required className={field}>
+      <label className="text-xs">Stock item<select key={warehouseId} name="stock" required className={field} value={selectedStockId} onChange={event=>setSelectedStockId(event.target.value)}>
         <option value="">Choose stock item</option>
-        {stock.filter(item => item.warehouse_id === warehouseId).map(item => <option key={item.id} value={item.id}>{item.name}</option>)}
+        {stock.filter(item => item.warehouse_id === warehouseId).map(item => <option key={item.id} value={item.id} disabled={Number(item.available)<=0}>{item.name} · On-hand {item.on_hand} · Reserved {item.reserved} · Available {item.available}</option>)}
       </select></label>
       <label className="text-xs">Order reference<input required name="reference" className={field} maxLength={120} /></label>
-      <label className="text-xs">Quantity<input required name="quantity" className={field} type="number" min="0.000001" step="0.000001" /></label>
-      <button className={button} disabled={busy}>Reserve stock</button>
+      <label className="text-xs">Quantity<input required name="quantity" className={field} type="number" min="0.000001" max={selectedStock?.available??undefined} step="0.000001" /></label>
+      <button className={button} disabled={busy||!selectedStock||Number(selectedStock.available)<=0}>Reserve stock</button>
     </form>
 
+    <div className="mt-4 overflow-x-auto"><h3 className="text-sm font-semibold">Stock availability</h3><table className="mt-2 w-full min-w-[420px] text-xs"><thead><tr className="border-b text-left text-slate-500"><th className="py-2">Item</th><th>Warehouse</th><th>On-hand</th><th>Reserved</th><th>Available</th></tr></thead><tbody>{stock.map(item=><tr key={item.id} className="border-b border-slate-100"><td className="py-2">{item.name}</td><td>{warehouses.find(warehouse=>warehouse.id===item.warehouse_id)?.name||"—"}</td><td className="tabular-nums">{item.on_hand}</td><td className="tabular-nums">{item.reserved}</td><td className={"tabular-nums font-semibold "+(Number(item.available)<=0?"text-red-700":"text-emerald-700")}>{item.available}</td></tr>)}</tbody></table></div>
     <div className="mt-4 space-y-3">
       {records.map(record => <article key={record.id} className="space-y-2 rounded-lg border p-3 text-xs">
         <p className="font-semibold">{record.reference} · {record.warehouse} · {record.status.replaceAll("_", " ")}</p>

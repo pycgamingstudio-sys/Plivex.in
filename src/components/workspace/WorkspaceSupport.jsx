@@ -53,6 +53,7 @@ export default function WorkspaceSupport() {
   const [templates, setTemplates] = useState([]);
   const [members, setMembers] = useState([]);
   const [customers, setCustomers] = useState([]);
+  const [customerChoice, setCustomerChoice] = useState(customerId);
   const [context, setContext] = useState({ messages: [], tags: [], invoices: [], orders: [], customer: null });
   const [reply, setReply] = useState("");
   const [revision, setRevision] = useState(0);
@@ -65,6 +66,7 @@ export default function WorkspaceSupport() {
   const selected = tickets.find(ticket => ticket.id === select);
 
   useEffect(() => { if (requested) setSelect(requested); }, [requested]);
+  useEffect(() => { setCustomerChoice(customerId); }, [customerId]);
   useEffect(() => {
     if (!workspaceId) return;
     let active = true;
@@ -158,10 +160,10 @@ export default function WorkspaceSupport() {
     {error && <p role="alert" className="text-sm text-red-700">{error}</p>}
     <form onSubmit={simpleForm("create_ticket")} className="grid gap-3 rounded-xl border bg-white p-3 sm:grid-cols-2">
       <label>Subject<input required name="subject" maxLength={160} className={field} /></label>
-      {canManage ? <label>Customer (optional)<select name="customer_id" defaultValue={customerId || ""} className={field}><option value="">No customer linked</option>{customers.map(customer=><option key={customer.id} value={customer.id}>{customer.name}{customer.company?" · "+customer.company:""}</option>)}</select></label> : customerId && <input type="hidden" name="customer_id" value={customerId} />}
+      {canManage ? <label className="block">Customer (optional)<CustomerCombobox customers={customers} value={customerChoice} onChange={setCustomerChoice}/></label> : customerId && <input type="hidden" name="customer_id" value={customerId} />}
       <label>Priority<select name="priority" defaultValue="normal" className={field}>
         {["low", "normal", "high", "urgent"].map(priority => <option key={priority}>{priority}</option>)}</select></label>
-      <label className="sm:col-span-2">Initial note<textarea name="body" maxLength={6000} className={field} /></label>
+      <label className="sm:col-span-2">Description / Initial message<textarea name="body" required minLength={3} maxLength={6000} className={field} /></label>
       <Button disabled={busy}>Create ticket</Button>
     </form>
     {canManage && <details className="rounded-xl border p-3">
@@ -241,4 +243,38 @@ export default function WorkspaceSupport() {
       <RecordTasks type="ticket" id={selected.id} />
     </section>}
   </PageShell>;
+}
+
+
+function CustomerCombobox({ customers, value, onChange }) {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const selected = customers.find(customer => customer.id === value);
+  const visible = customers.filter(customer =>
+    [customer.name, customer.company].join(" ").toLowerCase().includes(query.trim().toLowerCase())
+  ).slice(0, 30);
+  return <div className="relative mt-1" onBlur={event=>{if(!event.currentTarget.contains(event.relatedTarget))setOpen(false);}}>
+    <input
+      type="search"
+      className={field}
+      value={open ? query : (selected ? [selected.name, selected.company].filter(Boolean).join(" · ") : "")}
+      placeholder="Search customers by name or company…"
+      aria-label="Search customer choices"
+      aria-expanded={open}
+      onFocus={() => { setQuery(""); setOpen(true); }}
+      onChange={event => { setQuery(event.target.value); setOpen(true); }}
+      onKeyDown={event => { if (event.key === "Escape") setOpen(false); }}
+    />
+    <input type="hidden" name="customer_id" value={value || ""}/>
+    {open && <div role="listbox" aria-label="Customer choices" className="absolute z-30 mt-1 max-h-56 w-full origin-top overflow-y-auto rounded-xl border border-slate-200 bg-white p-1 shadow-xl animate-in fade-in slide-in-from-top-1 duration-150">
+      <button type="button" className="w-full rounded-lg px-3 py-2 text-left text-xs text-slate-500 hover:bg-slate-50" onClick={() => { onChange(""); setQuery(""); setOpen(false); }}>No customer linked</button>
+      {visible.map(customer => <button key={customer.id} type="button" role="option" aria-selected={customer.id === value}
+        className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-blue-50"
+        onClick={() => { onChange(customer.id); setQuery(""); setOpen(false); }}>
+        <span className="block font-medium text-slate-800">{customer.name}</span>
+        {customer.company && <span className="block text-xs text-slate-500">{customer.company}</span>}
+      </button>)}
+      {!visible.length && <p className="px-3 py-3 text-xs text-slate-500">No matching customers.</p>}
+    </div>}
+  </div>;
 }

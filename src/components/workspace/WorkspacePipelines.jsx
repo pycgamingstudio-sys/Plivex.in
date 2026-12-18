@@ -27,7 +27,7 @@ function scenarioRows(deals=[]){
   return [...currencies.values()].sort((a,b)=>a.currency_code.localeCompare(b.currency_code));
 }
 function Forecast({report}) {
-  return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<div><p>No open deals are available for this forecast yet.</p><Link className="mt-2 inline-flex rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white" to="/workspace">Open workspace to add a lead</Link></div>;
+  return report?.currencies?.length?<ul>{report.currencies.map(row=><li key={row.currency_code || "unknown"}>{money(row.weighted,row.currency_code)} · {row.deals} deals</li>)}</ul>:<div><p>No open deals are available for this forecast yet.</p><Link className="mt-2 inline-flex rounded-lg bg-blue-700 px-3 py-2 text-sm font-semibold text-white" to="/crm">Open Leads to add a lead</Link></div>;
 }
 export function ForecastCard({ home = false, onRetry } = {}) {
   const {user}=useAuth();
@@ -133,6 +133,6 @@ export default function WorkspacePipelines() {
         {report.deals?.some(d=>d.kind==="open" && d.expected_close && d.expected_close<new Date().toISOString().slice(0,10)) && <aside className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm text-amber-900"><strong>Deal risk alerts</strong>{report.deals.filter(d=>d.kind==="open" && d.expected_close && d.expected_close<new Date().toISOString().slice(0,10)).map(d=><p key={d.lead_id}>{d.name}: expected close date passed ({d.expected_close}). Review the next action.</p>)}</aside>}</section>
       <section className={panel}><h2>Forecast by salesperson</h2>{!report.owners?.length?<p>No assigned deals.</p>:report.owners.map(r=><p key={String(r.owner_id)+r.currency_code}>{owner(r.owner_id)} · {money(r.weighted,r.currency_code)} · {r.deals} deals</p>)}</section>
       {pipeline && <section className={panel}><h2>Funnel conversion</h2>{state.funnel.map(r=><p key={r.stage}>{r.stage} · {r.entered} of {r.total} deals reached this stage ({r.total?Math.round(r.entered*100/r.total):0}%)</p>)}</section>}
-      <section className={panel}><h2>Lost reasons</h2>{!report.losses?.length?<div><p>No lost deals recorded.</p><Link className="mt-2 inline-flex text-sm font-semibold text-blue-700 underline" to="/workspace">Open CRM workspace</Link></div>:report.losses.map(r=><p key={r.lost_reason}>{r.lost_reason} · {r.deals}</p>)}</section>
+      <section className={panel}><h2>Lost reasons</h2>{!report.losses?.length?<div><p>No lost deals recorded.</p><Link className="mt-2 inline-flex text-sm font-semibold text-blue-700 underline" to="/crm">Open Leads</Link></div>:report.losses.map(r=><p key={r.lost_reason}>{r.lost_reason} · {r.deals}</p>)}</section>
     </>}</PageShell>;
 }

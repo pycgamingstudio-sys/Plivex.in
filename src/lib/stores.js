@@ -8,7 +8,7 @@ import { invoiceSaveSignature } from "@/global/tax/invoice-save-signature.js";
 // and the business profile) now live on the server. They are loaded once after
 // sign-in into an in-memory cache (hydrateWorkspaceData) so every screen can keep
 // reading them synchronously, and every change is written through to the backend.
-// Everything else (templates, activity feed, drafts, settings) stays in the browser.
+// Activity feed, drafts and settings stay in the browser; invoice templates are workspace records.
 // Every record is namespaced under invoicepulse:u:<tenantId>:<base> so that
 // invoices, clients, expenses and workspace state can NEVER leak, merge or be
 // cross-visible between different authenticated users on the same device.
@@ -118,6 +118,10 @@ const MAPPERS = {
   services: {
     toUi: (r) => ({ id: r.id, name: str(r.name), rate: num(r.rate), currencyCode: str(r.currency_code).toUpperCase(), gstRate: num(r.gst_rate), description: str(r.description) }),
     toDb: (i) => ({ name: str(i.name), rate: num(i.rate), gst_rate: num(i.gstRate), description: str(i.description) }),
+  },
+  templates: {
+    toUi: (r) => ({ id: r.id, name: str(r.name), taxRate: num(r.tax_rate), currency: str(r.display_currency).toUpperCase(), notes: str(r.notes), terms: str(r.terms) }),
+    toDb: (i) => ({ name: str(i.name).slice(0, 120), tax_rate: num(i.taxRate), display_currency: str(i.currency).toUpperCase(), notes: str(i.notes).slice(0, 2000), terms: str(i.terms).slice(0, 4000) }),
   },
   leads: {
     toUi: (r) => ({ id: r.id, name: str(r.name), phone: str(r.phone), email: str(r.email), company: str(r.company), source: str(r.source), requirement: str(r.requirement), value: num(r.value), currencyCode: str(r.currency_code).toUpperCase(), stage: str(r.stage), score: num(r.score), nextFollowUpAt: str(r.next_follow_up_at), ownerId: str(r.owner_id), lostReason: str(r.lost_reason), activityTimeline: Array.isArray(r.activity_timeline) ? r.activity_timeline : [] }),
@@ -299,6 +303,13 @@ async function syncInvoices(prev, next) {
 
 async function syncProfile(next) {
   await api.functions.invoke("workspaceRecords", { table: "business_profile", action: "upsert", values: profileToDb(next) });
+}
+
+export function loadLegacyList(key) {
+  try { const value = localStorage.getItem(tenantKey(key)); const parsed = value ? JSON.parse(value) : []; return Array.isArray(parsed) ? parsed : []; } catch { return []; }
+}
+export function clearLegacyList(key) {
+  try { localStorage.removeItem(tenantKey(key)); } catch { /* best effort */ }
 }
 
 export function loadList(key, opts = {}) {

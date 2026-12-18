@@ -83,7 +83,7 @@ export default function ReminderCentre({ compact = false }) {
   return <PageShell title="Reminders" subtitle="Review payment reminders and open their invoice history or settings." icon={BellRing} group="sell"><section>
     <InvoiceNavigation />
     <nav aria-label="Reminder destinations" className="my-4 flex flex-wrap gap-4 text-sm font-semibold text-primary">
-      {canAccessRoute("/invoice-history") && <Link to="/invoice-history">Reminder history by invoice</Link>}
+      {canAccessRoute("/invoice-history") && <Link to="/invoice-history?view=reminders">Reminder history by invoice</Link>}
       {canAccessRoute("/settings") && <Link to="/settings" state={{ moduleId: "email" }}>{user?.country_code === "IN" ? "Auto-reminder settings" : "Email integrations"}</Link>}
     </nav>
     {readError ? <ErrorState message="Could not load pending reminders." onRetry={() => setReload(value => value + 1)} /> :
@@ -96,7 +96,7 @@ export default function ReminderCentre({ compact = false }) {
               <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><BellRing className="h-4 w-4" /></span>
               <div><h3 className="text-sm font-bold text-slate-900">Payment Reminder Centre</h3><p className="text-[11px] text-slate-500">Review unpaid invoices before sending an email.</p></div>
             </div>
-            <Link to="/invoice-history" className="text-xs font-semibold text-[#123BB0]">View history</Link>
+            <Link to="/invoice-history?view=reminders" className="text-xs font-semibold text-[#123BB0]">View reminder history</Link>
           </div>
           {reminderNotice && <p role={reminderNotice === "Reminder email sent." ? "status" : "alert"} className="plivex-review-feedback mt-3 px-3 py-2 text-xs">{reminderNotice}</p>}
           {reminderLoading && reminderItems.length === 0 ? <p role="status" aria-busy="true" className="plivex-review-feedback mt-3 px-3 py-2 text-xs">Checking reminders…</p> : reminderItems.length === 0 ? (

@@ -49,7 +49,7 @@ export default function Settings() {
       </div>
       <div className="mt-4"><WorkspaceCountrySettings lockCountry={true} /></div>
       <PlatformTaxPublisherCard />
-      {APP_EDITION === "global" || user?.country_code !== "IN" ? <div className="mt-4 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><p id="module-email" tabIndex={-1} style={{ scrollMarginTop: "9rem" }} className="text-sm font-semibold">Email integrations</p><p className="mt-1 text-xs text-muted-foreground">Invoice emails use Brevo when BREVO_API_KEY is configured, otherwise Resend. Add the provider key and MAIL_FROM in Supabase Edge Function secrets. Missing credentials never block invoice or quotation work.</p></div> : <div className="mt-4"><EmailSettingsCard /></div>}
+      <div className="mt-4"><EmailSettingsCard /></div>
     </PageShell>
   );
 }
@@ -59,19 +59,23 @@ function EmailSettingsCard() {
   const [testing, setTesting] = useState(false);
   const [testEmail, setTestEmail] = useState("");
   const [msg, setMsg] = useState(null);
+  const [providerStatus,setProviderStatus] = useState(null);
+  const [statusLoading,setStatusLoading] = useState(true);
   const update = (k, v) => setCfg((c) => ({ ...c, [k]: v }));
+  useEffect(() => { let active=true; db.functions.invoke("sendPaymentReminder",{action:"provider_status"}).then(({data,error})=>{if(!active)return;if(error||data?.ok!==true){setProviderStatus({ready:false,error:data?.error||error?.message||"Could not verify provider readiness."});}else setProviderStatus(data);}).catch(error=>{if(active)setProviderStatus({ready:false,error:error?.message||"Could not verify provider readiness."});}).finally(()=>{if(active)setStatusLoading(false);});return()=>{active=false;};},[]);
 
   const sendTest = async () => {
     if (!testEmail.trim()) { setMsg({ kind: "error", text: "Enter a recipient email to send a test reminder." }); return; }
     setTesting(true); setMsg(null);
     try {
-      await db.functions.invoke("sendPaymentReminder", {
+      const {data,error}=await db.functions.invoke("sendPaymentReminder", {
         to: testEmail.trim(),
         clientName: "Test Client",
         invoiceNumber: "INV-TEST",
         amount: "₹0.00",
         dueDate: "",
       });
+      if(error||data?.ok!==true||data?.emailSent!==true)throw new Error(data?.error||error?.message||"Email provider did not confirm delivery.");
       setMsg({ kind: "ok", text: `Test reminder sent to ${testEmail.trim()}.` });
     } catch (e) {
       const text = e?.response?.data?.error || e?.message || "Failed to send test reminder.";
@@ -91,7 +95,7 @@ function EmailSettingsCard() {
         </div>
       </div>
 
-      <p className="rounded-lg border border-dashed p-3 text-[11px] leading-relaxed text-muted-foreground">Sending uses server-side <span className="font-mono-ui">BREVO_API_KEY</span> or <span className="font-mono-ui">RESEND_API_KEY</span> plus <span className="font-mono-ui">MAIL_FROM</span> in Supabase Edge Function secrets. No provider credentials are entered or stored in the browser.</p>
+      <div className="rounded-lg border p-3 text-[11px] leading-relaxed"><div className="flex flex-wrap items-center justify-between gap-2"><strong>Email provider status</strong><span className={`rounded-full px-2 py-1 font-semibold ${providerStatus?.ready?"bg-emerald-50 text-emerald-700":"bg-amber-50 text-amber-800"}`}>{statusLoading?"Checking…":providerStatus?.ready?"Ready":"Setup required"}</span></div>{!statusLoading&&providerStatus?.ready?<><p className="mt-2">Provider: <strong>{providerStatus.provider}</strong>{providerStatus.fallbackConfigured?" · Resend fallback configured":""}</p><p>From address: <strong>{providerStatus.fromAddress}</strong></p><p className="mt-1 text-muted-foreground">Server-side credentials: BREVO_API_KEY {providerStatus.brevoConfigured?"configured":"missing"} · RESEND_API_KEY {providerStatus.resendConfigured?"configured":"missing"}</p></>:<p className="mt-2 text-amber-800">{statusLoading?"Checking server-side provider configuration…":providerStatus?.error||"Configure a provider API key and MAIL_FROM in Supabase Edge Function secrets."}</p>}<p className="mt-2 text-muted-foreground">API keys remain server-side and are never displayed or stored in the browser. Required secrets: BREVO_API_KEY or RESEND_API_KEY, plus MAIL_FROM.</p></div>
 
       <label className="block text-[12px] font-semibold text-muted-foreground">Reminder schedule
         <select value={cfg.reminderSchedule} onChange={(e) => update("reminderSchedule", e.target.value)} className={inputCls}>
@@ -107,7 +111,7 @@ function EmailSettingsCard() {
         <p className="mt-0.5 text-[11px] text-muted-foreground">Verify the configured Brevo or Resend provider by sending a test reminder email.</p>
         <div className="mt-2 flex flex-col gap-2 sm:flex-row">
           <input type="email" value={testEmail} onChange={(e) => setTestEmail(e.target.value)} placeholder="recipient@example.com" className={inputCls} />
-          <button onClick={sendTest} disabled={testing} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0] disabled:opacity-70 sm:self-start">
+          <button onClick={sendTest} disabled={testing||statusLoading||!providerStatus?.ready} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0] disabled:opacity-70 sm:self-start">
             {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}Send test
           </button>
         </div>

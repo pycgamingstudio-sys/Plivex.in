@@ -46,13 +46,16 @@ export default function InvoiceHistory() {
   },[focusedInvoice,items]);
   const [view, setView] = useState(null);
   const viewDialogRef = useDialogA11y(Boolean(view), () => setView(null));
-  const filter = ["drafts", "final"].includes(locationParams.get("view")) ? locationParams.get("view") : "all";
+  const filter = ["drafts", "final", "reminders"].includes(locationParams.get("view")) ? locationParams.get("view") : "all";
   const setFilter = value => {
     const next = new URLSearchParams(locationParams);
     if (value === "all") next.delete("view");
     else next.set("view", value);
     setLocationParams(next, { replace: true });
   };
+  const [reminderHistory, setReminderHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [reminderEvents, setReminderEvents] = useState([]);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [sendingEventId, setSendingEventId] = useState("");
@@ -82,7 +85,26 @@ export default function InvoiceHistory() {
       });
     return () => { active = false; };
   }, [view?.id, user?.country_code]);
-  const visibleItems = items.filter((item) => filter === "all" || (filter === "drafts" ? item.isDraft : !item.isDraft));
+  useEffect(() => {
+    let active = true;
+    if (filter !== "reminders" || APP_EDITION === "global" || !user?.workspace_id) { setReminderHistory([]); setHistoryError(""); setHistoryLoading(false); return undefined; }
+    setHistoryLoading(true); setHistoryError("");
+    supabase.from("invoice_reminder_events").select("id,invoice_id,stage,scheduled_for,status,sent_at,recipient_email,failure_reason").eq("workspace_id", user.workspace_id).order("scheduled_for", { ascending: false }).limit(200)
+      .then(async ({ data, error }) => {
+        if (!active) return;
+        if (error) { setHistoryError("Could not load reminder history."); setReminderHistory([]); setHistoryLoading(false); return; }
+        const events = data || []; const ids = [...new Set(events.map(event => event.invoice_id))];
+        if (!ids.length) { setReminderHistory([]); setHistoryLoading(false); return; }
+        const { data: invoices, error: invoiceError } = await supabase.from("invoices").select("id,number,client_name,total,currency").eq("workspace_id", user.workspace_id).in("id", ids);
+        if (!active) return;
+        if (invoiceError) { setHistoryError("Could not load invoice details for reminder history."); setReminderHistory([]); setHistoryLoading(false); return; }
+        const byId = new Map((invoices || []).map(invoice => [invoice.id, invoice]));
+        setReminderHistory(events.map(event => ({ ...event, invoice: byId.get(event.invoice_id) })).filter(event => event.invoice));
+        setHistoryLoading(false);
+      }).catch(() => { if (active) { setHistoryError("Could not load reminder history."); setHistoryLoading(false); } });
+    return () => { active = false; };
+  }, [filter, user?.workspace_id]);
+  const visibleItems = filter === "reminders" ? [] : items.filter((item) => filter === "all" || (filter === "drafts" ? item.isDraft : !item.isDraft));
   const cancelInvoice = async (id) => {
     const record = items.find((item) => item.id === id);
     if (!record || !(await confirm(`Cancel invoice ${record.number || ""} for ${record.clientName || "this client"}? It will be marked Cancelled and retained for tax and audit records.`, { title: "Cancel invoice?", confirmLabel: "Cancel invoice", destructive: true }))) return;
@@ -277,13 +299,18 @@ export default function InvoiceHistory() {
   };
 
   return (
-    <PageShell icon={History} title="Invoice history" subtitle="Every invoice you've generated and saved to your workspace." >
+    <PageShell icon={History} title={filter === "reminders" ? "Reminder history" : "Invoice history"} subtitle={filter === "reminders" ? "Scheduled, sent and failed payment reminders across this workspace." : "Every invoice you’ve generated and saved to your workspace."} group="sell">
       <InvoiceNavigation />
       {reminderMessage && <div role="status" aria-live="polite" className="mb-3 rounded-lg border bg-card px-3 py-2 text-xs text-foreground">{reminderMessage}</div>}
-      {items.length > 0 && <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice type filters">
-        {[["all","All invoices"],["drafts","Drafts"],["final","Final invoices"]].map(([value,label]) => <button key={value} role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${filter === value ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-secondary"}`}>{label}{value === "drafts" ? ` (${items.filter((item) => item.isDraft).length})` : value === "final" ? ` (${items.filter((item) => !item.isDraft).length})` : ` (${items.length})`}</button>)}
-      </div>}
-      {items.length === 0 ? (
+      <div className="mb-4 flex flex-wrap gap-2" role="tablist" aria-label="Invoice and reminder filters">
+        {[["all","All invoices"],["drafts","Drafts"],["final","Final invoices"],["reminders","Reminder history"]].map(([value,label]) => <button key={value} role="tab" aria-selected={filter === value} onClick={() => setFilter(value)} className={`rounded-full border px-3 py-2 text-xs font-semibold ${filter === value ? "border-primary bg-primary text-primary-foreground" : "bg-card text-muted-foreground hover:bg-secondary"}`}>{label}{value === "drafts" ? ` (${items.filter((item) => item.isDraft).length})` : value === "final" ? ` (${items.filter((item) => !item.isDraft).length})` : value === "reminders" ? ` (${reminderHistory.length})` : ` (${items.length})`}</button>)}
+      </div>
+      {filter === "reminders" ? (
+        historyError ? <div role="alert" className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{historyError}</div> :
+        historyLoading ? <p role="status" className="rounded-xl border bg-card p-6 text-center text-sm text-muted-foreground">Loading reminder history…</p> :
+        reminderHistory.length === 0 ? <div className="rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">No reminder events have been recorded for this workspace yet.</div> :
+        <div className="space-y-2">{reminderHistory.map(event => <article key={event.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-3"><div className="min-w-0"><p className="text-sm font-semibold">{event.invoice.number || "Invoice"} · {event.invoice.client_name || "Customer"}</p><p className="text-xs text-muted-foreground">{reminderStage[event.stage] || event.stage} · Scheduled {dateLabel(event.scheduled_for,user?.locale_code)} · {event.recipient_email || "No recipient"}</p>{event.failure_reason && <p className="mt-1 text-xs text-destructive">{event.failure_reason}</p>}</div><div className="text-right"><span className="rounded-full bg-secondary px-2 py-1 text-[10px] font-semibold">{reminderStatus[event.status] || event.status}</span><p className="mt-1 text-xs font-semibold">{money(event.invoice.total,event.invoice.currency || user?.currency_code)}</p>{event.sent_at && <p className="text-[10px] text-muted-foreground">Sent {dateLabel(event.sent_at,user?.locale_code)}</p>}</div></article>)}</div>
+      ) : items.length === 0 ? (
         <div className="rounded-xl border border-dashed bg-card p-10 text-center text-[13px] text-muted-foreground">No saved invoices yet. Generate and download an invoice from the desk to see it here.</div>
       ) : (
         visibleItems.length === 0 ? <div className="rounded-xl border border-dashed bg-card p-8 text-center text-[13px] text-muted-foreground">{filter === "drafts" ? "No invoice drafts yet. AI-prepared and saved drafts will appear here." : "No invoices in this filter."}</div> : <div className="space-y-3">

@@ -85,7 +85,7 @@ export default function CustomerPortalPage() {
             {isAuthenticated && <p className="mt-1 text-sm text-slate-600">Signed in account: <strong>{authEmail || user?.email || "Email unavailable"}</strong> · <span className={emailVerified ? "font-semibold text-emerald-700" : "font-semibold text-amber-700"}>{emailVerified ? "Verified email" : emailVerified === false ? "Email not verified" : "Checking verification"}</span></p>}
           </div>
           {isAuthenticated && <div className="flex flex-wrap items-center gap-2">
-            {user?.workspace_id ? <Link to="/workspace" className={outline}>← Return to workspace</Link> : <Link to="/" className={outline}>← Back to Plivex</Link>}
+            {user?.workspace_id ? <Link to="/workspace/dashboard" className={outline}>← Return to workspace</Link> : <Link to="/" className={outline}>← Back to Plivex</Link>}
             <button type="button" onClick={() => logout?.()} className={outline}>Sign out</button>
           </div>}
         </header>
@@ -96,7 +96,7 @@ export default function CustomerPortalPage() {
           workspaces.length === 0 ? <div className={panel}>
             <h2 className="font-semibold">No customer portal access</h2>
             <p className="mt-2 text-sm text-slate-500">No active business document-access grant was found for <strong>{authEmail || user?.email || "this account"}</strong>. Ask the workspace administrator to connect this verified email to the correct customer record.</p>
-            <div className="mt-3 flex flex-wrap gap-2">{user?.workspace_id && <Link to="/workspace/clients" className={outline}>Workspace admin: open Clients</Link>}{user?.workspace_id ? <Link to="/workspace" className={outline}>Return to workspace</Link> : <Link to="/" className={outline}>Back to Plivex</Link>}</div>
+            <div className="mt-3 flex flex-wrap gap-2">{user?.workspace_id && <Link to="/client-database" className={outline}>Workspace admin: open Clients</Link>}{user?.workspace_id ? <Link to="/workspace/dashboard" className={outline}>Return to workspace</Link> : <Link to="/" className={outline}>Back to Plivex</Link>}</div>
           </div> :
           <div className="space-y-6">
             {workspaces.map((workspace) => {

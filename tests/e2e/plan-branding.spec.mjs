@@ -244,20 +244,26 @@ test("commercial invoice confirmation has a full-size checkbox and a tappable la
   await expect(page.getByTestId("button-native-share-topbar").locator("[data-feature-plan]")).toHaveCount(0);
 });
 
-test("invoice navigation remains available on All, History, Shared links and Reminders", async ({ page }) => {
+test("Sell invoice navigation separates history, reminder history, reminders and shared links", async ({ page }) => {
   await mockWorkspace(page);
   await page.goto("/workspace/sales");
   const tabs = () => page.locator('nav[aria-label="Invoice workspace tabs"]:visible').first();
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "History" }).click();
-  await expect(page).toHaveURL(/invoice-history/);
+  await expect(page).toHaveURL(/invoice-history$/);
+  await expect(page.getByRole("heading", { name: "Invoice history" })).toBeVisible();
+  await page.getByRole("tab", { name: /Reminder history/ }).click();
+  await expect(page).toHaveURL(/invoice-history\?view=reminders/);
+  await expect(page.getByRole("heading", { name: "Reminder history" })).toBeVisible();
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "Shared links" }).click();
   await expect(page).toHaveURL(/invoice-shares/);
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "Reminders" }).click();
-  await expect(page).toHaveURL(/reminders/);
+  await expect(page).toHaveURL(/workspace\/reminders/);
   await expect(page.getByRole("navigation", { name: "Reminder destinations" })).toBeVisible();
+  await tabs().getByRole("link", { name: "All", exact: true }).click();
+  await expect(page).toHaveURL(/workspace\/sales/);
 });
 
 test("Step 6 modules fit a 360px viewport without page-level horizontal overflow", async ({ page }) => {
