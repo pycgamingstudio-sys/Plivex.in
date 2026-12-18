@@ -3,6 +3,9 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 
 const migration = readFileSync(new URL("../../../supabase/migrations/20261218160000_sell_part_17_einvoice_provider_lifecycle.sql", import.meta.url), "utf8");
+const callbackMigration = readFileSync(new URL("../../../supabase/migrations/20261218190000_sell_part_17_signed_einvoice_webhooks.sql", import.meta.url), "utf8");
+const callback = readFileSync(new URL("../../../supabase/functions/einvoice-webhook/index.ts", import.meta.url), "utf8");
+const ui = readFileSync(new URL("../../../src/components/workspace/WorkspaceEInvoice.jsx", import.meta.url), "utf8");
 
 test("e-invoice records retain country, network, submission and signed archive metadata", () => {
   for (const column of ["country_code","network_code","provider_submission_id","submitted_at","rejected_at","retry_after","signed_archive_path","content_sha256","submission_attempts"]) {
@@ -16,6 +19,12 @@ test("provider configurations store secret references, never raw credentials", (
   assert.ok(migration.includes("endpoint_url ~ '^https://'"));
   assert.ok(!migration.includes("api_secret text"));
   assert.ok(migration.includes("main_workspace_set_einvoice_provider_config"));
+  assert.ok(callbackMigration.includes("vault.create_secret"));
+  assert.ok(callbackMigration.includes("provider_event_id_conflict"));
+  assert.ok(callbackMigration.includes("main_workspace_create_einvoice_webhook_subscription"));
+  assert.ok(callback.includes("x-plivex-signature"));
+  assert.ok(callback.includes("service_record_workspace_einvoice_webhook_result"));
+  assert.ok(ui.includes("main_workspace_create_einvoice_webhook_subscription"));
 });
 
 test("provider acknowledgements require IRN and acknowledgement metadata", () => {
