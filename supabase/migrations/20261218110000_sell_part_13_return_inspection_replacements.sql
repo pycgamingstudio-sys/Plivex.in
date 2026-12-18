@@ -365,6 +365,152 @@ begin
    where l.workspace_id=p_workspace_id and l.return_id=p_return_id and i.id is null) then
    return jsonb_build_object('ok',false,'reason','return_inspection_incomplete');
  end if;
+ if exists(
+   select 1 from jsonb_array_elements(p_lines) x(value)
+   where coalesce(x.value->>'stock_id','') !~* '^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}
+ if not found then return jsonb_build_object('ok',false,'reason','credit_note_not_found'); end if;
+ v_result:=public.main_workspace_create_fulfilment(p_workspace_id,p_warehouse_id,'manual_order',
+   'replacement:'||p_return_id::text,p_lines,p_idempotency_key,
+   'Replacement for customer return '||p_return_id::text);
+ if coalesce((v_result->>'ok')::boolean,false)=false then
+   return jsonb_build_object('ok',false,'reason',coalesce(v_result->>'reason','replacement_fulfilment_failed'));
+ end if;
+ v_fulfilment_id:=(v_result->>'fulfilment_id')::uuid;
+ insert into public.sales_return_replacements(workspace_id,return_id,invoice_id,fulfilment_id,idempotency_key,request_fingerprint,created_by)
+ values(p_workspace_id,p_return_id,v_note.invoice_id,v_fulfilment_id,p_idempotency_key,v_fingerprint,v_user)
+ returning id into v_replacement_id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,v_user,'fulfilment.return_replacement_created','sales_fulfilment_return',
+   p_return_id::text,jsonb_build_object('replacement_id',v_replacement_id,
+   'fulfilment_id',v_fulfilment_id,'invoice_id',v_note.invoice_id));
+ return jsonb_build_object('ok',true,'replacement_id',v_replacement_id,
+   'fulfilment_id',v_fulfilment_id,'invoice_id',v_note.invoice_id,'status',v_result->>'status');
+end;
+$function$;
+
+create or replace function public.main_workspace_list_fulfilment_returns(p_workspace_id text)
+returns jsonb language plpgsql stable security definer
+set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid();v_rows jsonb;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
+   return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'return_id',r.id,'rma_number',r.rma_number,'fulfilment_id',r.fulfilment_id,'credit_note_id',r.credit_note_id,
+   'replacement',(select jsonb_build_object('id',rr.id,'fulfilment_id',rr.fulfilment_id)
+     from public.sales_return_replacements rr where rr.workspace_id=r.workspace_id and rr.return_id=r.id),
+   'credit_note_number',n.note_number,'reason',r.reason,'created_at',r.created_at,
+   'lines',(select coalesce(jsonb_agg(jsonb_build_object(
+     'return_line_id',rl.id,'fulfilment_line_id',rl.fulfilment_line_id,'stock_id',rl.stock_id,
+     'stock_name',s.name,'returned_quantity',rl.returned_quantity,
+     'inspection',case when i.id is null then null else jsonb_build_object(
+       'saleable_quantity',i.saleable_quantity,'quarantine_quantity',i.quarantine_quantity,
+       'write_off_quantity',i.write_off_quantity,'notes',i.notes,'inspected_at',i.inspected_at) end
+   ) order by rl.created_at),'[]'::jsonb)
+   from public.sales_fulfilment_return_lines rl
+   join public.stock s on s.workspace_id=rl.workspace_id and s.id=rl.stock_id
+   left join public.sales_return_line_inspections i on i.workspace_id=rl.workspace_id and i.return_line_id=rl.id
+   where rl.workspace_id=r.workspace_id and rl.return_id=r.id)
+ ) order by r.created_at desc),'[]'::jsonb) into v_rows
+ from public.sales_fulfilment_returns r
+ join public.credit_debit_notes n on n.workspace_id=r.workspace_id and n.id=r.credit_note_id
+ where r.workspace_id=p_workspace_id;
+ return jsonb_build_object('ok',true,'returns',v_rows);
+end;
+$function$;
+
+revoke all on function public.main_workspace_inspect_fulfilment_return_line(text,uuid,numeric,numeric,numeric,text) from public,anon;
+revoke all on function public.main_workspace_create_return_replacement(text,uuid,uuid,jsonb,uuid) from public,anon;
+revoke all on function public.main_workspace_list_fulfilment_returns(text) from public,anon;
+grant execute on function public.main_workspace_inspect_fulfilment_return_line(text,uuid,numeric,numeric,numeric,text) to authenticated;
+grant execute on function public.main_workspace_create_return_replacement(text,uuid,uuid,jsonb,uuid) to authenticated;
+grant execute on function public.main_workspace_list_fulfilment_returns(text) to authenticated;
+
+commit;
+
+      or coalesce(x.value->>'quantity','') !~ '^[0-9]{1,14}(\\.[0-9]{1,6})?
+ if not found then return jsonb_build_object('ok',false,'reason','credit_note_not_found'); end if;
+ v_result:=public.main_workspace_create_fulfilment(p_workspace_id,p_warehouse_id,'manual_order',
+   'replacement:'||p_return_id::text,p_lines,p_idempotency_key,
+   'Replacement for customer return '||p_return_id::text);
+ if coalesce((v_result->>'ok')::boolean,false)=false then
+   return jsonb_build_object('ok',false,'reason',coalesce(v_result->>'reason','replacement_fulfilment_failed'));
+ end if;
+ v_fulfilment_id:=(v_result->>'fulfilment_id')::uuid;
+ insert into public.sales_return_replacements(workspace_id,return_id,invoice_id,fulfilment_id,idempotency_key,request_fingerprint,created_by)
+ values(p_workspace_id,p_return_id,v_note.invoice_id,v_fulfilment_id,p_idempotency_key,v_fingerprint,v_user)
+ returning id into v_replacement_id;
+ insert into public.workspace_audit_events(workspace_id,actor_id,action,entity_type,entity_id,metadata)
+ values(p_workspace_id,v_user,'fulfilment.return_replacement_created','sales_fulfilment_return',
+   p_return_id::text,jsonb_build_object('replacement_id',v_replacement_id,
+   'fulfilment_id',v_fulfilment_id,'invoice_id',v_note.invoice_id));
+ return jsonb_build_object('ok',true,'replacement_id',v_replacement_id,
+   'fulfilment_id',v_fulfilment_id,'invoice_id',v_note.invoice_id,'status',v_result->>'status');
+end;
+$function$;
+
+create or replace function public.main_workspace_list_fulfilment_returns(p_workspace_id text)
+returns jsonb language plpgsql stable security definer
+set search_path=pg_catalog,public
+as $function$
+declare v_user uuid:=auth.uid();v_rows jsonb;
+begin
+ if v_user is null or not public.has_ws_role(p_workspace_id,array['admin'::app_role,'manager'::app_role,'storekeeper'::app_role]) then
+   return jsonb_build_object('ok',false,'reason','forbidden');
+ end if;
+ select coalesce(jsonb_agg(jsonb_build_object(
+   'return_id',r.id,'rma_number',r.rma_number,'fulfilment_id',r.fulfilment_id,'credit_note_id',r.credit_note_id,
+   'replacement',(select jsonb_build_object('id',rr.id,'fulfilment_id',rr.fulfilment_id)
+     from public.sales_return_replacements rr where rr.workspace_id=r.workspace_id and rr.return_id=r.id),
+   'credit_note_number',n.note_number,'reason',r.reason,'created_at',r.created_at,
+   'lines',(select coalesce(jsonb_agg(jsonb_build_object(
+     'return_line_id',rl.id,'fulfilment_line_id',rl.fulfilment_line_id,'stock_id',rl.stock_id,
+     'stock_name',s.name,'returned_quantity',rl.returned_quantity,
+     'inspection',case when i.id is null then null else jsonb_build_object(
+       'saleable_quantity',i.saleable_quantity,'quarantine_quantity',i.quarantine_quantity,
+       'write_off_quantity',i.write_off_quantity,'notes',i.notes,'inspected_at',i.inspected_at) end
+   ) order by rl.created_at),'[]'::jsonb)
+   from public.sales_fulfilment_return_lines rl
+   join public.stock s on s.workspace_id=rl.workspace_id and s.id=rl.stock_id
+   left join public.sales_return_line_inspections i on i.workspace_id=rl.workspace_id and i.return_line_id=rl.id
+   where rl.workspace_id=r.workspace_id and rl.return_id=r.id)
+ ) order by r.created_at desc),'[]'::jsonb) into v_rows
+ from public.sales_fulfilment_returns r
+ join public.credit_debit_notes n on n.workspace_id=r.workspace_id and n.id=r.credit_note_id
+ where r.workspace_id=p_workspace_id;
+ return jsonb_build_object('ok',true,'returns',v_rows);
+end;
+$function$;
+
+revoke all on function public.main_workspace_inspect_fulfilment_return_line(text,uuid,numeric,numeric,numeric,text) from public,anon;
+revoke all on function public.main_workspace_create_return_replacement(text,uuid,uuid,jsonb,uuid) from public,anon;
+revoke all on function public.main_workspace_list_fulfilment_returns(text) from public,anon;
+grant execute on function public.main_workspace_inspect_fulfilment_return_line(text,uuid,numeric,numeric,numeric,text) to authenticated;
+grant execute on function public.main_workspace_create_return_replacement(text,uuid,uuid,jsonb,uuid) to authenticated;
+grant execute on function public.main_workspace_list_fulfilment_returns(text) to authenticated;
+
+commit;
+
+      or (x.value->>'quantity')::numeric<=0
+ ) or (select count(*) from jsonb_array_elements(p_lines))
+      <> (select count(distinct value->>'stock_id') from jsonb_array_elements(p_lines)) then
+   return jsonb_build_object('ok',false,'reason','invalid_replacement_lines');
+ end if;
+ if exists(
+   select 1 from jsonb_array_elements(p_lines) x(value)
+   left join (
+     select stock_id,sum(returned_quantity) as returned_quantity
+     from public.sales_fulfilment_return_lines
+     where workspace_id=p_workspace_id and return_id=p_return_id
+     group by stock_id
+   ) returned on returned.stock_id=(x.value->>'stock_id')::uuid
+   where returned.stock_id is null
+      or (x.value->>'quantity')::numeric>returned.returned_quantity
+ ) then
+   return jsonb_build_object('ok',false,'reason','replacement_exceeds_returned_quantity');
+ end if;
  select * into v_note from public.credit_debit_notes where workspace_id=p_workspace_id and id=v_return.credit_note_id;
  if not found then return jsonb_build_object('ok',false,'reason','credit_note_not_found'); end if;
  v_result:=public.main_workspace_create_fulfilment(p_workspace_id,p_warehouse_id,'manual_order',
