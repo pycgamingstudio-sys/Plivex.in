@@ -3,6 +3,10 @@
 -- alter tax rates, tax snapshots, tax calculations, or the Tax Engine.
 begin;
 
+-- A global primary key does not satisfy the composite workspace FK by itself.
+create unique index if not exists clients_workspace_id_id_uidx
+  on public.clients(workspace_id,id);
+
 create table if not exists public.sales_price_lists (
   id uuid primary key default gen_random_uuid(),
   workspace_id text not null references public.workspace_settings(workspace_id) on delete cascade,
