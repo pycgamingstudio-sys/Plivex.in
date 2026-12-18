@@ -5,6 +5,7 @@ declare v_proc regprocedure; v_def text; v_count integer;
 begin
   foreach v_proc in array array[
     to_regprocedure('public.main_workspace_review_purchase_order(text,uuid,text,text)'),
+    to_regprocedure('public.main_workspace_revise_purchase_order(text,uuid,jsonb,integer)'),
     to_regprocedure('public.main_workspace_create_supplier_quote(text,uuid,text,text,date,integer,text,text,jsonb)'),
     to_regprocedure('public.main_workspace_list_procurement_comparison(text)'),
     to_regprocedure('public.main_workspace_match_supplier_bill(text,uuid,text,date,text,numeric,numeric)')
