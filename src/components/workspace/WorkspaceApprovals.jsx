@@ -1,0 +1,177 @@
+import { useCallback, useEffect, useState } from "react";
+import { supabase } from "@/api/backendClient";
+import { useAuth } from "@/lib/AuthContext";
+import { Button } from "@/components/ui/button";
+
+const panel = "space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm";
+const field = "block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
+const ACTIONS = [
+  "expense.create", "expense.update", "invoice.issue", "invoice.payment.record", "invoice.refund",
+  "purchase_order.approve", "purchase_order.receive", "journal.post", "bank.credit.allocate",
+  "bank.debit.allocate", "bank.pay", "payment.refund", "tax.activate", "period.reopen",
+  "stock.adjustment", "stock.transfer", "inventory.writeoff", "document.delete", "document.export",
+];
+const ROLES = ["admin", "manager", "accountant", "employee", "storekeeper"];
+
+function messageOf(error) {
+  const code = error?.message || error?.context?.error || "The approval service is unavailable.";
+  if (String(code).includes("ACCESS_DENIED")) return "Your workspace role does not have permission for this approval action.";
+  return String(code).replaceAll("_", " ").replaceAll("FunctionsHttpError", "Approval service error");
+}
+
+export default function WorkspaceApprovals() {
+  const { user } = useAuth();
+  const workspaceId = user?.workspace_id;
+  const [requests, setRequests] = useState([]);
+  const [policies, setPolicies] = useState([]);
+  const [levels, setLevels] = useState(["manager"]);
+  const [actionType, setActionType] = useState(ACTIONS[0]);
+  const [minimumAmount, setMinimumAmount] = useState("0");
+  const [currencyCode, setCurrencyCode] = useState(user?.currency_code || "INR");
+  const [escalationAfterHours, setEscalationAfterHours] = useState("24");
+  const [escalationRole, setEscalationRole] = useState("admin");
+  const [notes, setNotes] = useState({});
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [busy, setBusy] = useState("");
+
+  const invoke = useCallback(async (body) => {
+    const { data, error: issue } = await supabase.functions.invoke("workspace-approvals", { body });
+    if (issue || !data?.ok) throw new Error(data?.error || issue?.message || "APPROVAL_REQUEST_FAILED");
+    return data;
+  }, []);
+
+  const load = useCallback(async () => {
+    if (!workspaceId) return;
+    setError("");
+    const [queue, policyResult] = await Promise.all([
+      invoke({ action: "request.list" }).catch((issue) => ({ loadError: issue })),
+      invoke({ action: "policy.list" }).catch((issue) => ({ loadError: issue })),
+    ]);
+    if (queue.loadError && policyResult.loadError) {
+      setError(messageOf(queue.loadError));
+      return;
+    }
+    if (queue.loadError) setError(messageOf(queue.loadError));
+    else setRequests(queue.requests || []);
+    if (!policyResult.loadError) setPolicies(policyResult.policies || []);
+  }, [workspaceId, invoke]);
+
+  useEffect(() => { void load(); }, [load]);
+
+  const decide = async (request, decision) => {
+    setBusy(request.id);
+    setError("");
+    setNotice("");
+    try {
+      await invoke({ action: "request.decide", requestId: request.id, decision, note: notes[request.id] || "" });
+      setNotice(decision === "approve" ? "Approval decision recorded." : "Request rejected.");
+      setNotes((current) => ({ ...current, [request.id]: "" }));
+      await load();
+    } catch (issue) {
+      setError(messageOf(issue));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const savePolicy = async (event) => {
+    event.preventDefault();
+    setBusy("policy");
+    setError("");
+    setNotice("");
+    try {
+      await invoke({
+        action: "policy.save",
+        actionType,
+        enabled: true,
+        minimumAmount: Number(minimumAmount),
+        currencyCode: currencyCode.toUpperCase(),
+        groups: levels.map((role) => ({ mode: "all", roles: [role] })),
+        conditions: {},
+        expiresAfterHours: 168,
+        escalationAfterHours: Number(escalationAfterHours),
+        escalationRole,
+      });
+      setNotice("Approval policy saved.");
+      await load();
+    } catch (issue) {
+      setError(messageOf(issue));
+    } finally {
+      setBusy("");
+    }
+  };
+
+  const updateLevel = (index, value) => setLevels((current) => current.map((role, i) => i === index ? value : role));
+  const pending = requests.filter((request) => request.status === "pending");
+  const history = requests.filter((request) => request.status !== "pending");
+
+  return <div className="mx-auto max-w-6xl space-y-5 p-4 sm:p-6">
+    <header>
+      <p className="text-xs font-semibold uppercase tracking-wide text-teal-700">People & Work · Governance</p>
+      <h1 className="mt-1 text-2xl font-bold text-slate-950">Approvals</h1>
+      <p className="mt-1 max-w-3xl text-sm text-slate-600">One workspace queue for approval requests, sequential approver levels and policy thresholds. Decisions are validated by the server against your active workspace permissions.</p>
+    </header>
+
+    {error && <div role="alert" className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800">{error}</div>}
+    {notice && <div role="status" className="rounded-lg border border-teal-200 bg-teal-50 p-3 text-sm text-teal-900">{notice}</div>}
+
+    <section className={panel}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <div><h2 className="font-semibold">Pending approvals</h2><p className="text-sm text-slate-500">{pending.length} pending in the latest 200 requests</p></div>
+        <Button variant="outline" disabled={Boolean(busy)} onClick={() => void load()}>Refresh queue</Button>
+      </div>
+      {!pending.length && <p className="rounded-lg bg-slate-50 p-4 text-sm text-slate-600">No pending approval requests are available to your account.</p>}
+      {pending.map((request) => <article key={request.id} className="space-y-3 border-t border-slate-200 pt-3">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div><h3 className="font-medium">{String(request.action_type).replaceAll(".", " · ").replaceAll("_", " ")}</h3>
+            <p className="text-xs text-slate-500">{request.entity_type}{request.entity_id ? ` · ${request.entity_id}` : ""} · {new Date(request.created_at).toLocaleString()}</p></div>
+          <p className="font-semibold tabular-nums">{request.currency_code} {Number(request.amount || 0).toLocaleString()}</p>
+        </div>
+        <div className="flex flex-wrap gap-2 text-xs text-slate-600">
+          <span className="rounded-full bg-amber-50 px-2 py-1">Level {request.current_level || 1} of {request.approval_levels?.length || request.approval_groups?.length || "—"}</span>
+          {(request.steps || []).map((step) => <span key={step.id} className="rounded-full bg-slate-100 px-2 py-1">{step.approver_role}: {step.status}</span>)}
+          {(request.parallel_steps || []).map((step) => <span key={step.id} className="rounded-full bg-slate-100 px-2 py-1">Group {step.group_no} · {step.approver_role}: {step.status}</span>)}
+        </div>
+        <label className="block text-sm">Decision note<textarea className={field + " mt-1 min-h-16"} maxLength={1000} value={notes[request.id] || ""} onChange={(event) => setNotes((current) => ({ ...current, [request.id]: event.target.value }))} /></label>
+        <div className="flex flex-wrap gap-2">
+          <Button size="sm" disabled={Boolean(busy)} onClick={() => void decide(request, "approve")}>Approve</Button>
+          <Button size="sm" variant="outline" disabled={Boolean(busy)} onClick={() => void decide(request, "reject")}>Reject</Button>
+        </div>
+      </article>)}
+    </section>
+
+    <section className={panel}>
+      <h2 className="font-semibold">Approval policies</h2>
+      <p className="text-sm text-slate-600">Configure a minimum amount and up to five sequential role levels. The server enforces the policy, self-approval restrictions and escalation rules.</p>
+      <div className="divide-y">
+        {policies.map((policy) => <div key={policy.id} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+          <span className="font-medium">{policy.action_type}</span>
+          <span className="text-slate-600">{policy.enabled ? "Enabled" : "Disabled"} · {policy.currency_code} {Number(policy.minimum_amount || 0).toLocaleString()} · v{policy.policy_version}</span>
+        </div>)}
+        {!policies.length && <p className="py-2 text-sm text-slate-500">No policies are visible to your account, or none have been configured.</p>}
+      </div>
+      <form onSubmit={savePolicy} className="grid gap-3 border-t pt-4 sm:grid-cols-2">
+        <label className="text-sm font-medium">Action type<select className={field + " mt-1"} value={actionType} onChange={(event) => setActionType(event.target.value)}>{ACTIONS.map((action) => <option key={action}>{action}</option>)}</select></label>
+        <label className="text-sm font-medium">Minimum amount<input className={field + " mt-1"} type="number" min="0" step="0.01" required value={minimumAmount} onChange={(event) => setMinimumAmount(event.target.value)} /></label>
+        <label className="text-sm font-medium">Currency code<input className={field + " mt-1"} minLength={3} maxLength={3} pattern="[A-Za-z]{3}" required value={currencyCode} onChange={(event) => setCurrencyCode(event.target.value.toUpperCase())} /></label>
+        <label className="text-sm font-medium">Escalate after (hours)<input className={field + " mt-1"} type="number" min="1" max="720" required value={escalationAfterHours} onChange={(event) => setEscalationAfterHours(event.target.value)} /></label>
+        <label className="text-sm font-medium">Escalation role<select className={field + " mt-1"} value={escalationRole} onChange={(event) => setEscalationRole(event.target.value)}>{["admin", "manager", "accountant"].map((role) => <option key={role}>{role}</option>)}</select></label>
+        <div className="space-y-2 sm:col-span-2"><p className="text-sm font-medium">Sequential approver levels</p>
+          {levels.map((role, index) => <div key={index} className="flex gap-2"><span className="flex w-20 items-center text-sm text-slate-500">Level {index + 1}</span><select className={field} value={role} onChange={(event) => updateLevel(index, event.target.value)}>{ROLES.map((item) => <option key={item}>{item}</option>)}</select>
+            {levels.length > 1 && <Button type="button" size="sm" variant="outline" onClick={() => setLevels((current) => current.filter((_, i) => i !== index))}>Remove</Button>}</div>)}
+          {levels.length < 5 && <Button type="button" size="sm" variant="outline" onClick={() => setLevels((current) => [...current, "admin"])}>Add level</Button>}
+        </div>
+        <div className="sm:col-span-2"><Button type="submit" disabled={Boolean(busy)}>{busy === "policy" ? "Saving…" : "Save approval policy"}</Button></div>
+      </form>
+    </section>
+
+    <section className={panel}>
+      <h2 className="font-semibold">Recent decisions</h2>
+      {!history.length && <p className="text-sm text-slate-500">No completed requests in the latest queue window.</p>}
+      {history.slice(0, 30).map((request) => <div key={request.id} className="flex flex-wrap justify-between gap-2 border-t py-2 text-sm">
+        <span>{request.action_type} · {request.entity_type}</span><span className="font-medium capitalize">{request.status}</span>
+      </div>)}
+    </section>
+  </div>;
+}
