@@ -14,8 +14,8 @@ test("the workspace root safely redirects to the dashboard and lead actions open
   assert.ok(app.includes('path="/workspace" element={<Navigate to="/workspace/dashboard" replace />}'));
 
   const pipelines = read("../../components/workspace/WorkspacePipelines.jsx");
-  assert.match(pipelines, /to="\\/crm">Open Leads to add a lead<\\/Link>/);
-  assert.match(pipelines, /to="\\/crm">Open Leads<\\/Link>/);
+  assert.ok(pipelines.includes('to="/crm">Open Leads to add a lead</Link>'));
+  assert.ok(pipelines.includes('to="/crm">Open Leads</Link>'));
 });
 
 test("support tickets use the searchable customer combobox and persist the selected customer", () => {
