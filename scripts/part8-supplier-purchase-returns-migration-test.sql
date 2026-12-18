@@ -17,7 +17,7 @@ returns boolean language sql stable as $$
     and nullif(current_setting('plivex.test_role',true),'')::public.app_role=any(p_roles)
 $$;
 
-create table public.workspace_settings(workspace_id text primary key);
+create table public.workspace_settings(workspace_id text primary key,currency_code text not null default 'INR');
 create table public.stock(
   id uuid primary key,workspace_id text not null references public.workspace_settings(workspace_id),
   name text not null,sku text,warehouse_id uuid,quantity numeric(18,4) not null default 0,
