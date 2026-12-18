@@ -112,7 +112,13 @@ export function WorkspaceFxAssetClose() {
   const [result,setResult] = useState(null);
   const [opening,setOpening] = useState({journal_id:"",asset_account_id:"",asset_type:"receivable",reference:"",foreign_currency:"USD",foreign_minor:""});
   const [review,setReview] = useState({position_id:"",event_type:"close",event_date:today(),journal_id:"",foreign_minor:"",gain_account_id:"",loss_account_id:""});
-  const load = () => finance("finance.fx_asset","list");
+  const load = async () => {
+    const list = await finance("finance.fx_asset","list");
+    if (![list.positions, list.events, list.accounts].every(Array.isArray)) {
+      throw new Error("Could not load FX positions and accounts.");
+    }
+    return list;
+  };
   useEffect(()=>{let mounted=true;load().then(value=>{if(mounted)setData(value);}).catch(problem=>{if(mounted)setError(problem.message);});return()=>{mounted=false;};},[]);
   const run = async (event,operation,input) => {
     event.preventDefault(); setBusy(true); setError(""); setResult(null);

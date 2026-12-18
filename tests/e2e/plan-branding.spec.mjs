@@ -290,3 +290,19 @@ test("all registered module destinations render at 360px without page-level hori
     expect(overflow, "horizontal overflow on module route " + route).toBe(false);
   }
 });
+
+test("incomplete finance responses leave the workspace usable", async ({ page }) => {
+  (await mockWorkspace(page)).setPlan("pro");
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const [route, message] of [
+    ["/platform/finance/bank-accounting", "Could not load journal entries"],
+    ["/workspace/financial-intelligence", "Could not load the budget report"],
+    ["/workspace/financial-intelligence/entities", "Could not load FX positions"],
+    ["/platform/finance/gst-compliance", "Could not load GST records"],
+  ]) {
+    await page.goto(route);
+    await expect(page.getByRole("alert").filter({ hasText: message })).toBeVisible();
+    await expect(shellMark(page)).toBeVisible();
+    await expect(page.getByText(/Plivex couldn.t load this page/)).toHaveCount(0);
+  }
+});

@@ -20,7 +20,8 @@ export default function WorkspaceFinancialIntelligence() {
     const query=supabase.rpc("main_workspace_budget_report",{w:workspaceId,p_period:month+"-01"});
     const {data,error}=await (signal?query.abortSignal(signal):query);
     if(signal?.aborted)return;
-    if(error || !data)setError("Could not load the budget report.");
+    if(error || !/^[A-Z]{3}$/.test(data?.currency) || !Array.isArray(data?.accounts) ||
+      !data.accounts.every(account => Array.isArray(account?.entries)))setError("Could not load the budget report.");
     else setReport(data);
   },[workspaceId,month]);
   useEffect(()=>{

@@ -43,6 +43,9 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
    supabase.from("invoices").select("id,number,issue_date,total,is_draft,status").eq("workspace_id",workspaceId).eq("is_draft",false).order("issue_date",{ascending:false}).limit(100),
   ]);
   if(inv.error)throw inv.error;
+  if(!["tds_entries","einvoices","eway_bills","providers"].every(key=>Array.isArray(data?.[key]))) {
+   throw new Error("Compliance records could not be loaded. Please reload the page.");
+  }
   setRecords(data);setInvoices(inv.data||[]);
   setEinvoiceId((current)=>current||inv.data?.[0]?.id||"");
   setEway((current)=>({...current,invoice_id:current.invoice_id||inv.data?.[0]?.id||""}));

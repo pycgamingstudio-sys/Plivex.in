@@ -37,7 +37,9 @@ export default function WorkspaceBankAccounting(){
    ["admin","accountant"].includes(user?.role)?rpc("main_workspace_list_bank_allocation_bills",{p_workspace_id:workspaceId}).catch(error=>({bills:[],error:error.message||"Supplier bill allocation list unavailable."})):Promise.resolve({bills:[]}),
     supabase.from("bank_reconciliation_adjustments").select("id,import_id,adjustment_minor,currency_code,reason,created_at,created_by").eq("workspace_id",workspaceId).order("created_at",{ascending:false}).limit(100)
   ]);
-  if(p.error)throw p.error;if(adj.error)throw adj.error;setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setAdjustments(adj.data||[]);setAllocationInvoices(a.invoices||[]);setAllocationInvoicesError(a.error||"");setAllocationBills(v.bills||[]);setAllocationBillsError(v.error||"");setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);setPeriods(p.data||[]);
+  if(p.error)throw p.error;if(adj.error)throw adj.error;
+  if(!Array.isArray(j?.entries)) throw new Error("Could not load journal entries. Please reload the page.");
+  setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setAdjustments(adj.data||[]);setAllocationInvoices(a.invoices||[]);setAllocationInvoicesError(a.error||"");setAllocationBills(v.bills||[]);setAllocationBillsError(v.error||"");setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);setPeriods(p.data||[]);
   try{const reconciliation=await rpc("main_workspace_party_balance_reconciliation",{p_workspace_id:workspaceId});setPartyBalances(reconciliation);setPartyBalanceError("");}catch(problem){setPartyBalances(null);setPartyBalanceError(problem.message||"Customer and supplier balances could not be reconciled.");}
   try{const aging=await rpc("main_workspace_party_balance_aging",{p_workspace_id:workspaceId});setPartyAging(aging);}catch(problem){setPartyAging(null);setPartyBalanceError(current=>current||problem.message||"Balance ageing could not be loaded.");}
  },[workspaceId,user?.role]);

@@ -19,7 +19,9 @@ export default function WorkspaceProfitability({workspaceId,month}) {
     setResult(null);setError(false);
     supabase.rpc("main_workspace_profitability",{w:workspaceId,p_period:month+"-01",p_group:group}).abortSignal(controller.signal).then(({data,error})=>{
       if(controller.signal.aborted)return;
-      if(error || !data)setError(true);
+      if(error || !Array.isArray(data?.rows) || !Array.isArray(data?.source_journals) ||
+        !data.rows.every(row => /^[A-Z]{3}$/.test(row?.currency_code)) ||
+        !data.source_journals.every(row => Array.isArray(row?.entries))) setError(true);
       else setResult(data);
     });
     return ()=>controller.abort();
