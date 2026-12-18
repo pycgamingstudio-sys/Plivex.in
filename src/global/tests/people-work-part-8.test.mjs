@@ -12,6 +12,7 @@ const hr = read("../../components/workspace/hr/WorkspaceHRManagement.jsx");
 const payroll = read("../../components/workspace/WorkspaceHR.jsx");
 const tasks = read("../../components/workspace/tasks/WorkspaceTasks.jsx");
 const approvals = read("../../components/workspace/WorkspaceApprovals.jsx");
+const peopleWorkPage = read("../../pages/WorkspacePeopleWork.jsx");
 
 test("Part 8 final audit documents every module and release boundary", () => {
   for (const section of [
@@ -33,6 +34,7 @@ test("all People & Work destinations remain registered and discoverable", () => 
     "/workspace/payroll",
     "/workspace/tasks",
     "/workspace/approvals",
+    "/workspace/people-work",
   ]) assert.ok(app.includes(`path="${route}"`), `missing route: ${route}`);
   assert.match(nav, /to: "\/workspace\/approvals"/);
 });
@@ -54,4 +56,23 @@ test("the final audit does not advertise unsupported payroll or workflow capabil
     "a complete portal",
     "Shared approval gates are not yet added to every HR lifecycle",
   ]) assert.ok(audit.includes(boundary), `missing explicit limitation: ${boundary}`);
+});
+
+test("the Part 8 blueprint is available as a premium, navigable workspace hub", () => {
+  for (const path of [
+    "/team-management",
+    "/workspace/hr",
+    "/workspace/payroll",
+    "/workspace/tasks",
+    "/workspace/approvals",
+  ]) assert.ok(peopleWorkPage.includes(path), `hub is missing a working module destination: ${path}`);
+  for (const heading of [
+    "The integration contract",
+    "Capability boundaries",
+    "Final acceptance gate",
+    "Release and production boundary",
+    "One workforce. Five connected capabilities.",
+  ]) assert.ok(peopleWorkPage.includes(heading), `hub is missing blueprint content: ${heading}`);
+  assert.match(peopleWorkPage, /<details/);
+  assert.match(peopleWorkPage, /focus-visible:outline/);
 });
