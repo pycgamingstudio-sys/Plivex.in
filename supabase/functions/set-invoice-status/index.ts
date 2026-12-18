@@ -21,6 +21,7 @@ Deno.serve(async (req: Request) => {
     const status = body?.status;
     if (typeof id !== "string" || !/^[0-9a-f-]{36}$/i.test(id)) return json({ error: "Invalid invoice id." }, 400, origin);
     if (!["Pending", "Paid", "Cancelled"].includes(status)) return json({ error: "Invalid invoice status." }, 400, origin);
+    if (status !== "Cancelled") return json({ error: "Payment status is derived from recorded receipts. Use the invoice payment ledger to record a payment." }, 409, origin);
 
     if (status === "Cancelled") {
       const { data, error } = await db.rpc("cancel_invoice", { _invoice_id: id });

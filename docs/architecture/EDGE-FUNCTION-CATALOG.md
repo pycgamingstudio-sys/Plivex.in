@@ -1,8 +1,8 @@
 # Supabase Edge Function catalog
 
-**Snapshot:** Main branch, inspected 2026-12-06. Count includes first-level `supabase/functions/<name>/index.ts` files only.
+**Snapshot:** Part 11 branch, inspected 2026-12-17. Count includes first-level `supabase/functions/<name>/index.ts` files only.
 
-There are **67 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
+There are **68 top-level function entrypoints**. A folder name is an externally visible function name used by frontend invocations, webhooks, schedules and integrations; keep it stable.
 
 ## Entry points and gateway JWT configuration
 
@@ -55,6 +55,7 @@ There are **67 top-level function entrypoints**. A folder name is an externally 
 | `phonepe-webhook` | Payments | platform default — no override |
 | `ping-presence` | Team & access | platform default — no override |
 | `platform-tax-publisher` | Tax | true — explicit |
+| `record-invoice-payment` | Sales & documents | platform default — authenticated handler + finance-role check |
 | `tax-api-integration` | Tax & compliance | true — explicit; resolves authenticated Main Workspace membership in-handler |
 | `reset-workspace-country` | Workspace & operations | platform default — no override |
 | `save-invoice` | Sales & documents | platform default — no override |

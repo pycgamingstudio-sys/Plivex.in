@@ -173,10 +173,23 @@ const invoiceToUi = (r) => {
     ...(str(item?.hsnSac || item?.hsn_sac_code) ? { hsnSac: str(item.hsnSac || item.hsn_sac_code) } : {}),
     unitCode: str(item?.unitCode || item?.unit_code) || "OTH",
   }));
+  const receipts = Array.isArray(r.main_workspace_invoice_payments) ? r.main_workspace_invoice_payments : [];
+  const reversals = Array.isArray(r.main_workspace_invoice_payment_reversals) ? r.main_workspace_invoice_payment_reversals : [];
+  const amountPaid = Math.max(0, receipts.reduce((sum, p) => sum + num(p.amount), 0) - reversals.reduce((sum, p) => sum + num(p.amount), 0));
   return {
     id: r.id, number: str(r.number), clientName: str(r.client_name), clientEmail: str(r.client_email), businessName: str(r.business_name),
     invoiceSnapshot: r.invoice_snapshot && typeof r.invoice_snapshot === "object" ? r.invoice_snapshot : null,
     total: num(r.total), cgst: num(r.cgst), sgst: num(r.sgst), igst: num(r.igst), taxValue: num(r.tax_value), subtotal: num(r.subtotal),
+    payments: receipts.map((p) => ({
+      id: p.id, amount: num(p.amount), currencyCode: str(p.currency_code).toUpperCase(),
+      date: str(p.payment_date).slice(0, 10), method: str(p.method), reference: str(p.reference), notes: str(p.notes),
+    })).sort((a, b) => b.date.localeCompare(a.date)),
+    reversals: reversals.map((p) => ({
+      id: p.id, paymentId: p.payment_id, amount: num(p.amount), currencyCode: str(p.currency_code).toUpperCase(),
+      date: str(p.reversal_date).slice(0, 10), reason: str(p.reason), reference: str(p.reference),
+    })).sort((a, b) => b.date.localeCompare(a.date)),
+    amountPaid: amountPaid,
+    outstandingAmount: Math.max(0, num(r.total) - amountPaid),
     issueDate: str(r.issue_date).slice(0, 10), dueDate: str(r.due_date).slice(0, 10), createdDate: str(r.created_at), currency: r.currency || str(r.invoice_snapshot?.currency).toUpperCase() || "",
     itemCount: items.length, taxMode: r.tax_mode || "split", taxRate: num(r.tax_rate), discountType: r.discount_type || "percent", discount: num(r.discount), notes: str(r.notes), terms: str(r.terms), status: r.status || "Pending", isDraft: !!r.is_draft,
     reminder: { enabled: !!r.reminder_enabled, language: r.reminder_language === "hi" ? "hi" : "en" },

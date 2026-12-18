@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const migration = await readFile(new URL("../../../supabase/migrations/20261129100001_stage2_bank_partial_payment_allocations.sql", import.meta.url), "utf8");
+const mainWorkspaceBridge = await readFile(new URL("../../../supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql", import.meta.url), "utf8");
 const panel = await readFile(new URL("../../components/workspace/WorkspaceBankAccounting.jsx", import.meta.url), "utf8");
 
 test("bank credit allocation is workspace-scoped and protected by role checks and RLS", () => {
@@ -29,10 +30,17 @@ test("allocation retries are idempotent and audit events are recorded", () => {
 });
 
 test("bank accounting UI exposes invoice allocation with currency filtering", () => {
-  assert.match(panel, /main_workspace_list_bank_allocation_invoices/);
-  assert.match(panel, /main_workspace_allocate_bank_credit_to_invoice/);
+  assert.match(panel, /main_workspace_list_bank_payment_invoices/);
+  assert.match(panel, /main_workspace_allocate_bank_credit_to_main_invoice/);
   assert.match(panel, /allocationInvoices\.filter\(i=>i\.currency_code===t\.currency_code\)/);
   assert.match(panel, /Allocate payment/);
+});
+
+test("Main Workspace bank allocations post into the canonical receipt ledger", () => {
+  assert.match(mainWorkspaceBridge, /main_workspace_record_invoice_payment/);
+  assert.match(mainWorkspaceBridge, /main_workspace_bank_invoice_allocations/);
+  assert.match(mainWorkspaceBridge, /partially_matched/);
+  assert.match(mainWorkspaceBridge, /main_workspace_allocate_bank_credit_to_main_invoice/);
 });
 
 test("bank debit allocation pays supplier bills using dated FX snapshots", async () => {
