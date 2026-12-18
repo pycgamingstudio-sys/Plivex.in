@@ -103,6 +103,54 @@ export default function WorkspaceFulfilment({ workspaceId, role }) {
         {record.lines.map(line => <p key={line.id}>
           {line.stock_name} · {line.ordered} ordered · {line.reserved} reserved · {line.backorder} backordered · {line.dispatched} shipped · {line.delivered} delivered · {line.returned || 0} returned
         </p>)}
+        <p className="text-slate-600">Delivery state: <strong>{(record.delivery_state || "not_started").replaceAll("_", " ")}</strong>{record.carrier_name ? " · " + record.carrier_name : ""}{record.tracking_number ? " · " + record.tracking_number : ""}</p>
+        {record.tracking_url && <a className="font-semibold text-blue-700 underline" href={record.tracking_url} target="_blank" rel="noreferrer">Track shipment</a>}
+        {record.shipping_label_url && <a className="ml-3 font-semibold text-blue-700 underline" href={record.shipping_label_url} target="_blank" rel="noreferrer">Open shipping label</a>}
+        {canInspectReturns && !["closed","cancelled"].includes(record.status) && <details className="border-t pt-2">
+          <summary className="cursor-pointer font-semibold">Carrier & shipping label details</summary>
+          <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            act("main_workspace_set_fulfilment_carrier", {
+              p_fulfilment_id: record.id, p_carrier_code: values.get("carrier_code"),
+              p_carrier_name: values.get("carrier_name"), p_service_level: values.get("service_level"),
+              p_tracking_number: values.get("tracking_number"), p_tracking_url: values.get("tracking_url") || null,
+              p_shipping_label_url: values.get("shipping_label_url") || null,
+            });
+          }}>
+            <input className={field} name="carrier_name" aria-label="Carrier name" placeholder="Carrier name" required maxLength={120} defaultValue={record.carrier_name || ""}/>
+            <input className={field} name="carrier_code" aria-label="Carrier code" placeholder="Carrier code (optional)" maxLength={40} defaultValue={record.carrier_code || ""}/>
+            <input className={field} name="service_level" aria-label="Shipping service level" placeholder="Service level" maxLength={80} defaultValue={record.service_level || ""}/>
+            <input className={field} name="tracking_number" aria-label="Tracking number" placeholder="Tracking number" maxLength={120} required defaultValue={record.tracking_number || ""}/>
+            <input className={field} name="tracking_url" aria-label="Tracking URL" type="url" placeholder="https:// carrier tracking URL" defaultValue={record.tracking_url || ""}/>
+            <input className={field} name="shipping_label_url" aria-label="Shipping label URL" type="url" placeholder="https:// shipping label URL" defaultValue={record.shipping_label_url || ""}/>
+            <button className={button+" sm:col-span-2"} disabled={busy}>Save carrier details</button>
+          </form>
+        </details>}
+        {canInspectReturns && !["closed","cancelled"].includes(record.status) && <details className="border-t pt-2">
+          <summary className="cursor-pointer font-semibold">Record tracking event</summary>
+          <form className="mt-2 grid gap-2 sm:grid-cols-2" onSubmit={event => {
+            event.preventDefault();
+            const values = new FormData(event.currentTarget);
+            act("main_workspace_record_fulfilment_tracking_event", {
+              p_fulfilment_id: record.id, p_event_type: values.get("event_type"),
+              p_event_at: new Date().toISOString(), p_location: values.get("location"),
+              p_description: values.get("description"),
+            }, true);
+          }}>
+            <select className={field} name="event_type" required defaultValue="in_transit" aria-label="Tracking event type">
+              <option value="picked_up">Picked up</option><option value="in_transit">In transit</option>
+              <option value="out_for_delivery">Out for delivery</option><option value="delivery_failed">Delivery failed</option>
+              <option value="returned_to_sender">Returned to sender (RT0)</option><option value="delivered">Carrier marked delivered</option>
+            </select>
+            <input className={field} name="location" aria-label="Tracking location" placeholder="Location (optional)" maxLength={160}/>
+            <input className={field+" sm:col-span-2"} name="description" aria-label="Tracking event note" placeholder="Event note (optional)" maxLength={1000}/>
+            <button className={button+" sm:col-span-2"} disabled={busy || !record.tracking_number}>Save tracking event</button>
+          </form>
+          {record.delivery_state==="return_to_sender" && <p className="mt-2 text-amber-700">RT0 recorded. Stock remains dispatched until the warehouse receives and inspects the returned goods; no automatic stock increase occurs.</p>}
+          {record.delivery_state==="carrier_delivered" && <p className="mt-2 text-slate-600">Carrier reported delivery. Record proof of delivery below to finalize the Plivex delivery quantities.</p>}
+          {(record.tracking_events || []).map(event => <p key={event.id} className="mt-2 border-t pt-2 text-slate-600">{new Date(event.event_at).toLocaleString()} · {event.event_type.replaceAll("_"," ")}{event.location ? " · "+event.location : ""}{event.description ? " · "+event.description : ""}</p>)}
+        </details>}
         {["reserved", "backordered", "partially_dispatched"].includes(record.status) && record.lines.some(line => Number(line.reserved) > Number(line.dispatched)) &&
           <button type="button" className={button} disabled={busy} onClick={() => act("main_workspace_set_fulfilment_stage", { p_fulfilment_id: record.id, p_next_stage: "picking" })}>Start picking</button>}
         {record.status === "picking" &&
