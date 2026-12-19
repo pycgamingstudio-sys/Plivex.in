@@ -141,7 +141,7 @@ function UpiBlock({ upiValid, qrUrl }) {
 
 function Footer({ light = false }) {
   return (
-    <div className={`mt-16 flex items-center justify-between border-t pt-4 text-[15px] ${light ? "border-white/20 text-white/60" : "border-[#eeeef2] text-[#aaa7b8]"}`}>
+    <div className={`mt-6 flex items-center justify-between border-t pt-4 text-[15px] ${light ? "border-white/20 text-white/60" : "border-[#eeeef2] text-[#aaa7b8]"}`}>
       <span>Made with Plivex</span>
     </div>
   );
@@ -149,7 +149,7 @@ function Footer({ light = false }) {
 
 function ClassicDesign({ invoice, subtotal, discount, discountValue, taxValue, total, upiValid, qrUrl, money, dateLabel, amountInWords }) {
   return (
-    <div className="p-7 sm:p-12">
+    <div className="p-7 sm:p-8">
       <div className="flex items-start justify-between gap-6 border-b-2 border-[#2e2857] pb-7">
         <div className="flex items-start gap-3">
           {invoice.logo ? <img src={invoice.logo} alt="Business logo" className="h-12 w-12 rounded-lg object-contain" /> : <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-[#2e2857] text-sm font-bold text-white">{initials(invoice.business.name)}</div>}
@@ -169,7 +169,7 @@ function ClassicDesign({ invoice, subtotal, discount, discountValue, taxValue, t
           </div>
         </div>
       </div>
-      <div className="flex justify-between gap-8 border-b border-[#e4e1eb] py-7">
+      <div className="flex justify-between gap-8 border-b border-[#e4e1eb] py-4">
         <div>
           <p className="font-mono-ui text-[15px] uppercase tracking-[0.14em] text-[#615e72]">Billed to</p>
           <p className="mt-2 text-[14px] font-bold">{invoice.client.name || "Client name"}</p>
@@ -184,7 +184,7 @@ function ClassicDesign({ invoice, subtotal, discount, discountValue, taxValue, t
       </div>
       <div className="mt-8"><ItemsTable invoice={invoice} money={money} headerClass="border-[#2e2857] text-[#555267]" /></div>
       <div className="mt-8 flex justify-end"><Totals invoice={invoice} subtotal={subtotal} discount={discount} discountValue={discountValue} taxValue={taxValue} total={total} money={money} amountInWords={amountInWords} /></div>
-      <div className="mt-14 grid gap-10 border-t border-[#e4e1eb] pt-6 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
+      <div className="mt-6 grid gap-10 border-t border-[#e4e1eb] pt-4 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
       <UpiBlock upiValid={upiValid} qrUrl={qrUrl} />
       <Footer />
     </div>
@@ -194,7 +194,7 @@ function ClassicDesign({ invoice, subtotal, discount, discountValue, taxValue, t
 function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, total, upiValid, qrUrl, money, dateLabel, amountInWords }) {
   return (
     <div className="">
-      <div className="bg-[#1749D8] px-7 py-9 text-white sm:px-12">
+      <div className="bg-[#1749D8] px-7 py-6 text-white sm:px-12">
         <div className="flex items-start justify-between gap-6">
           <div className="flex items-center gap-3">
             {invoice.logo ? <img src={invoice.logo} alt="Business logo" className="h-12 w-12 rounded-xl bg-white object-contain p-1" /> : <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-sm font-bold">{initials(invoice.business.name)}</div>}
@@ -210,7 +210,7 @@ function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, to
           </div>
         </div>
       </div>
-      <div className="p-7 sm:p-12">
+      <div className="p-7 sm:p-8">
         <div className="grid grid-cols-2 gap-6 border-b border-[#e4e1eb] pb-6">
           <div>
             <p className="font-mono-ui text-[15px] uppercase tracking-[0.14em] text-[#615e72]">Billed to</p>
@@ -250,7 +250,7 @@ function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, to
             <p className="mt-4 max-w-[260px] border-t border-[#BFDBFE] pt-3 font-display text-[16px] italic leading-snug text-[#1749D8]">Thank you for your business.</p>
           </div>
         </div>
-        <div className="mt-14 grid gap-10 border-t border-[#e4e1eb] pt-6 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
+        <div className="mt-6 grid gap-10 border-t border-[#e4e1eb] pt-4 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
         <UpiBlock upiValid={upiValid} qrUrl={qrUrl} />
         <Footer />
       </div>
@@ -278,7 +278,7 @@ function MinimalDesign({ invoice, subtotal, discount, discountValue, taxValue, t
       </div>
       <div className="mt-7 h-px w-full bg-[#28263a]" />
       <div className="mt-1 h-px w-full bg-[#28263a]/25" />
-      <div className="mt-10 grid grid-cols-2 gap-8 text-[15px]">
+      <div className="mt-5 grid grid-cols-2 gap-8 text-[15px]">
         <div>
           <p className="font-mono-ui uppercase tracking-[0.2em] text-[#615e72]">Billed to</p>
           <p className="mt-2 text-[15px] font-bold">{invoice.client.name || "Client name"}</p>
@@ -308,11 +308,11 @@ function MinimalDesign({ invoice, subtotal, discount, discountValue, taxValue, t
           );
         })}
       </div>
-      <div className="mt-10 flex items-end justify-between gap-6">
+      <div className="mt-5 flex items-end justify-between gap-6">
         <p className="max-w-[240px] font-display text-[16px] italic leading-snug text-[#615e72]">Thank you for your business — it is a pleasure working with you.</p>
         <Totals invoice={invoice} subtotal={subtotal} discount={discount} discountValue={discountValue} taxValue={taxValue} total={total} money={money} amountInWords={amountInWords} accent="#28263a" />
       </div>
-      <div className="mt-16 grid gap-10 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
+      <div className="mt-6 grid gap-10 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
       <UpiBlock upiValid={upiValid} qrUrl={qrUrl} />
       <Footer />
     </div>
@@ -366,7 +366,7 @@ function ExecutiveDesign({ invoice, subtotal, discount, discountValue, taxValue,
         </div>
         <div className="mt-8"><ItemsTable invoice={invoice} money={money} headerClass="border-[#241f45] text-[#555267]" /></div>
         <div className="mt-8 flex justify-end"><Totals invoice={invoice} subtotal={subtotal} discount={discount} discountValue={discountValue} taxValue={taxValue} total={total} money={money} amountInWords={amountInWords} accent="#241f45" /></div>
-        <div className="mt-12 grid gap-8 border-t border-[#e4e1eb] pt-6 sm:grid-cols-[1fr_170px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
+        <div className="mt-6 grid gap-8 border-t border-[#e4e1eb] pt-4 sm:grid-cols-[1fr_170px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
         <Footer />
       </div>
     </div>
@@ -421,7 +421,7 @@ function ElegantDesign({ invoice, subtotal, discount, discountValue, taxValue, t
         <p className="max-w-[260px] font-display text-[16px] italic leading-snug text-[#b9a86a]">Thank you for your business.</p>
         <Totals invoice={invoice} subtotal={subtotal} discount={discount} discountValue={discountValue} taxValue={taxValue} total={total} money={money} amountInWords={amountInWords} accent="#b9a86a" />
       </div>
-      <div className="mt-14 grid gap-10 border-t border-[#e4e1eb] pt-6 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
+      <div className="mt-6 grid gap-10 border-t border-[#e4e1eb] pt-4 sm:grid-cols-[1fr_180px]"><NotesBlock invoice={invoice} /><SignatureBlock invoice={invoice} /></div>
       <UpiBlock upiValid={upiValid} qrUrl={qrUrl} />
       <Footer />
     </div>
@@ -445,8 +445,9 @@ export function InvoiceDesign({ design, ...model }) {
   const sellerId = commercial ? "" : profile?.registrationNumber || invoice.business?.gstin;
   const printable = { ...invoice, business: { ...invoice.business, gstin: sellerId } };
   const place = config?.placeOfSupply;
-  return <>
+  const dense = invoice.items.length > 5;
+  return <div className={dense ? "[&_[data-pdf-keep-together=line]]:!py-1.5 [&_.mt-6]:!mt-3 [&_.mt-8]:!mt-4" : ""}>
     {!commercial && place && <div className="px-10 pt-4 text-[14px] text-[#555267]">Place of supply · {place}</div>}
     <Component {...model} invoice={printable} />
-  </>;
+  </div>;
 }
