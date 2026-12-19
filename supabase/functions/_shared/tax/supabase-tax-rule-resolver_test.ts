@@ -37,8 +37,8 @@ function fixtureDatabase(rows: Row[]) {
     order() { return { data: selected, error: null }; },
   };
   return { schema: (schema: string) => {
-    assertEquals(schema, "global");
-    return { from: (table: string) => { assertEquals(table, "tax_rule_versions"); return query; } };
+    assertEquals(schema, "public");
+    return { from: (table: string) => { assertEquals(table, "tax_gateway_rules"); return query; } };
   } };
 }
 

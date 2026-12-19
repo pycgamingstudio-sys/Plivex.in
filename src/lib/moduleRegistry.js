@@ -71,7 +71,7 @@ export const modules = [
   entry("peopleWork", "people", "People & Work hub", "/workspace/people-work", "route", "workforce HR payroll projects approvals ultimate integration security", "People & Work hub"),
   entry("team", "people", "Team & roles", "/team-management", "route", "members permissions", "team", "team_management"),
   entry("hr", "people", "HR", "/workspace/hr", "route", "attendance leave holidays"),
-  entry("payroll", "people", "Payroll", "/workspace/hr", "route", "salary payslips", "+Payroll"),
+  entry("payroll", "people", "Payroll", "/workspace/payroll", "route", "salary payslips", "+Payroll"),
   entry("tasks", "people", "Tasks & projects", "/workspace/tasks", "route", "todo", "+My tasks"),
   entry("approvals", "people", "Approvals", "/platform/security/automation-approvals", "route", "queue"),
   entry("reports", "insights", "Reports", "/workspace/reports", "reports", "financial", "reports"),

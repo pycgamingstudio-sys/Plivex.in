@@ -133,8 +133,8 @@ const MAPPERS = {
       businessName: str(r.business_name), date: str(r.date).slice(0, 10), total: num(r.total),
       currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(),
       status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null,
-      taxContext: r.tax_context || null, countryCode: r.tax_context?.countryCode || r.tax_estimate?.rule?.countryCode || "",
-      shipping: num(r.shipping), flatDiscount: num(r.flat_discount), pctDiscount: num(r.pct_discount),
+      taxContext: r.tax_context || r.tax_estimate?.context || null, countryCode: r.tax_context?.countryCode || r.tax_estimate?.context?.countryCode || r.tax_estimate?.rule?.countryCode || "",
+      shipping: r.shipping == null ? num(r.tax_estimate?.shippingMinor) / 100 : num(r.shipping), flatDiscount: num(r.flat_discount), pctDiscount: num(r.pct_discount),
       bank: str(r.payment_instructions), terms: str(r.terms), notes: str(r.notes),
       attachmentName: str(r.attachment_name), signature: str(r.signature), design: str(r.design) || "classic",
       items: Array.isArray(r.items) ? r.items : [],
@@ -154,7 +154,7 @@ const MAPPERS = {
 };
 const RECORD_KEYS = Object.keys(MAPPERS); // everything except invoices (history) and the profile
 
-const profileToUi = (r) => ({ name: str(r?.name), email: str(r?.email), phone: str(r?.phone), gstin: str(r?.gstin), address: str(r?.address), logo: str(r?.logo_url), upiId: str(r?.upi_id) });
+const profileToUi = (r) => ({ registrationStatus: r?.tax_registration_status, name: str(r?.name), email: str(r?.email), phone: str(r?.phone), gstin: str(r?.gstin), address: str(r?.address), logo: str(r?.logo_url), upiId: str(r?.upi_id) });
 const profileToDb = (p) => ({ name: str(p?.name), email: str(p?.email), phone: str(p?.phone), gstin: str(p?.gstin), address: str(p?.address), logo_url: str(p?.logo), upi_id: str(p?.upiId) });
 
 const invoiceToUi = (r) => {
@@ -479,7 +479,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
     discount_type: inv.discountType === "flat" ? "flat" : "percent",
     discount: num(inv.discount),
     is_draft: isGlobalWorkspaceInvoice && !issueInvoice,
-    issue_invoice: isGlobalWorkspaceInvoice && issueInvoice,
+    issue_invoice: workspaceCountry === "IN" || issueInvoice,
     issue_idempotency_key: isGlobalWorkspaceInvoice && issueInvoice ? (inv.globalDraftRequestId || crypto.randomUUID()) : null,
     status: "Pending",
     client_name: str(inv.client?.name), client_email: str(inv.client?.email), business_name: str(inv.business?.name),
@@ -493,7 +493,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   if (!saved?.id) throw new Error("The invoice could not be saved.");
   const ui = invoiceToUi(saved);
   cache.history = [ui, ...cache.history.filter((i) => i.id !== ui.id)];
-  const result = { id: ui.id, number: ui.number, issued: !ui.isDraft && isGlobalWorkspaceInvoice };
+  const result = { id: ui.id, number: ui.number, issued: saved.is_draft === false };
   _savedSignatures.set(signatureKey, result);
   refreshKey("stock"); // the server may have reduced stock
   return result;

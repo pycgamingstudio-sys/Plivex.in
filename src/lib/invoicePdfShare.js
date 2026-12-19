@@ -1,3 +1,4 @@
+import { renderDocumentPages } from "@/lib/documentPages";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { InvoicePreview } from "@/pages/Home";
@@ -45,10 +46,6 @@ export async function createInvoicePdfBlob(record, fallbackCurrency = "INR") {
     const qrImage = source.querySelector('img[alt="UPI payment QR code"]');
     if (qrImage && !qrImage.naturalWidth) throw new Error("Invoice QR image could not be loaded. Please retry.");
     const [{ default: html2canvas }, { jsPDF }] = await Promise.all([import("html2canvas"), import("jspdf")]);
-    const canvas = await html2canvas(source, {
-      scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
-      windowWidth: A4_WIDTH, imageTimeout: 5000,
-    });
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     pdf.setProperties({
       title: `Plivex Invoice ${invoice.number || ""}`,
@@ -58,11 +55,7 @@ export async function createInvoicePdfBlob(record, fallbackCurrency = "INR") {
     });
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
-    const marginX = 7, marginTop = 7, marginBottom = 12;
-    const scale = Math.min((pageWidth - marginX * 2) / canvas.width, (pageHeight - marginTop - marginBottom) / canvas.height);
-    const width = canvas.width * scale;
-    const height = canvas.height * scale;
-    pdf.addImage(canvas.toDataURL("image/png"), "PNG", (pageWidth - width) / 2, marginTop + Math.max(0, (pageHeight - marginTop - marginBottom - height) / 2), width, height, undefined, "FAST");
+    await renderDocumentPages(pdf, source, html2canvas);
     const pageCount = pdf.getNumberOfPages();
     for (let page = 1; page <= pageCount; page += 1) {
       pdf.setPage(page);

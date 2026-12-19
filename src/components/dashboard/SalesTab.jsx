@@ -1,3 +1,5 @@
+import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
+import { quoteTaxContext } from "@/lib/documentTax";
 import PageShell from "@/components/PageShell";
 import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { copyQuotationShareLink } from "@/lib/invoiceShare";
@@ -64,6 +66,8 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   useEffect(() => { if (intent === "new-quotation") { setSub("quotations"); setQOpen(true); onConsumeIntent(); } }, [intent]);
 
   const statusOf = (it) => {
+    if (it.isDraft || it.status === "Draft") return "Draft";
+    if (it.status === "Cancelled") return "Cancelled";
     const paid = Number(it.amountPaid || 0);
     const outstanding = Number(it.outstandingAmount ?? Math.max(0, Number(it.total || 0) - paid));
     if (paid > 0) return outstanding <= 0 ? "Paid" : "Partially paid";
@@ -165,26 +169,37 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   };
   const convert = (qt) => {
     if (!requestAction()) return;
+    const country = user?.country_code;
+    if (!country || !user.currency_code || (qt.countryCode && qt.countryCode !== country)
+      || (qt.taxContext && qt.taxContext.countryCode !== country) || recordedCurrency(qt) !== currencyCode) {
+      toast({ title: "Check the quotation country and currency before conversion.", variant: "destructive" });
+      return;
+    }
     const draft = loadState(KEYS.draft, {});
-    const usePercentDiscount = Number(qt.pctDiscount || 0) > 0;
-    const shippingNote = Number(qt.shipping || 0) > 0
-      ? `Shipping from quotation: ${Number(qt.shipping).toFixed(2)} ${qt.currency || qt.currencyCode || draft.currency || ""}. Add it as a separate invoice line after confirming its tax treatment.`
+    const context = quoteTaxContext(qt.taxContext, country);
+    const items = qt.items.map(item => ({ ...item, gstRate: qt.taxRate ?? 0, unitCode: item.unitCode || "OTH" }));
+    const shipping = Number(qt.shipping || 0);
+    const commercial = context?.taxMode === "no_tax";
+    if (shipping > 0 && commercial) items.push({ id: "shipping", description: "Shipping", quantity: 1, rate: shipping, gstRate: 0, unitCode: "OTH" });
+    const shippingNote = shipping > 0 && !commercial
+      ? `Shipping from quotation: ${shipping.toFixed(2)} ${currencyCode}. Add it as a separate invoice line after confirming its tax treatment.`
       : "";
+    const discount = qt.taxEstimate ? qt.taxEstimate.discountMinor / 100
+      : Number(qt.flatDiscount || 0) + items.reduce((sum, i) => sum + Number(i.quantity) * Number(i.rate), 0) * Number(qt.pctDiscount || 0) / 100;
     saveState(KEYS.draft, {
-      ...draft,
-      id: null,
-      globalDraftRequestId: null,
-      client: { ...draft.client, name: qt.clientName, email: qt.clientEmail || draft.client?.email || "" },
-      number: qt.number,
-      items: qt.items || draft.items,
-      taxRate: qt.taxRate ?? draft.taxRate,
-      globalTax: qt.taxContext || null,
+      business: draft.business || { name: "", email: "", phone: "", gstin: "", address: "" },
+      design: qt.design || draft.design || "classic", currency: currencyCode, workspaceCountryCode: country,
+      id: null, globalDraftRequestId: crypto.randomUUID(), documentStatus: "draft",
+      issueDate: new Date().toLocaleDateString("sv-SE"), dueDate: "", number: "",
+      client: { name: qt.clientName, email: qt.clientEmail || "", company: "", address: "", phone: "", gstin: "" },
+      items, taxRate: qt.taxRate ?? 0, taxMode: context?.indiaSupplyType === "INTER" ? "igst" : "split",
+      globalTax: context,
       quotationTaxEstimate: qt.taxEstimate || null,
       quotationId: qt.id || null,
-      discountType: usePercentDiscount ? "percent" : "flat",
-      discount: usePercentDiscount ? Number(qt.pctDiscount) : Number(qt.flatDiscount || 0),
-      notes: [draft.notes, qt.notes, shippingNote].filter(Boolean).join("\n"),
+      discountType: "flat", discount, terms: qt.terms || "",
+      notes: [qt.notes, shippingNote].filter(Boolean).join("\n"),
     });
+    if (shippingNote) toast({ title: "Review shipping before invoicing", description: shippingNote });
     navigate("/invoice-builder");
   };
 
@@ -255,7 +270,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       await copyQuotationShareLink({ quotation: {
         number: record.number, date: record.date, validUntil: record.validUntil, currency: record.currency,
         businessName: record.business?.name, clientName: record.clientName, items: record.items,
-        subtotal, discount, shipping, tax: estimate ? estimate.taxMinor / 100 : Math.max(0, subtotal - discount) * Number(record.taxRate || 0) / 100,
+        subtotal: estimate ? estimate.subtotalMinor / 100 : subtotal, discount, shipping, tax: estimate ? estimate.taxMinor / 100 : Math.max(0, subtotal - discount) * Number(record.taxRate || 0) / 100,
         total: estimate ? estimate.totalMinor / 100 : Number(record.total), notes: record.notes, terms: record.terms,
       } });
       toast({ title: "Secure quotation link copied" });
@@ -323,8 +338,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     });
   };
 
-  const paidCount = invoices.filter((it) => statusOf(it) === "Paid").length;
-  const pendingCount = invoices.length - paidCount;
+  const issued = invoices.filter((it) => !["Draft", "Cancelled"].includes(statusOf(it)));
+  const paidCount = issued.filter((it) => ["Paid", "Paid · legacy"].includes(statusOf(it))).length;
+  const pendingCount = issued.length - paidCount;
   const currencyTotals = (records, amountOf = (record) => record.total) => {
     const totals = new Map();
     records.forEach((record) => {
@@ -339,9 +355,9 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     const hasUnknown = records.some((record) => !/^[A-Z]{3}$/.test(recordedCurrency(record)));
     return [known, hasUnknown ? "Currency not recorded" : ""].filter(Boolean).join(" · ") || (records.length ? "Currency not recorded" : money2(0, currencyCode));
   };
-  const totalInvoiced = currencyTotals(invoices);
-  const totalPaid = currencyTotals(invoices, (it) => it.amountPaid);
-  const totalPending = currencyTotals(invoices, (it) => it.outstandingAmount ?? Math.max(0, Number(it.total || 0) - Number(it.amountPaid || 0)));
+  const totalInvoiced = currencyTotals(issued);
+  const totalPaid = currencyTotals(issued, (it) => it.amountPaid);
+  const totalPending = currencyTotals(issued, (it) => it.outstandingAmount ?? Math.max(0, Number(it.total || 0) - Number(it.amountPaid || 0)));
   const totalQuotes = quotations.length;
 
   return (
@@ -354,7 +370,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         ].map((item) => { const pct = item.limit > 0 ? Math.min(100, item.used / item.limit * 100) : 100; return <div key={item.key} className="rounded-xl border border-[#E5E7EB] bg-white p-3"><div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-700">{item.label}</span><span className="font-bold text-slate-600">{item.used}/{item.limit}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${pct >= 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-[#1749D8]"}`} style={{ width: `${pct}%` }} /></div>{pct >= 80 && <p className={`mt-1.5 text-[11px] ${pct >= 100 ? "text-rose-600" : "text-amber-600"}`}>{pct >= 100 ? "Plan limit reached" : "Usage limit warning"}</p>}{pct >= 100 && <button onClick={() => openPaywall(`${item.label} limit reached for your current plan.`)} className="mt-2 rounded-lg bg-[#1749D8] px-3 py-1.5 text-xs font-bold text-white">Upgrade</button>}</div>; })}
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <SummaryCard label="Total Invoiced" value={totalInvoiced} gradient="bg-gradient-to-br from-[#1749D8] to-[#123BB0]" icon={ReceiptIcon} badge={`${invoices.length} inv`} />
+        <SummaryCard label="Total Invoiced" value={totalInvoiced} gradient="bg-gradient-to-br from-[#1749D8] to-[#123BB0]" icon={ReceiptIcon} badge={`${issued.length} inv`} />
         <SummaryCard label="Paid" value={totalPaid} gradient="bg-gradient-to-br from-[#059669] to-[#10B981]" icon={CheckCircle2} badge={`${paidCount} paid`} />
         <SummaryCard label="Pending" value={totalPending} gradient="bg-gradient-to-br from-[#D97706] to-[#F59E0B]" icon={Clock} badge={`${pendingCount} due`} />
         <SummaryCard label="Quotations" value={String(totalQuotes)} gradient="bg-gradient-to-br from-[#2563EB] to-[#3B82F6]" icon={FileText} badge="quotes" />
@@ -382,6 +398,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
             {sub === "invoices" && (
               <select value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setPage(1); }} className={`${inputCls} w-auto`}>
                 <option value="all">All status</option>
+                <option value="Draft">Draft</option>
                 <option value="Paid">Paid</option>
                 <option value="Partially paid">Partially paid</option>
                 <option value="Pending">Pending</option>
@@ -446,7 +463,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
                                 <button onClick={() => convert(it)} className="inline-flex min-w-max shrink-0 whitespace-nowrap items-center gap-1 rounded-lg bg-[#1749D8] px-3 py-1.5 text-[11px] font-bold leading-5 text-white hover:bg-[#123BB0]"><ArrowRight className="h-3 w-3" />Convert</button>
                               </>
                             )}
-                            <button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} title={sub === "invoices" ? "Cancel invoice" : "Delete quotation"} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label={sub === "invoices" ? "Cancel invoice" : "Delete quotation"}>{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}</button>
+                            {(sub !== "invoices" || statusOf(it) === "Pending") && <button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} title={sub === "invoices" ? "Cancel invoice" : "Delete quotation"} className="rounded-lg border border-[#E5E7EB] p-1.5 text-red-500 hover:bg-red-50" aria-label={sub === "invoices" ? "Cancel invoice" : "Delete quotation"}>{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}</button>}
                           </div>
                         </td>
                       </tr>
@@ -494,7 +511,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
           </div>
         )}
 
-        {list.length > 0 && <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map((it) => { const open = expanded === it.id; const logs = sub === "invoices" ? (it.payments || []) : paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date, dateLocale)}</span>{sub === "invoices" ? <span className={statusBadge(status)}>{status}</span> : <button onClick={() => toggleStatus(it)} title="Change quotation status" className={statusBadge(status) + " cursor-pointer"}>{status}</button>}</div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3"><button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{status !== "Paid" && canRecordPayments && !it.isDraft && <button onClick={() => openPaymentDialog(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Record payment</button>}{status !== "Paid" && status !== "Paid · legacy" && <button onClick={() => openReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}<button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700">{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}{sub === "invoices" ? "Cancel invoice" : "Delete quotation"}</button></div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{dateLabel(log.date, dateLocale)} · {log.method || "—"}{log.reference ? ` · ${log.reference}` : ""}</span><span className="shrink-0 font-semibold text-emerald-700">{amountInRecordedCurrency(log.amount, log.currencyCode || recordedCurrency(it))}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
+        {list.length > 0 && <div className="grid gap-3 p-3 sm:grid-cols-2 xl:grid-cols-3">{rows.map((it) => { const open = expanded === it.id; const logs = sub === "invoices" ? (it.payments || []) : paylog.filter((l) => l.invoiceNumber === it.number); const status = sub === "invoices" ? statusOf(it) : (it.status === "sent" ? "Sent" : "Draft"); return <article key={it.id} className="rounded-xl border border-[#E8E7EF] bg-gradient-to-br from-white to-[#FAF9FF] p-3.5 shadow-[0_1px_2px_rgba(24,24,40,.03)]"><div className="flex items-start justify-between gap-3"><div className="min-w-0"><p className="break-words text-[13px] font-bold text-slate-900">{it.clientName || "Client"}</p><p className="mt-0.5 font-mono-ui text-[10px] text-slate-500">{it.number || "—"}</p></div><p className="shrink-0 text-right text-[13px] font-bold tabular-nums text-slate-900">{invoiceAmount(it)}</p></div><div className="mt-2.5 flex flex-wrap items-center justify-between gap-2"><span className="text-[11px] text-slate-600">{dateLabel(sub === "invoices" ? it.issueDate : it.date, dateLocale)}</span>{sub === "invoices" ? <span className={statusBadge(status)}>{status}</span> : <button onClick={() => toggleStatus(it)} title="Change quotation status" className={statusBadge(status) + " cursor-pointer"}>{status}</button>}</div><div className="mt-3 grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">{(sub !== "invoices" || !it.isDraft) && <button onClick={()=>requestSignature(it)} className="text-xs text-violet-700 underline">Send for signature</button>}{sub === "invoices" ? <><button onClick={() => setView(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Eye className="h-3.5 w-3.5" />View</button>{documentActions(it, true)}{["Pending", "Partially paid"].includes(status) && canRecordPayments && !it.isDraft && <button onClick={() => openPaymentDialog(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-emerald-200 px-2.5 py-1.5 text-[10px] font-semibold text-emerald-700"><CheckCircle2 className="h-3.5 w-3.5" />Record payment</button>}{["Pending", "Partially paid"].includes(status) && <button onClick={() => openReminder(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-blue-700"><Bell className="h-3.5 w-3.5" />Reminder</button>}</> : <>{documentActions(it, true)}<button onClick={() => printQuotation(it)} aria-label="Print quotation PDF" className="inline-flex min-h-8 items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[10px] font-semibold text-slate-700"><Printer className="h-3.5 w-3.5" />Print</button><button onClick={() => convert(it)} className="inline-flex min-h-8 items-center gap-1.5 rounded-lg bg-[#1749D8] px-2.5 py-1.5 text-[10px] font-bold text-white"><ArrowRight className="h-3 w-3" />Convert</button></>}{(sub !== "invoices" || statusOf(it) === "Pending") && <button onClick={() => (sub === "invoices" ? cancelInv(it.id) : delQuo(it.id))} className="col-span-2 inline-flex min-h-8 items-center justify-center gap-1.5 rounded-lg border border-rose-100 px-2.5 py-1.5 text-[10px] font-semibold text-rose-700">{sub === "invoices" ? <Ban className="h-3.5 w-3.5" /> : <Trash2 className="h-3.5 w-3.5" />}{sub === "invoices" ? "Cancel invoice" : "Delete quotation"}</button>}</div>{open && <div className="mt-3 grid gap-3 border-t border-slate-100 pt-3"><div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Line items</p>{(it.items || []).map((li, index) => <div key={index} className="flex items-center justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{li.description || "Item"}</span><span className="shrink-0 font-semibold text-slate-900">{li.quantity || 1} × {amountInRecordedCurrency(li.rate, recordedCurrency(it))}</span></div>)}{(!it.items || it.items.length === 0) && <p className="text-[11px] text-slate-500">No item breakdown stored.</p>}</div>{sub === "invoices" && <div><p className="mb-1.5 text-[10px] font-bold uppercase tracking-wider text-slate-500">Payment history</p>{logs.length ? logs.map((log) => <div key={log.id} className="flex justify-between gap-3 py-1 text-[11px]"><span className="min-w-0 text-slate-700">{dateLabel(log.date, dateLocale)} · {log.method || "—"}{log.reference ? ` · ${log.reference}` : ""}</span><span className="shrink-0 font-semibold text-emerald-700">{amountInRecordedCurrency(log.amount, log.currencyCode || recordedCurrency(it))}</span></div>) : <p className="text-[11px] text-slate-500">No payments recorded yet.</p>}</div>}</div>}<button onClick={() => setExpanded(open ? null : it.id)} className="mt-2 inline-flex items-center gap-1 text-[10px] font-semibold text-[#1749D8]">{open ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}{open ? "Hide details" : "Show details"}</button></article>; })}</div>}
 
         <div className="flex items-center justify-between border-t border-[#E5E7EB] px-4 py-3 text-[11px] text-slate-500">
           <span>{list.length} record{list.length !== 1 ? "s" : ""}</span>
@@ -515,9 +532,12 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
               <div><p className="text-slate-400">Issue date</p><p className="font-semibold text-slate-700">{dateLabel(view.issueDate, dateLocale)}</p></div>
               <div><p className="text-slate-400">Items</p><p className="font-semibold text-slate-700">{view.itemCount || 0}</p></div>
               <div><p className="text-slate-400">Status</p><span className={statusBadge(statusOf(view))}>{statusOf(view)}</span></div>
+              {view.invoiceSnapshot?.globalTax?.taxMode !== "no_tax" && (user?.country_code === "IN" ? <>
               <div><p className="text-slate-400">CGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.cgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">SGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.sgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">IGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.igst, recordedCurrency(view))}</p></div>
+              </> : <div><p className="text-slate-400">{getTaxInvoiceFormat(user?.country_code)?.taxLabel || "Tax"}</p>
+                <p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.taxValue, recordedCurrency(view))}</p></div>)}
               <div><p className="text-slate-400">Total</p><p className="font-bold text-[#1749D8]">{invoiceAmount(view)}</p></div>
             </div>
             <button onClick={() => { setView(null); navigate("/invoice-builder"); }} className="mt-4 w-full rounded-xl bg-[#1749D8] py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]">Open invoice builder</button>

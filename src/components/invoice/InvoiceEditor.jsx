@@ -1,3 +1,4 @@
+import TaxLookup from "@/components/workspace/TaxLookup";
 import { useState } from "react";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { findDuplicateClient, searchWorkspaceClients, toInvoiceClient } from "@/global/crm/client-directory.js";
@@ -48,7 +49,9 @@ function SectionCard({ icon: Icon, title, eyebrow, children, action }) {
   );
 }
 
-function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalTaxCalculation, errors, onClearError, onToast, onSignature, canAccess = () => true, onLocked = () => {}, design }) {
+function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user, workspaceTaxProfile, globalTaxCalculation, errors, onClearError, onToast, onSignature, canAccess = () => true, onLocked = () => {}, design }) {
+  // Keep original GST values editable when switching back from commercial mode.
+  const invoice = { ...preview, business: editable.business, items: editable.items, taxRate: editable.taxRate };
   const stockItems = loadList(KEYS.stock);
   const serviceItems = loadList(KEYS.services);
   const variantParentIds = new Set(stockItems.filter((item) => item.variantOf).map((item) => item.variantOf));
@@ -85,6 +88,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
     onToast("Client added to your saved directory");
   };
   const activeWorkspaceCountry = workspaceTaxProfile?.countryCode || user?.country_code || "";
+  const commercial = invoice.globalTax?.taxMode === "no_tax";
   const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
   const baseCurrencyCode = workspaceTaxProfile?.currencyCode || user?.currency_code || invoice.currency || "";
   const countryExperience = getCountryExperience(activeWorkspaceCountry);
@@ -161,7 +165,7 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
                 </div>
               </div>
               <div className="flex items-center gap-2 w-full">
-                {isGlobalWorkspace ? (
+                {commercial ? <span className="text-xs text-muted-foreground">No tax</span> : isGlobalWorkspace ? (
                   <span className="w-10 shrink-0 text-[10px] font-semibold text-muted-foreground">Tax</span>
                 ) : (
                   <>
@@ -181,9 +185,30 @@ function InvoiceEditor({ invoice, setInvoice, user, workspaceTaxProfile, globalT
         <datalist id="stock-suggestions">{stockItems.map((p) => <option key={p.id} value={p.name} />)}</datalist>
       </SectionCard>
       <SectionCard icon={Scissors} eyebrow="Tune the total" title="Tax & discount">
+        <div id="invoice-tax-choice" className="scroll-mt-24" />
+        {activeWorkspaceCountry === "IN" && <div className="mb-3 grid gap-3">
+          <Field label="Invoice type">
+            <select className={inputClass} value={invoice.globalTax?.taxMode || "taxable"} onChange={e => {
+              const taxMode = e.target.value;
+              setInvoice(old => ({ ...old, globalTax: { countryCode: "IN", taxMode, noTaxConfirmed: false } }));
+            }}>
+              <option value="no_tax">Commercial invoice · No GST</option>
+              <option value="taxable">Tax invoice · Apply GST</option>
+            </select>
+          </Field>
+          {commercial ? <label className="flex min-h-11 items-center gap-3 text-sm">
+            <input type="checkbox" className="size-6 shrink-0 accent-primary" checked={invoice.globalTax.noTaxConfirmed === true}
+              onChange={e => {
+                const noTaxConfirmed = e.target.checked;
+                setInvoice(old => ({ ...old, globalTax: { countryCode: "IN", taxMode: "no_tax", noTaxConfirmed } }));
+              }} />
+            I confirm I am not required to charge GST on this sale.
+          </label> : <p className="text-xs text-muted-foreground">Use your saved GSTIN. Check the GST rate on each item and the place of supply.</p>}
+        </div>}
+        {!commercial && <TaxLookup invoice={invoice} setInvoice={setInvoice} />}
         {isGlobalWorkspace ? (
           <GlobalTaxEditor invoice={invoice} setInvoice={setInvoice} workspaceProfile={workspaceTaxProfile} calculation={globalTaxCalculation} />
-        ) : (
+        ) : !commercial && (
           <div className="grid gap-3 sm:grid-cols-2">
             <Field label="Default GST rate"><div className="relative"><select data-testid="input-tax-rate" className={inputClass} value={invoice.taxRate} onChange={(e) => { const rate = Number(e.target.value); setInvoice((old) => ({ ...old, taxRate: rate, items: old.items.map((item) => ({ ...item, gstRate: rate })) })); }}><option value="0">0%</option><option value="5">5%</option><option value="12">12%</option><option value="18">18%</option><option value="28">28%</option></select></div></Field>
             <div className="sm:col-span-2"><Field label="GST breakdown"><div className="flex gap-1 rounded-lg border bg-background p-1"><button type="button" data-testid="button-tax-split" onClick={() => setInvoice((old) => ({ ...old, taxMode: "split" }))} className={`flex-1 rounded-md px-2 py-2 text-[10px] font-bold transition-colors ${invoice.taxMode === "split" ? "bg-secondary text-primary" : "text-muted-foreground"}`}>CGST + SGST</button><button type="button" data-testid="button-tax-igst" onClick={() => setInvoice((old) => ({ ...old, taxMode: "igst" }))} className={`flex-1 rounded-md px-2 py-2 text-[10px] font-bold transition-colors ${invoice.taxMode === "igst" ? "bg-secondary text-primary" : "text-muted-foreground"}`}>IGST</button></div></Field></div>

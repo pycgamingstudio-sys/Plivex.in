@@ -62,7 +62,7 @@ export function InvoicePreview({ invoice, design }) {
     <div className="p-2 sm:p-4">
       <ScaledPreview>
       <div data-testid="invoice-preview" className="relative print-invoice w-[794px] overflow-hidden bg-white text-[#28263a] shadow-[0_18px_60px_rgba(34,31,62,0.12)]">
-        {invoice.documentStatus === "draft" && <div className="absolute right-6 top-5 z-10 rounded border-2 border-amber-600 px-3 py-1 text-[11px] font-black tracking-widest text-amber-700">DRAFT · NOT ISSUED</div>}
+        {invoice.documentStatus === "draft" && <div className="bg-amber-50 text-center px-3 py-2 text-[14px] font-black tracking-widest text-amber-700">DRAFT · NOT ISSUED</div>}
         <InvoiceDesign
           design={design}
           invoice={invoice}
@@ -77,8 +77,8 @@ export function InvoicePreview({ invoice, design }) {
           dateLabel={invoiceDateLabel}
           amountInWords={amountInWords}
         />
-        {globalCalculation?.taxDisclosure && (
-          <div data-testid="global-tax-treatment-disclosure" className="mx-10 mb-8 mt-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3 text-[11px] leading-5 text-[#374151]">
+        {globalCalculation?.taxDisclosure && globalCalculation.status !== "not_applicable" && globalCalculation.treatment && !["standard","standard-rated"].includes(globalCalculation.treatment) && (
+          <div data-testid="global-tax-treatment-disclosure" className="mx-10 mb-8 mt-2 rounded-lg border border-[#E5E7EB] bg-[#F9FAFB] px-4 py-3 text-[14px] leading-5 text-[#374151]">
             <p className="font-semibold text-[#1F2937]">
               Tax treatment: {String(globalCalculation.treatment || "standard").replace(/-/g, " ")}
             </p>

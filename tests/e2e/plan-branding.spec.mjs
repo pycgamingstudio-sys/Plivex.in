@@ -239,7 +239,7 @@ test("commercial invoice confirmation has a full-size checkbox and a tappable la
   const box = await checkbox.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(24);
   expect(box?.height).toBeGreaterThanOrEqual(24);
-  await page.getByText("I confirm that I have checked the rules", { exact: false }).click();
+  await page.getByText("I confirm I am not required to charge tax on this sale.", { exact: true }).click();
   await expect(checkbox).toBeChecked();
   await expect(page.getByTestId("button-native-share-topbar").locator("[data-feature-plan]")).toHaveCount(0);
 });
@@ -439,4 +439,19 @@ test("bank accounting loads monthly periods and confirms a full month before clo
     p_workspace_id: "branding-test-workspace", p_period_start: "2024-02-01", p_period_end: "2024-02-29",
   });
   expect(directReads).toBe(0);
+});
+
+test("Sales excludes unissued drafts from balances and payment actions", async ({ page }) => {
+  const base = { currency: "GBP", issue_date: "2026-12-19", status: "Pending", items: [] };
+  await mockWorkspace(page, { invoices: [
+    { ...base, id: "issued", number: "INV-GB-01", client_name: "Issued example", total: 5000, is_draft: false },
+    { ...base, id: "draft", number: "TEST-DRAFT", client_name: "Draft example", total: 20595, is_draft: true },
+  ] });
+  await page.goto("/workspace/sales");
+  await expect(page.locator("article").getByText("TEST-DRAFT")).toBeVisible();
+  await expect(page.getByText("£25,595.00")).toHaveCount(0);
+  await expect(page.getByText("1 due", { exact: true })).toBeVisible();
+  const card = page.locator("article").filter({ hasText: "TEST-DRAFT" });
+  await expect(card.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: /Reminder|Record payment|Cancel invoice|Send for signature/i })).toHaveCount(0);
 });

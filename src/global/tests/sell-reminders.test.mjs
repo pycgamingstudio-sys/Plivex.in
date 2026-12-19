@@ -44,7 +44,7 @@ test("legacy invoice reminder uses the server-configured provider without transm
 });
 
 test("Sales invoice-card reminder action opens the email dialog before sending", () => {
-  assert.match(salesTab, /status !== "Paid" && status !== "Paid · legacy" && <button onClick=\{\(\) => openReminder\(it\)\}/);
+  assert.ok(salesTab.includes('["Pending", "Partially paid"].includes(status) && <button onClick={() => openReminder(it)}'));
   assert.doesNotMatch(salesTab, /status === "Pending" && <button onClick=\{\(\) => sendReminder\(it\)\}/);
 });
 

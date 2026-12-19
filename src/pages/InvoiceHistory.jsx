@@ -321,7 +321,7 @@ export default function InvoiceHistory() {
                 <div className="flex items-center gap-2"><p className="font-mono-ui text-[10px] uppercase tracking-wider text-primary">{it.number || "INV-000"}</p><span className="rounded-full bg-secondary px-2 py-0.5 text-[10px] font-medium">{it.itemCount || 0} items</span>{it.isDraft && <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-semibold text-amber-800">Draft · Not issued</span>}</div>
                 <p className="mt-1 text-[14px] font-bold">{it.clientName || "Client"}</p>
                 <p className="text-[11px] text-muted-foreground">{it.businessName || "—"} · {dateLabel(it.issueDate, user?.locale_code)}</p>
-                <div className="mt-2 flex flex-wrap items-center gap-2.5">
+                {!it.isDraft && <div className="mt-2 flex flex-wrap items-center gap-2.5">
                   <label className="flex items-center gap-2 text-[11px] font-semibold text-muted-foreground">
                     <Switch checked={!!it.reminder?.enabled} disabled={!it.dueDate || !reminderEmail(it) || it.status === "Paid" || it.status === "Cancelled" || emailSavingId === it.id} onCheckedChange={async (v) => { setEmailSavingId(it.id); setReminderMessage(""); try { const result = await backend.functions.invoke("setInvoiceReminder", { id: it.id, enabled: v, language: it.reminder?.language || defaultReminderLanguage }); if (result?.data?.ok !== true) throw new Error(result?.data?.error || "Reminder settings were not saved."); updateItem(it.id, { reminder: { ...it.reminder, enabled: v, language: it.reminder?.language || "en" } }, false); setReminderMessage(v ? "Auto Reminder enabled and schedule saved." : "Auto Reminder disabled."); } catch (error) { setReminderMessage(error?.message || "Could not save reminder settings."); } finally { setEmailSavingId(""); } }} />
                     Auto Reminder
@@ -342,11 +342,12 @@ export default function InvoiceHistory() {
                   )}
                   {!reminderEmail(it) && <button type="button" onClick={() => addCustomerEmail(it)} disabled={emailSavingId === it.id} className="rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1 text-[11px] font-semibold text-amber-800 disabled:opacity-50">{emailSavingId === it.id ? "Saving email…" : "Add customer email"}</button>}
                   {!it.dueDate && <span className="text-[11px] text-amber-700">Add a due date to enable reminders</span>}
-                </div>
+                </div>}
               </div>
               <div className="flex items-center gap-3">
                 <p className="text-[16px] font-bold tracking-[-0.03em]">{money(it.total, it.currency || user?.currency_code)}</p>
-                <button onClick={() => setView(it)} className="rounded-lg border p-2 hover:bg-secondary" aria-label="View invoice"><Eye className="h-4 w-4" /></button>\n                <PdfActionButton action="download" onClick={() => downloadOldInvoice(it)} busy={downloadingId === it.id}
+                <button onClick={() => setView(it)} className="rounded-lg border p-2 hover:bg-secondary" aria-label="View invoice"><Eye className="h-4 w-4" /></button>
+                <PdfActionButton action="download" onClick={() => downloadOldInvoice(it)} busy={downloadingId === it.id}
                   disabled={Boolean(downloadingId || pdfSharing.busyKey)} className="min-h-10 min-w-10 justify-center rounded-lg border px-2 text-primary hover:bg-secondary"
                   aria-label="Download old invoice PDF" title="Download PDF" />
                 <PdfActionButton action="share" onClick={() => shareInvoicePdf(it)} busy={pdfSharing.busyKey === it.id}
@@ -363,15 +364,15 @@ export default function InvoiceHistory() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={() => setView(null)}>
           <div ref={viewDialogRef} role="dialog" aria-modal="true" aria-labelledby="invoice-view-dialog-title" tabIndex={-1} className="max-h-[min(88dvh,700px)] w-full max-w-[420px] overflow-y-auto overscroll-contain rounded-2xl border bg-card p-5 text-card-foreground shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start justify-between"><div><p className="font-mono-ui text-[10px] uppercase tracking-wider text-primary">{view.number || "INV-000"}</p><h3 id="invoice-view-dialog-title" className="mt-1 text-lg font-bold">{view.clientName || "Client"}</h3></div><button onClick={() => setView(null)} className="rounded-lg p-2 text-muted-foreground hover:bg-secondary">✕</button></div>
-            <Link className="text-sm text-violet-700 underline" to={"/workspace/contracts?source=invoice&id="+encodeURIComponent(view.id)}>Send for signature</Link>
+            {!view.isDraft && <Link className="text-sm text-violet-700 underline" to={"/workspace/contracts?source=invoice&id="+encodeURIComponent(view.id)}>Send for signature</Link>}
             <RecordTasks type="invoice" id={view.id} />
             {view.isDraft && view.invoiceSnapshot && <button onClick={() => editDraft(view)} className="mt-4 w-full rounded-lg bg-primary px-3 py-2.5 text-xs font-semibold text-primary-foreground">Edit draft</button>}
             <div className="mt-4 grid grid-cols-2 gap-3 text-[12px]">
               <div><p className="text-muted-foreground">Business</p><p className="font-semibold">{view.businessName || "—"}</p></div>
               <div><p className="text-muted-foreground">Issue date</p><p className="font-semibold">{dateLabel(view.issueDate, user?.locale_code)}</p></div>
               <div><p className="text-muted-foreground">Items</p><p className="font-semibold">{view.itemCount || 0}</p></div>
-              {view.invoiceSnapshot?.globalTax?.countryCode && view.invoiceSnapshot.globalTax.countryCode !== "IN" ? <>
-                <div><p className="text-muted-foreground">Tax format</p><p className="font-semibold">{view.invoiceSnapshot.globalTax.countryCode} · {view.invoiceSnapshot.globalTaxCalculation?.status === "manual_unverified" ? "Manual / unverified" : view.invoiceSnapshot.globalTaxCalculation?.status || "Needs review"}</p></div>
+              {(view.invoiceSnapshot?.globalTax?.countryCode ? view.invoiceSnapshot.globalTax.countryCode !== "IN" : !!view.currency && view.currency !== "INR") ? <>
+                <div><p className="text-muted-foreground">Tax format</p><p className="font-semibold">{view.invoiceSnapshot?.globalTax?.countryCode || view.currency} · {view.invoiceSnapshot?.globalTaxCalculation?.status === "not_applicable" ? "No tax" : view.invoiceSnapshot?.globalTaxCalculation?.status?.replaceAll("_", " ") || "Tax details unavailable"}</p></div>
                 <div><p className="text-muted-foreground">Tax amount</p><p className="font-semibold">{money(view.taxValue, view.currency || user?.currency_code)}</p></div>
               </> : <>
                 <div><p className="text-muted-foreground">Tax mode</p><p className="font-semibold">{view.taxMode === "split" ? "CGST + SGST" : "IGST"} ({view.taxRate || 0}%)</p></div>

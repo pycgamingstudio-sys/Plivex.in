@@ -54,7 +54,8 @@ test("quotations can select saved products and services without changing the tax
   assert.match(quotation, /loadList\(KEYS\.services\)/);
   assert.match(quotation, /selectCatalogItem/);
   assert.match(quotation, /catalogRef: record\.id, catalogType: type/);
-  assert.match(quotation, /unit_price_minor: toMinor\(item\.rate\)/);
+  assert.match(quotation, /quoteAmounts\(form\)/);
+  assert.match(read("../../lib/quoteAmounts.js"), /unit_price_minor: toMinor\(item\.rate\)/);
   assert.match(quotation, /items: form\.items/);
   assert.match(quotation, /workspace-quotation-tax/);
 });

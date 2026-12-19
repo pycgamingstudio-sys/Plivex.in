@@ -43,7 +43,7 @@ export async function resolveApiTaxRate(input) {
       body: JSON.stringify({
         action: "tax_rate",
         input: {
-          countryCode, region: input.jurisdictionId,
+          countryCode, currencyCode: input.currencyCode, region: input.jurisdictionId,
           postalCode: input.postalCode || undefined, effectiveDate: input.invoiceDate,
         },
       }),
@@ -52,7 +52,27 @@ export async function resolveApiTaxRate(input) {
   if (!response.ok) return null;
   let payload;
   try { payload = await response.json(); } catch { return null; }
-  if (payload?.ok !== true || !payload?.data?.data) return null;
+  if (payload?.ok !== true) return null;
+  if (payload.meta) {
+    const { data, meta } = payload;
+    if (payload.domain !== "rate" || payload.country_code !== countryCode || meta.degraded !== false
+        || meta.cache_status === "FALLBACK_STALE" || !Number.isFinite(data?.rate_percent)) return null;
+    if (countryCode === "US" || countryCode === "CA") {
+      if (meta.provider !== "taxautomator" || data.state_code !== input.jurisdictionId) return null;
+      if (countryCode === "CA") {
+        // A combined postal rate cannot replace individually itemised GST/PST.
+        // Compare with the reviewed provincial components before issuing.
+        const rateBps = Math.round(data.rate_percent * 1000) / 10;
+        if (rateBps <= 0 || rateBps > 10000) return null;
+        const component = { id:"CA_POSTAL", name:"Combined estimate", source:"TaxAutomator", rateBps, baselineOnly:true };
+        return {provider:meta.provider,cacheStatus:meta.cache_status,degraded:false,sourceUpdatedAt:meta.fetched_at,component,components:[component]};
+      }
+    } else if (meta.provider !== "avatcado") return null;
+    payload = {provider:meta.provider,cache_status:meta.cache_status,degraded:false,
+      data:{source_updated_at:meta.fetched_at,data:{total_rate:data.rate_percent/100,
+        effective_period:data.effective_period,standard_rate:data.rate_percent}}};
+  }
+  if (!payload?.data?.data) return null;
 
   const providerData = payload.data.data;
   let rate, source, componentId;
@@ -62,8 +82,8 @@ export async function resolveApiTaxRate(input) {
     const raw = Number(providerData.total_rate);
     // TaxAutomator returns total_rate as a decimal fraction. Require its
     // documented effective period to cover the invoice date.
-    const period = /^\[(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})\)$/.exec(String(providerData.effective_period || ""));
-    if (!period || input.invoiceDate < period[1] || input.invoiceDate >= period[2]) return null;
+    const period = /^\[(\d{4}-\d{2}-\d{2}),(\d{4}-\d{2}-\d{2})?\)$/.exec(String(providerData.effective_period || ""));
+    if (!period || input.invoiceDate < period[1] || (period[2] && input.invoiceDate >= period[2])) return null;
     if (!Number.isFinite(raw) || raw <= 0 || raw > 1) return null;
     rate = raw;
     source = "TaxAutomator";
@@ -110,7 +130,7 @@ export async function resolveApiTaxRate(input) {
     source = "Avatcado";
     componentId = countryCode + "_API_STANDARD";
   }
-  const rateBps = components ? components.reduce((sum, component) => sum + component.rateBps, 0) : Math.round(rate * 10000);
+  const rateBps = components ? components.reduce((sum, component) => sum + component.rateBps, 0) : Math.round(rate * 100000) / 10;
   if (!Number.isFinite(rateBps) || Math.abs(rateBps * 10 - Math.round(rateBps * 10)) > 1e-7 || rateBps <= 0 || rateBps > 10000) return null;
   const component = components ? components[0] : {
     id: componentId,

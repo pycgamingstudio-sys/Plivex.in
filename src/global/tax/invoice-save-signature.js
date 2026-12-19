@@ -5,6 +5,8 @@
  */
 export function invoiceSaveSignature(inv) {
   return JSON.stringify([
+    inv.globalDraftRequestId || inv.id || null,
+    inv.business?.gstin,
     inv.client?.name,
     inv.client?.email,
     inv.business?.name,
