@@ -30,7 +30,7 @@ export async function createQuotationPdfBlob(quotation) {
   const taxValue = estimate ? estimate.taxMinor / 100 : Math.max(0, itemSubtotal - discountValue) * (Number(quotation.taxRate) || 0) / 100;
   const invoiceModel = {
     documentTitle: "Quotation",
-    taxLabel: estimate ? "Estimated tax" : quotation.countryCode && quotation.countryCode !== "IN" ? "Tax (not calculated)" : "",
+    taxLabel: estimate?.rule?.mode === "no_tax" ? "No tax charged" : estimate ? "Estimated tax" : quotation.countryCode && quotation.countryCode !== "IN" ? "Tax (not calculated)" : "",
     documentSubtitle: "Price proposal",
     issueDateLabel: "Quotation date",
     expiryDateLabel: "Valid until",

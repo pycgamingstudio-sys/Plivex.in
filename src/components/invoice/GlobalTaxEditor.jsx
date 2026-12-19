@@ -78,7 +78,13 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
         <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">{currency}</span>
       </div>
 
-      <div className="mt-3 rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground"><strong>Choose the correct document:</strong> Unregistered businesses can prepare a commercial invoice when they are not required to charge this tax. Confirm the rules for this transaction before issuing. Plivex does not independently verify registration or tax obligations.</div>
+      {allowNoTax && !noTax && workspaceProfile?.registrationStatus === "unregistered" && (
+        <div className="mt-3 rounded-xl border bg-background p-3 text-sm">
+          No active tax registration saved. If tax is not required for this sale, choose a commercial invoice.
+          <button type="button" className="block min-h-11 font-semibold text-primary" onClick={() => update({ taxMode: "no_tax", noTaxConfirmed: false })}>Use commercial invoice</button>
+        </div>
+      )}
+      {workspaceProfile?.registrationStatus === "unavailable" && <p role="alert">Could not load registration. Refresh before calculating tax.</p>}
       <label className={labelClass + " mt-4"}>How should tax be handled?
         <select data-testid="global-tax-mode" className={fieldClass} value={noTax ? "no_tax" : "taxable"} onChange={(e) => update({ taxMode: e.target.value, noTaxConfirmed: false })}>
           <option value="taxable">Tax applies · calculate tax</option>
@@ -87,8 +93,8 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
       </label>
       {noTax ? (
         <div className="mt-3 rounded-lg border p-3 text-xs">
-          <label className="flex min-h-11 cursor-pointer items-start gap-3"><input className="mt-0.5 size-6 shrink-0 cursor-pointer accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="global-no-tax-confirm" type="checkbox" checked={config.noTaxConfirmed === true} onChange={(e) => update({ noTaxConfirmed: e.target.checked })} /><span>I confirm that I have checked the rules for this business and this transaction, and I am not required to charge this country’s tax. I understand this is a commercial invoice, not a tax invoice, and this is not a zero-rated or tax-exempt classification.</span></label>
-          <p className="mt-2 text-[11px] text-muted-foreground">Your issued document will be titled Commercial Invoice, will not show a tax registration number as if one were required, and will clearly state that tax was not assessed by Plivex. If you are required to register or collect tax, switch to “Tax applies” and complete the tax details instead. Plivex does not decide whether your business or transaction legally qualifies.</p>
+          <label className="flex min-h-11 cursor-pointer items-start gap-3"><input className="mt-0.5 size-6 shrink-0 cursor-pointer accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="global-no-tax-confirm" type="checkbox" checked={config.noTaxConfirmed === true} onChange={(e) => update({ noTaxConfirmed: e.target.checked })} /><span>I confirm I am not required to charge tax on this sale.</span></label>
+          <p className="mt-2 text-[11px] text-muted-foreground">This is not a zero-rated or tax-exempt classification. Plivex does not decide whether your business or transaction legally qualifies.</p>
         </div>
       ) : (
       <>

@@ -58,7 +58,7 @@ test("PLIVEX ONE saves non-India invoices as canonical public drafts", async () 
   assert.match(home, /resumeInvoiceDownload: true/);
   assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen/);
   assert.match(shareHelper, /invoice-share/);
-  assert.match(home, /This is not an issued tax invoice; payment-provider collection is not connected yet/);
+  assert.match(home, /Continue with a draft only/);
 });
 
 

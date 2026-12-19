@@ -1,3 +1,4 @@
+import { validGstin } from "../_shared/gstin.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { calculateInvoiceGlobalTax } from "./_shared/tax/invoice-tax-integration.js";
 import { resolveSupabaseTaxRule } from "../_shared/tax/supabase-tax-rule-resolver.ts";
@@ -32,7 +33,7 @@ Deno.serve(async (req: Request) => {
     const [{ data: workspaceSettings, error: workspaceSettingsError }, { data: businessProfile, error: businessProfileError }] = await Promise.all([
       db.from("workspace_settings").select("country_code,currency_code,locale_code")
         .eq("workspace_id", userProfile.workspace_id).maybeSingle(),
-      db.from("business_profile").select("tax_registration_number,tax_registration_type,tax_registration_status,tax_registration_effective_from,tax_jurisdiction_code")
+      db.from("business_profile").select("gstin,tax_registration_number,tax_registration_type,tax_registration_status,tax_registration_effective_from,tax_jurisdiction_code")
         .eq("workspace_id", userProfile.workspace_id).maybeSingle(),
     ]);
     if (workspaceSettingsError || businessProfileError) return json({ error: "Workspace regional settings could not be verified." }, 500, origin);
@@ -216,7 +217,35 @@ Deno.serve(async (req: Request) => {
       body.tax_rate = 0;
       body.tax_mode = "split";
     }
-    if (countryCode === "IN" && body?.invoice_snapshot && typeof body.invoice_snapshot === "object") {
+    const indiaCommercial = countryCode === "IN" && body.invoice_snapshot?.globalTax?.taxMode === "no_tax";
+    if (countryCode === "IN" && body.issue_invoice === true) {
+      const snapshot = body.invoice_snapshot;
+      if (!snapshot || !body.items.length || (snapshot.globalTax?.countryCode && snapshot.globalTax.countryCode !== "IN"))
+        return json({ error: "Check the India invoice details before issuing." }, 422, origin);
+      if (!indiaCommercial) {
+        const gstin = String(businessProfile?.gstin || "").trim().toUpperCase();
+        if (!validGstin(gstin) || gstin !== String(snapshot.business?.gstin || "").trim().toUpperCase())
+          return json({ error: "Save a valid matching business GSTIN or choose a commercial invoice when applicable." }, 422, origin);
+        if (body.items.some((item: any) => !Number.isFinite(item?.gst_rate) || item.gst_rate < 0 || item.gst_rate > 100))
+          return json({ error: "Choose a GST rate for every item." }, 422, origin);
+      }
+    }
+    if (indiaCommercial) {
+      if (body.invoice_snapshot.globalTax.noTaxConfirmed !== true || body.tax_rate !== 0
+        || body.items.some((item: any) => item?.gst_rate !== 0))
+        return json({ error: "Confirm no GST and clear every GST rate before issuing." }, 422, origin);
+      body.invoice_snapshot = {
+        ...body.invoice_snapshot, country_code: "IN", taxRate: 0, taxValue: 0,
+        business: { ...body.invoice_snapshot.business, gstin: "" },
+        items: body.items.map((item: any) => ({ ...item, gstRate: 0 })),
+        globalTax: { countryCode: "IN", taxMode: "no_tax", noTaxConfirmed: true },
+        globalTaxCalculation: null, globalTaxProfileSnapshot: null,
+        indiaTaxRuleSnapshots: [], indiaTaxRuleMode: "not_applicable",
+        indiaTaxMode: null, indiaSupplyType: null, taxLabel: "No GST charged",
+        tax_status: "not_assessed", document_type: "commercial_invoice", documentType: "commercial_invoice",
+        documentStatus: body.issue_invoice === true ? "issued" : "draft",
+      };
+    } else if (countryCode === "IN" && body?.invoice_snapshot && typeof body.invoice_snapshot === "object") {
       // Preserve the established India GST ledger path, while binding each
       // selected GST slab to its versioned Supabase baseline rule.
       const rates: number[] = [...new Set<number>((body.items || []).filter((item: any) => item?.gst_rate !== null && item?.gst_rate !== undefined && item?.gst_rate !== "")
@@ -281,7 +310,9 @@ Deno.serve(async (req: Request) => {
       if (supplyType) body.tax_mode = supplyType === "INTRA" ? "split" : "igst";
       body.invoice_snapshot = {
         ...body.invoice_snapshot,
-        country_code:"IN",
+        country_code:"IN", documentType: "tax_invoice", document_type: "tax_invoice",
+        documentStatus: body.issue_invoice === true ? "issued" : "draft",
+        tax_status: body.issue_invoice === true ? "calculated" : "not_calculated",
         indiaTaxRuleSnapshots:snapshots,
         indiaSupplyType:supplyType,
         indiaTaxMode:supplyType === "INTRA" ? "CGST+SGST" : supplyType === "INTER" ? "IGST" : null,
@@ -290,8 +321,7 @@ Deno.serve(async (req: Request) => {
     }
     const indiaTaxSnapshots = body?.invoice_snapshot?.indiaTaxRuleSnapshots;
     if (countryCode === "IN" && body?.issue_invoice === true
-      && Array.isArray(indiaTaxSnapshots) && indiaTaxSnapshots.length > 0
-      && body?.invoice_snapshot?.indiaTaxRuleMode !== "verified") {
+      && !indiaCommercial && (!Array.isArray(indiaTaxSnapshots) || !indiaTaxSnapshots.length || body.invoice_snapshot.indiaTaxRuleMode !== "verified")) {
       return json({
         error: "India GST rules are not verified. Save this invoice as a draft; tax issuance requires verified rules.",
         code: body?.invoice_snapshot?.indiaTaxRuleMode === "draft_test" ? "TAX_RULE_DRAFT_ONLY" : "TAX_RULE_UNVERIFIED",

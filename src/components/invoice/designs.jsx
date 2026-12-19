@@ -18,6 +18,7 @@ export function isPremiumDesign(id) {
 }
 
 function invoiceDocumentTitle(invoice) {
+  if (invoice.documentTitle === "Quotation") return "Quotation";
   if (invoice.documentStatus === "draft" || invoice.documentType === "draft_invoice") return "Draft Invoice";
   if (invoice.documentType === "commercial_invoice") return "Commercial Invoice";
   if (invoice.documentType === "tax_invoice") return "Tax Invoice";
@@ -79,7 +80,9 @@ function Totals({ invoice, subtotal, discount, discountValue, taxValue, total, m
     <div className="w-[260px] space-y-2 text-[13px]">
       <div className="flex justify-between text-[#77758a]"><span>Subtotal</span><span>{money(subtotal, invoice.currency)}</span></div>
       {discountValue > 0 && <div className="flex justify-between text-[#77758a]"><span>Discount {invoice.discountType === "percent" ? `(${discount}%)` : ""}</span><span>-{money(discountValue, invoice.currency)}</span></div>}
-      {calculation ? (
+      {invoice.documentTitle === "Quotation" || invoice.taxLabel === "No GST charged" ? (
+        <div className="flex justify-between text-[#77758a]"><span>{invoice.taxLabel || "Estimated GST"}</span><span>{money(taxValue, invoice.currency)}</span></div>
+      ) : calculation ? (
         <>
           <div className="flex justify-between text-[#77758a]"><span>{calculation.status === "not_applicable" ? "Invoice amount (tax not assessed)" : "Taxable amount"}</span><span>{money(calculation.taxableMinor / 100, invoice.currency)}</span></div>
           {calculation.status === "not_applicable"

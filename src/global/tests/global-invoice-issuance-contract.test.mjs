@@ -79,7 +79,7 @@ test("Unified Main Workspace issues explicitly confirmed commercial invoices thr
   assert.match(unifiedMigration, /Issued invoice content is immutable/);
   assert.match(home, /const issuedInvoice = saved\.issued/);
   assert.match(home, /\["not_applicable","calculated"\]\.includes\(globalTaxCalculation\.status\)/);
-  assert.match(stores, /issue_invoice: isGlobalWorkspaceInvoice && issueInvoice/);
+  assert.match(stores, /issue_invoice: workspaceCountry === "IN" \|\| issueInvoice/);
   assert.match(history, /isDraft/);
 });
 

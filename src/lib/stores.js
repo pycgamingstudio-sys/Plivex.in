@@ -124,13 +124,13 @@ const MAPPERS = {
     toDb: (i) => ({ name: str(i.name), phone: str(i.phone), email: str(i.email), company: str(i.company), source: str(i.source), requirement: str(i.requirement), value: num(i.value), stage: str(i.stage), score: Math.max(0, Math.min(100, num(i.score))), next_follow_up_at: i.nextFollowUpAt || null, owner_id: i.ownerId || null, lost_reason: str(i.lostReason).slice(0, 500), activity_timeline: Array.isArray(i.activityTimeline) ? i.activityTimeline.slice(-100) : [] }),
   },
   quotations: {
-    toUi: (r) => ({ id: r.id, number: str(r.number), clientName: str(r.client_name), date: str(r.date).slice(0, 10), total: num(r.total), currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(), status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null, countryCode: r.tax_estimate?.rule?.countryCode || "", shipping: num(r.tax_estimate?.shippingMinor) / 100, items: Array.isArray(r.items) ? r.items : [] }),
-    toDb: (i) => ({ number: str(i.number), client_name: str(i.clientName), date: dateOrNull(i.date), total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate), ...(i.taxEstimate ? { tax_estimate: i.taxEstimate } : {}), items: Array.isArray(i.items) ? i.items : [] }),
+    toUi: (r) => ({ id: r.id, number: str(r.number), clientName: str(r.client_name), date: str(r.date).slice(0, 10), total: num(r.total), currency: str(r.currency_code).toUpperCase(), currencyCode: str(r.currency_code).toUpperCase(), status: str(r.status) || "draft", taxRate: num(r.tax_rate), taxEstimate: r.tax_estimate || null, taxContext: r.tax_estimate?.context || null, countryCode: r.tax_estimate?.context?.countryCode || r.tax_estimate?.rule?.countryCode || "", shipping: num(r.tax_estimate?.shippingMinor) / 100, items: Array.isArray(r.items) ? r.items : [] }),
+    toDb: (i) => ({ number: str(i.number), client_name: str(i.clientName), date: dateOrNull(i.date), total: num(i.total), status: i.status === "sent" ? "sent" : "draft", tax_rate: num(i.taxRate), ...(i.taxEstimate ? { tax_estimate: { ...i.taxEstimate, context: i.taxContext || null } } : {}), items: Array.isArray(i.items) ? i.items : [] }),
   },
 };
 const RECORD_KEYS = Object.keys(MAPPERS); // everything except invoices (history) and the profile
 
-const profileToUi = (r) => ({ name: str(r?.name), email: str(r?.email), phone: str(r?.phone), gstin: str(r?.gstin), address: str(r?.address), logo: str(r?.logo_url), upiId: str(r?.upi_id) });
+const profileToUi = (r) => ({ registrationStatus: r?.tax_registration_status, name: str(r?.name), email: str(r?.email), phone: str(r?.phone), gstin: str(r?.gstin), address: str(r?.address), logo: str(r?.logo_url), upiId: str(r?.upi_id) });
 const profileToDb = (p) => ({ name: str(p?.name), email: str(p?.email), phone: str(p?.phone), gstin: str(p?.gstin), address: str(p?.address), logo_url: str(p?.logo), upi_id: str(p?.upiId) });
 
 const invoiceToUi = (r) => {
@@ -435,7 +435,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
     discount_type: inv.discountType === "flat" ? "flat" : "percent",
     discount: num(inv.discount),
     is_draft: isGlobalWorkspaceInvoice && !issueInvoice,
-    issue_invoice: isGlobalWorkspaceInvoice && issueInvoice,
+    issue_invoice: workspaceCountry === "IN" || issueInvoice,
     issue_idempotency_key: isGlobalWorkspaceInvoice && issueInvoice ? (inv.globalDraftRequestId || crypto.randomUUID()) : null,
     status: "Pending",
     client_name: str(inv.client?.name), client_email: str(inv.client?.email), business_name: str(inv.business?.name),
@@ -449,7 +449,7 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   if (!saved?.id) throw new Error("The invoice could not be saved.");
   const ui = invoiceToUi(saved);
   cache.history = [ui, ...cache.history.filter((i) => i.id !== ui.id)];
-  const result = { id: ui.id, number: ui.number, issued: !ui.isDraft && isGlobalWorkspaceInvoice };
+  const result = { id: ui.id, number: ui.number, issued: saved.is_draft === false };
   _savedSignatures.set(signatureKey, result);
   refreshKey("stock"); // the server may have reduced stock
   return result;
