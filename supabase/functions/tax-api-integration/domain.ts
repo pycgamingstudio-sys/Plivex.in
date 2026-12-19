@@ -1,3 +1,4 @@
+import { validGstin } from "../_shared/gstin.mjs";
 import {
   canonicalJson,
   normalizeTaxRequest,
@@ -85,17 +86,8 @@ export function validId(c: Country, s: string) {
                 (n, w, i) => n + w * (Number(s[i]) - (i === 0 ? 1 : 0)),
                 0,
               ) % 89 === 0;
-    case "IN": {
-      if (
-        !/^(?:0[1-9]|[12]\d|3[0-8]|97)[A-Z]{3}[ABCFGHJLPT][A-Z]\d{4}[A-Z][1-9A-Z]Z[A-Z0-9]$/
-          .test(s)
-      ) return false;
-      const sum = [...s.slice(0, 14)].reduce((n, ch, i) => {
-        const p = parseInt(ch, 36) * (1 + i % 2);
-        return n + Math.floor(p / 36) + p % 36;
-      }, 0);
-      return (sum + parseInt(s[14], 36)) % 36 === 0;
-    }
+    case "IN":
+      return validGstin(s);
     case "CA":
       return /^\d{9}(?:RT\d{4})?$/.test(s) && !s.startsWith("000000000");
     case "US":

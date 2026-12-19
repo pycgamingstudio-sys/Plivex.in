@@ -1,3 +1,5 @@
+import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
+import { quoteTaxContext } from "@/lib/documentTax";
 import PageShell from "@/components/PageShell";
 import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
 import { copyQuotationShareLink } from "@/lib/invoiceShare";
@@ -126,26 +128,37 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   };
   const convert = (qt) => {
     if (!requestAction()) return;
+    const country = user?.country_code;
+    if (!country || !user.currency_code || (qt.countryCode && qt.countryCode !== country)
+      || (qt.taxContext && qt.taxContext.countryCode !== country) || recordedCurrency(qt) !== currencyCode) {
+      toast({ title: "Check the quotation country and currency before conversion.", variant: "destructive" });
+      return;
+    }
     const draft = loadState(KEYS.draft, {});
-    const usePercentDiscount = Number(qt.pctDiscount || 0) > 0;
-    const shippingNote = Number(qt.shipping || 0) > 0
-      ? `Shipping from quotation: ${Number(qt.shipping).toFixed(2)} ${qt.currency || qt.currencyCode || draft.currency || ""}. Add it as a separate invoice line after confirming its tax treatment.`
+    const context = quoteTaxContext(qt.taxContext, country);
+    const items = qt.items.map(item => ({ ...item, gstRate: qt.taxRate ?? 0, unitCode: item.unitCode || "OTH" }));
+    const shipping = Number(qt.shipping || 0);
+    const commercial = context?.taxMode === "no_tax";
+    if (shipping > 0 && commercial) items.push({ id: "shipping", description: "Shipping", quantity: 1, rate: shipping, gstRate: 0, unitCode: "OTH" });
+    const shippingNote = shipping > 0 && !commercial
+      ? `Shipping from quotation: ${shipping.toFixed(2)} ${currencyCode}. Add it as a separate invoice line after confirming its tax treatment.`
       : "";
+    const discount = qt.taxEstimate ? qt.taxEstimate.discountMinor / 100
+      : Number(qt.flatDiscount || 0) + items.reduce((sum, i) => sum + Number(i.quantity) * Number(i.rate), 0) * Number(qt.pctDiscount || 0) / 100;
     saveState(KEYS.draft, {
-      ...draft,
-      id: null,
-      globalDraftRequestId: null,
-      client: { ...draft.client, name: qt.clientName, email: qt.clientEmail || draft.client?.email || "" },
-      number: qt.number,
-      items: qt.items || draft.items,
-      taxRate: qt.taxRate ?? draft.taxRate,
-      globalTax: qt.taxContext || null,
+      business: draft.business || { name: "", email: "", phone: "", gstin: "", address: "" },
+      design: qt.design || draft.design || "classic", currency: currencyCode, workspaceCountryCode: country,
+      id: null, globalDraftRequestId: crypto.randomUUID(), documentStatus: "draft",
+      issueDate: new Date().toLocaleDateString("sv-SE"), dueDate: "", number: "",
+      client: { name: qt.clientName, email: qt.clientEmail || "", company: "", address: "", phone: "", gstin: "" },
+      items, taxRate: qt.taxRate ?? 0, taxMode: context?.indiaSupplyType === "INTER" ? "igst" : "split",
+      globalTax: context,
       quotationTaxEstimate: qt.taxEstimate || null,
       quotationId: qt.id || null,
-      discountType: usePercentDiscount ? "percent" : "flat",
-      discount: usePercentDiscount ? Number(qt.pctDiscount) : Number(qt.flatDiscount || 0),
-      notes: [draft.notes, qt.notes, shippingNote].filter(Boolean).join("\n"),
+      discountType: "flat", discount, terms: qt.terms || "",
+      notes: [qt.notes, shippingNote].filter(Boolean).join("\n"),
     });
+    if (shippingNote) toast({ title: "Review shipping before invoicing", description: shippingNote });
     navigate("/invoice-builder");
   };
 
@@ -216,7 +229,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       await copyQuotationShareLink({ quotation: {
         number: record.number, date: record.date, validUntil: record.validUntil, currency: record.currency,
         businessName: record.business?.name, clientName: record.clientName, items: record.items,
-        subtotal, discount, shipping, tax: estimate ? estimate.taxMinor / 100 : Math.max(0, subtotal - discount) * Number(record.taxRate || 0) / 100,
+        subtotal: estimate ? estimate.subtotalMinor / 100 : subtotal, discount, shipping, tax: estimate ? estimate.taxMinor / 100 : Math.max(0, subtotal - discount) * Number(record.taxRate || 0) / 100,
         total: estimate ? estimate.totalMinor / 100 : Number(record.total), notes: record.notes, terms: record.terms,
       } });
       toast({ title: "Secure quotation link copied" });
@@ -474,9 +487,12 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
               <div><p className="text-slate-400">Issue date</p><p className="font-semibold text-slate-700">{dateLabel(view.issueDate, dateLocale)}</p></div>
               <div><p className="text-slate-400">Items</p><p className="font-semibold text-slate-700">{view.itemCount || 0}</p></div>
               <div><p className="text-slate-400">Status</p><span className={statusBadge(statusOf(view))}>{statusOf(view)}</span></div>
+              {view.invoiceSnapshot?.globalTax?.taxMode !== "no_tax" && (user?.country_code === "IN" ? <>
               <div><p className="text-slate-400">CGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.cgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">SGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.sgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">IGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.igst, recordedCurrency(view))}</p></div>
+              </> : <div><p className="text-slate-400">{getTaxInvoiceFormat(user?.country_code)?.taxLabel || "Tax"}</p>
+                <p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.taxValue, recordedCurrency(view))}</p></div>)}
               <div><p className="text-slate-400">Total</p><p className="font-bold text-[#1749D8]">{invoiceAmount(view)}</p></div>
             </div>
             <button onClick={() => { setView(null); navigate("/invoice-builder"); }} className="mt-4 w-full rounded-xl bg-[#1749D8] py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]">Open invoice builder</button>

@@ -58,7 +58,7 @@ test("PLIVEX ONE saves non-India invoices as canonical public drafts", async () 
   assert.match(home, /resumeInvoiceDownload: true/);
   assert.doesNotMatch(home, /InvoicePricingModal|PricingModal|pricingOpen/);
   assert.match(shareHelper, /invoice-share/);
-  assert.match(home, /This is not an issued tax invoice; payment-provider collection is not connected yet/);
+  assert.match(home, /Continue with a draft only/);
 });
 
 
@@ -97,8 +97,8 @@ test("Global invoice UI distinguishes no-tax commercial invoices from zero-rated
   const editor = await read("../../components/invoice/GlobalTaxEditor.jsx");
   assert.match(editor, /global-tax-mode/);
   assert.match(editor, /No tax charged · commercial invoice/);
-  assert.match(editor, /not a zero-rated or tax-exempt classification/);
-  assert.match(editor, /Plivex does not decide whether your business or transaction legally qualifies/);
+  assert.match(editor, /global-no-tax-confirm/);
+  assert.doesNotMatch(editor, /result\.warning \|\| result\.disclosure/);
 });
 
 

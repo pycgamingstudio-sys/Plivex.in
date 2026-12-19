@@ -239,7 +239,7 @@ test("commercial invoice confirmation has a full-size checkbox and a tappable la
   const box = await checkbox.boundingBox();
   expect(box?.width).toBeGreaterThanOrEqual(24);
   expect(box?.height).toBeGreaterThanOrEqual(24);
-  await page.getByText("I confirm that I have checked the rules", { exact: false }).click();
+  await page.getByText("I confirm I am not required to charge tax on this sale.", { exact: true }).click();
   await expect(checkbox).toBeChecked();
   await expect(page.getByTestId("button-native-share-topbar").locator("[data-feature-plan]")).toHaveCount(0);
 });

@@ -74,7 +74,7 @@ test("Edge Function routes commercial and verified tax issuance through their pr
 });
 
 test("Main Workspace renders issued PDF state only after server confirms issuance", () => {
-  assert.match(stores, /issue_invoice: isGlobalWorkspaceInvoice && issueInvoice/);
+  assert.match(stores, /issue_invoice: workspaceCountry === "IN" \|\| issueInvoice/);
   assert.match(stores, /issue_idempotency_key/);
   assert.match(home, /\["not_applicable","calculated"\]\.includes\(globalTaxCalculation\.status\)/);
   assert.match(home, /globalTaxCalculation\.status === "calculated" \? "tax_invoice"/);
@@ -85,11 +85,11 @@ test("Quotation-to-invoice conversion carries the saved tax context and estimate
   assert.match(quotationModal, /taxContext: taxMode === "published" \? \{/);
   assert.match(quotationModal, /destinationJurisdiction:/);
   assert.match(quotationModal, /collectionObligationAttested:collectionAttested/);
-  assert.match(salesTab, /globalTax: qt\.taxContext \|\| null/);
+  assert.match(salesTab, /globalTax: context/);
   assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
-  assert.match(salesTab, /discountType: usePercentDiscount \? "percent" : "flat"/);
+  assert.match(salesTab, /discountType: "flat", discount/);
   assert.match(salesTab, /Shipping from quotation/);
-  assert.match(salesTab, /globalDraftRequestId: null/);
+  assert.match(salesTab, /globalDraftRequestId: crypto.randomUUID/);
   assert.match(salesTab, /id: null/);
   assert.match(salesTab, /quotationTaxEstimate: qt\.taxEstimate \|\| null/);
 });

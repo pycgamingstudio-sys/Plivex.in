@@ -552,7 +552,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("textbox", { name: "Client name" }).fill("Quotation Test Customer");
       await page.getByPlaceholder("Description", { exact: true }).fill("Fixture service");
       await page.getByPlaceholder("Rate", { exact: true }).fill("100");
-      await page.getByLabel("Quotation tax").selectOption("published");
+      const commercial = page.getByRole("button", { name: "Commercial · No tax", exact: true });
+      await commercial.click();
+      await expect(commercial).toHaveAttribute("aria-pressed", "true");
+      await expect(page.getByRole("button", { name: "Calculate tax estimate" })).toHaveCount(0);
+      const vat = page.getByRole("button", { name: "VAT estimate", exact: true });
+      await vat.click();
+      await expect(vat).toHaveAttribute("aria-pressed", "true");
       const save = page.getByRole("button", { name: "Save quotation", exact: true });
       await expect(save).toBeDisabled();
       await page.getByRole("button", { name: "Calculate tax estimate" }).click();
