@@ -22,7 +22,7 @@ export async function dispatchMarketing(ctx:any,campaignId:string) {
   // One project-level Brevo sender is shared across workspaces; workspace permissions,
   // consent, suppression, approval and daily caps remain enforced independently.
   const country=c.data.country_code,channel=t.data.channel;
-  const senderRaw=Deno.env.get("MAIL_FROM")||"", address=Deno.env.get("MARKETING_SENDER_ADDRESS"),mailKey=Deno.env.get("BREVO_API_KEY");
+  const senderRaw=Deno.env.get("MARKETING_MAIL_FROM")||"", address=Deno.env.get("MARKETING_SENDER_ADDRESS"),mailKey=Deno.env.get("BREVO_API_KEY");
   const senderMatch=senderRaw.match(/^\s*"?([^"<]*)"?\s*<([^<>]+)>\s*$/);
   const senderEmail=(senderMatch?senderMatch[2]:senderRaw).trim();
   const senderName=(senderMatch?.[1]||Deno.env.get("MAIL_FROM_NAME")||"Plivex").trim().slice(0,80);
@@ -70,7 +70,7 @@ export async function marketingReadiness(ctx:any,campaignId:string) {
   if(t.error || !t.data)throw new Error("TEMPLATE_UNAVAILABLE");
   const blockers:string[]=[];
   if(t.data.channel==="email"){
-    if(!Deno.env.get("MAIL_FROM") || !Deno.env.get("MARKETING_SENDER_ADDRESS") || !Deno.env.get("BREVO_API_KEY"))blockers.push("Central Brevo credentials or verified sender identity are missing.");
+    if(!Deno.env.get("MARKETING_MAIL_FROM") || !Deno.env.get("MARKETING_SENDER_ADDRESS") || !Deno.env.get("BREVO_API_KEY"))blockers.push("Central Brevo credentials or verified sender identity are missing.");
     if(!(Deno.env.get("MARKETING_REVIEWED_COUNTRIES")||"").split(",").map(x=>x.trim().toUpperCase()).includes(c.data.country_code.toUpperCase()))blockers.push("Email sending is not enabled for this country in the central compliance allowlist.");
   }else blockers.push("Only email campaigns are supported; other channels are disabled.");
   return {ok:true,ready:blockers.length===0,channel:t.data.channel,blockers};
