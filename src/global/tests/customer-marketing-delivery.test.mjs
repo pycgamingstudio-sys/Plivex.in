@@ -16,6 +16,8 @@ test("marketing delivery uses one central Brevo sender while enforcing workspace
   assert.match(delivery, /main_workspace_user_has_permission/);
   assert.match(delivery, /main_workspace_user_can_access_scope/);
   assert.match(delivery, /BREVO_API_KEY/);
+  assert.match(delivery, /MARKETING_MAIL_FROM/);
+  assert.doesNotMatch(delivery, /Deno\\.env\\.get\\("MAIL_FROM"\\)/);
   assert.ok(delivery.includes("https://api.brevo.com/v3/smtp/email"));
   assert.ok(delivery.includes("receipt.messageId"));
   assert.ok(!delivery.includes("RESEND_API_KEY") && !delivery.includes("https://api.resend.com") && !/whatsapp/i.test(delivery));
