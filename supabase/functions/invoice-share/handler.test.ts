@@ -15,6 +15,7 @@ Deno.test("invoice and quotation tokens validate expiry, revocation, workspace, 
     const rows: any[] = [];
     let views = 0;
     let canCreate = true;
+    let role = "admin";
     const createClient = (() => ({
       auth: { getUser: () => ({ data: { user: { id: "fixture-user" } } }) },
       rpc(name: string) {
@@ -34,7 +35,7 @@ Deno.test("invoice and quotation tokens validate expiry, revocation, workspace, 
           },
           maybeSingle: () => ({ data: table === "invoice_share_links" ? rows.find(row => row.token_hash === where.get("token_hash"))
             : table === "invoices" ? { id: "badd0000-0000-4000-8000-000000000000", workspace_id: workspace, number: "INV-01", total: 50, currency: "INR" }
-            : table === "workspace_settings" ? { currency_code: "INR" } : { workspace_id: workspace } }),
+            : table === "workspace_settings" ? { currency_code: "INR" } : { workspace_id: workspace, role } }),
         };
         return query;
       },
@@ -66,6 +67,9 @@ Deno.test("invoice and quotation tokens validate expiry, revocation, workspace, 
       row.expires_at = "2026-01-01T00:00:00Z";
       assertEquals((await request({ action: "public_view", token })).status, 404);
     }
+    role = "employee";
+    assertEquals((await request({ action: "create", invoiceId: "badd0000-0000-4000-8000-000000000000" })).status, 403);
+    role = "admin";
     canCreate = false;
     assertEquals((await request({ action: "create_quotation", quotation: quote })).status, 403);
     assertEquals(views, 2);

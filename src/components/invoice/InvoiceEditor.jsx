@@ -53,6 +53,21 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
   // Keep original GST values editable when switching back from commercial mode.
   const invoice = { ...preview, business: editable.business, items: editable.items, taxRate: editable.taxRate };
   const stockItems = loadList(KEYS.stock);
+  const serviceItems = loadList(KEYS.services);
+  const variantParentIds = new Set(stockItems.filter((item) => item.variantOf).map((item) => item.variantOf));
+  const skuByProductName = new Map();
+  const ambiguousProductNames = new Set();
+  stockItems.forEach((item) => {
+    const name = String(item.name || "").trim().toLowerCase();
+    if (!name) return;
+    const sku = String(item.sku || "").trim().toLowerCase();
+    if (skuByProductName.has(name) && skuByProductName.get(name) !== sku) ambiguousProductNames.add(name);
+    else skuByProductName.set(name, sku);
+  });
+  const invoiceSelectableStock = stockItems.filter((item) => {
+    const name = String(item.name || "").trim().toLowerCase();
+    return !item.variantOf && !variantParentIds.has(item.id) && !ambiguousProductNames.has(name);
+  });
   const [savedClients, setSavedClients] = useState(() => loadList(KEYS.clients));
   const [clientSearchOpen, setClientSearchOpen] = useState(false);
   const matchingClients = searchWorkspaceClients(savedClients, invoice.client.name, 6);
@@ -85,6 +100,18 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
     if (key === "description") onClearError(`item.${id}.description`);
     if (key === "rate") onClearError(`item.${id}.rate`);
   };
+  const selectCatalogItem = (lineId, selection) => {
+    const [type, recordId] = String(selection || "").split(":");
+    const record = type === "stock" ? invoiceSelectableStock.find((item) => item.id === recordId) : type === "service" ? serviceItems.find((item) => item.id === recordId) : null;
+    if (!record) return;
+    const rate = type === "stock" ? record.price : record.rate;
+    setInvoice((old) => ({ ...old, items: old.items.map((item) => item.id === lineId
+      ? { ...item, description: record.name, rate: Number(rate ?? 0) }
+      : item) }));
+    onClearError(`item.${lineId}.description`);
+    onClearError(`item.${lineId}.rate`);
+    onToast(`${type === "stock" ? "Product" : "Service"} added from your saved catalogue`);
+  };
   const addItem = () => { const id = `item-${Date.now()}`; setInvoice((old) => ({ ...old, items: [...old.items, { id, description: "", quantity: "", rate: "", gstRate: old.taxRate, unitCode: "OTH" }] })); onToast("Line item added"); };
   const duplicateItem = (item) => { const id = `item-${Date.now()}`; setInvoice((old) => ({ ...old, items: [...old.items, { ...item, id, description: `${item.description} (copy)` }] })); onToast("Line item duplicated"); };
   const deleteItem = (id) => { if (invoice.items.length === 1) { onToast("Keep at least one line item", "info"); return; } setInvoice((old) => ({ ...old, items: old.items.filter((item) => item.id !== id) })); onToast("Line item removed", "info"); };
@@ -114,6 +141,12 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
               <div className="flex items-start gap-2 w-full">
                 <span className="pt-3 font-mono-ui text-[10px] text-muted-foreground shrink-0">{String(index + 1).padStart(2, "0")}</span>
                 <div className="min-w-0 flex-1 w-full">
+                  <select aria-label={`Choose saved product or service for line ${index + 1}`} className={smallInputClass + " mb-2"} value="" onChange={(event) => selectCatalogItem(item.id, event.target.value)}>
+                    <option value="">Choose saved product or service (optional)</option>
+                    {invoiceSelectableStock.length > 0 && <optgroup label="Products">{invoiceSelectableStock.map((product) => <option key={product.id} value={`stock:${product.id}`}>{product.name}{product.sku ? ` · ${product.sku}` : ""} · {invoice.currency} {Number(product.price || 0).toFixed(2)}</option>)}</optgroup>}
+                    {serviceItems.length > 0 && <optgroup label="Services">{serviceItems.map((service) => <option key={service.id} value={`service:${service.id}`}>{service.name} · {invoice.currency} {Number(service.rate || 0).toFixed(2)}</option>)}</optgroup>}
+                  </select>
+                  {ambiguousProductNames.size>0&&<p className="mb-2 text-[11px] text-amber-700">Products with the same name but different SKUs are hidden because invoice stock allocation currently matches by product name.</p>}
                   <Field label="" error={errors[`item.${item.id}.description`]}>
                     {isGlobalWorkspace ? <input value={item.description} onChange={(event) => { updateItem(item.id, "description", event.target.value); onClearError(`item.${item.id}.description`); }} placeholder="Product or service description" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} /> : <HSNAutocomplete value={item.description} onChange={(v) => { updateItem(item.id, "description", v); onClearError(`item.${item.id}.description`); }} onSelect={(s) => { updateItem(item.id, "description", s.description); updateItem(item.id, "gstRate", s.gst_rate); updateItem(item.id, "hsnSac", s.hsn_code); onToast(`HSN ${s.hsn_code} · ${s.gst_rate}% applied`); }} placeholder="Item name — type to search HSN" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} style={{ flex: "1 1 auto", minHeight: "42px", width: "100%" }} />}
                   </Field>

@@ -22,7 +22,7 @@ export async function handleInvoiceShare(req: Request, connect = createClient) {
   if(action==="public_view"||action==="track") {
    const raw=String(body.token||""); if(!/^[a-f0-9]{64}$/.test(raw)) return json({error:"This invoice link is invalid or unavailable."},404,origin);
    const hash=await sha256(raw);
-   const {data:link,error:linkError}=await admin.from("invoice_share_links").select("id,invoice_id,workspace_id,expires_at,revoked_at,quotation_snapshot").eq("token_hash",hash).maybeSingle();
+   const {data:link,error:linkError}=await admin.from("invoice_share_links").select("id,invoice_id,workspace_id,created_by,expires_at,revoked_at,quotation_snapshot").eq("token_hash",hash).maybeSingle();
    if(linkError||!link||link.revoked_at||new Date(link.expires_at)<=new Date()) return json({error:"This invoice link has expired or was revoked."},404,origin);
    const {data:allowedRequest,error:limitError}=await admin.rpc("consume_invoice_share_rate_limit",{
     p_share_link_id:link.id,
@@ -43,11 +43,17 @@ export async function handleInvoiceShare(req: Request, connect = createClient) {
     if(error) return json({error:"Could not load quote activity."},503,origin);
     return json({quotation:link.quotation_snapshot},200,origin);
    }
-   const {data:invoice,error:invoiceError}=await admin.from("invoices").select("number,client_name,business_name,issue_date,due_date,currency,status,is_draft,subtotal,discount,tax_value,cgst,sgst,igst,total,invoice_snapshot,invoice_items(id,description,quantity,rate)").eq("id",link.invoice_id).eq("workspace_id",link.workspace_id).maybeSingle();
+   const [{data:invoice,error:invoiceError},{data:workspace},{data:creator}]=await Promise.all([
+    admin.from("invoices").select("number,client_name,business_name,issue_date,due_date,currency,status,is_draft,subtotal,discount,tax_value,cgst,sgst,igst,total,invoice_snapshot,invoice_items(id,description,quantity,rate)").eq("id",link.invoice_id).eq("workspace_id",link.workspace_id).maybeSingle(),
+    admin.from("workspace_settings").select("*").eq("workspace_id",link.workspace_id).maybeSingle(),
+    admin.from("profiles").select("locale_code,country_code").eq("id",link.created_by).maybeSingle(),
+   ]);
    if(invoiceError||!invoice) return json({error:"Invoice is no longer available."},404,origin);
    const {error:viewError}=await admin.rpc("record_invoice_share_view",{share_link_id:link.id});
    if(viewError){console.error("invoice share view tracking failed");return json({error:"Could not load invoice activity."},503,origin);}
-   return json({invoice:sanitizePublicInvoice(invoice)},200,origin);
+   const workspaceLocaleCode=workspace?.locale_code||workspace?.default_locale||creator?.locale_code||"en";
+   const workspaceCountryCode=workspace?.default_country||workspace?.country_code||creator?.country_code||"IN";
+   return json({invoice:sanitizePublicInvoice(invoice),workspaceLocaleCode,workspaceCountryCode},200,origin);
   }
   const authorization=req.headers.get("Authorization");
   if(!authorization?.startsWith("Bearer ")) return json({error:"Please sign in."},401,origin);
@@ -56,8 +62,11 @@ export async function handleInvoiceShare(req: Request, connect = createClient) {
   if(authError||!user) return json({error:"Please sign in again."},401,origin);
   if(action==="create") {
    const invoiceId=String(body.invoiceId||""); if(!/^[0-9a-f-]{36}$/i.test(invoiceId)) return json({error:"Invalid invoice."},400,origin);
-   const {data:invoice,error}=await userClient.from("invoices").select("id,workspace_id").eq("id",invoiceId).maybeSingle();
-   if(error||!invoice) return json({error:"Invoice not found or access denied."},404,origin);
+   const {data:profile,error:profileError}=await admin.from("profiles").select("workspace_id,role").eq("id",user.id).maybeSingle();
+   if(profileError||!profile?.workspace_id||!["admin","manager","accountant"].includes(String(profile.role||"").toLowerCase())) return json({error:"You do not have permission to create invoice share links."},403,origin);
+   const {data:invoice,error}=await userClient.from("invoices").select("id,workspace_id,is_draft,status").eq("id",invoiceId).maybeSingle();
+   if(error||!invoice||invoice.workspace_id!==profile.workspace_id) return json({error:"Invoice not found or access denied."},404,origin);
+   if(invoice.is_draft||["draft","cancelled","canceled","void"].includes(String(invoice.status||"").toLowerCase())) return json({error:"Only issued, payable invoices can be shared."},409,origin);
    const raw=token(), hash=await sha256(raw);
    const {error:insertError}=await admin.from("invoice_share_links").insert({invoice_id:invoice.id,workspace_id:invoice.workspace_id,created_by:user.id,token_hash:hash});
    if(insertError) { console.error("share link insert failed"); return json({error:"Could not create invoice link."},500,origin); }
@@ -70,7 +79,7 @@ export async function handleInvoiceShare(req: Request, connect = createClient) {
    const [{data:permitted,error:permissionError},{data:scoped,error:scopeError},{data:settings,error:settingsError}]=await Promise.all([
     admin.rpc("main_workspace_user_has_permission",{p_workspace_id:workspaceId,p_user_id:user.id,p_permission_key:"invoice.create"}),
     admin.rpc("main_workspace_user_can_access_scope",{p_workspace_id:workspaceId,p_user_id:user.id,p_scope_type:"workspace",p_scope_id:"*"}),
-    admin.from("workspace_settings").select("legacy_global_workspace_id,currency_code").eq("workspace_id",workspaceId).maybeSingle(),
+    admin.from("workspace_settings").select("*").eq("workspace_id",workspaceId).maybeSingle(),
    ]);
    if (permissionError || scopeError || settingsError || !permitted || !scoped || !settings) return json({error:"Quotation sharing is not allowed."},403,origin);
    let input=body.quotation;
@@ -95,8 +104,9 @@ export async function handleInvoiceShare(req: Request, connect = createClient) {
    } else if (input?.currency !== settings.currency_code) {
     return json({error:"Quotation currency does not match this workspace."},400,origin);
    }
-   const snapshot=sanitizeQuotationShare(input);
-   if (!snapshot) return json({error:"Quotation details are invalid."},400,origin);
+   const sanitized=sanitizeQuotationShare(input);
+   if (!sanitized) return json({error:"Quotation details are invalid."},400,origin);
+   const snapshot={...sanitized,workspaceLocaleCode:settings.locale_code||settings.default_locale||"en",workspaceCountryCode:settings.default_country||settings.country_code||"IN"};
    const raw=token(), hash=await sha256(raw);
    const {error}=await admin.from("invoice_share_links").insert({workspace_id:workspaceId,created_by:user.id,token_hash:hash,quotation_snapshot:snapshot});
    if (error) return json({error:"Could not create quotation link."},500,origin);

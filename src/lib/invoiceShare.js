@@ -17,7 +17,9 @@ export async function createInvoiceShareLink(invoiceId) {
 
 export async function copyQuotationShareLink(quotation) {
   const { data, error } = await supabase.functions.invoke("invoice-share", {
-    body: { action: "create_quotation", ...quotation },
+    body: quotation?.quotationId
+      ? { action: "create_quotation", quotationId: quotation.quotationId }
+      : { action: "create_quotation", quotation },
   });
   if (error || !data?.url) throw new Error(data?.error || "Could not create a secure quotation link.");
   await navigator.clipboard.writeText(data.url);

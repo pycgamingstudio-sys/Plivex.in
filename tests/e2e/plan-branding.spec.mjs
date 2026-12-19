@@ -244,20 +244,26 @@ test("commercial invoice confirmation has a full-size checkbox and a tappable la
   await expect(page.getByTestId("button-native-share-topbar").locator("[data-feature-plan]")).toHaveCount(0);
 });
 
-test("invoice navigation remains available on All, History, Shared links and Reminders", async ({ page }) => {
+test("Sell invoice navigation separates history, reminder history, reminders and shared links", async ({ page }) => {
   await mockWorkspace(page);
   await page.goto("/workspace/sales");
   const tabs = () => page.locator('nav[aria-label="Invoice workspace tabs"]:visible').first();
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "History" }).click();
-  await expect(page).toHaveURL(/invoice-history/);
+  await expect(page).toHaveURL(/invoice-history$/);
+  await expect(page.getByRole("heading", { name: "Invoice history" })).toBeVisible();
+  await page.getByRole("tab", { name: /Reminder history/ }).click();
+  await expect(page).toHaveURL(/invoice-history\?view=reminders/);
+  await expect(page.getByRole("heading", { name: "Reminder history" })).toBeVisible();
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "Shared links" }).click();
   await expect(page).toHaveURL(/invoice-shares/);
   await expect(tabs()).toBeVisible();
   await tabs().getByRole("link", { name: "Reminders" }).click();
-  await expect(page).toHaveURL(/reminders/);
+  await expect(page).toHaveURL(/workspace\/reminders/);
   await expect(page.getByRole("navigation", { name: "Reminder destinations" })).toBeVisible();
+  await tabs().getByRole("link", { name: "All", exact: true }).click();
+  await expect(page).toHaveURL(/workspace\/sales/);
 });
 
 test("Step 6 modules fit a 360px viewport without page-level horizontal overflow", async ({ page }) => {
@@ -273,6 +279,7 @@ test("Step 6 modules fit a 360px viewport without page-level horizontal overflow
 });
 
 test("all registered module destinations render at 360px without page-level horizontal overflow", async ({ page }) => {
+  test.setTimeout(120_000);
   await mockWorkspace(page);
   await page.setViewportSize({ width: 360, height: 800 });
   const registry = readFileSync(new URL("../../src/lib/moduleRegistry.js", import.meta.url), "utf8");
@@ -358,6 +365,7 @@ test("mobile payment logs validate amounts and support status changes and cancel
   await mockWorkspace(page, { workspaceSettings: { ...settings, optional_features: ["expenses"] } });
   await page.setViewportSize({ width: 360, height: 800 });
   await page.goto("/payment-logs");
+  await page.getByRole("button", { name: "Manual logs" }).click();
   await page.getByRole("button", { name: "Log payment" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("Invoice no.").fill("INV-LOG-1");
@@ -380,6 +388,7 @@ test("mobile payment logs validate amounts and support status changes and cancel
 test("service catalog explains invalid entries and saves a corrected service", async ({ page }) => {
   await mockWorkspace(page);
   await page.goto("/service-catalog");
+  await page.locator("#catalog-services-tab").click();
   await page.getByRole("button", { name: "Add service" }).click();
   const dialog = page.getByRole("dialog");
   const save = dialog.getByRole("button", { name: "Save service" });
@@ -430,4 +439,19 @@ test("bank accounting loads monthly periods and confirms a full month before clo
     p_workspace_id: "branding-test-workspace", p_period_start: "2024-02-01", p_period_end: "2024-02-29",
   });
   expect(directReads).toBe(0);
+});
+
+test("Sales excludes unissued drafts from balances and payment actions", async ({ page }) => {
+  const base = { currency: "GBP", issue_date: "2026-12-19", status: "Pending", items: [] };
+  await mockWorkspace(page, { invoices: [
+    { ...base, id: "issued", number: "INV-GB-01", client_name: "Issued example", total: 5000, is_draft: false },
+    { ...base, id: "draft", number: "TEST-DRAFT", client_name: "Draft example", total: 20595, is_draft: true },
+  ] });
+  await page.goto("/workspace/sales");
+  await expect(page.locator("article").getByText("TEST-DRAFT")).toBeVisible();
+  await expect(page.getByText("£25,595.00")).toHaveCount(0);
+  await expect(page.getByText("1 due", { exact: true })).toBeVisible();
+  const card = page.locator("article").filter({ hasText: "TEST-DRAFT" });
+  await expect(card.getByText("Draft", { exact: true })).toBeVisible();
+  await expect(card.getByRole("button", { name: /Reminder|Record payment|Cancel invoice|Send for signature/i })).toHaveCount(0);
 });

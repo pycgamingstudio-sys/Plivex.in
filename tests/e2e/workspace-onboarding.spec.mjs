@@ -391,6 +391,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await expect(page.getByText("Left a message")).toBeVisible();
       await page.goto("/workspace/support");
       await page.getByLabel("Subject", { exact: true }).fill("Staff fixture ticket");
+      await page.getByLabel("Description / Initial message").fill("Please check the invoice status.");
       await page.getByRole("button", { name: "Create ticket", exact: true }).click();
       await expect(page.getByText("Past SLA", { exact: true })).toBeVisible();
       await page.getByRole("combobox", { name: "Status", exact: true }).selectOption("resolved");
@@ -506,7 +507,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByLabel("Signer name").fill("Mira Shah");
       await page.getByLabel("Signer email").fill("mira@example.test");
       await page.getByRole("button",{name:"Request approval",exact:true}).click();
-      await expect(page.getByText(/Mira Shah · awaiting approval/)).toBeVisible();
+      await expect(page.getByText(/Mira Shah · mira@example\.test · awaiting approval/)).toBeVisible();
     }
     if (countryCode === "IN") {
       await page.goto("/platform/finance/gst-compliance");

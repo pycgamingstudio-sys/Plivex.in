@@ -78,7 +78,7 @@ function useStored(key, fallback, resetMarker) {
   return [value, setValue];
 }
 
-function Sidebar({ onNew, onPricing }) {
+function Sidebar({ onNew, onPricing, planName }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { prompt } = useBrandedDialog();
@@ -109,8 +109,8 @@ function Sidebar({ onNew, onPricing }) {
       </nav>
       <div className="mt-auto p-3">
         <div className="rounded-xl border border-sidebar-border bg-sidebar-accent/60 p-3.5">
-          <div className="mb-2 flex items-center gap-2 text-[11px] font-bold"><Sparkles className="h-3.5 w-3.5 text-sidebar-primary" />Free workspace</div>
-          <p className="text-[11px] leading-relaxed text-sidebar-foreground/55">{regionalPricingText}</p>
+          <div className="mb-2 flex items-center gap-2 text-[11px] font-bold"><Sparkles className="h-3.5 w-3.5 text-sidebar-primary" />{planName || "Free"} workspace</div>
+          <p className="text-[11px] leading-relaxed text-sidebar-foreground/55">{planName && planName !== "Free" ? "View your subscription and plan options." : regionalPricingText}</p>
           <button data-testid="button-upgrade-sidebar" onClick={onPricing} className="mt-3 flex w-full items-center justify-center gap-2 rounded-lg bg-sidebar-primary px-3 py-2.5 text-[11px] font-bold text-sidebar-primary-foreground transition-transform hover:-translate-y-0.5"><Sparkles className="h-3.5 w-3.5" />Pricing Plans</button>
         </div>
         <div className="mt-4 flex items-center gap-2 border-t border-sidebar-border pt-4">{user?.profilePicture ? <img src={user.profilePicture} alt="avatar" className="h-7 w-7 rounded-full object-cover" /> : <div className="flex h-7 w-7 items-center justify-center rounded-full bg-sidebar-primary/15 text-[10px] font-bold text-sidebar-primary">{(user?.full_name || user?.email || "U").charAt(0).toUpperCase()}</div>}<div className="min-w-0"><p className="truncate text-[11px] font-semibold">{user?.full_name || "Account"}</p><p className="truncate text-[10px] text-sidebar-foreground/45">{user?.email || ""}</p></div><MoreHorizontal className="ml-auto h-4 w-4 text-sidebar-foreground/45" /></div>
@@ -749,7 +749,7 @@ export default function Home() {
   const activeDesign = !invoice.design || (isPremiumDesign(invoice.design) && !canAccess("premium_designs")) ? DEFAULT_DESIGN_ID : invoice.design;
   return (
     <div className={`app-shell flex bg-background ${isDark ? "dark" : ""}`}>
-      <Sidebar onNew={newInvoice} onPricing={() => openPaywall()} />
+      <Sidebar planName={planName} onNew={newInvoice} onPricing={() => openPaywall()} />
       <div className="min-w-0 flex-1">
         <Topbar isDark={isDark} isPremium={isPremium} onToggleTheme={() => setIsDark((value) => !value)} onDownload={download} onWhatsApp={handleWhatsApp} onEmail={() => shareViaEmailOrSms("email")} onSms={() => shareViaEmailOrSms("sms")} onNativeShare={handleNativeShare} onCopySecureLink={copySecureLink} onPricing={() => openPaywall()} onMenu={() => setMobileMenuOpen(true)} canDownload={canAccess("download_pdf") && (!Number.isFinite(remaining("invoices_monthly")) || remaining("invoices_monthly") > 0) && (!Number.isFinite(remaining("invoices")) || remaining("invoices") > 0)} planName={planName} whatsappSending={whatsappSending} manualShareBusy={manualShareBusy} pdfSharingBusy={Boolean(pdfSharing.busyKey)} pdfDownloading={pdfDownloading} />
         <MobileMenu open={mobileMenuOpen} onClose={() => setMobileMenuOpen(false)} onNew={newInvoice} onPricing={() => { setMobileMenuOpen(false); openPaywall(); }} />

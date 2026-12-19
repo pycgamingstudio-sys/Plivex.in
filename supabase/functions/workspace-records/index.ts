@@ -10,9 +10,11 @@ const FIELDS: Record<string, string[]> = {
   stock: ["name","sku","quantity","unit","price","low_stock","image_path"],
   services: ["name","rate","gst_rate","description"],
   leads: ["name","phone","requirement","value","stage","company","email","source","score","next_follow_up_at","owner_id","lost_reason","activity_timeline"],
-  quotations: ["number","client_name","date","total","status","tax_rate","items","tax_estimate"],
+  quotations: ["number","client_name","client_email","business_name","date","total","status","tax_rate","shipping","flat_discount","pct_discount","payment_instructions","terms","notes","attachment_name","signature","design","tax_context","items","tax_estimate"],
+  templates: ["name","tax_rate","display_currency","notes","terms"],
   business_profile: ["name","email","phone","gstin","address","logo_url","upi_id","country_code","locale_code","tax_registration_number","tax_registration_type","tax_registration_status","tax_registration_effective_from","tax_jurisdiction_code"],
 };
+const TABLE_NAMES: Record<string,string> = { templates: "workspace_invoice_templates" };
 const CURRENCY_TABLES = new Set(["expenses", "stock", "services", "leads", "quotations"]);
 const COUNTRY_LOCALES: Record<string, string[]> = {
   IN: ["en-IN", "hi-IN"], US: ["en-US", "es-US"], GB: ["en-GB"],
@@ -24,6 +26,35 @@ const pick = (value: unknown, fields: string[]) => {
   const input = value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
   return Object.fromEntries(fields.filter((f) => Object.prototype.hasOwnProperty.call(input, f)).map((f) => [f, input[f]]));
 };
+
+const validateQuotationValues = (value: unknown) => {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return "Invalid quotation payload.";
+  const row = value as Record<string, unknown>;
+  const textLimits: Record<string, number> = {
+    number: 80, client_name: 200, client_email: 254, business_name: 200,
+    payment_instructions: 240, terms: 4000, notes: 4000,
+    attachment_name: 255, signature: 120,
+  };
+  for (const [field, max] of Object.entries(textLimits)) {
+    if (row[field] !== undefined && (typeof row[field] !== "string" || row[field].length > max)) return `Invalid quotation field: ${field}.`;
+  }
+  for (const field of ["total", "tax_rate", "shipping", "flat_discount", "pct_discount"]) {
+    if (row[field] !== undefined && (!Number.isFinite(Number(row[field])) || Number(row[field]) < 0)) return `Invalid quotation amount: ${field}.`;
+  }
+  if (row.pct_discount !== undefined && Number(row.pct_discount) > 100) return "Quotation percentage discount cannot exceed 100%.";
+  if (row.design !== undefined && !["classic", "modern", "minimal", "executive", "elegant"].includes(String(row.design))) return "Unsupported quotation design.";
+  for (const field of ["tax_context", "tax_estimate"]) {
+    const maxBytes = field === "tax_estimate" ? 12000 : 16000;
+    if (row[field] !== undefined && row[field] !== null &&
+      (typeof row[field] !== "object" || Array.isArray(row[field]) || new TextEncoder().encode(JSON.stringify(row[field])).length > maxBytes)) {
+      return `Invalid quotation ${field.replace("_", " ")}.`;
+    }
+  }
+  if (row.items !== undefined && (!Array.isArray(row.items) || row.items.length < 1 || row.items.length > 100 ||
+    new TextEncoder().encode(JSON.stringify(row.items)).length > 48000)) return "Invalid quotation items.";
+  return null;
+};
+
 Deno.serve(async (req: Request) => {
   const origin = req.headers.get("origin");
   if (!allowed(origin)) return json({ error: "Origin not allowed" }, 403, origin);
@@ -45,6 +76,11 @@ Deno.serve(async (req: Request) => {
     const action = typeof body?.action === "string" ? body.action : "";
     if (!Object.hasOwn(FIELDS, table)) return json({ error: "Unsupported table." }, 400, origin);
     const fields = FIELDS[table];
+    if (table === "quotations" && ["create", "update"].includes(action)) {
+      const validationError = validateQuotationValues(body.values);
+      if (validationError) return json({ error: validationError }, 400, origin);
+    }
+    const tableName = TABLE_NAMES[table] || table;
     let workspaceCurrencyCode = "";
     if (CURRENCY_TABLES.has(table)) {
       const { data: settings, error: settingsError } = await db.from("workspace_settings")
@@ -57,7 +93,7 @@ Deno.serve(async (req: Request) => {
     }
     if (table === "business_profile") {
       if (action === "get") {
-        const { data, error } = await db.from(table).select("*").eq("workspace_id", profile.workspace_id).maybeSingle();
+        const { data, error } = await db.from(tableName).select("*").eq("workspace_id", profile.workspace_id).maybeSingle();
         if (error) return json({ error: "Could not load business profile." }, error.code === "42501" ? 403 : 400, origin);
         return json({ record: data || null }, 200, origin);
       }
@@ -93,7 +129,7 @@ Deno.serve(async (req: Request) => {
           return json({ error: "Tax jurisdiction code must be 32 characters or fewer." }, 400, origin);
         }
         const values: Record<string, unknown> = { ...pick(body.values, fields), workspace_id: profile.workspace_id };
-        const { data: existing, error: readError } = await db.from(table).select("id,country_code,locale_code").eq("workspace_id", profile.workspace_id).maybeSingle();
+        const { data: existing, error: readError } = await db.from(tableName).select("id,country_code,locale_code").eq("workspace_id", profile.workspace_id).maybeSingle();
         if (readError) return json({ error: "Could not load business profile." }, readError.code === "42501" ? 403 : 400, origin);
         if (existing?.country_code
           && (Object.hasOwn(incoming, "country_code") || Object.hasOwn(incoming, "locale_code"))
@@ -101,22 +137,22 @@ Deno.serve(async (req: Request) => {
           return json({ error: "Country identity changes must be submitted as an audited migration request." }, 409, origin);
         }
         const result = existing
-          ? await db.from(table).update(values).eq("workspace_id", profile.workspace_id).select("*").single()
-          : await db.from(table).insert(values).select("*").single();
+          ? await db.from(tableName).update(values).eq("workspace_id", profile.workspace_id).select("*").single()
+          : await db.from(tableName).insert(values).select("*").single();
         if (result.error) return json({ error: "Could not save business profile." }, result.error.code === "42501" ? 403 : 400, origin);
         return json({ record: result.data }, 200, origin);
       }
       return json({ error: "Unsupported business profile action." }, 400, origin);
     }
     if (action === "list") {
-      const { data, error } = await db.from(table).select("*").eq("workspace_id", profile.workspace_id).order("created_at", { ascending: false }).limit(1000);
+      const { data, error } = await db.from(tableName).select("*").eq("workspace_id", profile.workspace_id).order("created_at", { ascending: false }).limit(1000);
       if (error) return json({ error: "Could not load workspace records." }, error.code === "42501" ? 403 : 400, origin);
       return json({ records: data || [] }, 200, origin);
     }
     if (action === "create") {
       const values: Record<string, unknown> = { ...pick(body.values, fields), workspace_id: profile.workspace_id };
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
-      const { data, error } = await db.from(table).insert(values).select("*").single();
+      const { data, error } = await db.from(tableName).insert(values).select("*").single();
       if (error) {
         const message = typeof error.message === "string" && (error.message.startsWith("PLAN_LIMIT_REACHED|") || error.message.startsWith("PLAN_FEATURE_LOCKED|"))
           ? error.message
@@ -129,7 +165,7 @@ Deno.serve(async (req: Request) => {
     if (action === "update") {
       const values: Record<string, unknown> = pick(body.values, fields);
       if (CURRENCY_TABLES.has(table)) values.currency_code = workspaceCurrencyCode;
-      const { data, error } = await db.from(table).update(values).eq("id", body.id).eq("workspace_id", profile.workspace_id).select("*").maybeSingle();
+      const { data, error } = await db.from(tableName).update(values).eq("id", body.id).eq("workspace_id", profile.workspace_id).select("*").maybeSingle();
       if (error) {
         const message = typeof error.message === "string" && (error.message.startsWith("PLAN_LIMIT_REACHED|") || error.message.startsWith("PLAN_FEATURE_LOCKED|"))
           ? error.message : "Could not update record.";
@@ -139,7 +175,7 @@ Deno.serve(async (req: Request) => {
       return json({ record: data }, 200, origin);
     }
     if (action === "delete") {
-      const { data, error } = await db.from(table).delete().eq("id", body.id).eq("workspace_id", profile.workspace_id).select("id").maybeSingle();
+      const { data, error } = await db.from(tableName).delete().eq("id", body.id).eq("workspace_id", profile.workspace_id).select("id").maybeSingle();
       if (error) {
         const message = typeof error.message === "string" && (error.message.startsWith("PLAN_LIMIT_REACHED|") || error.message.startsWith("PLAN_FEATURE_LOCKED|"))
           ? error.message : "Could not delete record.";
