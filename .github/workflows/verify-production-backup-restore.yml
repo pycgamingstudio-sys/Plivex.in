@@ -321,7 +321,21 @@ jobs:
           $truncate_auth$;
           SQL
           echo "RESTORE STORAGE SCHEMA"
-          restore_sql "Storage schema" backup/storage-schema.sql
+          # Storage HR policies call business_access functions from the app dump.
+          # Keep the original policy SQL and install it after those dependencies.
+          deferred=/tmp/plivex-storage-hr-policies.sql
+          : > "$deferred"
+          awk -v dst="$deferred" '
+            /^CREATE POLICY "?hr_document_objects_(read|insert|update|delete)"? ON "?storage"?\."?objects"?[[:space:]]/ { policy=1 }
+            policy {
+              print > dst
+              if (/;[[:space:]]*$/) policy=0
+              next
+            }
+            { print }
+            END { if (policy) exit 1 }
+          ' backup/storage-schema.sql > /tmp/plivex-storage-base.sql
+          restore_sql "Storage schema" /tmp/plivex-storage-base.sql
           echo "Clear disposable Storage seed rows before restoring production Storage metadata"
           docker exec -i -u postgres plivex-production-restore-test \
             psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d postgres -f /dev/stdin <<'SQL'
@@ -338,6 +352,9 @@ jobs:
           echo "RESTORE PUBLIC/GLOBAL SCHEMA"
           echo "Restore public/global schema without duplicate app_role declaration"
           restore_sql "Application schema" /tmp/plivex-schema-without-app-role.sql
+          if [[ -s "$deferred" ]]; then
+            restore_sql "Storage HR policies" "$deferred"
+          fi
           echo "app_role after schema replay: $(docker exec -u postgres plivex-production-restore-test psql -X -U supabase_admin -d postgres -Atqc "SELECT COALESCE(to_regtype('public.app_role')::text, 'NULL')")"
           echo "Confirm app_role remains after public/global schema replay"
           test "$(docker exec -u postgres plivex-production-restore-test psql -X -U supabase_admin -d postgres -Atqc "SELECT COALESCE(to_regtype('public.app_role')::text, 'NULL')")" = "app_role"
