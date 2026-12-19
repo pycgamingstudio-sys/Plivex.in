@@ -231,3 +231,10 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Runtime expects `BREVO_API_KEY`, `MARKETING_MAIL_FROM`, `MARKETING_SENDER_ADDRESS`, and `MARKETING_REVIEWED_COUNTRIES`.
 - User reports that marketing secrets have now been added in Supabase. Secret values are intentionally not read or exposed. Runtime readiness still requires an authenticated campaign readiness check; no live marketing message was sent.
 - WhatsApp marketing remains explicitly disabled; transactional WhatsApp is separate and is not enabled by these email settings.
+
+
+### 2026-12-19 — Part 6 support read-policy gap correction
+- Production catalog inspection confirmed RLS is enabled on the four support tables and authenticated direct writes are revoked, but the staff-facing SELECT policies were absent. As a result, the existing `WorkspaceSupport` UI could not reliably read ticket lists, threads, tags or canned replies through its authenticated queries.
+- Added `20261219160000_customer_support_staff_read_policies.sql` on `feat/customer-ultimate`. It grants SELECT visibility only when `business_access.support_permission(workspace_id,'support.read')` succeeds. Customer portal access continues through its separate identity-checked security-definer RPC; no broad customer table policy was added.
+- Added `supabase/tests/customer-support-read-policies.integration.sql` to assert the four policies, RLS enablement and continued absence of authenticated direct ticket writes.
+- This migration is branch-only and has not been applied to production. Migration replay/CI has not yet run for the new head; the PR remains draft and unmerged.
