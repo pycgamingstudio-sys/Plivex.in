@@ -325,7 +325,6 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-api-key-rotation.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/nova-whatsapp.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/pr411-single-release.integration.sql
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-country-role-matrix.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-tasks.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-support.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/business-os-contracts.integration.sql
@@ -363,6 +362,34 @@ jobs:
         run: |
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-accounting-reports.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/main-workspace-cash-flow.integration.sql
+
+      - name: Verify seven-country receipt and reversal permissions on the isolated Sell schema
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217160000_clients_support_and_lead_conversion_guards.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217170001_delivery_challan_stock_reservations.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217180000_sales_order_quote_invoice_links.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217190001_credit_debit_note_tax_breakdown.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217200001_workspace_invoice_templates.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217210000_workspace_quotation_commercial_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217240000_main_workspace_invoice_payment_reversals.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218095000_sell_parts_13_14_customer_price_lists.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218110000_sell_part_13_return_inspection_replacements.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218130000_sell_part_14_order_pricing_snapshots.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218140000_sell_part_15_shipping_tracking.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218150000_sell_part_16_sales_automation.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218165000_sell_part_17_einvoice_provider_lifecycle.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218175000_sell_parts_18_19_20_intelligence_distributors_governance.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218185000_sell_part_15_signed_carrier_webhooks.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218190000_sell_part_17_signed_einvoice_webhooks.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218230000_main_workspace_invoice_payment_country_context.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-country-role-matrix.integration.sql
 
       - name: Always stop disposable databases
         if: always()

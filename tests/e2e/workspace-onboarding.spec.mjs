@@ -462,14 +462,25 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByRole("button",{name:"Import new records"}).click();
       await expect(page.getByText(/rows imported/)).toBeVisible();
     }
-    if(countryCode==="AU"){
-      await page.setViewportSize({width:393,height:852});await page.goto("/workspace/hr");
-      await page.getByRole("button",{name:"Check in",exact:true}).click();
-      await expect(page.getByText(/Currently checked in/)).toBeVisible();
-      await page.getByRole("button",{name:"Check out",exact:true}).click();
-      await expect.poll(()=>Boolean(attendance[0]?.checked_out)).toBe(true);
-      await page.setViewportSize({width:1365,height:900});
+    // Exercise attendance on narrow screens in every workspace, without touching live staff data.
+    await page.setViewportSize({ width: 360, height: 800 });
+    await page.goto("/workspace/hr");
+    await page.getByRole("button", { name: "Check in", exact: true }).click();
+    await expect(page.getByText(/Currently checked in/)).toBeVisible();
+    await page.getByRole("button", { name: "Check out", exact: true }).click();
+    await expect.poll(() => Boolean(attendance[0]?.checked_out)).toBe(true);
+    await page.getByRole("link", { name: "Open Payroll", exact: true }).click();
+    await expect(page).toHaveURL(/workspace\/payroll$/);
+    if (countryCode === "AE") {
+      await expect(page.getByRole("heading", { name: "UAE payroll operations" })).toBeVisible();
+    } else if (countryCode === "IN") {
+      await expect(page.getByRole("button", { name: "Finalize approved run" })).toBeVisible();
+    } else {
+      await expect(page.getByText("Payroll calculation is not enabled for this country yet (" + countryCode + ")")).toBeVisible();
+      await expect(page.getByRole("button", { name: "Calculate", exact: true })).toHaveCount(0);
     }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(362);
+    await page.setViewportSize({ width: 1365, height: 900 });
     if (countryCode === "US") {
       await page.goto("/workspace/campaigns");
       await page.getByLabel("New audience name").fill("Retail launch audience");
