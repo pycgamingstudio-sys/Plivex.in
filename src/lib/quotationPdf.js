@@ -1,3 +1,5 @@
+import { renderDocumentPages } from "@/lib/documentPages";
+import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
 import React from "react";
 import { createRoot } from "react-dom/client";
 import { InvoiceDesign } from "@/components/invoice/designs";
@@ -28,9 +30,13 @@ export async function createQuotationPdfBlob(quotation) {
   const pctDiscount = itemSubtotal * (Number(quotation.pctDiscount) || 0) / 100;
   const discountValue = estimate ? estimate.discountMinor / 100 : Math.min(itemSubtotal, pctDiscount + (Number(quotation.flatDiscount) || 0));
   const taxValue = estimate ? estimate.taxMinor / 100 : Math.max(0, itemSubtotal - discountValue) * (Number(quotation.taxRate) || 0) / 100;
+  const country = quotation.countryCode || estimate?.rule?.countryCode || (quotation.currency === "GBP" ? "GB" : "");
+  const taxName = getTaxInvoiceFormat(country)?.taxLabel || "Tax";
+  const noTaxQuote = estimate?.rule?.mode === "no_tax" || quotation.taxContext?.taxMode === "no_tax";
   const invoiceModel = {
+    noTaxQuote, workspaceCountryCode: country,
     documentTitle: "Quotation",
-    taxLabel: estimate?.rule?.mode === "no_tax" ? "No tax charged" : estimate ? "Estimated tax" : quotation.countryCode && quotation.countryCode !== "IN" ? "Tax (not calculated)" : "",
+    taxLabel: noTaxQuote ? "" : estimate || quotation.taxRate ? `Estimated ${taxName} (${Number(quotation.taxRate) || 0}%)` : "Tax pending",
     documentSubtitle: "Price proposal",
     issueDateLabel: "Quotation date",
     expiryDateLabel: "Valid until",
@@ -41,7 +47,7 @@ export async function createQuotationPdfBlob(quotation) {
       name: business.name || "Your business",
       email: business.email || "",
       phone: business.phone || "",
-      gstin: business.gstin || "",
+      gstin: noTaxQuote || country !== "IN" ? "" : business.gstin || "",
       address: business.address || "",
     },
     client: { name: quotation.clientName || "Customer", company: "", email: quotation.clientEmail || "", phone: "", address: "", gstin: "" },
@@ -70,7 +76,6 @@ export async function createQuotationPdfBlob(quotation) {
   stage.style.cssText = `position:fixed;left:0;top:0;width:${A4_WIDTH}px;z-index:-1;pointer-events:none;background:#fff;`;
   document.body.appendChild(stage);
   const root = createRoot(stage);
-  let canvas;
   try {
     root.render(React.createElement("div", {
       className: "relative w-[794px] overflow-hidden bg-white text-[#28263a]",
@@ -96,10 +101,6 @@ export async function createQuotationPdfBlob(quotation) {
     await Promise.all([...preview.querySelectorAll("img")].map((img) => img.decode?.().catch(() => undefined)));
     const html2canvasModule = await import("html2canvas");
     const { jsPDF } = await import("jspdf");
-    canvas = await html2canvasModule.default(preview, {
-      scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false,
-      windowWidth: A4_WIDTH, imageTimeout: 5000,
-    });
     const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     pdf.setProperties({
       title: `Plivex Quotation ${quotation.number}`,
@@ -109,10 +110,7 @@ export async function createQuotationPdfBlob(quotation) {
     });
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
-    const marginX = 7, marginTop = 7, marginBottom = 12;
-    const scale = Math.min((pageWidth - marginX * 2) / canvas.width, (pageHeight - marginTop - marginBottom) / canvas.height);
-    const width = canvas.width * scale, height = canvas.height * scale;
-    pdf.addImage(canvas.toDataURL("image/png"), "PNG", (pageWidth - width) / 2, marginTop + Math.max(0, (pageHeight - marginTop - marginBottom - height) / 2), width, height, undefined, "FAST");
+    await renderDocumentPages(pdf, preview, html2canvasModule.default);
     const pageCount = pdf.getNumberOfPages();
     for (let page = 1; page <= pageCount; page += 1) {
       pdf.setPage(page);

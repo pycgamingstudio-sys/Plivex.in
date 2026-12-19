@@ -1,3 +1,4 @@
+import { renderDocumentPages } from "@/lib/documentPages";
 import { documentTax, indiaPreview } from "@/lib/documentTax";
 import PdfActionButton from "@/components/PdfActionButton";
 import PdfShareDialog from "@/components/PdfShareDialog";
@@ -383,7 +384,7 @@ export default function Home() {
       setMobileTab("edit");
     }
     if (valid && options.allowGlobalDraftExport && !(globalTaxCalculation?.ok && ["not_applicable","calculated"].includes(globalTaxCalculation.status))) {
-      const reason = globalTaxCalculation?.message || "Tax details need review.";
+      const reason = taxChoice.taxMode === "no_tax" ? "Confirm no tax in Tax & discount to issue." : "Complete the tax details to issue.";
       if (!await confirmDraft(reason + " Cancel to review Tax & discount before issuing.", {
         title: "Continue with a draft only?", confirmLabel: "Continue with draft",
       })) {
@@ -439,26 +440,17 @@ export default function Home() {
     copy.style.width = `${INVOICE_WIDTH}px`;
     stage.appendChild(copy);
     document.body.appendChild(stage);
-    let canvas;
-    let qrBounds = null;
+    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     try {
       if (document.fonts?.ready) await document.fonts.ready;
       const images = [...copy.querySelectorAll("img")];
       await Promise.all(images.map((img) => img.decode?.().catch(() => undefined)));
       const qrImage = copy.querySelector('img[alt="UPI payment QR code"]');
       if (qrImage && !qrImage.naturalWidth) throw new Error("UPI QR image could not be loaded. Check your connection and retry the PDF.");
-      const base = copy.getBoundingClientRect();
-      const keepTogether = [...copy.querySelectorAll('[data-pdf-keep-together="upi"]')].map((section) => {
-        const box = section.getBoundingClientRect();
-        return { top: Math.max(0, box.top - base.top), bottom: Math.max(0, box.bottom - base.top) };
-      });
-      canvas = await html2canvas(copy, { scale: 2, useCORS: true, backgroundColor: "#ffffff", logging: false, windowWidth: INVOICE_WIDTH, imageTimeout: 5000 });
-      const scaleRatio = canvas.width / INVOICE_WIDTH;
-      qrBounds = keepTogether.map((bounds) => ({ top: Math.floor(bounds.top * scaleRatio), bottom: Math.ceil(bounds.bottom * scaleRatio) }));
+      await renderDocumentPages(pdf, copy, html2canvas);
     } finally {
       document.body.removeChild(stage);
     }
-    const pdf = new jsPDF({ orientation: "portrait", unit: "mm", format: "a4", compress: true });
     pdf.setProperties({ title: `Plivex Invoice ${invoice.number || ""}`, subject: "Invoice", creator: "Plivex — Smart Invoicing & Business OS", author: "Plivex" });
     const pageWidth = pdf.internal.pageSize.getWidth();
     const pageHeight = pdf.internal.pageSize.getHeight();
@@ -473,18 +465,6 @@ export default function Home() {
         pdf.text(`Page ${page} of ${pages}`, pageWidth - footerMargin, pageHeight - 4, { align: "right" });
       }
     };
-    const toPng = (c) => c.toDataURL("image/png");
-    // Always produce exactly one A4 sheet. Fit the complete invoice proportionally
-    // inside printable margins instead of splitting totals/UPI blocks onto page two.
-    const marginX = 7;
-    const marginTop = 7;
-    const marginBottom = 12;
-    const fitScale = Math.min((pageWidth - marginX * 2) / canvas.width, (pageHeight - marginTop - marginBottom) / canvas.height);
-    const fittedWidth = canvas.width * fitScale;
-    const fittedHeight = canvas.height * fitScale;
-    const x = (pageWidth - fittedWidth) / 2;
-    const y = marginTop + Math.max(0, (pageHeight - marginTop - marginBottom - fittedHeight) / 2);
-    pdf.addImage(toPng(canvas), "PNG", x, y, fittedWidth, fittedHeight, undefined, "FAST");
     addPdfFooters();
     return pdf;
   };

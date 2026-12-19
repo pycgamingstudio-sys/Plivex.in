@@ -97,8 +97,8 @@ test("Global invoice UI distinguishes no-tax commercial invoices from zero-rated
   const editor = await read("../../components/invoice/GlobalTaxEditor.jsx");
   assert.match(editor, /global-tax-mode/);
   assert.match(editor, /No tax charged · commercial invoice/);
-  assert.match(editor, /not a zero-rated or tax-exempt classification/);
-  assert.match(editor, /Plivex does not decide whether your business or transaction legally qualifies/);
+  assert.match(editor, /global-no-tax-confirm/);
+  assert.doesNotMatch(editor, /result\.warning \|\| result\.disclosure/);
 });
 
 

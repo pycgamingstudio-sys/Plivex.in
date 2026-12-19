@@ -1,3 +1,4 @@
+import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
 import { quoteTaxContext } from "@/lib/documentTax";
 import PageShell from "@/components/PageShell";
 import InvoiceNavigation from "@/components/invoice/InvoiceNavigation";
@@ -486,9 +487,12 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
               <div><p className="text-slate-400">Issue date</p><p className="font-semibold text-slate-700">{dateLabel(view.issueDate, dateLocale)}</p></div>
               <div><p className="text-slate-400">Items</p><p className="font-semibold text-slate-700">{view.itemCount || 0}</p></div>
               <div><p className="text-slate-400">Status</p><span className={statusBadge(statusOf(view))}>{statusOf(view)}</span></div>
+              {view.invoiceSnapshot?.globalTax?.taxMode !== "no_tax" && (user?.country_code === "IN" ? <>
               <div><p className="text-slate-400">CGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.cgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">SGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.sgst, recordedCurrency(view))}</p></div>
               <div><p className="text-slate-400">IGST</p><p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.igst, recordedCurrency(view))}</p></div>
+              </> : <div><p className="text-slate-400">{getTaxInvoiceFormat(user?.country_code)?.taxLabel || "Tax"}</p>
+                <p className="font-semibold text-slate-700">{amountInRecordedCurrency(view.taxValue, recordedCurrency(view))}</p></div>)}
               <div><p className="text-slate-400">Total</p><p className="font-bold text-[#1749D8]">{invoiceAmount(view)}</p></div>
             </div>
             <button onClick={() => { setView(null); navigate("/invoice-builder"); }} className="mt-4 w-full rounded-xl bg-[#1749D8] py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]">Open invoice builder</button>

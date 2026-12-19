@@ -1,3 +1,4 @@
+import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
 import { quoteAmounts } from "@/lib/quoteAmounts";
 import { useState } from "react";
 import { ChevronDown, Paperclip, PenLine, X } from "lucide-react";
@@ -10,6 +11,7 @@ import DesignPicker from "@/components/invoice/DesignPicker";
 const BANKS = ["HDFC Bank · 501000123456789", "ICICI Bank · 623400987654321", "State Bank of India · 30012345678901", "Axis Bank · 910000456789012"];
 
 export default function QuotationModal({ onClose, onSave, workspaceId, currencyCode, countryCode, canPremiumDesigns, onLockedDesign, initialClient = null }) {
+  const taxName = getTaxInvoiceFormat(countryCode)?.taxLabel || "Tax";
   const isIndia = countryCode === "IN";
   const [form, setForm] = useState(() => ({ clientName: initialClient?.name || "", clientEmail: initialClient?.email || "", taxRate: isIndia ? 18 : 0, items: [{ id: "qi1", description: "", quantity: 1, rate: "" }], shipping: "", flatDiscount: "", pctDiscount: "", terms: "Payment due within 15 days of issue. Goods remain property of seller until paid in full.", bank: "", notes: "", attachmentName: "", signature: "" }));
   const [adv, setAdv] = useState(false);
@@ -144,10 +146,15 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
 
         <div className="mt-3 grid gap-2 rounded-xl border border-slate-200 p-3">
           {isIndia && taxMode === "published" && <label className="text-xs font-semibold text-slate-600">GST rate<select className={inputCls} value={form.taxRate} onChange={(e) => set("taxRate", e.target.value)}>{[0, 5, 12, 18, 28].map((r) => <option key={r} value={r}>{r}%</option>)}</select></label>}
-          <label className="text-xs font-semibold text-slate-600">Quotation tax<select className={inputCls} value={taxMode} onChange={e => { setTaxMode(e.target.value); setPricing(null); setError(""); }}>
-            <option value="published">Estimate applicable tax</option>
-            <option value="no_tax">No tax charged</option>
-          </select></label>
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">Quotation type</legend>
+            <div className="grid grid-cols-2 gap-2">
+              {[["no_tax", "Commercial · No tax"], ["published", taxName + " estimate"]].map(([mode, label]) =>
+                <button key={mode} type="button" aria-pressed={taxMode === mode} disabled={busy}
+                  className={`min-h-12 rounded-lg border p-2 text-sm font-semibold ${taxMode === mode ? "border-blue-700 bg-blue-50 text-blue-800" : "bg-white text-slate-700"}`}
+                  onClick={() => { setTaxMode(mode); setPricing(null); setError(""); }}>{label}</button>)}
+            </div>
+          </fieldset>
           {taxMode === "published" && <>
             {regional && <label className="text-xs font-semibold text-slate-600">Customer destination<input className={inputCls} value={destination} onChange={e => setDestination(e.target.value)} placeholder={countryCode === "US" ? "e.g. US-CA" : "e.g. CA-QC"} maxLength={32} /></label>}
             {countryCode === "CA" && <label className="text-xs font-semibold">Postal code<input className={inputCls} value={taxPostalCode} onChange={e => setTaxPostalCode(e.target.value)} maxLength={10} /></label>}
@@ -164,7 +171,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
             <p className="text-xs text-slate-600">Confirm the applicable tax and destination before invoicing.{countryCode === "US" && " Local sales tax may apply."}</p>
             <button type="button" className={btnGhost} disabled={busy || !workspaceId || (regional && !destination.trim()) || (isIndia && !supply) || (countryCode === "US" && (!taxCity.trim() || !taxCounty.trim() || !taxPostalCode.trim() || !nexusConfirmed || !productTaxabilityConfirmed || !collectionAttested)) || (countryCode === "CA" && !collectionAttested)} onClick={calculate}>{busy ? "Calculating…" : "Calculate tax estimate"}</button>
           </>}
-          {currentPricing?.components?.length > 0 && <div className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600"><p className="font-semibold">Tax components</p>{currentPricing.components.map((component) => <div key={component.id} className="flex justify-between gap-2"><span>{component.name} ({(component.rateBps / 100).toFixed(2)}%)</span><span>{money2((currentPricing.taxable_minor * component.rateBps / 10000) / 100, currencyCode)}</span></div>)}</div>}
+          {currentPricing?.components?.length > 0 && <div className="rounded-lg bg-slate-50 p-2 text-xs text-slate-600"><p className="font-semibold">Tax components</p>{currentPricing.components.map((component) => <div key={component.id} className="flex justify-between gap-2"><span>{countryCode === "GB" ? "VAT" : component.name} ({(component.rateBps / 100).toFixed(2)}%)</span><span>{money2((currentPricing.taxable_minor * component.rateBps / 10000) / 100, currencyCode)}</span></div>)}</div>}
           {currentPricing?.tax_snapshot?.disclosure && <p className="text-xs text-amber-700">{currentPricing.tax_snapshot.disclosure}</p>}
           {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
         </div>
@@ -189,7 +196,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
         <div className="mt-4 space-y-1.5 rounded-xl bg-slate-50 px-3 py-2.5 text-[12px]">
           <div className="flex justify-between text-slate-500"><span>Subtotal</span><span>{money2((amounts?.subtotal_minor || 0) / 100, currencyCode)}</span></div>
           {(amounts?.discount_minor > 0) && <div className="flex justify-between text-slate-500"><span>Discount</span><span>-{money2(amounts.discount_minor / 100, currencyCode)}</span></div>}
-          <div className="flex justify-between text-slate-500"><span>{taxMode === "published" ? "Published tax estimate" : "No tax charged"}</span><span>{!currentPricing ? "—" : money2(currentPricing.tax_minor / 100, currencyCode)}</span></div>
+          <div className="flex justify-between text-slate-500"><span>{taxMode === "published" ? taxName + " estimate" : "No tax charged"}</span><span>{!currentPricing ? "—" : money2(currentPricing.tax_minor / 100, currencyCode)}</span></div>
           {shipping > 0 && <div className="flex justify-between text-slate-500"><span>Shipping</span><span>{money2(shipping, currencyCode)}</span></div>}
           <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold"><span className="text-slate-700">Total</span><span className="text-[#6D28D9]">{!currentPricing ? "—" : money2(currentPricing.total_minor / 100, currencyCode)}</span></div>
         </div>

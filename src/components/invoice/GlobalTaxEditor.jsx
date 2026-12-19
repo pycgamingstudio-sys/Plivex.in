@@ -73,7 +73,6 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.16em] text-primary/70">Global tax</p>
           <h3 className="mt-1 text-sm font-bold">{noTax ? "Commercial invoice" : (format?.title || "Tax invoice")} · {countryCode}</h3>
-          <p className="mt-1 text-xs text-muted-foreground">Country-specific tax preview. Registration details are business-supplied and are not independently verified by Plivex.</p>
         </div>
         <span className="rounded-full bg-muted px-2 py-1 text-[10px] font-semibold">{currency}</span>
       </div>
@@ -88,19 +87,17 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
       <label className={labelClass + " mt-4"}>How should tax be handled?
         <select data-testid="global-tax-mode" className={fieldClass} value={noTax ? "no_tax" : "taxable"} onChange={(e) => update({ taxMode: e.target.value, noTaxConfirmed: false })}>
           <option value="taxable">Tax applies · calculate tax</option>
-          {allowNoTax && <option value="no_tax">No tax charged · commercial invoice</option>}
+          {allowNoTax && <option value="no_tax">Commercial invoice · No tax</option>}
         </select>
       </label>
       {noTax ? (
         <div className="mt-3 rounded-lg border p-3 text-xs">
           <label className="flex min-h-11 cursor-pointer items-start gap-3"><input className="mt-0.5 size-6 shrink-0 cursor-pointer accent-primary focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary" data-testid="global-no-tax-confirm" type="checkbox" checked={config.noTaxConfirmed === true} onChange={(e) => update({ noTaxConfirmed: e.target.checked })} /><span>I confirm I am not required to charge tax on this sale.</span></label>
-          <p className="mt-2 text-[11px] text-muted-foreground">This is not a zero-rated or tax-exempt classification. Plivex does not decide whether your business or transaction legally qualifies.</p>
         </div>
       ) : (
       <>
       <div className="mt-3 rounded-lg bg-muted/40 p-3 text-[11px] text-muted-foreground">
-        <p><strong>Saved registration:</strong> {workspaceProfile?.registrationNumber || "Not provided"} · {workspaceProfile?.registrationStatus || "unregistered"}</p>
-        <p className="mt-1">Effective from: {workspaceProfile?.registrationEffectiveFrom || "Not provided"} · Registered jurisdiction: {workspaceProfile?.registeredJurisdiction || "Not provided"}</p>
+        {workspaceProfile?.registrationNumber && <p><strong>{format?.registrationLabel || "Registration"}</strong> · {workspaceProfile.registrationNumber}</p>}
         {countryCode === "IN" && gstinInfo?.ok && <p className="mt-1 text-emerald-700">GSTIN format recognized · State code {gstinInfo.stateCode}: {gstinInfo.stateName}. Format check only; government registration status is not verified.</p>}
         {countryCode === "IN" && workspaceProfile?.registrationNumber && !gstinInfo?.ok && <p className="mt-1 text-amber-700">Saved GSTIN does not match the expected 15-character format. Please review the saved value.</p>}
       </div>
@@ -206,7 +203,7 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
             </label>
           </div>
           {isUS && [["nexusConfirmed","I confirmed nexus in the destination state."],["productTaxabilityConfirmed","I independently checked product taxability and the destination rate. ZIP estimates alone cannot establish the final tax."]].map(([key,label]) => <label key={key} className="mt-3 flex items-start gap-2"><input className="size-5" type="checkbox" checked={config[key] === true} onChange={e=>update({[key]:e.target.checked})}/>{label}</label>)}
-          <label className="mt-3 flex items-start gap-2"><input type="checkbox" checked={config.collectionObligationAttested === true} onChange={(e) => update({ collectionObligationAttested: e.target.checked })} /><span>I attest that I have checked whether this business must collect tax in this destination jurisdiction. Plivex does not independently verify nexus or collection obligations.</span></label>
+          <label className="mt-3 flex items-start gap-2"><input type="checkbox" checked={config.collectionObligationAttested === true} onChange={(e) => update({ collectionObligationAttested: e.target.checked })} /><span>I checked the collection rules for this destination.</span></label>
         </div>
       )}
 
@@ -233,13 +230,12 @@ export default function GlobalTaxEditor({ invoice, setInvoice, workspaceProfile,
       <div className="mt-4 rounded-lg border p-3" aria-live="polite">
         {result?.ok ? (
           <>
-            <p className="flex items-center gap-2 text-xs font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" />{result.status === "not_applicable" ? "No tax charged · commercial invoice" : result.status === "manual_unverified" ? "Manual calculation · unverified" : "Verified tax treatment calculation"}</p>
+            <p className="flex items-center gap-2 text-xs font-bold text-emerald-700"><CheckCircle2 className="h-4 w-4" />{result.status === "not_applicable" ? "No tax charged · commercial invoice" : result.status === "manual_unverified" ? "Manual estimate · Draft" : "Tax calculated"}</p>
             <p className="mt-2 text-sm font-semibold">Tax: {(result.taxMinor / 100).toFixed(2)} {currency} · Total: {(result.totalMinor / 100).toFixed(2)} {currency}</p>
-            {(result.warning || result.disclosure) && <p className="mt-2 text-[11px] leading-relaxed text-muted-foreground">{result.warning || result.disclosure}</p>}
             {result.ruleSnapshot?.source && <a className="mt-2 inline-block text-[11px] text-primary underline" href={result.ruleSnapshot.source} target="_blank" rel="noreferrer">View tax rule source</a>}
           </>
         ) : (
-          <p className="flex items-start gap-2 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{result?.message || "Complete the required tax details to calculate this invoice."}</p>
+          <p className="flex items-start gap-2 text-xs text-amber-800"><AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />{result?.code === "REGISTRATION_UNVERIFIED" ? "Complete your tax registration in Settings or choose a commercial invoice if applicable." : result?.code === "NO_TAX_CONFIRMATION_REQUIRED" ? "Confirm the checkbox above to issue." : result?.message || "Complete the tax details."}</p>
         )}
       </div>
     </section>
