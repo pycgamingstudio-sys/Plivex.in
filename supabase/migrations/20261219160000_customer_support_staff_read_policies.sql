@@ -25,7 +25,7 @@ begin
       on public.workspace_support_messages
       for select to authenticated
       using (
-        not is_internal or business_access.support_permission(workspace_id,'support.read')
+        business_access.support_permission(workspace_id,'support.read')
       );
   end if;
 
