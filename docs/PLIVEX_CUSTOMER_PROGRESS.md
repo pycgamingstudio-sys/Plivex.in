@@ -201,3 +201,33 @@ Research is used as a capability benchmark, not as a reason to copy competitors'
 - Added audited trigger-event review migration `supabase/migrations/20261217184500_customer_marketing_event_review.sql`; UI now supports Mark reviewed and Skip event without sending messages.
 - Email delivery remains conditional on the correct workspace sender, provider credentials, and country review. WhatsApp marketing remains disabled until provider approval/configuration; no live messages were sent.
 - Real signed-in workspace acceptance remains outstanding. PR #464 stays draft/open/unmerged; no production deploy was performed.
+
+
+## Part 6 — Tickets + Customer Portal: existing production foundation audited
+
+### Verified existing implementation (reused; no duplicate system created)
+- The authenticated `/customer-portal` route is already registered in `src/App.jsx` and renders `CustomerPortalPage.jsx`.
+- Customer identity is based on a verified Supabase Auth user and an explicit `global.customer_portal_access` grant. The grant function requires an active owner/admin membership, an active CRM client, a confirmed customer email, and an exact email match before granting access.
+- Customer portal listing checks the confirmed email, active grant, and current email-to-client match again before returning issued invoices and shared quotations. Draft invoices/quotes are excluded.
+- The customer portal already mounts `CustomerSupportPortal.jsx` for each granted workspace/client. It uses `main_workspace_support_portal` for list, thread, create and reply; the RPC revalidates the grant, isolates workspace/client/ticket, hides internal messages, applies idempotency keys, limits daily ticket creation, and blocks replies to resolved tickets.
+- Workspace staff support already exists at `/workspace/support`, backed by `main_workspace_support_command`. It includes assignment, priority, status, tags, canned replies, linked invoice/order validation, portal replies, and audit events.
+- Support SLA escalation is implemented by `main_workspace_support_sla_sweep`; production function definition confirms it assigns overdue tickets to active admin/manager members and records audit events.
+- Support tables have RLS enabled and authenticated direct writes are not granted. The support operations are routed through permission-checking security-definer RPCs.
+- Customer portal documents are returned through the existing customer-identity-gated RPC; only issued/partially-paid/paid/overdue invoices and sent/accepted/rejected/expired quotations are included.
+
+### Part 6 verification boundary
+- [x] Existing customer portal route and UI integration inspected.
+- [x] Existing customer grant and document-list RPCs inspected in production.
+- [x] Existing customer support portal RPC inspected in production.
+- [x] Existing staff support command and customer-history RPCs inspected in production.
+- [x] Existing support table RLS and authenticated table grants inspected in production.
+- [x] Existing SLA sweep function inspected in production.
+- [ ] Real signed-in customer and staff acceptance test remains outstanding; no test customer account was impersonated and no live ticket/message was created.
+- [ ] Secure customer attachment/document download path still needs a dedicated acceptance review before claiming attachment support; current customer portal scope verified here is invoices, quotations and contracts.
+- [ ] No production migration or Edge Function deployment was performed by this audit.
+
+### Marketing provider configuration handoff — 2026-12-19
+- The feature branch uses Brevo for email delivery, not the previous Resend integration.
+- Runtime expects `BREVO_API_KEY`, `MARKETING_MAIL_FROM`, `MARKETING_SENDER_ADDRESS`, and `MARKETING_REVIEWED_COUNTRIES`.
+- User reports that marketing secrets have now been added in Supabase. Secret values are intentionally not read or exposed. Runtime readiness still requires an authenticated campaign readiness check; no live marketing message was sent.
+- WhatsApp marketing remains explicitly disabled; transactional WhatsApp is separate and is not enabled by these email settings.
