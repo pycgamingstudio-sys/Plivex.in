@@ -38,8 +38,26 @@ begin
    from generate_subscripts(members,1) as i;
   select id into strict cash_id from public.accounting_accounts where workspace_id=w and code='1010';
   select id into strict revenue_id from public.accounting_accounts where workspace_id=w and code='4000';
-  insert into public.invoices(workspace_id,number,created_by,is_draft,subtotal,tax_value,total,currency,issue_date)
-  values(w,'MATRIX-'||country.code,owner_id,false,100,0,100,country.currency,current_date) returning id into invoice_id_test;
+  if country.code='IN' then
+    insert into public.invoices(workspace_id,number,created_by,is_draft,subtotal,tax_value,total,currency,issue_date)
+    values(w,'MATRIX-'||country.code,owner_id,false,100,0,100,country.currency,current_date) returning id into invoice_id_test;
+  else
+    insert into public.business_profile(workspace_id,name,address) values(w,'Matrix Seller','1 Test Street');
+    perform set_config('request.jwt.claim.sub',owner_id::text,true);
+    perform set_config('request.jwt.claim.role','authenticated',true);
+    execute 'set local role authenticated';
+    result:=public.save_and_issue_commercial_invoice(
+      jsonb_build_object('client_name','Matrix Buyer','business_name','Matrix Seller','issue_date',current_date,
+       'due_date',current_date+30,'currency',country.currency,'discount_type','percent','discount',0,
+       'invoice_snapshot',jsonb_build_object('globalTax',jsonb_build_object('countryCode',country.code,
+        'taxMode','no_tax','noTaxConfirmed',true))),
+      '[{"description":"Test service","quantity":2,"rate":50,"gst_rate":0}]'::jsonb,gen_random_uuid(),null);
+    execute 'reset role';
+    invoice_id_test:=(result->'invoice'->>'id')::uuid;
+    if invoice_id_test is null or result->>'issued' is distinct from 'true' then
+      raise exception 'Commercial issuance failed for %',country.code;
+    end if;
+  end if;
   for i in 1..5 loop
    member:=members[i]; actor_role:=roles[i];
    perform set_config('request.jwt.claim.role','authenticated',true);
