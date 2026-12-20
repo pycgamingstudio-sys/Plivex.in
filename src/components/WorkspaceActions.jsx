@@ -1,4 +1,4 @@
-import { backend as db } from '@/api/backendClient';
+import { backend as db, supabase } from '@/api/backendClient';
 
 import { useState } from "react";
 import { DoorOpen, Ticket, Loader2, AlertTriangle } from "lucide-react";
@@ -7,11 +7,9 @@ import { useAuth } from "@/lib/AuthContext";
 import { useRole } from "@/lib/roles";
 import { clearWorkspaceData } from "@/lib/stores";
 
-// Explicit workspace membership controls. Both actions reuse the SAME guarded
-// backend functions as the normal invite/signup flow — they only opt into the
-// deliberate path via an explicit flag, after an in-app confirmation.
+// Self-leave is bound to the signed-in member. Joining still uses the guarded invite endpoint.
 export default function WorkspaceActions() {
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
   const { isAdmin } = useRole();
   const [dialog, setDialog] = useState(null); // 'exit' | 'join'
   const [code, setCode] = useState("");
@@ -26,11 +24,10 @@ export default function WorkspaceActions() {
   const confirmExit = async () => {
     setBusy(true); setError("");
     try {
-      const result = await db.functions.invoke("ensureOwnerRole", { reset: true });
-      if (result?.error || !result?.data?.ok || result.data.skipped || result.data.workspaceId === user?.workspace_id) {
-        throw new Error("Your membership is unchanged. Ask the owner to remove your access.");
-      }
-      finish();
+      const result = await supabase.rpc("leave_own_workspace", {expected_workspace:user.workspace_id});
+      if (result.error || result.data !== true) throw new Error("Could not confirm departure. Refresh membership before retrying.");
+      clearWorkspaceData();
+      await logout(true);
     } catch (e) { setError(e?.message || "Could not exit the workspace. Please try again."); setBusy(false); }
   };
 
@@ -61,7 +58,7 @@ export default function WorkspaceActions() {
                 <h3 className="text-[15px] font-bold text-slate-900">{dialog === "exit" ? "Exit this workspace?" : "Join another workspace?"}</h3>
                 <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
                   {dialog === "exit"
-                    ? "Are you sure? You'll lose access to this workspace's invoices, clients, and data. Leaving requires confirmation from the workspace service."
+                    ? "Are you sure? You'll lose access to this workspace's invoices, clients, and data. You will be signed out. You need a new invitation to rejoin."
                     : `You are the Owner of ${user?.workspace_id || "your current workspace"}. Joining another workspace will remove your access to this one and all its data. This cannot be undone from your side unless someone invites you back. Continue?`}
                 </p>
               </div>

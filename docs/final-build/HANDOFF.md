@@ -6,13 +6,13 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |---|---|---|
 |0 Instructions|Recorded|MASTER_PROMPT.md, PLAN.md|
 |1 Design|Partial|910b8d16 and a82e12d5 build green. Remaining polish below|
-|2 Onboarding|Partial|d63bc458 directory and checkpoint SQL replay green. UI pending checks|
-|3 Messages|Partial|a82e12d5 SQL and e706a327 unit suite green. Hosted browser pending|
+|2 Onboarding|Partial|d63bc458 directory and checkpoint SQL replay green. UI build green at 2082ab49|
+|3 Messages|Partial|a82e12d5 SQL and e706a327 unit suite green. SQL replay passed at 2082ab49|
 |4 Plans|Blocked|Separate VERIFIED required|
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Check workspace-conversations.integration.sql on latest SHA and inspect gated CI browser results. Complete notifications and resume checks.
+Check self-leave SQL replay and US browser test. 2082ab49 passed CI, CodeQL, preview and Global Foundation. Validate failed on ambiguous Message locator. Continue guided invoice handoff and notification opt-in.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -34,6 +34,8 @@ Check workspace-conversations.integration.sql on latest SHA and inspect gated CI
 - After bfda240b5 · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Undo for pins, bottom sheet touch grip, integer metric animation, 404/500/maintenance/offline surfaces and light People hub. Existing PWA icons preserved. Static server pages require host mapping. bfda240b hosted test expected five hub entries after adding Messages. Updated the count and asserted the real route. Preview and CodeQL passed.
 
 - After e706a327e · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Attachments are limited to 1 MiB with signature checks and isolated bytes. Admin sees combined storage size only. Text and media are two operations. Quotas remain Phase 4. No malware scanning. Check RLS across record types and API surface. e706a327 Global Foundation CI including isolated SQL, preview and CodeQL green. CI unit suite and builds passed, browser pending.
+
+- After 2082ab49 · Scope campaign field test and enforce confirmed self-leave with membership and privacy tests. Check hosted results on new SHA.
 
 ## UNVERIFIED
 Full feature coverage, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.

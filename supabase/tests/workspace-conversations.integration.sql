@@ -88,6 +88,18 @@ begin
   if not exists(select from public.message_reads where message_id=post_id and acknowledged_at is not null) then raise exception 'Ack missing';end if;
   perform set_config('request.jwt.claim.sub',outsider::text,true);
   if exists(select from public.messages) or exists(select from public.message_reads) then raise exception 'Outside access';end if;
+  perform set_config('request.jwt.claim.sub',owner_id::text,true);
+  begin
+    perform public.leave_own_workspace(w);
+    raise exception 'Owner removed';
+  exception when insufficient_privilege then null;end;
+  perform set_config('request.jwt.claim.sub',members[4]::text,true);
+  begin
+    perform public.leave_own_workspace(outside_workspace);
+    raise exception 'Workspace mismatch accepted';
+  exception when insufficient_privilege then null;end;
+  perform public.leave_own_workspace(w);
+  if exists(select from public.messages) or public.workspace_peer_directory() is not null then raise exception 'Departed member retained access';end if;
   execute 'reset role';
  end loop;
 end $$;

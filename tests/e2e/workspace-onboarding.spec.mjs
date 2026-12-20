@@ -492,7 +492,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByText("Create message template", { exact: true }).click();
       await page.getByLabel("Template name", { exact: true }).fill("Retail launch template");
       await page.getByLabel("Subject").fill("Retail launch");
-      await page.getByLabel("Message").fill("New collection available.");
+      await page.getByRole("textbox", { name: "Message", exact: true }).fill("New collection available.");
       await page.getByRole("button",{name:"Save template"}).click();
       await page.getByLabel("Campaign name").fill("Retail launch");
       await page.locator('select[name="audience"]').selectOption({label:"Retail launch audience"});
