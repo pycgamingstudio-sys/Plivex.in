@@ -48,6 +48,7 @@ There are **71 top-level function entrypoints**. A folder name is an externally 
 | `invoice-share` | Sales & documents | `false` — public token resolution, in-handler user auth for management |
 | `list-invoices` | Sales & documents | platform default — no override |
 | `manage-cashfree-subscription` | Payments | true — explicit |
+| `subscription-lifecycle` | Payments | true — workspace admin, preview and confirmation |
 | `manage-workspace-member` | Workspace & operations | platform default — no override |
 | `nova-scheduled-runner` | Nova / scheduled reports | false — private cron secret required in handler |
 | `owner-controls` | Private platform operations | true — verified owner Auth ID + AAL2 required |

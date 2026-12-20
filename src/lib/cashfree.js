@@ -38,3 +38,13 @@ export async function startCashfreeCheckout({ planId }) {
   const cashfree = window.Cashfree({ mode: data.environment });
   await cashfree.checkout({ paymentSessionId: data.paymentSessionId, redirectTarget: "_self" });
 }
+
+export async function openSubscriptionCheckout(result) {
+  if (!["production","sandbox"].includes(result.environment)) throw Error("Payment environment unavailable.");
+  await loadCashfreeSdk();
+  const client = window.Cashfree({mode:result.environment});
+  const response = result.subscriptionSessionId
+    ? await client.subscriptionsCheckout({subsSessionId:result.subscriptionSessionId, redirectTarget:"_self"})
+    : await client.checkout({paymentSessionId:result.paymentSessionId,redirectTarget:"_self"});
+  if (response?.error) throw Error("Payment could not be completed. Check your billing status.");
+}

@@ -1,3 +1,5 @@
+import PlanOptions from "@/components/PlanOptions";
+import { meter, monthly } from "@/lib/billing/registry.mjs";
 import EnterprisePlanOffer from "@/components/EnterprisePlanOffer";
 import { backend as db, supabase, APP_EDITION, isUnifiedBuild } from '@/api/backendClient';
 import { useAuth } from '@/lib/AuthContext';
@@ -34,9 +36,10 @@ export function PaywallProvider({ children }) {
     user?.workspace_id,
   );
   const [blockReason, setBlockReason] = useState("");
+  const v2 = accessStatus.planVersion === 2;
   const plan = accessStatus.plan;
   const subscription = plan;
-  const planName = { basic: "Basic", pro: "Pro", enterprise: "Enterprise" }[plan] || "Free";
+  const planName = v2 ? accessStatus.planName : { basic: "Basic", pro: "Pro", enterprise: "Enterprise" }[plan] || "Free";
   const planId = accessStatus.planId || accessStatus.plan_id || "";
   const planStartedAt = accessStatus.startedAt || "";
   const planExpiresAt = accessStatus.expiresAt || "";
@@ -86,13 +89,13 @@ export function PaywallProvider({ children }) {
     setResumeInvoiceDownload(false);
   }, [isAuthenticated, user?.id, user?.workspace_id]);
 
-  const isPremium = plan === "basic" || plan === "pro" || plan === "enterprise";
+  const isPremium = v2 ? plan !== "free" : plan === "basic" || plan === "pro" || plan === "enterprise";
   const rawLimits = accessStatus.limits || {};
   const rawUsage = accessStatus.usage || {};
   const limits = { ...rawLimits, clients: rawLimits.clients ?? rawLimits.clients_total, stock: rawLimits.stock ?? rawLimits.stock_total, invoices_monthly: rawLimits.invoices_monthly ?? rawLimits.invoices };
   const usage = { ...rawUsage, clients: rawUsage.clients ?? rawUsage.clients_total, stock: rawUsage.stock ?? rawUsage.stock_total, invoices_monthly: rawUsage.invoices_monthly ?? rawUsage.invoices };
   // A workspace that already exceeds any limit must not keep using the app on that plan.
-  const overLimitEntries = Object.entries(rawLimits).filter(([resource, rawLimit]) => {
+  const overLimitEntries = v2 ? [] : Object.entries(rawLimits).filter(([resource, rawLimit]) => {
     const limit = Number(rawLimit);
     const used = Number(rawUsage[resource] || 0);
     return Number.isFinite(limit) && limit > 0 && used > limit;
@@ -113,25 +116,30 @@ export function PaywallProvider({ children }) {
     }
   }, [planLoading, overLimitDetails, planName]);
   const remaining = useCallback((resource) => {
+    if (v2) {
+      const key = ["invoices","invoices_monthly","quotations"].includes(resource) ? "documents" : resource;
+      if (limits[key] !== undefined) return meter(limits[key],Number(usage[key] || 0),monthly.includes(key)).remaining;
+    }
     const limit = limits[resource];
     const used = Number(usage[resource] || 0);
     if (limit === undefined || limit === null || limit === -1) return Infinity;
     return Math.max(0, Number(limit) - used);
-  }, [limits, usage]);
+  }, [limits, usage, v2]);
   const canAccess = useCallback((feature) => {
     if (feature === "download_pdf" || feature === "save" || feature === "base_currency" || feature === "workspace_currency") return true;
     const key = getPlanFeatureKey(feature);
     if (Object.prototype.hasOwnProperty.call(accessStatus.features || {}, key)) return !!accessStatus.features[key];
     if (key === "team" && Object.prototype.hasOwnProperty.call(accessStatus.features || {}, "team_management")) return !!accessStatus.features.team_management;
+    if (v2) return false;
     return plan === "pro" || plan === "enterprise";
-  }, [accessStatus.features, plan]);
+  }, [accessStatus.features, plan, v2]);
   const requireFeature = useCallback((feature, reason = "") => {
     if (canAccess(feature)) return true;
-    setBlockReason(reason || feature);
+    setBlockReason(v2 ? getPlanFeatureKey(feature) : reason || feature);
     setBlocked(true);
     setShowPaywall(true);
     return false;
-  }, [canAccess]);
+  }, [canAccess, v2]);
   const requestAction = useCallback(() => true, []);
 
   // Compatibility aliases can request a server refresh; their arguments have no effect.
@@ -144,10 +152,10 @@ export function PaywallProvider({ children }) {
   }, [overLimit]);
 
   return (
-    <PaywallContext.Provider value={{ plan, limits, usage, remaining, requireFeature, refreshAccessStatus, isPremium, subscription, planName, planId, planStartedAt, planExpiresAt, planResetsAt, planLoading, requestAction, canAccess, applySubscription, upgrade: applySubscription, showPaywall, blocked, overLimit, openPaywall, closePaywall }}>
-      <PlanBrandingProvider plan={brandingPlan} featureCatalog={featureCatalog} canAccess={canAccess}>
+    <PaywallContext.Provider value={{ v2, accessStatus, plan, limits, usage, remaining, requireFeature, refreshAccessStatus, isPremium, subscription, planName, planId, planStartedAt, planExpiresAt, planResetsAt, planLoading, requestAction, canAccess, applySubscription, upgrade: applySubscription, showPaywall, blocked, overLimit, openPaywall, closePaywall }}>
+      <PlanBrandingProvider v2={v2} plan={brandingPlan} featureCatalog={featureCatalog} canAccess={canAccess}>
         {children}
-        {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
+        {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ refreshAccessStatus, accessStatus, v2, active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
       </PlanBrandingProvider>
     </PaywallContext.Provider>
   );
@@ -324,7 +332,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
     return () => { active = false; };
   }, [user?.id, user?.workspace_id, user?.country_code, isUnifiedBuild, APP_EDITION]);
 
-  const billingCountryCode = selectedBillingCountry || resolvedBillingContext.countryCode;
+  const billingCountryCode = currentPlan.v2 ? currentPlan.accessStatus.countryCode : selectedBillingCountry || resolvedBillingContext.countryCode;
   const isGlobalWorkspace = billingCountryCode !== "IN";
   const billingContext = resolvedBillingContext.loading
     ? { ok: false, config: null, currencyCode: "" }
@@ -374,10 +382,18 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
     return countryCode === "IN" && digits.length === 12 && digits.startsWith("91") ? digits.slice(2) : digits;
   };
   const checkout = async (plan) => {
+    if (currentPlan.v2 && savedBillingCountry && savedBillingCountry !== billingCountryCode) {
+      setPendingPlan(plan);
+      setSelectedBillingCountry(billingCountryCode);
+      setShowBillingAddressPrompt(true);
+      setNotice("Update your billing address to match the workspace country before checkout.");
+      return;
+    }
     if (!savedBillingCountry) {
       setPendingPlan(plan);
-      setSelectedBillingCountry(resolvedBillingContext.countryCode || "IN");
-      setShowBillingCountryPrompt(true);
+      setSelectedBillingCountry(currentPlan.v2 ? billingCountryCode : resolvedBillingContext.countryCode || "IN");
+      if (currentPlan.v2) setShowBillingAddressPrompt(true);
+      else setShowBillingCountryPrompt(true);
       setNotice("");
       return;
     }
@@ -490,22 +506,24 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center overflow-hidden bg-[#1f1c35]/60 p-2 backdrop-blur-md sm:p-4">
+    <div className={`fixed inset-0 z-[100] flex ${currentPlan.v2 ? "items-end sm:items-center" : "items-center"} justify-center overflow-hidden bg-[#1f1c35]/60 p-2 backdrop-blur-md sm:p-4`}>
       <div role="dialog" aria-modal="true" aria-labelledby="paywall-title" className="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
         <div className="relative shrink-0 bg-gradient-to-br from-[#1749D8] to-[#123BB0] px-4 py-4 pr-14 text-white sm:p-6">
-          {!blocked && <button onClick={onClose} className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25" aria-label="Close pricing" title="Close pricing"><X className="h-5 w-5" /></button>}
+          {(!blocked || currentPlan.v2) && <button onClick={onClose} className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25" aria-label="Close pricing" title="Close pricing"><X className="h-5 w-5" /></button>}
           <div className="flex items-center gap-2"><Sparkles className="h-4 w-4" /><span className="text-[10px] font-bold uppercase tracking-[0.18em]">Plivex Premium</span></div>
           <h3 id="paywall-title" className="mt-2 text-[20px] font-bold leading-tight sm:mt-3 sm:text-[22px]">{blocked ? "Upgrade required" : "Choose your plan"}</h3>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-white/85">{blocked ? "This action is not available on your " + (currentPlan?.planName || "Free") + " plan. " + safeBlockReason : "Choose the plan that fits your business. Free plan, no card needed."}</p>
+          <p className="mt-1.5 text-[12px] leading-relaxed text-white/85">{currentPlan.v2 ? "Choose a plan for this workspace." : blocked ? "This action is not available on your " + (currentPlan?.planName || "Free") + " plan. " + safeBlockReason : "Choose the plan that fits your business. Free plan, no card needed."}</p>
           <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">Free plan available · No card needed</div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5">
-          {currentPlan?.active && (
+          {currentPlan?.active && !currentPlan.v2 && (
             <CurrentPlanCard planName={currentPlan.planName} benefits={activePlan?.included || []} startedAt={currentPlan.startedAt} expiresAt={currentPlan.expiresAt} />
           )}
           <p className="mb-3 text-center text-xs text-slate-500">{resolvedBillingContext.loading ? "Verifying workspace billing country and currency…" : `Billing country: ${getCountryByCode(billingCountryCode)?.name || "Not resolved"} · ${billingConfig?.currency || "Currency not resolved"}`}</p>
           {!resolvedBillingContext.loading && !billingConfig && <p role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Workspace country and currency could not be verified. Plivex has not substituted Indian pricing. Confirm the workspace country and base currency before choosing a paid plan.</p>}
+          {currentPlan.v2 ? <PlanOptions refresh={currentPlan.refreshAccessStatus} country={billingCountryCode} locale={billingLocale} checkout={checkout}
+            access={currentPlan.accessStatus} busy={checkoutLoading} reason={safeBlockReason}/> : <>
           {billingConfig && <div className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-slate-100 p-1">
             <button onClick={() => setBilling("monthly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "monthly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Monthly</button>
             {billingConfig.yearly && <button onClick={() => setBilling("yearly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "yearly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Yearly</button>}
@@ -526,6 +544,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
           </div>
 
           {billingConfig && <EnterprisePlanOffer countryCode={billingCountryCode} locale={billingLocale} />}
+          </>}
           {notice && <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-700" role="alert">{notice}</p>}
         </div>
 

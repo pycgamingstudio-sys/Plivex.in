@@ -1,3 +1,4 @@
+import { usePaywall } from "@/lib/paywall";
 import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
 
 // Invoice design registry. `premium: true` layouts unlock on the Pro plan only;
@@ -140,6 +141,8 @@ function UpiBlock({ upiValid, qrUrl }) {
 }
 
 function Footer({ light = false }) {
+  const {v2, canAccess} = usePaywall();
+  if (v2 && canAccess("remove_footer")) return null;
   return (
     <div className={`mt-6 flex items-center justify-between border-t pt-4 text-[15px] ${light ? "border-white/20 text-white/60" : "border-[#eeeef2] text-[#aaa7b8]"}`}>
       <span>Made with Plivex</span>

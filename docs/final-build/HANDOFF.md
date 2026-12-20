@@ -12,7 +12,7 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |5 QA|Partial|a9070b4d passed all five hosted checks including 121 browser tests. PHONE.md remains unverified.|
 
 ## NEXT STEP
-Verify setup-chat-recovery.test.mjs, CI and Validate on the new head. a9070b4d passed all 5 including 121 browser tests. Follow up on device and offline QA, bilingual coverage, accessible routes and closed-app push. Plans and billing excluded by owner. Partial send recovery is in-memory only. Do not deploy.
+Check integration CI after syncing fb799e9e. d1a539f3 passed all five hosted workflows including 121 browser tests. Keep main changes intact. Self-leave now uses 20261220163000 to avoid a duplicate version with main. Verify target ledger before any deployment. Production requires explicit release confirmation. Plans and billing excluded.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.

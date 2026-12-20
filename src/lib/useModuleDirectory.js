@@ -1,3 +1,4 @@
+import { availability, minimum, names } from "./billing/registry.mjs"
 import { APP_EDITION } from "@/api/backendClient"
 import { useAuth } from "@/lib/AuthContext"
 import { useRole } from "@/lib/roles"
@@ -7,10 +8,14 @@ import { visibleModules, enabledForWorkspace } from "./moduleRegistry"
 export function useModuleDirectory(features, controlsAuthorized = false) {
   const { user } = useAuth()
   const access = useRole()
-  const { canAccess, openPaywall, planLoading, plan } = usePaywall()
+  const { v2, canAccess, openPaywall, planLoading, plan } = usePaywall()
   const hasGstrAccess = APP_EDITION === "global" || ["basic", "pro"].includes(String(plan || "").toLowerCase())
   const items = visibleModules({ ...access, controlsAuthorized, country: user?.country_code })
-    .map(item => ({
+    .map(item => v2 && Object.hasOwn(minimum,item.id) ? {
+      ...item, enabled: enabledForWorkspace(item, features || [], user?.workspace_type),
+      locked: !canAccess(item.id),
+      lockLabel: availability(item.id,user?.country_code)==="Coming soon" ? "Coming soon" : "Available in "+names[minimum[item.id]],
+    } : ({
       ...item,
       enabled: enabledForWorkspace(item, features || [], user?.workspace_type),
       locked: item.id === "taxSummary" ? !hasGstrAccess

@@ -1,3 +1,4 @@
+import { isV2Plan } from "./plans-v2.ts";
 // Cashfree is the India subscription payment provider. International plans use Paddle.
 // Amounts are stored in minor units; currency is derived from the saved workspace country.
 export const PLANS = {
@@ -36,7 +37,11 @@ export const config=()=>{
 export const api=async(path:string,init:RequestInit={})=>{
  const c=config(),r=await fetch(c.apiBase+path,{...init,headers:{"Content-Type":"application/json","x-api-version":"2023-08-01","x-client-id":c.appId,"x-client-secret":c.secret,...(init.headers||{})}});
  const data=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error("Cashfree API request failed ("+r.status+").");
+ if(!r.ok){
+  const failure=new Error("Cashfree API request failed ("+r.status+").");
+  if([400,402,403,422].includes(r.status)) failure.name="BillingRequestRejected";
+  throw failure;
+ }
  return data;
 };
 // Cashfree retries webhook deliveries; retain a 24-hour tolerance so ordinary
@@ -109,7 +114,7 @@ export async function activatePaidOrder(admin:any,order:any,providerOrder:any,pa
     actualMinor===null||actualMinor!==expected||paymentMinor===null||paymentMinor!==expected||
     payment?.payment_status!=="SUCCESS")
    return {ok:false,reason:"payment_not_verified"};
- if((order.status!=="created"&&order.status!=="active")||!isPlanId(order.plan_id))return {ok:false,reason:"order_not_eligible"};
+ if((order.status!=="created"&&order.status!=="active")||(!isPlanId(order.plan_id)&&!isV2Plan(order.plan_id)))return {ok:false,reason:"order_not_eligible"};
  const paymentId=String(payment?.cf_payment_id||"");
  if(!paymentId)return {ok:false,reason:"missing_provider_payment_id"};
  const {data,error}=await admin.rpc("apply_cashfree_subscription_payment",{

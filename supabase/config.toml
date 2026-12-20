@@ -13,6 +13,9 @@ verify_jwt = false
 [functions.create-cashfree-order]
 verify_jwt = true
 
+[functions.subscription-lifecycle]
+verify_jwt = true
+
 [functions.manage-cashfree-subscription]
 verify_jwt = true
 

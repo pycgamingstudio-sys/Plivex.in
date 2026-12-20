@@ -394,9 +394,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-setup.integration.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220143000_workspace_conversations.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220150000_chat_cards_and_media.sql
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220160000_member_self_leave.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220163000_member_self_leave.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-conversations.integration.sql
-          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/rollback/20261220160000_member_self_leave.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/rollback/20261220163000_member_self_leave.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/rollback/20261220150000_chat_cards_and_media.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/rollback/20261220143000_workspace_conversations.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/rollback/20261220140000_workspace_setup_checkpoint.sql
