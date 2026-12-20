@@ -5,14 +5,14 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |Phase|State|Evidence|
 |---|---|---|
 |0 Instructions|Recorded|MASTER_PROMPT.md, PLAN.md|
-|1 Design|In progress|Audit pending|
-|2 Onboarding|Not started|Read before editing|
-|3 Messages|Not started|Read before editing|
+|1 Design|In progress|13 files at 910b8d16, preview green|
+|2 Onboarding|In progress|AUDIT.md and disposable SQL|
+|3 Messages|Audit recorded|AUDIT.md|
 |4 Plans|Blocked|Separate VERIFIED required|
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Verify branch checks and audit onboarding, invite routing, notification surfaces and server writes before extending them.
+Wire resumable fields into UnifiedWorkspaceOnboarding, Home and AccountProfileModal. Verify workspace-setup.integration.sql and exercise consent at 360 px.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -22,6 +22,8 @@ Verify branch checks and audit onboarding, invite routing, notification surfaces
 - Main Workspace only. Preserve Nova, pricing, permissions, tax, ledger and seven countries. No live changes or merges. Sandbox only after gate.
 
 - After 366ee23fb · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Phase 1 partial. Shared marks, cold shine, plan feedback, press styles, settings, first receipt and role-aware shortcuts. Existing fonts bundled. Provider pricing artwork intentionally unchanged. Remaining legacy buttons, sheets and public polish need review. Baseline Global Foundation CI, CodeQL and preview passed. New final-build-motion tests pending.
+
+- After 910b8d16b · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Phases 2 and 3 audit in AUDIT.md. New scoped setup state, idempotent milestone events, member directory with owner-only contact exception. Disposable test checks five roles and outsider. Rollback following test. Phase 1 CodeQL, Global Foundation and preview green. CI and Validate pending.
 
 ## UNVERIFIED
 All new behavior, hosted checks, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.

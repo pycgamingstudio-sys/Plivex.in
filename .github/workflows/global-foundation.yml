@@ -390,6 +390,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218190000_sell_part_17_signed_einvoice_webhooks.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218230000_main_workspace_invoice_payment_country_context.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-country-role-matrix.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220140000_workspace_setup_checkpoint.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-setup.integration.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/rollback/20261220140000_workspace_setup_checkpoint.sql
 
       - uses: actions/setup-node@v4
         with:

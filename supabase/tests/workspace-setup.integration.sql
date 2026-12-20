@@ -1,0 +1,54 @@
+begin;
+do $$
+declare
+ country record; actor_role public.app_role; member uuid; owner_id uuid; members uuid[];
+ roles public.app_role[]:=array['admin','manager','accountant','employee','storekeeper']::public.app_role[];
+ w text; outside_workspace constant text:='country-matrix-outside'; outsider uuid:=gen_random_uuid();
+ cash_id uuid; revenue_id uuid; result jsonb; protected_count int;
+ invoice_id_test uuid; receipt_id uuid; receipt_key uuid;
+begin
+ perform set_config('session_replication_role','replica',true);
+ insert into auth.users(id,email) values(outsider,'country-matrix-outside@example.test');
+ perform set_config('session_replication_role','origin',true);
+ perform set_config('request.jwt.claim.role','service_role',true);
+ insert into public.profiles(id,email,full_name,role,workspace_id) values(outsider,'country-matrix-outside@example.test','Other owner','admin',outside_workspace);
+ insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+ values(outside_workspace,'IN','en-IN','INR',outsider);
+ insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+ values(outside_workspace,outside_workspace,outsider,outsider,'country-matrix-outside@example.test','Other owner','admin','active');
+ for country in select 'IN'::text as code,'en-IN'::text as locale,'INR'::text as currency
+ loop
+  w:='test-private-'||country.code;
+  owner_id:=gen_random_uuid(); members:=array[owner_id];
+  for i in 2..5 loop members:=array_append(members,gen_random_uuid()); end loop;
+  perform set_config('session_replication_role','replica',true);
+  insert into auth.users(id,email) select id,id::text||'@example.test' from unnest(members) as id;
+  perform set_config('session_replication_role','origin',true);
+  insert into public.profiles(id,email,full_name,role,workspace_id)
+   select members[i],members[i]::text||'@example.test','Matrix member '||i,roles[i],w from generate_subscripts(members,1) as i;
+  insert into public.workspace_settings(workspace_id,country_code,locale_code,currency_code,created_by)
+   values(w,country.code,country.locale,country.currency,owner_id);
+  insert into public.subscriptions(user_id,user_email,workspace_id,plan_id,tier,status,started_at,expires_at)
+   values(owner_id,owner_id::text||'@example.test',w,'pro','pro','active',now()-interval '1 day',now()+interval '1 year');
+  insert into public.workspace_members(membership_key,workspace_id,user_id,owner_id,email,name,role,status)
+   select w||members[i],w,members[i],owner_id,members[i]::text||'@example.test','Matrix member '||i,roles[i],'active'
+   from generate_subscripts(members,1) as i;
+
+  perform set_config('request.jwt.claim.role','authenticated',true);
+  execute 'set local role authenticated';
+  for i in 1..5 loop
+   perform set_config('request.jwt.claim.sub',members[i]::text,true);
+   result:=public.workspace_peer_directory();
+   if jsonb_array_length(result->'members') is distinct from 5 or
+     (select count(*) from jsonb_array_elements(result->'members') t where t ? 'email') <> (case when i<=2 then 5 else 1 end)
+     then raise exception 'Incorrect directory exposure for role %',roles[i]; end if;
+   insert into public.workspace_setup_progress(scope,state) values('owner','{}');
+   if (select count(*) from public.workspace_setup_progress)<>1 then raise exception 'Setup data exposed';end if;
+  end loop;
+  perform set_config('request.jwt.claim.sub',outsider::text,true);
+  if jsonb_array_length(public.workspace_peer_directory()->'members') is distinct from 1
+    or exists(select from public.workspace_setup_progress) then raise exception 'Workspace boundary failed';end if;
+  execute 'reset role';
+ end loop;
+end $$;
+rollback;
