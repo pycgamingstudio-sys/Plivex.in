@@ -63,6 +63,7 @@ export default function WorkspaceStage3Center({ section }) {
   const [params]=useSearchParams();
   const { user } = useAuth();
   const { confirm } = useBrandedDialog();
+  const [vaultBytes,setVaultBytes]=useState(null);
   const [integrations, setIntegrations] = useState([]);
   const [rules, setRules] = useState([]);
   const [leadQualification, setLeadQualification] = useState(false);
@@ -140,6 +141,10 @@ export default function WorkspaceStage3Center({ section }) {
     } else if (section === "document-vault") {
       const result = await invoke({ action: "vault.list" });
       setDocuments(result.documents || []);
+      if(user?.role==="admin"){
+        const usage=await supabase.rpc("workspace_vault_usage_with_chat");
+        setVaultBytes(usage.error?null:usage.data);
+      }
       if (["admin","manager"].includes(user?.role)) {
         const cleanup = await invoke({ action: "vault.cleanup.list" });
         setCleanupPending(cleanup.pending || []);
@@ -381,6 +386,7 @@ export default function WorkspaceStage3Center({ section }) {
 
     {section === "document-vault" && <section className="rounded-2xl border bg-white p-4 sm:p-5">
       <div className="flex items-center gap-2"><FileLock2 className="h-5 w-5 text-violet-700"/><h2 className="font-semibold">Private document vault</h2></div>
+      {user?.role==="admin" && vaultBytes!=null && <p className="mt-2 text-sm tabular-nums">Stored documents and private chat files · {Number(vaultBytes).toLocaleString()} bytes</p>}
       <p className="mt-1 text-xs text-slate-500">Files are stored in a private bucket. Documents support workspace/customer/supplier/entity/branch scope metadata and immutable version lineage. Malware scanning is not configured yet, so the vault labels that state transparently.</p>
       <form onSubmit={uploadDocument} className="mt-4 grid gap-2 sm:grid-cols-3">
         <input className={field+" sm:col-span-2"} type="file" accept="application/pdf,image/jpeg,image/png,image/webp,text/csv" onChange={(e) => setFile(e.target.files?.[0] || null)}/>

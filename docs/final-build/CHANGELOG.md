@@ -6,3 +6,4 @@
 - Enforce team conversation privacy and isolate consent from feature selection
 - Connect role-gated Messages to workspace, staff profiles and notification centre
 - Polish workspace states and gestures, update hub coverage for six tools
+- Bind chat record cards to source visibility and account for private file bytes

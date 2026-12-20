@@ -41,6 +41,12 @@ begin
   post_id:=public.post_team_message(room,nonce,'Test hello');
   if public.post_team_message(room,nonce,'Test hello')<>post_id then raise exception 'Not idempotent';end if;
   perform public.team_message_action(post_id,'edit','Updated');
+  perform public.chat_attach(post_id,'application/pdf',encode(convert_to('%PDF-test','utf8'),'base64'));
+  if public.chat_download(post_id) is null then raise exception 'Missing author download';end if;
+  begin
+   insert into public.chat_record_cards values(post_id,'task',gen_random_uuid());
+   raise exception 'Invalid card accepted';
+  exception when insufficient_privilege then null;end;
   begin
     perform public.open_team_chat('announcements','{}','Denied');
     raise exception 'Staff announced';
@@ -51,6 +57,8 @@ begin
   exception when raise_exception then if sqlerrm<>'Active workspace members required' then raise;end if; end;
   foreach member in array array[owner_id,members[2],members[5],outsider] loop
    perform set_config('request.jwt.claim.sub',member::text,true);
+   if public.chat_download(post_id) is not null or exists(select message_id from public.chat_attachments)
+     then raise exception 'Attachment leaked';end if;
    if exists(select from public.messages where id=post_id) or exists(select from public.conversations where id=room) then raise exception 'Private content leaked';end if;
    begin
     perform public.post_team_message(room,gen_random_uuid(),'Denied');
@@ -59,6 +67,7 @@ begin
   end loop;
   perform set_config('request.jwt.claim.sub',members[3]::text,true);
   if public.open_team_chat('private',array[members[4]])<>room or (select count(*) from public.team_inbox())<>1 then raise exception 'Private room mismatch';end if;
+  if public.chat_download(post_id) is null then raise exception 'Recipient attachment missing';end if;
   perform public.team_message_action(post_id,'read');
   perform public.team_message_action(post_id,'react','👍');
   if exists(select from public.team_inbox()) then raise exception 'Unread remains';end if;

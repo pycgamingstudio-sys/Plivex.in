@@ -55,6 +55,12 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
+  const [requestedInvoice, clearRequested] = useState(() => new URLSearchParams(window.location.search).get("invoice"));
+  useEffect(() => {
+    const available=requestedInvoice && invoices.find(row=>row.id===requestedInvoice);
+    if(!available)return;
+    setSub("invoices"); setExpanded(available.id); setQ(available.number || ""); setPage(1); clearRequested(null);
+  }, [requestedInvoice, invoices]);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [reminderDialog, setReminderDialog] = useState(null);
   const [paymentDialog, setPaymentDialog] = useState(null);

@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router-dom"
 import { supabase as db } from "@/api/backendClient"
 import { useAuth } from "@/lib/AuthContext"
 import { flags, roomLabel } from "@/lib/teamInbox.mjs"
+import { ChatExtras, ExtrasPicker, attach } from "@/components/workspace/ChatExtras"
 import { ActionButton } from "@/components/ui/Experience"
 
 const field="min-h-11 w-full rounded-xl border bg-background px-3"
@@ -67,7 +68,8 @@ function Thread({room,user,people,privileged,enabled}){
   const [rows,set]=useState([]),[receipts,mark]=useState([]),[draft,write]=useState(""),[query,search]=useState("")
   const [max,limit]=useState(30),[version,bump]=useState(0),[failed,fail]=useState(false)
   const [reply,respond]=useState(null),[editing,edit]=useState(null),[prefs,configure]=useState(null)
-  const nonce=useRef(null)
+  const nonce=useRef(null), files=useRef(null)
+  const [record,choose]=useState(null), [extras,add]=useState([[],[]])
   const announcement=room.kind==="announcements"
   const refresh=()=>bump(x=>x+1)
   const act=(mid,op,value_in=null)=>rpc("team_message_action",{mid,op,value_in})
@@ -92,7 +94,13 @@ function Thread({room,user,people,privileged,enabled}){
         if(!live)return
         const seen=list.length?await result(db.from("message_reads").select("*").in("message_id",list.map(m=>m.id))):[]
         if(!live)return
-        mark(seen);set(list.reverse());fail(false)
+        const ids=list.map(m=>m.id)
+        const attachments=ids.length?await Promise.all([
+          result(db.from("chat_attachments").select("message_id,mime,size_bytes").in("message_id",ids)),
+          result(db.from("chat_record_cards").select("*").in("message_id",ids))
+        ]):[[],[]]
+        if(!live)return
+        add(attachments);mark(seen);set(list.reverse());fail(false)
         const incoming=list.filter(m=>!m.deleted_at&&m.sender_id!==user.id&&!seen.some(r=>r.message_id===m.id&&r.user_id===user.id&&(document.hidden||r.read_at)))
         for(const m of incoming){
           if(!live)return
@@ -107,7 +115,12 @@ function Thread({room,user,people,privileged,enabled}){
     if(editing)await act(editing,"edit",draft)
     else {
       nonce.current ||= crypto.randomUUID()
-      await rpc("post_team_message",{room:room.id,client_id:nonce.current,content:draft,parent_id:reply})
+      const file=files.current?.files?.[0]
+      if(file && (!file.size || file.size>1048576 || !["image/png","image/jpeg","application/pdf"].includes(file.type)))throw new Error("Choose a PNG, JPEG or PDF up to 1 MB")
+      const mid=await rpc("post_team_message",{room:room.id,client_id:nonce.current,content:draft,parent_id:reply})
+      await attach(mid,file,record)
+      if(files.current)files.current.value=""
+      choose(null)
     }
     nonce.current=null;write("");respond(null);edit(null);search("");refresh()
   }
@@ -135,6 +148,7 @@ function Thread({room,user,people,privileged,enabled}){
         {m.deleted_at?<p>Message deleted</p>:<>
           {m.reply_id && <blockquote className="truncate border-l-2 pl-2 text-sm">Reply · {rows.find(x=>x.id===m.reply_id)?.body || "Earlier message"}</blockquote>}
           <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{m.body}{m.edited_at?" (edited)":""}</p>
+          <ChatExtras media={extras[0].find(v=>v.message_id===m.id)} card={extras[1].find(v=>v.message_id===m.id)}/>
           {own && <small>{statuses.some(r=>r.read_at)?"Read":statuses.length?"Delivered":"Sent"}
           {announcement && enabled.includes("messages.read_reports") && " · "+statuses.filter(r=>r.read_at).length+" read · "+statuses.filter(r=>r.acknowledged_at).length+" acknowledged"}</small>}
           <div className="flex flex-wrap gap-1">
@@ -150,6 +164,7 @@ function Thread({room,user,people,privileged,enabled}){
     })}</ol>
     {(!announcement||privileged)&&<div className="space-y-2">
       {(reply||editing)&&<button className={button} onClick={()=>{respond(null);edit(null);write("");nonce.current=null}}>Cancel {reply?"reply":"edit"}</button>}
+      {!editing && <ExtrasPicker workspace={user.workspace_id} files={files} record={record} choose={choose} enabled={enabled.includes("messages.record_links")}/>}
       <textarea className={field} aria-label="Message" value={draft} maxLength={4000} onChange={e=>{write(e.target.value);nonce.current=null}}/>
       <ActionButton className={primary} disabled={!draft.trim()} run={send}>{editing?"Save edit":"Send"}</ActionButton>
     </div>}
