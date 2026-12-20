@@ -67,7 +67,14 @@ test("Disposable Postgres: trial expiry, country locks, assignments, rollback, u
   const start=ddl.indexOf("CREATE OR REPLACE FUNCTION public.apply_");
   await sql(ddl.slice(start,ddl.indexOf("$$;",start)+3));
  }
+ await sql("create table workspace_subscription_provider_events(id uuid)");
+ const events=readFileSync(new URL("../migrations/20261130270000_part3_approval_entitlement_document_versioning.sql",import.meta.url),"utf8");
+ const start=events.indexOf("create or replace function public.apply_paddle_subscription_webhook_event(");
+ await sql(events.slice(start,events.indexOf("$function$;",start)+11));
  await sql(migration("400_plan_v2_checkout"));
+ const handler=await value("prosrc from pg_proc where proname='apply_paddle_subscription_webhook_event'");
+ assert.equal(handler.includes("plan_version=1"),false);
+ assert.ok(handler.includes("public.apply_paddle_subscription_payment("));
  assert.equal(await value("has_function_privilege('authenticated','public.plivex_checkout_v2(text,text,text,text,boolean)','execute')"),false);
  await assert.rejects(sql("select plivex_checkout_v2('w','v2_plus_monthly','GB','paddle',true)"),/CHECKOUT_UNAVAILABLE/);
  await sql("insert into workspace_settings values('w','GB','GBP');insert into subscriptions(workspace_id,status,tier,started_at,expires_at) values('w','active','basic',now(),now()+interval '2 days')");

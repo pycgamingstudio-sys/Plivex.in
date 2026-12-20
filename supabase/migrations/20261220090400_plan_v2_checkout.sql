@@ -59,3 +59,15 @@ begin
  end loop;
  if n<>2 then raise exception 'Missing receipt handlers'; end if;
 end $$;
+
+-- Keep the order's entitlement version on provider confirmation and renewals.
+-- Reverting it to 1 makes Plus and Business fail the catalogue foreign key.
+do $$
+declare
+ handler regprocedure:='public.apply_paddle_subscription_webhook_event(text,text,timestamptz,uuid,text,text,text,bigint,bigint,text,text,jsonb,text)'::regprocedure;
+ original text:=pg_get_functiondef(handler);
+ assignment text:='internal_plan_key=coalesce(internal_plan_key,tier::text),plan_version=1,updated_at=now()';
+begin
+ if position(assignment in original)=0 then raise exception 'Unrecognized Paddle event handler'; end if;
+ execute replace(original,assignment,'internal_plan_key=coalesce(internal_plan_key,tier::text),updated_at=now()');
+end $$;

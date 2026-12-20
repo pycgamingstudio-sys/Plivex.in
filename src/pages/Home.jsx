@@ -82,9 +82,10 @@ function Sidebar({ onNew, onPricing, planName }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { prompt } = useBrandedDialog();
+  const { v2: currentPricing } = usePaywall();
   const regionalBilling = getBillingForCountry(user?.country_code);
   const regionalLocale = getCountryByCode(user?.country_code)?.locales?.[0] || "en";
-  const regionalPricingText = !user?.country_code
+  const regionalPricingText = currentPricing ? "Compare Plus, Pro and Business plans for this workspace." : !user?.country_code
     ? "Choose and verify your Workspace country to see regional pricing."
     : user.country_code !== "IN"
       ? regionalBilling

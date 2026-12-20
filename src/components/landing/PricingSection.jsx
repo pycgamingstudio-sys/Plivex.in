@@ -173,8 +173,9 @@ export default function PricingSection() {
         <EnterprisePlanOffer countryCode={activeCountryCode} locale={locale} />
         <p className="mt-4 text-center text-[10px] text-slate-400">Prices shown in {currency}. Applicable taxes, if any, are shown before payment.</p>
         </>}
+        </>}
         {checkoutError && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">{checkoutError}</p>}
-        <p role="status" className="mt-2 text-center text-xs text-slate-500">India checkout uses Cashfree. International checkout uses Paddle with a country-specific price; plan access is activated only after the verified payment webhook.</p></>}
+        <p role="status" className="mt-2 text-center text-xs text-slate-500">India checkout uses Cashfree. International checkout uses Paddle with a country-specific price; plan access is activated only after the verified payment webhook.</p>
       </div>
     </section>
   );
