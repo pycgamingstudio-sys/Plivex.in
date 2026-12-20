@@ -33,6 +33,11 @@ test("Disposable Postgres: trial expiry, country locks, notices, rollback, usage
  set app.test_role='service_role';
  create type public.plan_tier as enum('basic','free','pro');
  create table subscriptions(id uuid primary key default gen_random_uuid(), workspace_id text, status text,tier plan_tier,started_at timestamptz,expires_at timestamptz,provider_paused boolean,refunded_at timestamptz,plan_id text,internal_plan_key text,plan_version int default 1);
+ create table workspace_documents(workspace_id text,id uuid default gen_random_uuid(),size_bytes bigint);
+ create table workspace_import_batches(workspace_id text,status text,input jsonb);
+ create table workspace_marketing_consents(workspace_id text,id uuid,channel text,granted boolean,deleted_at timestamptz);
+ create table workspace_marketing_messages(workspace_id text,id uuid default gen_random_uuid(),status text,consent_id uuid);
+ create table document_ocr_jobs(workspace_id text,id uuid default gen_random_uuid(),status text,mime_type text);
  create table profiles(id uuid,workspace_id text,created_at timestamptz);
  create table workspace_settings(workspace_id text primary key,country_code text,currency_code text);
  create table workspace_plan_catalogue(internal_plan_key text,plan_version integer,display_name text,lifecycle_status text,effective_from timestamptz,primary key(internal_plan_key,plan_version));
@@ -103,6 +108,14 @@ test("Disposable Postgres: trial expiry, country locks, notices, rollback, usage
  await assert.rejects(sql("select plivex_consume_v2('a','nova',1,'next')"),/PLAN_LIMIT_REACHED/);
  assert.equal((await value("get_access_status('a')")).usage.documents,33);
  assert.equal(await value("has_function_privilege('authenticated','public.plivex_consume_v2(text,text,bigint,text)','execute')"),false);
+ await assert.rejects(sql("select plivex_nova_intake('a',gen_random_uuid())"),/PLAN_LIMIT_REACHED/);
+ await assert.rejects(sql("update workspace_settings set currency_code='USD' where workspace_id='a'"),/BILLING_MARKET_IMMUTABLE/);
+ await assert.rejects(sql("insert into workspace_import_batches select 'a','preview',jsonb_agg(i) from generate_series(1,101) i"),/PLAN_LIMIT_REACHED/);
+ await sql("insert into workspace_documents(workspace_id,size_bytes) values('a',500000000)");
+ await assert.rejects(sql("insert into workspace_documents(workspace_id,size_bytes) values('a',1)"),/PLAN_LIMIT_REACHED/);
+ await sql("insert into document_ocr_jobs(workspace_id,status,mime_type) values('a','processing','image/png');update document_ocr_jobs set status='processing'");
+ assert.equal((await value("get_access_status('a')")).usage.ocr,1);
+ await assert.rejects(sql("insert into workspace_marketing_messages(workspace_id,status) values('a','sending')"),/CONSENT_OR_PLAN_REQUIRED/);
  await sql("set app.test_role='authenticated'");
  await assert.rejects(sql("select get_access_status('w')"),/WORKSPACE_ACCESS_DENIED/);
  await sql("select plivex_billing.release_plans(false);select plivex_billing.release_plans(false)");

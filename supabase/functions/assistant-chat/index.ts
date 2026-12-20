@@ -422,6 +422,13 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       return json({ error: "Nova usage protection could not be checked. Please retry shortly.", reply: "Nova is temporarily unavailable because usage protection could not be checked. Please retry shortly." }, 503);
     }
 
+    const intake = await quotaAdmin.rpc("plivex_nova_intake", {ws:workspaceId, intake:crypto.randomUUID()});
+    if (intake.error) {
+      const limited = intake.error.message.includes("PLAN_LIMIT_REACHED");
+      const message = limited ? "Nova monthly limit reached. Upgrade, add a pack or wait for the next cycle." : "Nova usage could not be verified. Try again shortly.";
+      return json({error:message,reply:message},limited ? 429 : 503);
+    }
+
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const budgetPeriod=typeof latestUserText==="string" ? /^budget report (\d{4}-(?:0[1-9]|1[0-2]))[.!?]?$/i.exec(latestUserText.trim())?.[1] : null;
     if (budgetPeriod) {

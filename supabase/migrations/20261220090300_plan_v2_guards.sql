@@ -37,7 +37,7 @@ begin
   execute format('select count(*) from public.%I where workspace_id=$1 %s',t,case k when 'rules' then 'and is_active' when 'recurring' then 'and status::text=''active''' else '' end) into n using ws;
   result:=result||jsonb_build_object(k,n);
  end loop;
- return jsonb_build_object('nova',0,'emails',0,'ocr',0,'runs',0,'signatures',0)||result||jsonb_build_object('documents',docs,'invoices',docs,'quotations',docs,
+ return jsonb_build_object('storageGB',(select coalesce(sum(size_bytes),0)/1000000000::numeric from public.workspace_documents where workspace_id=ws),'nova',0,'emails',0,'ocr',0,'runs',0,'signatures',0)||result||jsonb_build_object('documents',docs,'invoices',docs,'quotations',docs,
  'team_members',1+count(*) filter(where role::text<>'accountant'),'accountants',count(*) filter(where role::text='accountant'))
  from public.workspace_members where workspace_id=ws and status::text in ('invited','accepted','active') and (user_id is null or user_id is distinct from owner_id);
 end $$;
@@ -143,3 +143,59 @@ $replace$||marker);
  end loop;
 end $$;
 revoke all on all functions in schema plivex_billing from public,anon,authenticated;
+
+-- The server generates the intake ID. Client-supplied retries cannot authorize
+-- unlimited model calls by replaying an old receipt.
+create function public.plivex_nova_intake(ws text, intake uuid) returns void language plpgsql security definer set search_path='' as $$
+begin
+ if public.plivex_plans_v2_enabled() then
+  if not public.plan_feature_allowed(ws,'nova') then raise exception 'PLAN_FEATURE_LOCKED|nova'; end if;
+  perform public.plivex_consume_v2(ws,'nova',1,intake::text);
+ end if;
+end $$;
+revoke all on function public.plivex_nova_intake(text,uuid) from public,anon,authenticated;
+grant execute on function public.plivex_nova_intake(text,uuid) to service_role;
+
+create function plivex_billing.guard_work() returns trigger language plpgsql security definer set search_path='' as $$
+declare ws text:=new.workspace_id; channel_name text; cap numeric; used numeric;
+begin
+ if not public.plivex_plans_v2_enabled() then return new; end if;
+ if tg_op='UPDATE' and new.workspace_id is distinct from old.workspace_id then raise exception 'WORKSPACE_IMMUTABLE'; end if;
+ case tg_table_name
+ when 'workspace_settings' then
+  if (new.country_code,new.currency_code) is distinct from (old.country_code,old.currency_code)
+   and old.country_code is not null and old.currency_code is not null then raise exception 'BILLING_MARKET_IMMUTABLE'; end if;
+ when 'workspace_import_batches' then
+  if new.status in ('preview','applied') then
+   cap:=(plivex_billing.limits(ws,public.current_plan(ws))->>'csvRows')::numeric;
+   if cap is null or (cap<>-1 and jsonb_array_length(new.input)>cap) then raise exception 'PLAN_LIMIT_REACHED|csvRows'; end if;
+  end if;
+ when 'workspace_documents' then
+  if tg_op='UPDATE' and new.size_bytes<=old.size_bytes then return new; end if;
+  perform pg_advisory_xact_lock(hashtextextended(ws,842));
+  cap:=(plivex_billing.limits(ws,public.current_plan(ws))->>'storageGB')::numeric;
+  select coalesce(sum(size_bytes),0) into used from public.workspace_documents where workspace_id=ws and id is distinct from new.id;
+  if cap is null or new.size_bytes is null or new.size_bytes<0 or (cap<>-1 and used+new.size_bytes>cap*1000000000)
+   then raise exception 'PLAN_LIMIT_REACHED|storageGB'; end if;
+ when 'workspace_marketing_messages' then
+  if new.status='sending' or (tg_op='INSERT' and new.status='sent') then
+   select channel into channel_name from public.workspace_marketing_consents where id=new.consent_id and workspace_id=ws and granted and deleted_at is null;
+   if channel_name='email' and public.plan_feature_allowed(ws,'campaigns') then
+    perform public.plivex_consume_v2(ws,'emails',1,new.id::text);
+   elsif channel_name is distinct from 'whatsapp' or not public.plan_feature_allowed(ws,'campaigns.whatsapp') then
+    raise exception 'CONSENT_OR_PLAN_REQUIRED';
+   end if;
+  end if;
+ when 'document_ocr_jobs' then
+  if new.status='processing' and new.mime_type like 'image/%' then
+   perform public.plivex_consume_v2(ws,'ocr',1,new.id::text);
+  end if;
+ end case;
+ return new;
+end $$;
+revoke all on function plivex_billing.guard_work() from public,anon,authenticated;
+create trigger v2_market before update of country_code,currency_code on public.workspace_settings for each row execute function plivex_billing.guard_work();
+create trigger v2_csv before insert or update of input,status,workspace_id on public.workspace_import_batches for each row execute function plivex_billing.guard_work();
+create trigger v2_bytes before insert or update of size_bytes,workspace_id on public.workspace_documents for each row execute function plivex_billing.guard_work();
+create trigger v2_mail before insert or update of status,workspace_id on public.workspace_marketing_messages for each row execute function plivex_billing.guard_work();
+create trigger v2_ocr before insert or update of status,workspace_id on public.document_ocr_jobs for each row execute function plivex_billing.guard_work();
