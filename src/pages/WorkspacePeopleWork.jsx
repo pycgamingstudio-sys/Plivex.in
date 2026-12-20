@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 
 const modules = [
+  { title: "Messages", description: "Private chats, group conversations and announcements.", detail: "Active workspace members only.", to: "/workspace/messages", Icon: Users, tag: "Team" },
   {
     title: "Team & Roles",
     description: "Workspace membership, invitations, roles and access lifecycle.",
@@ -157,7 +158,7 @@ export default function WorkspacePeopleWork() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700">Your operating modules</p>
-            <h2 id="modules-heading" className="mt-1 text-xl font-bold tracking-tight text-slate-900">One workforce. Five connected capabilities.</h2>
+            <h2 id="modules-heading" className="mt-1 text-xl font-bold tracking-tight text-slate-900">One workforce. Six connected capabilities.</h2>
           </div>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600">Open a module</span>
         </div>

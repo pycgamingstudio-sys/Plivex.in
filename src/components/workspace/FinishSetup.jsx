@@ -38,6 +38,7 @@ export function WorkspaceProfile({user}) {
     {data===false && <button className={btn} onClick={()=>refresh(x=>x+1)}>Directory unavailable · Retry</button>}
     {data?.manager && <p>Reports to {data.manager}</p>}
     {admin && <p className="break-words">Admin · {admin.name} · {admin.email}</p>}
+    {admin && admin.id!==user.id && <Link className={btn} to={"/workspace/messages?peer="+encodeURIComponent(admin.id)}>Message your admin</Link>}
     {data && <details><summary className="cursor-pointer py-2">Team</summary>{data.members.map(m=><p key={m.id} className="break-words py-1">{m.name} · {m.role} {["manager","admin"].includes(user.role) && m.email}</p>)}</details>}
   </section>
 }

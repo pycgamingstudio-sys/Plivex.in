@@ -12,7 +12,8 @@ const { modules, appGroups, findModules, homeModules, visibleModules, enabledFor
 
 test("every module has one group, an icon and an existing page", () => {
   assert.equal(appGroups.length, 10)
-  assert.equal(modules.length, 67)
+  assert.equal(modules.length, 68)
+  assert.equal(byModule.messages.route, "/workspace/messages")
   assert.equal(new Set(modules.map(item => item.id)).size, modules.length)
   const app = readFileSync("src/App.jsx", "utf8")
   const platform = readFileSync("src/pages/WorkspacePlatformPage.jsx", "utf8")

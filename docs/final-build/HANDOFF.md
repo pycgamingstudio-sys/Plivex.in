@@ -5,14 +5,14 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |Phase|State|Evidence|
 |---|---|---|
 |0 Instructions|Recorded|MASTER_PROMPT.md, PLAN.md|
-|1 Design|In progress|13 files at 910b8d16, preview green|
+|1 Design|In progress|910b8d16 and a82e12d5 build green. Remaining polish below|
 |2 Onboarding|Partial|d63bc458 directory and checkpoint SQL replay green. UI pending checks|
-|3 Messages|In progress|AUDIT.md and conversations SQL|
+|3 Messages|Partial|a82e12d5 SQL replay green. Inbox and thread tests pending|
 |4 Plans|Blocked|Separate VERIFIED required|
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Add guarded conversation page, Inbox summaries, deep links, muted periods, delivery receipts and participant tests. Inspect hosted checks.
+Check hosted tests on 68-module registry. Continue Phase 1 polish and Phase 3 delivery, attachment and record scope. No live provider configuration.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -29,8 +29,10 @@ Add guarded conversation page, Inbox summaries, deep links, muted periods, deliv
 
 - After 56d44735d · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Four new tables. No direct message writes or service role reads. Active profile and membership required. Do not enable in production. Group audience is a snapshot. SQL replays and rolls back in CI. 56d44735 preview green. Global unit suite flagged 3 source contracts around checkbox markup and main element. Isolated consent and preserved scroll markup.
 
+- After a82e12d53 · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Conversation UI lazy loaded. Group membership manually selected or role based. Bell, quiet hours, realtime plus refresh, announcements and replies. No automatic external sends. Record links, push delivery, vault accounting and automatic branch groups remain open. a82e12d5 Global Foundation CI passed including disposable workspace-conversations.integration.sql. CI global unit tests and builds passed through browser step.
+
 ## UNVERIFIED
-All new behavior, hosted checks, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.
+Full feature coverage, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.
 ## Commands
 npm ci --no-audit --no-fund
 npm run dev

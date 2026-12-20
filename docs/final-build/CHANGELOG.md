@@ -4,3 +4,4 @@
 - Audit provisioning and notifications, isolate setup progress and employee directory
 - Add resumable owner setup, consent, role tour and employee profile
 - Enforce team conversation privacy and isolate consent from feature selection
+- Connect role-gated Messages to workspace, staff profiles and notification centre

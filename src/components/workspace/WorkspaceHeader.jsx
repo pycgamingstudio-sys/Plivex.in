@@ -1,5 +1,6 @@
 import { WorkspaceFeedback, TierMark } from "../ui/Experience"
 import { usePlanBranding } from "@/lib/PlanBrandingContext"
+import { useTeamInbox, ChatLink, BellChats } from "./TeamInbox"
 import PlanStatusCard from "@/components/PlanStatusCard"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
@@ -45,6 +46,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
   const Title = asHeading ? "h1" : "div"
   const [panel, setPanel] = useState(null)
   const { user, logout } = useAuth()
+  const inbox = useTeamInbox(user)
   const {plan} = usePlanBranding()
   const { openPaywall, planLoading } = usePaywall()
   const { canAccessRoute } = useRole()
@@ -88,6 +90,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
         <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
           {user?.workspace_id && <WorkspaceSearch key={user.workspace_id} workspaceId={user.workspace_id} features={features} controlsAuthorized={controlsAuthorized} />}
           {ready && choices.length > 0 && <button type="button" aria-label="Quick Create" title="Quick Create" className={control + " rounded-xl border border-primary/20 bg-primary text-primary-foreground shadow-[0_3px_10px_rgba(23,73,216,.2)] hover:bg-primary/90 active:scale-[.97]"} onClick={() => setPanel("create")}><Plus size={20} strokeWidth={2.4} /></button>}
+          <ChatLink items={inbox} />
           <button type="button" aria-label="Notifications" title="Notifications" className={control + " ml-0.5 rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:border-primary/30 hover:bg-muted hover:text-foreground"} onClick={() => setPanel("notifications")}><Bell size={19} strokeWidth={1.9} /></button>
           <button type="button" aria-label="Account" title="Account profile" className={control + " rounded-full border-2 border-white bg-[var(--ui-nova)] font-heading text-primary shadow-[0_0_0_1px_rgba(23,73,216,.18),0_2px_7px_rgba(15,23,42,.1)]"} onClick={() => setPanel("account")}>
             <TierMark plan={plan}><span className="grid size-10 place-items-center">{(user?.full_name || user?.email || "U").slice(0, 1).toUpperCase()}</span></TierMark>
@@ -110,6 +113,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
         </div>}
         {panel === "create" && <div>{choices.map(choice => <button key={choice[0]} type="button" className={row} onClick={() => create(choice)}>{choice[1]}</button>)}</div>}
         {panel === "notifications" && <div>
+          <BellChats items={inbox} close={()=>setPanel(null)}/>
           <p className="mb-2 text-sm">Review activity in your apps</p>
           {review.map(item => <Link key={item.id} className={row} to={item.route} onClick={() => setPanel(null)}>{item.label}</Link>)}
           {!review.length && <Link className={row} to="/workspace/tasks" onClick={() => setPanel(null)}>My tasks</Link>}
