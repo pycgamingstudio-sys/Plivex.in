@@ -1,6 +1,7 @@
 import { renderDocumentPages } from "@/lib/documentPages";
 import { documentTax, indiaPreview } from "@/lib/documentTax";
 import PdfActionButton from "@/components/PdfActionButton";
+import { milestone } from "@/lib/setupProgress";
 import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
 import { downloadPdfFile, sharePreparedPdf } from "@/lib/pdfFileActions";
@@ -410,6 +411,7 @@ export default function Home() {
     const taxValue = globalTaxCalculation?.ok ? globalTaxCalculation.taxMinor / 100
       : Math.round(Math.max(0, total - preTax) * 100) / 100;
     const savedInvoice = await saveInvoiceToServer({ ...invoiceForPreview, total, taxValue }, { issueInvoice });
+    if (savedInvoice?.id) milestone(user?.workspace_id,"invoice","first_invoice_created");
     if ((issueInvoice || !isGlobalWorkspace) && !savedInvoice.issued) throw new Error("Invoice saved as draft. Review it before sharing.");
     setInvoice(current => ({ ...current, id: savedInvoice.id, number: savedInvoice.number,
       documentStatus: savedInvoice.issued ? "issued" : "draft",

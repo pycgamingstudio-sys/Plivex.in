@@ -117,7 +117,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
         {panel === "shortcuts" && <div className="space-y-3"><p>Ctrl + K · Search workspace</p><p>N · New invoice</p><p>? · Shortcuts</p><p>Esc · Close</p></div>}
         {panel === "account" && <div>
           <button className={row} type="button" onClick={() => setPanel("shortcuts")}>Keyboard shortcuts</button>
-          <button type="button" className={row} onClick={() => setPanel("profile")}>Profile</button>
+          <button type="button" className={row} onClick={() => setPanel("profile")}>My profile</button>
           <button type="button" className={row} onClick={() => setIsDark(value => !value)}>{isDark ? "Light mode" : "Dark mode"}</button>
           <button type="button" className={row} onClick={() => { setPanel(null); openPaywall() }}>Plan & billing</button>
           <details><summary className={row + " cursor-pointer"}>Subscription status</summary><PlanStatusCard /></details>

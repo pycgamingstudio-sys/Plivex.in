@@ -1,4 +1,6 @@
-import { useEffect, useMemo, useState } from "react";
+import { checkpoint, milestone, restore, validGstin } from "@/lib/setupProgress";
+import { getLang } from "@/lib/i18n";
+import { useEffect, useRef, useMemo, useState } from "react";
 import { backend as db, supabase, setRuntimeEdition } from "@/api/backendClient";
 import { useAuth } from "@/lib/AuthContext";
 import { COUNTRY_REGISTRY, getCountryByCode, getCountryFlag } from "@/global/countries/country-registry.js";
@@ -35,6 +37,31 @@ export default function UnifiedWorkspaceOnboarding() {
   const [countrySearch, setCountrySearch] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [consent,setConsent] = useState(false);
+  const [marketing,setMarketing] = useState(false);
+  const [supply,setSupply] = useState("both");
+  const [sync,setSync] = useState("");
+  const [online,setOnline] = useState(navigator.onLine);
+  const lock = useRef(false);
+  const changed = useRef(false);
+  const hi = getLang() === "hi";
+  const scope = "new:" + (user?.workspace_id || "primary");
+  const snapshot = {step,businessName,countryCode,localeCode,phone,taxType,taxNumber,workTypes,industryId,marketing,supply};
+  useEffect(()=>{
+    let active=true;
+    const update=()=>setOnline(navigator.onLine);
+    window.addEventListener("online",update);
+    window.addEventListener("offline",update);
+    if(user?.id) restore(user.id,scope).then(s=>{
+      if(!active || changed.current || s.created || !s.countryCode) return;
+      setStep(Number.isInteger(s.step) ? Math.min(4,Math.max(0,s.step)) : 0);
+      setCountryCode(s.countryCode); setLocaleCode(s.localeCode||""); setBusinessName(s.businessName||"");
+      setPhone(s.phone||""); setIndustryId(s.industryId||""); setWorkTypes(Array.isArray(s.workTypes)?s.workTypes:[]);
+      setTaxType(s.taxType||""); setTaxNumber(s.taxNumber||""); setSupply(s.supply||"both"); setMarketing(s.marketing===true);
+    }).catch(()=>{if(active) setSync("Progress is local until sync is available.")});
+    return ()=>{active=false;window.removeEventListener("online",update);window.removeEventListener("offline",update)};
+  },[scope,user?.id]);
+  useEffect(()=>{if(user?.id) milestone(scope,step,"viewed")},[scope,step,user?.id]);
   const country = useMemo(() => getCountryByCode(countryCode), [countryCode]);
   const locales = country?.locales || [];
   const phoneCode = country?.phoneCode || "";
@@ -54,19 +81,27 @@ export default function UnifiedWorkspaceOnboarding() {
   };
 
   const next = () => {
+    if(step===2 && countryCode==="IN" && (taxType==="GST" || taxNumber.trim()) && !validGstin(taxNumber)) return setError(hi ? "GSTIN का प्रारूप जाँचें" : "Check the 15-character GSTIN format.");
     setError("");
     if (step === 0 && !country) return setError("Choose the country where your business is based.");
     if (step === 1 && !businessName.trim()) return setError("Please enter your business or professional workspace name.");
     if (step === 3 && workTypes.length === 0) return setError("Choose Freelancer or Business to personalize your workspace.");
+    milestone(scope, step, "completed");
+    if(step===2 && !taxNumber.trim()) milestone(scope,"registration","skipped");
+    checkpoint(user.id,scope,{...snapshot,step:step+1}).then(()=>setSync(""),e=>setSync(e.message));
     setStep((value) => Math.min(4, value + 1));
   };
 
   const createWorkspace = async () => {
+    if(lock.current || !online || !consent) return;
+    if(countryCode==="IN" && taxNumber.trim() && !validGstin(taxNumber)) return setError("Check GSTIN before continuing.");
     if (!businessName.trim() || !country || !locales.includes(localeCode || locales[0]) || workTypes.length === 0) {
       setError("Please complete the required details before creating your workspace."); return;
     }
+    lock.current=true;
     setLoading(true); setError("");
     try {
+      await checkpoint(user.id,scope,{...snapshot,consent}).catch(e=>setSync(e.message));
       const selectedLocale = localeCode || locales[0];
       const { data: current } = await supabase.auth.getUser();
       if (!current?.user) throw new Error("Your sign-in session expired. Please sign in again.");
@@ -82,6 +117,9 @@ export default function UnifiedWorkspaceOnboarding() {
       });
       if (!result?.data?.ok) throw new Error(result?.data?.error || "Your workspace could not be created.");
       setRuntimeEdition("india");
+      // Phase 4 hook: provisioning will own the trial after the explicit billing gate.
+      milestone(scope,4,"completed");
+      await checkpoint(user.id,scope,{created:true,consent,marketing,supply,industryId}).catch(e=>setSync(e.message));
 
       if (taxType.trim() || taxNumber.trim()) {
         try {
@@ -94,8 +132,7 @@ export default function UnifiedWorkspaceOnboarding() {
             },
           });
           if (taxResult?.error || !taxResult?.data?.record) throw taxResult?.error || new Error("Tax profile save was not confirmed.");
-        } catch (taxError) {
-          console.warn("Optional tax profile was not saved:", taxError);
+        } catch {
           setError("Your workspace is ready, but the optional tax details were not saved. You can add them later in Business Profile.");
           setLoading(false);
           return;
@@ -106,17 +143,19 @@ export default function UnifiedWorkspaceOnboarding() {
     } catch (submitError) {
       setError(submitError?.message || "Workspace setup could not be completed. Your account remains safe; please retry.");
       setLoading(false);
-    }
+    } finally { lock.current=false; }
   };
 
   return (
-    <main className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F8F7FC] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5">
+    <main onChangeCapture={()=>{changed.current=true}} onClickCapture={()=>{changed.current=true}} className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F8F7FC] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5">
       <section className="plivex-onboarding-card mx-auto flex h-auto min-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-visible rounded-[26px] border border-[#E8E7EF] bg-white shadow-[0_24px_80px_rgba(36,20,74,0.10)] sm:overflow-hidden sm:h-[min(780px,calc(100dvh-5rem))] sm:min-h-0">
         <header className="shrink-0 border-b border-slate-100 bg-gradient-to-r from-white via-[#F5F8FF] to-blue-50/50 px-5 py-5 sm:px-8">
           <div className="flex items-center justify-between gap-3">
             <span className="text-lg font-black tracking-tight text-blue-700">Plivex</span>
             <span className="text-xs font-semibold text-slate-500">Workspace setup · {step + 1} of 5</span>
           </div>
+          {!online && <p role="alert">Offline · Reconnect to create your workspace</p>}
+          {sync && <p role="status" className="text-xs">{sync}</p>}
           <div className="mt-4 flex gap-1.5" aria-label="Setup progress">
             {STEPS.map((label, index) => <div key={label} className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${index <= step ? "bg-blue-600" : "bg-slate-100"}`} />)}
           </div>
@@ -138,7 +177,7 @@ export default function UnifiedWorkspaceOnboarding() {
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {filteredCountries.map((entry) => {
                 const selected = countryCode === entry.code;
-                return <button type="button" key={entry.code} onClick={() => { setCountryCode(entry.code); setLocaleCode(entry.locales[0]); }} aria-pressed={selected} className={`group flex min-h-[68px] items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md ${selected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100 shadow-sm" : "border-slate-200 bg-white"}`}>
+                return <button type="button" key={entry.code} onClick={() => { if(countryCode!==entry.code){setTaxType("");setTaxNumber("")} setCountryCode(entry.code); setLocaleCode(entry.locales[0]); }} aria-pressed={selected} className={`group flex min-h-[68px] items-center gap-3 rounded-2xl border px-4 py-3 text-left transition-all duration-200 hover:-translate-y-0.5 hover:border-blue-300 hover:shadow-md ${selected ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100 shadow-sm" : "border-slate-200 bg-white"}`}>
                   <span className="text-2xl" aria-hidden="true">{getCountryFlag(entry.code)}</span><span className="min-w-0 flex-1"><span className="block text-sm font-semibold text-slate-900">{entry.name}</span><span className="mt-0.5 block text-xs text-slate-500">{entry.currencyCode} · {entry.phoneCode}</span></span>{selected && <Check className="h-5 w-5 text-blue-700" />}
                 </button>;
               })}
@@ -148,6 +187,11 @@ export default function UnifiedWorkspaceOnboarding() {
           </>}
 
           {step === 1 && <>
+            <label className="mb-3 block font-semibold">{hi?"आप क्या बेचते हैं?":"What do you sell?"}
+              <select className="block min-h-11 w-full rounded-xl border bg-white p-2" value={supply} onChange={e=>setSupply(e.target.value)}>
+                <option value="both">{hi?"दोनों":"Goods and services"}</option><option value="goods">{hi?"सामान":"Goods"}</option><option value="services">{hi?"सेवाएँ":"Services"}</option>
+              </select>
+            </label>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><Store className="h-6 w-6" /></div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Let's set up your workspace.</h1>
             <p className="mt-2 text-sm leading-6 text-slate-500">Give your workspace a name. You can add your legal and billing details later.</p>
@@ -161,15 +205,15 @@ export default function UnifiedWorkspaceOnboarding() {
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{getCountryFlag(country.code)} {country.name}</p>
             <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Your {country.name} workspace is taking shape.</h1>
             <p className="mt-2 text-sm leading-6 text-slate-500">We've selected the regional defaults for your workspace. You can review them before setup is complete.</p>
-            <div className="mt-5 rounded-2xl bg-gradient-to-br from-blue-700 to-blue-600 p-4 text-white shadow-lg shadow-blue-200/60">
-              <p className="text-xs font-medium text-white/75">Workspace base currency</p><p className="mt-1 text-2xl font-bold">{country.currencyCode}</p><p className="mt-1 text-xs text-white/75">Regional format: {localeCode || locales[0]}</p>
+            <div className="mt-5 rounded-2xl bg-blue-50 p-4 text-blue-900">
+              <p className="text-xs font-medium text-blue-800">Workspace base currency</p><p className="mt-1 text-2xl font-bold">{country.currencyCode}</p><p className="mt-1 text-xs text-blue-800">Regional format: {localeCode || locales[0]}</p>
             </div>
             <label className="mt-6 block text-sm font-semibold">Mobile number <span className="font-normal text-slate-400">(optional)</span>
               <span className="mt-2 flex h-12 overflow-hidden rounded-xl border border-slate-200 focus-within:border-blue-500"><span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">{phoneCode}</span><input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Your mobile number" className="min-w-0 flex-1 px-3 text-base outline-none" /></span>
             </label>
             <p className="mt-2 text-xs text-slate-400">You can skip this and add a number later in your account settings.</p>
             {locales.length > 1 && <label className="mt-5 block text-sm font-semibold">Regional number and date format<select value={localeCode || locales[0]} onChange={(event) => setLocaleCode(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">{locales.map((locale) => <option key={locale} value={locale}>{locale}</option>)}</select></label>}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Tax registration type <span className="font-normal text-slate-400">(optional)</span><input value={taxType} onChange={(event) => setTaxType(event.target.value)} maxLength={32} placeholder="GST / VAT / Sales Tax" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label><label className="block text-sm font-semibold">Tax registration number <span className="font-normal text-slate-400">(optional)</span><input value={taxNumber} onChange={(event) => setTaxNumber(event.target.value)} maxLength={80} placeholder="Registration number" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label></div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Tax registration type <span className="font-normal text-slate-400">(optional)</span>{countryCode==="IN" ? <select aria-label="GST status" className="mt-2 block min-h-11 w-full rounded-xl border bg-white" value={taxType} onChange={e=>{setTaxType(e.target.value);if(!e.target.value) setTaxNumber("")}}><option value="">Later / Unregistered</option><option value="GST">Registered · verify later</option></select> : <input value={taxType} onChange={(event) => setTaxType(event.target.value)} maxLength={32} placeholder="GST / VAT / Sales Tax" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />}</label><label className="block text-sm font-semibold">Tax registration number <span className="font-normal text-slate-400">(optional)</span><input value={taxNumber} onChange={(event) => { if(countryCode==="IN") setTaxType(event.target.value?"GST":"");setTaxNumber(countryCode==="IN"?event.target.value.toUpperCase():event.target.value)}} maxLength={80} placeholder={countryCode==="IN"?"GSTIN · format only, verify later":"VAT / GST number"} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label></div>
           </>}
 
           {step === 3 && <>
@@ -182,7 +226,7 @@ export default function UnifiedWorkspaceOnboarding() {
             </div>
             {workTypes[0] === "business" && <label className="mt-5 block text-sm font-semibold">Industry template
               <select className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" value={industryId} onChange={(event) => setIndustryId(event.target.value)}>
-                <option value="">General business</option>
+                <option value="">General business · Other</option>
                 {WORKSPACE_INDUSTRY_TEMPLATES.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
               </select>
               {industry && <span className="mt-2 block text-xs font-normal text-slate-500">{industry.description}</span>}
@@ -191,6 +235,9 @@ export default function UnifiedWorkspaceOnboarding() {
           </>}
 
           {step === 4 && <>
+            <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">{hi?"बनाने के बाद देश और मुद्रा तय रहेंगे।":"Country and base currency are fixed at creation."}</p>
+            <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>{hi?"मैं सहमत हूँ":"I agree to the"} <a target="_blank" rel="noreferrer" href="/terms-of-service" className="underline">Terms</a> &amp; <a target="_blank" rel="noreferrer" href="/privacy-policy" className="underline">Privacy Policy</a></span></label>
+            <label className="mb-4 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={marketing} onChange={e=>setMarketing(e.target.checked)}/>{hi?"ऑफर की ईमेल पाएँ (वैकल्पिक)":"Email me offers (optional)"}</label>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><Check className="h-6 w-6" /></div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your workspace is ready to be created.</h1>
             <p className="mt-2 text-sm leading-6 text-slate-500">Review your details. Plivex will configure your dashboard and regional settings after you confirm.</p>
@@ -210,7 +257,7 @@ export default function UnifiedWorkspaceOnboarding() {
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
           <button type="button" onClick={() => { setError(""); setStep((value) => Math.max(0, value - 1)); }} disabled={step === 0 || loading} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="h-4 w-4" />Back</button>
           {step === 2 && <button type="button" onClick={() => { setPhone(""); setError(""); }} disabled={loading} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-50">Skip mobile number</button>}
-          {step < 4 ? <button type="button" onClick={next} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">Continue<ChevronRight className="h-4 w-4" /></button> : <button type="button" onClick={createWorkspace} disabled={loading || !country || !workTypes.length} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{loading ? "Creating workspace…" : "Create my workspace"}<Sparkles className="h-4 w-4" /></button>}
+          {step < 4 ? <button type="button" onClick={next} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">Continue<ChevronRight className="h-4 w-4" /></button> : <button type="button" onClick={createWorkspace} disabled={loading || !country || !workTypes.length || !consent || !online} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{loading ? "Creating workspace…" : "Create my workspace"}<Sparkles className="h-4 w-4" /></button>}
         </footer>
       </section>
     </main>

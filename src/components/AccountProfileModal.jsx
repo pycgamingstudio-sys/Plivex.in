@@ -5,6 +5,7 @@ import { X, Copy, Check, LogOut, Upload } from "lucide-react";
 import { useAuth } from "@/lib/AuthContext";
 import { usePaywall } from "@/lib/paywall";
 import { getRoleLabel } from "@/lib/roles";
+import { WorkspaceProfile } from "./workspace/FinishSetup";
 import WorkspaceActions from "@/components/WorkspaceActions";
 import { getCountryByCode } from "@/global/countries/country-registry.js";
 
@@ -152,6 +153,7 @@ export default function AccountProfileModal({ onClose }) {
             <button onClick={() => logout(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 py-2.5 text-[13px] font-bold text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4" />Log out</button>
           </div>
 
+          {user?.workspace_id && <WorkspaceProfile key={user.workspace_id} user={user}/>}
           <WorkspaceActions />
         </div>
       </div>

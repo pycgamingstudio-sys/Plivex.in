@@ -325,6 +325,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     await expect(page.getByRole("heading", { name: "Your workspace is ready to be created." })).toBeVisible();
     const provisioned = page.waitForResponse(response => response.url().endsWith("/functions/v1/ensure-owner-role") && response.request().method() === "POST");
     const hydrated = page.waitForResponse(response => new URL(response.url()).pathname === "/rest/v1/workspace_settings");
+    await expect(page.getByRole("button", { name: "Create my workspace" })).toBeDisabled();
+    await page.getByRole("checkbox", { name: /I agree to the Terms/ }).check();
+    await expect(page.getByRole("checkbox", { name: /Email me offers/ })).not.toBeChecked();
     await page.getByRole("button", { name: "Create my workspace" }).click();
     expect((await provisioned).ok()).toBe(true);
     expect(submission).toMatchObject({

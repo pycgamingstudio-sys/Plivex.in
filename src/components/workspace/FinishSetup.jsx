@@ -1,0 +1,96 @@
+import { useEffect, useState } from "react"
+import { Link } from "react-router-dom"
+import { getLang } from "@/lib/i18n"
+import { checkpoint, milestone, restore } from "@/lib/setupProgress"
+import { celebrate } from "@/lib/identity.mjs"
+import { ActionButton } from "@/components/ui/Experience"
+import { ROLES } from "@/lib/roles"
+import { supabase } from "@/api/backendClient"
+
+const steps = [
+  ["profile","Logo, contact and address","लोगो, संपर्क और पता","/business-profile"],
+  ["data","Bring your data","पुराना डेटा जोड़ें","/workspace/import"],
+  ["invoice","Make a first invoice","पहला बिल बनाएँ","/invoice-builder"],
+  ["payment","Payment details","भुगतान का तरीका","/business-profile"],
+  ["team","Invite your accountant first","पहले अकाउंटेंट को बुलाएँ","/team-management"],
+  ["intro","Meet Nova","नोवा से मिलें","/nova"]
+]
+const samples = [["Who owes me money?","किसका भुगतान बाकी है?"],["Which items are low?","कौन सा सामान कम है?"],["Show my sales this month","इस महीने की बिक्री दिखाओ"]]
+const btn="inline-flex min-h-11 items-center rounded-xl border px-3 py-2 text-sm font-semibold"
+export function WorkspaceProfile({user}) {
+  const [data,set]=useState(null)
+  const [retry,refresh]=useState(0)
+  useEffect(()=>{
+    let live=true
+    set(null)
+    supabase.rpc("workspace_peer_directory").then(({data,error})=>{
+      if(live)set(error || !data?.members ? false : data)
+    },()=>{if(live)set(false)})
+    return ()=>{live=false}
+  },[user.id,user.workspace_id,retry])
+  const admin=data?.members?.find(x=>x.id===data.owner)
+  return <section className="my-4 space-y-2 rounded-2xl border p-3 text-sm">
+    <h3 className="font-heading font-bold">Your workspace</h3>
+    {data?.logo && /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/.test(data.logo) && <img src={data.logo} alt="" referrerPolicy="no-referrer" className="size-10 object-contain"/>}
+    <strong>{data?.name || user.workspace_name}</strong>
+    <p>{ROLES[user.role]?.label} · {ROLES[user.role]?.description}</p>
+    {data===null && <div aria-label="Loading members" className="h-12 animate-pulse rounded-xl bg-muted"/>}
+    {data===false && <button className={btn} onClick={()=>refresh(x=>x+1)}>Directory unavailable · Retry</button>}
+    {data?.manager && <p>Reports to {data.manager}</p>}
+    {admin && <p className="break-words">Admin · {admin.name} · {admin.email}</p>}
+    {data && <details><summary className="cursor-pointer py-2">Team</summary>{data.members.map(m=><p key={m.id} className="break-words py-1">{m.name} · {m.role} {["manager","admin"].includes(user.role) && m.email}</p>)}</details>}
+  </section>
+}
+export default function FinishSetup({user,profile}) {
+  const hi=getLang()==="hi"
+  const tr=(en,second)=>hi?second:en
+  const staff=user.role!=="admin"
+  const scope="guide:"+user.workspace_id
+  const [state,set]=useState(null)
+  const [warning,warn]=useState("")
+  const [demo,show]=useState(false)
+  const [bill,edit]=useState({name:"",item:"",amount:""})
+  const [prompt,choose]=useState("")
+  const [expanded,open]=useState(false)
+  useEffect(()=>{
+    let live=true
+    restore(user.id,scope).then(v=>{if(live)set(v)},()=>{if(live){set({});warn(tr("Offline or sync unavailable","सिंक उपलब्ध नहीं है"))}})
+    return ()=>{live=false}
+  },[user.id,scope])
+  const index=staff ? 0 : Math.max(0,Math.min(steps.length-1,Number(state?.index)||0))
+  const [key,en,hindi,path]=steps[index]
+  useEffect(()=>{if(expanded)milestone(scope,staff?"tour":key,"viewed")},[scope,staff,key,expanded])
+  if(state?.finished && !state?.skipped?.length) return null
+  if(!expanded) return <button className={btn} onClick={()=>open(true)}>{staff?tr("Your workspace","आपका कार्यक्षेत्र"):tr("Finish setup checklist","सेटअप सूची")} {state?.skipped?.length || ""}</button>
+  if(!state)return <div className="h-20 animate-pulse rounded-2xl bg-muted" role="status" aria-label="Loading setup"/>
+  const save=async next=>{await checkpoint(user.id,scope,next);warn("");set(next)}
+  const advance=async skip=>{
+    const skipped=(state.skipped||[]).filter(v=>v!==key)
+    if(skip) skipped.push(key)
+    const finished=staff || index===steps.length-1 || state.finished
+    await save({finished,index:finished?0:index+1,skipped})
+    milestone(scope,staff?"tour":key,skip?"skipped":"completed")
+    if(finished){open(false);celebrate(user.workspace_id,tr("Workspace ready","कार्यक्षेत्र तैयार है"))}
+  }
+  return <section className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground" data-px-page>
+    <div className="flex items-center justify-between"><h2 className="font-heading font-bold">{staff?tr("Your workspace","आपका कार्यक्षेत्र"):tr(en,hindi)}</h2>
+      <button className={btn} onClick={()=>open(false)}>{tr("Close","बंद करें")}</button></div>
+    {warning && <p role="status">{warning}</p>}
+    {staff ? <><p>{tr("Use your invited email. Update your name and optional phone under Account → My profile.","आमंत्रित ईमेल से लॉग इन करें। नाम और फ़ोन मेरी प्रोफ़ाइल में बदलें।")}</p>
+      <p>{tr("Browser menu → Add to Home screen","ब्राउज़र मेनू → होम स्क्रीन पर जोड़ें")}</p><WorkspaceProfile user={user}/></> :
+    <><progress aria-label="Setup" value={index+1} max={steps.length} className="w-full"/>
+      {state.skipped?.length>0 && <div className="flex flex-wrap gap-2">{steps.map(([id,a,b],i)=>state.skipped.includes(id)&&<button className={btn} key={id} onClick={()=>set({...state,index:i})}>{tr(a,b)}</button>)}</div>}
+      {key==="data" && <><p>{tr("Start fresh or map CSV / Excel columns. Check Zoho or Tally exports in the dry run first.","नया शुरू करें या CSV / Excel कॉलम मिलाएँ। पहले ड्राई रन देखें।")}</p>
+        <button className={btn} onClick={()=>show(!demo)}>{demo?tr("Remove demo","डेमो हटाएँ"):tr("Preview demo","डेमो देखें")}</button>
+        {demo && <p>Demo · Neha · 10 × 500 = 5,000 · {tr("Preview only","केवल उदाहरण")}</p>}</>}
+      {key==="invoice" && <>{Object.entries(bill).map(([id,value],i)=><label className="block" key={id}>{tr(["Customer","Item","Amount"][i],["ग्राहक","वस्तु","राशि"][i])}<input className="block min-h-11 w-full rounded-xl border bg-background px-2" type={i===2?"number":"text"} min="0" value={value} onChange={e=>edit({...bill,[id]:e.target.value})}/></label>)}
+       <p>{tr("Preview only. Enter final details in the builder to save or share by WhatsApp, link or PDF.","केवल उदाहरण। बिल बनाने और भेजने के लिए बिल्डर में विवरण भरें।")}</p></>}
+      {["profile","invoice"].includes(key) && <div className="break-words rounded-xl border p-3 text-sm">{profile.logo && <img alt="" className="size-9 object-contain" src={profile.logo}/>}<b>{profile.name}</b><p>{profile.email} · {profile.address}</p><hr/>{bill.name} · {bill.item} · {user.currency_code} {bill.amount||"0"}</div>}
+      {key==="payment" && <p>{tr("Add your receiving UPI ID if applicable. Check payment instructions in the invoice preview.","लागू हो तो UPI आईडी जोड़ें। बिल में भुगतान निर्देश जाँचें।")}</p>}
+      {key==="intro" && <div className="flex flex-wrap gap-2">{samples.map(pair=><button className={btn} key={pair[0]} onClick={()=>choose(tr(...pair))}>{tr(...pair)}</button>)}{prompt && <p>{tr("Copy into Nova","नोवा में पूछें")} · {prompt}</p>}</div>}
+      <Link className={btn} to={path}>{tr("Open","खोलें")} · {tr(en,hindi)}</Link>
+    </>}
+    <div className="flex flex-wrap gap-2"><ActionButton className="bg-primary text-primary-foreground" run={()=>advance(false)}>{tr("Done","पूरा हुआ")}</ActionButton>
+      {!staff && <ActionButton primary={false} className="border" run={()=>advance(true)}>Baad mein</ActionButton>}</div>
+  </section>
+}

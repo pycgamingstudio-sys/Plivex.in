@@ -6,13 +6,13 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |---|---|---|
 |0 Instructions|Recorded|MASTER_PROMPT.md, PLAN.md|
 |1 Design|In progress|13 files at 910b8d16, preview green|
-|2 Onboarding|In progress|AUDIT.md and disposable SQL|
+|2 Onboarding|Partial|d63bc458 directory and checkpoint SQL replay green. UI pending checks|
 |3 Messages|Audit recorded|AUDIT.md|
 |4 Plans|Blocked|Separate VERIFIED required|
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Wire resumable fields into UnifiedWorkspaceOnboarding, Home and AccountProfileModal. Verify workspace-setup.integration.sql and exercise consent at 360 px.
+Implement isolated messaging migrations and authenticated send paths with disposable SQL tests. Recheck UI builds on hosted head.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -24,6 +24,8 @@ Wire resumable fields into UnifiedWorkspaceOnboarding, Home and AccountProfileMo
 - After 366ee23fb · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Phase 1 partial. Shared marks, cold shine, plan feedback, press styles, settings, first receipt and role-aware shortcuts. Existing fonts bundled. Provider pricing artwork intentionally unchanged. Remaining legacy buttons, sheets and public polish need review. Baseline Global Foundation CI, CodeQL and preview passed. New final-build-motion tests pending.
 
 - After 910b8d16b · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Phases 2 and 3 audit in AUDIT.md. New scoped setup state, idempotent milestone events, member directory with owner-only contact exception. Disposable test checks five roles and outsider. Rollback following test. Phase 1 CodeQL, Global Foundation and preview green. CI and Validate pending.
+
+- After d63bc4580 · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Owner supply type supplements existing business type. Keep current provisioner and editors. Home opens an optional checklist. Synthetic demo preview has no ledger effects. Profile reads a scoped directory. Existing reset endpoint skips invited accounts, so leave now reports failure honestly. Real leave, second workspace, full guided invoice handoff, end-to-end sync and confirmed first send remain unverified. Global Foundation passed at d63bc458 including workspace-setup.integration.sql, plus CodeQL and preview.
 
 ## UNVERIFIED
 All new behavior, hosted checks, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.
