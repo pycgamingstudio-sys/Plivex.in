@@ -12,7 +12,7 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Inspect workspace header, loader, plan logo consumers, style tokens, mobile navigation and tests. Add scoped branding and motion with a focused test.
+Verify branch checks and audit onboarding, invite routing, notification surfaces and server writes before extending them.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -20,6 +20,8 @@ Inspect workspace header, loader, plan logo consumers, style tokens, mobile navi
 - Free, Plus (legacy Basic), Pro, Business and Enterprise are marks only. Keep the base logo intact and customer output neutral.
 - Only participants may read private messages. No admin or Nova bypass because team membership alone conveys no private chat access.
 - Main Workspace only. Preserve Nova, pricing, permissions, tax, ledger and seven countries. No live changes or merges. Sandbox only after gate.
+
+- After 366ee23fb · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Phase 1 partial. Shared marks, cold shine, plan feedback, press styles, settings, first receipt and role-aware shortcuts. Existing fonts bundled. Provider pricing artwork intentionally unchanged. Remaining legacy buttons, sheets and public polish need review. Baseline Global Foundation CI, CodeQL and preview passed. New final-build-motion tests pending.
 
 ## UNVERIFIED
 All new behavior, hosted checks, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.

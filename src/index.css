@@ -723,3 +723,37 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
   --plivex-shine-edge: rgba(224, 170, 74, .32);
   --plivex-shine-core: #fff3c4;
 }
+
+/* Shared interaction layer. Keep positioning transforms intact on dialogs and sticky controls. */
+:root { --px-press: 155ms; --px-release: 195ms; --px-pressed: #123BB0; }
+.px-tier { display:inline-flex; align-items:center; gap:6px; flex:none }
+.px-emblem { position:relative; display:inline-grid; place-items:center; color:var(--tier); border-radius:50%; isolation:isolate }
+.px-emblem>span { color:hsl(var(--foreground)) }
+.plivex-loading-logo>.px-tier,.plivex-logo-loader-mark>.px-tier,.px-tier:has(>.px-emblem>img.h-full)>.px-emblem { width:100%; height:100% }
+.plivex-loading-logo::after,.plivex-logo-loader-mark::after { display:none; animation:none }
+.px-emblem[data-shine] { overflow:hidden }
+.px-emblem[data-shine]::after { content:""; position:absolute; inset:0 40%; background:white; pointer-events:none; opacity:0; animation:px-shine 850ms ease-out }
+@keyframes px-shine { from {transform:translateX(-350%) skew(-18deg);opacity:0} 42% {opacity:.75} to {transform:translateX(350%) skew(-18deg);opacity:0} }
+@keyframes px-error { 25%,75% { transform:translateX(2px) } 50% {transform:translateX(-2px)} }
+@keyframes px-in { from {opacity:0;transform:translateY(4px)} to {opacity:1;transform:translateY(0)} }
+@keyframes px-pulse { from {opacity:.16;transform:scale(.4)} to {opacity:0;transform:scale(1)} }
+:where(button,[role=button],a.ui-panel,[data-module-group][href]) { transition:scale var(--px-release) ease-out,translate var(--px-release) ease-out }
+:where(button,[role=button],a.ui-panel,[data-module-group][href]):not(:disabled):active {scale:.97;transition-duration:var(--px-press)}
+:where(button.bg-primary):active {background:var(--px-pressed)}
+:where(button,a,input,select,textarea,summary,[tabindex]):focus-visible {outline:3px solid #1749D8;outline-offset:3px}
+:where(.ui-value,.tabular-nums,td) {font-variant-numeric:tabular-nums}
+:where(.ui-value,.tabular-nums) {font-family:var(--font-heading)}
+:where(main>.ui-panel:first-child,[data-px-page]) {animation:px-in 175ms ease-out}
+[data-feedback="error"] {animation:px-error 180ms ease-out}
+@media (hover:hover) { :is(a,button).ui-panel:hover:not(:active) {translate:0 -2px} }
+@media (prefers-reduced-motion:no-preference) {
+  html:not([data-motion=off]) :is(button,a).ui-panel {position:relative}
+  html:not([data-motion=off]) :is(button,a).ui-panel:active::after {content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;background:#1749D8;animation:px-pulse 200ms ease-out both}
+}
+html[data-motion=off] *,html[data-motion=off] *::after,html[data-motion=off] *::before {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+html[data-motion=off] :is(button,a,[role=button]) {scale:1!important;translate:revert-layer}
+@media (prefers-reduced-motion:reduce) {
+  *,*::before,*::after {animation:none!important;transition-property:opacity!important;scroll-behavior:auto!important}
+  :is(button,a,[role=button]) {scale:1!important;translate:revert-layer}
+}
+@media print { .px-tier,[data-feedback],nav[aria-label="App groups"] {display:none!important} }

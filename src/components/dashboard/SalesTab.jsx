@@ -8,6 +8,7 @@ import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
 import { downloadPdfFile } from "@/lib/pdfFileActions";
 import { useToast } from "@/components/ui/use-toast";
+import { celebrate } from "@/lib/identity.mjs";
 import { useAuth } from "@/lib/AuthContext";
 import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 import { backend as db } from '@/api/backendClient';
@@ -96,6 +97,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         outstandingAmount: Number(data.outstanding_amount), payments: [payment, ...(item.payments || [])],
       } : item));
       setPaymentDialog(null);
+      celebrate(user?.workspace_id, "First payment recorded");
       toast({ title: "Payment recorded", description: `${amountInRecordedCurrency(payment.amount, payment.currencyCode)} received for invoice ${record.number}.` });
     } catch (error) {
       toast({ title: "Payment could not be recorded", description: error?.message || "Review the details and try again.", variant: "destructive" });
