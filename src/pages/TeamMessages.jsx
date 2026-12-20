@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "react-router-dom"
 import { supabase as db } from "@/api/backendClient"
 import { useAuth } from "@/lib/AuthContext"
-import { flags, roomLabel } from "@/lib/teamInbox.mjs"
+import { flags, roomLabel, noticeKey } from "@/lib/teamInbox.mjs"
 import { ChatExtras, ExtrasPicker, attach } from "@/components/workspace/ChatExtras"
 import { ActionButton } from "@/components/ui/Experience"
 
@@ -132,6 +132,7 @@ function Thread({room,user,people,privileged,enabled}){
   return <div className="space-y-3">
     {announcement && <div className="flex flex-wrap items-center gap-2"><strong>Announcement</strong><button className={button} onClick={download}>Export visible announcements</button></div>}
     <input className={field} type="search" placeholder="Search this chat" aria-label="Search this chat" value={query} onChange={e=>{search(e.target.value);limit(30)}}/>
+    {rows.some(m=>m.sender_id!==user.id && !m.deleted_at) && <DeviceAlerts user={user}/>}
     {prefs && <details><summary className="cursor-pointer py-3">Mute and quiet hours · local time</summary>
       <label className="block"><input type="checkbox" checked={prefs.muted} onChange={e=>configure({...prefs,muted:e.target.checked})}/> Mute</label>
       {["quiet_start","quiet_end"].map((k,i)=><label key={k}>{i?"Until":"From"}<input className={field} type="time" value={prefs[k]?.slice(0,5)||""} onChange={e=>configure({...prefs,[k]:e.target.value})}/></label>)}
@@ -168,5 +169,20 @@ function Thread({room,user,people,privileged,enabled}){
       <textarea className={field} aria-label="Message" value={draft} maxLength={4000} onChange={e=>{write(e.target.value);nonce.current=null}}/>
       <ActionButton className={primary} disabled={!draft.trim()} run={send}>{editing?"Save edit":"Send"}</ActionButton>
     </div>}
+  </div>
+}
+
+function DeviceAlerts({user}) {
+  const key=noticeKey(user.id,user.workspace_id)
+  const [on,setOn]=useState(()=>{try{return window.Notification?.permission==="granted" && localStorage.getItem(key)==="on"}catch{return false}})
+  if(!window.Notification || !navigator.serviceWorker)return null
+  return <div className="space-y-1 text-sm">
+    <p>While Plivex is open in the background, your device can show sender names and previews, including on the lock screen.</p>
+    <ActionButton primary={false} className={button} run={async()=>{
+      if(!on && await window.Notification.requestPermission()!=="granted")throw new Error("Notifications blocked. Check browser permissions.")
+      if(!on && !(await navigator.serviceWorker.getRegistration())?.showNotification)throw new Error("Device alerts unavailable. Use the bell instead.")
+      localStorage.setItem(key,on?"off":"on")
+      setOn(!on)
+    }}>{on?"Disable device alerts":"Enable device alerts"}</ActionButton>
   </div>
 }

@@ -102,7 +102,7 @@ export default function UnifiedWorkspaceOnboarding() {
     lock.current=true;
     setLoading(true); setError("");
     try {
-      await checkpoint(user.id,scope,{...snapshot,consent}).catch(e=>setSync(e.message));
+      await checkpoint(user.id,scope,{...snapshot,consent});
       const selectedLocale = localeCode || locales[0];
       const { data: current } = await supabase.auth.getUser();
       if (!current?.user) throw new Error("Your sign-in session expired. Please sign in again.");

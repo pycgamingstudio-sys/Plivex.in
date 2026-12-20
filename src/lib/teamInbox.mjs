@@ -14,3 +14,9 @@ export function roomLabel(room,people,self) {
   const peer=people.find(x=>x.id!==self && room.pair_key?.split(":").includes(x.id))
   return peer ? peer.name+" ("+peer.role+")" : "Private chat"
 }
+
+export const noticeKey=(id,ws)=>"px.chat-notices."+id+"."+ws
+export function newAlerts(previous,rows){
+  if(!previous)return []
+  return rows.filter(x=>!x.silent && Number(x.unread)>Number(previous.find(y=>y.room===x.room && y.sender===x.sender)?.unread||0))
+}

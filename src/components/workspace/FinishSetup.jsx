@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { guidedInput } from "@/lib/guidedInvoice.mjs"
 import { Link } from "react-router-dom"
 import { getLang } from "@/lib/i18n"
 import { checkpoint, milestone, restore } from "@/lib/setupProgress"
@@ -42,6 +43,38 @@ export function WorkspaceProfile({user}) {
     {data && <details><summary className="cursor-pointer py-2">Team</summary>{data.members.map(m=><p key={m.id} className="break-words py-1">{m.name} · {m.role} {["manager","admin"].includes(user.role) && m.email}</p>)}</details>}
   </section>
 }
+function FirstInvoice({user,tr}) {
+  const [created,setCreated]=useState(false)
+  const [sent,setSent]=useState(false)
+  const [elapsed,time]=useState(null)
+  useEffect(()=>{
+    let live=true
+    const scope=user.workspace_id
+    Promise.all([
+      supabase.from("workspace_setup_events").select("event,occurred_at").eq("user_id",user.id).eq("scope",scope).eq("step","invoice"),
+      supabase.from("workspace_setup_progress").select("started_at").eq("user_id",user.id).eq("scope","new:primary").maybeSingle()
+    ]).then(([events,progress])=>{
+      if(!live || !events.data)return
+      const start=Date.parse(progress.data?.started_at)
+      const end=Date.parse(events.data.find(x=>x.event==="first_invoice_created")?.occurred_at)
+      setSent(events.data.some(x=>x.event==="first_invoice_sent"))
+      setCreated(Number.isFinite(end))
+      if(end>=start)time(Math.floor((end-start)/1000))
+    }).catch(()=>{})
+    return ()=>{live=false}
+  },[user.id,user.workspace_id])
+  if(!created)return null
+  return <div className="space-y-2 text-sm">
+    {elapsed!==null && <p>{tr("From setup to first invoice","सेटअप से पहले बिल तक")} · {Math.floor(elapsed/60)}m {elapsed%60}s</p>}
+    {sent?<p>{tr("Sent · confirmed by you","भेजा गया · आपकी पुष्टि")}</p>:
+      <ActionButton className="border" run={async()=>{
+        const {error}=await supabase.from("workspace_setup_events").upsert({scope:user.workspace_id,step:"invoice",event:"first_invoice_sent"},{onConflict:"user_id,scope,step,event",ignoreDuplicates:true})
+        if(error)throw new Error(tr("Could not save confirmation","पुष्टि सेव नहीं हुई"))
+        setSent(true)
+        celebrate(user.workspace_id,tr("First invoice sent","पहला बिल भेजा गया"))
+      }}>{tr("I confirm I sent my first invoice","मैंने पहला बिल भेज दिया है")}</ActionButton>}
+  </div>
+}
 export default function FinishSetup({user,profile}) {
   const hi=getLang()==="hi"
   const tr=(en,second)=>hi?second:en
@@ -51,9 +84,11 @@ export default function FinishSetup({user,profile}) {
   const [warning,warn]=useState("")
   const [demo,show]=useState(false)
   const [bill,edit]=useState({name:"",item:"",amount:""})
+  const guide=guidedInput(bill,user)
   const [prompt,choose]=useState("")
   const [expanded,open]=useState(false)
   useEffect(()=>{
+    set(null);edit({name:"",item:"",amount:""});open(false);warn("")
     let live=true
     restore(user.id,scope).then(v=>{if(live)set(v)},()=>{if(live){set({});warn(tr("Offline or sync unavailable","सिंक उपलब्ध नहीं है"))}})
     return ()=>{live=false}
@@ -69,9 +104,10 @@ export default function FinishSetup({user,profile}) {
     const skipped=(state.skipped||[]).filter(v=>v!==key)
     if(skip) skipped.push(key)
     const finished=staff || index===steps.length-1 || state.finished
-    await save({finished,index:finished?0:index+1,skipped})
+    const pending=steps.findIndex(([id])=>skipped.includes(id))
+    await save({finished,index:finished?Math.max(0,pending):index+1,skipped})
     milestone(scope,staff?"tour":key,skip?"skipped":"completed")
-    if(finished){open(false);celebrate(user.workspace_id,tr("Workspace ready","कार्यक्षेत्र तैयार है"))}
+    if(finished){open(false);if(!state.finished)celebrate(user.workspace_id,tr("Workspace ready","कार्यक्षेत्र तैयार है"))}
   }
   return <section className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground" data-px-page>
     <div className="flex items-center justify-between"><h2 className="font-heading font-bold">{staff?tr("Your workspace","आपका कार्यक्षेत्र"):tr(en,hindi)}</h2>
@@ -84,12 +120,12 @@ export default function FinishSetup({user,profile}) {
       {key==="data" && <><p>{tr("Start fresh or map CSV / Excel columns. Check Zoho or Tally exports in the dry run first.","नया शुरू करें या CSV / Excel कॉलम मिलाएँ। पहले ड्राई रन देखें।")}</p>
         <button className={btn} onClick={()=>show(!demo)}>{demo?tr("Remove demo","डेमो हटाएँ"):tr("Preview demo","डेमो देखें")}</button>
         {demo && <p>Demo · Neha · 10 × 500 = 5,000 · {tr("Preview only","केवल उदाहरण")}</p>}</>}
-      {key==="invoice" && <>{Object.entries(bill).map(([id,value],i)=><label className="block" key={id}>{tr(["Customer","Item","Amount"][i],["ग्राहक","वस्तु","राशि"][i])}<input className="block min-h-11 w-full rounded-xl border bg-background px-2" type={i===2?"number":"text"} min="0" value={value} onChange={e=>edit({...bill,[id]:e.target.value})}/></label>)}
-       <p>{tr("Preview only. Enter final details in the builder to save or share by WhatsApp, link or PDF.","केवल उदाहरण। बिल बनाने और भेजने के लिए बिल्डर में विवरण भरें।")}</p></>}
+      {key==="invoice" && <><FirstInvoice key={scope} tr={tr} user={user}/>{Object.entries(bill).map(([id,value],i)=><label className="block" key={id}>{tr(["Customer","Item","Amount"][i],["ग्राहक","वस्तु","राशि"][i])}<input className="block min-h-11 w-full rounded-xl border bg-background px-2" type={i===2?"number":"text"} min="0.01" step={i===2?"0.01":undefined} value={value} onChange={e=>edit({...bill,[id]:e.target.value})}/></label>)}
+       <p>{guide?tr("Review tax and totals in the builder before saving or sharing.","सेव या शेयर करने से पहले बिल्डर में टैक्स और कुल देखें।"):tr("Enter customer, item and a positive price with up to two decimals to start a draft.","ड्राफ्ट के लिए ग्राहक, वस्तु और सही कीमत भरें।")}</p></>}
       {["profile","invoice"].includes(key) && <div className="break-words rounded-xl border p-3 text-sm">{profile.logo && <img alt="" className="size-9 object-contain" src={profile.logo}/>}<b>{profile.name}</b><p>{profile.email} · {profile.address}</p><hr/>{bill.name} · {bill.item} · {user.currency_code} {bill.amount||"0"}</div>}
       {key==="payment" && <p>{tr("Add your receiving UPI ID if applicable. Check payment instructions in the invoice preview.","लागू हो तो UPI आईडी जोड़ें। बिल में भुगतान निर्देश जाँचें।")}</p>}
       {key==="intro" && <div className="flex flex-wrap gap-2">{samples.map(pair=><button className={btn} key={pair[0]} onClick={()=>choose(tr(...pair))}>{tr(...pair)}</button>)}{prompt && <p>{tr("Copy into Nova","नोवा में पूछें")} · {prompt}</p>}</div>}
-      <Link className={btn} to={path}>{tr("Open","खोलें")} · {tr(en,hindi)}</Link>
+      <Link className={btn} state={key==="invoice" && guide ? {newInvoice:true,guide}:null} to={path}>{tr("Open","खोलें")} · {tr(en,hindi)}</Link>
     </>}
     <div className="flex flex-wrap gap-2"><ActionButton className="bg-primary text-primary-foreground" run={()=>advance(false)}>{tr("Done","पूरा हुआ")}</ActionButton>
       {!staff && <ActionButton primary={false} className="border" run={()=>advance(true)}>Baad mein</ActionButton>}</div>

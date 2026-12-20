@@ -6,6 +6,7 @@ import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
 import { downloadPdfFile, sharePreparedPdf } from "@/lib/pdfFileActions";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
+import { acceptGuide } from "@/lib/guidedInvoice.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, dateLabel, computeTotal, normalizePhone } from "@/lib/invoice-document-utils.js";
 import { INVOICE_WIDTH, InvoicePreview } from "@/components/invoice/InvoicePreview.jsx";
@@ -535,7 +536,8 @@ export default function Home() {
     try { sessionStorage.removeItem("plivex:pendingDownload"); } catch { /* ignore */ }
     generatePdf();
   }, [isPremium]);
-  const newInvoice = () => {
+  const newInvoice = () => startInvoice(null);
+  const startInvoice = (guide) => {
     const preferredCurrency = canAccess("multi_currency")
       ? (loadState(KEYS.settings, { currency: "INR" })?.currency || "INR")
       : "INR";
@@ -543,15 +545,21 @@ export default function Home() {
       activeWorkspaceCountry,
       effectiveWorkspaceTaxProfile?.currencyCode || user?.currency_code || preferredCurrency,
     );
-    setInvoice(applyBusinessProfile({ ...initialInvoice, globalDraftRequestId: crypto.randomUUID(), currency: defaultCurrency, items: [{ ...initialInvoice.items[0], id: `item-${Date.now()}` }] }));
+    setInvoice(applyBusinessProfile({ ...initialInvoice, globalDraftRequestId: crypto.randomUUID(), currency: defaultCurrency, client: { ...initialInvoice.client, name: guide?.name || "" },
+      items: [{ ...initialInvoice.items[0], ...(guide ? {description:guide.item, quantity:"1", rate:guide.amount}:{}), id: `item-${Date.now()}` }] }));
     setErrors({});
     setMobileMenuOpen(false);
     setMobileTab("edit");
     notify("Fresh invoice started with your saved business details");
   };
+  const consumed = useRef(null);
   useEffect(() => {
-    if (!location.state?.newInvoice) return;
-    newInvoice();
+    if (!location.state?.newInvoice || consumed.current===location.key) return;
+    consumed.current=location.key;
+    const input=location.state.guide;
+    const guide=acceptGuide(input,user);
+    if (!input) newInvoice();
+    else if (guide && window.confirm("Start the guided invoice? This replaces your current draft. / नया बिल बनाने से मौजूदा ड्राफ्ट बदल जाएगा।")) startInvoice(guide);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.key]);
   const handleWhatsApp = () => {

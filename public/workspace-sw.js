@@ -22,3 +22,10 @@ self.addEventListener("fetch", event => {
     await caches.match(offlinePage, { cacheName }) || Response.error()
   )));
 });
+
+self.addEventListener("notificationclick",event=>{
+  const id=event.notification.data?.teamRoom;
+  if(typeof id!=="string" || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id))return;
+  event.notification.close();
+  event.waitUntil(self.clients.openWindow("/workspace/messages?room="+encodeURIComponent(id)));
+});

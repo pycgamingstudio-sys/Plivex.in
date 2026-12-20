@@ -9,3 +9,4 @@
 - Bind chat record cards to source visibility and account for private file bytes
 - Scope campaign field test and enforce confirmed self-leave with membership and privacy tests
 - Bind departure to verified team endpoint and restrict atomic profile changes to service role
+- Carry scoped invoice drafts, require saved consent and opt in to quiet-aware background tab alerts
