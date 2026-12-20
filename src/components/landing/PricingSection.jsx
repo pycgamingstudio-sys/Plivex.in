@@ -1,3 +1,4 @@
+import PlanOptions from "@/components/PlanOptions";
 import EnterprisePlanOffer from "@/components/EnterprisePlanOffer";
 import PlanLogo from "@/components/PlanLogo";
 import { Link } from "react-router-dom";
@@ -19,7 +20,16 @@ const PLANS = [
 
 export default function PricingSection() {
   const { user, isAuthenticated } = useAuth();
-  const { planName } = usePaywall();
+  const { planName, accessStatus } = usePaywall();
+  const [released, setReleased] = useState(false);
+  useEffect(() => {
+    let active=true;
+    if (!isAuthenticated) Promise.resolve(supabase.rpc("plivex_plans_v2_enabled")).then(({data})=>{
+      if (active) setReleased(data===true);
+    }).catch(()=>{});
+    return ()=>{active=false;};
+  }, [isAuthenticated]);
+  const v2 = isAuthenticated ? accessStatus?.planVersion===2 : released;
   const [countryCode, setCountryCode] = useState("");
   const [workspaceBilling, setWorkspaceBilling] = useState({ status: "idle", countryCode: "", currencyCode: "" });
   useEffect(() => {
@@ -85,7 +95,7 @@ export default function PricingSection() {
   };
 
   const startPaidPlan = async (plan) => {
-    const planId = plan.id === "basic"
+    const planId = v2 ? plan.id : plan.id === "basic"
       ? (billing === "yearly" ? "basic_yearly" : "basic_monthly")
       : (billing === "yearly" ? "enterprise_yearly" : "pro_monthly");
     setCheckoutBusy(planId);
@@ -119,6 +129,8 @@ export default function PricingSection() {
           </select>
         </div>
 
+        {v2 ? <PlanOptions country={activeCountryCode} locale={locale} access={accessStatus}
+          checkout={isAuthenticated ? startPaidPlan : null} busy={Boolean(checkoutBusy)}/> : <>
         {country && hasYearly && <div className="mx-auto mt-4 flex w-fit items-center gap-1 rounded-xl bg-slate-100 p-1">
           <button type="button" onClick={() => setBilling("monthly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "monthly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Monthly</button>
           <button type="button" onClick={() => setBilling("yearly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "yearly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Yearly</button>
@@ -160,6 +172,7 @@ export default function PricingSection() {
         </div>
         <EnterprisePlanOffer countryCode={activeCountryCode} locale={locale} />
         <p className="mt-4 text-center text-[10px] text-slate-400">Prices shown in {currency}. Applicable taxes, if any, are shown before payment.</p>
+        </>}
         {checkoutError && <p role="alert" className="mt-3 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">{checkoutError}</p>}
         <p role="status" className="mt-2 text-center text-xs text-slate-500">India checkout uses Cashfree. International checkout uses Paddle with a country-specific price; plan access is activated only after the verified payment webhook.</p></>}
       </div>

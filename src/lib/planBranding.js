@@ -1,4 +1,4 @@
-const PAID_PLANS = new Set(["basic", "pro", "enterprise"]);
+const PAID_PLANS = new Set(["basic", "pro", "enterprise", "plus", "business"]);
 const PUBLIC_PATHS = new Set([
   "/login", "/register", "/forgot-password", "/reset-password", "/about",
   "/features", "/pricing", "/contact-us", "/privacy-policy", "/terms-of-service",
@@ -15,6 +15,8 @@ export function resolveBrandingPlan({ plan, expiresAt, verified = false, now = D
   if (!verified || !PAID_PLANS.has(plan)) return "free";
   const expiry = Date.parse(expiresAt || "");
   if (!Number.isFinite(expiry) || expiry <= now) return "free";
+  if (plan === "plus") return "basic";
+  if (plan === "business") return "pro";
   // Both billing providers store Enterprise yearly as a Pro entitlement.
   return plan === "enterprise" ? "pro" : plan;
 }

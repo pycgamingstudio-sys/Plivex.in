@@ -1,3 +1,4 @@
+import { isV2Plan } from "./plans-v2.ts";
 // Cashfree is the India subscription payment provider. International plans use Paddle.
 // Amounts are stored in minor units; currency is derived from the saved workspace country.
 export const PLANS = {
@@ -109,7 +110,7 @@ export async function activatePaidOrder(admin:any,order:any,providerOrder:any,pa
     actualMinor===null||actualMinor!==expected||paymentMinor===null||paymentMinor!==expected||
     payment?.payment_status!=="SUCCESS")
    return {ok:false,reason:"payment_not_verified"};
- if((order.status!=="created"&&order.status!=="active")||!isPlanId(order.plan_id))return {ok:false,reason:"order_not_eligible"};
+ if((order.status!=="created"&&order.status!=="active")||(!isPlanId(order.plan_id)&&!isV2Plan(order.plan_id)))return {ok:false,reason:"order_not_eligible"};
  const paymentId=String(payment?.cf_payment_id||"");
  if(!paymentId)return {ok:false,reason:"missing_provider_payment_id"};
  const {data,error}=await admin.rpc("apply_cashfree_subscription_payment",{
