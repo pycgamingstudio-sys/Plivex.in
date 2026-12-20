@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { getFeatureBranding, isWorkspaceBrandingPath, resolveBrandingPlan } from "../../lib/planBranding.js";
+import { planArtwork, getFeatureBranding, isWorkspaceBrandingPath, resolveBrandingPlan } from "../../lib/planBranding.js";
 import { accessForScope, brandingAccessForScope, createAccessRequestSlot, getWorkspaceAccessScope, normalizeAccessStatus } from "../../lib/verifiedAccess.js";
 
 const now = Date.parse("2026-12-05T00:00:00Z");
@@ -10,9 +10,9 @@ const workspace = getWorkspaceAccessScope("account", "workspace");
 const anotherWorkspace = getWorkspaceAccessScope("account", "another-workspace");
 
 test("only verified unexpired paid entitlements get branding", () => {
-  for (const plan of ["basic", "pro", "enterprise"]) {
+  for (const plan of ["basic", "plus", "pro", "business", "enterprise"]) {
     const input = { plan, expiresAt, verified: true, now };
-    assert.equal(resolveBrandingPlan(input), plan === "enterprise" ? "pro" : plan);
+    assert.equal(resolveBrandingPlan(input), plan);
     assert.equal(resolveBrandingPlan({ ...input, verified: false }), "free");
     assert.equal(resolveBrandingPlan({ ...input, now: Date.parse(expiresAt) }), "free");
     assert.equal(resolveBrandingPlan({ ...input, expiresAt: null }), "free");
@@ -103,4 +103,11 @@ test("transient failure retains only bounded same-workspace branding, never enti
   assert.equal(brandingAccessForScope(snapshot, anotherWorkspace, now).plan, "free");
   assert.equal(brandingAccessForScope(snapshot, workspace, now + 120000).plan, "free");
   assert.equal(brandingAccessForScope({...snapshot, brandingUntil: Date.parse(expiresAt)+1}, workspace, Date.parse(expiresAt)).plan, "free");
+});
+
+test("paid artwork resolves to the approved files in every context", () => {
+  for (const [tier, asset] of Object.entries({plus:"basic-transparent-192.webp",pro:"pro-transparent-192.webp",business:"business.png",enterprise:"enterprise.png"})) {
+    assert.equal(planArtwork(tier,"transparent",192),"/plan-branding/"+asset);
+    assert.ok(readFileSync(new URL("../../../public/plan-branding/"+asset,import.meta.url)).length);
+  }
 });

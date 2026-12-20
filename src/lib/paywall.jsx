@@ -153,7 +153,7 @@ export function PaywallProvider({ children }) {
 
   return (
     <PaywallContext.Provider value={{ v2, accessStatus, plan, limits, usage, remaining, requireFeature, refreshAccessStatus, isPremium, subscription, planName, planId, planStartedAt, planExpiresAt, planResetsAt, planLoading, requestAction, canAccess, applySubscription, upgrade: applySubscription, showPaywall, blocked, overLimit, openPaywall, closePaywall }}>
-      <PlanBrandingProvider plan={brandingPlan} featureCatalog={featureCatalog} canAccess={canAccess}>
+      <PlanBrandingProvider v2={v2} plan={brandingPlan} featureCatalog={featureCatalog} canAccess={canAccess}>
         {children}
         {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ accessStatus, v2, active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
       </PlanBrandingProvider>

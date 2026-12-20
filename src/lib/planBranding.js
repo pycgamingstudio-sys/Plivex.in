@@ -15,10 +15,14 @@ export function resolveBrandingPlan({ plan, expiresAt, verified = false, now = D
   if (!verified || !PAID_PLANS.has(plan)) return "free";
   const expiry = Date.parse(expiresAt || "");
   if (!Number.isFinite(expiry) || expiry <= now) return "free";
-  if (plan === "plus") return "basic";
-  if (plan === "business") return "pro";
-  // Both billing providers store Enterprise yearly as a Pro entitlement.
-  return plan === "enterprise" ? "pro" : plan;
+  return plan;
+}
+
+export function planArtwork(plan, variant, size, fallback) {
+  if (plan === "enterprise" || plan === "business") return `/plan-branding/${plan}.png`;
+  if (!PAID_PLANS.has(plan)) return fallback;
+  const asset = plan === "plus" ? "basic" : plan;
+  return `/plan-branding/${asset}-${variant}-${size}.webp`;
 }
 
 export const FEATURE_ALIASES = Object.freeze({ gstr1: "gstr1_export", team_management: "team" });

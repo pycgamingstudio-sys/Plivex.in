@@ -16,3 +16,10 @@ export async function checkoutQuote(client: Client, workspace: string, plan: str
       (provider==="paddle" ? !value.priceId : value.currency!=="INR")) return null;
   return value;
 }
+
+// Block old checkout requests before resolving any old price or contacting the provider.
+export async function previousCheckoutEnabled(client: Client, plan: string): Promise<boolean> {
+  if (isV2Plan(plan)) return true;
+  const {data,error} = await client.rpc("plivex_plans_v2_enabled",{});
+  return !error && data===false;
+}

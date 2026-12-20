@@ -1,4 +1,4 @@
-import { checkoutQuote, isV2Plan } from "../_shared/plans-v2.ts";
+import { checkoutQuote, isV2Plan, previousCheckoutEnabled } from "../_shared/plans-v2.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { PADDLE_BILLING, PADDLE_DEFAULT_LOCALE, paddleApi, paddleConfig } from "../_shared/paddle.ts";
 
@@ -83,6 +83,7 @@ Deno.serve(async (req: Request) => {
     const expectedWorkspaceCurrency = countryCode === "AE" ? "AED" : currency;
     // Billing country is an account-level preference and may differ from the workspace operating currency.
     const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (!await previousCheckoutEnabled(admin,planId)) return json({error:"Refresh pricing to continue.",code:"STALE_CHECKOUT"},409,origin);
     const quote = await checkoutQuote(admin,profile.workspace_id,planId,countryCode,"paddle",Deno.env.get("PADDLE_ENV")==="production");
     if (isV2Plan(planId) && !quote) return json({error:"Check workspace country and plan availability."},409,origin);
     const plan = quote || PLANS[planId as keyof typeof PLANS];

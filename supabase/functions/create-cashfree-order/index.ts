@@ -1,4 +1,4 @@
-import { checkoutQuote, isV2Plan } from "../_shared/plans-v2.ts";
+import { checkoutQuote, isV2Plan, previousCheckoutEnabled } from "../_shared/plans-v2.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import {api,config,isPlanId,resolvePlan,safePath,allowedOrigin,createCashfreeOrderId} from "../_shared/cashfree.ts";
 const cors=(o:string|null)=>({"Access-Control-Allow-Origin":o&&["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app"].includes(o)?o:"https://plivex.in","Vary":"Origin","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"});
@@ -36,7 +36,8 @@ Deno.serve(async(req:Request)=>{
   const localeCode=String(workspaceSettings?.locale_code||business?.locale_code||"en-IN");
   // Billing country is account-level and does not change the workspace currency.
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
-  const quote=await checkoutQuote(admin,profile.workspace_id,body.planId,countryCode,"cashfree",config().environment==="production");
+  if (!await previousCheckoutEnabled(admin,body.planId)) return json({error:"Refresh pricing to continue.",code:"STALE_CHECKOUT"},409,origin);
+    const quote=await checkoutQuote(admin,profile.workspace_id,body.planId,countryCode,"cashfree",config().environment==="production");
   if(isV2Plan(body.planId)&&!quote)return json({error:"Check workspace country and plan availability."},409,origin);
   const plan=quote ? {available:true as const,plan:quote,amountMinor:quote.amountMinor,currency:quote.currency,period:quote.period} : resolvePlan(body.planId,countryCode);
   if(!plan.available){

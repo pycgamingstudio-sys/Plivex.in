@@ -22,7 +22,7 @@ test("Seven markets, 42 prices, one catalogue",()=>{
  assert.equal(meter(50,50,false).remaining,0);
  assert.deepEqual(JSON.parse(migration("200_plan_v2_registry").split("$catalog$")[1]),registry);
 });
-test("Disposable Postgres: trial expiry, country locks, notices, rollback, usage, grants",async()=>{
+test("Disposable Postgres: trial expiry, country locks, assignments, rollback, usage, grants",async()=>{
  const db=new PGlite();
  const sql=async query=>{try{return await db.exec(query)}catch(e){throw Error(e.message+" "+(e.where||"")+" "+query.slice(Math.max(0,e.position-40),Number(e.position||0)+60))}};
  const value=async query=>Object.values((await db.query("select "+query)).rows[0])[0];
@@ -55,6 +55,7 @@ test("Disposable Postgres: trial expiry, country locks, notices, rollback, usage
  return new;end $$;`);
  for (const [,table] of guards.split("for t,k,meter")[1].split("mappings loop")[0].matchAll(/\('([a-z_]+)',/g))
   await sql("create table "+table+"(id uuid default gen_random_uuid(),workspace_id text,owner_id uuid,user_id uuid,status text,role text,is_active boolean,created_at timestamptz default now());");
+ await sql(migration("000_plan_v2_assignments"));
  await sql(migration("100_plan_v2_tiers"));
  await sql(migration("200_plan_v2_registry"));
  await sql(guards);
@@ -71,13 +72,17 @@ test("Disposable Postgres: trial expiry, country locks, notices, rollback, usage
  await assert.rejects(sql("select plivex_checkout_v2('w','v2_plus_monthly','GB','paddle',true)"),/CHECKOUT_UNAVAILABLE/);
  await sql("insert into workspace_settings values('w','GB','GBP');insert into subscriptions(workspace_id,status,tier,started_at,expires_at) values('w','active','basic',now(),now()+interval '2 days')");
  const expiry=await value("expires_at::text from subscriptions");
- await assert.rejects(sql("select plivex_billing.release_plans(true)"),/NOTICES_REQUIRED/);
- await sql("insert into plivex_billing.notices values('w',now()-interval '1 day','fixture');select plivex_billing.release_plans(true);select plivex_billing.release_plans(true)");
- assert.equal(await value("public.current_plan('w')"),"plus");
- assert.equal(await value("count(*)::int from subscriptions"),1);
- assert.equal(await value("expires_at::text from subscriptions"),expiry);
  await sql("insert into subscriptions(workspace_id,status,tier,started_at,expires_at) values('existing','active','pro',now(),now()+interval '30 days')");
+ await sql("select plivex_billing.assign_active();select plivex_billing.assign_active()");
+ assert.equal(await value("count(*)::int from plivex_billing.assignments"),2);
+ assert.equal(await value("target_tier from plivex_billing.assignments where workspace_id='w'"),"plus");
+ assert.equal(await value("count(*)::int from subscriptions where plan_version=2"),0);
+ await sql("select plivex_billing.release_plans(true);select plivex_billing.release_plans(true)");
+ assert.equal(await value("public.current_plan('w')"),"plus");
+ assert.equal(await value("count(*)::int from subscriptions where plan_version=2"),2);
+ assert.equal(await value("expires_at::text from subscriptions where workspace_id='w'"),expiry);
  assert.equal(await value("public.current_plan('existing')"),"pro");
+ assert.equal(await value("internal_plan_key from subscriptions where workspace_id='existing'"),"pro");
  for (const [country,[currency]] of Object.entries(markets)) {
   await sql(`insert into workspace_settings values('${country}','${country}','${country==="AE"?"AED":currency}')`);
   for(const tier of tiers.slice(1,4)) for(const period of ["monthly","yearly"]) {

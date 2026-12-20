@@ -1,5 +1,5 @@
--- Inert until release after notification, sandbox and provider checks.
-create schema plivex_billing;
+-- Inert until release after sandbox and provider checks.
+create schema if not exists plivex_billing;
 revoke all on schema plivex_billing from public,anon,authenticated;
 create table plivex_billing.release (
  version smallint primary key check(version=2), catalog jsonb not null,
@@ -499,14 +499,15 @@ begin
  if active=p_enable then return; end if;
  lock table public.subscriptions in share row exclusive mode;
  if p_enable then
-  if exists(select 1 from public.subscriptions s where s.status::text='active' and s.expires_at>now()
-    and s.plan_version<>2 and not exists(select 1 from plivex_billing.notices n where n.workspace_id=s.workspace_id and n.delivered_at<now()))
-  then raise exception 'PRE_MIGRATION_NOTICES_REQUIRED'; end if;
+  perform plivex_billing.assign_active();
   insert into plivex_billing.migration_log(subscription_id,workspace_id,old_key,old_version,new_key,migrated_at)
-  select s.id::text,s.workspace_id,s.internal_plan_key,s.plan_version,
-   case when s.tier::text='basic' then 'plus' else s.tier::text end,now()
-  from public.subscriptions s where s.status::text='active' and s.expires_at>now() and s.plan_version<>2
-  on conflict(subscription_id) do update set migrated_at=now(), reversed_at=null where plivex_billing.migration_log.reversed_at is not null;
+  select s.id::text,s.workspace_id,s.internal_plan_key,s.plan_version,a.target_tier,now()
+  from public.subscriptions s join plivex_billing.assignments a on a.subscription_id=s.id::text and a.workspace_id=s.workspace_id
+  and a.source_tier=s.tier::text and a.paid_until=s.expires_at
+  where s.status::text='active' and s.expires_at>now() and s.plan_version=1 and s.refunded_at is null
+  on conflict(subscription_id) do update set migrated_at=now(), reversed_at=null,old_key=excluded.old_key,
+    old_version=excluded.old_version,new_key=excluded.new_key,workspace_id=excluded.workspace_id
+    where plivex_billing.migration_log.reversed_at is not null;
   update public.subscriptions s set internal_plan_key=m.new_key,plan_version=2
     from plivex_billing.migration_log m where s.id::text=m.subscription_id and m.reversed_at is null and s.plan_version<>2;
  else
