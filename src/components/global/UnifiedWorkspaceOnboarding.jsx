@@ -1,3 +1,4 @@
+import SetupConsent from "./SetupConsent";
 import { checkpoint, milestone, restore, validGstin } from "@/lib/setupProgress";
 import { getLang } from "@/lib/i18n";
 import { useEffect, useRef, useMemo, useState } from "react";
@@ -147,7 +148,7 @@ export default function UnifiedWorkspaceOnboarding() {
   };
 
   return (
-    <main onChangeCapture={()=>{changed.current=true}} onClickCapture={()=>{changed.current=true}} className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F8F7FC] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5">
+    <main className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F8F7FC] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5" onChangeCapture={()=>{changed.current=true}} onClickCapture={()=>{changed.current=true}}>
       <section className="plivex-onboarding-card mx-auto flex h-auto min-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-visible rounded-[26px] border border-[#E8E7EF] bg-white shadow-[0_24px_80px_rgba(36,20,74,0.10)] sm:overflow-hidden sm:h-[min(780px,calc(100dvh-5rem))] sm:min-h-0">
         <header className="shrink-0 border-b border-slate-100 bg-gradient-to-r from-white via-[#F5F8FF] to-blue-50/50 px-5 py-5 sm:px-8">
           <div className="flex items-center justify-between gap-3">
@@ -235,9 +236,7 @@ export default function UnifiedWorkspaceOnboarding() {
           </>}
 
           {step === 4 && <>
-            <p className="mb-3 rounded-xl bg-amber-50 p-3 text-sm text-amber-950">{hi?"बनाने के बाद देश और मुद्रा तय रहेंगे।":"Country and base currency are fixed at creation."}</p>
-            <label className="flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" required checked={consent} onChange={e=>setConsent(e.target.checked)}/><span>{hi?"मैं सहमत हूँ":"I agree to the"} <a target="_blank" rel="noreferrer" href="/terms-of-service" className="underline">Terms</a> &amp; <a target="_blank" rel="noreferrer" href="/privacy-policy" className="underline">Privacy Policy</a></span></label>
-            <label className="mb-4 flex min-h-11 items-center gap-2 text-sm"><input type="checkbox" checked={marketing} onChange={e=>setMarketing(e.target.checked)}/>{hi?"ऑफर की ईमेल पाएँ (वैकल्पिक)":"Email me offers (optional)"}</label>
+            <SetupConsent hi={hi} consent={consent} setConsent={setConsent} marketing={marketing} setMarketing={setMarketing}/>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><Check className="h-6 w-6" /></div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your workspace is ready to be created.</h1>
             <p className="mt-2 text-sm leading-6 text-slate-500">Review your details. Plivex will configure your dashboard and regional settings after you confirm.</p>

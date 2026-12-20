@@ -3,3 +3,4 @@
 - Add scoped workspace marks, motion settings and keyboard feedback
 - Audit provisioning and notifications, isolate setup progress and employee directory
 - Add resumable owner setup, consent, role tour and employee profile
+- Enforce team conversation privacy and isolate consent from feature selection

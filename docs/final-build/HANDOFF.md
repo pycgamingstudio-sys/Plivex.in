@@ -7,12 +7,12 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |0 Instructions|Recorded|MASTER_PROMPT.md, PLAN.md|
 |1 Design|In progress|13 files at 910b8d16, preview green|
 |2 Onboarding|Partial|d63bc458 directory and checkpoint SQL replay green. UI pending checks|
-|3 Messages|Audit recorded|AUDIT.md|
+|3 Messages|In progress|AUDIT.md and conversations SQL|
 |4 Plans|Blocked|Separate VERIFIED required|
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Implement isolated messaging migrations and authenticated send paths with disposable SQL tests. Recheck UI builds on hosted head.
+Add guarded conversation page, Inbox summaries, deep links, muted periods, delivery receipts and participant tests. Inspect hosted checks.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -26,6 +26,8 @@ Implement isolated messaging migrations and authenticated send paths with dispos
 - After 910b8d16b · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Phases 2 and 3 audit in AUDIT.md. New scoped setup state, idempotent milestone events, member directory with owner-only contact exception. Disposable test checks five roles and outsider. Rollback following test. Phase 1 CodeQL, Global Foundation and preview green. CI and Validate pending.
 
 - After d63bc4580 · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Owner supply type supplements existing business type. Keep current provisioner and editors. Home opens an optional checklist. Synthetic demo preview has no ledger effects. Profile reads a scoped directory. Existing reset endpoint skips invited accounts, so leave now reports failure honestly. Real leave, second workspace, full guided invoice handoff, end-to-end sync and confirmed first send remain unverified. Global Foundation passed at d63bc458 including workspace-setup.integration.sql, plus CodeQL and preview.
+
+- After 56d44735d · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Four new tables. No direct message writes or service role reads. Active profile and membership required. Do not enable in production. Group audience is a snapshot. SQL replays and rolls back in CI. 56d44735 preview green. Global unit suite flagged 3 source contracts around checkbox markup and main element. Isolated consent and preserved scroll markup.
 
 ## UNVERIFIED
 All new behavior, hosted checks, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.
