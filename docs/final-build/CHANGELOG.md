@@ -13,3 +13,4 @@
 - Replace native confirmation with a keyboard-accessible draft dialog and localize setup controls
 - Protect checklist recovery and retry chat attachments without reposting delivered content
 - Reconcile Home and Apps with main. Reserve a distinct timestamp for self-leave and update replay and rollback paths.
+- Isolate nested profile dialogs and improve mobile setup focus, contrast and progress announcements

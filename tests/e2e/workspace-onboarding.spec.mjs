@@ -318,6 +318,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     await expect(page.getByRole("heading", { name: "Choose your country." })).toBeVisible();
     await page.getByRole("button", { name: "Skip · Continue in English", exact: true }).click();
     await page.getByRole("button", { name: new RegExp(`^${countryName} ${currency}`) }).click();
+    const setupProgress = page.getByRole("progressbar", {name:"Setup progress"});
+    await expect(setupProgress).toHaveAttribute("aria-valuenow","1");
     const next = page.getByRole("button", { name: "Continue", exact: true });
     await next.click();
     await page.getByRole("textbox", { name: /Business or professional name/ }).fill(`Fixture ${countryCode}`);
@@ -337,6 +339,9 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       expect(await page.locator(".plivex-onboarding").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
       await page.setViewportSize({width:1365,height:900});
     }
+    await expect(setupProgress).toHaveAttribute("aria-valuenow","5");
+    await expect(page.getByRole("link",{name:"Privacy Policy",exact:true})).toHaveAttribute("href","/privacy-policy");
+    await expect(page.getByRole("link",{name:"Terms",exact:true})).toHaveAttribute("href","/terms-of-service");
     const provisioned = page.waitForResponse(response => response.url().endsWith("/functions/v1/ensure-owner-role") && response.request().method() === "POST");
     const hydrated = page.waitForResponse(response => new URL(response.url()).pathname === "/rest/v1/workspace_settings");
     await expect(page.getByRole("button", { name: "Create my workspace" })).toBeDisabled();

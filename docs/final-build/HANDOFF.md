@@ -12,7 +12,7 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |5 QA|Partial|a9070b4d passed all five hosted checks including 121 browser tests. PHONE.md remains unverified.|
 
 ## NEXT STEP
-Check integration CI after syncing fb799e9e. d1a539f3 passed all five hosted workflows including 121 browser tests. Keep main changes intact. Self-leave now uses 20261220163000 to avoid a duplicate version with main. Verify target ledger before any deployment. Production requires explicit release confirmation. Plans and billing excluded.
+Check all hosted workflows, including the seven-country consent links and progress bar. bccf6f7b reconciled main and moved only unpublished self-leave to 20261220163000. Verify failed main backup ledger comparison (50635232555), production authorization, target and applied versions before rollout. Exclude billing. Device and background push, second workspace, route coverage, performance, email assets and full AA remain unverified.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -44,6 +44,8 @@ Check integration CI after syncing fb799e9e. d1a539f3 passed all five hosted wor
 - After 0facadb7 · Replace native confirmation with a keyboard-accessible draft dialog and localize setup controls. Check hosted results on new SHA.
 
 - After a9070b4d · Protect checklist recovery and retry chat attachments without reposting delivered content. Check hosted results on new SHA.
+
+- After bccf6f7b · Isolate nested profile dialogs and improve mobile setup focus, contrast and progress announcements. Check hosted results on new SHA.
 
 ## UNVERIFIED
 Full feature coverage, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.

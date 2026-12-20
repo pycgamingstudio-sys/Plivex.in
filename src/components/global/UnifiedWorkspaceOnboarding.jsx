@@ -48,6 +48,19 @@ export default function UnifiedWorkspaceOnboarding() {
   const changed = useRef(false);
   const hi = getLang() === "hi";
   const tr=(en,hindi)=>hi?hindi:en;
+  const stepBody=useRef(null);
+  const previousStep=useRef(step);
+  useEffect(()=>{
+    if(previousStep.current===step)return;
+    previousStep.current=step;
+    const panel=stepBody.current;
+    if(!panel)return;
+    panel.closest("main")?.scrollTo(0,0);
+    if(!panel.contains(document.activeElement)){
+      const heading=panel.querySelector("h1");
+      if(heading){heading.tabIndex=-1;heading.focus({preventScroll:true})}
+    }
+  },[step]);
   const scope = "new:" + (user?.workspace_id || "primary");
   const snapshot = {step,businessName,countryCode,localeCode,phone,taxType,taxNumber,workTypes,industryId,marketing,supply};
   useEffect(()=>{
@@ -150,7 +163,7 @@ export default function UnifiedWorkspaceOnboarding() {
   };
 
   return (
-    <main className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F8F7FC] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5" onChangeCapture={()=>{changed.current=true}} onClickCapture={()=>{changed.current=true}}>
+    <main lang={hi?"hi":"en"} className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F7FAFF] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5" onChangeCapture={()=>{changed.current=true}} onClickCapture={()=>{changed.current=true}}>
       <section className="plivex-onboarding-card mx-auto flex h-auto min-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-visible rounded-[26px] border border-[#E8E7EF] bg-white shadow-[0_24px_80px_rgba(36,20,74,0.10)] sm:overflow-hidden sm:h-[min(780px,calc(100dvh-5rem))] sm:min-h-0">
         <header className="shrink-0 border-b border-slate-100 bg-white px-5 py-5 sm:px-8">
           <div className="flex items-center justify-between gap-3">
@@ -159,13 +172,13 @@ export default function UnifiedWorkspaceOnboarding() {
           </div>
           {!online && <p role="alert">{tr("Offline · Reconnect to create your workspace","ऑफ़लाइन हैं। कार्यक्षेत्र बनाने के लिए फिर कनेक्ट करें।")}</p>}
           {sync && <p role="status" className="text-xs">{sync}</p>}
-          <div className="mt-4 flex gap-1.5" aria-label="Setup progress">
+          <div className="mt-4 flex gap-1.5" role="progressbar" aria-label={tr("Setup progress","सेटअप की प्रगति")} aria-valuemin={0} aria-valuemax={5} aria-valuenow={step+1}>
             {STEPS.map((label, index) => <div key={label} className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${index <= step ? "bg-blue-600" : "bg-slate-100"}`} />)}
           </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400"><span>{hi?["देश और क्षेत्र","आपका व्यवसाय","क्षेत्रीय सेटिंग","काम का प्रकार","जाँचें"][step]:STEPS[step]}</span><span>{[20, 30, 55, 80, 100][step]}% {tr("complete","पूरा")}</span></div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-600"><span>{hi?["देश और क्षेत्र","आपका व्यवसाय","क्षेत्रीय सेटिंग","काम का प्रकार","जाँचें"][step]:STEPS[step]}</span><span>{(step+1)*20}% {tr("complete","पूरा")}</span></div>
         </header>
 
-        <div key={step} className="min-h-0 flex-none overflow-visible px-5 py-6 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:overscroll-y-contain sm:px-8 sm:py-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
+        <div key={step} ref={stepBody} className="min-h-0 flex-none overflow-visible px-5 py-6 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:overscroll-y-contain sm:px-8 sm:py-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
           {step === 0 && <>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><Globe2 className="h-6 w-6" /></div>
             <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{tr("Choose your country.","अपना देश चुनें।")}</h1>
@@ -175,7 +188,7 @@ export default function UnifiedWorkspaceOnboarding() {
               <div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" /><div><p className="font-semibold">{tr("A quick note before you choose","चुनने से पहले ध्यान दें")}</p><p className="mt-1 text-blue-900/80">{tr("Your country sets your workspace's base currency, regional formats and country-specific settings. Changing it after workspace creation requires a controlled reset or migration and may affect existing records. Please review your selection before continuing.","देश चुनते ही मुद्रा और क्षेत्रीय सेटिंग तय हो जाती हैं। बाद में इन्हें बदलने के लिए डेटा माइग्रेशन की ज़रूरत पड़ सकती है और पुराने रिकॉर्ड प्रभावित हो सकते हैं। आगे बढ़ने से पहले जाँच लें।")}</p></div></div>
             </div>
             <label className="mt-6 flex h-12 items-center gap-2 rounded-xl border border-slate-200 px-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
-              <Search className="h-4 w-4 text-slate-400" /><input value={countrySearch} onChange={(event) => setCountrySearch(event.target.value)} placeholder="Search countries or currency" className="min-w-0 flex-1 border-0 bg-transparent text-sm outline-none" aria-label="Search countries" />
+              <Search className="h-4 w-4 text-slate-600" /><input value={countrySearch} onChange={(event) => setCountrySearch(event.target.value)} placeholder="Search countries or currency" className="min-w-0 flex-1 border-0 bg-transparent text-sm outline-none" aria-label="Search countries" />
             </label>
             <div className="mt-3 grid grid-cols-1 gap-2 sm:grid-cols-2">
               {filteredCountries.map((entry) => {
@@ -186,7 +199,7 @@ export default function UnifiedWorkspaceOnboarding() {
               })}
             </div>
             {filteredCountries.length === 0 && <p className="mt-4 text-sm text-slate-500">{tr("No matching country found. Try another search.","देश नहीं मिला। दोबारा खोजें।")}</p>}
-            <p className="mt-4 text-xs leading-5 text-slate-400">{tr("Your country selection does not verify tax residency or guarantee local tax compliance.","देश चुनने से टैक्स निवास या स्थानीय टैक्स नियमों के पालन की पुष्टि नहीं होती।")}</p>
+            <p className="mt-4 text-xs leading-5 text-slate-600">{tr("Your country selection does not verify tax residency or guarantee local tax compliance.","देश चुनने से टैक्स निवास या स्थानीय टैक्स नियमों के पालन की पुष्टि नहीं होती।")}</p>
           </>}
 
           {step === 1 && <>
@@ -211,12 +224,12 @@ export default function UnifiedWorkspaceOnboarding() {
             <div className="mt-5 rounded-2xl bg-blue-50 p-4 text-blue-900">
               <p className="text-xs font-medium text-blue-800">{tr("Workspace base currency","कार्यक्षेत्र की मुद्रा")}</p><p className="mt-1 text-2xl font-bold">{country.currencyCode}</p><p className="mt-1 text-xs text-blue-800">{tr("Regional format","क्षेत्रीय प्रारूप")}: {localeCode || locales[0]}</p>
             </div>
-            <label className="mt-6 block text-sm font-semibold">{tr("Mobile number","मोबाइल नंबर")} <span className="font-normal text-slate-400">{tr("(optional)","(वैकल्पिक)")}</span>
+            <label className="mt-6 block text-sm font-semibold">{tr("Mobile number","मोबाइल नंबर")} <span className="font-normal text-slate-600">{tr("(optional)","(वैकल्पिक)")}</span>
               <span className="mt-2 flex h-12 overflow-hidden rounded-xl border border-slate-200 focus-within:border-blue-500"><span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">{phoneCode}</span><input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={tr("Your mobile number","आपका मोबाइल नंबर")} className="min-w-0 flex-1 px-3 text-base outline-none" /></span>
             </label>
-            <p className="mt-2 text-xs text-slate-400">{tr("You can skip this and add a number later in your account settings.","नंबर बाद में अकाउंट सेटिंग में जोड़ सकते हैं।")}</p>
+            <p className="mt-2 text-xs text-slate-600">{tr("You can skip this and add a number later in your account settings.","नंबर बाद में अकाउंट सेटिंग में जोड़ सकते हैं।")}</p>
             {locales.length > 1 && <label className="mt-5 block text-sm font-semibold">{tr("Regional number and date format","संख्या और तारीख का प्रारूप")}<select value={localeCode || locales[0]} onChange={(event) => setLocaleCode(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">{locales.map((locale) => <option key={locale} value={locale}>{locale}</option>)}</select></label>}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">{tr("Tax registration type","टैक्स पंजीकरण का प्रकार")} <span className="font-normal text-slate-400">{tr("(optional)","(वैकल्पिक)")}</span>{countryCode==="IN" ? <select aria-label="GST status" className="mt-2 block min-h-11 w-full rounded-xl border bg-white" value={taxType} onChange={e=>{setTaxType(e.target.value);if(!e.target.value) setTaxNumber("")}}><option value="">{tr("Later / Unregistered","बाद में / पंजीकृत नहीं")}</option><option value="GST">{tr("Registered · verify later","पंजीकृत · बाद में जाँचें")}</option></select> : <input value={taxType} onChange={(event) => setTaxType(event.target.value)} maxLength={32} placeholder="GST / VAT / Sales Tax" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />}</label><label className="block text-sm font-semibold">{tr("Tax registration number","टैक्स पंजीकरण संख्या")} <span className="font-normal text-slate-400">{tr("(optional)","(वैकल्पिक)")}</span><input value={taxNumber} onChange={(event) => { if(countryCode==="IN") setTaxType(event.target.value?"GST":"");setTaxNumber(countryCode==="IN"?event.target.value.toUpperCase():event.target.value)}} maxLength={80} placeholder={countryCode==="IN"?tr("GSTIN · format only, verify later","GSTIN · केवल प्रारूप, सत्यापन बाद में"):tr("VAT / GST number","VAT / GST नंबर")} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label></div>
+            <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">{tr("Tax registration type","टैक्स पंजीकरण का प्रकार")} <span className="font-normal text-slate-600">{tr("(optional)","(वैकल्पिक)")}</span>{countryCode==="IN" ? <select aria-label={tr("GST status","जीएसटी स्थिति")} className="mt-2 block min-h-11 w-full rounded-xl border bg-white" value={taxType} onChange={e=>{setTaxType(e.target.value);if(!e.target.value) setTaxNumber("")}}><option value="">{tr("Later / Unregistered","बाद में / पंजीकृत नहीं")}</option><option value="GST">{tr("Registered · verify later","पंजीकृत · बाद में जाँचें")}</option></select> : <input value={taxType} onChange={(event) => setTaxType(event.target.value)} maxLength={32} placeholder="GST / VAT / Sales Tax" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />}</label><label className="block text-sm font-semibold">{tr("Tax registration number","टैक्स पंजीकरण संख्या")} <span className="font-normal text-slate-600">{tr("(optional)","(वैकल्पिक)")}</span><input value={taxNumber} onChange={(event) => { if(countryCode==="IN") setTaxType(event.target.value?"GST":"");setTaxNumber(countryCode==="IN"?event.target.value.toUpperCase():event.target.value)}} maxLength={80} placeholder={countryCode==="IN"?tr("GSTIN · format only, verify later","GSTIN · केवल प्रारूप, सत्यापन बाद में"):tr("VAT / GST number","VAT / GST नंबर")} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label></div>
           </>}
 
           {step === 3 && <>

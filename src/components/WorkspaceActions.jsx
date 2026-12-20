@@ -1,3 +1,4 @@
+import WorkspaceDialog from "./ui/WorkspaceDialog";
 import { backend as db, supabase } from '@/api/backendClient';
 
 import { useState } from "react";
@@ -50,12 +51,13 @@ export default function WorkspaceActions() {
       )}
 
       {dialog && (
+        <WorkspaceDialog titleId="membership-title" dismiss={closeDialog}>
         <div className="fixed inset-0 z-[120] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm" onClick={closeDialog}>
           <div className="w-full max-w-[400px] rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex items-start gap-3">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-amber-100 text-amber-700"><AlertTriangle className="h-4 w-4" /></span>
               <div>
-                <h3 className="text-[15px] font-bold text-slate-900">{dialog === "exit" ? "Exit this workspace?" : "Join another workspace?"}</h3>
+                <h3 id="membership-title" className="text-[15px] font-bold text-slate-900">{dialog === "exit" ? "Exit this workspace?" : "Join another workspace?"}</h3>
                 <p className="mt-1 text-[12px] leading-relaxed text-slate-500">
                   {dialog === "exit"
                     ? "Are you sure? You'll lose access to this workspace's invoices, clients, and data. You will be signed out. You need a new invitation to rejoin."
@@ -74,7 +76,7 @@ export default function WorkspaceActions() {
               </div>
             )}
 
-            {error && <p className="mt-3 text-[11px] font-semibold text-red-600">{error}</p>}
+            {error && <p role="alert" className="mt-3 text-[11px] font-semibold text-red-600">{error}</p>}
 
             <div className="mt-4 flex justify-end gap-2">
               <button onClick={closeDialog} disabled={busy} className="rounded-lg border border-[#E5E7EB] px-3.5 py-2 text-[12px] font-semibold text-slate-500 hover:bg-slate-50 disabled:opacity-60">Cancel</button>
@@ -84,6 +86,7 @@ export default function WorkspaceActions() {
             </div>
           </div>
         </div>
+        </WorkspaceDialog>
       )}
     </div>
   );

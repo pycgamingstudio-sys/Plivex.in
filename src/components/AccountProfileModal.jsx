@@ -1,3 +1,4 @@
+import WorkspaceDialog from "./ui/WorkspaceDialog";
 import { backend as db } from '@/api/backendClient';
 
 import { useState } from "react";
@@ -79,15 +80,16 @@ export default function AccountProfileModal({ onClose }) {
   const isSumitPremiumCustomer = String(user?.email || "").trim().toLowerCase() === "sumitgorai1986@gmail.com";
 
   return (
+    <WorkspaceDialog titleId="account-title" dismiss={onClose}>
     <div className="fixed inset-0 z-[100] flex items-start justify-center overflow-y-auto overscroll-contain bg-black/50 px-3 py-[max(0.5rem,env(safe-area-inset-top))] pb-[max(0.5rem,env(safe-area-inset-bottom))] backdrop-blur-sm sm:items-center sm:p-4" onClick={onClose}>
       <div className="my-auto max-h-[calc(100dvh-1rem)] w-full max-w-[420px] overflow-x-hidden overflow-y-auto overscroll-contain rounded-2xl border border-[#E5E7EB] bg-white shadow-xl sm:max-h-[calc(100dvh-2rem)]" onClick={(e) => e.stopPropagation()}>
-        <div className="sticky top-0 z-10 flex items-center justify-between bg-gradient-to-br from-[#1749D8] to-[#123BB0] px-4 py-3 text-white sm:px-5 sm:py-4">
-          <h3 className="text-[15px] font-bold">Account profile</h3>
-          <button onClick={onClose} className="rounded-lg p-2 hover:bg-white/10" aria-label="Close"><X className="h-4 w-4" /></button>
+        <div className="sticky top-0 z-10 flex items-center justify-between border-b bg-white px-4 py-3 text-slate-900 sm:px-5 sm:py-4">
+          <h3 id="account-title" className="text-[15px] font-bold">Account profile</h3>
+          <button onClick={onClose} className="grid size-11 place-items-center rounded-lg hover:bg-blue-50" aria-label="Close"><X className="h-4 w-4" /></button>
         </div>
         <div className="p-4 sm:p-5">
           {isSumitPremiumCustomer && (
-            <div className="mb-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-gradient-to-r from-amber-50 via-yellow-50 to-amber-100 p-3 shadow-sm" role="status" aria-label="Premium customer recognition">
+            <div className="mb-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 p-3 shadow-sm" role="status" aria-label="Premium customer recognition">
               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-amber-200 text-amber-800"><span aria-hidden="true" className="text-xl">👑</span></div>
               <div className="min-w-0">
                 <p className="text-[12px] font-extrabold tracking-wide text-amber-900">Proud to be a Plivex Premium Customer</p>
@@ -146,10 +148,10 @@ export default function AccountProfileModal({ onClose }) {
             </div>
           </div>
 
-          {toast && <p className="mt-3 text-center text-[11px] font-semibold text-[#1749D8]">{toast}</p>}
+          {toast && <p role="status" aria-live="polite" className="mt-3 text-center text-[11px] font-semibold text-[#1749D8]">{toast}</p>}
 
           <div className="mt-5 flex flex-col gap-2">
-            <button onClick={save} disabled={saving} className="w-full rounded-xl bg-[#1749D8] py-2.5 text-[13px] font-bold text-white hover:bg-[#123BB0] disabled:opacity-60">{saving ? "Saving…" : "Save changes"}</button>
+            <button onClick={save} aria-busy={saving} disabled={saving} className="w-full rounded-xl bg-[#1749D8] py-2.5 text-[13px] font-bold text-white hover:bg-[#123BB0] disabled:opacity-60">{saving ? "Saving…" : "Save changes"}</button>
             <button onClick={() => logout(true)} className="flex w-full items-center justify-center gap-2 rounded-xl border border-red-200 py-2.5 text-[13px] font-bold text-red-600 hover:bg-red-50"><LogOut className="h-4 w-4" />Log out</button>
           </div>
 
@@ -158,5 +160,6 @@ export default function AccountProfileModal({ onClose }) {
         </div>
       </div>
     </div>
+    </WorkspaceDialog>
   );
 }
