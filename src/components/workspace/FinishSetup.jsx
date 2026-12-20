@@ -19,6 +19,7 @@ const steps = [
 const samples = [["Who owes me money?","किसका भुगतान बाकी है?"],["Which items are low?","कौन सा सामान कम है?"],["Show my sales this month","इस महीने की बिक्री दिखाओ"]]
 const btn="inline-flex min-h-11 items-center rounded-xl border px-3 py-2 text-sm font-semibold"
 export function WorkspaceProfile({user}) {
+  const hi=getLang()==="hi"
   const [data,set]=useState(null)
   const [retry,refresh]=useState(0)
   useEffect(()=>{
@@ -31,16 +32,16 @@ export function WorkspaceProfile({user}) {
   },[user.id,user.workspace_id,retry])
   const admin=data?.members?.find(x=>x.id===data.owner)
   return <section className="my-4 space-y-2 rounded-2xl border p-3 text-sm">
-    <h3 className="font-heading font-bold">Your workspace</h3>
+    <h3 className="font-heading font-bold">{hi?"आपका कार्यक्षेत्र":"Your workspace"}</h3>
     {data?.logo && /^(https:\/\/|data:image\/(png|jpeg|webp);base64,)/.test(data.logo) && <img src={data.logo} alt="" referrerPolicy="no-referrer" className="size-10 object-contain"/>}
     <strong>{data?.name || user.workspace_name}</strong>
     <p>{ROLES[user.role]?.label} · {ROLES[user.role]?.description}</p>
     {data===null && <div aria-label="Loading members" className="h-12 animate-pulse rounded-xl bg-muted"/>}
-    {data===false && <button className={btn} onClick={()=>refresh(x=>x+1)}>Directory unavailable · Retry</button>}
-    {data?.manager && <p>Reports to {data.manager}</p>}
+    {data===false && <button className={btn} onClick={()=>refresh(x=>x+1)}>{hi?"सूची नहीं मिली · दोबारा कोशिश करें":"Directory unavailable · Retry"}</button>}
+    {data?.manager && <p>{hi?"मैनेजर":"Reports to"} {data.manager}</p>}
     {admin && <p className="break-words">Admin · {admin.name} · {admin.email}</p>}
-    {admin && admin.id!==user.id && <Link className={btn} to={"/workspace/messages?peer="+encodeURIComponent(admin.id)}>Message your admin</Link>}
-    {data && <details><summary className="cursor-pointer py-2">Team</summary>{data.members.map(m=><p key={m.id} className="break-words py-1">{m.name} · {m.role} {["manager","admin"].includes(user.role) && m.email}</p>)}</details>}
+    {admin && admin.id!==user.id && <Link className={btn} to={"/workspace/messages?peer="+encodeURIComponent(admin.id)}>{hi?"एडमिन को संदेश भेजें":"Message your admin"}</Link>}
+    {data && <details><summary className="cursor-pointer py-2">{hi?"टीम":"Team"}</summary>{data.members.map(m=><p key={m.id} className="break-words py-1">{m.name} · {m.role} {["manager","admin"].includes(user.role) && m.email}</p>)}</details>}
   </section>
 }
 function FirstInvoice({user,tr}) {

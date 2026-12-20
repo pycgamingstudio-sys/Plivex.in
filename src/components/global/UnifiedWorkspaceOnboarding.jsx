@@ -46,6 +46,7 @@ export default function UnifiedWorkspaceOnboarding() {
   const lock = useRef(false);
   const changed = useRef(false);
   const hi = getLang() === "hi";
+  const tr=(en,hindi)=>hi?hindi:en;
   const scope = "new:" + (user?.workspace_id || "primary");
   const snapshot = {step,businessName,countryCode,localeCode,phone,taxType,taxNumber,workTypes,industryId,marketing,supply};
   useEffect(()=>{
@@ -153,24 +154,24 @@ export default function UnifiedWorkspaceOnboarding() {
         <header className="shrink-0 border-b border-slate-100 bg-white px-5 py-5 sm:px-8">
           <div className="flex items-center justify-between gap-3">
             <span className="text-lg font-black tracking-tight text-blue-700">Plivex</span>
-            <span className="text-xs font-semibold text-slate-500">Workspace setup · {step + 1} of 5</span>
+            <span className="text-xs font-semibold text-slate-500">{tr("Workspace setup","कार्यक्षेत्र सेटअप")} · {step + 1} / 5</span>
           </div>
-          {!online && <p role="alert">Offline · Reconnect to create your workspace</p>}
+          {!online && <p role="alert">{tr("Offline · Reconnect to create your workspace","ऑफ़लाइन हैं। कार्यक्षेत्र बनाने के लिए फिर कनेक्ट करें।")}</p>}
           {sync && <p role="status" className="text-xs">{sync}</p>}
           <div className="mt-4 flex gap-1.5" aria-label="Setup progress">
             {STEPS.map((label, index) => <div key={label} className={`h-1.5 flex-1 rounded-full transition-all duration-500 ${index <= step ? "bg-blue-600" : "bg-slate-100"}`} />)}
           </div>
-          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400"><span>{STEPS[step]}</span><span>{[20, 30, 55, 80, 100][step]}% complete</span></div>
+          <div className="mt-2 flex items-center justify-between text-[11px] text-slate-400"><span>{hi?["देश और क्षेत्र","आपका व्यवसाय","क्षेत्रीय सेटिंग","काम का प्रकार","जाँचें"][step]:STEPS[step]}</span><span>{[20, 30, 55, 80, 100][step]}% {tr("complete","पूरा")}</span></div>
         </header>
 
         <div key={step} className="min-h-0 flex-none overflow-visible px-5 py-6 sm:min-h-0 sm:flex-1 sm:overflow-y-auto sm:overscroll-y-contain sm:px-8 sm:py-8 animate-in fade-in slide-in-from-bottom-2 duration-300">
           {step === 0 && <>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><Globe2 className="h-6 w-6" /></div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Choose your country.</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Choose where your business or independent work is based. Plivex will configure your one Workspace for that country.</p>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{tr("Choose your country.","अपना देश चुनें।")}</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{tr("Choose where your business or independent work is based. Plivex will configure your one Workspace for that country.","वह देश चुनें जहाँ से आप काम करते हैं। उसी के अनुसार कार्यक्षेत्र बनेगा।")}</p>
             {user?.workspace_id && <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-900"><strong>Existing Workspace review:</strong> Previous country setting: {getCountryByCode(user?.country_code)?.name || user?.country_code || "not recorded"}. Please select your country again and choose Freelancer or Business. Your account and saved records are being preserved; historical invoice and expense currencies will not be converted. If records have conflicting or unknown currency, Plivex will not relabel them.</div>}
             <div className="mt-5 rounded-2xl border border-blue-100 bg-blue-50/70 p-4 text-sm leading-6 text-blue-950">
-              <div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" /><div><p className="font-semibold">A quick note before you choose</p><p className="mt-1 text-blue-900/80">Your country sets your workspace's base currency, regional formats and country-specific settings. Changing it after workspace creation requires a controlled reset or migration and may affect existing records. Please review your selection before continuing.</p></div></div>
+              <div className="flex items-start gap-2"><ShieldCheck className="mt-0.5 h-4 w-4 shrink-0 text-blue-700" /><div><p className="font-semibold">{tr("A quick note before you choose","चुनने से पहले ध्यान दें")}</p><p className="mt-1 text-blue-900/80">{tr("Your country sets your workspace's base currency, regional formats and country-specific settings. Changing it after workspace creation requires a controlled reset or migration and may affect existing records. Please review your selection before continuing.","देश चुनते ही मुद्रा और क्षेत्रीय सेटिंग तय हो जाती हैं। बाद में इन्हें बदलने के लिए डेटा माइग्रेशन की ज़रूरत पड़ सकती है और पुराने रिकॉर्ड प्रभावित हो सकते हैं। आगे बढ़ने से पहले जाँच लें।")}</p></div></div>
             </div>
             <label className="mt-6 flex h-12 items-center gap-2 rounded-xl border border-slate-200 px-3 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
               <Search className="h-4 w-4 text-slate-400" /><input value={countrySearch} onChange={(event) => setCountrySearch(event.target.value)} placeholder="Search countries or currency" className="min-w-0 flex-1 border-0 bg-transparent text-sm outline-none" aria-label="Search countries" />
@@ -183,8 +184,8 @@ export default function UnifiedWorkspaceOnboarding() {
                 </button>;
               })}
             </div>
-            {filteredCountries.length === 0 && <p className="mt-4 text-sm text-slate-500">No matching country found. Try another search.</p>}
-            <p className="mt-4 text-xs leading-5 text-slate-400">Your country selection does not verify tax residency or guarantee local tax compliance.</p>
+            {filteredCountries.length === 0 && <p className="mt-4 text-sm text-slate-500">{tr("No matching country found. Try another search.","देश नहीं मिला। दोबारा खोजें।")}</p>}
+            <p className="mt-4 text-xs leading-5 text-slate-400">{tr("Your country selection does not verify tax residency or guarantee local tax compliance.","देश चुनने से टैक्स निवास या स्थानीय टैक्स नियमों के पालन की पुष्टि नहीं होती।")}</p>
           </>}
 
           {step === 1 && <>
@@ -194,9 +195,9 @@ export default function UnifiedWorkspaceOnboarding() {
               </select>
             </label>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><Store className="h-6 w-6" /></div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Let's set up your workspace.</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Give your workspace a name. You can add your legal and billing details later.</p>
-            <label className="mt-7 block text-sm font-semibold">Business or professional name <span className="text-rose-600">*</span>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{tr("Let's set up your workspace.","अपना कार्यक्षेत्र बनाएँ।")}</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{tr("Give your workspace a name. You can add your legal and billing details later.","नाम दर्ज करें। कानूनी और बिलिंग विवरण बाद में जोड़ सकते हैं।")}</p>
+            <label className="mt-7 block text-sm font-semibold">{tr("Business or professional name","व्यवसाय या पेशे का नाम")} <span className="text-rose-600">*</span>
               <input autoFocus required maxLength={160} value={businessName} onChange={(event) => setBusinessName(event.target.value)} placeholder="e.g. Sharma Traders" className="mt-2 h-13 w-full rounded-xl border border-slate-200 px-4 text-base outline-none transition focus:border-blue-500 focus:ring-4 focus:ring-blue-100" />
             </label>
           </>}
@@ -204,49 +205,49 @@ export default function UnifiedWorkspaceOnboarding() {
           {step === 2 && country && <>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><MapPin className="h-6 w-6" /></div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">{getCountryFlag(country.code)} {country.name}</p>
-            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">Your {country.name} workspace is taking shape.</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-500">We've selected the regional defaults for your workspace. You can review them before setup is complete.</p>
+            <h1 className="mt-2 text-2xl font-bold tracking-tight sm:text-3xl">{hi?`${country.name} की सेटिंग जाँचें`:`Your ${country.name} workspace is taking shape.`}</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{tr("We've selected the regional defaults for your workspace. You can review them before setup is complete.","आगे बढ़ने से पहले क्षेत्रीय सेटिंग जाँचें।")}</p>
             <div className="mt-5 rounded-2xl bg-blue-50 p-4 text-blue-900">
-              <p className="text-xs font-medium text-blue-800">Workspace base currency</p><p className="mt-1 text-2xl font-bold">{country.currencyCode}</p><p className="mt-1 text-xs text-blue-800">Regional format: {localeCode || locales[0]}</p>
+              <p className="text-xs font-medium text-blue-800">{tr("Workspace base currency","कार्यक्षेत्र की मुद्रा")}</p><p className="mt-1 text-2xl font-bold">{country.currencyCode}</p><p className="mt-1 text-xs text-blue-800">{tr("Regional format","क्षेत्रीय प्रारूप")}: {localeCode || locales[0]}</p>
             </div>
-            <label className="mt-6 block text-sm font-semibold">Mobile number <span className="font-normal text-slate-400">(optional)</span>
-              <span className="mt-2 flex h-12 overflow-hidden rounded-xl border border-slate-200 focus-within:border-blue-500"><span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">{phoneCode}</span><input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder="Your mobile number" className="min-w-0 flex-1 px-3 text-base outline-none" /></span>
+            <label className="mt-6 block text-sm font-semibold">{tr("Mobile number","मोबाइल नंबर")} <span className="font-normal text-slate-400">{tr("(optional)","(वैकल्पिक)")}</span>
+              <span className="mt-2 flex h-12 overflow-hidden rounded-xl border border-slate-200 focus-within:border-blue-500"><span className="flex items-center border-r border-slate-200 bg-slate-50 px-3 text-sm text-slate-500">{phoneCode}</span><input type="tel" inputMode="tel" autoComplete="tel" value={phone} onChange={(event) => setPhone(event.target.value)} placeholder={tr("Your mobile number","आपका मोबाइल नंबर")} className="min-w-0 flex-1 px-3 text-base outline-none" /></span>
             </label>
-            <p className="mt-2 text-xs text-slate-400">You can skip this and add a number later in your account settings.</p>
-            {locales.length > 1 && <label className="mt-5 block text-sm font-semibold">Regional number and date format<select value={localeCode || locales[0]} onChange={(event) => setLocaleCode(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">{locales.map((locale) => <option key={locale} value={locale}>{locale}</option>)}</select></label>}
-            <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">Tax registration type <span className="font-normal text-slate-400">(optional)</span>{countryCode==="IN" ? <select aria-label="GST status" className="mt-2 block min-h-11 w-full rounded-xl border bg-white" value={taxType} onChange={e=>{setTaxType(e.target.value);if(!e.target.value) setTaxNumber("")}}><option value="">Later / Unregistered</option><option value="GST">Registered · verify later</option></select> : <input value={taxType} onChange={(event) => setTaxType(event.target.value)} maxLength={32} placeholder="GST / VAT / Sales Tax" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />}</label><label className="block text-sm font-semibold">Tax registration number <span className="font-normal text-slate-400">(optional)</span><input value={taxNumber} onChange={(event) => { if(countryCode==="IN") setTaxType(event.target.value?"GST":"");setTaxNumber(countryCode==="IN"?event.target.value.toUpperCase():event.target.value)}} maxLength={80} placeholder={countryCode==="IN"?"GSTIN · format only, verify later":"VAT / GST number"} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label></div>
+            <p className="mt-2 text-xs text-slate-400">{tr("You can skip this and add a number later in your account settings.","नंबर बाद में अकाउंट सेटिंग में जोड़ सकते हैं।")}</p>
+            {locales.length > 1 && <label className="mt-5 block text-sm font-semibold">{tr("Regional number and date format","संख्या और तारीख का प्रारूप")}<select value={localeCode || locales[0]} onChange={(event) => setLocaleCode(event.target.value)} className="mt-2 h-12 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm">{locales.map((locale) => <option key={locale} value={locale}>{locale}</option>)}</select></label>}
+            <div className="mt-5 grid gap-3 sm:grid-cols-2"><label className="block text-sm font-semibold">{tr("Tax registration type","टैक्स पंजीकरण का प्रकार")} <span className="font-normal text-slate-400">{tr("(optional)","(वैकल्पिक)")}</span>{countryCode==="IN" ? <select aria-label="GST status" className="mt-2 block min-h-11 w-full rounded-xl border bg-white" value={taxType} onChange={e=>{setTaxType(e.target.value);if(!e.target.value) setTaxNumber("")}}><option value="">{tr("Later / Unregistered","बाद में / पंजीकृत नहीं")}</option><option value="GST">{tr("Registered · verify later","पंजीकृत · बाद में जाँचें")}</option></select> : <input value={taxType} onChange={(event) => setTaxType(event.target.value)} maxLength={32} placeholder="GST / VAT / Sales Tax" className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" />}</label><label className="block text-sm font-semibold">{tr("Tax registration number","टैक्स पंजीकरण संख्या")} <span className="font-normal text-slate-400">{tr("(optional)","(वैकल्पिक)")}</span><input value={taxNumber} onChange={(event) => { if(countryCode==="IN") setTaxType(event.target.value?"GST":"");setTaxNumber(countryCode==="IN"?event.target.value.toUpperCase():event.target.value)}} maxLength={80} placeholder={countryCode==="IN"?tr("GSTIN · format only, verify later","GSTIN · केवल प्रारूप, सत्यापन बाद में"):tr("VAT / GST number","VAT / GST नंबर")} className="mt-2 h-11 w-full rounded-xl border border-slate-200 px-3 text-sm" /></label></div>
           </>}
 
           {step === 3 && <>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-blue-50 text-blue-700"><Sparkles className="h-6 w-6" /></div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">What's your work based on?</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Choose one primary profile. Plivex will arrange your Workspace cards automatically; you can add more tools later through More Features.</p>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{tr("What's your work based on?","आप कैसे काम करते हैं?")}</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{tr("Choose one primary profile. Plivex will arrange your Workspace cards automatically; you can add more tools later through More Features.","मुख्य प्रोफ़ाइल चुनें। डैशबोर्ड उसी के अनुसार बनेगा। अतिरिक्त टूल बाद में जोड़ सकते हैं।")}</p>
             <div className="mt-6 grid gap-3 sm:grid-cols-2">
-              <button type="button" onClick={() => chooseWorkType("freelancer")} aria-pressed={workTypes.includes("freelancer")} className={`rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${workTypes.includes("freelancer") ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 hover:border-blue-200"}`}><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><UserRound className="h-5 w-5" /></span><span className="mt-4 block text-base font-bold">Freelancer</span><span className="mt-1 block text-xs leading-5 text-slate-500">For independent professionals and service providers managing clients, quotations, expenses and follow-ups.</span>{workTypes.includes("freelancer") && <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><Check className="h-4 w-4" />Selected</span>}</button>
-              <button type="button" onClick={() => chooseWorkType("business")} aria-pressed={workTypes.includes("business")} className={`rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${workTypes.includes("business") ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 hover:border-blue-200"}`}><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><Building2 className="h-5 w-5" /></span><span className="mt-4 block text-base font-bold">Business</span><span className="mt-1 block text-xs leading-5 text-slate-500">For shops and growing teams that manage sales, purchases, stock, warehouses and operations.</span>{workTypes.includes("business") && <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><Check className="h-4 w-4" />Selected</span>}</button>
+              <button type="button" onClick={() => chooseWorkType("freelancer")} aria-pressed={workTypes.includes("freelancer")} className={`rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${workTypes.includes("freelancer") ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 hover:border-blue-200"}`}><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><UserRound className="h-5 w-5" /></span><span className="mt-4 block text-base font-bold">{tr("Freelancer","फ्रीलांसर")}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{tr("For independent professionals and service providers managing clients, quotations, expenses and follow-ups.","स्वतंत्र रूप से ग्राहकों, कोटेशन और खर्चों का हिसाब रखने के लिए।")}</span>{workTypes.includes("freelancer") && <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><Check className="h-4 w-4" />{tr("Selected","चुना गया")}</span>}</button>
+              <button type="button" onClick={() => chooseWorkType("business")} aria-pressed={workTypes.includes("business")} className={`rounded-2xl border p-5 text-left transition-all duration-200 hover:-translate-y-0.5 hover:shadow-md ${workTypes.includes("business") ? "border-blue-500 bg-blue-50 ring-2 ring-blue-100" : "border-slate-200 hover:border-blue-200"}`}><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><Building2 className="h-5 w-5" /></span><span className="mt-4 block text-base font-bold">{tr("Business","व्यवसाय")}</span><span className="mt-1 block text-xs leading-5 text-slate-500">{tr("For shops and growing teams that manage sales, purchases, stock, warehouses and operations.","दुकानों और टीमों के लिए जो बिक्री, खरीद, स्टॉक और गोदाम सँभालती हैं।")}</span>{workTypes.includes("business") && <span className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-blue-700"><Check className="h-4 w-4" />{tr("Selected","चुना गया")}</span>}</button>
             </div>
-            {workTypes[0] === "business" && <label className="mt-5 block text-sm font-semibold">Industry template
+            {workTypes[0] === "business" && <label className="mt-5 block text-sm font-semibold">{tr("Industry template","उद्योग टेम्पलेट")}
               <select className="mt-2 h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm" value={industryId} onChange={(event) => setIndustryId(event.target.value)}>
-                <option value="">General business · Other</option>
+                <option value="">{tr("General business · Other","सामान्य व्यवसाय · अन्य")}</option>
                 {WORKSPACE_INDUSTRY_TEMPLATES.map(template => <option key={template.id} value={template.id}>{template.name}</option>)}
               </select>
               {industry && <span className="mt-2 block text-xs font-normal text-slate-500">{industry.description}</span>}
             </label>}
-            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">Freelancer keeps the dashboard focused on client work, invoices and everyday tools. Stock Inventory, Team Members and other modules remain available in More Features. General business enables all standard modules. Choose an industry template to start with the tools for your workflow.</p>
+            <p className="mt-4 rounded-xl bg-slate-50 p-3 text-xs leading-5 text-slate-500">{tr("Freelancer keeps the dashboard focused on client work, invoices and everyday tools. Stock Inventory, Team Members and other modules remain available in More Features. General business enables all standard modules. Choose an industry template to start with the tools for your workflow.","फ्रीलांसर में ग्राहक और बिल के टूल पहले दिखते हैं। स्टॉक और टीम के टूल बाद में जोड़ सकते हैं। सामान्य व्यवसाय में सभी मानक टूल मिलते हैं। उद्योग का टेम्पलेट चुनकर संबंधित टूल से शुरुआत करें।")}</p>
           </>}
 
           {step === 4 && <>
             <SetupConsent hi={hi} consent={consent} setConsent={setConsent} marketing={marketing} setMarketing={setMarketing}/>
             <div className="mb-5 inline-flex h-12 w-12 items-center justify-center rounded-2xl bg-emerald-50 text-emerald-700"><Check className="h-6 w-6" /></div>
-            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">Your workspace is ready to be created.</h1>
-            <p className="mt-2 text-sm leading-6 text-slate-500">Review your details. Plivex will configure your dashboard and regional settings after you confirm.</p>
+            <h1 className="text-2xl font-bold tracking-tight sm:text-3xl">{tr("Your workspace is ready to be created.","आपका कार्यक्षेत्र बनने के लिए तैयार है।")}</h1>
+            <p className="mt-2 text-sm leading-6 text-slate-500">{tr("Review your details. Plivex will configure your dashboard and regional settings after you confirm.","जानकारी जाँचें। पुष्टि के बाद डैशबोर्ड और क्षेत्रीय सेटिंग लागू होंगी।")}</p>
             <dl className="mt-6 divide-y divide-slate-100 rounded-2xl border border-slate-200 px-4">
               {[
-                ["Workspace", businessName], ["Country", country ? `${getCountryFlag(country.code)} ${country.name}` : "Not selected"],
-                ["Base currency", country?.currencyCode || "—"], ["Work type", workTypes.map((type) => type === "freelancer" ? "Freelancer" : "Business").join(" + ")],
-                ...(industry ? [["Industry template", industry.name]] : []),
-                ["Mobile", phone.trim() || "Skipped"],
-                ["Tax registration", taxType || taxNumber ? [taxType, taxNumber].filter(Boolean).join(" · ") : "Not provided"],
+                [tr("Workspace","कार्यक्षेत्र"), businessName], [tr("Country","देश"), country ? `${getCountryFlag(country.code)} ${country.name}` : "Not selected"],
+                [tr("Base currency","मुद्रा"), country?.currencyCode || "—"], [tr("Work type","काम का प्रकार"), workTypes.map((type) => type === "freelancer" ? "Freelancer" : "Business").join(" + ")],
+                ...(industry ? [[tr("Industry template","उद्योग टेम्पलेट"), industry.name]] : []),
+                [tr("Mobile","मोबाइल"), phone.trim() || "Skipped"],
+                [tr("Tax registration","टैक्स पंजीकरण"), taxType || taxNumber ? [taxType, taxNumber].filter(Boolean).join(" · ") : "Not provided"],
               ].map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3 text-sm"><dt className="text-slate-500">{label}</dt><dd className="max-w-[62%] break-words text-right font-semibold text-slate-900">{value}</dd></div>)}
             </dl>
           </>}
@@ -254,9 +255,9 @@ export default function UnifiedWorkspaceOnboarding() {
         </div>
 
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
-          <button type="button" onClick={() => { setError(""); setStep((value) => Math.max(0, value - 1)); }} disabled={step === 0 || loading} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="h-4 w-4" />Back</button>
-          {step === 2 && <button type="button" onClick={() => { setPhone(""); setError(""); }} disabled={loading} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-50">Skip mobile number</button>}
-          {step < 4 ? <button type="button" onClick={next} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">Continue<ChevronRight className="h-4 w-4" /></button> : <button type="button" onClick={createWorkspace} disabled={loading || !country || !workTypes.length || !consent || !online} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{loading ? "Creating workspace…" : "Create my workspace"}<Sparkles className="h-4 w-4" /></button>}
+          <button type="button" onClick={() => { setError(""); setStep((value) => Math.max(0, value - 1)); }} disabled={step === 0 || loading} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="h-4 w-4" />{tr("Back","पीछे")}</button>
+          {step === 2 && <button type="button" onClick={() => { setPhone(""); setError(""); }} disabled={loading} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-50">{tr("Skip mobile number","नंबर बाद में")}</button>}
+          {step < 4 ? <button type="button" onClick={next} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{tr("Continue","आगे बढ़ें")}<ChevronRight className="h-4 w-4" /></button> : <button type="button" onClick={createWorkspace} disabled={loading || !country || !workTypes.length || !consent || !online} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{loading ? tr("Creating workspace…","कार्यक्षेत्र बन रहा है…") : tr("Create my workspace","मेरा कार्यक्षेत्र बनाएँ")}<Sparkles className="h-4 w-4" /></button>}
         </footer>
       </section>
     </main>

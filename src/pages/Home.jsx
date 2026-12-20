@@ -6,6 +6,7 @@ import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
 import { downloadPdfFile, sharePreparedPdf } from "@/lib/pdfFileActions";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
+import DraftChoice from "@/components/workspace/DraftChoice";
 import { acceptGuide } from "@/lib/guidedInvoice.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, dateLabel, computeTotal, normalizePhone } from "@/lib/invoice-document-utils.js";
@@ -552,6 +553,7 @@ export default function Home() {
     setMobileTab("edit");
     notify("Fresh invoice started with your saved business details");
   };
+  const [pendingGuide,offerGuide]=useState(null);
   const consumed = useRef(null);
   useEffect(() => {
     if (!location.state?.newInvoice || consumed.current===location.key) return;
@@ -559,7 +561,7 @@ export default function Home() {
     const input=location.state.guide;
     const guide=acceptGuide(input,user);
     if (!input) newInvoice();
-    else if (guide && window.confirm("Start the guided invoice? This replaces your current draft. / नया बिल बनाने से मौजूदा ड्राफ्ट बदल जाएगा।")) startInvoice(guide);
+    else if (guide) offerGuide(guide);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.key]);
   const handleWhatsApp = () => {
@@ -759,6 +761,11 @@ export default function Home() {
   const activeDesign = !invoice.design || (isPremiumDesign(invoice.design) && !canAccess("premium_designs")) ? DEFAULT_DESIGN_ID : invoice.design;
   return (
     <div className={`app-shell flex bg-background ${isDark ? "dark" : ""}`}>
+      {pendingGuide && <DraftChoice dismiss={()=>offerGuide(null)} replace={()=>{
+        const verified=acceptGuide(pendingGuide,user);
+        offerGuide(null);
+        if(verified) startInvoice(verified);
+      }}/>}
       <Sidebar planName={planName} onNew={newInvoice} onPricing={() => openPaywall()} />
       <div className="min-w-0 flex-1">
         <Topbar isDark={isDark} isPremium={isPremium} onToggleTheme={() => setIsDark((value) => !value)} onDownload={download} onWhatsApp={handleWhatsApp} onEmail={() => shareViaEmailOrSms("email")} onSms={() => shareViaEmailOrSms("sms")} onNativeShare={handleNativeShare} onCopySecureLink={copySecureLink} onPricing={() => openPaywall()} onMenu={() => setMobileMenuOpen(true)} canDownload={canAccess("download_pdf") && (!Number.isFinite(remaining("invoices_monthly")) || remaining("invoices_monthly") > 0) && (!Number.isFinite(remaining("invoices")) || remaining("invoices") > 0)} planName={planName} whatsappSending={whatsappSending} manualShareBusy={manualShareBusy} pdfSharingBusy={Boolean(pdfSharing.busyKey)} pdfDownloading={pdfDownloading} />

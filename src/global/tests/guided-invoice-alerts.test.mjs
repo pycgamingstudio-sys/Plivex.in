@@ -8,6 +8,7 @@ test("guide isolates identity and accepts only editable invoice fields",()=>{
   const input={name:" Neha ",item:"Paper",amount:"42.50",taxRate:99,currency:"USD"}
   const guide=guidedInput(input,user)
   assert.deepEqual(acceptGuide(guide,user),{owner:"u",workspace:"w",item:"Paper",name:"Neha",amount:"42.50"})
+  assert.equal(acceptGuide({...guide,item:{},currency:"USD"},user),null)
   assert.equal(acceptGuide(guide,{...user,id:"other"}),null)
   assert.equal(acceptGuide(guide,{...user,workspace_id:"other"}),null)
   for(const amount of ["","-1","1.001","Infinity","0","1e6"])assert.equal(guidedInput({...input,amount},user),null)

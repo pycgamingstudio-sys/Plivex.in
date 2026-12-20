@@ -12,7 +12,7 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Check hosted CI and Validate including IN consent recovery at 360 px and US campaign. 7204c040 passed the isolated SQL replay step including departure. Guided draft and alert logic passed two isolated JS checks. First send is user-confirmed. Requires checkpoint migration before onboarding and updated team endpoint before self-leave. UNVERIFIED closed-app push, second workspace, full Hindi coverage, automatic branch groups, device delivery, legacy UI polish and complete route/AA/performance coverage. Phase 4 remains gated.
+Check test:global browser-dialog contract, Validate onboarding and Global Foundation rollback on head. 0facadb7 passed preview, CodeQL and SQL replay. Its CI and Global Foundation both flagged native confirmation. Consent must sync before provisioning. Alerts require an open tab. UNVERIFIED phone, closed-app push, second workspace, all route/AA/4G checks, legacy screens, email assets, branch sync and remaining translations. Billing remains gated.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -40,6 +40,8 @@ Check hosted CI and Validate including IN consent recovery at 360 px and US camp
 - After a9116bd9 · Bind departure to verified team endpoint and restrict atomic profile changes to service role. Check hosted results on new SHA.
 
 - After 7204c040 · Carry scoped invoice drafts, require saved consent and opt in to quiet-aware background tab alerts. Check hosted results on new SHA.
+
+- After 0facadb7 · Replace native confirmation with a keyboard-accessible draft dialog and localize setup controls. Check hosted results on new SHA.
 
 ## UNVERIFIED
 Full feature coverage, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.
