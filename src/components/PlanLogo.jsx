@@ -1,3 +1,4 @@
+import { planArtwork } from "@/lib/planBranding";
 import { useState } from "react";
 import { usePlanBranding } from "@/lib/PlanBrandingContext";
 
@@ -21,11 +22,10 @@ export default function PlanLogo({
 }) {
   const { plan: workspacePlan } = usePlanBranding();
   const plan = requestedPlan ?? workspacePlan;
-  const paid = plan === "basic" || plan === "pro";
-  const label = alt ?? (paid ? `Plivex ${plan === "basic" ? "Basic" : "Pro"}` : "Plivex");
+  const label = alt ?? (plan && plan !== "free" ? `Plivex ${plan[0].toUpperCase() + plan.slice(1)}` : "Plivex");
   const size = compact && variant === "transparent" ? 64 : 192;
-  const primarySrc = paid ? `/plan-branding/${plan}-${variant}-${size}.webp` : defaultSrc;
-  const alternateSrc = paid ? `/plan-branding/${plan}-transparent-${size === 64 ? 192 : 64}.webp` : defaultSrc;
+  const primarySrc = planArtwork(plan, variant, size, defaultSrc);
+  const alternateSrc = planArtwork(plan, "transparent", size === 64 ? 192 : 64, defaultSrc);
   const sources = [...new Set([primarySrc, alternateSrc, defaultSrc, FALLBACK_LOGO])];
   return <LogoImage key={sources.join("|")} sources={sources} alt={label} className={`shrink-0 ${className}`} plan={plan} />;
 }
