@@ -24,8 +24,8 @@ export default function WorkspaceActions() {
   const confirmExit = async () => {
     setBusy(true); setError("");
     try {
-      const result = await supabase.rpc("leave_own_workspace", {expected_workspace:user.workspace_id});
-      if (result.error || result.data !== true) throw new Error("Could not confirm departure. Refresh membership before retrying.");
+      const result = await supabase.functions.invoke("manage-workspace-member", {body:{action:"self_leave",expectedWorkspace:user.workspace_id}});
+      if (result.error || result.data?.ok !== true) throw new Error("Could not confirm departure. Refresh membership before retrying.");
       clearWorkspaceData();
       await logout(true);
     } catch (e) { setError(e?.message || "Could not exit the workspace. Please try again."); setBusy(false); }

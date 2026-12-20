@@ -1,9 +1,9 @@
 begin;
-create function public.leave_own_workspace(expected_workspace text) returns boolean
+create function public.leave_own_workspace(actor uuid, expected_workspace text) returns boolean
 language plpgsql security definer set search_path='' as $$
-declare actor uuid:=auth.uid(); member public.workspace_members%rowtype; stamp timestamptz:=clock_timestamp();
+declare member public.workspace_members%rowtype; stamp timestamptz:=clock_timestamp();
 begin
- if actor is null or nullif(trim(expected_workspace),'') is null then raise insufficient_privilege; end if;
+ if auth.role() is distinct from 'service_role' or actor is null or nullif(trim(expected_workspace),'') is null then raise insufficient_privilege; end if;
  select m.* into member from public.workspace_members m join public.profiles p
  on p.id=m.user_id and p.workspace_id=m.workspace_id and p.role=m.role
  where m.user_id=actor and m.workspace_id=expected_workspace and m.status='active'
@@ -18,6 +18,6 @@ begin
  jsonb_build_object('action','self_leave','memberId',member.id),stamp,stamp,stamp);
  return true;
 end $$;
-revoke all on function public.leave_own_workspace(text) from public,anon,service_role;
-grant execute on function public.leave_own_workspace(text) to authenticated;
+revoke all on function public.leave_own_workspace(uuid,text) from public,anon,authenticated;
+grant execute on function public.leave_own_workspace(uuid,text) to service_role;
 commit;
