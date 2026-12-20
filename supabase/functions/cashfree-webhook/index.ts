@@ -1,3 +1,4 @@
+import { cashfreeEvent } from "../_shared/billing-events.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import {api,verifyWebhook,activatePaidOrder} from "../_shared/cashfree.ts";
 import {isCashfreeOrderId,cashfreePaymentStatusUpdateFilter} from "../_shared/cashfree.ts";
@@ -10,10 +11,14 @@ Deno.serve(async(req:Request)=>{
  catch{return json({error:"Webhook verification unavailable"},503);}
  let event:any;try{event=JSON.parse(raw);}catch{return json({error:"Invalid JSON"},400);}
  const data=event?.data||{},orderId=String(data?.order?.order_id||data?.refund?.order_id||""),payment=data?.payment||{};
- if(!isCashfreeOrderId(orderId))return json({received:true,ignored:true});
+
  const url=Deno.env.get("SUPABASE_URL"),key=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
  if(!url||!key)return json({error:"Webhook backend unavailable"},503);
  const admin=createClient(url,key,{auth:{persistSession:false,autoRefreshToken:false}});
+ try {
+  if (await cashfreeEvent(admin,event)) return json({received:true});
+ } catch {return json({error:"Subscription change not yet reconciled."},503);}
+ if(!isCashfreeOrderId(orderId))return json({received:true,ignored:true});
  const {data:order,error}=await admin.from("subscriptions").select("*").eq("txnid",orderId).maybeSingle();
  if(error)return json({error:"Order lookup failed"},503);
  if(!order)return json({received:true,ignored:true});

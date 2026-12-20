@@ -20,7 +20,7 @@ const PLANS = [
 
 export default function PricingSection() {
   const { user, isAuthenticated } = useAuth();
-  const { planName, accessStatus } = usePaywall();
+  const { planName, accessStatus, refreshAccessStatus } = usePaywall();
   const [released, setReleased] = useState(false);
   useEffect(() => {
     let active=true;
@@ -129,7 +129,7 @@ export default function PricingSection() {
           </select>
         </div>
 
-        {v2 ? <PlanOptions country={activeCountryCode} locale={locale} access={accessStatus}
+        {v2 ? <PlanOptions refresh={refreshAccessStatus} country={activeCountryCode} locale={locale} access={accessStatus}
           checkout={isAuthenticated ? startPaidPlan : null} busy={Boolean(checkoutBusy)}/> : <>
         {country && hasYearly && <div className="mx-auto mt-4 flex w-fit items-center gap-1 rounded-xl bg-slate-100 p-1">
           <button type="button" onClick={() => setBilling("monthly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "monthly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Monthly</button>

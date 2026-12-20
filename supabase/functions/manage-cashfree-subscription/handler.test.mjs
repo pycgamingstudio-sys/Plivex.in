@@ -5,7 +5,7 @@ const WORKSPACE_A = "workspace-a";
 const WORKSPACE_B = "workspace-b";
 const NOW = "2026-11-14T00:00:00.000Z";
 
-function harness({ role = "admin", workspaceId = WORKSPACE_A, subscriptionWorkspace = WORKSPACE_A, initialCancel = false, barrier = null, gateway = "cashfree", provider = "cashfree", authResult = { data: { user: { id: USER_ID } }, error: null } } = {}) {
+function harness({ version = 1, role = "admin", workspaceId = WORKSPACE_A, subscriptionWorkspace = WORKSPACE_A, initialCancel = false, barrier = null, gateway = "cashfree", provider = "cashfree", authResult = { data: { user: { id: USER_ID } }, error: null } } = {}) {
   const state = { cancel: initialCancel, requestedAt: initialCancel ? "2026-11-13T00:00:00.000Z" : null, updatedAt: null, workspace: subscriptionWorkspace };
   const queryLog = [];
   const createClient = (_url, key) => {
@@ -28,7 +28,7 @@ function harness({ role = "admin", workspaceId = WORKSPACE_A, subscriptionWorksp
             maybeSingle: async () => {
               queryLog.push({ table, filters: { ...filters } });
               if (filters.workspace_id !== state.workspace || filters.gateway !== gateway || filters.provider !== provider) return { data: null, error: null };
-              return { data: { id: "sub-1", expires_at: "2026-12-14T00:00:00Z", cancel_at_period_end: state.cancel, updated_at: state.updatedAt, gateway, provider }, error: null };
+              return { data: { id: "sub-1", plan_version:version, expires_at: "2026-12-14T00:00:00Z", cancel_at_period_end: state.cancel, updated_at: state.updatedAt, gateway, provider }, error: null };
             },
           };
           return q;
@@ -188,4 +188,10 @@ Deno.test("endpoint rejects a null authenticated user even when auth.getUser has
   if (response.status !== 401) throw new Error("Null authenticated user was not rejected");
   if (h.queryLog.length !== 0) throw new Error("Null authenticated user reached profile or subscription lookup");
   if (h.state.cancel !== false) throw new Error("Null authenticated user changed subscription state");
+});
+
+Deno.test("v2 mandates cannot be cancelled by flipping only a local flag", async () => {
+  const h=harness({version:2});
+  const response=await h.request("cancel");
+  if(response.status!==409||h.state.cancel)throw Error("Expected the provider-aware cancellation path");
 });

@@ -33,7 +33,9 @@ export async function paddleApi(path: string, init: RequestInit = {}) {
   const payload = await response.json().catch(() => ({}));
   if (!response.ok) {
     console.error("Paddle API request failed", { status: response.status, error: payload?.error?.code || payload?.error?.type || "provider_error" });
-    throw new Error("Paddle could not create the checkout. Please retry later.");
+    const failure = new Error("Paddle could not create the checkout. Please retry later.");
+    if ([400, 402, 403, 422].includes(response.status)) failure.name="BillingRequestRejected";
+    throw failure;
   }
   return payload;
 }
