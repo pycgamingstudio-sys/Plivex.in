@@ -87,7 +87,7 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
           </span>
           <ChevronDown aria-hidden="true" size={15} className="hidden shrink-0 sm:block" />
         </button>
-        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-3">
           {user?.workspace_id && <WorkspaceSearch key={user.workspace_id} workspaceId={user.workspace_id} features={features} controlsAuthorized={controlsAuthorized} />}
           {ready && choices.length > 0 && <button type="button" aria-label="Quick Create" title="Quick Create" className={control + " rounded-xl border border-primary/20 bg-primary text-primary-foreground shadow-[0_3px_10px_rgba(23,73,216,.2)] hover:bg-primary/90 active:scale-[.97]"} onClick={() => setPanel("create")}><Plus size={20} strokeWidth={2.4} /></button>}
           <ChatLink items={inbox} />

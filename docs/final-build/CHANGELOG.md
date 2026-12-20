@@ -5,3 +5,4 @@
 - Add resumable owner setup, consent, role tour and employee profile
 - Enforce team conversation privacy and isolate consent from feature selection
 - Connect role-gated Messages to workspace, staff profiles and notification centre
+- Polish workspace states and gestures, update hub coverage for six tools

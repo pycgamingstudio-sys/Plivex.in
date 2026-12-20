@@ -71,8 +71,9 @@ test("the Part 8 blueprint is available as a premium, navigable workspace hub", 
     "Capability boundaries",
     "Final acceptance gate",
     "Release and production boundary",
-    "One workforce. Five connected capabilities.",
+    "One workforce. Six connected capabilities.",
   ]) assert.ok(peopleWorkPage.includes(heading), `hub is missing blueprint content: ${heading}`);
+  assert.ok(peopleWorkPage.includes('to: "/workspace/messages"'));
   assert.match(peopleWorkPage, /<details/);
   assert.match(peopleWorkPage, /focus-visible:outline/);
 });

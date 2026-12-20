@@ -5,14 +5,14 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |Phase|State|Evidence|
 |---|---|---|
 |0 Instructions|Recorded|MASTER_PROMPT.md, PLAN.md|
-|1 Design|In progress|910b8d16 and a82e12d5 build green. Remaining polish below|
+|1 Design|Partial|910b8d16 and a82e12d5 build green. Remaining polish below|
 |2 Onboarding|Partial|d63bc458 directory and checkpoint SQL replay green. UI pending checks|
 |3 Messages|Partial|a82e12d5 SQL replay green. Inbox and thread tests pending|
 |4 Plans|Blocked|Separate VERIFIED required|
 |5 QA|Pending|PHONE.md|
 
 ## NEXT STEP
-Check hosted tests on 68-module registry. Continue Phase 1 polish and Phase 3 delivery, attachment and record scope. No live provider configuration.
+Check Visual and browser CI results. Verify message safety and implement missing profile and setup paths. Phase 4 locked.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -30,6 +30,8 @@ Check hosted tests on 68-module registry. Continue Phase 1 polish and Phase 3 de
 - After 56d44735d · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Four new tables. No direct message writes or service role reads. Active profile and membership required. Do not enable in production. Group audience is a snapshot. SQL replays and rolls back in CI. 56d44735 preview green. Global unit suite flagged 3 source contracts around checkbox markup and main element. Isolated consent and preserved scroll markup.
 
 - After a82e12d53 · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Conversation UI lazy loaded. Group membership manually selected or role based. Bell, quiet hours, realtime plus refresh, announcements and replies. No automatic external sends. Record links, push delivery, vault accounting and automatic branch groups remain open. a82e12d5 Global Foundation CI passed including disposable workspace-conversations.integration.sql. CI global unit tests and builds passed through browser step.
+
+- After bfda240b5 · [PR #495](https://github.com/pycgamingstudio-sys/Plivex.in/pull/495) · Undo for pins, bottom sheet touch grip, integer metric animation, 404/500/maintenance/offline surfaces and light People hub. Existing PWA icons preserved. Static server pages require host mapping. bfda240b hosted test expected five hub entries after adding Messages. Updated the count and asserted the real route. Preview and CodeQL passed.
 
 ## UNVERIFIED
 Full feature coverage, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.
