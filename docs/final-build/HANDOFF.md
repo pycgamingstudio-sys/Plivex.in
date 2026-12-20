@@ -8,11 +8,11 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |1 Design|Partial|910b8d16 and a82e12d5 build green. Remaining polish below|
 |2 Onboarding|Partial|d63bc458 directory and checkpoint SQL replay green. UI build green at 2082ab49|
 |3 Messages|Partial|a82e12d5 SQL and e706a327 unit suite green. SQL replay passed at 2082ab49|
-|4 Plans|Blocked|Separate VERIFIED required|
-|5 QA|Pending|PHONE.md|
+|4 Plans and billing|Excluded by owner|Do not work on this phase|
+|5 QA|Partial|a9070b4d passed all five hosted checks including 121 browser tests. PHONE.md remains unverified.|
 
 ## NEXT STEP
-Check test:global browser-dialog contract, Validate onboarding and Global Foundation rollback on head. 0facadb7 passed preview, CodeQL and SQL replay. Its CI and Global Foundation both flagged native confirmation. Consent must sync before provisioning. Alerts require an open tab. UNVERIFIED phone, closed-app push, second workspace, all route/AA/4G checks, legacy screens, email assets, branch sync and remaining translations. Billing remains gated.
+Verify setup-chat-recovery.test.mjs, CI and Validate on the new head. a9070b4d passed all 5 including 121 browser tests. Follow up on device and offline QA, bilingual coverage, accessible routes and closed-app push. Plans and billing excluded by owner. Partial send recovery is in-memory only. Do not deploy.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -43,6 +43,8 @@ Check test:global browser-dialog contract, Validate onboarding and Global Founda
 
 - After 0facadb7 · Replace native confirmation with a keyboard-accessible draft dialog and localize setup controls. Check hosted results on new SHA.
 
+- After a9070b4d · Protect checklist recovery and retry chat attachments without reposting delivered content. Check hosted results on new SHA.
+
 ## UNVERIFIED
 Full feature coverage, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.
 ## Commands
@@ -60,4 +62,4 @@ Read AGENTS.md, enterprise-ui and final-build plans and handoffs.
 Use feature/final-build only. Check head and hosted checks.
 Follow the newest NEXT STEP and commit tested batches.
 Never merge, deploy, log secrets or touch live providers.
-Wait for separate VERIFIED before Phase 4. Update evidence and next step.
+Skip plans and billing per owner. Update evidence and next step.

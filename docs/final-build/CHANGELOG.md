@@ -11,3 +11,4 @@
 - Bind departure to verified team endpoint and restrict atomic profile changes to service role
 - Carry scoped invoice drafts, require saved consent and opt in to quiet-aware background tab alerts
 - Replace native confirmation with a keyboard-accessible draft dialog and localize setup controls
+- Protect checklist recovery and retry chat attachments without reposting delivered content

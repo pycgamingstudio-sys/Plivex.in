@@ -1,3 +1,4 @@
+import { advanceGuide } from "@/lib/setupGuide.mjs"
 import { useEffect, useState } from "react"
 import { guidedInput } from "@/lib/guidedInvoice.mjs"
 import { Link } from "react-router-dom"
@@ -77,6 +78,9 @@ function FirstInvoice({user,tr}) {
   </div>
 }
 export default function FinishSetup({user,profile}) {
+  return <Guide key={user.id+":"+user.workspace_id} user={user} profile={profile}/>
+}
+function Guide({user,profile}) {
   const hi=getLang()==="hi"
   const tr=(en,second)=>hi?second:en
   const staff=user.role!=="admin"
@@ -87,28 +91,38 @@ export default function FinishSetup({user,profile}) {
   const [bill,edit]=useState({name:"",item:"",amount:""})
   const guide=guidedInput(bill,user)
   const [prompt,choose]=useState("")
+  const [attempt,retryLoad]=useState(0)
+  const [saving,busy]=useState(false)
   const [expanded,open]=useState(false)
   useEffect(()=>{
-    set(null);edit({name:"",item:"",amount:""});open(false);warn("")
+    set(null);edit({name:"",item:"",amount:""});warn("")
     let live=true
-    restore(user.id,scope).then(v=>{if(live)set(v)},()=>{if(live){set({});warn(tr("Offline or sync unavailable","सिंक उपलब्ध नहीं है"))}})
+    restore(user.id,scope).then(v=>{if(live)set(v)},()=>{if(live){warn(tr("Offline or sync unavailable","सिंक उपलब्ध नहीं है"))}})
     return ()=>{live=false}
-  },[user.id,scope])
+  },[user.id,scope,attempt])
   const index=staff ? 0 : Math.max(0,Math.min(steps.length-1,Number(state?.index)||0))
   const [key,en,hindi,path]=steps[index]
   useEffect(()=>{if(expanded)milestone(scope,staff?"tour":key,"viewed")},[scope,staff,key,expanded])
   if(state?.finished && !state?.skipped?.length) return null
   if(!expanded) return <button className={btn} onClick={()=>open(true)}>{staff?tr("Your workspace","आपका कार्यक्षेत्र"):tr("Finish setup checklist","सेटअप सूची")} {state?.skipped?.length || ""}</button>
+  if(!state && warning)return <div role="alert" className="space-y-2 rounded-xl border p-3">
+    <p>{warning}</p><button className={btn} onClick={()=>retryLoad(x=>x+1)}>{tr("Retry","दोबारा कोशिश करें")}</button>
+    <button className={btn} onClick={()=>open(false)}>{tr("Close","बंद करें")}</button>
+  </div>
   if(!state)return <div className="h-20 animate-pulse rounded-2xl bg-muted" role="status" aria-label="Loading setup"/>
-  const save=async next=>{await checkpoint(user.id,scope,next);warn("");set(next)}
   const advance=async skip=>{
-    const skipped=(state.skipped||[]).filter(v=>v!==key)
-    if(skip) skipped.push(key)
-    const finished=staff || index===steps.length-1 || state.finished
-    const pending=steps.findIndex(([id])=>skipped.includes(id))
-    await save({finished,index:finished?Math.max(0,pending):index+1,skipped})
-    milestone(scope,staff?"tour":key,skip?"skipped":"completed")
-    if(finished){open(false);if(!state.finished)celebrate(user.workspace_id,tr("Workspace ready","कार्यक्षेत्र तैयार है"))}
+    if(saving)return
+    busy(true)
+    try {
+      const next=advanceGuide(steps.map(([id])=>id),state,index,skip,staff)
+      await checkpoint(user.id,scope,next)
+      set(next)
+      milestone(scope,staff?"tour":key,skip?"skipped":"completed")
+      if(next.finished){
+        open(false)
+        if(!state.finished)celebrate(user.workspace_id,tr("Workspace ready","कार्यक्षेत्र तैयार है"))
+      }
+    } finally {busy(false)}
   }
   return <section className="space-y-3 rounded-2xl border bg-card p-4 text-card-foreground" data-px-page>
     <div className="flex items-center justify-between"><h2 className="font-heading font-bold">{staff?tr("Your workspace","आपका कार्यक्षेत्र"):tr(en,hindi)}</h2>
@@ -117,7 +131,7 @@ export default function FinishSetup({user,profile}) {
     {staff ? <><p>{tr("Use your invited email. Update your name and optional phone under Account → My profile.","आमंत्रित ईमेल से लॉग इन करें। नाम और फ़ोन मेरी प्रोफ़ाइल में बदलें।")}</p>
       <p>{tr("Browser menu → Add to Home screen","ब्राउज़र मेनू → होम स्क्रीन पर जोड़ें")}</p><WorkspaceProfile user={user}/></> :
     <><progress aria-label="Setup" value={index+1} max={steps.length} className="w-full"/>
-      {state.skipped?.length>0 && <div className="flex flex-wrap gap-2">{steps.map(([id,a,b],i)=>state.skipped.includes(id)&&<button className={btn} key={id} onClick={()=>set({...state,index:i})}>{tr(a,b)}</button>)}</div>}
+      {state.skipped?.length>0 && <div className="flex flex-wrap gap-2">{steps.map(([id,a,b],i)=>state.skipped.includes(id)&&<button disabled={saving} className={btn} key={id} onClick={()=>set({...state,index:i})}>{tr(a,b)}</button>)}</div>}
       {key==="data" && <><p>{tr("Start fresh or map CSV / Excel columns. Check Zoho or Tally exports in the dry run first.","नया शुरू करें या CSV / Excel कॉलम मिलाएँ। पहले ड्राई रन देखें।")}</p>
         <button className={btn} onClick={()=>show(!demo)}>{demo?tr("Remove demo","डेमो हटाएँ"):tr("Preview demo","डेमो देखें")}</button>
         {demo && <p>Demo · Neha · 10 × 500 = 5,000 · {tr("Preview only","केवल उदाहरण")}</p>}</>}
@@ -128,7 +142,7 @@ export default function FinishSetup({user,profile}) {
       {key==="intro" && <div className="flex flex-wrap gap-2">{samples.map(pair=><button className={btn} key={pair[0]} onClick={()=>choose(tr(...pair))}>{tr(...pair)}</button>)}{prompt && <p>{tr("Copy into Nova","नोवा में पूछें")} · {prompt}</p>}</div>}
       <Link className={btn} state={key==="invoice" && guide ? {newInvoice:true,guide}:null} to={path}>{tr("Open","खोलें")} · {tr(en,hindi)}</Link>
     </>}
-    <div className="flex flex-wrap gap-2"><ActionButton className="bg-primary text-primary-foreground" run={()=>advance(false)}>{tr("Done","पूरा हुआ")}</ActionButton>
-      {!staff && <ActionButton primary={false} className="border" run={()=>advance(true)}>Baad mein</ActionButton>}</div>
+    <div key={key} className="flex flex-wrap gap-2"><ActionButton disabled={saving} className="bg-primary text-primary-foreground" run={()=>advance(false)}>{tr("Done","पूरा हुआ")}</ActionButton>
+      {!staff && <ActionButton disabled={saving} primary={false} className="border" run={()=>advance(true)}>{tr("Baad mein","बाद में")}</ActionButton>}</div>
   </section>
 }

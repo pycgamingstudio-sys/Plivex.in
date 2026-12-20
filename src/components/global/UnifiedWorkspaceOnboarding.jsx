@@ -1,3 +1,4 @@
+import { restoreSupply } from "@/lib/setupGuide.mjs";
 import SetupConsent from "./SetupConsent";
 import { checkpoint, milestone, restore, validGstin } from "@/lib/setupProgress";
 import { getLang } from "@/lib/i18n";
@@ -40,7 +41,7 @@ export default function UnifiedWorkspaceOnboarding() {
   const [error, setError] = useState("");
   const [consent,setConsent] = useState(false);
   const [marketing,setMarketing] = useState(false);
-  const [supply,setSupply] = useState("both");
+  const [supply,setSupply] = useState(()=>restoreSupply(initial.supply));
   const [sync,setSync] = useState("");
   const [online,setOnline] = useState(navigator.onLine);
   const lock = useRef(false);
@@ -59,7 +60,7 @@ export default function UnifiedWorkspaceOnboarding() {
       setStep(Number.isInteger(s.step) ? Math.min(4,Math.max(0,s.step)) : 0);
       setCountryCode(s.countryCode); setLocaleCode(s.localeCode||""); setBusinessName(s.businessName||"");
       setPhone(s.phone||""); setIndustryId(s.industryId||""); setWorkTypes(Array.isArray(s.workTypes)?s.workTypes:[]);
-      setTaxType(s.taxType||""); setTaxNumber(s.taxNumber||""); setSupply(s.supply||"both"); setMarketing(s.marketing===true);
+      setTaxType(s.taxType||""); setTaxNumber(s.taxNumber||""); setSupply(restoreSupply(s.supply)); setMarketing(s.marketing===true);
     }).catch(()=>{if(active) setSync("Progress is local until sync is available.")});
     return ()=>{active=false;window.removeEventListener("online",update);window.removeEventListener("offline",update)};
   },[scope,user?.id]);
@@ -72,9 +73,9 @@ export default function UnifiedWorkspaceOnboarding() {
   ), [countrySearch]);
 
   useEffect(() => {
-    try { sessionStorage.setItem(draftKey, JSON.stringify({ step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes, industryId })); }
+    try { sessionStorage.setItem(draftKey, JSON.stringify({ step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes, industryId, supply })); }
     catch { /* Setup remains usable when browser storage is unavailable. */ }
-  }, [draftKey, step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes, industryId]);
+  }, [draftKey, step, businessName, countryCode, localeCode, phone, taxType, taxNumber, workTypes, industryId, supply]);
 
   // One primary workspace profile: Freelancer OR Business. Optional modules remain configurable later.
   const chooseWorkType = (type) => {
@@ -85,9 +86,9 @@ export default function UnifiedWorkspaceOnboarding() {
   const next = () => {
     if(step===2 && countryCode==="IN" && (taxType==="GST" || taxNumber.trim()) && !validGstin(taxNumber)) return setError(hi ? "GSTIN का प्रारूप जाँचें" : "Check the 15-character GSTIN format.");
     setError("");
-    if (step === 0 && !country) return setError("Choose the country where your business is based.");
-    if (step === 1 && !businessName.trim()) return setError("Please enter your business or professional workspace name.");
-    if (step === 3 && workTypes.length === 0) return setError("Choose Freelancer or Business to personalize your workspace.");
+    if (step === 0 && !country) return setError(tr("Choose the country where your business is based.","वह देश चुनें जहाँ आपका व्यवसाय है।"));
+    if (step === 1 && !businessName.trim()) return setError(tr("Please enter your business or professional workspace name.","व्यवसाय या कार्यक्षेत्र का नाम भरें।"));
+    if (step === 3 && workTypes.length === 0) return setError(tr("Choose Freelancer or Business to personalize your workspace.","फ्रीलांसर या व्यवसाय चुनें।"));
     milestone(scope, step, "completed");
     if(step===2 && !taxNumber.trim()) milestone(scope,"registration","skipped");
     checkpoint(user.id,scope,{...snapshot,step:step+1}).then(()=>setSync(""),e=>setSync(e.message));

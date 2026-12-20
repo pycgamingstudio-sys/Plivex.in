@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react"
 import { useSearchParams } from "react-router-dom"
 import { supabase as db } from "@/api/backendClient"
 import { useAuth } from "@/lib/AuthContext"
-import { flags, roomLabel, noticeKey } from "@/lib/teamInbox.mjs"
+import { flags, roomLabel, noticeKey, sendParts } from "@/lib/teamInbox.mjs"
 import { ChatExtras, ExtrasPicker, attach } from "@/components/workspace/ChatExtras"
 import { ActionButton } from "@/components/ui/Experience"
 
@@ -111,18 +111,37 @@ function Thread({room,user,people,privileged,enabled}){
     },150)
     return ()=>{live=false;clearTimeout(timer)}
   },[room.id,user.id,max,version,query])
+  const [sending,setSending]=useState(false)
+  const [partial,setPartial]=useState(false)
+  const progress=useRef({})
+  function resetComposer(){
+    progress.current={}
+    setPartial(false)
+    if(files.current)files.current.value=""
+    choose(null)
+    nonce.current=null;write("");respond(null);edit(null);search("");refresh()
+  }
   async function send(){
+    if(sending)return
+    setSending(true)
+    try {await deliver()}
+    catch(error){
+      if(progress.current.id)setPartial(true)
+      throw error
+    } finally {setSending(false)}
+  }
+  async function deliver(){
     if(editing)await act(editing,"edit",draft)
     else {
       nonce.current ||= crypto.randomUUID()
       const file=files.current?.files?.[0]
       if(file && (!file.size || file.size>1048576 || !["image/png","image/jpeg","application/pdf"].includes(file.type)))throw new Error("Choose a PNG, JPEG or PDF up to 1 MB")
-      const mid=await rpc("post_team_message",{room:room.id,client_id:nonce.current,content:draft,parent_id:reply})
-      await attach(mid,file,record)
-      if(files.current)files.current.value=""
-      choose(null)
+      await sendParts(progress.current,
+        ()=>rpc("post_team_message",{room:room.id,client_id:nonce.current,content:draft,parent_id:reply}),
+        mid=>attach(mid,file,null),
+        mid=>attach(mid,null,record))
     }
-    nonce.current=null;write("");respond(null);edit(null);search("");refresh()
+    resetComposer()
   }
   function download(){
     if(!announcement)return
@@ -153,8 +172,8 @@ function Thread({room,user,people,privileged,enabled}){
           {own && <small>{statuses.some(r=>r.read_at)?"Read":statuses.length?"Delivered":"Sent"}
           {announcement && enabled.includes("messages.read_reports") && " · "+statuses.filter(r=>r.read_at).length+" read · "+statuses.filter(r=>r.acknowledged_at).length+" acknowledged"}</small>}
           <div className="flex flex-wrap gap-1">
-            {!announcement && <button className={button} onClick={()=>{respond(m.id);edit(null);nonce.current=null}}>Reply</button>}
-            {own && !announcement && Date.now()-Date.parse(m.created_at)<900000 && <button className={button} onClick={()=>{edit(m.id);respond(null);write(m.body)}}>Edit</button>}
+            {!announcement && <button disabled={sending||partial} className={button} onClick={()=>{respond(m.id);edit(null);nonce.current=null}}>Reply</button>}
+            {own && !announcement && Date.now()-Date.parse(m.created_at)<900000 && <button disabled={sending||partial} className={button} onClick={()=>{edit(m.id);respond(null);write(m.body)}}>Edit</button>}
             {own && <ActionButton primary={false} run={async()=>{await act(m.id,"delete");refresh()}}>Delete</ActionButton>}
             {!own && (announcement ? <ActionButton run={async()=>{await act(m.id,"ack");refresh()}}>{statuses.some(s=>s.user_id===user.id&&s.acknowledged_at)?"Acknowledged":"Got it"}</ActionButton> :
              <ActionButton primary={false} run={async()=>{await act(m.id,"react","👍");refresh()}}>👍 React</ActionButton>)}
@@ -164,10 +183,16 @@ function Thread({room,user,people,privileged,enabled}){
       </li>
     })}</ol>
     {(!announcement||privileged)&&<div className="space-y-2">
+      {partial && <div role="status" className="rounded-xl border p-3">
+        <p>Text sent. Retry the remaining attachment or record without sending the text again.</p>
+        <button className={button} disabled={sending} onClick={resetComposer}>Discard remaining extras</button>
+      </div>}
+      <fieldset disabled={sending||partial} className="min-w-0 space-y-2">
       {(reply||editing)&&<button className={button} onClick={()=>{respond(null);edit(null);write("");nonce.current=null}}>Cancel {reply?"reply":"edit"}</button>}
       {!editing && <ExtrasPicker workspace={user.workspace_id} files={files} record={record} choose={choose} enabled={enabled.includes("messages.record_links")}/>}
       <textarea className={field} aria-label="Message" value={draft} maxLength={4000} onChange={e=>{write(e.target.value);nonce.current=null}}/>
-      <ActionButton className={primary} disabled={!draft.trim()} run={send}>{editing?"Save edit":"Send"}</ActionButton>
+      </fieldset>
+      <ActionButton key={partial?"retry":"send"} className={primary} disabled={sending||!draft.trim()} run={send}>{partial?"Retry extras":editing?"Save edit":"Send"}</ActionButton>
     </div>}
   </div>
 }

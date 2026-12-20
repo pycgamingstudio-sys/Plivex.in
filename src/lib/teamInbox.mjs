@@ -20,3 +20,15 @@ export function newAlerts(previous,rows){
   if(!previous)return []
   return rows.filter(x=>!x.silent && Number(x.unread)>Number(previous.find(y=>y.room===x.room && y.sender===x.sender)?.unread||0))
 }
+
+// Keep the server message ID when a later step fails. A retry only resumes
+// unfinished work, including when the file succeeded before a card failed.
+export async function sendParts(progress,post,upload,link) {
+  if(!progress.id)progress.id=await post()
+  if(!progress.id)throw new Error("Message not confirmed. Please retry.")
+  if(!progress.uploaded){
+    await upload(progress.id)
+    progress.uploaded=true
+  }
+  await link(progress.id)
+}
