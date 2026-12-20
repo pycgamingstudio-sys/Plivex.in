@@ -1,22 +1,28 @@
-const PAID_PLANS = new Set(["basic", "pro", "enterprise"]);
+const PAID_PLANS = new Set(["basic", "pro", "enterprise", "plus", "business"]);
 const PUBLIC_PATHS = new Set([
   "/login", "/register", "/forgot-password", "/reset-password", "/about",
   "/features", "/pricing", "/contact-us", "/privacy-policy", "/terms-of-service",
   "/terms-and-conditions", "/cancellation-and-refund", "/refund-and-cancellation",
-  "/supplier-portal", "/payment-result",
+  "/supplier-portal", "/payment-result", "/customer-portal", "/sign-in",
 ]);
 
 export function isWorkspaceBrandingPath(pathname) {
   const path = pathname.toLowerCase().replace(/\/+$/, "") || "/";
-  return !PUBLIC_PATHS.has(path) && !/^\/(i|sign|supplier-onboarding)(\/|$)/.test(path);
+  return !PUBLIC_PATHS.has(path) && !/^\/(i|sign|supplier-onboarding|unsubscribe|lead-form|sign-contract)(\/|$)/.test(path);
 }
 
 export function resolveBrandingPlan({ plan, expiresAt, verified = false, now = Date.now() } = {}) {
   if (!verified || !PAID_PLANS.has(plan)) return "free";
   const expiry = Date.parse(expiresAt || "");
   if (!Number.isFinite(expiry) || expiry <= now) return "free";
-  // Both billing providers store Enterprise yearly as a Pro entitlement.
-  return plan === "enterprise" ? "pro" : plan;
+  return plan;
+}
+
+export function planArtwork(plan, variant, size, fallback) {
+  if (plan === "enterprise" || plan === "business") return `/plan-branding/${plan}-transparent-192.webp`;
+  if (!PAID_PLANS.has(plan)) return fallback;
+  const asset = plan === "plus" ? "basic" : plan;
+  return `/plan-branding/${asset}-${variant}-${size}.webp`;
 }
 
 export const FEATURE_ALIASES = Object.freeze({ gstr1: "gstr1_export", team_management: "team" });

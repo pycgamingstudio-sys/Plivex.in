@@ -8,7 +8,7 @@ export function normalizeAccessStatus(data, profileCreatedAt) {
   const tier = String(data.plan || data.tier || "").toLowerCase();
   return {
     ...data,
-    plan: ["basic", "pro", "enterprise"].includes(tier) ? tier : "free",
+    plan: data.planVersion === 2 && ["plus","business"].includes(tier) ? tier : ["basic", "pro", "enterprise"].includes(tier) ? tier : "free",
     limits: data.limits || {},
     usage: data.usage || {},
     features: data.features || {},
