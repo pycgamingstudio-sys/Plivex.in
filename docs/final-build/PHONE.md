@@ -6,12 +6,12 @@ All checks below are UNVERIFIED. Use synthetic records.
 4. Check success vibration and disable it
 5. Double tap a slow save and check one result
 6. Try failed action and recovery
-7. Drag a sheet and try keyboard dismissal
+7. Drag a sheet. Open My profile and Leave workspace, then press Escape twice. Check that only the inner dialog closes first and focus returns to the trigger.
 8. Check focus, contrast and 360 px width
 9. Check offline and reconnect
 10. Start Hindi and English onboarding
 11. Review country and currency lock
-12. Skip and resume optional steps
+12. Skip and resume optional steps. Simulate offline recovery before editing. Check step announcements and the Privacy and Terms links.
 13. Preview an invoice and check tier-free PDF
 14. Check first invoice time and one-time feedback
 15. Join as invited employee without setup

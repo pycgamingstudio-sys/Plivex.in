@@ -12,7 +12,7 @@ Keep all changes on feature/final-build. Base d944364269df3eb8ba5ae118875475b052
 |5 QA|Partial|a9070b4d passed all five hosted checks including 121 browser tests. PHONE.md remains unverified.|
 
 ## NEXT STEP
-Check all hosted workflows, including the seven-country consent links and progress bar. bccf6f7b reconciled main and moved only unpublished self-leave to 20261220163000. Verify failed main backup ledger comparison (50635232555), production authorization, target and applied versions before rollout. Exclude billing. Device and background push, second workspace, route coverage, performance, email assets and full AA remain unverified.
+Check latest 5 workflows and review RELEASE.md. 24e04c79 preview and CodeQL green. CI blocked by main tag attribute order, fixed and 3 mobile scroll assertions passed in isolation. Production backup check 50635232555 requires a fresh backup. No release without owner confirmation. Keep plans and billing out.
 
 ## Decisions
 - #1749D8 and pressed #123BB0 on white with rounded light tints and no gradients or top stripes for visual consistency.
@@ -46,6 +46,8 @@ Check all hosted workflows, including the seven-country consent links and progre
 - After a9070b4d · Protect checklist recovery and retry chat attachments without reposting delivered content. Check hosted results on new SHA.
 
 - After bccf6f7b · Isolate nested profile dialogs and improve mobile setup focus, contrast and progress announcements. Check hosted results on new SHA.
+
+- After 24e04c79 · Preserve mobile scroll markup and document release dependencies and recovery checks. Check hosted results on new SHA.
 
 ## UNVERIFIED
 Full feature coverage, phone, 4G, accountant and provider testing. No local checkout. GitHub-only batches.

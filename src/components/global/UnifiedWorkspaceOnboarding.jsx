@@ -163,7 +163,7 @@ export default function UnifiedWorkspaceOnboarding() {
   };
 
   return (
-    <main lang={hi?"hi":"en"} className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F7FAFF] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5" onChangeCapture={()=>{changed.current=true}} onClickCapture={()=>{changed.current=true}}>
+    <main className="plivex-onboarding flex h-[100dvh] min-h-0 w-full items-start justify-center overflow-y-auto overscroll-y-contain bg-[#F7FAFF] px-3 py-3 text-slate-900 sm:h-[100dvh] sm:min-h-0 sm:overflow-hidden sm:py-10 sm:grid sm:place-items-center sm:px-5" lang={hi?"hi":"en"} onChangeCapture={()=>{changed.current=true}} onClickCapture={()=>{changed.current=true}}>
       <section className="plivex-onboarding-card mx-auto flex h-auto min-h-[calc(100dvh-1.5rem)] w-full max-w-3xl flex-col overflow-visible rounded-[26px] border border-[#E8E7EF] bg-white shadow-[0_24px_80px_rgba(36,20,74,0.10)] sm:overflow-hidden sm:h-[min(780px,calc(100dvh-5rem))] sm:min-h-0">
         <header className="shrink-0 border-b border-slate-100 bg-white px-5 py-5 sm:px-8">
           <div className="flex items-center justify-between gap-3">
