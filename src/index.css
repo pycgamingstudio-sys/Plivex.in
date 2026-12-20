@@ -710,3 +710,16 @@ button, a, [role="button"], input[type="checkbox"], input[type="radio"] {
 .ui-page :where(a, button, input, select, textarea, [tabindex]):focus-visible,
 .ui-panel:focus-visible { outline: 3px solid hsl(var(--ring)); outline-offset: 2px; }
 .ui-page button.bg-primary:active { background-color: var(--plivex-brand-hover); color: white; }
+
+[data-loader-plan="plus"] {
+  --plivex-shine-edge: rgba(165, 190, 224, .28);
+  --plivex-shine-core: #f3fbff;
+}
+[data-loader-plan="business"] {
+  --plivex-shine-edge: rgba(255, 130, 138, .2);
+  --plivex-shine-core: #ffefef;
+}
+[data-loader-plan="enterprise"] {
+  --plivex-shine-edge: rgba(224, 170, 74, .32);
+  --plivex-shine-core: #fff3c4;
+}

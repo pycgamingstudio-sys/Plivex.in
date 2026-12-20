@@ -106,8 +106,22 @@ test("transient failure retains only bounded same-workspace branding, never enti
 });
 
 test("paid artwork resolves to the approved files in every context", () => {
-  for (const [tier, asset] of Object.entries({plus:"basic-transparent-192.webp",pro:"pro-transparent-192.webp",business:"business.png",enterprise:"enterprise.png"})) {
+  for (const [tier, asset] of Object.entries({plus:"basic-transparent-192.webp",pro:"pro-transparent-192.webp",business:"business-transparent-192.webp",enterprise:"enterprise-transparent-192.webp"})) {
     assert.equal(planArtwork(tier,"transparent",192),"/plan-branding/"+asset);
     assert.ok(readFileSync(new URL("../../../public/plan-branding/"+asset,import.meta.url)).length);
+  }
+});
+
+test("all four paid loaders follow the verified workspace and clear on expiry", () => {
+  for (const plan of ["plus","pro","business","enterprise"]) {
+    const status = normalizeAccessStatus({plan,planVersion:2,expiresAt});
+    const snapshot = {scope:workspace,brandingStatus:status,brandingUntil:Date.parse(expiresAt)};
+    const visible = (scope, time) => resolveBrandingPlan({...brandingAccessForScope(snapshot,scope,time),verified:true,now:time});
+    assert.equal(visible(workspace,now),plan);
+    assert.equal(visible(anotherWorkspace,now),"free");
+    assert.equal(visible(workspace,Date.parse(expiresAt)),"free");
+  }
+  for (const path of ["/sign-in","/customer-portal","/lead-form/x","/sign-contract/x","/unsubscribe/x"]) {
+    assert.equal(isWorkspaceBrandingPath(path),false);
   }
 });

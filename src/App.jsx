@@ -3,7 +3,7 @@ import { BrandedDialogProvider } from "@/components/ui/branded-dialog"
 import { useToast } from "@/components/ui/use-toast"
 import { lazy, Suspense, useEffect } from "react"
 import LanguagePrompt from "@/components/LanguagePrompt"
-import PlivexLoadingScreen from "@/components/PlivexLoadingScreen"
+import PlivexLoadingScreen, { WorkspaceEntryMark } from "@/components/PlivexLoadingScreen"
 import PlivexLogoLoader from "@/components/PlivexLogoLoader"
 import AppErrorBoundary from "@/components/AppErrorBoundary"
 import PlanFeatureIcon from "@/components/PlanFeatureIcon"
@@ -84,6 +84,7 @@ const PublicSignaturePage = lazy(() => import("./pages/PublicSignaturePage"));
 const PublicSupplierOnboardingPage = lazy(() => import("./pages/PublicSupplierOnboardingPage"));
 
 const AuthenticatedApp = () => {
+  const { planLoading } = usePaywall();
   const { isLoadingAuth, isLoadingPublicSettings, authError, navigateToLogin, isAuthenticated, user, logout } = useAuth();
 
   const { pathname } = useLocation();
@@ -144,8 +145,12 @@ const AuthenticatedApp = () => {
   // All supported countries use the same Main Workspace routes. Country only selects regional settings.
 
   // Render the shared application routes
+  const workspaceEntry = pathname === "/" || pathname === "/dashboard" || pathname.startsWith("/workspace/");
   return (
     <>
+      {workspaceEntry && isAuthenticated && user?.workspace_id && (
+        <WorkspaceEntryMark key={JSON.stringify([user.id,user.workspace_id])} pending={planLoading} />
+      )}
       <Routes>
       <Route path="/sign-in" element={<Navigate to="/login" replace />} />
       <Route path="/login" element={<Login />} />

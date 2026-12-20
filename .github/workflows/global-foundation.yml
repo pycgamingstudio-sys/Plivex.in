@@ -391,7 +391,39 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218230000_main_workspace_invoice_payment_country_context.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/tests/workspace-country-role-matrix.integration.sql
 
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Verify disposable Supabase signups, email confirmation and team invitations
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+          PGDATABASE: plivex_migration_replay
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          export QA_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$QA_SECRET"
+          createdb plivex_auth_test
+          psql -X -v ON_ERROR_STOP=1 -d plivex_auth_test -c 'create schema if not exists auth'
+          docker run -d --name qa-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1.22.3
+          docker run -d --name qa-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:3000 -e GOTRUE_DB_DRIVER=postgres \
+            -e GOTRUE_DB_DATABASE_URL="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/plivex_auth_test?sslmode=disable&search_path=auth" \
+            -e GOTRUE_JWT_SECRET="$QA_SECRET" -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
+            -e GOTRUE_SMTP_HOST=127.0.0.1 -e GOTRUE_SMTP_PORT=1025 -e GOTRUE_SMTP_ADMIN_EMAIL=auth@example.test \
+            -e GOTRUE_RATE_LIMIT_EMAIL_SENT=20 -e GOTRUE_MAILER_AUTOCONFIRM=false supabase/gotrue:v2.170.0
+          docker run -d --name qa-rest --network host -e PGRST_SERVER_HOST=127.0.0.1 \
+            -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
+            -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
+          curl -fsS --retry 12 --retry-connrefused --retry-delay 1 http://127.0.0.1:9999/health || { docker logs qa-auth; exit 1; }
+          node scripts/verify-team-signup.mjs
+
       - name: Always stop disposable databases
         if: always()
         run: |
-          docker rm --force plivex-global-remote plivex-global-candidate || true
+          docker rm --force qa-auth qa-rest qa-mail plivex-global-remote plivex-global-candidate || true

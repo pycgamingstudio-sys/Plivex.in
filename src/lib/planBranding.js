@@ -3,12 +3,12 @@ const PUBLIC_PATHS = new Set([
   "/login", "/register", "/forgot-password", "/reset-password", "/about",
   "/features", "/pricing", "/contact-us", "/privacy-policy", "/terms-of-service",
   "/terms-and-conditions", "/cancellation-and-refund", "/refund-and-cancellation",
-  "/supplier-portal", "/payment-result",
+  "/supplier-portal", "/payment-result", "/customer-portal", "/sign-in",
 ]);
 
 export function isWorkspaceBrandingPath(pathname) {
   const path = pathname.toLowerCase().replace(/\/+$/, "") || "/";
-  return !PUBLIC_PATHS.has(path) && !/^\/(i|sign|supplier-onboarding)(\/|$)/.test(path);
+  return !PUBLIC_PATHS.has(path) && !/^\/(i|sign|supplier-onboarding|unsubscribe|lead-form|sign-contract)(\/|$)/.test(path);
 }
 
 export function resolveBrandingPlan({ plan, expiresAt, verified = false, now = Date.now() } = {}) {
@@ -19,7 +19,7 @@ export function resolveBrandingPlan({ plan, expiresAt, verified = false, now = D
 }
 
 export function planArtwork(plan, variant, size, fallback) {
-  if (plan === "enterprise" || plan === "business") return `/plan-branding/${plan}.png`;
+  if (plan === "enterprise" || plan === "business") return `/plan-branding/${plan}-transparent-192.webp`;
   if (!PAID_PLANS.has(plan)) return fallback;
   const asset = plan === "plus" ? "basic" : plan;
   return `/plan-branding/${asset}-${variant}-${size}.webp`;
