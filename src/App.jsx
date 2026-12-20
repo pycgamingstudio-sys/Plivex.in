@@ -76,6 +76,7 @@ const WorkspaceTasks = lazy(() => import("./components/workspace/tasks/Workspace
 const WorkspaceEntityConsolidation = lazy(() => import("./components/workspace/WorkspaceEntityConsolidation"));
 const DeveloperDocs = lazy(() => import("./pages/DeveloperDocs"));
 const ReminderCentre = lazy(() => import("./components/invoice/ReminderCentre"));
+const TeamMessages = lazy(() => import("./pages/TeamMessages"));
 const WorkspaceApps = lazy(() => import("./pages/WorkspaceApps"));
 const WorkspacePlatformPage = lazy(() => import("./pages/WorkspacePlatformPage"));
 const NovaPage = lazy(() => import("./pages/NovaPage"));
@@ -192,6 +193,7 @@ const AuthenticatedApp = () => {
         </Route>
         <Route element={<TrialGate />}>
           <Route element={<RoleGuard />}>
+            <Route path="/workspace/messages" element={<WorkspaceSection title="Messages"><TeamMessages /></WorkspaceSection>} />
             <Route path="/workspace/tasks" element={<HomeGate workspacePage={<WorkspaceTasks />} workspaceTitle="Projects & Tasks" menuSection="home" />} />
             <Route path="/workspace/people-work" element={<WorkspaceSection title="People & Work"><WorkspacePeopleWork /></WorkspaceSection>} />
             <Route path="/workspace/approvals" element={<WorkspaceSection title="Approvals"><WorkspaceApprovals /></WorkspaceSection>} />

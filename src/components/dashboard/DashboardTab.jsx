@@ -1,4 +1,5 @@
 import ReminderCentre from "@/components/invoice/ReminderCentre";
+import FinishSetup from "@/components/workspace/FinishSetup";
 import HomePins from "./HomePins";
 import { preferenceKey } from "./homePreferences";
 import { useModuleDirectory } from "@/lib/useModuleDirectory";
@@ -131,6 +132,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
         </button>}
       </div>
 
+      {user?.workspace_id && <FinishSetup key={pinsKey} user={user} profile={profile} />}
       {pct < 100 && isAdmin && (
       <div className="plivex-review-profile plivex-hover-lift overflow-hidden rounded-2xl border border-blue-200 bg-blue-50 p-5 text-[#123BB0] shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-4">

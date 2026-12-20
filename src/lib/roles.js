@@ -21,6 +21,7 @@ const ROUTE_PERMISSIONS = {
 // These screens can be opened by the roles that use them. Record reads and
 // every mutation still use the server's Team permissions and scope checks.
 const MODULE_ROUTE_ROLES = {
+  "/workspace/messages": ROLE_ORDER,
   "/workspace/tasks": ROLE_ORDER,
   "/workspace/hr": ROLE_ORDER,
   "/workspace/contracts": ["manager", "accountant"],

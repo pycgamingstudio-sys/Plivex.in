@@ -48,6 +48,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     }, session);
 
     let submission;
+    let rejectConsent = countryCode === 'IN';
     let quotation;
     const tasks = [];
     const attendance=[];
@@ -86,6 +87,10 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         }});
       }
       const respond = json => route.fulfill({ json, headers: { "access-control-allow-origin": "*" } });
+      if (path === "/rest/v1/workspace_setup_progress" && request.method()==="POST" && request.postDataJSON()?.state?.consent && rejectConsent) {
+        rejectConsent=false;
+        return route.fulfill({ status:403, json:{message:"Fixture unavailable"},headers:{"access-control-allow-origin":"*"} });
+      }
       if (path === "/auth/v1/user") return respond(user);
       if (path === "/rest/v1/profiles") return respond(submission ? {
         id: user.id, role, workspace_id: workspaceId, full_name: submission.businessName,
@@ -305,10 +310,16 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       return respond([]);
     });
 
+    if (countryCode==="IN") {
+      await page.setViewportSize({width:360,height:800});
+      await page.emulateMedia({reducedMotion:"reduce"});
+    }
     await page.goto("/");
     await expect(page.getByRole("heading", { name: "Choose your country." })).toBeVisible();
     await page.getByRole("button", { name: "Skip · Continue in English", exact: true }).click();
     await page.getByRole("button", { name: new RegExp(`^${countryName} ${currency}`) }).click();
+    const setupProgress = page.getByRole("progressbar", {name:"Setup progress"});
+    await expect(setupProgress).toHaveAttribute("aria-valuenow","1");
     const next = page.getByRole("button", { name: "Continue", exact: true });
     await next.click();
     await page.getByRole("textbox", { name: /Business or professional name/ }).fill(`Fixture ${countryCode}`);
@@ -323,8 +334,24 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     if (template) await page.getByLabel("Industry template").selectOption(template[0]);
     await next.click();
     await expect(page.getByRole("heading", { name: "Your workspace is ready to be created." })).toBeVisible();
+    if(countryCode==="IN"){
+      expect(await page.evaluate(()=>window.matchMedia("(prefers-reduced-motion: reduce)").matches)).toBe(true);
+      expect(await page.locator(".plivex-onboarding").evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true);
+      await page.setViewportSize({width:1365,height:900});
+    }
+    await expect(setupProgress).toHaveAttribute("aria-valuenow","5");
+    await expect(page.getByRole("link",{name:"Privacy Policy",exact:true})).toHaveAttribute("href","/privacy-policy");
+    await expect(page.getByRole("link",{name:"Terms",exact:true})).toHaveAttribute("href","/terms-of-service");
     const provisioned = page.waitForResponse(response => response.url().endsWith("/functions/v1/ensure-owner-role") && response.request().method() === "POST");
     const hydrated = page.waitForResponse(response => new URL(response.url()).pathname === "/rest/v1/workspace_settings");
+    await expect(page.getByRole("button", { name: "Create my workspace" })).toBeDisabled();
+    await page.getByRole("checkbox", { name: /I agree to the Terms/ }).check();
+    await expect(page.getByRole("checkbox", { name: /Email me offers/ })).not.toBeChecked();
+    if(countryCode==="IN"){
+      await page.getByRole("button", { name: "Create my workspace" }).click();
+      await expect(page.getByRole("alert").filter({hasText:"Progress not synced"})).toBeVisible();
+      expect(submission).toBeUndefined();
+    }
     await page.getByRole("button", { name: "Create my workspace" }).click();
     expect((await provisioned).ok()).toBe(true);
     expect(submission).toMatchObject({
@@ -489,7 +516,7 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
       await page.getByText("Create message template", { exact: true }).click();
       await page.getByLabel("Template name", { exact: true }).fill("Retail launch template");
       await page.getByLabel("Subject").fill("Retail launch");
-      await page.getByLabel("Message").fill("New collection available.");
+      await page.getByRole("textbox", { name: "Message", exact: true }).fill("New collection available.");
       await page.getByRole("button",{name:"Save template"}).click();
       await page.getByLabel("Campaign name").fill("Retail launch");
       await page.locator('select[name="audience"]').selectOption({label:"Retail launch audience"});

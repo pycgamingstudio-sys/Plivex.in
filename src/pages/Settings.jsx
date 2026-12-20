@@ -1,3 +1,4 @@
+import { MotionSettings } from "@/components/ui/Experience";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { SUPPORTED_CURRENCIES } from "@/lib/currency";
 import { backend as db, APP_EDITION, isUnifiedBuild } from '@/api/backendClient';
@@ -45,6 +46,7 @@ export default function Settings() {
       <div className="mt-4 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03)]">
         <p className="text-sm font-semibold text-foreground">Language</p>
         <p className="mb-3 mt-1 text-xs text-muted-foreground">Choose the language of the app. You can change it any time in Settings.</p>
+        <MotionSettings />
         <LanguageSwitcher showHindi={APP_EDITION !== "global"} />
       </div>
       <div className="mt-4"><WorkspaceCountrySettings lockCountry={true} /></div>

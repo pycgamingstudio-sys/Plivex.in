@@ -24,9 +24,9 @@ export default function PageNotFound({}) {
         <div className="min-h-screen flex items-center justify-center p-6 bg-slate-50">
             <div className="max-w-md w-full">
                 <div className="text-center space-y-6">
-                    {/* 404 Error Code */}
+                    <img src="/plivex-loading-logo.png" alt="Plivex" height="64" width="64" className="mx-auto"/>
                     <div className="space-y-2">
-                        <h1 className="text-7xl font-light text-slate-300">404</h1>
+                        <h1 className="text-6xl font-heading font-bold text-primary">404</h1>
                         <div className="h-0.5 w-16 bg-slate-200 mx-auto"></div>
                     </div>
                     
@@ -41,7 +41,7 @@ export default function PageNotFound({}) {
                     </div>
                     
                     {/* Admin Note */}
-                    {isFetched && authData.isAuthenticated && authData.user?.role === 'admin' && (
+                    {isFetched && authData?.isAuthenticated && authData.user?.role === 'admin' && (
                         <div className="mt-8 p-4 bg-slate-100 rounded-lg border border-slate-200">
                             <div className="flex items-start space-x-3">
                                 <div className="flex-shrink-0 w-5 h-5 rounded-full bg-orange-100 flex items-center justify-center mt-0.5">

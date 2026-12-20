@@ -1,3 +1,5 @@
+import { toast } from "@/components/ui/use-toast"
+import { ToastAction } from "@/components/ui/toast"
 import { useState } from "react"
 import { Link } from "react-router-dom"
 import { Lock, Pin } from "lucide-react"
@@ -22,6 +24,13 @@ export default function HomePins({ storageKey, items, openPaywall }) {
     try {
       localStorage.setItem(storageKey, JSON.stringify(next))
       setTemporary(false)
+      toast({title:"Pinned apps updated",action:<ToastAction altText="Undo pinned apps change" onClick={()=>{
+        try {
+          if(localStorage.getItem(storageKey)!==JSON.stringify(next))return
+          localStorage.setItem(storageKey,JSON.stringify(ids))
+          setSaved(ids)
+        } catch {setTemporary(true)}
+      }}>Undo</ToastAction>})
     } catch { setTemporary(true) }
   }
   return <div>

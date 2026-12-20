@@ -1,0 +1,17 @@
+# Branch changes
+- Recorded the scope, gated work plan and phone checks.
+- Add scoped workspace marks, motion settings and keyboard feedback
+- Audit provisioning and notifications, isolate setup progress and employee directory
+- Add resumable owner setup, consent, role tour and employee profile
+- Enforce team conversation privacy and isolate consent from feature selection
+- Connect role-gated Messages to workspace, staff profiles and notification centre
+- Polish workspace states and gestures, update hub coverage for six tools
+- Bind chat record cards to source visibility and account for private file bytes
+- Scope campaign field test and enforce confirmed self-leave with membership and privacy tests
+- Bind departure to verified team endpoint and restrict atomic profile changes to service role
+- Carry scoped invoice drafts, require saved consent and opt in to quiet-aware background tab alerts
+- Replace native confirmation with a keyboard-accessible draft dialog and localize setup controls
+- Protect checklist recovery and retry chat attachments without reposting delivered content
+- Reconcile Home and Apps with main. Reserve a distinct timestamp for self-leave and update replay and rollback paths.
+- Isolate nested profile dialogs and improve mobile setup focus, contrast and progress announcements
+- Preserve mobile scroll markup and document release dependencies and recovery checks

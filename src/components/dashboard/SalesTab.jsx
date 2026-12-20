@@ -8,6 +8,7 @@ import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
 import { downloadPdfFile } from "@/lib/pdfFileActions";
 import { useToast } from "@/components/ui/use-toast";
+import { celebrate } from "@/lib/identity.mjs";
 import { useAuth } from "@/lib/AuthContext";
 import QuotationModal from "@/components/dashboard/sales/QuotationModal.jsx";
 import { backend as db } from '@/api/backendClient';
@@ -54,6 +55,12 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
   const [statusFilter, setStatusFilter] = useState("all");
   const [page, setPage] = useState(1);
   const [expanded, setExpanded] = useState(null);
+  const [requestedInvoice, clearRequested] = useState(() => new URLSearchParams(window.location.search).get("invoice"));
+  useEffect(() => {
+    const available=requestedInvoice && invoices.find(row=>row.id===requestedInvoice);
+    if(!available)return;
+    setSub("invoices"); setExpanded(available.id); setQ(available.number || ""); setPage(1); clearRequested(null);
+  }, [requestedInvoice, invoices]);
   const [confirmDialog, setConfirmDialog] = useState(null);
   const [reminderDialog, setReminderDialog] = useState(null);
   const [paymentDialog, setPaymentDialog] = useState(null);
@@ -96,6 +103,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
         outstandingAmount: Number(data.outstanding_amount), payments: [payment, ...(item.payments || [])],
       } : item));
       setPaymentDialog(null);
+      celebrate(user?.workspace_id, "First payment recorded");
       toast({ title: "Payment recorded", description: `${amountInRecordedCurrency(payment.amount, payment.currencyCode)} received for invoice ${record.number}.` });
     } catch (error) {
       toast({ title: "Payment could not be recorded", description: error?.message || "Review the details and try again.", variant: "destructive" });

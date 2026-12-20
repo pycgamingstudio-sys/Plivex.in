@@ -1,10 +1,13 @@
 import { renderDocumentPages } from "@/lib/documentPages";
 import { documentTax, indiaPreview } from "@/lib/documentTax";
 import PdfActionButton from "@/components/PdfActionButton";
+import { milestone } from "@/lib/setupProgress";
 import PdfShareDialog from "@/components/PdfShareDialog";
 import usePdfShare from "@/lib/usePdfShare";
 import { downloadPdfFile, sharePreparedPdf } from "@/lib/pdfFileActions";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
+import DraftChoice from "@/components/workspace/DraftChoice";
+import { acceptGuide } from "@/lib/guidedInvoice.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, dateLabel, computeTotal, normalizePhone } from "@/lib/invoice-document-utils.js";
 import { INVOICE_WIDTH, InvoicePreview } from "@/components/invoice/InvoicePreview.jsx";
@@ -411,6 +414,7 @@ export default function Home() {
     const taxValue = globalTaxCalculation?.ok ? globalTaxCalculation.taxMinor / 100
       : Math.round(Math.max(0, total - preTax) * 100) / 100;
     const savedInvoice = await saveInvoiceToServer({ ...invoiceForPreview, total, taxValue }, { issueInvoice });
+    if (savedInvoice?.id) milestone(user?.workspace_id,"invoice","first_invoice_created");
     if ((issueInvoice || !isGlobalWorkspace) && !savedInvoice.issued) throw new Error("Invoice saved as draft. Review it before sharing.");
     setInvoice(current => ({ ...current, id: savedInvoice.id, number: savedInvoice.number,
       documentStatus: savedInvoice.issued ? "issued" : "draft",
@@ -534,7 +538,8 @@ export default function Home() {
     try { sessionStorage.removeItem("plivex:pendingDownload"); } catch { /* ignore */ }
     generatePdf();
   }, [isPremium]);
-  const newInvoice = () => {
+  const newInvoice = () => startInvoice(null);
+  const startInvoice = (guide) => {
     const preferredCurrency = canAccess("multi_currency")
       ? (loadState(KEYS.settings, { currency: "INR" })?.currency || "INR")
       : "INR";
@@ -542,15 +547,22 @@ export default function Home() {
       activeWorkspaceCountry,
       effectiveWorkspaceTaxProfile?.currencyCode || user?.currency_code || preferredCurrency,
     );
-    setInvoice(applyBusinessProfile({ ...initialInvoice, globalDraftRequestId: crypto.randomUUID(), currency: defaultCurrency, items: [{ ...initialInvoice.items[0], id: `item-${Date.now()}` }] }));
+    setInvoice(applyBusinessProfile({ ...initialInvoice, globalDraftRequestId: crypto.randomUUID(), currency: defaultCurrency, client: { ...initialInvoice.client, name: guide?.name || "" },
+      items: [{ ...initialInvoice.items[0], ...(guide ? {description:guide.item, quantity:"1", rate:guide.amount}:{}), id: `item-${Date.now()}` }] }));
     setErrors({});
     setMobileMenuOpen(false);
     setMobileTab("edit");
     notify("Fresh invoice started with your saved business details");
   };
+  const [pendingGuide,offerGuide]=useState(null);
+  const consumed = useRef(null);
   useEffect(() => {
-    if (!location.state?.newInvoice) return;
-    newInvoice();
+    if (!location.state?.newInvoice || consumed.current===location.key) return;
+    consumed.current=location.key;
+    const input=location.state.guide;
+    const guide=acceptGuide(input,user);
+    if (!input) newInvoice();
+    else if (guide) offerGuide(guide);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.key]);
   const handleWhatsApp = () => {
@@ -750,6 +762,11 @@ export default function Home() {
   const activeDesign = !invoice.design || (isPremiumDesign(invoice.design) && !canAccess("premium_designs")) ? DEFAULT_DESIGN_ID : invoice.design;
   return (
     <div className={`app-shell flex bg-background ${isDark ? "dark" : ""}`}>
+      {pendingGuide && <DraftChoice dismiss={()=>offerGuide(null)} replace={()=>{
+        const verified=acceptGuide(pendingGuide,user);
+        offerGuide(null);
+        if(verified) startInvoice(verified);
+      }}/>}
       <Sidebar planName={planName} onNew={newInvoice} onPricing={() => openPaywall()} />
       <div className="min-w-0 flex-1">
         <Topbar isDark={isDark} isPremium={isPremium} onToggleTheme={() => setIsDark((value) => !value)} onDownload={download} onWhatsApp={handleWhatsApp} onEmail={() => shareViaEmailOrSms("email")} onSms={() => shareViaEmailOrSms("sms")} onNativeShare={handleNativeShare} onCopySecureLink={copySecureLink} onPricing={() => openPaywall()} onMenu={() => setMobileMenuOpen(true)} canDownload={canAccess("download_pdf") && (!Number.isFinite(remaining("invoices_monthly")) || remaining("invoices_monthly") > 0) && (!Number.isFinite(remaining("invoices")) || remaining("invoices") > 0)} planName={planName} whatsappSending={whatsappSending} manualShareBusy={manualShareBusy} pdfSharingBusy={Boolean(pdfSharing.busyKey)} pdfDownloading={pdfDownloading} />

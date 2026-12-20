@@ -1,3 +1,5 @@
+import { TierMark } from "@/components/ui/Experience"
+import { usePlanBranding } from "@/lib/PlanBrandingContext"
 import { useEffect, useState } from "react"
 import { useNavigate, useSearchParams } from "react-router-dom"
 import { Search } from "lucide-react"
@@ -9,6 +11,7 @@ import { useWorkspaceFeatures } from "@/lib/workspaceFeatures"
 import { EmptyState, ErrorState, ModuleCard, Skeleton } from "@/components/ui/workspace"
 
 export default function WorkspaceApps() {
+  const { plan } = usePlanBranding()
   const { user } = useAuth()
   const [params, setParams] = useSearchParams()
   const term = params.get("q") || ""
@@ -34,7 +37,7 @@ export default function WorkspaceApps() {
 
   const matches = findModules(term, items)
   return <div className="min-w-0 space-y-7">
-    <h1 className="sr-only">All Apps</h1>
+    <div className="flex items-center justify-between"><h1 className="font-heading text-xl font-bold">All Apps</h1><TierMark plan={plan} label><img alt="" src="/plivex-loading-logo.png" className="size-7"/></TierMark></div>
     <label className="flex min-h-12 items-center gap-3 rounded-xl border bg-card px-4 text-card-foreground focus-within:ring-2 focus-within:ring-ring">
       <Search size={19} aria-hidden="true" />
       <input type="search" aria-label="Search apps" placeholder="Search apps or tasks" maxLength={100}

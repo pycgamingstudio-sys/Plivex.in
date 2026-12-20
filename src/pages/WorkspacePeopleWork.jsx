@@ -5,6 +5,7 @@ import {
 } from "lucide-react";
 
 const modules = [
+  { title: "Messages", description: "Private chats, group conversations and announcements.", detail: "Active workspace members only.", to: "/workspace/messages", Icon: Users, tag: "Team" },
   {
     title: "Team & Roles",
     description: "Workspace membership, invitations, roles and access lifecycle.",
@@ -119,23 +120,23 @@ const acceptance = [
 export default function WorkspacePeopleWork() {
   return (
     <main className="min-w-0 space-y-8 pb-8">
-      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-gradient-to-br from-slate-950 via-slate-900 to-teal-950 px-5 py-7 text-white shadow-xl sm:px-8 sm:py-9">
+      <section className="relative overflow-hidden rounded-3xl border border-slate-200 bg-blue-50 px-5 py-7 text-slate-950 shadow-sm sm:px-8 sm:py-9">
         <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-64 w-64 rounded-full bg-teal-400/15 blur-3xl" />
         <div className="relative max-w-3xl">
-          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-teal-100">
+          <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-semibold tracking-wide text-blue-900">
             <Globe2 size={14} /> PEOPLE & WORK · MAIN WORKSPACE
           </div>
           <h1 className="text-3xl font-bold tracking-tight sm:text-4xl">People, teams and work — connected.</h1>
-          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-200 sm:text-base">
+          <p className="mt-3 max-w-2xl text-sm leading-6 text-slate-700 sm:text-base">
             A unified operating space for workforce identity, HR, country-aware payroll,
             project execution and accountable approvals. One connected experience, with
             clear boundaries around what is implemented and verified.
           </p>
           <div className="mt-6 flex flex-wrap gap-3">
-            <Link to="/team-management" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-teal-400 px-4 text-sm font-bold text-slate-950 transition hover:bg-teal-300 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <Link to="/team-management" className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl bg-blue-100 px-4 text-sm font-bold text-slate-950 transition hover:bg-blue-200 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
               Open team workspace <ArrowRight size={16} />
             </Link>
-            <a href="#integration-model" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/25 bg-white/5 px-4 text-sm font-semibold text-white transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+            <a href="#integration-model" className="inline-flex min-h-11 items-center justify-center rounded-xl border border-white/25 bg-white/5 px-4 text-sm font-semibold text-slate-900 transition hover:bg-white/10 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-700">
               Explore operating model
             </a>
           </div>
@@ -146,9 +147,9 @@ export default function WorkspacePeopleWork() {
             ["02", "People operations"],
             ["03", "Payroll controls"],
             ["04", "Work governance"],
-          ].map(([number, label]) => <div key={number} className="rounded-xl bg-white/[0.06] p-3">
-            <p className="text-xs font-bold tracking-widest text-teal-300">{number}</p>
-            <p className="mt-1 text-sm font-semibold text-white">{label}</p>
+          ].map(([number, label]) => <div key={number} className="rounded-xl bg-white p-3">
+            <p className="text-xs font-bold tracking-widest text-blue-700">{number}</p>
+            <p className="mt-1 text-sm font-semibold text-slate-900">{label}</p>
           </div>)}
         </div>
       </section>
@@ -157,7 +158,7 @@ export default function WorkspacePeopleWork() {
         <div className="flex flex-wrap items-end justify-between gap-2">
           <div>
             <p className="text-xs font-bold uppercase tracking-[0.16em] text-teal-700">Your operating modules</p>
-            <h2 id="modules-heading" className="mt-1 text-xl font-bold tracking-tight text-slate-900">One workforce. Five connected capabilities.</h2>
+            <h2 id="modules-heading" className="mt-1 text-xl font-bold tracking-tight text-slate-900">One workforce. Six connected capabilities.</h2>
           </div>
           <span className="rounded-full border border-slate-200 bg-white px-3 py-1 text-xs font-medium text-slate-600">Open a module</span>
         </div>

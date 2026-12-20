@@ -68,14 +68,14 @@ const shellMark = (page) => page.locator("header img[data-branding-plan]:visible
 test("verified workspace branding and entitlement badges follow a plan change and expiry", async ({ page }) => {
   const backend = await mockWorkspace(page);
   await page.goto("/platform/security");
-  await expect(shellMark(page)).toHaveAttribute("src", /basic-transparent-192\.webp$/);
+  await expect(shellMark(page)).toHaveAttribute("data-branding-plan", "basic");
   const team = page.getByRole("link", { name: /Team management/ });
   await expect(team.locator("[data-feature-plan]")).toHaveAttribute("data-feature-plan", "pro");
   await expect(team.locator("[data-feature-plan]")).toHaveAttribute("data-feature-locked", "true");
 
   backend.setPlan("pro");
   await refocus(page);
-  await expect(shellMark(page)).toHaveAttribute("src", /pro-transparent-192\.webp$/);
+  await expect(shellMark(page)).toHaveAttribute("data-branding-plan", "pro");
   await expect(team.locator("[data-feature-plan]")).toHaveAttribute("data-feature-locked", "false");
 
   const expiringAt = new Date(Date.now() + 2_000).toISOString();
@@ -170,7 +170,8 @@ test("workspace route loading uses verified shine and respects reduced motion", 
     await page.getByRole("link", { name: /Team management/ }).click();
     const loader = page.locator('[data-loader-plan="pro"]');
     await expect(loader).toBeVisible();
-    await expect(loader.locator("img")).toHaveAttribute("src", /pro-transparent-192\.webp$/);
+    await expect(loader.locator("img")).toHaveAttribute("src", "/plivex-loading-logo.png");
+    await expect(loader.locator('[data-tier="Pro"]')).toBeVisible();
     const animation = await loader.evaluate((mark) => getComputedStyle(mark, "::after").animationName);
     expect(animation).toBe("none");
   } finally {

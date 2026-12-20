@@ -5,7 +5,7 @@ export function PlanShiningMark({ className = "", style }) {
   const { plan } = usePlanBranding();
   return (
     <span className={className} style={style} data-loader-plan={plan} aria-hidden="true">
-      <PlanLogo alt="" defaultSrc="/plivex-loading-logo.png" className="h-full w-full" />
+      <PlanLogo loading alt="" defaultSrc="/plivex-loading-logo.png" className="h-full w-full" />
     </span>
   );
 }

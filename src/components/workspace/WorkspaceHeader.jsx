@@ -1,3 +1,6 @@
+import { WorkspaceFeedback, TierMark } from "../ui/Experience"
+import { usePlanBranding } from "@/lib/PlanBrandingContext"
+import { useTeamInbox, ChatLink, BellChats } from "./TeamInbox"
 import PlanStatusCard from "@/components/PlanStatusCard"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
@@ -16,7 +19,7 @@ import WorkspaceSearch from "./WorkspaceSearch"
 
 const control = "flex h-11 w-11 shrink-0 items-center justify-center text-sm font-semibold transition-[background-color,border-color,box-shadow] duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
 const row = "flex min-h-11 w-full items-center gap-3 rounded-xl px-3 text-left text-sm font-semibold hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
-const headings = { account: "Account", create: "Quick Create", workspace: "Workspace", notifications: "Notification centre" }
+const headings = { shortcuts: "Keyboard shortcuts", account: "Account", create: "Quick Create", workspace: "Workspace", notifications: "Notification centre" }
 
 export function GroupLinks({ features, controlsAuthorized }) {
   const { items, ready, openPaywall } = useModuleDirectory(features, controlsAuthorized)
@@ -43,7 +46,9 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
   const Title = asHeading ? "h1" : "div"
   const [panel, setPanel] = useState(null)
   const { user, logout } = useAuth()
-  const { planName, openPaywall } = usePaywall()
+  const inbox = useTeamInbox(user)
+  const {plan} = usePlanBranding()
+  const { openPaywall, planLoading } = usePaywall()
   const { canAccessRoute } = useRole()
   const { items, ready } = useModuleDirectory(features, controlsAuthorized)
   const navigate = useNavigate()
@@ -65,6 +70,12 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
   }
   const review = items.filter(item => ["approvals", "invoices", "tickets", "contracts", "nova"].includes(item.id) && item.enabled)
   return <>
+    <WorkspaceFeedback key={user?.workspace_id} workspace={user?.workspace_id} ready={!planLoading} onShortcut={command => {
+      if (panel) return
+      if (command === "help") return setPanel("shortcuts")
+      const choice = choices.find(item => item[0] === "invoices")
+      if (ready && choice) create(choice)
+    }}/>
     <header className="sticky top-0 z-20 shrink-0 border-b bg-card text-card-foreground">
       <div className="flex min-w-0 items-center gap-2.5 px-3 py-2 sm:gap-3 sm:px-5">
         <button type="button" data-testid="mobile-workspace-identity" onClick={() => setPanel("workspace")}
@@ -76,18 +87,19 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
           </span>
           <ChevronDown aria-hidden="true" size={15} className="hidden shrink-0 sm:block" />
         </button>
-        <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
+        <div className="flex shrink-0 items-center gap-0.5 sm:gap-3">
           {user?.workspace_id && <WorkspaceSearch key={user.workspace_id} workspaceId={user.workspace_id} features={features} controlsAuthorized={controlsAuthorized} />}
           {ready && choices.length > 0 && <button type="button" aria-label="Quick Create" title="Quick Create" className={control + " rounded-xl border border-primary/20 bg-primary text-primary-foreground shadow-[0_3px_10px_rgba(23,73,216,.2)] hover:bg-primary/90 active:scale-[.97]"} onClick={() => setPanel("create")}><Plus size={20} strokeWidth={2.4} /></button>}
+          <ChatLink items={inbox} />
           <button type="button" aria-label="Notifications" title="Notifications" className={control + " ml-0.5 rounded-full border border-border bg-card text-muted-foreground shadow-sm hover:border-primary/30 hover:bg-muted hover:text-foreground"} onClick={() => setPanel("notifications")}><Bell size={19} strokeWidth={1.9} /></button>
           <button type="button" aria-label="Account" title="Account profile" className={control + " rounded-full border-2 border-white bg-[var(--ui-nova)] font-heading text-primary shadow-[0_0_0_1px_rgba(23,73,216,.18),0_2px_7px_rgba(15,23,42,.1)]"} onClick={() => setPanel("account")}>
-            {(user?.full_name || user?.email || "U").slice(0, 1).toUpperCase()}
+            <TierMark plan={plan}><span className="grid size-10 place-items-center">{(user?.full_name || user?.email || "U").slice(0, 1).toUpperCase()}</span></TierMark>
           </button>
         </div>
       </div>
       <div className="flex items-center justify-between gap-2 px-4 pb-2 sm:px-5">
         <Title className="min-w-0 break-words font-heading text-lg font-bold">{title}</Title>
-        <button type="button" aria-label="Manage plan" className="min-h-11 shrink-0 px-2 text-xs font-bold text-primary" onClick={() => openPaywall()}>{planName || "Free"}</button>
+        <button type="button" aria-label="Manage plan" className="min-h-11 shrink-0 px-2 text-xs font-bold text-primary" onClick={() => openPaywall()}><TierMark plan={plan} label><span className="block size-4" /></TierMark></button>
       </div>
     </header>
     <Dialog open={Boolean(headings[panel])} onOpenChange={open => { if (!open) setPanel(null) }}>
@@ -101,12 +113,15 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
         </div>}
         {panel === "create" && <div>{choices.map(choice => <button key={choice[0]} type="button" className={row} onClick={() => create(choice)}>{choice[1]}</button>)}</div>}
         {panel === "notifications" && <div>
+          <BellChats items={inbox} close={()=>setPanel(null)}/>
           <p className="mb-2 text-sm">Review activity in your apps</p>
           {review.map(item => <Link key={item.id} className={row} to={item.route} onClick={() => setPanel(null)}>{item.label}</Link>)}
           {!review.length && <Link className={row} to="/workspace/tasks" onClick={() => setPanel(null)}>My tasks</Link>}
         </div>}
+        {panel === "shortcuts" && <div className="space-y-3"><p>Ctrl + K · Search workspace</p><p>N · New invoice</p><p>? · Shortcuts</p><p>Esc · Close</p></div>}
         {panel === "account" && <div>
-          <button type="button" className={row} onClick={() => setPanel("profile")}>Profile</button>
+          <button className={row} type="button" onClick={() => setPanel("shortcuts")}>Keyboard shortcuts</button>
+          <button type="button" className={row} onClick={() => setPanel("profile")}>My profile</button>
           <button type="button" className={row} onClick={() => setIsDark(value => !value)}>{isDark ? "Light mode" : "Dark mode"}</button>
           <button type="button" className={row} onClick={() => { setPanel(null); openPaywall() }}>Plan & billing</button>
           <details><summary className={row + " cursor-pointer"}>Subscription status</summary><PlanStatusCard /></details>

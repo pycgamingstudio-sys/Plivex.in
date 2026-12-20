@@ -12,10 +12,20 @@ Deno.serve(async (req: Request) => {
   try {
     const auth = await authenticate(req);
     if ("error" in auth) return jsonResponse({ error: auth.error }, auth.status, origin);
+    const body = await req.json().catch(() => ({}));
+    // The actor comes exclusively from the authenticated session.
+    if (body?.action === "self_leave") {
+      const workspace = typeof body.expectedWorkspace === "string" ? body.expectedWorkspace.trim() : "";
+      if (!workspace) return jsonResponse({ error: "Workspace required" }, 400, origin);
+      const { data, error } = await auth.admin.rpc("leave_own_workspace", {
+        actor: auth.user.id, expected_workspace: workspace,
+      });
+      if (error || data !== true) return jsonResponse({ error: "Departure not confirmed" }, 403, origin);
+      return jsonResponse({ ok: true }, 200, origin);
+    }
     const scope = await getAdminScope(auth.admin, auth.user.id);
     if (!scope) return jsonResponse({ error: "Admin only", operation: "manage-workspace-member" }, 403, origin);
 
-    const body = await req.json().catch(() => ({}));
     const memberId = typeof body?.memberId === "string" ? body.memberId : "";
     const action = body?.action;
     const role = body?.role;
