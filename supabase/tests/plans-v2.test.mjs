@@ -128,10 +128,103 @@ test("Disposable Postgres: trial expiry, country locks, assignments, rollback, u
  await sql("insert into document_ocr_jobs(workspace_id,status,mime_type) values('a','processing','image/png');update document_ocr_jobs set status='processing'");
  assert.equal((await value("get_access_status('a')")).usage.ocr,1);
  await assert.rejects(sql("insert into workspace_marketing_messages(workspace_id,status) values('a','sending')"),/CONSENT_OR_PLAN_REQUIRED/);
+ await sql(`alter table profiles add role text;
+ alter table subscriptions add provider_subscription_id text,add currency text,add country_code text,add amount_minor_units bigint,
+ add cancel_at_period_end boolean,add cancellation_requested_at timestamptz,add updated_at timestamptz,add plan text,add plan_name text,
+ add amount_major numeric,add amount int,add amount_paise bigint,add provider_payment_id text,add payment_status text,add grace_until timestamptz,
+ add provider_payment_status text,add provider_state_reconciled_at timestamptz,add user_id uuid,add user_email text,add locale_code text;
+ create table payment_logs(user_id uuid,user_email text,workspace_id text,txnid text,subscription_id uuid,provider text,gateway text,currency text,
+ country_code text,billing_period text,plan_id text,plan_name text,tier text,amount integer,amount_minor_units bigint,amount_major numeric,
+ locale_code text,status text,outcome text,hash_verified boolean,provider_status text,gateway_status text,provider_payment_id text,raw jsonb,verified_at timestamptz,message text,source text);
+ insert into profiles(id,workspace_id,role) values(gen_random_uuid(),'IN','admin');
+ insert into subscriptions(workspace_id,status,tier,plan_id,plan_version,internal_plan_key,provider,started_at,expires_at,billing_period,currency,country_code,amount_minor_units)
+ values('IN','active','plus','v2_plus_monthly',2,'plus','cashfree',now()-interval '29 days',now()+interval '1 day','month','INR','IN',49900);`);
+ await sql(readFileSync(new URL("../migrations/20261220160000_subscription_lifecycle.sql",import.meta.url),"utf8"));
+ assert.equal(await value("has_function_privilege('authenticated','public.plivex_billing_transition(uuid,text,jsonb)','execute')"),false);
+ const subscription=await value("id from subscriptions where workspace_id='IN'");
+ const actor=await value("id from profiles where workspace_id='IN'");
+ const until=await value("expires_at::text from subscriptions where workspace_id='IN'");
+ const cmd=(action,params)=>db.query("select public.plivex_billing_transition($1,$2,$3) result",[subscription,action,params]).then(r=>r.rows[0].result);
+ const change={from:"v2_plus_monthly",target:"v2_pro_monthly",actor,request:crypto.randomUUID(),until,operation:"upgrade",recurring:129900,due:2667,live:false};
+ await assert.rejects(cmd("reserve",{...change,actor:crypto.randomUUID()}),/STALE_SUBSCRIPTION/);
+ await cmd("reserve",change);
+ await assert.rejects(cmd("reserve",{...change,request:crypto.randomUUID()}),/CHANGE_PENDING/);
+ const charge={...change,paid:2667,currency:"INR",receipt:"order-1"};
+ await assert.rejects(cmd("upgrade",{...charge,paid:2666}),/UPGRADE_MISMATCH/);
+ await cmd("upgrade",charge);
+ assert.equal((await cmd("upgrade",charge)).duplicate,true);
+ assert.equal(await value("current_plan('IN')"),"pro");
+ assert.equal(await value("expires_at::text from subscriptions where workspace_id='IN'"),until);
+ const enable={...change,operation:"enable",request:crypto.randomUUID(),from:change.target,due:0};
+ await cmd("reserve",enable);
+ const reference="pv_"+enable.request.replaceAll("-","");
+ await cmd("enabled",{reference,request:enable.request});
+ const lower={...enable,reference,request:crypto.randomUUID(),operation:"downgrade",target:change.from,recurring:49900};
+ await cmd("reserve",lower);
+ await cmd("schedule",lower);
+ const rejectedStop={...enable,reference,operation:"stop",request:crypto.randomUUID()};
+ await cmd("reserve",rejectedStop);
+ await cmd("failed",rejectedStop);
+ assert.equal((await cmd("read",{})).id,lower.request);
+ assert.equal(await value("current_plan('IN')"),"pro");
+ const renewal={...lower,paid:49900,subtotal:49900,currency:"INR",receipt:"payment-2",start:until};
+ await assert.rejects(cmd("renew",{...renewal,subtotal:499}),/RECEIPT_MISMATCH/);
+ await cmd("renew",renewal);
+ assert.equal((await cmd("renew",renewal)).duplicate,true);
+ assert.equal(await value("tier::text from subscriptions where workspace_id='IN'"),"plus");
+ assert.equal(await value("count(*)::int from payment_logs"),2);
+ await assert.rejects(cmd("renew",{...renewal,receipt:"another"}),/WRONG_PERIOD/);
+ assert.equal(await value("current_plan('IN')"),"pro");
+ await sql("update plivex_billing.prepaid_access set ends_at=now()-interval '1 second';update subscriptions set started_at=now()-interval '1 second' where workspace_id='IN'");
+ assert.equal(await value("current_plan('IN')"),"plus");
+ await sql("delete from plivex_billing.prepaid_access;delete from plivex_billing.settlements; delete from plivex_billing.changes; delete from subscriptions where workspace_id='IN'");
+ await sql(`insert into profiles(id,workspace_id,role) values(gen_random_uuid(),'GB','admin');
+ insert into vault.decrypted_secrets values('PLIVEX_PADDLE_PRICES_V2_SANDBOX',jsonb_build_object('GB_BUSINESS_MONTHLY','pri_'||repeat('a',26))::text);
+ insert into subscriptions(workspace_id,status,tier,plan_id,plan_version,internal_plan_key,provider,started_at,expires_at,billing_period,currency,country_code,amount_minor_units,provider_subscription_id)
+ values('GB','active','pro','v2_pro_monthly',2,'pro','paddle',now()-interval '12 days',now()+interval '17 days','month','GBP','GB',2900,'provider-test');`);
+ const gb=await value("id from subscriptions where workspace_id='GB'");
+ const rpc=(action,params)=>db.query("select public.plivex_billing_transition($1,$2,$3) result",[gb,action,params]).then(r=>r.rows[0].result);
+ const preview={from:"v2_pro_monthly",target:"v2_business_monthly",reference:"provider-test",actor:await value("id from profiles where workspace_id='GB'"),
+ request:crypto.randomUUID(),until:await value("expires_at::text from subscriptions where workspace_id='GB'"),operation:"upgrade",recurring:6500,due:2040,live:false};
+ await rpc("reserve",preview);
+ const invoice={...preview,currency:"GBP",paid:2040,receipt:"paddle-upgrade",price:"pri_"+"a".repeat(26)};
+ await assert.rejects(rpc("upgrade",{...invoice,price:"pri_"+"b".repeat(26)}),/RECEIPT_MISMATCH/);
+ await assert.rejects(rpc("upgrade",{...invoice,reference:"other"}),/PAYMENT_MISMATCH/);
+ await assert.rejects(rpc("upgrade",{...invoice,paid:2041}),/UPGRADE_MISMATCH/);
+ await rpc("upgrade",invoice);
+ assert.equal(await value("current_plan('GB')"),"business");
+ assert.equal(await value("expires_at::text from subscriptions where workspace_id='GB'"),preview.until);
+ const stop={...preview,from:preview.target,due:0,operation:"stop",request:crypto.randomUUID()};
+ await rpc("reserve",stop);
+ await rpc("stopped",stop);
+ assert.equal(await value("current_plan('GB')"),"business");
+ await assert.rejects(rpc("renew",{...invoice,receipt:"unwanted-renewal"}),/RENEWAL_BLOCKED/);
+ await sql("delete from plivex_billing.settlements;delete from plivex_billing.changes;delete from subscriptions where workspace_id='GB'");
  await sql("set app.test_role='authenticated'");
  await assert.rejects(sql("select get_access_status('w')"),/WORKSPACE_ACCESS_DENIED/);
  await sql("select plivex_billing.release_plans(false);select plivex_billing.release_plans(false)");
  assert.equal(await value("plan_version from subscriptions"),1);
  assert.equal(await value("expires_at::text from subscriptions"),expiry);
  } finally {await db.close()}
+});
+
+import {prorate,requestId,reference,mandatePlan,paddleDue,paddleChange} from "../functions/_shared/lifecycle.mjs";
+test("Proration uses exact minor units and no new billing period",()=>{
+ assert.equal(prorate(49900,129900,0,30,15),40000);
+ assert.equal(prorate(49900,129900,0,30,29),2667);
+ assert.equal(prorate(499000,2999000,0,366*86400000,183*86400000),1250000);
+ assert.throws(()=>prorate(49900,129900,0,30,30));
+ assert.throws(()=>prorate(129900,49900,0,30,12));
+});
+test("Provider change modes, mandate cap and event correlation",()=>{
+ const p="pri_"+"x".repeat(26);
+ assert.equal(paddleChange(p,"upgrade").proration_billing_mode,"prorated_immediately");
+ assert.equal(paddleChange(p,"downgrade").proration_billing_mode,"do_not_bill");
+ assert.equal(paddleDue({immediate_transaction:{currency_code:"GBP",details:{totals:{grand_total:"1310"}}}},"GBP"),1310);
+ assert.throws(()=>paddleDue({},"GBP"));
+ const id=crypto.randomUUID();
+ assert.equal(requestId(reference(id)),id);
+ assert.equal(requestId("invalid"),null);
+ assert.equal(mandatePlan({...price("IN","pro","yearly"),name:"Pro"}).plan_recurring_amount,12990);
+ assert.throws(()=>mandatePlan(price("US","plus","monthly")));
 });

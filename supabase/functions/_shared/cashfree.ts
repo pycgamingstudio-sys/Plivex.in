@@ -37,7 +37,11 @@ export const config=()=>{
 export const api=async(path:string,init:RequestInit={})=>{
  const c=config(),r=await fetch(c.apiBase+path,{...init,headers:{"Content-Type":"application/json","x-api-version":"2023-08-01","x-client-id":c.appId,"x-client-secret":c.secret,...(init.headers||{})}});
  const data=await r.json().catch(()=>({}));
- if(!r.ok)throw new Error("Cashfree API request failed ("+r.status+").");
+ if(!r.ok){
+  const failure=new Error("Cashfree API request failed ("+r.status+").");
+  if([400,402,403,422].includes(r.status)) failure.name="BillingRequestRejected";
+  throw failure;
+ }
  return data;
 };
 // Cashfree retries webhook deliveries; retain a 24-hour tolerance so ordinary

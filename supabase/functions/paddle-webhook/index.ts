@@ -1,3 +1,4 @@
+import { paddleEvent } from "../_shared/billing-events.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { verifyPaddleWebhookSignature } from "../_shared/paddle.ts";
 
@@ -62,6 +63,11 @@ Deno.serve(async (req: Request) => {
   if (orderError) return json({ error: "Could not locate Paddle subscription order." }, 503);
   if (!order) return json({ received: true, ignored: true, reason: "Subscription order not found." });
 
+  if (eventType==="transaction.completed" && ["subscription_update","subscription_recurring"].includes(data?.origin)) {
+    try {
+      if (await paddleEvent(admin,order.id,data)) return json({received:true,applied:true});
+    } catch {return json({error:"Subscription change not yet reconciled."},503);}
+  }
   let currency: string | null = null, subtotalMinor: number | null = null, totalMinor: number | null = null;
   if (eventType === "transaction.completed") {
     currency = String(data?.currency_code || "").toUpperCase();

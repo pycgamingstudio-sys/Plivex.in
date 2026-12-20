@@ -30,7 +30,7 @@ export function createManageCashfreeSubscriptionHandler({ createClient, getEnv, 
       const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
       const timestamp = now().toISOString();
       const { data: subscription, error: subscriptionError } = await admin.from("subscriptions")
-        .select("id,expires_at,cancel_at_period_end,updated_at,gateway,provider")
+        .select("id,expires_at,cancel_at_period_end,updated_at,gateway,provider,plan_version,provider_subscription_id")
         .eq("workspace_id", profile.workspace_id).eq("gateway", "cashfree").eq("provider", "cashfree")
         .eq("status", "active").lte("started_at", timestamp).gt("expires_at", timestamp)
         .order("expires_at", { ascending: false }).limit(1).maybeSingle();
@@ -40,6 +40,9 @@ export function createManageCashfreeSubscriptionHandler({ createClient, getEnv, 
         return json({ error: "No active Cashfree subscription was found for this workspace." }, 404, origin);
       }
       if (action === "status") return json({ ok: true, available: true, cancelAtPeriodEnd: Boolean(subscription.cancel_at_period_end), expiresAt: subscription.expires_at }, 200, origin);
+      if (subscription.plan_version === 2 || subscription.provider_subscription_id) {
+        return json({error:"Use Manage subscription to confirm the change with Cashfree."},409,origin);
+      }
       const desired = action === "cancel";
       let update = admin.from("subscriptions").update({
         cancel_at_period_end: desired,

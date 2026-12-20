@@ -1,3 +1,4 @@
+import SubscriptionChanges from "./SubscriptionChanges";
 import PlanLogo from "@/components/PlanLogo";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -14,7 +15,7 @@ const benefits = [
 const count = n => n === -1 ? "Unlimited" : n == null ? "Custom" : n.toLocaleString("en");
 const action = "mt-auto flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-3 text-sm font-semibold text-white disabled:bg-slate-400";
 
-export default function PlanOptions({country, locale, checkout, busy, access, reason}) {
+export default function PlanOptions({country, locale, checkout, busy, access, reason, refresh}) {
   const [period, setPeriod] = useState("monthly");
   const market = markets[country];
   if (!market) return <p className="p-4 text-center">Select your workspace country for local pricing.</p>;
@@ -25,6 +26,7 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
   const description = groups.flatMap(([,items])=>items).find(([key])=>key===reason)?.[1]
     || benefits.find(([key])=>key===reason)?.[1] || descriptions[reason] || String(reason || "").replaceAll("."," ");
   return <section className="space-y-4 py-4 text-slate-800">
+    {paid && checkout && <SubscriptionChanges key={[country,access.planId,access.expiresAt].join("/")} country={country} locale={locale} refresh={refresh}/>}
     {required > 0 && <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm">
       <PlanLogo plan={tiers[required]} alt="" className="h-11 w-11"/>
       <div className="flex-1"><strong>{description}</strong>
@@ -32,7 +34,8 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
           <p>Available in {names[required]} · {target ? formatPlanPrice(target.amountMinor,target.currency,locale)+" / "+target.period : "Annual contract"}</p>}
       </div>
       {checkout && availability(reason,country)!=="Coming soon" && (paid || !target
-        ? <Link className={action} to="/contact-us">Request upgrade</Link>
+        ? paid && target ? <button type="button" className={action} onClick={()=>document.getElementById("subscription-changes")?.scrollIntoView({block:"center"})}>Manage subscription</button>
+          : <Link className={action} to="/contact-us">Request upgrade</Link>
         : <button type="button" className={action} disabled={busy} onClick={()=>checkout(target)}>{busy?"Opening…":"Upgrade to "+names[required]}</button>)}
     </div>}
     {access?.trialActive && <p className="rounded-xl bg-blue-50 p-3 text-sm">Pro trial through {new Date(access.expiresAt).toLocaleDateString(locale)} · Automatically returns to Free</p>}
@@ -60,7 +63,7 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
             <li>{support[i]}</li>
           </ul>
           {!checkout ? <Link className={action} to={"/register?country="+country+"&plan="+(offer?.id||"free")}>Get {names[i]}</Link>
-            : paid ? access.plan===tier ? <p className="mt-auto text-center font-semibold">Current plan</p> : <Link className={action} to="/contact-us">Request plan change</Link>
+            : paid ? access.plan===tier ? <p className="mt-auto text-center font-semibold">Current plan</p> : <button type="button" className={action} onClick={()=>document.getElementById("subscription-changes")?.scrollIntoView({block:"center"})}>Manage subscription</button>
             : offer ? <button className={action} disabled={busy} onClick={()=>checkout(offer)}>{busy?"Opening…":"Upgrade to "+names[i]}</button>
             : <p className="mt-auto text-sm">Free after trial</p>}
         </article>;
