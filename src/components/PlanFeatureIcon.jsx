@@ -9,7 +9,7 @@ export default function PlanFeatureIcon({ feature, className = "", locked: locke
   const plan = branding.getFeatureBranding(feature);
   if (!plan) return null;
   const locked = lockedOverride ?? !branding.canAccess(feature);
-  const planName = plan === "basic" ? "Basic" : "Pro";
+  const planName = plan[0].toUpperCase() + plan.slice(1);
   const label = locked ? `${planName} plan required` : `Included in ${planName}`;
   return (
     <span className={`pointer-events-none absolute end-1 top-1 z-[1] inline-flex items-center gap-0.5 text-current ${className}`}

@@ -52,7 +52,7 @@ export default function WorkspaceApps() {
         <div className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-3">
           {entries.map(item => {
             const props = { title: item.label, group: item.group, icon: item.icon }
-            if (item.locked) return <ModuleCard key={item.id} {...props} lockLabel={item.lockLabel} onUnlock={() => openPaywall()} />
+            if (item.locked) return <ModuleCard key={item.id} {...props} lockLabel={item.lockLabel} onUnlock={() => openPaywall(item.id)} />
             if (!item.enabled) return <div key={item.id} data-module-group={item.group} className="ui-panel">
               <strong>{item.label}</strong><p className="ui-caption">Enable in the workspace feature library</p>
             </div>

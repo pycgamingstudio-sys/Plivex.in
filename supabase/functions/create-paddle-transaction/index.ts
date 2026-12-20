@@ -1,3 +1,4 @@
+import { checkoutQuote, isV2Plan, previousCheckoutEnabled } from "../_shared/plans-v2.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { PADDLE_BILLING, PADDLE_DEFAULT_LOCALE, paddleApi, paddleConfig } from "../_shared/paddle.ts";
 
@@ -49,7 +50,7 @@ Deno.serve(async (req: Request) => {
     if (authError || !user) return json({ error: "Session expired. Sign in again." }, 401, origin);
     const body = await req.json().catch(() => ({}));
     const requestedPlanId: string = typeof body?.planId === "string" ? body.planId : "";
-    if (!isPlanId(requestedPlanId)) return json({ error: "Invalid plan." }, 400, origin);
+    if (!isPlanId(requestedPlanId) && !isV2Plan(requestedPlanId)) return json({ error: "Invalid plan." }, 400, origin);
     const planId = requestedPlanId;
 
     const { data: profile, error: profileError } = await authClient.from("profiles")
@@ -81,9 +82,13 @@ Deno.serve(async (req: Request) => {
     const currency = billing.currency;
     const expectedWorkspaceCurrency = countryCode === "AE" ? "AED" : currency;
     // Billing country is an account-level preference and may differ from the workspace operating currency.
-    const plan = PLANS[planId];
+    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+    if (!await previousCheckoutEnabled(admin,planId)) return json({error:"Refresh pricing to continue.",code:"STALE_CHECKOUT"},409,origin);
+    const quote = await checkoutQuote(admin,profile.workspace_id,planId,countryCode,"paddle",Deno.env.get("PADDLE_ENV")==="production");
+    if (isV2Plan(planId) && !quote) return json({error:"Check workspace country and plan availability."},409,origin);
+    const plan = quote || PLANS[planId as keyof typeof PLANS];
     const priceSecret = `PADDLE_PRICE_ID_${countryCode}_${planId.toUpperCase()}`;
-    const priceId = Deno.env.get("PADDLE_ENV") === "production" && countryCode === "GB" && planId === "basic_monthly"
+    const priceId = quote ? quote.priceId : Deno.env.get("PADDLE_ENV") === "production" && countryCode === "GB" && planId === "basic_monthly"
       ? GB_BASIC_MONTHLY_LIVE_PRICE_ID
       : Deno.env.get(priceSecret);
     if (!priceId || !/^pri_[a-z0-9]{20,30}$/i.test(priceId)) {
@@ -103,16 +108,17 @@ Deno.serve(async (req: Request) => {
     const priceCurrency = String(paddlePrice?.unit_price?.currency_code || "").toUpperCase();
     const priceInterval = String(paddlePrice?.billing_cycle?.interval || "");
     const priceFrequency = Number(paddlePrice?.billing_cycle?.frequency || 0);
-    const configuredMonthlyAmount = billing.monthly?.[plan.tier];
+    const configuredMonthlyAmount = quote?.amountMinor ?? billing.monthly?.[plan.tier as "basic"|"pro"];
     if (paddlePrice?.status !== "active" || amountMinor === null || amountMinor <= 0
       || priceCurrency !== currency || priceInterval !== plan.period || priceFrequency !== 1
+      || (quote && (amountMinor !== quote.amountMinor || priceCurrency !== quote.currency || paddlePrice.tax_mode !== "external" || paddlePrice.custom_data?.plivex_v2 !== countryCode+"_"+planId.slice(3).toUpperCase()))
       || (plan.period === "month" && amountMinor !== configuredMonthlyAmount)) {
       console.warn("Paddle catalog price mismatch", { planId, countryCode, configuredMonthlyAmount, amountMinor, priceCurrency, priceInterval, priceFrequency });
       return json({ error: "This plan’s Paddle price does not match its saved billing configuration. Please contact Plivex support.", code: "PADDLE_CATALOG_PRICE_MISMATCH" }, 409, origin);
     }
 
     const orderId = newOrderId();
-    const admin = createClient(url, service, { auth: { persistSession: false, autoRefreshToken: false } });
+
     const email = String(profile.email || user.email || "").trim().toLowerCase();
     if (!email) return json({ error: "Account email is missing." }, 400, origin);
     const localeCode = String(workspace?.locale_code || business?.locale_code || PADDLE_DEFAULT_LOCALE[countryCode] || "en");
@@ -171,6 +177,7 @@ Deno.serve(async (req: Request) => {
 
     const { data: order, error: insertError } = await admin.from("subscriptions").insert({
       user_id: user.id, user_email: email, workspace_id: profile.workspace_id,
+      ...(quote ? {plan_version:2,internal_plan_key:quote.tier} : {}),
       plan: planId, plan_id: planId, plan_name: plan.name, tier: plan.tier,
       status: "created", payment_status: "created",
       amount: Math.round(amountMinor / 100), amount_minor_units: amountMinor, amount_major: amountMinor / 100,

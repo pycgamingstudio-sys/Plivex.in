@@ -1,3 +1,4 @@
+import { checkoutQuote, isV2Plan, previousCheckoutEnabled } from "../_shared/plans-v2.ts";
 import {createClient} from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import {api,config,isPlanId,resolvePlan,safePath,allowedOrigin,createCashfreeOrderId} from "../_shared/cashfree.ts";
 const cors=(o:string|null)=>({"Access-Control-Allow-Origin":o&&["https://plivex.in","https://www.plivex.in","https://plivex.netlify.app"].includes(o)?o:"https://plivex.in","Vary":"Origin","Access-Control-Allow-Headers":"authorization, x-client-info, apikey, content-type","Access-Control-Allow-Methods":"POST, OPTIONS"});
@@ -17,7 +18,7 @@ Deno.serve(async(req:Request)=>{
   const {data:{user},error:authError}=await authClient.auth.getUser();
   if(authError||!user)return json({error:"Session expired. Sign in again."},401,origin);
   const body=await req.json().catch(()=>({}));
-  if(!isPlanId(body?.planId))return json({error:"Invalid plan."},400,origin);
+  if(!isPlanId(body?.planId)&&!isV2Plan(body?.planId))return json({error:"Invalid plan."},400,origin);
   const {data:profile,error:profileError}=await authClient.from("profiles").select("email,full_name,workspace_id,role,billing_country_code").eq("id",user.id).maybeSingle();
   if(profileError)return json({error:"Could not load profile."},500,origin);
   const email=String(profile?.email||user.email||"").trim();
@@ -34,7 +35,11 @@ Deno.serve(async(req:Request)=>{
   if(countryCode!=="IN")return json({error:"International subscriptions use Paddle. Cashfree checkout is reserved for India workspaces.",code:"USE_PADDLE"},409,origin);
   const localeCode=String(workspaceSettings?.locale_code||business?.locale_code||"en-IN");
   // Billing country is account-level and does not change the workspace currency.
-  const plan=resolvePlan(body.planId,countryCode);
+  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+  if (!await previousCheckoutEnabled(admin,body.planId)) return json({error:"Refresh pricing to continue.",code:"STALE_CHECKOUT"},409,origin);
+    const quote=await checkoutQuote(admin,profile.workspace_id,body.planId,countryCode,"cashfree",config().environment==="production");
+  if(isV2Plan(body.planId)&&!quote)return json({error:"Check workspace country and plan availability."},409,origin);
+  const plan=quote ? {available:true as const,plan:quote,amountMinor:quote.amountMinor,currency:quote.currency,period:quote.period} : resolvePlan(body.planId,countryCode);
   if(!plan.available){
     if(plan.reason==="cashfree_currency_unavailable")return json({error:"Cashfree checkout is not yet enabled for "+plan.currency+". Your plan price is saved, but payment will open only after the merchant account confirms this currency.",code:"CURRENCY_NOT_ENABLED"},409,origin);
     return json({error:"This plan is not available for the selected workspace country.",code:"PLAN_NOT_AVAILABLE"},409,origin);
@@ -47,9 +52,10 @@ Deno.serve(async(req:Request)=>{
   const currency=plan.currency;
   const orderId=createCashfreeOrderId();
   const returnOrigin=allowedOrigin(body?.origin),returnPath=safePath(body?.path);
-  const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
+
   const {error:insertError}=await admin.from("subscriptions").insert({
     user_id:user.id,user_email:email,workspace_id:profile.workspace_id,
+    ...(quote ? {plan_version:2,internal_plan_key:quote.tier} : {}),
     plan:plan.plan.id,plan_id:plan.plan.id,plan_name:plan.plan.name,tier:plan.plan.tier,
     status:"created",payment_status:"created",
     amount:Math.round(amountMinor/100),amount_minor_units:amountMinor,amount_major:amountMinor/100,

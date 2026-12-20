@@ -11,7 +11,7 @@
     "lint:fix": "eslint . --fix",
     "typecheck": "tsc -p ./jsconfig.json",
     "preview": "vite preview",
-    "test:global": "node --test src/global/tests/*.test.mjs src/global/crm/*.test.mjs src/lib/inventory-intelligence.test.mjs",
+    "test:global": "node --test src/global/tests/*.test.mjs src/global/crm/*.test.mjs src/lib/inventory-intelligence.test.mjs supabase/tests/plans-v2.test.mjs",
     "verify:build-env": "node scripts/verify-build-env.mjs",
     "verify:nova-ledger": "node scripts/verify-nova-acceptance-ledger.mjs",
     "verify:nova-phase5": "node --test scripts/nova-phase5-capability-ledger.test.mjs",

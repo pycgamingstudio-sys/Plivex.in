@@ -82,9 +82,10 @@ function Sidebar({ onNew, onPricing, planName }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { prompt } = useBrandedDialog();
+  const { v2: currentPricing } = usePaywall();
   const regionalBilling = getBillingForCountry(user?.country_code);
   const regionalLocale = getCountryByCode(user?.country_code)?.locales?.[0] || "en";
-  const regionalPricingText = !user?.country_code
+  const regionalPricingText = currentPricing ? "Compare Plus, Pro and Business plans for this workspace." : !user?.country_code
     ? "Choose and verify your Workspace country to see regional pricing."
     : user.country_code !== "IN"
       ? regionalBilling
@@ -180,7 +181,7 @@ export default function Home() {
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { canAccess, isPremium, planName, planId, planStartedAt, planExpiresAt, limits, usage, remaining, openPaywall: openCanonicalPaywall, refreshAccessStatus } = usePaywall();
+  const { v2, canAccess, isPremium, planName, planId, planStartedAt, planExpiresAt, limits, usage, remaining, openPaywall: openCanonicalPaywall, refreshAccessStatus } = usePaywall();
   // Invoice Desk upgrades preserve the existing post-checkout PDF continuation.
   const openPaywall = (reason = "") => openCanonicalPaywall(reason, { resumeInvoiceDownload: true });
   const [invoice, setInvoice] = useStored("invoicepulse-draft", initialInvoice, "invoicepulse-empty-draft-v1");
@@ -461,7 +462,7 @@ export default function Home() {
         pdf.setPage(page);
         pdf.setFontSize(7);
         pdf.setTextColor(120);
-        if (planName === "Free") pdf.text("Made with Plivex", footerMargin, pageHeight - 4);
+        if (v2 ? !canAccess("remove_footer") : planName === "Free") pdf.text("Made with Plivex", footerMargin, pageHeight - 4);
         pdf.text(`Page ${page} of ${pages}`, pageWidth - footerMargin, pageHeight - 4, { align: "right" });
       }
     };
