@@ -1,0 +1,5 @@
+# Real browser audit
+50 owners in each of IN, US, GB, AE, CA, AU, SG. Target split per country 15 Free, 10 Plus, 10 Pro, 10 Business, 5 Enterprise. Do not treat initial signup as paid-plan verification. Separately target 100 employee records per country in one Enterprise business.
+1. Chrome registration, Mailpit confirmation, country selection and onboarding, new-session login.
+2. Sales and downloads. 3. Inventory. 4. Regional tax and returns. 5. Accounting reconciliation. 6. Payroll across 12 simulated months. 7. CRM and communication. 8. Nova and notifications. 9. Plan and permission boundaries. 10. Regression and retest.
+No external sends, charges, production changes or filings. Exclude synthetic API responses. Never persist cookies, credentials or magic links. Disposable test users expire with the hosted runner. Recreate cohorts for later isolated runs.

@@ -1,0 +1,106 @@
+import {chromium} from '../../.qa-tools/node_modules/playwright/index.mjs'
+import {randomBytes} from 'node:crypto'
+import {appendFileSync,mkdirSync} from 'node:fs'
+import {setTimeout as sleep} from 'node:timers/promises'
+import {start,origin} from './server.mjs'
+const countries=[['IN','India','INR'],['US','United States','USD'],['GB','United Kingdom','GBP'],['AE','United Arab Emirates','AED'],['CA','Canada','CAD'],['AU','Australia','AUD'],['SG','Singapore','SGD']]
+const mail='http://127.0.0.1:8025'
+async function confirmation(email){
+ for(let i=0;i<24;i++){
+  const inbox=await (await fetch(mail+'/api/v1/messages?limit=500')).json()
+  const m=inbox.messages.find(x=>x.To.some(y=>y.Address===email))
+  if(m){
+   const {HTML}=await (await fetch(mail+'/api/v1/message/'+m.ID)).json()
+   const link=new URL(HTML.match(/href="([^"]*token=[^"]+)"/)[1].replaceAll('&amp;','&'))
+   if(link.origin!=='http://127.0.0.1:9999'||link.pathname!=='/verify')throw Error('Unexpected mail destination')
+   return link.href
+  }
+  await sleep(350)
+ }
+ throw Error('No confirmation')
+}
+mkdirSync('qa-results',{recursive:true})
+await start()
+const browser=await chromium.launch({channel:'chrome',headless:true})
+async function exercise([country,name,currency],n){
+ const id=country+'-'+String(n).padStart(2,'0')
+ const context=await browser.newContext({viewport:n%2?{width:360,height:800}:{width:1366,height:900},serviceWorkers:'block',acceptDownloads:true})
+ await context.route('**/*',route=>[origin,'http://127.0.0.1:9999'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
+ const page=await context.newPage()
+ page.setDefaultTimeout(14000)
+ const result={id,stage:'registration',registered:false,confirmed:false,workspace:false,login:false,errors:[]}
+ const email='shop-'+id.toLowerCase()+'@example.test',pw='Qa!5'+randomBytes(16).toString('hex')
+ const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
+ const home=()=>page.getByRole('heading',{name:'Home',exact:true}).waitFor({timeout:22000})
+ page.on('response',r=>{
+  const path=new URL(r.url()).pathname
+  if(r.status()>=400&&result.errors.length<10)result.errors.push([path.replace(/[a-f0-9-]{20,}/gi,'_').slice(0,75),r.status()])
+ })
+ try{
+  await page.goto(origin+'/register')
+  await page.locator('#email').fill(email)
+  await page.locator('#password').fill(pw)
+  await page.locator('#confirm').fill(pw)
+  await button('Create account').click()
+  await page.getByText('Check your email',{exact:true}).waitFor()
+  result.registered=true
+  result.stage='mail'
+  const link=await confirmation(email)
+  result.stage='confirmation'
+  await page.goto(link)
+  await page.getByRole('heading',{name:'Choose your country.'}).waitFor()
+  result.confirmed=true
+  result.stage='country'
+  const skip=button('Skip · Continue in English')
+  if(await skip.isVisible())await skip.click()
+  await button(new RegExp('^'+name+' '+currency)).click()
+  const next=button('Continue')
+  await next.click()
+  await page.getByRole('textbox',{name:/Business or professional name/}).fill('QA Shop '+id)
+  await next.click()
+  await page.getByText(currency,{exact:true}).waitFor()
+  await next.click()
+  await button(/^Business For shops/).click()
+  await next.click()
+  result.stage='provision'
+  const consent=page.getByRole('checkbox',{name:/I agree to the Terms/})
+  await consent.check()
+  await button('Create my workspace').click()
+  await home()
+  result.workspace=true
+  await context.clearCookies()
+  const fresh=await browser.newContext({serviceWorkers:'block'})
+  try{
+   result.stage='login'
+   await fresh.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
+   const login=await fresh.newPage()
+   login.setDefaultTimeout(15000)
+   await login.goto(origin+'/login')
+   await login.locator('#email').fill(email)
+   await login.locator('#password').fill(pw)
+   await login.getByRole('button',{name:'Log in',exact:true}).click()
+   await login.getByRole('heading',{name:'Home',exact:true}).waitFor()
+   result.login=true
+   result.stage='pass'
+   if(n===1)await login.screenshot({path:'qa-results/'+id+'-home.png'})
+  }finally{await fresh.close()}
+ }catch(e){
+  result.failure=e.name
+  if(n===1 && !['mail','registration','confirmation'].includes(result.stage))await page.screenshot({path:'qa-results/'+id+'-failure.png'}).catch(()=>{})
+  result.headings=(await page.getByRole('heading').allTextContents().catch(()=>[])).slice(0,3).map(x=>x.slice(0,65))
+ }finally{
+  appendFileSync('qa-results/accounts.jsonl',JSON.stringify(result)+'\n')
+  if(n===1||!result.login)console.log(JSON.stringify(result))
+  await context.close()
+ }
+ return result.login
+}
+let total=0
+for(let n=1;n<=50;n++){
+ const results=await Promise.all(countries.map(c=>exercise(c,n)))
+ total+=results.filter(Boolean).length
+ console.log('Verified new browser logins',total,'of',n*7)
+ if(results.includes(false))break
+}
+await browser.close()
+process.exit(total===350?0:1)

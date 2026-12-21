@@ -1,0 +1,156 @@
+name: Seven-country browser audit
+on:
+  push:
+    branches: [qa/seven-country-browser]
+permissions:
+  contents: read
+jobs:
+  global-isolation-replay:
+    name: Real browser with isolated GoTrue and PostgreSQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Start isolated Supabase PostgreSQL replay databases
+        shell: bash
+        run: |
+          set -euo pipefail
+          for spec in "plivex-global-remote:5433" "plivex-global-candidate:5434"; do
+            name="${spec%%:*}"
+            port="${spec##*:}"
+            docker run --detach --name "$name" --publish "$port:5432" \
+              --env POSTGRES_USER=supabase_admin --env POSTGRES_PASSWORD=postgres --env POSTGRES_DB=plivex_migration_replay \
+              supabase/postgres:17.6.1.136 \
+              postgres -c config_file=/etc/postgresql/postgresql.conf -c shared_preload_libraries=pg_cron,pg_net -c cron.database_name=plivex_migration_replay
+            ready=0
+            # Wait for the final configured server, not the temporary initdb server.
+            for attempt in $(seq 1 90); do
+              if docker exec -u postgres "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d plivex_migration_replay -Atqc 'SELECT 1' 2>/dev/null | grep -qx '1'; then
+                sleep 2
+                if docker exec -u postgres "$name" psql -X -v ON_ERROR_STOP=1 -U supabase_admin -d plivex_migration_replay -Atqc 'SELECT 1' 2>/dev/null | grep -qx '1'; then
+                  ready=1
+                  break
+                fi
+              fi
+              sleep 2
+            done
+            if [ "$ready" != "1" ]; then docker logs "$name"; docker inspect "$name" --format '{{json .State}}' || true; exit 1; fi
+            for ext in pgcrypto pg_cron pg_net; do
+              docker exec -u postgres "$name" psql -U supabase_admin -d plivex_migration_replay -Atc "SELECT name FROM pg_available_extensions WHERE name='$ext'" | grep -qx "$ext"
+            done
+          done
+
+      - name: Install PostgreSQL client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+
+      - name: Start isolated identity service before schema replay
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+          PGDATABASE: plivex_migration_replay
+        run: |
+          set -euo pipefail
+          npm ci --ignore-scripts --no-audit --no-fund
+          export QA_SECRET="$(openssl rand -hex 32)"
+          echo "::add-mask::$QA_SECRET"
+          echo "QA_SECRET=$QA_SECRET" >> "$GITHUB_ENV"
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -c 'create schema if not exists auth'
+          docker run -d --name qa-mail -p 127.0.0.1:1025:1025 -p 127.0.0.1:8025:8025 axllent/mailpit:v1.22.3
+          docker run -d --name qa-auth --network host \
+            -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:5173 -e GOTRUE_MAILER_URLPATHS_CONFIRMATION=/verify -e GOTRUE_DB_DRIVER=postgres \
+            -e GOTRUE_DB_DATABASE_URL="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/plivex_migration_replay?sslmode=disable&search_path=auth" \
+            -e GOTRUE_JWT_SECRET="$QA_SECRET" -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
+            -e GOTRUE_SMTP_HOST=127.0.0.1 -e GOTRUE_SMTP_PORT=1025 -e GOTRUE_SMTP_ADMIN_EMAIL=auth@example.test \
+            -e GOTRUE_RATE_LIMIT_EMAIL_SENT=1500 -e GOTRUE_RATE_LIMIT_VERIFY=1500 -e GOTRUE_RATE_LIMIT_TOKEN_REFRESH=1500 -e GOTRUE_MAILER_AUTOCONFIRM=false supabase/gotrue:v2.170.0
+          curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:9999/health >/dev/null
+      - name: Run candidate replay, Global isolation tests and actual rollback
+        env:
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          REMOTE_PGPORT: "5433"
+          CANDIDATE_PGPORT: "5434"
+        run: node scripts/verify-migration-replay.mjs
+
+      - name: Launch actual application and exercise accounts
+        env:
+          PGHOST: 127.0.0.1
+          PGUSER: supabase_admin
+          PGPASSWORD: postgres
+          PGPORT: "5434"
+          PGDATABASE: plivex_migration_replay
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261129000200_nova_persistent_request_metrics.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130000001_global_invoice_cost_snapshots_and_profit_analytics.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130070000_nova_durable_slo_alert_events.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130171237_nova_persistent_workspace.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261210120000_nova_observability_retention.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261210140000_nova_phase6_persistence.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261211143000_nova_learning_evidence_collection.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/202611150006_global_trigger_function_privileges.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130101110_enterprise_workspace_team_rbac.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130170001_workspace_business_insights_events.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215090000_main_workspace_tax_invoice_issuance.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261130280000_part4_service_only_rls_deny_policies.sql
+          for migration in supabase/migrations/2026121210*.sql supabase/migrations/20261212113*.sql supabase/migrations/20261213083124_*.sql supabase/migrations/202612131*.sql supabase/migrations/202612141*.sql; do
+            psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f "$migration"
+          done
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215190000_uae_hr_payroll_foundation.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261215210000_uae_hr_payroll_compliance_adapters.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217060000_part2_pipeline_gates_support_lifecycle.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217060010_part2_marketing_ab_testing.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217060020_part2_campaign_event_triggers.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217170000_people_work_hr_lifecycle.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217190000_people_work_payroll_engine.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217200000_people_work_tasks_projects_engine.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217160000_clients_support_and_lead_conversion_guards.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217170001_delivery_challan_stock_reservations.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217180000_sales_order_quote_invoice_links.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217190001_credit_debit_note_tax_breakdown.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217200001_workspace_invoice_templates.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217210000_workspace_quotation_commercial_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217220000_main_workspace_invoice_payment_ledger.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217230000_main_workspace_bank_invoice_payment_bridge.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261217240000_main_workspace_invoice_payment_reversals.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218095000_sell_parts_13_14_customer_price_lists.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218110000_sell_part_13_return_inspection_replacements.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218130000_sell_part_14_order_pricing_snapshots.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218140000_sell_part_15_shipping_tracking.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218150000_sell_part_16_sales_automation.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218165000_sell_part_17_einvoice_provider_lifecycle.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218175000_sell_parts_18_19_20_intelligence_distributors_governance.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218185000_sell_part_15_signed_carrier_webhooks.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218190000_sell_part_17_signed_einvoice_webhooks.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261218230000_main_workspace_invoice_payment_country_context.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220140000_workspace_setup_checkpoint.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220143000_workspace_conversations.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220150000_chat_cards_and_media.sql
+          psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220163000_member_self_leave.sql
+          docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
+            -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
+            -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
+          npm install --prefix .qa-tools --no-audit --no-fund playwright@1.56.1
+          node qa/browser/run.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-evidence
+          path: qa-results/
+          retention-days: 5
+          if-no-files-found: ignore
+      - name: Dispose of isolated services
+        if: always()
+        run: docker rm -f qa-auth qa-rest qa-mail plivex-global-remote plivex-global-candidate || true
