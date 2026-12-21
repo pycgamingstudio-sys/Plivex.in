@@ -34,7 +34,7 @@ async function exercise([country,name,currency],n){
  const home=()=>page.getByRole('heading',{name:'Home',exact:true}).waitFor({timeout:22000})
  page.on('response',r=>{
   const path=new URL(r.url()).pathname
-  if(r.status()>=400&&result.errors.length<10)result.errors.push([path.replace(/[a-f0-9-]{20,}/gi,'_').slice(0,75),r.status()])
+  if(r.status()>=400&&result.errors.length<5 && !result.errors.some(([seen])=>path===seen))result.errors.push([path.replace(/[a-f0-9-]{20,}/gi,'_').slice(0,75),r.status()])
  })
  try{
   await page.goto(origin+'/register')
@@ -69,6 +69,7 @@ async function exercise([country,name,currency],n){
   await home()
   result.workspace=true
   await context.clearCookies()
+  if(n===1)console.log("Workspace created",id)
   const fresh=await browser.newContext({serviceWorkers:'block'})
   try{
    result.stage='login'

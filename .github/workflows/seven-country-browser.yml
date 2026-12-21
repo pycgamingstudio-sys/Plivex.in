@@ -72,7 +72,7 @@ jobs:
             -e GOTRUE_API_HOST=127.0.0.1 -e GOTRUE_API_PORT=9999 -e API_EXTERNAL_URL=http://127.0.0.1:9999 \
             -e GOTRUE_SITE_URL=http://127.0.0.1:5173 -e GOTRUE_MAILER_URLPATHS_CONFIRMATION=/verify -e GOTRUE_DB_DRIVER=postgres \
             -e GOTRUE_DB_DATABASE_URL="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/plivex_migration_replay?sslmode=disable&search_path=auth" \
-            -e GOTRUE_JWT_SECRET="$QA_SECRET" -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
+            -e GOTRUE_JWT_SECRET="$QA_SECRET" -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_DEFAULT_GROUP_NAME=authenticated -e GOTRUE_JWT_ADMIN_ROLES=service_role,supabase_admin -e GOTRUE_EXTERNAL_EMAIL_ENABLED=true \
             -e GOTRUE_SMTP_HOST=127.0.0.1 -e GOTRUE_SMTP_PORT=1025 -e GOTRUE_SMTP_ADMIN_EMAIL=auth@example.test \
             -e GOTRUE_RATE_LIMIT_EMAIL_SENT=1500 -e GOTRUE_RATE_LIMIT_VERIFY=1500 -e GOTRUE_RATE_LIMIT_TOKEN_REFRESH=1500 -e GOTRUE_MAILER_AUTOCONFIRM=false supabase/gotrue:v2.170.0
           curl -fsS --retry 15 --retry-connrefused --retry-delay 1 http://127.0.0.1:9999/health >/dev/null
@@ -143,6 +143,7 @@ jobs:
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
           npm install --prefix .qa-tools --no-audit --no-fund playwright@1.56.1
+          trap 'psql -X -Atqc "select role,count(*) from auth.users where email like \$q\$%example.test\$q\$ group by role" || true' EXIT
           node qa/browser/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()

@@ -38,6 +38,7 @@ export async function start(){
    services.set('/functions/v1/'+name,port)
    spawn('deno',['run','--no-config','--allow-env','--allow-net=127.0.0.1',entry],{env:{...env,SUPABASE_URL:origin,SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:token('service_role')},stdio:['ignore','ignore','inherit']})
  }
+ const observed=new Set()
  const gateway=createServer((req,res)=>{
    if(req.headers.host!=='127.0.0.1:5173'||(req.headers.origin && req.headers.origin!==origin)){res.writeHead(403).end();return}
    const path=req.url.split('?')[0]
@@ -46,6 +47,18 @@ export async function start(){
    const headers={...req.headers}
    delete headers.origin
    const upstream=request({hostname:'127.0.0.1',port:services.get(prefix)||4173,path:prefix?('/'+req.url.slice(prefix.length).replace(/^\//,'')):req.url,headers,method:req.method},r=>{
+     if(prefix && r.statusCode>=400 && !observed.has(path)){
+       observed.add(path)
+       let buf=''
+       r.on('data',b=>{if(buf.length<1000)buf+=b})
+       r.on('end',()=>{
+         try{
+          const {code,message,error}=JSON.parse(buf)
+          const issue=String(message||error||'').replace(/[^a-z0-9_ .:-]/gi,'').slice(0,110)
+          if(prefix==='/rest/v1'||prefix.startsWith('/functions/'))console.log('QA issue',path.split('?')[0].slice(0,54),r.statusCode,String(code).slice(0,12),/^(role |permission denied|column |Could not find|relation |invalid input|Workspace |Failed to|new row|function |schema |cannot |unrecognized|Database |record |missing |no schema|violates |invalid schema)/i.test(issue)?issue:'redacted')
+         }catch{console.log('QA issue',prefix,r.statusCode,'non-json')}
+       })
+     }
      res.writeHead(r.statusCode,r.headers);r.pipe(res)
    })
    upstream.on('error',()=>res.writeHead(502).end())
