@@ -1,3 +1,4 @@
+import PayrollDemo from "./workspace/payroll/PayrollDemo";
 import SubscriptionChanges from "./SubscriptionChanges";
 import PlanLogo from "@/components/PlanLogo";
 import { useRef, useState } from "react";
@@ -49,6 +50,7 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
       <p>Existing records are still available. Compare plans or contact support about extra capacity.</p>
       {monthly.includes(resource) && <p>Your allowance renews next cycle.</p>}
     </div>}
+    {checkout && access?.workspaceId && !access.features?.payroll && (!focused || reason==="payroll") && <PayrollDemo key={access.workspaceId} workspace={access.workspaceId}/> }
     {focused && <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm">
       <PlanLogo plan={tiers[required]} alt="" className="h-11 w-11"/>
       <div className="flex-1"><strong>{description}</strong>

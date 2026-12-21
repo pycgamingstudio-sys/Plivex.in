@@ -5,7 +5,7 @@ const panel="rounded-2xl border bg-white p-4 space-y-3";
 const input="mt-1 block min-h-11 w-full rounded-lg border px-2";
 const action="min-h-11 rounded-xl bg-blue-700 px-4 font-semibold text-white disabled:opacity-50";
 
-function Component({name,side}) {
+export function Component({name,side,demo=false}) {
   const [rate,setRate]=useState(false);
   const prefix=side+"/"+name+"/";
   return <div className="grid items-end gap-2 border-b py-2 sm:grid-cols-3">
@@ -14,7 +14,7 @@ function Component({name,side}) {
     </select></label>
     {rate ? <><label>Assessable base<input required className={input} type="number" min="0.01" step="0.01" name={prefix+"base"}/></label>
       <label>Rate %<input required className={input} type="number" min="0.000001" max="100" step="0.000001" name={prefix+"percent"}/></label></> :
-      <label>Amount<input required className={input} type="number" min="0" step="0.01" name={prefix+"amount"}/></label>}
+      <label>Amount<input required className={input} type="number" min="0" step="0.01" defaultValue={demo?0:undefined} name={prefix+"amount"}/></label>}
   </div>;
 }
 

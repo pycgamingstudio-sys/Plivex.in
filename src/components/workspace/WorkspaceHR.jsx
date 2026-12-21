@@ -1,3 +1,4 @@
+import PayrollDemo from "./payroll/PayrollDemo";
 import ReviewedPayroll, { SlipHistory } from "./payroll/ReviewedPayroll";
 import { usePaywall } from "@/lib/paywall";
 import TaxLookup from "@/components/workspace/TaxLookup";
@@ -72,6 +73,7 @@ function PayrollByWorkspace(){
  if(!country||country!==user?.country_code) return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><p>Loading payroll workspace…</p>{error&&<p role="alert">{error}</p>}<button className="rounded-lg border px-3 py-2" onClick={()=>refresh(x=>x+1)}>Retry</button></div>;
  if(planLoading||!data) return <p>Checking workspace access…</p>;
  if(!canAccess("payroll")) return <section className={panel}>
+   <PayrollDemo workspace={ws}/>
    <button className="rounded-lg border p-3" onClick={()=>requireFeature("payroll")}>Payroll · Available in Business</button>
    <SlipHistory data={{...data,slips:data.slips.filter(s=>s.published_at)}} currency={user.currency_code}/>
  </section>;

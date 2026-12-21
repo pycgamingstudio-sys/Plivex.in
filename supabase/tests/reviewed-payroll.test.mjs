@@ -54,5 +54,34 @@ test("Monthly payroll enforces workspace, country, calculations, review and repl
  await assert.rejects(pay("wrong","list"),/WORKSPACE_ACCESS_DENIED/);
  await db.exec("set test.plan='false'");
  await assert.rejects(pay("SG","list"),/LOCKED/);
+ await db.exec(`create schema plivex_billing;
+ create table plivex_billing.events(workspace_id text,kind text,detail jsonb,actor uuid);
+ alter table profiles add role text default 'admin';
+ alter table workspace_members add role text default 'admin';`);
+ await db.exec(readFileSync(new URL("../migrations/20261221172000_payroll_demo.sql",import.meta.url),"utf8"));
+ const demo=async(w,op,inputs={})=>(await db.query("select workspace_payroll_demo($1,$2,$3) result",[w,op,JSON.stringify(inputs)])).rows[0].result;
+ await assert.rejects(demo("wrong","activate"),/WORKSPACE_ADMIN_REQUIRED/);
+ await assert.rejects(demo("US","preview"),/DEMO_INACTIVE/);
+ for(const [country,currency] of Object.entries({IN:"INR",AE:"AED",US:"USD",GB:"GBP",AU:"AUD",CA:"CAD",SG:"SGD"})){
+   if(["IN","AE"].includes(country)){
+     await db.exec(`insert into workspace_settings values('${country}','${country}','${currency}',false);
+     insert into profiles(id,workspace_id) values('${author}','${country}');
+     insert into workspace_members(workspace_id,user_id,status) values('${country}','${author}','active');`);
+   }
+   assert.equal((await demo(country,"status")).state,"eligible");
+   const active=await demo(country,"activate");
+   assert.equal(active.country,country);
+   assert.equal(active.expiresAt,(await demo(country,"activate")).expiresAt);
+   const inputs={currency,gross:1000};
+   for(const side of ["employee","employer"])inputs[side]=Object.fromEntries(active[side].map(k=>[k,{amount:0,percent:0,base:0}]));
+   inputs.employee[active.employee[0]].amount=150;
+   assert.equal((await demo(country,"preview",inputs)).totals.net,850);
+   await assert.rejects(pay(country,"list"),/LOCKED|MARKET_MISMATCH|no rows/);
+ }
+ assert.equal((await db.query("select count(*)::int n from plivex_billing.events")).rows[0].n,7);
+ assert.equal((await db.query("select count(*)::int n from workspace_hr_payslips")).rows[0].n,5);
+ await db.exec("update plivex_billing.payroll_demo set starts_at=starts_at-interval '11 days',ends_at=ends_at-interval '11 days'");
+ assert.equal((await demo("US","activate")).state,"expired");
+ await assert.rejects(demo("US","preview"),/DEMO_INACTIVE/);
  }finally{await db.close()}
 });
