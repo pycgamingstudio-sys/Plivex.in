@@ -1,3 +1,4 @@
+import PaySchedules, {schedule} from "./PaySchedules";
 import {useCallback,useEffect,useState} from "react";
 import {supabase} from "@/api/backendClient";
 
@@ -49,7 +50,11 @@ export default function ReviewedPayroll({workspace,country,data,currency,refresh
     setPending(true);setProblem("");
     try{
       await request(action,args);
-      if(action==="create")setSelected(args.run);
+      if(action==="create"){
+        setSelected(args.run);
+        try{await schedule(workspace,"generate",{run:args.run})}
+        catch{setProblem("Run saved. Open Automatic monthly drafts to retry filling missing entries.")}
+      }
       setSpec(await request("list"));
       refresh(x=>x+1);
     }catch(e){setProblem(e.message)}finally{setPending(false)}
@@ -72,6 +77,7 @@ export default function ReviewedPayroll({workspace,country,data,currency,refresh
     <p>Monthly payroll with accountant-reviewed inputs. Use assessed amounts for progressive withholding, annual caps and local rounding. No automatic tax filing.</p>
     {(problem||error)&&<p role="alert" className="rounded-lg bg-amber-50 p-3">{problem||error}</p>}
     {notice&&<p role="status">{notice}</p>}
+    {spec&&<PaySchedules {...{spec,data,workspace,current,refresh,busy:disabled,currency}}/>}
     {spec?.manage&&<details className={panel}><summary>New monthly run</summary>
       <form className="space-y-3" onSubmit={e=>{e.preventDefault();const v=Object.fromEntries(new FormData(e.currentTarget));submit("create",{...v,period:v.period+"-01",run:crypto.randomUUID()})}}>
         <label>Pay month<input required type="month" name="period" className={input}/></label>
