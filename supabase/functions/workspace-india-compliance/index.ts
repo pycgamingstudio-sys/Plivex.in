@@ -1,3 +1,4 @@
+import { sandboxCheck } from "../_shared/tax/gstinapi-sandbox.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { isValidIsoDate } from "../_shared/date-validation.ts";
 import { tdsFilingDetails, tdsReviewCsv } from "../_shared/tax/india-tds-period.mjs";
@@ -59,6 +60,24 @@ Deno.serve(async(req:Request)=>{
     if(body.workspace_id && body.workspace_id!==workspaceId) return json({error:"Workspace mismatch"},403,origin);
     if(settings.country_code!=="IN"||settings.currency_code!=="INR") return json({error:"India compliance records require an India Main Workspace with INR base currency."},409,origin);
     const action=String(body.action||"");
+    const required:Record<string,string>={prepare_einvoice:"einvoice",prepare_eway_bill:"eway",
+      test_lookup:"einvoice",test_einvoice:"einvoice",test_eway:"eway",configure_provider:"einvoice",
+      create_tds_entry:"tds",update_tds_status:"tds",tds_threshold:"tds",gstr1_portal_sources:"gstr1_export"};
+    if(Object.hasOwn(required,action)){
+      const {data:allowed,error}=await admin.rpc("plan_feature_allowed",{p_workspace_id:workspaceId,p_feature:required[action]});
+      if(error || allowed!==true) return json({error:error?"Plan verification unavailable":"Plan upgrade required",feature:required[action]},error?503:403,origin);
+    }
+    if(["test_lookup","test_einvoice","test_eway"].includes(action)){
+      if(!["owner","admin"].includes(role)) return json({error:"Admin access required."},403,origin);
+      const key=Deno.env.get("GSTINAPI_API_KEY")?.trim();
+      if(!key) return json({error:"Configure GSTINAPI_API_KEY in Edge secrets first."},503,origin);
+      try {
+        const result=await sandboxCheck(action.slice(5),key,body.payload);
+        return json({ok:true,...result},200,origin);
+      } catch {
+        return json({error:"Sandbox verification failed. Check the API key and sample format."},422,origin);
+      }
+    }
     if(action==="capabilities") return json({ok:true,country_code:"IN",currency_code:"INR",tds_records:true,e_invoice_records:true,eway_bill_records:true,provider_submission:false,filing_enabled:false},200,origin);
     if(action==="gstr1_portal_sources") {
       if(!isValidIsoDate(body.from)||!isValidIsoDate(body.to)||!isObject(body.policy)) return json({error:"Choose a complete month and a reviewed policy."},400,origin);

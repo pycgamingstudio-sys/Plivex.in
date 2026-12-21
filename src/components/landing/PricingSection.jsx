@@ -20,15 +20,16 @@ const PLANS = [
 
 export default function PricingSection() {
   const { user, isAuthenticated } = useAuth();
-  const { planName, accessStatus, refreshAccessStatus } = usePaywall();
-  const [released, setReleased] = useState(false);
+  const { planName, verified, planLoading, accessStatus, refreshAccessStatus } = usePaywall();
+  const [released, setReleased] = useState(null);
+  const [attempt,retry]=useState(0);
   useEffect(() => {
     let active=true;
     if (!isAuthenticated) Promise.resolve(supabase.rpc("plivex_plans_v2_enabled")).then(({data})=>{
-      if (active) setReleased(data===true);
-    }).catch(()=>{});
+      if (active) setReleased(typeof data==="boolean"?data:"error");
+    }).catch(()=>{if(active)setReleased("error")});
     return ()=>{active=false;};
-  }, [isAuthenticated]);
+  }, [isAuthenticated,attempt]);
   const v2 = isAuthenticated ? accessStatus?.planVersion===2 : released;
   const [countryCode, setCountryCode] = useState("");
   const [workspaceBilling, setWorkspaceBilling] = useState({ status: "idle", countryCode: "", currencyCode: "" });
@@ -112,6 +113,15 @@ export default function PricingSection() {
     }
   };
 
+  if(isAuthenticated ? !verified : typeof released!=="boolean") {
+    const loading=isAuthenticated?planLoading:released===null;
+    return <section id="pricing" className="p-6 text-center" role="status">
+      {loading?"Checking pricing…":<button type="button" className="min-h-11 text-blue-700" onClick={()=>{
+        if(isAuthenticated)void refreshAccessStatus();
+        else {setReleased(null);retry(x=>x+1)}
+      }}>Pricing unavailable · Retry</button>}
+    </section>;
+  }
   return (
     <section id="pricing" className="plivex-public-section fade-up">
       <div className="rounded-3xl border border-[#E8E7EF] bg-white p-4 shadow-[0_12px_40px_rgba(23,73,216,.06)] sm:p-8">

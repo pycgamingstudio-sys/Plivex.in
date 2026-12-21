@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useImperativeHandle, useRef } from "react";
 import { Link } from "react-router-dom";
 import { supabase } from "@/api/backendClient";
 import { openSubscriptionCheckout } from "@/lib/cashfree";
@@ -17,7 +17,7 @@ const button =
   "min-h-11 rounded-xl border border-blue-200 px-4 font-semibold text-blue-800 disabled:opacity-50";
 const label = (id) => names[tiers.indexOf(id?.split("_")[1])] || "Plan";
 
-export default function SubscriptionChanges({ country, locale, refresh }) {
+export default function SubscriptionChanges({ country, locale, refresh, access, onStatus, preview }) {
   const [status, setStatus] = useState(null);
   const [quote, setQuote] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -27,12 +27,13 @@ export default function SubscriptionChanges({ country, locale, refresh }) {
     billing({ action: "status" }).then((s) => {
       if (active) setStatus(s);
     }).catch((e) => {
-      if (active) setError(e.message);
+      if (active) setStatus({managed:false});
     });
     return () => {
       active = false;
     };
   }, []);
+  useEffect(()=>{onStatus?.(status ? {...status,pending:status.pending||busy||!!quote}:null)},[onStatus,status,busy,quote]);
   async function run(action, plan) {
     if (busy) return;
     setBusy(true);
@@ -59,21 +60,31 @@ export default function SubscriptionChanges({ country, locale, refresh }) {
       setBusy(false);
     }
   }
-  const date = status && new Date(status.until).toLocaleDateString(locale, { dateStyle: "medium" });
+  const container=useRef(null);
+  useImperativeHandle(preview,()=>tier=>{
+    if(!status || status.managed===false || busy || quote || status.pending)return;
+    const target=tier===access.plan ? status.plan : price(country,tier,status.period+"ly")?.id;
+    if(!target)return;
+    container.current?.scrollIntoView({block:"center"});
+    void run("preview",target);
+  });
+  const date = status?.until && new Date(status.until).toLocaleDateString(locale, { dateStyle: "medium" });
   const amount = (value) => formatPlanPrice(value, quote.currency, locale);
   return (
     <div
-      id="subscription-changes"
+      ref={container} id="subscription-changes"
       className="space-y-3 rounded-2xl border bg-white p-4 text-sm text-slate-800"
     >
-      <h3 className="font-bold">Manage subscription</h3>
+      <h3 className="font-bold">{access?.planName} · Current plan</h3>
+      {access?.expiresAt && <p>Access through {new Date(access.expiresAt).toLocaleDateString(locale,{dateStyle:"medium"})}</p>}
       {error && (
         <p role="alert" className="text-amber-900">
-          {error} <Link className="underline" to="/contact-us">Contact support</Link>
+          {error}{" "}<Link className="underline" to="/contact-us">Contact support</Link>
         </p>
       )}
       {!status && !error && <p role="status">Checking the subscription…</p>}
-      {status && (
+      {status?.managed===false && <p className="text-sm text-slate-600">Renewal requires a billing review. <Link className="underline" to="/contact-us">Contact support</Link></p>}
+      {status && status.managed!==false && (
         <>
           <p>
             {label(status.plan)} · {status.period === "year" ? "Yearly" : "Monthly"} · Paid through {date}

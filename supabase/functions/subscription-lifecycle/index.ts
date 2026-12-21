@@ -36,6 +36,9 @@ Deno.serve(async (req) => {
       return reject("Only a workspace admin can change billing.", 403);
     }
     const body = await req.json();
+    const unavailable = () => body.action==="status"
+      ? json({managed:false})
+      : reject("Billing review required. Your current access is unchanged.");
     const now = Date.now();
     const { data: rows, error } = await db.from("subscriptions").select(
       "id,workspace_id,provider,provider_subscription_id,plan_id,plan_version,country_code,currency,billing_period,started_at,expires_at,amount_minor_units,cancel_at_period_end",
@@ -47,7 +50,7 @@ Deno.serve(async (req) => {
       .lte("started_at", new Date(now).toISOString()).gt("expires_at", new Date(now).toISOString()).limit(2);
     if (error) throw error;
     if (rows?.length !== 1) {
-      return reject("No single active paid period was found. Contact support to reconcile billing.");
+      return unavailable();
     }
     const s = rows[0], ref = s.provider_subscription_id;
     const paddle = s.provider === "paddle";
@@ -55,8 +58,11 @@ Deno.serve(async (req) => {
       s.plan_version !== 2 || !isV2Plan(s.plan_id) || (!paddle && s.provider !== "cashfree") ||
       (paddle && !/^sub_[a-z0-9]{26}$/.test(ref))
     ) {
-      return reject("This subscription needs provider verification. Your existing paid access is unchanged.");
+      return unavailable();
     }
+    const { data: access, error: accessError } = await db.rpc("get_access_status", {p_workspace_id: profile.workspace_id});
+    if(accessError || access?.planId !== s.plan_id || access?.trialActive ||
+      Date.parse(access.expiresAt)!==Date.parse(s.expires_at)) return unavailable();
     const live = paddle ? paddleConfig().environment === "production" : config().environment === "production";
     const environment = live ? "production" : "sandbox";
     const pending = await transition(db, s.id, "read");

@@ -31,7 +31,7 @@ export function usePaywall() {
 
 export function PaywallProvider({ children }) {
   const { user, isAuthenticated, authChecked } = useAuth();
-  const { accessStatus, brandingAccess, planLoading, featureCatalog, refreshAccessStatus } = useVerifiedAccess(
+  const { accessStatus, brandingAccess, planLoading, verified, featureCatalog, refreshAccessStatus } = useVerifiedAccess(
     isAuthenticated ? user?.id : null,
     user?.workspace_id,
   );
@@ -94,30 +94,11 @@ export function PaywallProvider({ children }) {
   const rawUsage = accessStatus.usage || {};
   const limits = { ...rawLimits, clients: rawLimits.clients ?? rawLimits.clients_total, stock: rawLimits.stock ?? rawLimits.stock_total, invoices_monthly: rawLimits.invoices_monthly ?? rawLimits.invoices };
   const usage = { ...rawUsage, clients: rawUsage.clients ?? rawUsage.clients_total, stock: rawUsage.stock ?? rawUsage.stock_total, invoices_monthly: rawUsage.invoices_monthly ?? rawUsage.invoices };
-  // A workspace that already exceeds any limit must not keep using the app on that plan.
-  const overLimitEntries = v2 ? [] : Object.entries(rawLimits).filter(([resource, rawLimit]) => {
-    const limit = Number(rawLimit);
-    const used = Number(rawUsage[resource] || 0);
-    return Number.isFinite(limit) && limit > 0 && used > limit;
-  });
-  const overLimitDetails = overLimitEntries.map(([resource]) => `${resource}: ${rawUsage[resource]}/${rawLimits[resource]}`).join(", ");
-  const overLimit = overLimitEntries.length > 0;
-  useEffect(() => {
-    if (planLoading) return;
-    if (overLimitDetails) {
-      const reason = `Your plan limit has been exceeded: ${planName} plan — ${overLimitDetails}. Upgrade to restore app access.`;
-      setBlockReason(reason);
-      setBlocked(true);
-      setShowPaywall(true);
-    } else if (String(blockReason || "").startsWith("Your plan limit has been exceeded:")) {
-      setBlockReason("");
-      setBlocked(false);
-      setShowPaywall(false);
-    }
-  }, [planLoading, overLimitDetails, planName]);
+  // Only the action consuming a capped resource can be blocked.
+  const overLimit = false;
   const remaining = useCallback((resource) => {
     if (v2) {
-      const key = ["invoices","invoices_monthly","quotations"].includes(resource) ? "documents" : resource;
+      const key = ["invoices","invoices_monthly","quotations","quotations_monthly","orders","notes","challans","purchaseOrders"].includes(resource) ? "documents" : resource;
       if (limits[key] !== undefined) return meter(limits[key],Number(usage[key] || 0),monthly.includes(key)).remaining;
     }
     const limit = limits[resource];
@@ -145,17 +126,22 @@ export function PaywallProvider({ children }) {
   // Compatibility aliases can request a server refresh; their arguments have no effect.
   const applySubscription = refreshAccessStatus;
 
-  const openPaywall = useCallback((reason = "", options = {}) => { setBlockReason(reason); setBlocked(Boolean(reason)); setResumeInvoiceDownload(Boolean(options?.resumeInvoiceDownload)); setShowPaywall(true); }, []);
+  const openPaywall = useCallback((reason = "", options = {}) => { setBlockReason(typeof reason==="string"?reason:""); setBlocked(typeof reason==="string" && Boolean(reason)); setResumeInvoiceDownload(Boolean(options?.resumeInvoiceDownload)); setShowPaywall(true); }, []);
   const closePaywall = useCallback(() => {
-    if (overLimit) return; // Over-limit workspaces stay locked until the plan is upgraded or brought back within limits.
     setShowPaywall(false); setBlocked(false); setBlockReason(""); setResumeInvoiceDownload(false);
-  }, [overLimit]);
+  }, []);
 
   return (
-    <PaywallContext.Provider value={{ v2, accessStatus, plan, limits, usage, remaining, requireFeature, refreshAccessStatus, isPremium, subscription, planName, planId, planStartedAt, planExpiresAt, planResetsAt, planLoading, requestAction, canAccess, applySubscription, upgrade: applySubscription, showPaywall, blocked, overLimit, openPaywall, closePaywall }}>
+    <PaywallContext.Provider value={{ v2, verified, accessStatus, plan, limits, usage, remaining, requireFeature, refreshAccessStatus, isPremium, subscription, planName, planId, planStartedAt, planExpiresAt, planResetsAt, planLoading, requestAction, canAccess, applySubscription, upgrade: applySubscription, showPaywall, blocked, overLimit, openPaywall, closePaywall }}>
       <PlanBrandingProvider v2={v2} plan={brandingPlan} featureCatalog={featureCatalog} canAccess={canAccess}>
         {children}
-        {showPaywall && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ refreshAccessStatus, accessStatus, v2, active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
+        {showPaywall && isAuthenticated && !verified && <div className="fixed inset-0 z-[100] grid place-items-center bg-slate-900/40">
+          <div className="space-y-3 rounded-xl bg-white p-6" role="dialog" aria-label="Plan verification">
+            <p>{planLoading?"Checking your plan…":"Unable to refresh your plan."}</p>
+            {!planLoading && <button type="button" className="mr-4 text-blue-700" onClick={()=>refreshAccessStatus()}>Retry</button>}
+            <button type="button" onClick={closePaywall}>Close</button>
+          </div></div>}
+        {showPaywall && (!isAuthenticated || verified) && <PaywallModal blocked={blocked} blockReason={blockReason} resumeInvoiceDownload={resumeInvoiceDownload} currentPlan={{ refreshAccessStatus, accessStatus, v2, active: isPremium, planId, planName, startedAt: planStartedAt, expiresAt: planExpiresAt, plan }} onClose={closePaywall} />}
       </PlanBrandingProvider>
     </PaywallContext.Provider>
   );
@@ -507,13 +493,13 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
 
   return (
     <div className={`fixed inset-0 z-[100] flex ${currentPlan.v2 ? "items-end sm:items-center" : "items-center"} justify-center overflow-hidden bg-[#1f1c35]/60 p-2 backdrop-blur-md sm:p-4`}>
-      <div role="dialog" aria-modal="true" aria-labelledby="paywall-title" className="flex max-h-[calc(100dvh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="paywall-title" className="flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
         <div className="relative shrink-0 bg-gradient-to-br from-[#1749D8] to-[#123BB0] px-4 py-4 pr-14 text-white sm:p-6">
           {(!blocked || currentPlan.v2) && <button onClick={onClose} className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25" aria-label="Close pricing" title="Close pricing"><X className="h-5 w-5" /></button>}
           <div className="flex items-center gap-2"><Sparkles className="h-4 w-4" /><span className="text-[10px] font-bold uppercase tracking-[0.18em]">Plivex Premium</span></div>
-          <h3 id="paywall-title" className="mt-2 text-[20px] font-bold leading-tight sm:mt-3 sm:text-[22px]">{blocked ? "Upgrade required" : "Choose your plan"}</h3>
+          <h3 id="paywall-title" className="mt-2 text-[20px] font-bold leading-tight sm:mt-3 sm:text-[22px]">{currentPlan.v2 && currentPlan.active ? currentPlan.planName+" · Plan and billing" : blocked ? "Upgrade required" : "Choose your plan"}</h3>
           <p className="mt-1.5 text-[12px] leading-relaxed text-white/85">{currentPlan.v2 ? "Choose a plan for this workspace." : blocked ? "This action is not available on your " + (currentPlan?.planName || "Free") + " plan. " + safeBlockReason : "Choose the plan that fits your business. Free plan, no card needed."}</p>
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">Free plan available · No card needed</div>
+          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">{currentPlan.active ? currentPlan.accessStatus?.trialActive?"Trial":"Current workspace" : "Free plan available · No card needed"}</div>
         </div>
 
         <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5">

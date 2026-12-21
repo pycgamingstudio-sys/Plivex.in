@@ -1,9 +1,10 @@
+import { usePaywall } from "@/lib/paywall";
 import { useCallback,useEffect,useState } from "react";
 import WorkspaceTdsThresholdReview from "./WorkspaceTdsThresholdReview";
 import { supabase } from "@/api/backendClient";
 
 const field="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
-const primary="rounded-lg bg-violet-700 px-3 py-2 text-xs font-semibold text-white disabled:opacity-50";
+const primary="rounded-lg bg-blue-700 min-h-11 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50";
 const secondary="rounded-lg border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50";
 const today=()=>new Date().toISOString().slice(0,10);
 const money=(minor)=>"₹"+(Number(minor||0)/100).toLocaleString("en-IN",{minimumFractionDigits:2,maximumFractionDigits:2});
@@ -11,6 +12,7 @@ const download=(name,value,type)=>{const blob=new Blob([value],{type});const url
 const downloadJson=(name,value)=>download(name,JSON.stringify(value,null,2),"application/json");
 
 export default function WorkspaceIndiaComplianceRecords({workspaceId}){
+ const {requireFeature,canAccess}=usePaywall();
  const [records,setRecords]=useState({tds_entries:[],einvoices:[],eway_bills:[],providers:[]});
  const [invoices,setInvoices]=useState([]);
  const [tds,setTds]=useState({deductee_name:"",deductee_pan:"",section_code:"",section_reference:"",statement_form:"",source_type:"contractor",deduction_date:today(),credit_date:"",payment_date:"",gross_amount:"",tds_rate:""});
@@ -21,7 +23,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
  const sections=[salaryNewAct?"392":"192",...(newAct?["393(1)","393(2)","393(3)"]:["192A","194","194A","194C","194D","194H","194I","194J","194N","194Q","194R","194S","194T","195","196D"])];
  const forms=[salaryNewAct?"138":"24Q",...(newAct?["140","141","144"]:["26Q","27Q"])];
  const [einvoiceId,setEinvoiceId]=useState("");
- const [eway,setEway]=useState({invoice_id:"",document_date:today(),distance_km:"100",transport_mode:"road",vehicle_number:"",transporter_id:""});
+ const [eway,setEway]=useState({invoice_id:"",document_date:today(),distance_km:"",transport_mode:"road",vehicle_number:"",transporter_id:""});
  const [challan,setChallan]=useState({number:"",date:today(),bsr:""});
  const [provider,setProvider]=useState({provider_type:"gst_irp",provider_name:"",environment:"sandbox",secret_reference:"PLIVEX_GST_IRP_SECRET"});
  const [busy,setBusy]=useState(false);const [error,setError]=useState("");const [notice,setNotice]=useState("");
@@ -68,9 +70,10 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
   }),"TDS deduction record saved.");
   if(ok)setTdsKey(crypto.randomUUID());
  };
- const prepareEinvoice=async()=>{const ok=await run(()=>call("prepare_einvoice",{invoice_id:einvoiceId,idempotency_key:einvoiceKey}),"E-invoice payload prepared. Review validation results before provider submission.");if(ok)setEinvoiceKey(crypto.randomUUID());};
+ const prepareEinvoice=async()=>{if(!requireFeature("einvoice"))return;const ok=await run(()=>call("prepare_einvoice",{invoice_id:einvoiceId,idempotency_key:einvoiceKey}),"E-invoice payload prepared. Review validation results before provider submission.");if(ok)setEinvoiceKey(crypto.randomUUID());};
  const prepareEway=(e)=>{
   e.preventDefault();
+  if(!requireFeature("eway"))return;
   return run(()=>call("prepare_eway_bill",{...eway,distance_km:Number(eway.distance_km),idempotency_key:ewayKey}),"E-way bill payload prepared. It has not been submitted to the portal.").then(ok=>{if(ok)setEwayKey(crypto.randomUUID());});
  };
  const updateTds=(entry,status)=>run(()=>call("update_tds_status",{
@@ -89,9 +92,9 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
   {error&&<p role="alert" className="mt-3 rounded-lg bg-red-50 p-2 text-xs text-red-700">{error}</p>}
   {notice&&<p role="status" className="mt-3 rounded-lg bg-emerald-50 p-2 text-xs text-emerald-700">{notice}</p>}
 
-  <WorkspaceTdsThresholdReview call={call} />
+  {canAccess("tds") && <WorkspaceTdsThresholdReview call={call} />}
   <div className="mt-5 grid gap-4 lg:grid-cols-2">
-   <form onSubmit={addTds} className="rounded-xl border p-3">
+   {!canAccess("tds")?<button id="module-tds" className={secondary} onClick={()=>requireFeature("tds")}>TDS · Available in Pro</button>:<form onSubmit={addTds} className="rounded-xl border p-3">
     <h3 className="text-sm font-semibold" id="module-tds" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Create TDS deduction record</h3>
     <p className="mt-1 text-xs text-slate-500">Enter the section and rate confirmed by your accountant. Use the payment date for salary and the earlier credit or payment date for most other deductions. Record the rate confirmed by your accountant.</p>
     <div className="mt-3 grid gap-2 sm:grid-cols-2">
@@ -108,13 +111,13 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
      <label className="text-xs text-slate-600">TDS rate (%)<input required type="number" min="0" max="100" step="0.01" className={field+" mt-1"} value={tds.tds_rate} onChange={e=>setTds(v=>({...v,tds_rate:e.target.value}))}/></label>
     </div>
     <button className={primary+" mt-3"} disabled={busy}>Save TDS record</button>
-   </form>
+   </form>}
 
    <div className="rounded-xl border p-3">
     <h3 className="text-sm font-semibold" id="module-einvoice" tabIndex={-1} style={{ scrollMarginTop: "9rem" }}>Prepare IRN e-invoice payload</h3>
     <p className="mt-1 text-xs text-slate-500">Requires an issued invoice, seller/buyer GSTIN, two-digit place-of-supply state, intra/inter-state supply type and HSN/SAC + UQC on every line.</p>
     <label className="mt-3 block text-xs text-slate-600">Issued invoice<select className={field+" mt-1"} value={einvoiceId} onChange={e=>setEinvoiceId(e.target.value)}><option value="">Choose invoice</option>{invoices.map(x=><option key={x.id} value={x.id}>{x.number} · {money(Math.round(Number(x.total||0)*100))}</option>)}</select></label>
-    <button className={primary+" mt-3"} disabled={busy||!einvoiceId} onClick={prepareEinvoice}>Validate & prepare e-invoice</button>
+    <button className={primary+" mt-3"} disabled={busy||(canAccess("einvoice")&&!einvoiceId)} onClick={prepareEinvoice}>{canAccess("einvoice")?"Validate & prepare e-invoice":"Unlock e-invoice preparation · Plus"}</button>
     <div className="mt-4 space-y-2">{records.einvoices.map(x=><div key={x.id} className="rounded-lg bg-slate-50 p-2 text-xs"><div className="flex justify-between gap-2"><strong>{x.invoice_number}</strong><span className={statusClass(x.status)}>{x.status}</span></div>{(x.validation_errors||[]).map((msg,i)=><p key={i} className="mt-1 text-red-700">{msg}</p>)}{x.irn&&<p className="mt-1 break-all">IRN: {x.irn}</p>}<button type="button" className={secondary+" mt-2"} onClick={()=>downloadJson("Plivex-EInvoice-"+x.invoice_number+".json",x.request_payload)}>Download payload</button></div>)}{!records.einvoices.length&&<p className="text-xs text-slate-500">No e-invoice records yet.</p>}</div>
    </div>
 
@@ -128,7 +131,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
      <label className="text-xs text-slate-600">Vehicle number<input className={field+" mt-1 uppercase"} value={eway.vehicle_number} onChange={e=>setEway(v=>({...v,vehicle_number:e.target.value.toUpperCase()}))}/></label>
      <label className="text-xs text-slate-600 sm:col-span-2">Transporter ID (if vehicle not available)<input className={field+" mt-1"} value={eway.transporter_id} onChange={e=>setEway(v=>({...v,transporter_id:e.target.value.toUpperCase()}))}/></label>
     </div>
-    <button className={primary+" mt-3"} disabled={busy||!eway.invoice_id}>Validate & prepare e-way bill</button>
+    <button className={primary+" mt-3"} type={canAccess("eway")?"submit":"button"} onClick={()=>requireFeature("eway")} disabled={busy||(canAccess("eway")&&!eway.invoice_id)}>{canAccess("eway")?"Validate & prepare e-way bill":"Unlock e-way bill preparation · Plus"}</button>
     <div className="mt-4 space-y-2">{records.eway_bills.map(x=><div key={x.id} className="rounded-lg bg-slate-50 p-2 text-xs"><div className="flex justify-between gap-2"><strong>{x.invoice_number}</strong><span className={statusClass(x.status)}>{x.status}</span></div><p className="mt-1">{x.distance_km} km · {x.transport_mode} · {x.vehicle_number||x.transporter_id||"Transporter pending"}</p>{x.eway_bill_number&&<p>EWB: {x.eway_bill_number}</p>}{(x.validation_errors||[]).map((msg,i)=><p key={i} className="mt-1 text-red-700">{msg}</p>)}<button type="button" className={secondary+" mt-2"} onClick={()=>downloadJson("Plivex-EWayBill-"+x.invoice_number+".json",x.request_payload)}>Download payload</button></div>)}{!records.eway_bills.length&&<p className="text-xs text-slate-500">No e-way bill records yet.</p>}</div>
    </form>
 
@@ -155,6 +158,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
    </div>
   </div>
 
+  {canAccess("einvoice") && <GstinSandbox key={workspaceId} call={call} allowWay={canAccess("eway")}/>}
   <form onSubmit={saveProvider} className="mt-4 rounded-xl border p-3">
    <h3 className="text-sm font-semibold">Compliance provider setup</h3>
    <p className="mt-1 text-xs text-slate-500">Store only the Supabase secret name reference here. Add the actual value in Supabase Edge Function Secrets, never in the browser or GitHub.</p>
@@ -168,4 +172,36 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
    <div className="mt-3 flex flex-wrap gap-2">{records.providers.map((x,i)=><span key={i} className="rounded-full bg-slate-100 px-2 py-1 text-[11px]">{x.provider_name} · {x.environment} · {x.status}</span>)}</div>
   </form>
  </section>;
+}
+
+function GstinSandbox({call,allowWay}){
+ const [busy,setBusy]=useState(false);
+ const [status,setStatus]=useState("");
+ async function test(e){
+  e.preventDefault();
+  if(busy)return;
+  const form=new FormData(e.currentTarget);
+  const kind=e.nativeEvent.submitter?.value;
+  if(!kind)return;
+  setBusy(true);setStatus("");
+  try{
+   const payload=kind==="lookup"?undefined:JSON.parse(String(form.get("payload")));
+   const result=await call("test_"+kind,{payload});
+   setStatus("Sandbox only · "+(result.reference||result.sample)+" · Nothing filed");
+  }catch(err){setStatus(err instanceof SyntaxError?"Enter valid sample JSON.":err.message)}
+  finally{setBusy(false)}
+ }
+ return <details className="mt-4 rounded-xl border p-3 text-sm">
+   <summary>GSTINapi.in · Admin sandbox</summary>
+   <form onSubmit={test} className="mt-2 space-y-3">
+    <p>Free test only. Use fictional NIC-format JSON with seller GSTIN 00AAAAA0000A1ZT. Never paste credentials or customer data. No document will be filed.</p>
+    <button className={secondary} disabled={busy} value="lookup">Check sample GSTIN</button>
+    <label className="block">Sample document JSON<textarea className={field} name="payload" rows={4} maxLength={48000}/></label>
+    <div className="flex flex-wrap gap-2">
+     <button className={secondary} disabled={busy} value="einvoice">Test e-invoice</button>
+     {allowWay&&<button className={secondary} disabled={busy} value="eway">Test e-way bill</button>}
+    </div>
+    <p role="status">{busy?"Testing…":status}</p>
+   </form>
+ </details>
 }

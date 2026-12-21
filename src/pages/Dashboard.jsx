@@ -219,7 +219,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
               const locked = p.pro && !teamUnlocked;
               if (locked) {
                 return (
-                  <button key={p.to} onClick={openPaywall} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><p.icon className="h-3.5 w-3.5" />{p.label}<span className="ml-auto rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">PRO</span></button>
+                  <button key={p.to} onClick={()=>openPaywall("team")} className="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-[12px] font-medium text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-900"><p.icon className="h-3.5 w-3.5" />{p.label}<span className="ml-auto rounded-full bg-amber-400 px-1.5 py-0.5 text-[9px] font-bold text-amber-900">PLUS</span></button>
                 );
               }
               return (
@@ -283,7 +283,7 @@ export default function Dashboard({ initialTab, initialSub, initialIntent, works
             <h2 className="font-semibold">Team</h2>
             <NavLink to="/workspace/hr" className="mt-2 inline-flex min-h-11 items-center rounded-xl bg-[#123BB0] px-3 text-sm font-semibold text-white">HR &amp; Payroll</NavLink>
           </section>}
-          {tab === "team" && canAccessRoute("/team-management") && (teamUnlocked ? <TeamManagement /> : <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm"><Lock className="mx-auto h-8 w-8 text-[#6D28D9]" /><h2 className="mt-3 text-lg font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to add and manage workspace members.</p><NavLink to="/workspace/hr" className="mt-3 block text-sm font-semibold text-[#123BB0] underline">HR &amp; Payroll</NavLink><button onClick={openPaywall} className="mt-5 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-sm font-bold text-white">Upgrade to Pro</button></div>)}
+          {tab === "team" && canAccessRoute("/team-management") && (teamUnlocked ? <TeamManagement /> : <div className="mx-auto max-w-lg rounded-2xl border border-[#E5E7EB] bg-white p-8 text-center shadow-sm"><Lock className="mx-auto h-8 w-8 text-[#6D28D9]" /><h2 className="mt-3 text-lg font-bold">Team management · Plus</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Plus to add and manage workspace members.</p><NavLink to="/workspace/hr" className="mt-3 block text-sm font-semibold text-[#123BB0] underline">HR &amp; Payroll</NavLink><button onClick={()=>openPaywall("team")} className="mt-5 rounded-xl bg-[#6D28D9] px-5 py-2.5 text-sm font-bold text-white">Upgrade to Plus</button></div>)}
           {tab === "reconciliation" && <ReconciliationTab />}
           </>}
         </main>

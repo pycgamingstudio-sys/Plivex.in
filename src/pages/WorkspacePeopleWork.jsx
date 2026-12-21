@@ -24,7 +24,7 @@ const modules = [
   },
   {
     title: "Payroll",
-    description: "Country-gated payroll workflows for the supported India and UAE paths.",
+    description: "Payroll, review and payslips for your workspace country.",
     detail: "Payroll review and accounting hand-off remain server-authorized.",
     to: "/workspace/payroll",
     Icon: WalletCards,
@@ -79,7 +79,7 @@ const boundaries = [
       "India and UAE use separate country-specific paths; unsupported or missing legal inputs must fail closed.",
       "UAE WPS is readiness metadata only: compliant SIF generation, provider certification, wage transmission and provider activation are not delivered.",
       "Full India progressive TDS/state professional-tax coverage, attendance-driven payroll, UAE statutory overtime, proration and final settlement are not claimed.",
-      "US, UK, Canada, Australia and Singapore payroll calculations are unavailable until reviewed country-specific rules and integrations exist.",
+      "US, UK, Canada, Australia and Singapore monthly runs require accountant-verified deductions and contributions.",
       "Invoice-tax rules must never be reused as payroll law.",
     ],
   },

@@ -1,6 +1,7 @@
+import PayrollDemo from "./workspace/payroll/PayrollDemo";
 import SubscriptionChanges from "./SubscriptionChanges";
 import PlanLogo from "@/components/PlanLogo";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { audit, availability, limits, markets, meter, minimum, monthly, names, price, support, tiers } from "@/lib/billing/registry.mjs";
 import { formatPlanPrice } from "@/global/billing/pricing.js";
@@ -9,35 +10,60 @@ const benefits = [
   ["invoices","Invoices, quotes and phone sharing"], ["reports","Sales and outstanding reports"],
   ["books","Books and banking"],["taxSummary","Tax summary"],["gstr1_export","GSTR-1 JSON export"],
   ["crm.pipelines","Multiple pipelines"],["signature","Contracts and e-signatures"],
-  ["automations","Workflow automation"],["hr","Attendance and leave"],
+  ["automations","Workflow automation"],["einvoice","IRN preparation"],["eway","E-way bill preparation"],["hr","Attendance and leave"],
   ["api","API and webhooks"],["sandbox","Sandbox workspace"],
 ];
 const count = n => n === -1 ? "Unlimited" : n == null ? "Custom" : n.toLocaleString("en");
 const action = "mt-auto flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-3 text-sm font-semibold text-white disabled:bg-slate-400";
 
 export default function PlanOptions({country, locale, checkout, busy, access, reason, refresh}) {
-  const [period, setPeriod] = useState("monthly");
+  const [period, setPeriod] = useState(access?.planId?.endsWith("_yearly")?"yearly":"monthly");
+  const preview=useRef(null);
+  const [billing,setBilling]=useState(null);
+  const [compare,setCompare]=useState(false);
   const market = markets[country];
   if (!market) return <p className="p-4 text-center">Select your workspace country for local pricing.</p>;
+  const resource=reason?.startsWith("usage:")?reason.slice(6):"";
   const required = minimum[reason];
   const annual = period === "yearly";
   const paid = access?.plan && access.plan !== "free" && !access.trialActive;
   const target = price(country,tiers[required],period);
   const description = groups.flatMap(([,items])=>items).find(([key])=>key===reason)?.[1]
     || benefits.find(([key])=>key===reason)?.[1] || descriptions[reason] || String(reason || "").replaceAll("."," ");
+  const changeButton=(tier,i)=>{
+    if(!billing) return <span>Checking billing…</span>;
+    if(billing.managed===false || billing.plan!==access.planId) return <Link className={action} to="/contact-us">Ask about {names[i]}</Link>;
+    if(billing.pending) return <p>Review pending change above</p>;
+    if(i>0 && billing.period!==(annual?"year":"month")) return <p>Switch back to your billing cycle to change plans.</p>;
+    if(!billing.auto && i<tiers.indexOf(access.plan)) return <p>{i===0?"Free after expiry":"Available at expiry"}</p>;
+    const choice=i===0?access.plan: tier;
+    return <button type="button" className={action} onClick={()=>{
+      setCompare(true);
+      preview.current?.(choice);
+    }}>{i===0?"Review cancellation":(i>tiers.indexOf(access.plan)?"Upgrade to ":"Downgrade to ")+names[i]}</button>;
+  };
+  const focused=required>0 && (!paid || required>tiers.indexOf(access.plan)) && !compare && !access?.features?.[reason];
   return <section className="space-y-4 py-4 text-slate-800">
-    {paid && checkout && <SubscriptionChanges key={[country,access.planId,access.expiresAt].join("/")} country={country} locale={locale} refresh={refresh}/>}
-    {required > 0 && <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm">
+    {paid && checkout && <SubscriptionChanges preview={preview} access={access} onStatus={setBilling} key={[access.workspaceId,country,access.planId,access.expiresAt].join("/")} country={country} locale={locale} refresh={refresh}/>}
+    {resource && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
+      <strong>{metrics[resource]||resource.replaceAll("_"," ")} · Allowance reached</strong>
+      <p>Existing records are still available. Compare plans or contact support about extra capacity.</p>
+      {monthly.includes(resource) && <p>Your allowance renews next cycle.</p>}
+    </div>}
+    {checkout && access?.workspaceId && !access.features?.payroll && (!focused || reason==="payroll") && <PayrollDemo key={access.workspaceId} workspace={access.workspaceId}/> }
+    {focused && <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-blue-100 bg-blue-50 p-4 text-sm">
       <PlanLogo plan={tiers[required]} alt="" className="h-11 w-11"/>
       <div className="flex-1"><strong>{description}</strong>
         {availability(reason,country)==="Coming soon" ? <p>Coming soon · No upgrade needed today</p> :
           <p>Available in {names[required]} · {target ? formatPlanPrice(target.amountMinor,target.currency,locale)+" / "+target.period : "Annual contract"}</p>}
       </div>
       {checkout && availability(reason,country)!=="Coming soon" && (paid || !target
-        ? paid && target ? <button type="button" className={action} onClick={()=>document.getElementById("subscription-changes")?.scrollIntoView({block:"center"})}>Manage subscription</button>
+        ? paid && target ? changeButton(tiers[required],required)
           : <Link className={action} to="/contact-us">Request upgrade</Link>
         : <button type="button" className={action} disabled={busy} onClick={()=>checkout(target)}>{busy?"Opening…":"Upgrade to "+names[required]}</button>)}
     </div>}
+    {focused && <button type="button" className="min-h-11 w-full rounded-xl border font-semibold text-blue-800" onClick={()=>setCompare(true)}>Compare all plans</button>}
+    {!focused && <>
     {access?.trialActive && <p className="rounded-xl bg-blue-50 p-3 text-sm">Pro trial through {new Date(access.expiresAt).toLocaleDateString(locale)} · Automatically returns to Free</p>}
     <div className="mx-auto flex w-fit gap-1 rounded-xl bg-slate-100 p-1">
       {["monthly","yearly"].map(p=><button type="button" key={p} aria-pressed={period===p}
@@ -48,11 +74,11 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {tiers.slice(0,4).map((tier,i)=>{
         const offer=price(country,tier,period);
-        return <article key={tier} className={"flex flex-col gap-3 rounded-2xl border bg-white p-4 "+(i===2?"border-blue-600 shadow-sm":"border-slate-200")}>
+        return <article key={tier} className={"flex flex-col gap-3 rounded-2xl border bg-white p-4 "+((access?.plan===tier || (!access && i===2))?"border-blue-600 shadow-sm":"border-slate-200")}>
           <h3 className="flex items-center gap-3 text-lg font-bold"><PlanLogo plan={tier} alt="" className="h-12 w-12"/>{names[i]}</h3>
           <p className="text-xl font-bold">{formatPlanPrice(offer?.amountMinor ?? 0,market[0],locale)}<span className="text-xs font-normal"> / {annual?"year":"month"}</span></p>
           <ul className="space-y-2 text-sm">
-            <li>{limits.team_members[i]} users · {limits.accountants[i]} accountant seats</li>
+            <li>{limits.team_members[i]} user{limits.team_members[i]===1?"":"s"} · {limits.accountants[i]} accountant seat{limits.accountants[i]===1?"":"s"}</li>
             <li>{count(limits.documents[i])} documents / month</li>
             <li>{count(limits.nova[i])} Nova messages / month</li>
             <li>{limits.ocr[i]} OCR pages / month · Beta</li>
@@ -63,7 +89,7 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
             <li>{support[i]}</li>
           </ul>
           {!checkout ? <Link className={action} to={"/register?country="+country+"&plan="+(offer?.id||"free")}>Get {names[i]}</Link>
-            : paid ? access.plan===tier ? <p className="mt-auto text-center font-semibold">Current plan</p> : <button type="button" className={action} onClick={()=>document.getElementById("subscription-changes")?.scrollIntoView({block:"center"})}>Manage subscription</button>
+            : paid ? access.plan===tier ? <p className="mt-auto text-center font-semibold">Current plan</p> : changeButton(tier,i)
             : offer ? <button className={action} disabled={busy} onClick={()=>checkout(offer)}>{busy?"Opening…":"Upgrade to "+names[i]}</button>
             : <p className="mt-auto text-sm">Free after trial</p>}
         </article>;
@@ -74,10 +100,11 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
       <Link className="ml-2 font-semibold text-blue-700 underline" to="/contact-us">Request a quote</Link></div>
     <p className="text-xs text-slate-600">Extra seat · {formatPlanPrice(market[5]*100,country==="AE"?"AED":market[0],locale)} per month. Accountant seats only include accounting access.</p>
     <p className="text-xs text-slate-600">New workspaces get 14 days of Pro without a card. Unlimited usage is subject to fair use. WhatsApp credits are separate.</p>
-    <p className="text-xs text-slate-600">Roadmap · Bank feeds, SAML and OIDC{country==="IN"?", e-invoices and e-way bills":", return filing files"}{availability("payroll",country)==="Coming soon"?", payroll":""}</p>
+    <p className="text-xs text-slate-600">Roadmap · Bank feeds, SAML and OIDC{country==="IN"?", live IRN and e-way submission":", return filing files"}{availability("payroll",country)==="Coming soon"?", payroll":""}</p>
     <p className="rounded-xl bg-slate-50 p-3 text-sm">Payroll and payslips · Business and Enterprise · {availability("payroll",country)==="Beta" ? "Beta in this country. Payroll rules are subject to review." : "Coming soon in this country. Payroll calculations are unavailable."}</p>
     <Comparison country={country}/>
-    {access?.planVersion===2 && <Usage access={access}/>}
+    {access?.planVersion===2 && <Usage access={access}/> }
+    </>}
   </section>;
 }
 
@@ -87,6 +114,7 @@ function Usage({access}) {
     {Object.entries(access.usage || {}).map(([key,used])=>{
       if (!Object.hasOwn(limits,key)) return null;
       const cap=access.limits[key];
+      if (cap===-1) return <p key={key} className="mt-3 capitalize">{key.replaceAll("_"," ")} · {used} · Unlimited</p>;
       if (!cap || cap<0) return null;
       const {remaining,warning}=meter(cap,used,monthly.includes(key));
       return <div key={key} className="mt-3">
@@ -111,7 +139,7 @@ const groups = [
     ["serial","Batch and serial tracking"],["inventory.forecast","Stock forecasting"],["books","Journal, P&L, balance sheet and trial balance"],
     ["banking","CSV bank import and manual matching"],["banking.rules","Rule-based matching"],["banking.approvals","Matching approvals"],
     ["multi_currency","Multi-currency and FX"],["budgets","Budgets and profitability"],["taxSummary","Tax summary"],
-    ["gstr1_export","GSTR-1 JSON export"],["gstr3b","GSTR-3B worksheet"],["gst.itc","ITC matching"],["tds","TDS"],["taxRules","Accountant verification of tax rules"]]],
+    ["gstr1_export","GSTR-1 JSON export"],["gstr3b","GSTR-3B worksheet"],["gst.itc","ITC matching"],["tds","TDS"],["einvoice","IRN preparation"],["eway","E-way bill preparation"],["taxRules","Accountant verification of tax rules"]]],
   ["People, payroll and reports", [
     ["team","Standard team roles"],["roles.custom","Custom roles and branch access"],["tasks","Personal tasks"],["tasks.team","Shared tasks"],
     ["projects","Project boards"],["approvals","Simple approvals"],["enterprise.approvals","Multi-level approvals"],

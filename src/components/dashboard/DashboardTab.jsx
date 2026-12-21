@@ -1,3 +1,4 @@
+import UsageMeter from "@/components/UsageMeter";
 import ReminderCentre from "@/components/invoice/ReminderCentre";
 import FinishSetup from "@/components/workspace/FinishSetup";
 import HomePins from "./HomePins";
@@ -49,12 +50,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
   const stock = loadList(KEYS.stock);
   const lowStock = stock.filter((p) => (Number(p.quantity) || 0) <= (Number(p.lowStock) || 5)).length;
 
-  const quotaCards = [
-    { id: "invoices", label: "Invoices", used: Number(usage.invoices_monthly ?? usage.invoices ?? loadList(KEYS.history).length), limit: Number(limits.invoices_monthly ?? limits.invoices ?? 30) },
-    { id: "quotations", label: "Quotations", used: Number(usage.quotations_monthly ?? usage.quotations ?? loadList(KEYS.quotations).length), limit: limits.quotations_monthly ?? limits.quotations },
-    { id: "expenses", label: "Expenses", used: Number(usage.expenses_monthly ?? usage.expenses ?? loadList(KEYS.expenses).length), limit: limits.expenses_monthly ?? limits.expenses },
-    { id: "stock", label: "Stock items", used: Number(usage.stock ?? usage.stock_total ?? stock.length), limit: Number(limits.stock ?? limits.stock_total ?? 20) },
-  ];
+  const quotaCards = [["documents","Documents this month"],["stock","Stock items"],["clients","Clients"],["nova","Nova messages"]];
 
   const cards = [
     { id: "invoices", title: "Invoices", desc: "Bill clients with GST-ready, print-perfect PDFs in under a minute.", icon: FileText, cta: "+ Create New Invoice", onClick: onCreateInvoice, stat: loadList(KEYS.history).length },
@@ -90,12 +86,7 @@ export default function DashboardTab({ onNavigate, onCreateInvoice, role, teamUn
         <Link to="/workspace/stock" className="block rounded-xl bg-amber-50 p-3 text-sm font-semibold text-amber-950">{lowStock} low-stock items · Review stock</Link>}
       <ReminderCentre compact />
       <section className="plivex-usage-grid grid grid-cols-2 gap-2.5 sm:grid-cols-2 sm:gap-3 xl:grid-cols-4" aria-label="Plan usage">
-        {quotaCards.map((item) => {
-          const hasLimit = Number.isFinite(Number(item.limit)) && item.limit !== null && item.limit !== undefined;
-          const limit = hasLimit ? Number(item.limit) : null;
-          const percent = limit && limit > 0 ? Math.min(100, item.used / limit * 100) : 0;
-          return <div key={item.id} className="rounded-xl border border-slate-200/90 bg-white p-3.5 shadow-[0_1px_2px_rgba(15,23,42,0.03)] transition-shadow hover:shadow-sm"><div className="flex items-center justify-between gap-2"><span className="text-[11px] font-semibold text-slate-600">{item.label}</span><span className="text-[12px] font-bold tabular-nums text-slate-800">{item.used}{hasLimit ? ` / ${limit}` : " saved"}</span></div>{hasLimit && <><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100" role="progressbar" aria-label={`${item.label} usage`} aria-valuemin={0} aria-valuemax={limit} aria-valuenow={Math.min(item.used, limit)}><div className={`h-full rounded-full transition-[width] duration-300 ${percent >= 100 ? "bg-rose-500" : percent >= 80 ? "bg-amber-500" : "bg-[#123BB0]"}`} style={{ width: `${percent}%` }} /></div><p className={`mt-1.5 text-[10px] font-medium ${item.used >= limit ? "text-amber-700" : "text-slate-500"}`}>{item.used > limit ? `Limit exceeded by ${item.used - limit}` : item.used === limit ? "Plan limit reached" : `${limit - item.used} remaining this cycle`}</p></>}</div>;
-        })}
+        {quotaCards.map(([id,label])=><UsageMeter key={id} resource={id} label={label} usage={usage} limits={limits}/>)}
       </section>
       {pinsKey && directory.ready && <HomePins key={pinsKey} storageKey={pinsKey} items={directory.items} openPaywall={directory.openPaywall} />}
       {directory.ready && optional.some(item => vis[item.id] === true) && <div className="grid min-w-0 gap-3 lg:grid-cols-2">
