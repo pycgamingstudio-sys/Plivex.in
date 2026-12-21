@@ -139,6 +139,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220143000_workspace_conversations.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220150000_chat_cards_and_media.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220163000_member_self_leave.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/template-access.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/revert-template-access.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/template-access.sql
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8

@@ -6,3 +6,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Align disposable GoTrue role with authenticated policies and distinguish gateway failures
 - Exercise commercial invoice creation and inspect seven actual downloads with PDF metadata and OCR
 - Handle language choice after fresh sign-in and capture active invoice tab on failure
+- Complete the business address through the UI and rehearse caller-bound template access and rollback

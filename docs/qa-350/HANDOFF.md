@@ -14,3 +14,7 @@ NEXT STEP Inspect the new audit job for fresh login counts.
 ## After 36604e5b
 50850082841 reached the commercial mode step after fresh login in seven countries. No download verified. Observed 409 workspace-records and template permission 403 on disposable DB, investigate before attributing to production.
 NEXT STEP Inspect the new audit job for fresh login counts.
+
+## After 1f23c804
+50850812040 all seven reached Download. Both invoice RPCs returned 22023. Add a real address step. Read-only production metadata confirms four template policies call a restricted three-argument function. Keep the proposed wrapper in isolated QA until reviewed. No live changes.
+NEXT STEP Inspect the new audit job for fresh login counts.
