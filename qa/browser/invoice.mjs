@@ -23,9 +23,11 @@ export async function invoice(page,origin,result,currency){
  await page.getByTestId(/^input-item-rate-/).fill('125')
  result.stage='commercial mode'
  const select=page.locator('select').filter({has:page.locator('option[value=no_tax]')})
- if(await select.count())await select.selectOption('no_tax')
+ result.stage='choose tax mode'
+ await select.selectOption('no_tax')
  const confirm=get(/I confirm I am not required to charge/)
- if(await confirm.count())await confirm.check()
+ result.stage='confirm commercial sale'
+ await confirm.check()
  result.stage='download'
  const wait=page.waitForEvent('download',{timeout:28000}).catch(()=>null)
  await field('button-download-topbar').click()

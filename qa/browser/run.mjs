@@ -84,11 +84,17 @@ async function exercise([country,name,currency],n){
    await login.getByRole('heading',{name:'Home',exact:true}).waitFor()
    result.login=true
    result.stage='pass'
-   await invoice(login,origin,result,currency)
+   const language=login.getByRole('button',{name:'Skip · Continue in English',exact:true})
+   if(await language.isVisible())await language.click()
+   try{await invoice(login,origin,result,currency)}catch(e){
+     result.action=e.message.split('\n')[0].slice(0,90)
+     await login.screenshot({path:'qa-results/'+id+'-attempt.png',fullPage:true}).catch(()=>{})
+     throw e
+   }
   }finally{await fresh.close()}
  }catch(e){
   result.failure=e.name
-  if(n===1 && !['mail','registration','confirmation'].includes(result.stage))await page.screenshot({path:'qa-results/'+id+'-failure.png'}).catch(()=>{})
+  if(n===1 && !result.login && !['mail','registration','confirmation'].includes(result.stage))await page.screenshot({path:'qa-results/'+id+'-failure.png'}).catch(()=>{})
   result.headings=(await page.getByRole('heading').allTextContents().catch(()=>[])).slice(0,3).map(x=>x.slice(0,65))
  }finally{
   appendFileSync('qa-results/accounts.jsonl',JSON.stringify(result)+'\n')

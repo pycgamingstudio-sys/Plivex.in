@@ -5,3 +5,4 @@
 No external sends, charges, production changes or filings. Exclude synthetic API responses. Never persist cookies, credentials or magic links. Disposable test users expire with the hosted runner. Recreate cohorts for later isolated runs.
 - Align disposable GoTrue role with authenticated policies and distinguish gateway failures
 - Exercise commercial invoice creation and inspect seven actual downloads with PDF metadata and OCR
+- Handle language choice after fresh sign-in and capture active invoice tab on failure
