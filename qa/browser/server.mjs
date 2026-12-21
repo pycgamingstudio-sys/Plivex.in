@@ -55,7 +55,7 @@ export async function start(){
          try{
           const {code,message,error}=JSON.parse(buf)
           const issue=String(message||error||'').replace(/[^a-z0-9_ .:-]/gi,'').slice(0,110)
-          if(prefix==='/rest/v1'||prefix.startsWith('/functions/'))console.log('QA issue',path.split('?')[0].slice(0,54),r.statusCode,String(code).slice(0,12),/^(role |permission denied|column |Could not find|relation |invalid input|Complete your legal|Confirm |An invoice |Due date |invalid |Commercial issuance|At least|Tax |Customer |Choose and save|Country identity|Workspace |Failed to|new row|function |schema |cannot |unrecognized|Database |record |missing |no schema|violates |invalid schema)/i.test(issue)?issue:'redacted')
+          if(prefix==='/rest/v1'||prefix.startsWith('/functions/'))console.log('QA issue',path.split('?')[0].slice(0,54),r.statusCode,String(code).slice(0,12),/^(role |permission denied|column |Could not find|relation |invalid input|invalid_invoice_ledger_amounts|Complete your legal|Confirm |An invoice |Due date |invalid |Commercial issuance|At least|Tax |Customer |Choose and save|Country identity|Workspace |Failed to|new row|function |schema |cannot |unrecognized|Database |record |missing |no schema|violates |invalid schema)/i.test(issue)?issue:'redacted')
          }catch{console.log('QA issue',prefix,r.statusCode,'non-json')}
        })
      }

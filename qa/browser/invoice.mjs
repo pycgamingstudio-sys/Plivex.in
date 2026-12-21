@@ -63,5 +63,7 @@ export async function invoice(page,origin,result,currency){
  const ocr=exec('tesseract',['qa-results/'+id+'.png','stdout','--psm','6'])
  result.content={customer:/Maple Trading/i.test(ocr),item:/Office Paper/i.test(ocr),amount:/250[.,]00/.test(ocr),draft:/\bDRAFT\b/i.test(ocr),tier:/Plivex (Plus|Pro|Business|Enterprise)\b/i.test(ocr)}
  result.expectedCurrency=currency
+ result.currencyLabel=ocr.includes(currency)
+ result.pdfTotalFound=result.content.amount
  result.stage=result.content.customer&&result.content.item&&result.content.amount&&!result.content.draft&&!result.content.tier&&result.a4&&result.pages===1?'pdf checked':'manual PDF review'
 }

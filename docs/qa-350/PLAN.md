@@ -7,3 +7,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Exercise commercial invoice creation and inspect seven actual downloads with PDF metadata and OCR
 - Handle language choice after fresh sign-in and capture active invoice tab on failure
 - Complete the business address through the UI and rehearse caller-bound template access and rollback
+- Test initial draft marker before final totals reach the invoice journal in isolated QA

@@ -142,6 +142,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/template-access.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/revert-template-access.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/template-access.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/invoice-placeholder.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/revert-invoice-placeholder.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/invoice-placeholder.sql
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8

@@ -18,3 +18,7 @@ NEXT STEP Inspect the new audit job for fresh login counts.
 ## After 1f23c804
 50850812040 all seven reached Download. Both invoice RPCs returned 22023. Add a real address step. Read-only production metadata confirms four template policies call a restricted three-argument function. Keep the proposed wrapper in isolated QA until reviewed. No live changes.
 NEXT STEP Inspect the new audit job for fresh login counts.
+
+## After 46e3f4f1
+50851605201 saved addresses across 7 and downloaded 6 commercial PDFs. IN failed with SQL 22023 in save_invoice. The initial number allocation inserts a pending zero-total row. Test explicit draft on the placeholder only. The subsequent update sets final draft flag, taxes and totals. Never disable the journal guard. Not released.
+NEXT STEP Inspect the new audit job for fresh login counts.
