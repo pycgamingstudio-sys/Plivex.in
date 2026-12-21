@@ -1,4 +1,5 @@
 import { test, expect } from "@playwright/test";
+import {minimum, availability, limits} from "../../src/lib/billing/registry.mjs";
 
 const apiOrigin = "https://plivex-fixture.invalid";
 const user = {
@@ -92,7 +93,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         return route.fulfill({ status:403, json:{message:"Fixture unavailable"},headers:{"access-control-allow-origin":"*"} });
       }
       if (path === "/rest/v1/rpc/get_access_status") return respond({
-        plan: "business", planVersion: 2, countryCode, features: {payroll:true}, limits:{}, usage:{},
+        plan: "business", planVersion: 2, countryCode, features: Object.fromEntries(Object.entries(minimum).map(([key,tier]) => [key,tier<=3 && availability(key,countryCode)!=="Coming soon"])),
+        limits:Object.fromEntries(Object.entries(limits).map(([key,values]) => [key,values[3]])), usage:{},
         expiresAt: new Date(Date.now()+86400000).toISOString(),
       });
       if (path === "/rest/v1/rpc/workspace_monthly_pay") return respond({
