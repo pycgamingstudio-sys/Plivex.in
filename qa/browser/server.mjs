@@ -12,7 +12,7 @@ function token(role) {
  return body+'.'+createHmac('sha256',process.env.QA_SECRET).update(body).digest('base64url')
 }
 const services=new Map([['/auth/v1',9999],['/rest/v1',3000]])
-const handlers=['ensure-owner-role','global-auth-context']
+const handlers=['ensure-owner-role','global-auth-context','list-invoices','workspace-records','get-workspace-team','ping-presence','save-invoice','global-invoices','global-business-records']
 async function ready(port){
  for(let i=0;i<120;i++){
    if(await new Promise(resolve=>{

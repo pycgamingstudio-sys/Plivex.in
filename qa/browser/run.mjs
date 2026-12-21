@@ -1,3 +1,4 @@
+import {invoice} from './invoice.mjs'
 import {chromium} from '../../.qa-tools/node_modules/playwright/index.mjs'
 import {randomBytes} from 'node:crypto'
 import {appendFileSync,mkdirSync} from 'node:fs'
@@ -83,7 +84,7 @@ async function exercise([country,name,currency],n){
    await login.getByRole('heading',{name:'Home',exact:true}).waitFor()
    result.login=true
    result.stage='pass'
-   if(n===1)await login.screenshot({path:'qa-results/'+id+'-home.png'})
+   await invoice(login,origin,result,currency)
   }finally{await fresh.close()}
  }catch(e){
   result.failure=e.name
@@ -94,14 +95,14 @@ async function exercise([country,name,currency],n){
   if(n===1||!result.login)console.log(JSON.stringify(result))
   await context.close()
  }
- return result.login
+ return result.stage==='pdf checked'
 }
 let total=0
-for(let n=1;n<=50;n++){
+for(let n=1;n<=1;n++){
  const results=await Promise.all(countries.map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
- console.log('Verified new browser logins',total,'of',n*7)
+ console.log('Inspected commercial invoice PDFs',total,'of',n*7)
  if(results.includes(false))break
 }
 await browser.close()
-process.exit(total===350?0:1)
+process.exit(total===7?0:1)

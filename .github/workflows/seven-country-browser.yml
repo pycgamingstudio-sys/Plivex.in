@@ -51,7 +51,7 @@ jobs:
           done
 
       - name: Install PostgreSQL client
-        run: sudo apt-get update && sudo apt-get install -y postgresql-client
+        run: sudo apt-get update && sudo apt-get install -y postgresql-client poppler-utils tesseract-ocr
 
       - name: Start isolated identity service before schema replay
         env:

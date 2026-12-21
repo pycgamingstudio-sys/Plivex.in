@@ -4,3 +4,4 @@
 2. Sales and downloads. 3. Inventory. 4. Regional tax and returns. 5. Accounting reconciliation. 6. Payroll across 12 simulated months. 7. CRM and communication. 8. Nova and notifications. 9. Plan and permission boundaries. 10. Regression and retest.
 No external sends, charges, production changes or filings. Exclude synthetic API responses. Never persist cookies, credentials or magic links. Disposable test users expire with the hosted runner. Recreate cohorts for later isolated runs.
 - Align disposable GoTrue role with authenticated policies and distinguish gateway failures
+- Exercise commercial invoice creation and inspect seven actual downloads with PDF metadata and OCR

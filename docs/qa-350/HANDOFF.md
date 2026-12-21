@@ -6,3 +6,7 @@ Run through branch push. Do not print full service logs or credentials.
 ## After 8d7c700d
 50846326374 registered and confirmed 7 of 7. All stopped at setup with REST 400. No additional waves. Keep auth enforcement on.
 NEXT STEP Inspect the new audit job for fresh login counts.
+
+## After 57e2e5db
+Batch 1 run 50847089362 passed 350/350 registrations, email confirmations, country setups and fresh logins. 50 per country. 350 authenticated identities. Test accounts were temporary. Four missing local endpoints returned 503 in first-wave logs, now included. Tier matrix not validated. Use one fresh business per country for the invoice pilot. Artifact 17459037539 expires in five days.
+NEXT STEP Inspect the new audit job for fresh login counts.
