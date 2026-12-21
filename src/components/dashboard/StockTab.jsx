@@ -1,3 +1,4 @@
+import UsageMeter from "@/components/UsageMeter";
 import { useAuth } from "@/lib/AuthContext";
 import { supabase } from "@/api/backendClient";
 import { useEffect, useMemo, useState } from "react";
@@ -58,7 +59,7 @@ export default function StockTab() {
     const normalizeCode = (value) => String(value || "").trim().toLowerCase();
     const duplicate = items.find((item) => item.id !== (editTarget && editTarget.id) && ((normalizeCode(entry.sku) && normalizeCode(item.sku) === normalizeCode(entry.sku)) || (normalizeCode(entry.barcode) && normalizeCode(item.barcode) === normalizeCode(entry.barcode))));
     if (duplicate) { toast({ title: "Duplicate SKU or barcode", description: "This SKU or barcode is already assigned to another product.", variant: "destructive" }); return; }
-    if (!editTarget && Number.isFinite(remaining("stock")) && remaining("stock") <= 0) { openPaywall("Stock item limit reached for your current plan."); return; }
+    if (!editTarget && Number.isFinite(remaining("stock")) && remaining("stock") <= 0) { openPaywall("usage:stock"); return; }
     const { imageFile, ...product } = entry;
     let imagePath = product.imagePath || editTarget?.imagePath || "";
     if (imageFile) {
@@ -78,7 +79,7 @@ export default function StockTab() {
 
   return (
     <div className="space-y-5">
-      <div className="rounded-xl border border-[#E5E7EB] bg-white p-3 text-xs"><div className="flex justify-between"><span className="font-semibold">Stock items used</span><span className="font-bold">{Number(usage.stock ?? items.length)}/{Number(limits.stock ?? 20)}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${Number(usage.stock ?? items.length) / Number(limits.stock ?? 20) >= 1 ? "bg-rose-500" : Number(usage.stock ?? items.length) / Number(limits.stock ?? 20) >= 0.8 ? "bg-amber-500" : "bg-[#1749D8]"}`} style={{ width: `${Math.min(100, Number(usage.stock ?? items.length) / Number(limits.stock ?? 20) * 100)}%` }} /></div>{Number(usage.stock ?? items.length) / Number(limits.stock ?? 20) >= 0.8 && <p className="mt-1 text-amber-600">{Number(usage.stock ?? items.length) >= Number(limits.stock ?? 20) ? "Plan limit reached" : "Usage limit warning"}</p>}</div>
+      <UsageMeter resource="stock" label="Stock items" usage={usage} limits={limits}/>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <SummaryCard label="Total Products" value={String(items.length)} gradient="bg-gradient-to-br from-[#1749D8] to-[#123BB0]" icon={Boxes} badge="SKUs" />
         <div className="min-h-[132px] rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">

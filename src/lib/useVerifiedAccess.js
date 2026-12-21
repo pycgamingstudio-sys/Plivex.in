@@ -36,7 +36,7 @@ async function loadAccessStatus(userId, workspaceId, signal) {
     throw new Error("Invalid access status");
   }
   return {
-    status: normalizeAccessStatus(status.data, profile.created_at),
+    status: {...normalizeAccessStatus(status.data, profile.created_at),workspaceId},
     catalog: catalog.error ? EMPTY_CATALOG : catalog.data || EMPTY_CATALOG,
   };
 }

@@ -24,18 +24,17 @@ export const support = ["Help center","Email · 48 h","Email and chat · 24 h","
 export const packs = ["Seat","Payroll employee","Entity","Warehouse","Storage","Nova","OCR","Assisted migration"];
 const byTier = [
   "invoice.issue invoices quotations quote.convert download_pdf save print secure_link whatsapp_share phone.sms phone.email payment_reminders reminders crm catalog expenses stock money.summary invoice.tax reports sales.outstanding nova ocr vault imports docs profile settings billing security two_factor activity audit.view owner help peopleWork integrations base_currency workspace_currency data.export signed.view sent.pay links.open payroll.history dark_mode languages nova.sparkle accountant",
-  "orders challans notes recurring remove_footer reminders.auto payment.links portal leads lead_pipeline suppliers purchases inventory.variants inventory.barcodes inventory.alerts inventoryWorkspace books banking payments taxSummary gst gstr1_export gstr3b team team_management tasks reports.collections reports.custom usage brief signals email",
-  "premium_designs custom_logo whatsapp.receipts whatsapp.reminders portal.support contracts signature crm.pipelines pipelines crm.scoring crm.forecast crm.forms campaigns tickets purchaseOrders receipts banking.rules multi_currency finance gst.itc gst.calendar gst.qrmp tds einvoice eway taxRules approvals tasks.team brief.delivery nova.queue nova.whatsapp whatsapp automations imports.formats",
+  "orders challans notes recurring remove_footer reminders.auto payment.links portal leads lead_pipeline suppliers purchases inventory.variants inventory.barcodes inventory.alerts inventoryWorkspace books banking payments taxSummary gst einvoice eway gstr1_export gstr3b team team_management tasks reports.collections reports.custom usage brief signals email",
+  "premium_designs custom_logo whatsapp.receipts whatsapp.reminders portal.support contracts signature crm.pipelines pipelines crm.scoring crm.forecast crm.forms campaigns tickets purchaseOrders receipts banking.rules multi_currency finance gst.itc gst.calendar gst.qrmp tds taxRules approvals tasks.team brief.delivery nova.queue nova.whatsapp whatsapp automations imports.formats",
   "templates.custom crm.assignment campaigns.whatsapp tickets.intake tickets.automation suppliers.portal serial inventory.forecast banking.approvals budgets profitability entities enterprise.consolidation claims einvoice.bulk roles.custom roles.branch enterprise.approvals projects hr payroll analytics nova.agents nova.scheduled imports.assisted api api.requests webhooks mcp shopify stores security.enforce google.sso enterprise.audit_export enterprise.security_setup policies backups markets enterprise",
   "saml oidc sandbox",
 ];
 export const minimum = Object.fromEntries(byTier.flatMap((row,i)=>row.split(" ").map(key=>[key,i])));
-export const roadmap = ["einvoice","einvoice.bulk","eway","saml","oidc","bank.feeds","foreign.returns"];
-export const beta = ["tds","payroll","gstr1_export","nova.whatsapp","whatsapp","ocr"];
+export const roadmap = ["einvoice.bulk","saml","oidc","bank.feeds","foreign.returns"];
+export const beta = ["einvoice","eway","tds","payroll","gstr1_export","nova.whatsapp","whatsapp","ocr"];
 export const indiaOnly = ["gst","gstr1_export","gstr3b","gst.itc","gst.calendar","gst.qrmp","tds","einvoice","einvoice.bulk","eway"];
 export function availability(key,country) {
-  if (roadmap.includes(key) || (indiaOnly.includes(key) && country !== "IN") ||
-    (key==="payroll" && !["IN","AE"].includes(country))) return "Coming soon";
+  if (roadmap.includes(key) || (indiaOnly.includes(key) && country !== "IN")) return "Coming soon";
   return beta.includes(key) ? "Beta" : "Live";
 }
 export function price(country,tier,period) {

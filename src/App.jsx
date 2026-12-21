@@ -263,14 +263,14 @@ function GlobalFeatureGate({ children }) {
   return children;
 }
 function ProTeamRoute() {
-  const { canAccess, openPaywall } = usePaywall();
-  useEffect(() => { if (!canAccess("team_management")) openPaywall("Team management requires the Pro plan."); }, [canAccess, openPaywall]);
-  return canAccess("team_management") ? <TeamManagement /> : <div className="mx-auto max-w-lg p-8 text-center"><h2 className="text-xl font-bold">Team management is a Pro feature</h2><p className="mt-2 text-sm text-slate-500">Upgrade to Pro to manage team members.</p><button onClick={() => openPaywall("Team management requires the Pro plan.")} className="relative mt-4 rounded-xl bg-[#1749D8] py-2 ps-5 pe-12 text-sm font-bold text-white">Upgrade to Pro<PlanFeatureIcon feature="team_management" /></button></div>;
+  const { canAccess, openPaywall, planLoading } = usePaywall();
+  useEffect(() => { if (!planLoading && !canAccess("team_management")) openPaywall("team"); }, [canAccess, openPaywall, planLoading]);
+  return canAccess("team_management") ? <TeamManagement /> : <div className="mx-auto max-w-lg p-8 text-center"><h2 className="text-xl font-bold">Team management · Plus</h2><p className="mt-2 text-sm text-slate-500">Manage team members on Plus and higher plans.</p><button onClick={() => openPaywall("team")} className="relative mt-4 rounded-xl bg-[#1749D8] py-2 ps-5 pe-12 text-sm font-bold text-white">View Plus<PlanFeatureIcon feature="team_management" /></button></div>;
 }
 
 function SyncErrorListener() {
   const { toast } = useToast();
-  const { openPaywall, planName, plan, limits, usage } = usePaywall();
+  const { openPaywall, refreshAccessStatus } = usePaywall();
   useEffect(() => {
     const onError = (e) => {
       const detail = e?.detail;
@@ -280,21 +280,19 @@ function SyncErrorListener() {
         if (typeof e?.detail?.rollback === "function") { try { e.detail.rollback(); } catch { /* best-effort optimistic rollback */ } }
         const parts = message.split("|").map((part) => part.trim());
         const resource = parts[1] || "requested resource";
-        const limit = parts[2] || limits[resource] || "plan limit";
-        const current = planName || plan || "Free";
-        const unlocks = message.startsWith("PLAN_FEATURE_LOCKED|") ? "Pro" : (parts[4] || (current === "Free" ? "Basic or Pro" : "Pro"));
-        const reason = message.startsWith("PLAN_LIMIT_REACHED|")
-          ? `${resource} limit: ${limit}. Current plan: ${current}. Unlock with: ${unlocks}.`
-          : `Feature: ${resource}. Current plan: ${current}. Unlock with: ${unlocks}.`;
-        openPaywall(reason);
-        toast({ title: "Upgrade required", description: reason, variant: "destructive" });
+        if(message.startsWith("PLAN_FEATURE_LOCKED|")) openPaywall(resource);
+        else {
+          void refreshAccessStatus();
+          openPaywall("usage:"+resource);
+          toast({title:"New additions paused",description:"Your "+resource.replaceAll("_"," ")+" allowance is used up. Existing records are available."});
+        }
         return;
       }
       toast({ title: "Could not save your change", description: message || "Please try again.", variant: "destructive" });
     };
     window.addEventListener("plivex-sync-error", onError);
     return () => window.removeEventListener("plivex-sync-error", onError);
-  }, [toast, openPaywall]);
+  }, [toast, openPaywall, refreshAccessStatus]);
   return null;
 }
 

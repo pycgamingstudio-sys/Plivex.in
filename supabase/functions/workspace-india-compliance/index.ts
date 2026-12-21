@@ -59,6 +59,12 @@ Deno.serve(async(req:Request)=>{
     if(body.workspace_id && body.workspace_id!==workspaceId) return json({error:"Workspace mismatch"},403,origin);
     if(settings.country_code!=="IN"||settings.currency_code!=="INR") return json({error:"India compliance records require an India Main Workspace with INR base currency."},409,origin);
     const action=String(body.action||"");
+    const required:Record<string,string>={prepare_einvoice:"einvoice",prepare_eway_bill:"eway",configure_provider:"einvoice",
+      create_tds_entry:"tds",update_tds_status:"tds",tds_threshold:"tds",gstr1_portal_sources:"gstr1_export"};
+    if(Object.hasOwn(required,action)){
+      const {data:allowed,error}=await admin.rpc("plan_feature_allowed",{p_workspace_id:workspaceId,p_feature:required[action]});
+      if(error || allowed!==true) return json({error:error?"Plan verification unavailable":"Plan upgrade required",feature:required[action]},error?503:403,origin);
+    }
     if(action==="capabilities") return json({ok:true,country_code:"IN",currency_code:"INR",tds_records:true,e_invoice_records:true,eway_bill_records:true,provider_submission:false,filing_enabled:false},200,origin);
     if(action==="gstr1_portal_sources") {
       if(!isValidIsoDate(body.from)||!isValidIsoDate(body.to)||!isObject(body.policy)) return json({error:"Choose a complete month and a reviewed policy."},400,origin);

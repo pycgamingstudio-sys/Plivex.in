@@ -15,12 +15,15 @@ test("Seven markets, 42 prices, one catalogue",()=>{
  assert.equal(price("AE","business","yearly").amountMinor,79000);
  assert.equal(price("AE","plus","monthly").currency,"USD");
  assert.equal(price("IN","enterprise","yearly"),null);
- assert.equal(availability("payroll","GB"),"Coming soon");
+ assert.equal(availability("payroll","GB"),"Beta");
  assert.equal(availability("payroll","IN"),"Beta");
  assert.equal(meter(30,24,true).warning,true);
  assert.equal(meter(30,30,true).remaining,3);
  assert.equal(meter(50,50,false).remaining,0);
- assert.deepEqual(JSON.parse(migration("200_plan_v2_registry").split("$catalog$")[1]),registry);
+ assert.equal(registry.minimum.eway,1);
+ assert.equal(registry.minimum.einvoice,1);
+ assert.equal(availability("einvoice","GB"),"Coming soon");
+ assert.equal(meter(-1,37,false).remaining,Infinity);
 });
 test("Disposable Postgres: trial expiry, country locks, assignments, rollback, usage, grants",async()=>{
  const db=new PGlite();
@@ -59,6 +62,9 @@ test("Disposable Postgres: trial expiry, country locks, assignments, rollback, u
  await sql(migration("100_plan_v2_tiers"));
  await sql(migration("200_plan_v2_registry"));
  await sql(guards);
+ await sql("alter table workspace_hr_employees add deleted_at timestamptz, add employment_status text default 'active';alter table invoices add is_draft boolean default false; alter table stock add quantity numeric;alter table workspace_settings add allow_negative_stock boolean default false;");
+ await sql(readFileSync(new URL("../migrations/20261221170000_shared_document_usage.sql",import.meta.url),"utf8"));
+ assert.deepEqual(await value("catalog from plivex_billing.release"),registry);
  await sql(`alter table subscriptions add provider text,add billing_period text,add created_at timestamptz default now();
  create schema vault;
  create table vault.decrypted_secrets(name text,decrypted_secret text);`);
@@ -86,6 +92,13 @@ test("Disposable Postgres: trial expiry, country locks, assignments, rollback, u
  assert.equal(await value("count(*)::int from subscriptions where plan_version=2"),0);
  await sql("select plivex_billing.release_plans(true);select plivex_billing.release_plans(true)");
  assert.equal(await value("public.current_plan('w')"),"plus");
+ await sql("insert into stock(workspace_id,quantity) select 'w',0 from generate_series(1,37)");
+ assert.equal((await value("get_access_status('w')")).limits.stock,-1);
+ assert.equal((await value("get_access_status('w')")).usage.stock,37);
+ await assert.rejects(sql("update stock set quantity=-1 where workspace_id='w'"),/insufficient_stock/);
+ assert.equal(await value("public.plan_feature_allowed('w','einvoice')"),false);
+ await sql("insert into delivery_challans(workspace_id,status) values('w','draft');update delivery_challans set status='issued' where workspace_id='w'");
+ assert.equal((await value("get_access_status('w')")).usage.documents,1);
  assert.equal(await value("count(*)::int from subscriptions where plan_version=2"),2);
  assert.equal(await value("expires_at::text from subscriptions where workspace_id='w'"),expiry);
  assert.equal(await value("public.current_plan('existing')"),"pro");
@@ -113,7 +126,11 @@ test("Disposable Postgres: trial expiry, country locks, assignments, rollback, u
  assert.equal(await value("public.plan_feature_allowed('a','gstr1_export')"),false);
  await sql("update plivex_billing.trials set starts=starts-interval '15 days',ends=ends-interval '15 days'");
  assert.equal(await value("public.current_plan('a')"),"free");
- await sql("insert into invoices(workspace_id) select 'a' from generate_series(1,30);insert into quotations(workspace_id) select 'a' from generate_series(1,3)");
+ await sql("insert into invoices(workspace_id,is_draft) values('a',true)");
+ assert.equal((await value("get_access_status('a')")).usage.documents,0);
+ await sql("update invoices set is_draft=false where workspace_id='a'; update invoices set is_draft=true where workspace_id='a';update invoices set is_draft=false where workspace_id='a';delete from invoices where workspace_id='a'");
+ assert.equal((await value("get_access_status('a')")).usage.documents,1);
+ await sql("insert into invoices(workspace_id) select 'a' from generate_series(1,29);insert into quotations(workspace_id) select 'a' from generate_series(1,3)");
  await assert.rejects(sql("insert into invoices(workspace_id) values('a')"),/PLAN_LIMIT_REACHED/);
  await assert.rejects(sql("insert into workspace_hr_employees(workspace_id) values('a')"),/PLAN_FEATURE_LOCKED/);
  for(let i=0;i<2;i++) assert.equal(await value("plivex_consume_v2('a','nova',22,'test')"),22);

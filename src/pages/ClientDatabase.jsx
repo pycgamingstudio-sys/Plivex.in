@@ -1,3 +1,4 @@
+import UsageMeter from "@/components/UsageMeter";
 import { useState } from "react";
 import { useToast } from "@/components/ui/use-toast";
 import { useDialogA11y } from "@/lib/useDialogA11y";
@@ -27,15 +28,15 @@ export default function ClientDatabase() {
     if (!entry.name.trim()) { toast({ title: "Contact name required", description: "Enter a contact or client name.", variant: "destructive" }); return; }
     if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { toast({ title: "Invalid email address", description: "Enter a valid client email address.", variant: "destructive" }); return; }
     if (findDuplicateClient(clients, entry, editing?.id)) { toast({ title: "Possible duplicate client", description: "A client with the same email, phone, or contact and company is already saved. Open the existing client instead of creating a duplicate.", variant: "destructive" }); return; }
-    if (!editing?.id && Number.isFinite(remaining("clients")) && remaining("clients") <= 0) { openPaywall("Client limit reached for your current plan."); return; }
+    if (!editing?.id && Number.isFinite(remaining("clients")) && remaining("clients") <= 0) { openPaywall("usage:clients"); return; }
     const next = editing?.id ? clients.map((c) => (c.id === editing.id ? { ...entry, id: editing.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
     persist(next); setEditing(null);
   };
   const remove = (id) => persist(clients.filter((c) => c.id !== id));
 
   return (
-    <PageShell icon={Users} title="Client database" subtitle="Reuse client details across invoices in a couple of taps." action={<button disabled={Number.isFinite(remaining("clients")) && remaining("clients") <= 0} onClick={() => Number.isFinite(remaining("clients")) && remaining("clients") <= 0 ? openPaywall("Client limit reached for your current plan.") : setEditing({ ...blank })} className={btnPrimary}><Plus className="h-3.5 w-3.5" />Add client</button>}>
-      <div className="mb-4 rounded-xl border bg-card p-3 text-xs"><div className="flex justify-between"><span className="font-semibold">Clients used</span><span className="font-bold">{Number(usage.clients ?? clients.length)}/{Number(limits.clients ?? 20)}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-muted"><div className={`h-full rounded-full ${Number(usage.clients ?? clients.length) / Number(limits.clients ?? 20) >= 1 ? "bg-rose-500" : Number(usage.clients ?? clients.length) / Number(limits.clients ?? 20) >= 0.8 ? "bg-amber-500" : "bg-primary"}`} style={{ width: `${Math.min(100, Number(usage.clients ?? clients.length) / Number(limits.clients ?? 20) * 100)}%` }} /></div>{Number(usage.clients ?? clients.length) / Number(limits.clients ?? 20) >= 0.8 && <p className="mt-1 text-amber-600">{Number(usage.clients ?? clients.length) >= Number(limits.clients ?? 20) ? "Plan limit reached" : "Usage limit warning"}</p>}</div>
+    <PageShell icon={Users} title="Client database" subtitle="Reuse client details across invoices in a couple of taps." action={<button onClick={() => Number.isFinite(remaining("clients")) && remaining("clients") <= 0 ? openPaywall("usage:clients") : setEditing({ ...blank })} className={btnPrimary}><Plus className="h-3.5 w-3.5" />Add client</button>}>
+      <UsageMeter resource="clients" label="Clients" usage={usage} limits={limits}/>
       {clients.length === 0 ? (
         <div className="rounded-xl border border-dashed bg-card p-10 text-center text-[13px] text-muted-foreground">No clients saved yet. Add your first client to speed up invoicing.</div>
       ) : (

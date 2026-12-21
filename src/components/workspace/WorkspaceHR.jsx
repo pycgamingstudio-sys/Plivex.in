@@ -1,3 +1,5 @@
+import ReviewedPayroll, { SlipHistory } from "./payroll/ReviewedPayroll";
+import { usePaywall } from "@/lib/paywall";
 import TaxLookup from "@/components/workspace/TaxLookup";
 import { ErrorState } from "@/components/ui/workspace";
 import {useEffect,useRef,useState} from "react";
@@ -33,6 +35,7 @@ export function WorkspacePayroll(){
  return <PayrollByWorkspace key={[user?.workspace_id,user?.country_code,user?.currency_code].join("|")}/>;
 }
 function PayrollByWorkspace(){
+ const {canAccess,planLoading,requireFeature}=usePaywall();
  const {user}=useAuth(), ws=user?.workspace_id;const [params]=useSearchParams();
  const [data,setData]=useState(null),[reload,refresh]=useState(0),[notice,setNotice]=useState(""),[error,setError]=useState(""),[busy,setBusy]=useState(false),[country,setCountry]=useState("");
  const keys=useRef(new Map());
@@ -67,8 +70,13 @@ function PayrollByWorkspace(){
      <input name={key} className={field} type={type||"text"} step={type==="number"?"any":undefined} required={!optional}/>}</label>)}
    <Button disabled={busy}>Save {label.toLowerCase()}</Button></form></details>;};
  if(!country||country!==user?.country_code) return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll</h1><p>Loading payroll workspace…</p>{error&&<p role="alert">{error}</p>}<button className="rounded-lg border px-3 py-2" onClick={()=>refresh(x=>x+1)}>Retry</button></div>;
+ if(planLoading||!data) return <p>Checking workspace access…</p>;
+ if(!canAccess("payroll")) return <section className={panel}>
+   <button className="rounded-lg border p-3" onClick={()=>requireFeature("payroll")}>Payroll · Available in Business</button>
+   <SlipHistory data={{...data,slips:data.slips.filter(s=>s.published_at)}} currency={user.currency_code}/>
+ </section>;
  if(country==="AE") return <div className="mx-auto max-w-5xl space-y-4 p-4"><h1 className="text-2xl font-bold">Employee payroll · UAE</h1><TaxLookup payroll /><WorkspaceUAEPayroll workspaceId={ws}/></div>;
- if(country!=="IN") return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Payroll · {country}</h1><TaxLookup payroll /><section className={panel}><p>Payroll calculation is not enabled for this country yet ({country}). Plivex will not apply another country's tax or payroll rules here.</p><p className="text-sm text-slate-600">A reviewed country-specific employee payroll engine and current statutory sources are required before calculations can be enabled.</p></section></div>;
+ if(country!=="IN") return <ReviewedPayroll workspace={ws} currency={user.currency_code} country={country} data={data} refresh={refresh} run={run} busy={busy} error={error} notice={notice}/>;
  return <div className="mx-auto max-w-3xl space-y-4 p-4"><h1 className="text-2xl font-bold">Employee payroll · India</h1><TaxLookup payroll />
   {error&&<p role="alert">{error} <button onClick={()=>refresh(x=>x+1)}>Retry</button></p>}{notice&&<p role="status">{notice}</p>}
   {!data?<p>Loading HR records…</p>:<>

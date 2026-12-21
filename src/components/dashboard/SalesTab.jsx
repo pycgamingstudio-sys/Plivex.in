@@ -1,3 +1,4 @@
+import UsageMeter from "@/components/UsageMeter";
 import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
 import { quoteTaxContext } from "@/lib/documentTax";
 import PageShell from "@/components/PageShell";
@@ -30,7 +31,7 @@ import { createInvoicePdfBlob, getInvoicePdfFilename } from "@/lib/invoicePdfSha
 
 
 export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
-  const { requestAction, requireFeature, limits, usage, remaining, openPaywall, canAccess } = usePaywall();
+  const { requestAction, requireFeature, limits, usage, openPaywall, canAccess } = usePaywall();
   const { user } = useAuth();
   const currencyCode = user?.currency_code || "INR";
   const dateLocale = user?.locale_code || "en-IN";
@@ -372,10 +373,7 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     <PageShell title="Sales" subtitle="Manage invoices, quotations and customer-facing documents." icon={ReceiptIcon} group="sell">
       <div className="space-y-5">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {[
-          { key: "invoices", label: "Invoices this cycle", used: Number(usage.invoices_monthly ?? usage.invoices ?? invoices.length), limit: Number(limits.invoices_monthly ?? limits.invoices ?? 30) },
-          { key: "quotations", label: "Quotations this cycle", used: Number(usage.quotations_monthly ?? usage.quotations ?? quotations.length), limit: Number(limits.quotations_monthly ?? limits.quotations ?? 10) },
-        ].map((item) => { const pct = item.limit > 0 ? Math.min(100, item.used / item.limit * 100) : 100; return <div key={item.key} className="rounded-xl border border-[#E5E7EB] bg-white p-3"><div className="flex items-center justify-between gap-2 text-xs"><span className="font-semibold text-slate-700">{item.label}</span><span className="font-bold text-slate-600">{item.used}/{item.limit}</span></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-100"><div className={`h-full rounded-full ${pct >= 100 ? "bg-rose-500" : pct >= 80 ? "bg-amber-500" : "bg-[#1749D8]"}`} style={{ width: `${pct}%` }} /></div>{pct >= 80 && <p className={`mt-1.5 text-[11px] ${pct >= 100 ? "text-rose-600" : "text-amber-600"}`}>{pct >= 100 ? "Plan limit reached" : "Usage limit warning"}</p>}{pct >= 100 && <button onClick={() => openPaywall(`${item.label} limit reached for your current plan.`)} className="mt-2 rounded-lg bg-[#1749D8] px-3 py-1.5 text-xs font-bold text-white">Upgrade</button>}</div>; })}
+      <UsageMeter resource="documents" label="Documents this month" usage={usage} limits={limits}/>
       </div>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <SummaryCard label="Total Invoiced" value={totalInvoiced} gradient="bg-gradient-to-br from-[#1749D8] to-[#123BB0]" icon={ReceiptIcon} badge={`${issued.length} inv`} />
