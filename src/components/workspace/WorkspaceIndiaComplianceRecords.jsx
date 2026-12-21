@@ -158,6 +158,7 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
    </div>
   </div>
 
+  {canAccess("einvoice") && <GstinSandbox key={workspaceId} call={call} allowWay={canAccess("eway")}/>}
   <form onSubmit={saveProvider} className="mt-4 rounded-xl border p-3">
    <h3 className="text-sm font-semibold">Compliance provider setup</h3>
    <p className="mt-1 text-xs text-slate-500">Store only the Supabase secret name reference here. Add the actual value in Supabase Edge Function Secrets, never in the browser or GitHub.</p>
@@ -171,4 +172,36 @@ export default function WorkspaceIndiaComplianceRecords({workspaceId}){
    <div className="mt-3 flex flex-wrap gap-2">{records.providers.map((x,i)=><span key={i} className="rounded-full bg-slate-100 px-2 py-1 text-[11px]">{x.provider_name} · {x.environment} · {x.status}</span>)}</div>
   </form>
  </section>;
+}
+
+function GstinSandbox({call,allowWay}){
+ const [busy,setBusy]=useState(false);
+ const [status,setStatus]=useState("");
+ async function test(e){
+  e.preventDefault();
+  if(busy)return;
+  const form=new FormData(e.currentTarget);
+  const kind=e.nativeEvent.submitter?.value;
+  if(!kind)return;
+  setBusy(true);setStatus("");
+  try{
+   const payload=kind==="lookup"?undefined:JSON.parse(String(form.get("payload")));
+   const result=await call("test_"+kind,{payload});
+   setStatus("Sandbox only · "+(result.reference||result.sample)+" · Nothing filed");
+  }catch(err){setStatus(err instanceof SyntaxError?"Enter valid sample JSON.":err.message)}
+  finally{setBusy(false)}
+ }
+ return <details className="mt-4 rounded-xl border p-3 text-sm">
+   <summary>GSTINapi.in · Admin sandbox</summary>
+   <form onSubmit={test} className="mt-2 space-y-3">
+    <p>Free test only. Use fictional NIC-format JSON with seller GSTIN 00AAAAA0000A1ZT. Never paste credentials or customer data. No document will be filed.</p>
+    <button className={secondary} disabled={busy} value="lookup">Check sample GSTIN</button>
+    <label className="block">Sample document JSON<textarea className={field} name="payload" rows={4} maxLength={48000}/></label>
+    <div className="flex flex-wrap gap-2">
+     <button className={secondary} disabled={busy} value="einvoice">Test e-invoice</button>
+     {allowWay&&<button className={secondary} disabled={busy} value="eway">Test e-way bill</button>}
+    </div>
+    <p role="status">{busy?"Testing…":status}</p>
+   </form>
+ </details>
 }
