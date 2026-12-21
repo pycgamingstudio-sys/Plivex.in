@@ -111,6 +111,7 @@ for (const route of ["/", "/login", "/register", "/pricing", "/features"]) {
 }
 
 test("Enterprise pricing offers local quotes and preserves Pro checkout", async ({ page }) => {
+  await page.route("**/rest/v1/rpc/plivex_plans_v2_enabled**", route => route.fulfill({json:false}));
   await page.goto("/pricing");
   const country = page.getByLabel("Select country to see pricing");
   await country.selectOption("IN");
@@ -139,4 +140,16 @@ test("mobile landing sign-in clears dismissed credentials and links to password 
   await expect(page).toHaveURL(/\/forgot-password$/);
   await page.getByRole("link", { name: "Back to log in" }).click();
   await expect(page).toHaveURL(/\/login$/);
+});
+
+test("Released pricing uses the shared country and plan registry", async ({ page }) => {
+  await page.route("**/rest/v1/rpc/plivex_plans_v2_enabled**", route => route.fulfill({json:true}));
+  await page.goto("/pricing");
+  const country = page.getByLabel("Select country to see pricing");
+  await country.selectOption("IN");
+  await expect(page.getByText(/Annual contract from.*7,999/)).toBeVisible();
+  await page.getByRole("button", {name:/Yearly · Pay for 10 months/}).click();
+  await expect(page.getByRole("link", {name:"Get Pro",exact:true})).toHaveAttribute("href", /plan=v2_pro_yearly/);
+  await country.selectOption("US");
+  await expect(page.getByText(/Annual contract from.*249/)).toBeVisible();
 });

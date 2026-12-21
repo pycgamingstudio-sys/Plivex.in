@@ -91,6 +91,13 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
         rejectConsent=false;
         return route.fulfill({ status:403, json:{message:"Fixture unavailable"},headers:{"access-control-allow-origin":"*"} });
       }
+      if (path === "/rest/v1/rpc/get_access_status") return respond({
+        plan: "business", planVersion: 2, countryCode, features: {payroll:true}, limits:{}, usage:{},
+        expiresAt: new Date(Date.now()+86400000).toISOString(),
+      });
+      if (path === "/rest/v1/rpc/workspace_monthly_pay") return respond({
+        currency, manage:true, review:false, drafts:[], employee:[], employer:[],
+      });
       if (path === "/auth/v1/user") return respond(user);
       if (path === "/rest/v1/profiles") return respond(submission ? {
         id: user.id, role, workspace_id: workspaceId, full_name: submission.businessName,
@@ -503,7 +510,8 @@ for (const [countryCode, countryName, currency, localeCode] of countries) {
     } else if (countryCode === "IN") {
       await expect(page.getByRole("button", { name: "Finalize approved run" })).toBeVisible();
     } else {
-      await expect(page.getByText("Payroll calculation is not enabled for this country yet (" + countryCode + ")")).toBeVisible();
+      await expect(page.getByRole("heading",{ name:"Payroll · "+countryCode+" · "+currency+" · Beta" })).toBeVisible();
+      await expect(page.getByText("New monthly run")).toBeVisible();
       await expect(page.getByRole("button", { name: "Calculate", exact: true })).toHaveCount(0);
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(362);
