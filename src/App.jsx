@@ -40,6 +40,7 @@ const UsageReports = lazy(() => import("./pages/UsageReports"));
 const Settings = lazy(() => import("./pages/Settings"));
 const QuickTemplates = lazy(() => import("./pages/QuickTemplates"));
 const PaymentLogs = lazy(() => import("./pages/PaymentLogs"));
+const IndiaSandbox = lazy(() => import("./components/workspace/IndiaSandbox"));
 const TaxSummary = lazy(() => import("./pages/TaxSummary"));
 const HelpCenter = lazy(() => import("./pages/HelpCenter"));
 const AccountActivity = lazy(() => import("./pages/AccountActivity"));
@@ -231,6 +232,7 @@ const AuthenticatedApp = () => {
           <Route path="/usage-reports" element={<GlobalFeatureGate feature="Usage reports"><WorkspaceFeatureGate feature="reports"><UsageReports /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/templates" element={<GlobalFeatureGate feature="Quick templates"><QuickTemplates /></GlobalFeatureGate>} />
           <Route path="/payment-logs" element={<GlobalFeatureGate feature="Payment logs"><WorkspaceFeatureGate feature="expenses"><PaymentLogs /></WorkspaceFeatureGate></GlobalFeatureGate>} />
+          <Route path="/india-sandbox" element={<IndiaSandbox />} />
           <Route path="/tax-summary" element={<GlobalFeatureGate feature="Tax summary"><WorkspaceFeatureGate feature="reports"><TaxSummary /></WorkspaceFeatureGate></GlobalFeatureGate>} />
           <Route path="/help-center" element={<HelpCenter />} />
           <Route path="/account-activity" element={<GlobalFeatureGate feature="Account activity"><WorkspaceFeatureGate feature="reports"><AccountActivity /></WorkspaceFeatureGate></GlobalFeatureGate>} />

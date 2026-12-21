@@ -29,3 +29,21 @@ for(const [kind,payload] of Object.entries(documents)){
   await assert.rejects(sandboxCheck(kind,"test",{...payload,test_mode:false},()=>assert.fail()),/Invalid sample/);
  });
 }
+
+import {qaWorkspace,sampleDocument} from "../../../supabase/functions/_shared/tax/gstinapi-sandbox.mjs";
+test("QA scope is derived from identity and accepts only fixed, non-filing samples",async()=>{
+ for(const action of ["prepare_einvoice","configure_provider","create_tds_entry","list","test_lookup_extra"]){
+   assert.equal(qaWorkspace("abc",{qa:true,action}),null);
+ }
+ for(const action of ["test_lookup","test_einvoice","test_eway"]){
+   assert.equal(qaWorkspace("abc",{qa:true,action}),"WS-QA-IN-ABC");
+   for(const extra of [{workspace_id:"other"},{payload:{}},{test_mode:false},{qa:false}]){
+     assert.equal(qaWorkspace("abc",{qa:true,action,...extra}),null);
+   }
+   await sandboxCheck(action.slice(5),"fixture",sampleDocument(action),async(url,request)=>{
+     if(request.body)assert.equal(JSON.parse(request.body).test_mode,true);
+     else assert.ok(url.endsWith(sample));
+     return Response.json({success:true,test:true,test_mode:true,irn:"TEST-1",ewaybill_no:"TEST-2"});
+   });
+ }
+});

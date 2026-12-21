@@ -1,4 +1,4 @@
-import { sandboxCheck } from "../_shared/tax/gstinapi-sandbox.mjs";
+import { sandboxCheck, qaWorkspace, sampleDocument } from "../_shared/tax/gstinapi-sandbox.mjs";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
 import { isValidIsoDate } from "../_shared/date-validation.ts";
 import { tdsFilingDetails, tdsReviewCsv } from "../_shared/tax/india-tds-period.mjs";
@@ -21,7 +21,7 @@ const sha256 = async (value: unknown) => {
 };
 const gstin = (value: unknown) => typeof value==="string" && /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(value.toUpperCase());
 const pan = (value: unknown) => typeof value==="string" && /^[A-Z]{5}[0-9]{4}[A-Z]$/.test(value.toUpperCase());
-async function authenticate(req: Request) {
+async function authenticate(req: Request,body:Record<string,unknown>) {
   const authorization=req.headers.get("Authorization")||"";
   if(!authorization.startsWith("Bearer ")) throw new Error("AUTH_REQUIRED");
   const url=Deno.env.get("SUPABASE_URL"),anon=Deno.env.get("SUPABASE_ANON_KEY"),service=Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
@@ -32,13 +32,16 @@ async function authenticate(req: Request) {
   const admin=createClient(url,service,{auth:{persistSession:false,autoRefreshToken:false}});
   const {data:profile,error:profileError}=await admin.from("profiles").select("workspace_id,role").eq("id",user.id).maybeSingle();
   if(profileError||!profile?.workspace_id) throw new Error("WORKSPACE_ACCESS_UNAVAILABLE");
-  const workspaceId=String(profile.workspace_id);
+  const qa=Object.hasOwn(body,"qa");
+  const workspaceId=qa?qaWorkspace(user.id,body):String(profile.workspace_id);
+  if(!workspaceId)throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
   const [{data:settings,error:settingsError},{data:member,error:memberError}]=await Promise.all([
     admin.from("workspace_settings").select("workspace_id,country_code,currency_code,created_by").eq("workspace_id",workspaceId).maybeSingle(),
     admin.from("workspace_members").select("role,status").eq("workspace_id",workspaceId).eq("user_id",user.id).eq("status","active").maybeSingle(),
   ]);
   if(settingsError||memberError||!settings) throw new Error("WORKSPACE_ACCESS_UNAVAILABLE");
   const isWorkspaceCreator=settings.created_by===user.id&&String(profile.role||"")==="admin";
+  if(qa && (!isWorkspaceCreator||member?.role!=="admin"||member.status!=="active"))throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
   if(!member&&!isWorkspaceCreator) throw new Error("WORKSPACE_MEMBERSHIP_REQUIRED");
   return {admin,user,workspaceId,settings,role:String(member?.role||profile.role||"")};
 }
@@ -56,7 +59,7 @@ Deno.serve(async(req:Request)=>{
     if(new TextEncoder().encode(raw).byteLength>64*1024) return json({error:"Request too large"},413,origin);
     let body:Record<string,any>; try { body=JSON.parse(raw); } catch { return json({error:"Invalid JSON"},400,origin); }
     if(!isObject(body)) return json({error:"Invalid request"},400,origin);
-    const {admin,user,workspaceId,settings,role}=await authenticate(req);
+    const {admin,user,workspaceId,settings,role}=await authenticate(req,body);
     if(body.workspace_id && body.workspace_id!==workspaceId) return json({error:"Workspace mismatch"},403,origin);
     if(settings.country_code!=="IN"||settings.currency_code!=="INR") return json({error:"India compliance records require an India Main Workspace with INR base currency."},409,origin);
     const action=String(body.action||"");
@@ -72,7 +75,7 @@ Deno.serve(async(req:Request)=>{
       const key=Deno.env.get("GSTINAPI_API_KEY")?.trim();
       if(!key) return json({error:"Configure GSTINAPI_API_KEY in Edge secrets first."},503,origin);
       try {
-        const result=await sandboxCheck(action.slice(5),key,body.payload);
+        const result=await sandboxCheck(action.slice(5),key,body.qa===true?sampleDocument(action):body.payload);
         return json({ok:true,...result},200,origin);
       } catch {
         return json({error:"Sandbox verification failed. Check the API key and sample format."},422,origin);
