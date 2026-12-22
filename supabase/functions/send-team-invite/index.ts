@@ -27,16 +27,7 @@ Deno.serve(async (req: Request) => {
     if (!teamAllowed) return jsonResponse({ error: "PLAN_FEATURE_LOCKED|team|pro" }, 403, origin);
     const { data: plan, error: planError } = await auth.admin.rpc("current_plan", { p_workspace_id: scope.workspaceId });
     if (planError || !plan) return jsonResponse({ error: "Could not verify workspace plan" }, 500, origin);
-    const { data: quota, error: quotaError } = await auth.admin.from("plan_limits")
-      .select("max_count").eq("plan", plan).eq("resource", "team_members").maybeSingle();
-    if (quotaError || !quota) return jsonResponse({ error: "Could not verify team quota" }, 500, origin);
-    const { count: activeCount, error: countError } = await auth.admin.from("workspace_members")
-      .select("id", { count: "exact", head: true }).eq("workspace_id", scope.workspaceId)
-      .in("status", ["accepted", "active"]).neq("user_id", scope.ownerId);
-    if (countError) return jsonResponse({ error: "Could not verify active team members" }, 500, origin);
-    if (quota.max_count <= 0 || (activeCount || 0) >= quota.max_count) {
-      return jsonResponse({ error: `PLAN_LIMIT_REACHED|team_members|${quota.max_count}|${plan}` }, 409, origin);
-    }
+
 
     const body = await req.json().catch(() => ({}));
     const to = typeof body?.to === "string" ? body.to.trim().toLowerCase() : "";
@@ -47,6 +38,28 @@ Deno.serve(async (req: Request) => {
     if (name === undefined || (name && name.length > 100)) return jsonResponse({ error: "Invalid name" }, 400, origin);
     if (body?.workspaceName != null && (typeof body.workspaceName !== "string" || body.workspaceName.length > 100)) return jsonResponse({ error: "Invalid workspaceName" }, 400, origin);
 
+    // V2 has independent accountant seats. The database reserves pending seats on insert.
+    const { data: access, error: accessError } = await auth.admin.rpc("get_access_status", { p_workspace_id: scope.workspaceId });
+    if (accessError || !access) return jsonResponse({ error: "Could not verify team access" }, 500, origin);
+    const v2 = access.planVersion === 2;
+    const resource = v2 && role === "accountant" ? "accountants" : "team_members";
+    let limit = access.limits?.[resource];
+    if (!v2) {
+      const { data: quota, error: quotaError } = await auth.admin.from("plan_limits")
+        .select("max_count").eq("plan", plan).eq("resource", "team_members").maybeSingle();
+      if (quotaError || !quota) return jsonResponse({ error: "Could not verify team quota" }, 500, origin);
+      limit = quota.max_count;
+    }
+    if (!Number.isSafeInteger(limit) || limit < -1) return jsonResponse({ error: "Could not verify team quota" }, 500, origin);
+    let members = auth.admin.from("workspace_members").select("id", { count: "exact", head: true })
+      .eq("workspace_id", scope.workspaceId).in("status", ["accepted", "active"]).neq("user_id", scope.ownerId);
+    if (v2) members = resource === "accountants" ? members.eq("role","accountant") : members.neq("role","accountant");
+    const { count: activeCount, error: countError } = await members;
+    if (countError || activeCount == null) return jsonResponse({ error: "Could not verify active team members" }, 500, origin);
+    const occupied = activeCount + (v2 && resource === "team_members" ? 1 : 0);
+    if (!(v2 && limit === -1) && occupied >= limit) {
+      return jsonResponse({ error: `PLAN_LIMIT_REACHED|${resource}|${limit}|${plan}` }, 409, origin);
+    }
     const key = `${scope.workspaceId}:${to}`;
     const { data: existing, error: findError } = await auth.admin.from("workspace_members").select("id,status,revision")
       .eq("workspace_id", scope.workspaceId).eq("owner_id", scope.ownerId).eq("membership_key", key).maybeSingle();
@@ -84,7 +97,7 @@ Deno.serve(async (req: Request) => {
       .eq("id", membershipId).eq("workspace_id", scope.workspaceId).eq("owner_id", scope.ownerId);
     const { error: logError } = await auth.admin.from("activity_logs").insert({
       event_key: crypto.randomUUID(), workspace_id: scope.workspaceId, owner_id: scope.ownerId, member_id: membershipId,
-      actor_id: auth.user.id, action: "invite_sent", outcome: emailSent ? "applied" : "failed", source: "send-team-invite",
+      actor_id: auth.user.id, action: "invite_sent", outcome: emailSent ? "applied" : "pending", source: "send-team-invite",
       metadata: { to, role, membershipId, workspaceName, emailSent },
     });
     if (logError) console.error("invite activity log failed", { code: logError.code });

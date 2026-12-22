@@ -1,3 +1,4 @@
+import ScheduleReview from "../payroll/ScheduleReview";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Link } from "react-router-dom";
@@ -267,10 +268,12 @@ export default function WorkspaceHRManagement() {
           <p className="mt-1 text-sm text-slate-600">Employee records, attendance, leave, shifts and secure documents.</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <Link to="/workspace/payroll" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">Open Payroll</Link>
+          {user?.role === "admin" && <Link to="/workspace/payroll" className="inline-flex min-h-10 items-center rounded-lg border border-slate-300 px-3 text-sm font-medium text-slate-700 hover:bg-slate-50">Open Payroll</Link>}
           <Button className={buttonClass} variant="outline" onClick={() => setRefreshKey((value) => value + 1)}>Refresh records</Button>
         </div>
       </header>
+      {workspaceId && user?.role === "accountant" && ["US","GB","CA","AU","SG"].includes(user.country_code) &&
+        <ScheduleReview key={workspaceId} workspace={workspaceId} currency={user.currency_code} />}
 
       {error && <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-800" role="alert">{error}</div>}
       {notice && <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</div>}

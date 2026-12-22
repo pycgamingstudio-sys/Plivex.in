@@ -9,7 +9,7 @@ const validGSTIN = (value) => {
   return g[14] === chars[(36 - (sum % 36)) % 36];
 };
 const parsePeriod = (fp) => {
-  if (!/^(0[1-9]|1[0-2])\\d{4}$/.test(fp)) throw new Error("Filing period must be MMYYYY.");
+  if (!/^(0[1-9]|1[0-2])\d{4}$/.test(fp)) throw new Error("Filing period must be MMYYYY.");
   return { month: Number(fp.slice(0, 2)), year: Number(fp.slice(2)) };
 };
 const dateInfo = (v) => { const d = new Date(v); return v && !Number.isNaN(d.getTime()) ? { d, text: [String(d.getDate()).padStart(2,"0"),String(d.getMonth()+1).padStart(2,"0"),d.getFullYear()].join("-") } : null; };
@@ -43,9 +43,11 @@ export function generateGSTR1(gstinInput, monthYear, invoices, clients = []) {
     const number = String(inv.number || "").trim();
     if (!number || number.length > 16) { errors.push(`Invoice ${number || identity}: invoice number missing or over 16 characters.`); continue; }
     const client = clientMap.get(String(inv.client_name || inv.clientName || "").trim().toLowerCase());
-    const ctin = String(client?.gstin || inv.client_gstin || inv.clientGstin || "").trim().toUpperCase();
+    // A buyer entered directly in the builder may have no saved client record.
+    const issuedBuyer = inv.invoice_snapshot?.client ?? inv.invoiceSnapshot?.client;
+    const ctin = String(issuedBuyer?.gstin || inv.client_gstin || inv.clientGstin || client?.gstin || "").trim().toUpperCase();
     if (ctin && !validGSTIN(ctin)) { errors.push(`Invoice ${number}: customer GSTIN is invalid.`); continue; }
-    const pos = ctin ? ctin.slice(0, 2) : stateFromAddress(client?.address);
+    const pos = ctin ? ctin.slice(0, 2) : stateFromAddress(issuedBuyer?.address) || stateFromAddress(client?.address);
     if (!pos || !STATE_CODES.has(pos)) { errors.push(`Invoice ${number}: customer state/place of supply is missing; update customer address.`); continue; }
     const taxable = round(inv.subtotal), total = round(inv.total), cgst = round(inv.cgst), sgst = round(inv.sgst), igst = round(inv.igst);
     const tax = round(cgst + sgst + igst);
@@ -64,7 +66,7 @@ export function generateGSTR1(gstinInput, monthYear, invoices, clients = []) {
       row.txval=round(row.txval+taxable); row.iamt=round(row.iamt+igst); row.camt=round(row.camt+cgst); row.samt=round(row.samt+sgst); b2cs.set(key,row);
     }
   }
-  if (errors.length) throw new Error("Export stopped. Fix these invoice issues first:\\n" + errors.slice(0,8).join("\\n") + (errors.length>8 ? `\\n…and ${errors.length-8} more.` : ""));
+  if (errors.length) throw new Error("Export stopped. Fix these invoice issues first:\n" + errors.slice(0,8).join("\n") + (errors.length>8 ? `\n…and ${errors.length-8} more.` : ""));
   return { gstin, fp:String(monthYear), version:"GST3.2.4", b2b:[...b2b].map(([ctin,inv])=>({ctin,inv})), b2cl:[...b2cl].map(([pos,inv])=>({pos,inv})), b2cs:[...b2cs.values()] };
 }
 export function downloadGSTR1Json(gstin, monthYear, invoices, clients) {
