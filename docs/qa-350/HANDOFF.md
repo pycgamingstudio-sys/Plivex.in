@@ -98,3 +98,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 40cf3bfb
 51042613670: 7 server failures on Enterprise invitations. Legacy plan_limits cannot represent the V2 Enterprise -1 or dedicated accountant seats. Verify both entry points against existing workspace access, preserve plan gate, owner checks and database guard. No pricing or live changes.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 317b645e
+51043668248: invite generation 200 for seven markets, activation 409. Identify the existing signup state without exposing codes, addresses or IDs. No automatic transfer of established workspaces. Verify missing overview dependencies.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

@@ -106,6 +106,10 @@ export async function extended(p,o,r,check,confirmation){
   await peer.goto(await confirmation(email))
   const response=await accepted
   r.acceptHttp=response?.status()
+  if(response&&!response.ok()){
+   const reason=(await response.json()).error
+   r.joinReason=['User already bound to another workspace','Invite already used','Invite expired'].includes(reason)?reason:'other rejection'
+  }
   assert(response?.ok())
   r.invite='pass'
  }catch(err){
