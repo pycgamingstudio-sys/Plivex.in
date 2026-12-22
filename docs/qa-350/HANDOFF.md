@@ -86,3 +86,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After b310de44
 51037425802: HTTP 400 on leads, now the form stays open. Missing CRM timeline and lost_reason migration on temporary DB. Restore it, compare returned amount and name with reload and search. Keep replay guards mandatory, retest 100+1 cases per market.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 626fa18b
+51038483765 passed including 700 employees, limits and CRM reload. Run lean extension with one employee per market. Schedule approval requires another user. Nova composer only, no live calls or real payments. No external chat messages.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

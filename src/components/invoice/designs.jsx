@@ -144,7 +144,7 @@ function Footer({ light = false }) {
   const {v2, canAccess} = usePaywall();
   if (v2 && canAccess("remove_footer")) return null;
   return (
-    <div className={`mt-6 flex items-center justify-between border-t pt-4 text-[15px] ${light ? "border-white/20 text-white/60" : "border-[#eeeef2] text-[#aaa7b8]"}`}>
+    <div data-preview-footer="true" className={`mt-6 flex items-center justify-between border-t pt-4 text-[15px] ${light ? "border-white/20 text-white/60" : "border-[#eeeef2] text-[#aaa7b8]"}`}>
       <span>Made with Plivex</span>
     </div>
   );
@@ -159,7 +159,7 @@ function ClassicDesign({ invoice, subtotal, discount, discountValue, taxValue, t
           <div>
             <h2 className="max-w-[260px] text-[22px] font-bold leading-tight tracking-[-0.05em]">{invoice.business.name || "Your business"}</h2>
             <p className="mt-1 whitespace-pre-line text-[15px] leading-relaxed text-[#555267]">{invoice.business.address}</p>
-            <p className="mt-1 text-[15px] text-[#555267]">{invoice.business.email} · {invoice.business.phone}</p>
+            <p className="mt-1 text-[15px] text-[#555267]">{[invoice.business.email, invoice.business.phone].filter(Boolean).join(" · ")}</p>
             {invoice.business.gstin && <p className="mt-1 font-mono-ui text-[15px] text-[#555267]">{registrationLabel(invoice)} {invoice.business.gstin}</p>}
           </div>
         </div>
@@ -178,7 +178,7 @@ function ClassicDesign({ invoice, subtotal, discount, discountValue, taxValue, t
           <p className="mt-2 text-[14px] font-bold">{invoice.client.name || "Client name"}</p>
           <p className="mt-0.5 text-[15px] font-medium text-[#555267]">{invoice.client.company}</p>
           <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[#555267]">{invoice.client.address}</p>
-          <p className="mt-1 text-[15px] text-[#555267]">{invoice.client.email} · {invoice.client.phone}</p>
+          <p className="mt-1 text-[15px] text-[#555267]">{[invoice.client.email, invoice.client.phone].filter(Boolean).join(" · ")}</p>
           {invoice.client.gstin && <p className="mt-1 font-mono-ui text-[15px] text-[#555267]">{registrationLabel(invoice)} {invoice.client.gstin}</p>}
         </div>
         <div className="max-w-[190px] self-end text-right">
@@ -203,7 +203,7 @@ function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, to
             {invoice.logo ? <img src={invoice.logo} alt="Business logo" className="h-12 w-12 rounded-xl bg-white object-contain p-1" /> : <div className="flex h-12 w-12 items-center justify-center rounded-xl bg-white/15 text-sm font-bold">{initials(invoice.business.name)}</div>}
             <div>
               <h2 className="max-w-[260px] text-[21px] font-bold leading-tight tracking-[-0.04em]">{invoice.business.name || "Your business"}</h2>
-              <p className="mt-1 text-[15px] text-white/75">{invoice.business.email} · {invoice.business.phone}</p>
+              <p className="mt-1 text-[15px] text-white/75">{[invoice.business.email, invoice.business.phone].filter(Boolean).join(" · ")}</p>
               {invoice.business.gstin && <p className="mt-0.5 font-mono-ui text-[15px] text-white/70">{registrationLabel(invoice)} {invoice.business.gstin}</p>}
             </div>
           </div>
@@ -220,7 +220,7 @@ function ModernDesign({ invoice, subtotal, discount, discountValue, taxValue, to
             <p className="mt-2 text-[14px] font-bold">{invoice.client.name || "Client name"}</p>
             <p className="mt-0.5 text-[15px] font-medium text-[#555267]">{invoice.client.company}</p>
             <p className="mt-2 whitespace-pre-line text-[15px] leading-relaxed text-[#555267]">{invoice.client.address}</p>
-            <p className="mt-1 text-[15px] text-[#555267]">{invoice.client.email} · {invoice.client.phone}</p>
+            <p className="mt-1 text-[15px] text-[#555267]">{[invoice.client.email, invoice.client.phone].filter(Boolean).join(" · ")}</p>
           </div>
           <div className="text-right text-[15px]">
             <p className="text-[#615e72]">Issued <span className="font-medium text-[#28263a]">{dateLabel(invoice.issueDate)}</span></p>
@@ -270,7 +270,7 @@ function MinimalDesign({ invoice, subtotal, discount, discountValue, taxValue, t
           <div>
             <h2 className="text-[15px] font-bold uppercase tracking-[0.14em]">{invoice.business.name || "Your business"}</h2>
             <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-[#615e72]">{invoice.business.address}</p>
-            <p className="text-[15px] text-[#615e72]">{invoice.business.email}{invoice.business.phone ? ` · ${invoice.business.phone}` : ""}</p>
+            <p className="text-[15px] text-[#615e72]">{[invoice.business.email, invoice.business.phone].filter(Boolean).join(" · ")}</p>
             {invoice.business.gstin && <p className="mt-1 font-mono-ui text-[15px] tracking-[0.1em] text-[#615e72]">{registrationLabel(invoice)} {invoice.business.gstin}</p>}
           </div>
         </div>
@@ -363,7 +363,7 @@ function ExecutiveDesign({ invoice, subtotal, discount, discountValue, taxValue,
             <p className="mt-2 text-[14px] font-bold">{invoice.client.name || "Client name"}</p>
             <p className="mt-0.5 text-[15px] font-medium text-[#555267]">{invoice.client.company}</p>
             <p className="mt-1.5 whitespace-pre-line text-[15px] leading-relaxed text-[#555267]">{invoice.client.address}</p>
-            <p className="mt-1 text-[15px] text-[#555267]">{invoice.client.email} · {invoice.client.phone}</p>
+            <p className="mt-1 text-[15px] text-[#555267]">{[invoice.client.email, invoice.client.phone].filter(Boolean).join(" · ")}</p>
           </div>
           <p className="max-w-[180px] self-center text-right font-display text-[16px] italic leading-snug text-[#c9a24a]">Thank you for your business.</p>
         </div>

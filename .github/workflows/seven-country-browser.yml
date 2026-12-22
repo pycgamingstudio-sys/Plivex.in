@@ -175,7 +175,7 @@ jobs:
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
           npm install --prefix .qa-tools --no-audit --no-fund playwright@1.56.1
           trap 'psql -X -Atqc "select role,count(*) from auth.users where email like \$q\$%example.test\$q\$ group by role" || true' EXIT
-          QA_STAFF=100 node qa/browser/run.mjs
+          QA_STAFF=1 node qa/browser/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

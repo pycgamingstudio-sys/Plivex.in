@@ -24,3 +24,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Test explicit 100-seat Enterprise contracts and require complete guard migrations
 - Confirm a persisted lead before closing the form and retest search after reload
 - Restore CRM timeline columns in replay and confirm stored leads before search
+- Polish invoice contact rows and PDF footer and test sales, stock, announcements and payroll schedules

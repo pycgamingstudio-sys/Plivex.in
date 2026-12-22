@@ -66,6 +66,8 @@ export async function invoice(page,origin,result,currency){
  result.a4=info.includes('A4')
  exec('pdftoppm',['-f','1','-singlefile','-scale-to','2200','-png',pdf,'qa-results/'+id])
  const ocr=exec('tesseract',['qa-results/'+id+'.png','stdout','--psm','6'])
+ result.footerCount=(ocr.match(/Made with Plivex/gi)||[]).length
+ assert(result.footerCount<=1,'Duplicate footer')
  result.content={customer:/Maple Trading/i.test(ocr),item:/Office Paper/i.test(ocr),amount:/250[.,]00/.test(ocr),draft:/\bDRAFT\b/i.test(ocr),tier:/Plivex (Plus|Pro|Business|Enterprise)\b/i.test(ocr)}
  result.expectedCurrency=currency
  result.currencyLabel=ocr.includes(currency)
