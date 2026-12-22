@@ -13,3 +13,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Accept valid GSTR-1 periods and verify B2B exports, HR and payroll access in Chrome
 - Replay verified tax projection and compare GSTR-1 to the issued PDF number
 - Load the India GST reference snapshot only in disposable replay and check PDF totals
+- Use issued buyer GSTIN in GSTR-1 and check the split against the rendered invoice

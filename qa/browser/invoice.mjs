@@ -69,6 +69,7 @@ export async function invoice(page,origin,result,currency){
  result.content={customer:/Maple Trading/i.test(ocr),item:/Office Paper/i.test(ocr),amount:/250[.,]00/.test(ocr),draft:/\bDRAFT\b/i.test(ocr),tier:/Plivex (Plus|Pro|Business|Enterprise)\b/i.test(ocr)}
  result.expectedCurrency=currency
  result.currencyLabel=ocr.includes(currency)
+ result.amountWords=ocr.match(/Two Hundred Fifty [a-z]+ Only/i)?.[0]
  result.pdfTotalFound=result.content.amount
  result.stage=result.content.customer&&result.content.item&&result.content.amount&&!result.content.draft&&!result.content.tier&&result.a4&&result.pages===1?'pdf checked':'manual PDF review'
 }

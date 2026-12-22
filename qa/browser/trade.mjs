@@ -203,6 +203,7 @@ async function indiaSale(p,o,r){
  const ocr=execFileSync('tesseract',['qa-results/IN-tax.png','stdout','--psm','6'],{encoding:'utf8'})
  r.taxPdfTotal=/295[.,]00/.test(ocr)
  r.taxPdfComponents=(ocr.match(/22[.,]50/g)||[]).length
+ r.splitShown=r.taxPdfComponents===2||/22[.,]50\s+each/i.test(ocr)
  r.taxPdfCustomer=/Birch Store/i.test(ocr)
  r.taxFileName=file.suggestedFilename()
  assert(!r.taxFileName.includes('DRAFT'))
@@ -210,12 +211,15 @@ async function indiaSale(p,o,r){
  await p.getByPlaceholder('07AAAAA0000A1Z5').fill(seller)
  await p.getByPlaceholder('102026').fill('112026')
  const data=JSON.parse(await download(p,'Export GSTR-1 JSON','IN-Nov.json'))
- assert(r.taxPdfTotal&&r.taxPdfCustomer,'GST PDF customer or total needs review')
+ assert(r.splitShown&&r.taxPdfTotal&&r.taxPdfCustomer,'GST PDF customer or total needs review')
  assert.equal(data.fp,'112026')
  assert.equal(data.gstin,seller)
  assert.equal(data.b2b.length,1)
  assert.equal(data.b2b[0].ctin,buyer)
+ assert.equal(data.b2b[0].inv.length,1)
  const inv=data.b2b[0].inv[0]
+ assert.equal(inv.pos,'07')
+ assert.equal(inv.idt,'15-11-2026')
  r.exportInvoice=inv.inum
  assert(inv.inum)
  assert.equal(r.taxFileName,'Plivex_'+inv.inum.replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf')

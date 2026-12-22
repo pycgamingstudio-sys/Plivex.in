@@ -42,3 +42,7 @@ NEXT STEP Inspect the new browser audit and its artifacts before expanding the m
 ## After 9304cccb
 50951217546: projection exists, replay has zero GST_18 rows. Reproduce current verified reference metadata only with an explicit QA identity and DB guard. Validate synthetic 250 + 22.50 + 22.50 against actual export. India commercial PDF INV-002 visibly duplicates “Made with Plivex” and shows a stray dot under the buyer. No production changes or tax filing. Payroll gated, no automated tax assessment verified.
 NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
+
+## After 64971461
+50951973167: real India GST PDF INV-004 issued HTTP 200. Inspected page shows buyer GSTIN, tax 45 (22.50 each), total 295. JSON erroneously rejected buyer without saved contact. Use invoice_snapshot.client before current directory and verify document date, number and tax split. QA only. Duplicate footer and empty contact punctuation still open.
+NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.

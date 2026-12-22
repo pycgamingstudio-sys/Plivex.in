@@ -43,9 +43,11 @@ export function generateGSTR1(gstinInput, monthYear, invoices, clients = []) {
     const number = String(inv.number || "").trim();
     if (!number || number.length > 16) { errors.push(`Invoice ${number || identity}: invoice number missing or over 16 characters.`); continue; }
     const client = clientMap.get(String(inv.client_name || inv.clientName || "").trim().toLowerCase());
-    const ctin = String(client?.gstin || inv.client_gstin || inv.clientGstin || "").trim().toUpperCase();
+    // A buyer entered directly in the builder may have no saved client record.
+    const issuedBuyer = inv.invoice_snapshot?.client ?? inv.invoiceSnapshot?.client;
+    const ctin = String(issuedBuyer?.gstin || inv.client_gstin || inv.clientGstin || client?.gstin || "").trim().toUpperCase();
     if (ctin && !validGSTIN(ctin)) { errors.push(`Invoice ${number}: customer GSTIN is invalid.`); continue; }
-    const pos = ctin ? ctin.slice(0, 2) : stateFromAddress(client?.address);
+    const pos = ctin ? ctin.slice(0, 2) : stateFromAddress(issuedBuyer?.address) || stateFromAddress(client?.address);
     if (!pos || !STATE_CODES.has(pos)) { errors.push(`Invoice ${number}: customer state/place of supply is missing; update customer address.`); continue; }
     const taxable = round(inv.subtotal), total = round(inv.total), cgst = round(inv.cgst), sgst = round(inv.sgst), igst = round(inv.igst);
     const tax = round(cgst + sgst + igst);
