@@ -30,3 +30,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Distinguish invite lifecycle states and inspect anonymous signup counts in replay
 - Recognize empty signup placeholders for invited accounts and verify Nova workspace overview
 - Validate Nova sales on its visible home cards and isolate membership capacity conflicts
+- Test reversible team activation guard with reserved accountant seats and isolate Nova failures

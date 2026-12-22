@@ -110,3 +110,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 43b1fe38
 51046007237 reached workspace_members activation, rejected by a database plan guard. Identify responsible installed function. Keep member limit enforced. Nova overview RPC loaded. Check visible dashboard rather than hidden panel.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 207966c2
+51047274629: every activation reached an obsolete plan_limits lookup. Keep feature checks and both transaction locks and count pending seats excluding the joining row with the existing V2 limit function. QA SQL only. India Nova displayed 250. Six markets blocked by old analytics dependency. Track separately instead of counting them as successful.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

@@ -112,7 +112,7 @@ let total=0
 for(let n=1;n<=1;n++){
  const results=await Promise.all(countries.map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
- console.log('Verified trade flows',total,'of',n*7)
+ console.log('Verified trade flows',total,'of',n*7,'Nova results reported separately')
  if(results.includes(false))break
 }
 await browser.close()

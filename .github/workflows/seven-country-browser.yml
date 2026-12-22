@@ -171,6 +171,9 @@ jobs:
           done
           git grep -ilE 'create table (if not exists )?(public\.)?(warehouse_bins|workspace_automation_rules|recurring_invoice_schedules|inventory_serial_units|workspace_documents)' -- supabase/migrations | sed 's/^/QA META dep /'
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261201071624_nova_phase1_overview_rpc.sql
+          for script in team-activation revert-team-activation team-activation; do
+            psql -X -v ON_ERROR_STOP=1 -f "qa/browser/sql/$script.sql"
+          done
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
