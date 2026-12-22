@@ -92,6 +92,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     const createdAt = new Date().toISOString();
     const id = genId("lead");
     saveList(KEYS.leads, [{ ...entry, currencyCode, nextFollowUpAt, score, id, stage: "New Lead", value: Number(entry.value) || 0, lostReason: "", activityTimeline: [{ at: createdAt, type: "created", label: "Lead created in CRM" }] }, ...leads]);
+    // Keep the form open until the server has assigned a durable record ID.
     const saved = await persistedRecordId(id);
     if (!saved) {
       toast({ title: "Lead could not be saved", description: "Check your connection and try again.", variant: "destructive" });

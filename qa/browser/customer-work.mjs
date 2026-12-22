@@ -30,6 +30,9 @@ export async function customerWork(p,o,r,check){
    const res=await write
    r.leadHttp=res?.status()
    assert(res?.ok(),'No confirmed lead write')
+   const lead=(await res.json()).record
+   assert.equal(lead.name,name)
+   assert.equal(Number(lead.value),350)
    await shown(name)
    await p.reload()
    await click('Lead Management')

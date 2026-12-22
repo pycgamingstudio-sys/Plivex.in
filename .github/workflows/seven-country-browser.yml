@@ -165,6 +165,7 @@ jobs:
           sed -n '/^create or replace function public.main_workspace_list_bank_allocation_invoices/,$p' supabase/migrations/20261215140000_stock_images_and_uuid_workspace_compat.sql | sed '/^commit;/d' | psql -X -v ON_ERROR_STOP=1
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/monthly-calendar.sql
           git grep -ilE 'create table (if not exists )?(public\.)?(supplier_purchase_bills|purchase_receipts)' -- supabase/migrations | sed 's/^/QA META dep /'
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217043222_main_workspace_crm_lost_reason_timeline.sql
           for sql in supabase/migrations/20261218120000_main_workspace_warehouse_logistics.sql supabase/migrations/20261218170000_main_workspace_procurement_governance.sql supabase/migrations/20261220090[0123]*.sql supabase/migrations/20261221170000_shared_document_usage.sql supabase/migrations/20261221171*.sql supabase/migrations/20261221172*.sql supabase/migrations/2026122121*.sql; do
             psql -X -1 -v ON_ERROR_STOP=1 -f "$sql" >/dev/null
           done
@@ -174,7 +175,7 @@ jobs:
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
           npm install --prefix .qa-tools --no-audit --no-fund playwright@1.56.1
           trap 'psql -X -Atqc "select role,count(*) from auth.users where email like \$q\$%example.test\$q\$ group by role" || true' EXIT
-          QA_STAFF=1 node qa/browser/run.mjs
+          QA_STAFF=100 node qa/browser/run.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

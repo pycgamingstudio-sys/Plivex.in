@@ -82,3 +82,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 0eb58ac7
 51035390155: complete guard migrations, 100 employees saved per country and 101st rejected in each. 42 narrow screens, 7 client and task changes passed. Leads visible optimistically then missing on immediate reload. Wait for persisted record ID and prevent duplicate submission. Rerun with one staff per country for speed.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After b310de44
+51037425802: HTTP 400 on leads, now the form stays open. Missing CRM timeline and lost_reason migration on temporary DB. Restore it, compare returned amount and name with reload and search. Keep replay guards mandatory, retest 100+1 cases per market.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

@@ -23,3 +23,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Exercise client search, lead persistence, task updates and six narrow screen routes
 - Test explicit 100-seat Enterprise contracts and require complete guard migrations
 - Confirm a persisted lead before closing the form and retest search after reload
+- Restore CRM timeline columns in replay and confirm stored leads before search
