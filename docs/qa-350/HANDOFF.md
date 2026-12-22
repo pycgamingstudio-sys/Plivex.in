@@ -78,3 +78,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 218e9797
 51034347138: complete V2 guards replayed. Enterprise with no custom allowance resolves null to 0, first employee correctly blocked by configured capacity but onboarding risk. QA-only 100 employee contract, require 101st rejection and retained roster. 7 client searches, task status updates and 42 mobile widths passed. Retry lead by visible button name.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 0eb58ac7
+51035390155: complete guard migrations, 100 employees saved per country and 101st rejected in each. 42 narrow screens, 7 client and task changes passed. Leads visible optimistically then missing on immediate reload. Wait for persisted record ID and prevent duplicate submission. Rerun with one staff per country for speed.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

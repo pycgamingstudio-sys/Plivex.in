@@ -22,3 +22,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Confirm Enterprise before creating 700 dated profiles and handle the upgrade welcome dialog
 - Exercise client search, lead persistence, task updates and six narrow screen routes
 - Test explicit 100-seat Enterprise contracts and require complete guard migrations
+- Confirm a persisted lead before closing the form and retest search after reload

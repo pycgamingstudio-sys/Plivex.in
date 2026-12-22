@@ -25,7 +25,11 @@ export async function customerWork(p,o,r,check){
    await field('lead@example.com').fill('willow@example.test')
    await field('What do they need?').fill('Printer paper')
    await field('0').fill('350')
+   const write=p.waitForResponse(x=>x.url().includes('/workspace-records')&&x.request().postData()?.includes(name),{timeout:12000}).catch(()=>null)
    await click('Save lead')
+   const res=await write
+   r.leadHttp=res?.status()
+   assert(res?.ok(),'No confirmed lead write')
    await shown(name)
    await p.reload()
    await click('Lead Management')
