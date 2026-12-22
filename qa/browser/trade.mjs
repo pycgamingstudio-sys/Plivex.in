@@ -10,6 +10,7 @@ const check=async(p,r,key,test)=>{
  try{r[key]=await test()??'pass'}
  catch(e){
   r[key]='failed'
+  r[key+'Alert']=(await p.getByRole('alert').allTextContents().catch(()=>[])).join(' ').slice(0,180)
   const step=e.message.split('\n')[0].slice(0,115)
   const labels=(await p.getByRole('heading').allTextContents().catch(()=>[])).slice(-4)
   console.log('ISSUE',r.id,key,step,JSON.stringify(labels).slice(0,175))
@@ -151,10 +152,89 @@ export async function reports(p,o,r,currency){
    assert.equal(data.fp,'102026')
    assert.equal(data.b2b.length+data.b2cl.length+data.b2cs.length,0)
  })
+ if(currency==='INR')await check(p,r,'indiaB2B',()=>indiaSale(p,o,r))
+ await people(p,o,r)
  writeFileSync('qa-results/'+r.id+'-checks.json',JSON.stringify(r,null,2))
 }
 function checksum(value){
  const chars='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
  const total=[...value].reduce((s,ch,i)=>{const n=chars.indexOf(ch)*(1+i%2);return s+Math.floor(n/36)+n%36},0)
  return chars[(36-total%36)%36]
+}
+
+async function indiaSale(p,o,r){
+ const seller='07AAAAA0000A1Z'+checksum('07AAAAA0000A1Z')
+ const buyer='07BBBBB0000B1Z'+checksum('07BBBBB0000B1Z')
+ const field=name=>p.getByTestId(name)
+ await p.goto(o+'/business-profile')
+ const gst=p.getByPlaceholder('22AAAAA0000A1Z5')
+ await gst.waitFor()
+ const saved=writeResult(p,seller)
+ await gst.fill(seller)
+ assert((await saved)?.ok(),'Seller GSTIN save failed')
+ await p.goto(o+'/invoice-builder')
+ await field('button-new-invoice-sidebar').filter({visible:true}).first().click({timeout:6500})
+ await field('input-business-name').fill('Orchid Supplies IN-01')
+ await field('input-business-address').fill('18 Sample Road, Delhi')
+ await field('input-gstin').fill(seller)
+ await field('input-client-name').fill('Birch Store')
+ await field('input-client-gstin').fill(buyer)
+ await field('input-invoice-number').fill('QA-TAX-11')
+ await field('input-issue-date').fill('2026-11-15')
+ await field('input-due-date').fill('2026-11-25')
+ await p.locator('select').filter({has:p.locator('option[value=no_tax]')}).selectOption('taxable')
+ await p.getByPlaceholder(/Item name .*type to search HSN/).fill('Printer Paper')
+ await field(/^input-item-quantity-/).fill('2')
+ await field(/^input-item-rate-/).fill('125')
+ await field(/^select-item-gst-/).selectOption('18')
+ const dl=p.waitForEvent('download',{timeout:14000}).catch(()=>null)
+ const save=p.waitForResponse(x=>x.url().endsWith('/save-invoice'),{timeout:12000}).catch(()=>null)
+ await field('button-download-topbar').click()
+ const file=await dl
+ const res=await save
+ r.gstHttp=res?.status()
+ if(res&&!res.ok())r.gstError=String((await res.json()).error).slice(0,135)
+ assert(file,'No GST PDF')
+ await file.saveAs('qa-results/IN-tax.pdf')
+ r.taxFile=true
+ await p.goto(o+'/tax-summary')
+ await p.getByPlaceholder('07AAAAA0000A1Z5').fill(seller)
+ await p.getByPlaceholder('102026').fill('112026')
+ const data=JSON.parse(await download(p,'Export GSTR-1 JSON','IN-Nov.json'))
+ assert.equal(data.fp,'112026')
+ assert.equal(data.gstin,seller)
+ assert.equal(data.b2b.length,1)
+ assert.equal(data.b2b[0].ctin,buyer)
+ const inv=data.b2b[0].inv[0]
+ assert.equal(inv.inum,'QA-TAX-11')
+ assert.equal(inv.val,295)
+ const d=inv.itms[0].itm_det
+ assert.deepEqual([d.txval,d.rt,d.camt,d.samt],[250,18,22.5,22.5])
+}
+async function people(p,o,r){
+ await check(p,r,'hr',async()=>{
+   await p.goto(o+'/workspace/hr')
+   const add=visible(p,'Add employee')
+   await add.click({timeout:8500})
+   const form=p.locator('form').filter({has:p.locator('input[name=employee_code]')})
+   const name='Test Staff '+r.id
+   await form.getByLabel('Employee name').fill(name)
+   await form.getByLabel('Employee code').fill('STAFF-001')
+   await form.getByLabel('Job title').fill('Assistant')
+   await form.getByLabel('Hire date').fill('2026-01-01')
+   const saved=p.waitForResponse(x=>x.url().includes('/rpc/main_workspace_hr_lifecycle_command'),{timeout:8000}).catch(()=>null)
+   await action(form,'Create employee profile')
+   const res=await saved
+   r.hrHttp=res?.status()
+   if(res&&!res.ok())r.hrError=String((await res.json()).message).slice(0,120)
+   assert(res?.ok(),'Employee profile rejected')
+   await p.reload()
+   await p.getByRole('row').filter({hasText:name}).first().waitFor({timeout:7000})
+ })
+ await check(p,r,'payroll',async()=>{
+   await p.goto(o+'/workspace/payroll')
+   await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll demo|Payroll is|Payroll rules|Payroll setup/i).first().waitFor({timeout:9500})
+   await p.screenshot({path:'qa-results/'+r.id+'-payroll.png',fullPage:true})
+   return (await p.getByText(/Available in Business/).count())?'Business gate':'opened'
+ })
 }

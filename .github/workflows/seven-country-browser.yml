@@ -145,7 +145,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/invoice-placeholder.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/revert-invoice-placeholder.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/invoice-placeholder.sql
-          ls supabase/migrations/*stock* | sed 's/^/QA stock migration /'
+          # Only the stock column from 20261215140000 is needed here. Storage remains isolated.
           psql -X -v ON_ERROR_STOP=1 -c 'alter table public.stock add column if not exists image_path text;'
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \

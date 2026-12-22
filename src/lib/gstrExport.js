@@ -9,7 +9,7 @@ const validGSTIN = (value) => {
   return g[14] === chars[(36 - (sum % 36)) % 36];
 };
 const parsePeriod = (fp) => {
-  if (!/^(0[1-9]|1[0-2])\\d{4}$/.test(fp)) throw new Error("Filing period must be MMYYYY.");
+  if (!/^(0[1-9]|1[0-2])\d{4}$/.test(fp)) throw new Error("Filing period must be MMYYYY.");
   return { month: Number(fp.slice(0, 2)), year: Number(fp.slice(2)) };
 };
 const dateInfo = (v) => { const d = new Date(v); return v && !Number.isNaN(d.getTime()) ? { d, text: [String(d.getDate()).padStart(2,"0"),String(d.getMonth()+1).padStart(2,"0"),d.getFullYear()].join("-") } : null; };
@@ -64,7 +64,7 @@ export function generateGSTR1(gstinInput, monthYear, invoices, clients = []) {
       row.txval=round(row.txval+taxable); row.iamt=round(row.iamt+igst); row.camt=round(row.camt+cgst); row.samt=round(row.samt+sgst); b2cs.set(key,row);
     }
   }
-  if (errors.length) throw new Error("Export stopped. Fix these invoice issues first:\\n" + errors.slice(0,8).join("\\n") + (errors.length>8 ? `\\n…and ${errors.length-8} more.` : ""));
+  if (errors.length) throw new Error("Export stopped. Fix these invoice issues first:\n" + errors.slice(0,8).join("\n") + (errors.length>8 ? `\n…and ${errors.length-8} more.` : ""));
   return { gstin, fp:String(monthYear), version:"GST3.2.4", b2b:[...b2b].map(([ctin,inv])=>({ctin,inv})), b2cl:[...b2cl].map(([pos,inv])=>({pos,inv})), b2cs:[...b2cs.values()] };
 }
 export function downloadGSTR1Json(gstin, monthYear, invoices, clients) {

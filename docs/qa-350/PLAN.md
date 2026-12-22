@@ -10,3 +10,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Test initial draft marker before final totals reach the invoice journal in isolated QA
 - Exercise twelve monthly purchases, stock, invoice history, tax summary and CSV reconciliation
 - Check inventory, three forecast months and India export periods in Chrome
+- Accept valid GSTR-1 periods and verify B2B exports, HR and payroll access in Chrome

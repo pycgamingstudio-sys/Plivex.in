@@ -30,3 +30,7 @@ NEXT STEP Inspect the new browser audit and its artifacts before expanding the m
 ## After b0a3eb89
 Run 50948622416 passed 7 commercial PDFs and 84 purchases with 21 reconciled CSVs and 7 forecast file shapes. Stock PGRST204 missing image_path in replay, restored in disposable DB only. Check 10 to 8, validate forecast figures and capture exact India rejection plus empty period. Payroll and plan matrix unverified.
 NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
+
+## After d659cd6e
+Run 50949622626: 7/7 catalog quantity 10→8, 84 purchases and 28 CSVs including forecast values pass. Valid October and December periods both rejected due to escaped digit class. Correct only export input validation and error line breaks on isolated branch. No change to tax calculations. New November taxable sale challenge and HR profile persistence with payroll access check. No filings or real transfers.
+NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
