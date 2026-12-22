@@ -185,7 +185,7 @@ jobs:
           psql -X -Atqc "select 'QA META guard '||tgname||' '||tgfoid::regproc from pg_trigger where tgrelid='public.workspace_members'::regclass and not tgisinternal;"
           git grep -ilE 'PLAN_LIMIT_REACHED.*team_members|PLAN_FEATURE_LOCKED.*team' -- supabase/migrations | sed 's/^/QA META seats /'
           result=0
-          QA_STAFF=1 node qa/browser/run.mjs || result=$?
+          QA_STAFF=2 node qa/browser/run.mjs || result=$?
           psql -X -Atqc "select 'QA META join '||p.role::text, p.workspace_id='WS-'||upper(u.id::text),w.country_code is null,count(*) from auth.users u join public.profiles p on p.id=u.id left join public.workspace_settings w on w.workspace_id=p.workspace_id where u.email like 'accounts-%@example.test' group by 1,2,3"
           exit "$result"
       - uses: actions/upload-artifact@v4

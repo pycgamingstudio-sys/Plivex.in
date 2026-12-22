@@ -118,3 +118,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 25543db5
 51048470875: seven accounts accepted. Older trigger source reintroduced an INR-only check in QA. Replace only the active team quota lookup and restore exact snapshot in rollback. Wait for the saved message, dismiss the upgrade dialog, and block empty export.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 1497b2d8
+51049813061: all 7 invites accepted and all commercial invoices restored. Welcome prompts interrupted second session. Distinguish exported notice, receipt and action; check reviewer in their own page. India Nova shows sales, other six remain blocked.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

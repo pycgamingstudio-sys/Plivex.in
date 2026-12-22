@@ -78,6 +78,13 @@ export async function extended(p,o,r,check,confirmation){
  await ctx.route('**/*',route=>[o,'http://127.0.0.1:9999'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
  const peer=await ctx.newPage()
  peer.setDefaultTimeout(11500)
+ for(const client of [p,peer]){
+  const welcome=client.getByRole('button',{name:/Let.s go/i}).first()
+  await client.addLocatorHandler(welcome,async()=>{await welcome.click({timeout:5000})})
+ }
+ peer.on('response',res=>{
+  if(res.status()>=400&&res.url().includes('/rpc/'))r.peerError=new URL(res.url()).pathname.slice(0,89)+' '+res.status()
+ })
  try{
   const email='accounts-'+r.id.toLowerCase()+'@example.test'
   await p.goto(o+'/team-management')
@@ -112,8 +119,6 @@ export async function extended(p,o,r,check,confirmation){
   }
   assert(response?.ok())
   await peer.goto(o+'/workspace/messages')
-  const welcome=peer.getByRole('button',{name:/Let.s go/i}).first()
-  if(await welcome.waitFor({timeout:6000}).then(()=>true,()=>false))await welcome.click()
   r.invite='pass'
  }catch(err){
   r.invite='failed'
@@ -136,10 +141,10 @@ export async function extended(p,o,r,check,confirmation){
   const file='qa-results/'+r.id+'-announcement.txt'
   await (await wait).saveAs(file)
   assert(readFileSync(file,'utf8').includes(msg))
+  r.announcementExport=true
   await peer.goto(p.url())
-  const welcome=peer.getByRole('button',{name:/Let.s go/i}).first()
-  if(await welcome.waitFor({timeout:2500}).then(()=>true,()=>false))await welcome.click()
   await peer.getByText(msg,{exact:true}).first().waitFor()
+  r.peerRead=true
   await click(peer,'Got it')
   await peer.getByText('Acknowledged',{exact:true}).first().waitFor()
   r.ack=true
@@ -153,23 +158,26 @@ export async function extended(p,o,r,check,confirmation){
    await click(p,'Send')
    await p.locator('p').filter({hasText:body}).first().waitFor()
    await peer.goto(p.url())
-  const welcome=peer.getByRole('button',{name:/Let.s go/i}).first()
-  if(await welcome.waitFor({timeout:2500}).then(()=>true,()=>false))await welcome.click()
    await peer.getByText(body,{exact:true}).first().waitFor()
    assert.equal(await peer.getByText('Export visible announcements').count(),0)
    await peer.getByLabel('Message',{exact:true}).fill('Noted '+r.id)
+   r.peerPrivateRead=true
    await click(peer,'Send')
    await peer.locator('p').filter({hasText:'Noted '+r.id}).first().waitFor()
    await p.reload()
    await p.getByText('Noted '+r.id,{exact:true}).first().waitFor()
  })
- if(r.schedule==='pass')await check(p,r,'approval',async()=>{
+ if(r.schedule==='pass')await check(peer,r,'approval',async()=>{
    await peer.goto(o+'/workspace/payroll')
    await peer.locator('summary').filter({hasText:'Automatic monthly drafts'}).first().click()
    await peer.locator('summary').filter({hasText:/2027-01.*For review/}).first().click()
    await click(peer,'Approve schedule')
    await peer.locator('summary').filter({hasText:/2027-01.*Approved/}).first().waitFor()
  })
+ }
+ if(r.invite==='pass'){
+    r.peerHeadings=(await peer.getByRole('heading').allTextContents()).slice(0,6).map(x=>x.slice(0,55))
+    r.peerButtons=(await peer.getByRole('button').allTextContents()).filter(Boolean).slice(-7).map(x=>x.slice(0,42))
  }
  await ctx.close()
  await check(p,r,'novaComposer',async()=>{

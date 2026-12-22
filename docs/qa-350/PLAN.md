@@ -32,3 +32,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Validate Nova sales on its visible home cards and isolate membership capacity conflicts
 - Test reversible team activation guard with reserved accountant seats and isolate Nova failures
 - Preserve installed currency checks during seat verification and prevent empty announcement downloads
+- Handle asynchronous welcome prompts on both sides of real team chats
