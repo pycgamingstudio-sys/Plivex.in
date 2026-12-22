@@ -1,3 +1,4 @@
+import {books} from './money.mjs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
@@ -155,6 +156,7 @@ export async function reports(p,o,r,currency){
    assert.equal(data.b2b.length+data.b2cl.length+data.b2cs.length,0)
  })
  if(currency==='INR')await check(p,r,'indiaB2B',()=>indiaSale(p,o,r))
+ await check(p,r,'books',()=>books(p,o,r))
  await people(p,o,r)
  writeFileSync('qa-results/'+r.id+'-checks.json',JSON.stringify(r,null,2))
 }
@@ -231,11 +233,14 @@ async function people(p,o,r){
  await check(p,r,'hr',async()=>{
    await p.goto(o+'/workspace/hr')
    const add=visible(p,'Add employee')
-   await add.click({timeout:8500})
+   r.staff=0
+   for(let n=1;n<=100;n++){
+   await add.waitFor({timeout:10000})
+   if(!await add.evaluate(el=>el.parentElement.open))await add.click({timeout:8500})
    const form=p.locator('form').filter({has:p.locator('input[name=employee_code]')})
-   const name='Test Staff '+r.id
+   const name='Test Staff '+r.id+' '+String(n).padStart(3,'0')
    await form.getByLabel('Employee name').fill(name)
-   await form.getByLabel('Employee code').fill('STAFF-001')
+   await form.getByLabel('Employee code').fill('STAFF-'+n)
    await form.getByLabel('Job title').fill('Assistant')
    await form.getByLabel('Hire date').fill('2026-01-01')
    const saved=p.waitForResponse(x=>x.url().includes('/rpc/main_workspace_hr_lifecycle_command'),{timeout:8000}).catch(()=>null)
@@ -244,9 +249,16 @@ async function people(p,o,r){
    r.hrHttp=res?.status()
    if(res&&!res.ok())r.hrError=String((await res.json()).message).slice(0,120)
    assert(res?.ok(),'Employee profile rejected')
+   assert.equal((await res.json()).ok,true)
+   r.staff=n
+   await p.getByRole('row').filter({hasText:name}).first().waitFor({timeout:9000})
+   }
    await p.reload()
    await visible(p,'Employees in view').waitFor({timeout:7000})
-   await p.getByRole('row').filter({hasText:name}).first().waitFor({timeout:7000})
+   const rows=await p.getByRole('row').filter({hasText:'Test Staff '+r.id}).allInnerTexts()
+   r.afterReload=new Set(rows.map(x=>x.match(/Test Staff [A-Z]{2}-01 (\d+)/)?.[1])).size
+   assert.equal(r.afterReload,100)
+   await p.screenshot({path:'qa-results/'+r.id+'-roster.png'})
  })
  await check(p,r,'payroll',async()=>{
    await p.goto(o+'/workspace/payroll')

@@ -151,6 +151,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/india-reference.sql
           psql -X -Atqc "select 'QA GST18',status,effective_from,effective_to from public.tax_gateway_rules where country_code='IN' and tax_code='GST_18';"
           git grep -ilE 'GST_18|create schema (if not exists )?business_access|create .*function public.plan_feature_allowed' -- supabase/migrations | sed 's/^/QA dependency /'
+          git grep -ilE 'gstr[ _-]?(2b|3b)|qrmp' -- src | head -40 | sed 's/^/QA META tax /' || true
+          git grep -ilE 'main_workspace_accounting_summary_with_zero_rows|main_workspace_list_bank_data|main_workspace_create_journal_entry' -- supabase/migrations | sed 's/^/QA META book /' || true
+          psql -X -Atqc "select 'QA META subscription '||column_name||' '||data_type from information_schema.columns where table_schema='public' and table_name='subscriptions' and is_nullable='NO' and column_default is null"
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8

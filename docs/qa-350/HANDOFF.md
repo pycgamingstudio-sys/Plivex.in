@@ -46,3 +46,7 @@ NEXT STEP Inspect the new browser audit and its artifacts before expanding the m
 ## After 64971461
 50951973167: real India GST PDF INV-004 issued HTTP 200. Inspected page shows buyer GSTIN, tax 45 (22.50 each), total 295. JSON erroneously rejected buyer without saved contact. Use invoice_snapshot.client before current directory and verify document date, number and tax split. QA only. Duplicate footer and empty contact punctuation still open.
 NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
+
+## After cfc08108
+50952649762 passed 7 trade runs, 28 CSV files, 8 PDFs and 2 GSTR-1 exports. Test 100 distinct employee records after refresh in each accessible workspace. Record actual payroll gate separately. No paid tier assumed.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

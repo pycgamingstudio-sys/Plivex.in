@@ -14,3 +14,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Replay verified tax projection and compare GSTR-1 to the issued PDF number
 - Load the India GST reference snapshot only in disposable replay and check PDF totals
 - Use issued buyer GSTIN in GSTR-1 and check the split against the rendered invoice
+- Exercise real journal posting, account reports and 100 employee profiles per country
