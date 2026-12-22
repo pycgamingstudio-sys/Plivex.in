@@ -20,3 +20,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Check net GST, await Singapore bank preview and exercise salary and monthly draft controls
 - Verify synthetic TDS review CSV and percentage payroll deductions in all reviewed markets
 - Confirm Enterprise before creating 700 dated profiles and handle the upgrade welcome dialog
+- Exercise client search, lead persistence, task updates and six narrow screen routes

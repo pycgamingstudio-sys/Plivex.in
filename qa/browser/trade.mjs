@@ -1,3 +1,4 @@
+import {customerWork} from './customer-work.mjs'
 import {finance,tds} from './finance.mjs'
 import {books} from './money.mjs'
 import {execFileSync} from 'node:child_process'
@@ -332,4 +333,5 @@ async function people(p,o,r){
   }
  })
  if(r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
+ if(r.tier==='enterprise')await customerWork(p,o,r,check)
 }

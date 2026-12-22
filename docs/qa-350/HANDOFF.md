@@ -70,3 +70,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 65ff414a
 51031458688: AU report timeout, India TDS covered by welcome. India salary saved. Five other markets returned gross 5000 minus 500 net 4500 and employer 125. UAE screen only. Full plan write guards not installed due to missing supplier bills in replay. Verify all roster writes after Enterprise readback.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 1111101e
+51032586129: all seven Enterprise readbacks then 100 staff per workspace, reloaded 700 distinct rows, TDS CSV export and 7 trade flows passed. Five draft assessments, India salary and UAE payroll screen only. Restore procurement dependency for guard replay. Reduce repeat roster to one per country to save CI time. Remaining: real phone, recurring payroll, approvals, end-to-end bank storage, messages, Nova and plan matrix.
+NEXT STEP Inspect browser evidence, separate failures from untested features.
