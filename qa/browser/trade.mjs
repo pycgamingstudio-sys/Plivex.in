@@ -231,6 +231,8 @@ async function indiaSale(p,o,r){
  const d=inv.itms[0].itm_det
  assert.deepEqual([d.txval,d.rt,d.camt,d.samt],[250,18,22.5,22.5])
 }
+let arrived=0,release
+const allReady=new Promise(resolve=>release=resolve)
 async function people(p,o,r){
  await check(p,r,'hr',async()=>{
    await p.goto(o+'/workspace/hr')
@@ -270,14 +272,44 @@ async function people(p,o,r){
    await p.screenshot({path:'qa-results/'+r.id+'-payroll.png',fullPage:true})
    return (await p.getByText(/Available in Business/).count())?'Business gate':'opened'
  })
+ if(++arrived===7)release()
+ await Promise.race([allReady,new Promise(resolve=>setTimeout(resolve,50000).unref())])
  await check(p,r,'enterprise',async()=>{
   assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
   assert(/^[A-Z]{2}-01$/.test(r.id))
   try{
    execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/qa-seat.sql','-v','qa_email=shop-'+r.id.toLowerCase()+'@example.test'],{stdio:['ignore','ignore','pipe']})
   }catch(e){r.fixtureError=e.stderr.toString().split('\n')[0].slice(0,155);throw new Error('Isolated subscription setup failed')}
+  const access=p.waitForResponse(x=>x.url().includes('/rpc/get_access_status'),{timeout:8000}).catch(()=>null)
   await p.reload()
+  const status=await access
+  if(status){
+   const info=await status.json()
+   r.tier=info.plan
+   r.accessError=info.message?.slice(0,125)
+   r.allowed=info.features?.payroll
+  }
+  assert.equal(r.tier,'enterprise')
   await p.getByRole('heading',{name:/Employee payroll|Payroll · .*Beta/i}).first().waitFor({timeout:9500})
   await p.screenshot({path:'qa-results/'+r.id+'-enterprise.png',fullPage:true})
+  if(r.id==='IN-01'){
+    await visible(p,'Payroll setup').click()
+    await visible(p,'Salary structure').click()
+    const form=p.locator('form').filter({has:p.locator('[name=gross]')}).first()
+    await form.locator('select').first().selectOption({index:1})
+    await form.locator('[name=from]').fill('2026-01-01')
+    for(const [key,value] of [['gross','50000'],['pf_base','15000'],['esi_base','0']])await form.locator('[name='+key+']').fill(value)
+    await action(form,'Save salary structure')
+    await visible(p,'Saved.').waitFor({timeout:6000})
+    r.salary='saved'
+  }else if(!r.id.startsWith('AE')){
+    await visible(p,'New monthly run').click({timeout:6000})
+    const form=p.locator('form').filter({has:p.locator('input[name=period]')}).first()
+    await form.locator('[name=period]').fill('2026-11')
+    for(const [name,index] of [['expense_account',1],['wages_account',1],['statutory_account',2]])await form.locator('[name='+name+']').selectOption({index},{timeout:3500})
+    await action(form,'Create draft')
+    await p.getByLabel(/Draft period/).first().waitFor({timeout:7000})
+    r.payDraft='created'
+  }
  })
 }

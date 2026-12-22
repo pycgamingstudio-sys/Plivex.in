@@ -58,3 +58,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 11b14ef3
 51027497297: 700 distinct profiles reloaded, 100 per country, available workspace tier. India GSTR-2B matched Cedar 11. GSTR-3B CGST and SGST 22.50 each, eligible 3 each. GSTR-1 review and QRMP CSV passed. Books expected 423 including existing sale, India adds November receivable to balance sheet. Restore bank UUID compatibility and test interval correction. QA_STAFF=100 repeats full roster. No live migrations.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After aa5c2436
+51029362856: 7 balanced journals, 7 P&L and balance sheet totals, 7 trial balances and cash movements passed. Calendar passed with isolated fix. SG preview race. V2 migration rollback caused by absent warehouse_bins. Exercise access functions only in disposable DB. Entitlement enforcement and checkout remain unverified.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

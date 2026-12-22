@@ -44,6 +44,7 @@ export async function finance(p,o,r,check,download,action,button){
    })
    await check(p,r,'gstr3b',async()=>{
     const data=JSON.parse(await download(p,'Compute GSTR-3B worksheet','worksheet.json'))
+    assert.deepEqual([Number(data.net_estimate.cgst),Number(data.net_estimate.sgst)],[19.5,19.5])
     r.outputTax=data.output_tax
     r.inputTax=data.eligible_itc
     assert.equal(Number(data.output_tax.cgst),22.5)
@@ -69,7 +70,7 @@ export async function finance(p,o,r,check,download,action,button){
   await account.selectOption({index:1},{timeout:6500})
   await p.getByLabel('Bank statement',{exact:true}).first().setInputFiles(file('sample.csv','Date,Description,Debit,Credit\n2026-11-01,Sale,,250\n2026-11-02,Expense,31,\n'))
   await p.getByText('CSV preview',{exact:true}).first().waitFor({timeout:5000})
-  assert(await button(p,'Import & suggest matches').isEnabled())
+  await p.waitForFunction(()=>[...document.querySelectorAll('button')].some(x=>x.textContent.includes('Import & suggest matches')&&!x.disabled),null,{timeout:5000})
   await p.screenshot({path:'qa-results/'+r.id+'-bank.png',fullPage:true})
   return 'preview'
  })

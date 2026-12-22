@@ -17,3 +17,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Exercise real journal posting, account reports and 100 employee profiles per country
 - Check GST files and bank previews and restore missing accounting RPC in isolated replay
 - Reconcile invoice and journal totals, retest calendar and probe isolated Enterprise access
+- Check net GST, await Singapore bank preview and exercise salary and monthly draft controls

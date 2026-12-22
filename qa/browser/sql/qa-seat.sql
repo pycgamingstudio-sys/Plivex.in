@@ -3,8 +3,9 @@ begin;
 do $$ begin
  if current_database() <> 'plivex_migration_replay' then raise exception 'QA database required'; end if;
 end $$;
-insert into public.subscriptions(user_id,workspace_id,plan_id,tier,status,started_at,expires_at)
- select u.id,p.workspace_id,'qa-enterprise','enterprise','active',now()-interval '1 hour',now()+interval '30 days'
+select plivex_billing.release_plans(true);
+insert into public.subscriptions(user_id,workspace_id,plan_id,tier,status,started_at,expires_at,internal_plan_key,plan_version)
+ select u.id,p.workspace_id,'qa-enterprise','enterprise','active',now()-interval '1 hour',now()+interval '30 days','enterprise',2
  from auth.users u join public.profiles p on p.id=u.id
  where u.email=:'qa_email' and u.email like 'shop-%@example.test';
 commit;
