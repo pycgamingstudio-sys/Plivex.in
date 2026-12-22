@@ -134,3 +134,5 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 74693d60
 51054382967: 7/7 peer replies, acknowledgements and group visibility. Admin and external workspace could not open staff chat. 5 approved schedules with 60 monthly drafts. QA fixtures replace only disposable Enterprise subscriptions after all prior actions. Capture chat choices separately, not assumed correct. No provider activity.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+ab2fdc91 run 51055944089 passed main trade, accounting, payroll schedule, and privacy. Nova blocked outside India. Free/Plus chat choices still open. NEXT STEP Require all seven Main Workspace overviews with actual sales before promotion. No billing change.

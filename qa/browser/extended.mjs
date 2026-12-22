@@ -213,13 +213,7 @@ export async function extended(p,o,r,check,confirmation){
   assert(await send.isDisabled())
   r.composer='pass'
   const panel=p.locator('.nvh-blocks').first()
-  const unavailable=p.getByText(/not linked to its Global analytics workspace/).first()
-  await panel.or(unavailable).first().waitFor({timeout:9000})
-  if(await unavailable.isVisible()){
-    await screen(p,r,'overview')
-    r.novaIssue='Legacy Global link required'
-    return 'blocked'
-  }
+  await panel.waitFor({timeout:12000})
   r.overview=(await panel.innerText()).slice(0,200)
   assert.match(r.overview,/250/)
   await screen(p,r,'overview')

@@ -36,3 +36,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Show server-authorized schedule reviews inside HR and verify twelve months of automatic drafts
 - Check private chat visibility across three roles and separate workspaces, including role groups
 - Compare payroll locks, team access, currency entitlement and history across four lower tiers
+- Gate Nova on seven actual Main Workspace overview cards. Keep fixtures and unresolved feature gates out of production.
