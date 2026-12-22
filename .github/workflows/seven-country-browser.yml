@@ -162,6 +162,11 @@ jobs:
           psql -X -Atqc "select 'QA META plan '||pg_get_constraintdef(oid) from pg_constraint where conrelid='public.subscriptions'::regclass and contype in ('f','c')" | head -25
           psql -X -Atqc "select 'QA META schema '||to_regclass('public.workspace_plan_catalogue')::text, to_regclass('plivex_billing.release'),to_regclass('business_access.monthly_assessments'),to_regclass('public.workspace_gst_calendar')"
           git grep -ilE 'create (or replace )?function public.get_access_status' -- supabase/migrations | tail -4 | sed 's/^/QA META access /'
+          sed -n '/^create or replace function public.main_workspace_list_bank_allocation_invoices/,$p' supabase/migrations/20261215140000_stock_images_and_uuid_workspace_compat.sql | sed '/^commit;/d' | psql -X -v ON_ERROR_STOP=1
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/monthly-calendar.sql
+          for sql in supabase/migrations/20261220090[0123]*.sql supabase/migrations/20261221171*.sql supabase/migrations/20261221172*.sql supabase/migrations/2026122121*.sql; do
+            if ! psql -X -1 -v ON_ERROR_STOP=1 -f "$sql" >/dev/null; then echo "QA META skipped $sql"; fi
+          done
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8

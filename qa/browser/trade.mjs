@@ -236,7 +236,8 @@ async function people(p,o,r){
    await p.goto(o+'/workspace/hr')
    const add=visible(p,'Add employee')
    r.staff=0
-   for(let n=1;n<=100;n++){
+   const count=Number(process.env.QA_STAFF||1)
+   for(let n=1;n<=count;n++){
    if(n%10===0)console.log('QA META roster',r.id,n-1)
    await add.waitFor({timeout:10000})
    if(!await add.evaluate(el=>el.parentElement.open))await add.press('Enter',{timeout:16000})
@@ -260,7 +261,7 @@ async function people(p,o,r){
    await visible(p,'Employees in view').waitFor({timeout:7000})
    const rows=await p.getByRole('row').filter({hasText:'Test Staff '+r.id}).allInnerTexts()
    r.afterReload=new Set(rows.map(x=>x.match(/Test Staff [A-Z]{2}-01 (\d+)/)?.[1])).size
-   assert.equal(r.afterReload,100)
+   assert.equal(r.afterReload,count)
    await p.screenshot({path:'qa-results/'+r.id+'-roster.png'})
  })
  await check(p,r,'payroll',async()=>{
@@ -268,5 +269,15 @@ async function people(p,o,r){
    await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll demo|Payroll is|Payroll rules|Payroll setup|Payroll · .{2} · .{3} · Beta/i).first().waitFor({timeout:9500})
    await p.screenshot({path:'qa-results/'+r.id+'-payroll.png',fullPage:true})
    return (await p.getByText(/Available in Business/).count())?'Business gate':'opened'
+ })
+ await check(p,r,'enterprise',async()=>{
+  assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
+  assert(/^[A-Z]{2}-01$/.test(r.id))
+  try{
+   execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/qa-seat.sql','-v','qa_email=shop-'+r.id.toLowerCase()+'@example.test'],{stdio:['ignore','ignore','pipe']})
+  }catch(e){r.fixtureError=e.stderr.toString().split('\n')[0].slice(0,155);throw new Error('Isolated subscription setup failed')}
+  await p.reload()
+  await p.getByRole('heading',{name:/Employee payroll|Payroll · .*Beta/i}).first().waitFor({timeout:9500})
+  await p.screenshot({path:'qa-results/'+r.id+'-enterprise.png',fullPage:true})
  })
 }

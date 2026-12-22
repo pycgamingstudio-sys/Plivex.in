@@ -16,3 +16,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Use issued buyer GSTIN in GSTR-1 and check the split against the rendered invoice
 - Exercise real journal posting, account reports and 100 employee profiles per country
 - Check GST files and bank previews and restore missing accounting RPC in isolated replay
+- Reconcile invoice and journal totals, retest calendar and probe isolated Enterprise access

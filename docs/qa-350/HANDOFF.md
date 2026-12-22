@@ -54,3 +54,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After cad167eb
 51026544383: Books RPC 404 all 7 in disposable replay. HR 95 interactive captures before action timeouts on growing rosters. Test keyboard navigation, validate counts after refresh. No assumption of Enterprise or automatic payroll.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 11b14ef3
+51027497297: 700 distinct profiles reloaded, 100 per country, available workspace tier. India GSTR-2B matched Cedar 11. GSTR-3B CGST and SGST 22.50 each, eligible 3 each. GSTR-1 review and QRMP CSV passed. Books expected 423 including existing sale, India adds November receivable to balance sheet. Restore bank UUID compatibility and test interval correction. QA_STAFF=100 repeats full roster. No live migrations.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

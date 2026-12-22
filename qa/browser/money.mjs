@@ -34,7 +34,11 @@ export async function books(p,o,r){
   r[title]=body.slice(0,310)
  }
  await p.screenshot({path:'qa-results/'+r.id+'-books.png',fullPage:true})
- assert.match(r['Profit & loss'],/173/)
- assert.match(r['Balance sheet'],/173/)
- assert((r['Trial balance'].match(/173/g)||[]).length>=2)
+ const values=title=>[...r[title].matchAll(/\d+\.\d\d/g)].map(x=>Number(x[0]))
+ const india=r.id==='IN-01'
+ assert.deepEqual(values('Profit & loss'),[423,0,423])
+ assert.deepEqual(values('Balance sheet'),india?[718,45,673,0]:[423,0,423,0])
+ const trial=values('Trial balance')
+ assert.deepEqual(trial,india?[173,0,545,0,0,45,0,673]:[173,0,250,0,0,423])
+ assert.deepEqual(values('Cash & bank movement'),[173])
 }
