@@ -34,3 +34,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Preserve installed currency checks during seat verification and prevent empty announcement downloads
 - Handle asynchronous welcome prompts on both sides of real team chats
 - Show server-authorized schedule reviews inside HR and verify twelve months of automatic drafts
+- Check private chat visibility across three roles and separate workspaces, including role groups

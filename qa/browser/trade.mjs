@@ -16,7 +16,7 @@ const check=async(p,r,key,test)=>{
  catch(e){
   r[key]='failed'
   r[key+'Alert']=(await p.getByRole('alert').allTextContents().catch(()=>[])).join(' ').slice(0,180)
-  if(['notice','privateChat','approval'].includes(key))r[key+'Action']=e.message.split('\n').filter(x=>x.includes('waiting for')||x.includes('intercepts pointer')).slice(-2).map(x=>x.trim().slice(0,130))
+  if(['notice','privateChat','approval','privacy'].includes(key))r[key+'Action']=e.message.split('\n').filter(x=>x.includes('waiting for')||x.includes('intercepts pointer')).slice(-2).map(x=>x.trim().slice(0,130))
   const step=e.message.split('\n')[0].slice(0,115)
   const labels=(await p.getByRole('heading').allTextContents().catch(()=>[])).slice(-4)
   console.log('ISSUE',r.id,key,step,JSON.stringify(labels).slice(0,175))

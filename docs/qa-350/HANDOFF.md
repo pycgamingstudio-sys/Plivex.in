@@ -126,3 +126,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 1725bf27
 51051211968 confirms peer read and export. Dismiss language prompt using real UI. Payroll route redirects accountants home. Provide only the independent review controls on existing HR page when server confirms review, no role or RLS changes. Exercise 12 monthly drafts in five markets.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 2abe9eb2
+51053089142: 7 independent accountant invitations, announcement text exports and acknowledgements, private send and reply. Independent approval and 60 monthly drafts across five markets passed. UAE profile basic salary and India setup checked. Six Nova overviews explicitly blocked. Validate third-user privacy in real Chrome.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

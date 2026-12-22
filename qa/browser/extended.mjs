@@ -74,59 +74,9 @@ export async function extended(p,o,r,check,confirmation){
   }
   await screen(p,r,'paid')
  })
- const ctx=await p.context().browser().newContext({serviceWorkers:'block'})
- await ctx.route('**/*',route=>[o,'http://127.0.0.1:9999'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
- const peer=await ctx.newPage()
- peer.setDefaultTimeout(11500)
- const english=peer.getByRole('button',{name:'Skip · Continue in English',exact:true}).first()
- await peer.addLocatorHandler(english,async()=>{await english.click()})
- for(const client of [p,peer]){
-  const welcome=client.getByRole('button',{name:/Let.s go/i}).first()
-  await client.addLocatorHandler(welcome,async()=>{await welcome.click({timeout:5000})})
- }
- peer.on('response',res=>{
-  if(res.status()>=400&&res.url().includes('/rpc/'))r.peerError=new URL(res.url()).pathname.slice(0,89)+' '+res.status()
- })
- try{
-  const email='accounts-'+r.id.toLowerCase()+'@example.test'
-  await p.goto(o+'/team-management')
-  await click(p,'Add team member')
-  await p.getByLabel(/Member email address/).fill(email,{timeout:8000})
-  await p.getByLabel('Member name').fill('Cedar Accountant')
-  await p.getByLabel(/Select role/).first().selectOption('accountant')
-  const sent=p.waitForResponse(x=>x.url().includes('/send-team-invite'),{timeout:8000}).catch(()=>null)
-  await click(p,'Send invite')
-  const inviteResult=await sent
-  r.inviteHttp=inviteResult?.status()
-  if(inviteResult&&!inviteResult.ok()){
-    const error=String((await inviteResult.json()).error)
-    if(/^Could not [a-z ]+$/i.test(error))r.inviteIssue=error
-    throw Error('Invitation rejected')
-  }
-  const code=await p.locator('p.font-mono-ui').first().innerText({timeout:7000})
-  await peer.goto(o+'/register?invite_token='+encodeURIComponent(code.trim()))
-  const pw='Qa!5'+randomBytes(16).toString('hex')
-  await peer.locator('#email').fill(email)
-  await peer.locator('#password').fill(pw)
-  await peer.locator('#confirm').fill(pw)
-  await click(peer,'Create account')
-  await peer.getByText('Check your email',{exact:true}).waitFor()
-  const accepted=peer.waitForResponse(x=>x.url().includes('/verify-invite-code'),{timeout:18500}).catch(()=>null)
-  await peer.goto(await confirmation(email))
-  const response=await accepted
-  r.acceptHttp=response?.status()
-  if(response&&!response.ok()){
-   const reason=(await response.json()).error
-   r.joinReason=/^PLAN_(LIMIT_REACHED|FEATURE_LOCKED)[|a-z_0-9-]+$/i.test(reason)?reason:['User already bound to another workspace','Invite already used','Invite expired'].includes(reason)?reason:'other rejection'
-  }
-  assert(response?.ok())
-  await peer.goto(o+'/workspace/messages')
-  r.invite='pass'
- }catch(err){
-  r.invite='failed'
-  r.inviteStep=err.name
-  console.log('ISSUE',r.id,'invite',r.inviteHttp,r.acceptHttp,err.name)
- }
+ const welcome=p.getByRole('button',{name:/Let.s go/i}).first()
+ await p.addLocatorHandler(welcome,async()=>{await welcome.click()})
+ const {ctx,peer}=await invite(p,o,r,confirmation,'accountant')
  if(r.invite==='pass'){
  await check(p,r,'notice',async()=>{
   await p.goto(o+'/workspace/messages')
@@ -168,6 +118,55 @@ export async function extended(p,o,r,check,confirmation){
    await peer.locator('p').filter({hasText:'Noted '+r.id}).first().waitFor()
    await p.reload()
    await p.getByText('Noted '+r.id,{exact:true}).first().waitFor()
+ })
+ await check(peer,r,'privacy',async()=>{
+   const staff={id:r.id}
+   const employee=await invite(p,o,staff,confirmation,'employee')
+   try{
+    assert.equal(staff.invite,'pass')
+    await peer.goto(o+'/workspace/messages')
+    await peer.locator('label').filter({hasText:/ · employee/i}).locator('input[name=colleague]').first().check({timeout:9000})
+    await click(peer,'Open chat')
+    const message='Employee private note '+r.id
+    await peer.getByLabel('Message',{exact:true}).fill(message)
+    await click(peer,'Send')
+    await peer.locator('p').filter({hasText:message}).first().waitFor()
+    const room=peer.url()
+    assert(new URL(room).searchParams.has('room'))
+    await employee.peer.goto(room)
+    await employee.peer.getByText(message,{exact:true}).first().waitFor()
+    await p.goto(room)
+    await p.getByText(/Chat unavailable/).first().waitFor({timeout:7000})
+    assert.equal(await p.getByText(message,{exact:true}).count(),0)
+    r.adminDenied=true
+    const audience=employee.peer.getByLabel(/Audience/).first()
+    await employee.peer.goto(o+'/workspace/messages')
+    await audience.waitFor()
+    assert.equal(await audience.locator('option[value=announcements]').count(),0)
+    r.staffCannotAnnounce=true
+    rooms.push({room,id:r.id,message})
+    if(rooms.length===7)ready()
+    await Promise.race([allRooms,new Promise(resolve=>setTimeout(resolve,45000).unref())])
+    const other=rooms.find(x=>x.id!==r.id)
+    assert(other)
+    await employee.peer.goto(other.room)
+    await employee.peer.getByText(/Chat unavailable/).first().waitFor()
+    assert.equal(await employee.peer.getByText(other.message,{exact:true}).count(),0)
+    r.otherWorkspaceDenied=true
+    await p.goto(o+'/workspace/messages')
+    await p.getByLabel(/Audience/).first().selectOption('groups')
+    await p.getByLabel('Conversation title').fill('Counting team')
+    await p.getByLabel('Role group').selectOption('employee')
+    await click(p,'Open chat')
+    await p.getByLabel('Message',{exact:true}).fill('Check stock '+r.id)
+    await click(p,'Send')
+    await p.locator('p').filter({hasText:'Check stock '+r.id}).first().waitFor()
+    await employee.peer.goto(p.url())
+    await employee.peer.getByText('Check stock '+r.id,{exact:true}).first().waitFor()
+    await peer.goto(p.url())
+    await peer.getByText(/Chat unavailable/).first().waitFor()
+    r.groupScoped=true
+   }finally{await employee.ctx.close()}
  })
  if(r.schedule==='pass')await check(peer,r,'approval',async()=>{
    await peer.goto(o+'/workspace/hr')
@@ -226,4 +225,65 @@ export async function extended(p,o,r,check,confirmation){
   await screen(p,r,'overview')
   return 'overview opened'
  })
+}
+
+const rooms=[]
+let ready
+const allRooms=new Promise(resolve=>ready=resolve)
+async function invite(p,o,r,confirmation,role){
+ const ctx=await p.context().browser().newContext({serviceWorkers:'block'})
+ await ctx.route('**/*',route=>[o,'http://127.0.0.1:9999'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
+ const peer=await ctx.newPage()
+ peer.setDefaultTimeout(11500)
+ const english=peer.getByRole('button',{name:'Skip · Continue in English',exact:true}).first()
+ await peer.addLocatorHandler(english,async()=>{await english.click()})
+ for(const client of [peer]){
+  const welcome=client.getByRole('button',{name:/Let.s go/i}).first()
+  await client.addLocatorHandler(welcome,async()=>{await welcome.click({timeout:5000})})
+ }
+ peer.on('response',res=>{
+  if(res.status()>=400&&res.url().includes('/rpc/'))r.peerError=new URL(res.url()).pathname.slice(0,89)+' '+res.status()
+ })
+ try{
+  const email=role+'-'+r.id.toLowerCase()+'@example.test'
+  await p.goto(o+'/team-management')
+  await click(p,'Add team member')
+  await p.getByLabel(/Member email address/).fill(email,{timeout:8000})
+  await p.getByLabel('Member name').fill(role==='accountant'?'Cedar Accountant':'Elm Assistant')
+  await p.getByLabel(/Select role/).first().selectOption(role)
+  const sent=p.waitForResponse(x=>x.url().includes('/send-team-invite'),{timeout:8000}).catch(()=>null)
+  await click(p,'Send invite')
+  const inviteResult=await sent
+  r.inviteHttp=inviteResult?.status()
+  if(inviteResult&&!inviteResult.ok()){
+    const error=String((await inviteResult.json()).error)
+    if(/^Could not [a-z ]+$/i.test(error))r.inviteIssue=error
+    throw Error('Invitation rejected')
+  }
+  const code=await p.locator('p.font-mono-ui').first().innerText({timeout:7000})
+  await peer.goto(o+'/register?invite_token='+encodeURIComponent(code.trim()))
+  const pw='Qa!5'+randomBytes(16).toString('hex')
+  await peer.locator('#email').fill(email)
+  await peer.locator('#password').fill(pw)
+  await peer.locator('#confirm').fill(pw)
+  await click(peer,'Create account')
+  await peer.getByText('Check your email',{exact:true}).waitFor()
+  const accepted=peer.waitForResponse(x=>x.url().includes('/verify-invite-code'),{timeout:18500}).catch(()=>null)
+  await peer.goto(await confirmation(email))
+  const response=await accepted
+  r.acceptHttp=response?.status()
+  if(response&&!response.ok()){
+   const reason=(await response.json()).error
+   r.joinReason=/^PLAN_(LIMIT_REACHED|FEATURE_LOCKED)[|a-z_0-9-]+$/i.test(reason)?reason:['User already bound to another workspace','Invite already used','Invite expired'].includes(reason)?reason:'other rejection'
+  }
+  assert(response?.ok())
+  await peer.goto(o+'/workspace/messages')
+  r.invite='pass'
+ }catch(err){
+  r.invite='failed'
+  r.inviteStep=err.name
+  console.log('ISSUE',r.id,'invite',r.inviteHttp,r.acceptHttp,err.name)
+ }
+
+ return {ctx,peer}
 }
