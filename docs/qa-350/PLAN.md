@@ -26,3 +26,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Restore CRM timeline columns in replay and confirm stored leads before search
 - Polish invoice contact rows and PDF footer and test sales, stock, announcements and payroll schedules
 - Exercise real accountant invitations, announcements and private replies across independent sessions
+- Use workspace seat entitlements for Enterprise invites and preserve legacy limits

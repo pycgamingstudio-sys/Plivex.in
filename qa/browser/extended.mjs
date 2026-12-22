@@ -87,7 +87,13 @@ export async function extended(p,o,r,check,confirmation){
   await p.getByLabel(/Select role/).first().selectOption('accountant')
   const sent=p.waitForResponse(x=>x.url().includes('/send-team-invite'),{timeout:8000}).catch(()=>null)
   await click(p,'Send invite')
-  r.inviteHttp=(await sent)?.status()
+  const inviteResult=await sent
+  r.inviteHttp=inviteResult?.status()
+  if(inviteResult&&!inviteResult.ok()){
+    const error=String((await inviteResult.json()).error)
+    if(/^Could not [a-z ]+$/i.test(error))r.inviteIssue=error
+    throw Error('Invitation rejected')
+  }
   const code=await p.locator('p.font-mono-ui').first().innerText({timeout:7000})
   await peer.goto(o+'/register?invite_token='+encodeURIComponent(code.trim()))
   const pw='Qa!5'+randomBytes(16).toString('hex')

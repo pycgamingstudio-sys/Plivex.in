@@ -94,3 +94,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 2842e126
 51041398101: seven receipt splits, seven stock edits, 5 schedules submitted, UAE basic salary persisted. Solo announcement needs a colleague. Explain this in the UI and use an isolated second Chrome account with internal Mailpit only. Nova prompt input tested, no answer asserted.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 40cf3bfb
+51042613670: 7 server failures on Enterprise invitations. Legacy plan_limits cannot represent the V2 Enterprise -1 or dedicated accountant seats. Verify both entry points against existing workspace access, preserve plan gate, owner checks and database guard. No pricing or live changes.
+NEXT STEP Inspect browser evidence, separate failures from untested features.
