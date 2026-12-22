@@ -111,6 +111,9 @@ export async function extended(p,o,r,check,confirmation){
    r.joinReason=/^PLAN_(LIMIT_REACHED|FEATURE_LOCKED)[|a-z_0-9-]+$/i.test(reason)?reason:['User already bound to another workspace','Invite already used','Invite expired'].includes(reason)?reason:'other rejection'
   }
   assert(response?.ok())
+  await peer.goto(o+'/workspace/messages')
+  const welcome=peer.getByRole('button',{name:/Let.s go/i}).first()
+  if(await welcome.waitFor({timeout:6000}).then(()=>true,()=>false))await welcome.click()
   r.invite='pass'
  }catch(err){
   r.invite='failed'
@@ -127,13 +130,15 @@ export async function extended(p,o,r,check,confirmation){
   const msg='Review count '+r.id
   await p.getByLabel('Message',{exact:true}).fill(msg,{timeout:8000})
   await click(p,'Send')
-  await p.getByText(msg,{exact:true}).first().waitFor({timeout:8000})
+  await p.locator('p').filter({hasText:msg}).first().waitFor({timeout:8000})
   const wait=p.waitForEvent('download',{timeout:6500})
   await click(p,'Export visible announcements')
   const file='qa-results/'+r.id+'-announcement.txt'
   await (await wait).saveAs(file)
   assert(readFileSync(file,'utf8').includes(msg))
   await peer.goto(p.url())
+  const welcome=peer.getByRole('button',{name:/Let.s go/i}).first()
+  if(await welcome.waitFor({timeout:2500}).then(()=>true,()=>false))await welcome.click()
   await peer.getByText(msg,{exact:true}).first().waitFor()
   await click(peer,'Got it')
   await peer.getByText('Acknowledged',{exact:true}).first().waitFor()
@@ -146,13 +151,15 @@ export async function extended(p,o,r,check,confirmation){
    const body='Private receipt '+r.id
    await p.getByLabel('Message',{exact:true}).fill(body,{timeout:8000})
    await click(p,'Send')
-   await p.getByText(body,{exact:true}).first().waitFor()
+   await p.locator('p').filter({hasText:body}).first().waitFor()
    await peer.goto(p.url())
+  const welcome=peer.getByRole('button',{name:/Let.s go/i}).first()
+  if(await welcome.waitFor({timeout:2500}).then(()=>true,()=>false))await welcome.click()
    await peer.getByText(body,{exact:true}).first().waitFor()
    assert.equal(await peer.getByText('Export visible announcements').count(),0)
    await peer.getByLabel('Message',{exact:true}).fill('Noted '+r.id)
    await click(peer,'Send')
-   await peer.getByText('Noted '+r.id,{exact:true}).first().waitFor()
+   await peer.locator('p').filter({hasText:'Noted '+r.id}).first().waitFor()
    await p.reload()
    await p.getByText('Noted '+r.id,{exact:true}).first().waitFor()
  })

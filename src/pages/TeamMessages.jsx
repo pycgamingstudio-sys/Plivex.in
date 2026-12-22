@@ -151,7 +151,7 @@ function Thread({room,user,people,privileged,enabled}){
     const a=document.createElement("a");a.href=url;a.download="announcements.txt";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)
   }
   return <div className="space-y-3">
-    {announcement && <div className="flex flex-wrap items-center gap-2"><strong>Announcement</strong><button className={button} onClick={download}>Export visible announcements</button></div>}
+    {announcement && <div className="flex flex-wrap items-center gap-2"><strong>Announcement</strong><button className={button} disabled={sending||!rows.some(m=>!m.deleted_at)} onClick={download}>Export visible announcements</button></div>}
     <input className={field} type="search" placeholder="Search this chat" aria-label="Search this chat" value={query} onChange={e=>{search(e.target.value);limit(30)}}/>
     {rows.some(m=>m.sender_id!==user.id && !m.deleted_at) && <DeviceAlerts user={user}/>}
     {prefs && <details><summary className="cursor-pointer py-3">Mute and quiet hours · local time</summary>

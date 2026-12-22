@@ -114,3 +114,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 207966c2
 51047274629: every activation reached an obsolete plan_limits lookup. Keep feature checks and both transaction locks and count pending seats excluding the joining row with the existing V2 limit function. QA SQL only. India Nova displayed 250. Six markets blocked by old analytics dependency. Track separately instead of counting them as successful.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 25543db5
+51048470875: seven accounts accepted. Older trigger source reintroduced an INR-only check in QA. Replace only the active team quota lookup and restore exact snapshot in rollback. Wait for the saved message, dismiss the upgrade dialog, and block empty export.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

@@ -171,6 +171,7 @@ jobs:
           done
           git grep -ilE 'create table (if not exists )?(public\.)?(warehouse_bins|workspace_automation_rules|recurring_invoice_schedules|inventory_serial_units|workspace_documents)' -- supabase/migrations | sed 's/^/QA META dep /'
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261201071624_nova_phase1_overview_rpc.sql
+          psql -X -Atqc "select pg_get_functiondef('public.enforce_plan_update_guard()'::regprocedure)||';'" > /tmp/qa-original-team.sql
           for script in team-activation revert-team-activation team-activation; do
             psql -X -v ON_ERROR_STOP=1 -f "qa/browser/sql/$script.sql"
           done
