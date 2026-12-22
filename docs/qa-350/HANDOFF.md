@@ -38,3 +38,7 @@ NEXT STEP Inspect the new browser audit and its artifacts before expanding the m
 ## After f9f5ecf4
 50950333347: October empty GSTR-1 download passed. December export identifies missing customer state. 7/7 employee profiles persisted and showed Business gate. Tax invoice hit HTTP 422 missing public.tax_gateway_rules in isolated DB. Replay repository projection only, no invented rule. Compare against server-issued document number. Payroll computation not yet verified.
 NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
+
+## After 9304cccb
+50951217546: projection exists, replay has zero GST_18 rows. Reproduce current verified reference metadata only with an explicit QA identity and DB guard. Validate synthetic 250 + 22.50 + 22.50 against actual export. India commercial PDF INV-002 visibly duplicates “Made with Plivex” and shows a stray dot under the buyer. No production changes or tax filing. Payroll gated, no automated tax assessment verified.
+NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.

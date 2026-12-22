@@ -1,3 +1,4 @@
+import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
 import {readFileSync,writeFileSync} from 'node:fs'
 
@@ -198,12 +199,18 @@ async function indiaSale(p,o,r){
  assert(file,'No GST PDF')
  await file.saveAs('qa-results/IN-tax.pdf')
  r.taxFile=true
+ execFileSync('pdftoppm',['-singlefile','-scale-to','2300','-png','qa-results/IN-tax.pdf','qa-results/IN-tax'])
+ const ocr=execFileSync('tesseract',['qa-results/IN-tax.png','stdout','--psm','6'],{encoding:'utf8'})
+ r.taxPdfTotal=/295[.,]00/.test(ocr)
+ r.taxPdfComponents=(ocr.match(/22[.,]50/g)||[]).length
+ r.taxPdfCustomer=/Birch Store/i.test(ocr)
  r.taxFileName=file.suggestedFilename()
  assert(!r.taxFileName.includes('DRAFT'))
  await p.goto(o+'/tax-summary')
  await p.getByPlaceholder('07AAAAA0000A1Z5').fill(seller)
  await p.getByPlaceholder('102026').fill('112026')
  const data=JSON.parse(await download(p,'Export GSTR-1 JSON','IN-Nov.json'))
+ assert(r.taxPdfTotal&&r.taxPdfCustomer,'GST PDF customer or total needs review')
  assert.equal(data.fp,'112026')
  assert.equal(data.gstin,seller)
  assert.equal(data.b2b.length,1)

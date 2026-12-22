@@ -148,6 +148,7 @@ jobs:
           # Only the stock column from 20261215140000 is needed here. Storage remains isolated.
           psql -X -v ON_ERROR_STOP=1 -c 'alter table public.stock add column if not exists image_path text;'
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261218135057_tax_gateway_rule_projection.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/india-reference.sql
           psql -X -Atqc "select 'QA GST18',status,effective_from,effective_to from public.tax_gateway_rules where country_code='IN' and tax_code='GST_18';"
           git grep -ilE 'GST_18|create schema (if not exists )?business_access|create .*function public.plan_feature_allowed' -- supabase/migrations | sed 's/^/QA dependency /'
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
