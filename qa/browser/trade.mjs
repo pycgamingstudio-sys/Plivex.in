@@ -137,7 +137,8 @@ export async function reports(p,o,r,currency){
      const warning=await p.getByRole('alert').allTextContents()
      await p.screenshot({path:'qa-results/IN-export.png',fullPage:true})
      r.taxWarning=warning.join(' ').slice(0,180)
-     return 'export blocked'
+     assert.match(r.taxWarning,/customer state\/place of supply is missing/)
+     return 'missing place of supply rejected'
    }
    const path='qa-results/IN-commercial-only.json'
    await dl.saveAs(path)
@@ -197,6 +198,8 @@ async function indiaSale(p,o,r){
  assert(file,'No GST PDF')
  await file.saveAs('qa-results/IN-tax.pdf')
  r.taxFile=true
+ r.taxFileName=file.suggestedFilename()
+ assert(!r.taxFileName.includes('DRAFT'))
  await p.goto(o+'/tax-summary')
  await p.getByPlaceholder('07AAAAA0000A1Z5').fill(seller)
  await p.getByPlaceholder('102026').fill('112026')
@@ -206,7 +209,9 @@ async function indiaSale(p,o,r){
  assert.equal(data.b2b.length,1)
  assert.equal(data.b2b[0].ctin,buyer)
  const inv=data.b2b[0].inv[0]
- assert.equal(inv.inum,'QA-TAX-11')
+ r.exportInvoice=inv.inum
+ assert(inv.inum)
+ assert.equal(r.taxFileName,'Plivex_'+inv.inum.replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf')
  assert.equal(inv.val,295)
  const d=inv.itms[0].itm_det
  assert.deepEqual([d.txval,d.rt,d.camt,d.samt],[250,18,22.5,22.5])
@@ -229,11 +234,12 @@ async function people(p,o,r){
    if(res&&!res.ok())r.hrError=String((await res.json()).message).slice(0,120)
    assert(res?.ok(),'Employee profile rejected')
    await p.reload()
+   await visible(p,'Employees in view').waitFor({timeout:7000})
    await p.getByRole('row').filter({hasText:name}).first().waitFor({timeout:7000})
  })
  await check(p,r,'payroll',async()=>{
    await p.goto(o+'/workspace/payroll')
-   await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll demo|Payroll is|Payroll rules|Payroll setup/i).first().waitFor({timeout:9500})
+   await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll demo|Payroll is|Payroll rules|Payroll setup|Payroll · .{2} · .{3} · Beta/i).first().waitFor({timeout:9500})
    await p.screenshot({path:'qa-results/'+r.id+'-payroll.png',fullPage:true})
    return (await p.getByText(/Available in Business/).count())?'Business gate':'opened'
  })

@@ -34,3 +34,7 @@ NEXT STEP Inspect the new browser audit and its artifacts before expanding the m
 ## After d659cd6e
 Run 50949622626: 7/7 catalog quantity 10→8, 84 purchases and 28 CSVs including forecast values pass. Valid October and December periods both rejected due to escaped digit class. Correct only export input validation and error line breaks on isolated branch. No change to tax calculations. New November taxable sale challenge and HR profile persistence with payroll access check. No filings or real transfers.
 NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
+
+## After f9f5ecf4
+50950333347: October empty GSTR-1 download passed. December export identifies missing customer state. 7/7 employee profiles persisted and showed Business gate. Tax invoice hit HTTP 422 missing public.tax_gateway_rules in isolated DB. Replay repository projection only, no invented rule. Compare against server-issued document number. Payroll computation not yet verified.
+NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.

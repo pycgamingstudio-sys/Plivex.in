@@ -56,6 +56,7 @@ export async function invoice(page,origin,result,currency){
  result.stage='inspect PDF'
  const pdf='qa-results/'+id+'.pdf'
  await file.saveAs(pdf)
+ result.issuedFile=file.suggestedFilename()
  const data=readFileSync(pdf)
  assert.equal(data.subarray(0,5).toString(),'%PDF-')
  result.sha256=createHash('sha256').update(data).digest('hex')
