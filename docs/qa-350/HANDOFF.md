@@ -74,3 +74,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 1111101e
 51032586129: all seven Enterprise readbacks then 100 staff per workspace, reloaded 700 distinct rows, TDS CSV export and 7 trade flows passed. Five draft assessments, India salary and UAE payroll screen only. Restore procurement dependency for guard replay. Reduce repeat roster to one per country to save CI time. Remaining: real phone, recurring payroll, approvals, end-to-end bank storage, messages, Nova and plan matrix.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 218e9797
+51034347138: complete V2 guards replayed. Enterprise with no custom allowance resolves null to 0, first employee correctly blocked by configured capacity but onboarding risk. QA-only 100 employee contract, require 101st rejection and retained roster. 7 client searches, task status updates and 42 mobile widths passed. Retry lead by visible button name.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

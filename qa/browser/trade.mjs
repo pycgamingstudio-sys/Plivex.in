@@ -266,7 +266,7 @@ async function people(p,o,r){
    const add=visible(p,'Add employee')
    r.staff=0
    const count=Number(process.env.QA_STAFF||1)
-   for(let n=1;n<=count;n++){
+   for(let n=1;n<=count+(count===100?1:0);n++){
    if(n%10===0)console.log('QA META roster',r.id,n-1)
    await add.waitFor({timeout:10000})
    if(!await add.evaluate(el=>el.parentElement.open))await add.press('Enter',{timeout:16000})
@@ -281,6 +281,11 @@ async function people(p,o,r){
    const res=await saved
    r.hrHttp=res?.status()
    if(res&&!res.ok())r.hrError=String((await res.json()).message).slice(0,120)
+   if(n===101){
+     assert(!res?.ok()&&r.hrError?.includes('PLAN_LIMIT_REACHED|employees|100|100'),'Seat 101 should hit the contract limit')
+     r.blocked101=true
+     break
+   }
    assert(res?.ok(),'Employee profile rejected')
    assert.equal((await res.json()).ok,true)
    r.staff=n
@@ -294,6 +299,7 @@ async function people(p,o,r){
    await p.screenshot({path:'qa-results/'+r.id+'-roster.png'})
  })
 
+  assert.equal(r.hr,'pass')
   await p.goto(o+'/workspace/payroll')
   await p.getByRole('heading',{name:/Employee payroll|Payroll · .*Beta/i}).first().waitFor({timeout:9500})
   await p.screenshot({path:'qa-results/'+r.id+'-enterprise.png',fullPage:true})

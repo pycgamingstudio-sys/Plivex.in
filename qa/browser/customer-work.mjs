@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 export async function customerWork(p,o,r,check){
- const click=name=>p.getByRole('button',{name,exact:true}).filter({visible:true}).first().click({timeout:9500})
+ const click=name=>p.getByRole('button',{name:new RegExp(name,'i')}).filter({visible:true}).first().click({timeout:9500})
  const field=name=>p.getByPlaceholder(name,{exact:true}).filter({visible:true}).first()
  const shown=text=>p.getByText(text,{exact:true}).filter({visible:true}).first().waitFor({timeout:8500})
  await check(p,r,'client',async()=>{
