@@ -29,3 +29,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Use workspace seat entitlements for Enterprise invites and preserve legacy limits
 - Distinguish invite lifecycle states and inspect anonymous signup counts in replay
 - Recognize empty signup placeholders for invited accounts and verify Nova workspace overview
+- Validate Nova sales on its visible home cards and isolate membership capacity conflicts

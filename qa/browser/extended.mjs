@@ -108,7 +108,7 @@ export async function extended(p,o,r,check,confirmation){
   r.acceptHttp=response?.status()
   if(response&&!response.ok()){
    const reason=(await response.json()).error
-   r.joinReason=['User already bound to another workspace','Invite already used','Invite expired'].includes(reason)?reason:'other rejection'
+   r.joinReason=/^PLAN_(LIMIT_REACHED|FEATURE_LOCKED)[|a-z_0-9-]+$/i.test(reason)?reason:['User already bound to another workspace','Invite already used','Invite expired'].includes(reason)?reason:'other rejection'
   }
   assert(response?.ok())
   r.invite='pass'
@@ -176,11 +176,10 @@ export async function extended(p,o,r,check,confirmation){
   await input.fill('')
   assert(await send.isDisabled())
   r.composer='pass'
-  await click(p,'Overview')
-  const panel=p.getByLabel('Live business overview')
-  await panel.waitFor({timeout:7000})
-  await p.waitForFunction(()=>{const v=document.querySelector('[aria-label="Live business overview"]');return v&&/\d/.test(v.innerText)&&!v.innerText.includes('Could not load')},null,{timeout:8500})
-  r.overview=(await panel.innerText()).slice(0,215)
+  const panel=p.locator('.nvh-blocks').first()
+  await panel.waitFor({timeout:9000})
+  r.overview=(await panel.innerText()).slice(0,200)
+  assert.match(r.overview,/250/)
   await screen(p,r,'overview')
   return 'overview opened'
  })
