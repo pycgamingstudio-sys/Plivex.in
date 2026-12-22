@@ -28,7 +28,11 @@ export async function invoice(page,origin,result,currency){
  await field('input-invoice-number').fill('QA-'+id)
  await field('input-issue-date').fill('2026-12-14')
  await field('input-due-date').fill('2026-12-28')
- await page.getByPlaceholder(/Product or service description|Item name .*type to search HSN/).fill('Office Paper')
+ const catalog=page.getByLabel('Choose saved product or service for line 1')
+ if(result.opening==='pass' && await catalog.locator('option').filter({hasText:'Office Paper'}).count()){
+   await catalog.selectOption({label:await catalog.locator('option').filter({hasText:'Office Paper'}).first().innerText()})
+   result.catalogSelected=true
+ }else await page.getByPlaceholder(/Product or service description|Item name .*type to search HSN/).fill('Office Paper')
  await page.getByTestId(/^input-item-quantity-/).fill('2')
  await page.getByTestId(/^input-item-rate-/).fill('125')
  result.stage='commercial mode'

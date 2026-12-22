@@ -1,3 +1,4 @@
+import {setupTrade,reports} from './trade.mjs'
 import {invoice} from './invoice.mjs'
 import {chromium} from '../../.qa-tools/node_modules/playwright/index.mjs'
 import {randomBytes} from 'node:crypto'
@@ -86,7 +87,11 @@ async function exercise([country,name,currency],n){
    result.stage='pass'
    const language=login.getByRole('button',{name:'Skip · Continue in English',exact:true})
    if(await language.isVisible())await language.click()
-   try{await invoice(login,origin,result,currency)}catch(e){
+   try{
+     await setupTrade(login,origin,result)
+     await invoice(login,origin,result,currency)
+     await reports(login,origin,result,currency)
+   }catch(e){
      result.action=e.message.split('\n')[0].slice(0,90)
      await login.screenshot({path:'qa-results/'+id+'-attempt.png',fullPage:true}).catch(()=>{})
      throw e
@@ -101,13 +106,13 @@ async function exercise([country,name,currency],n){
   if(n===1||!result.login)console.log(JSON.stringify(result))
   await context.close()
  }
- return result.stage==='pdf checked'
+ return result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
 }
 let total=0
 for(let n=1;n<=1;n++){
  const results=await Promise.all(countries.map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
- console.log('Inspected commercial invoice PDFs',total,'of',n*7)
+ console.log('Verified trade flows',total,'of',n*7)
  if(results.includes(false))break
 }
 await browser.close()

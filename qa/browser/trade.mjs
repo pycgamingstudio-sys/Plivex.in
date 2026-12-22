@@ -1,0 +1,146 @@
+import assert from 'node:assert/strict'
+import {readFileSync,writeFileSync} from 'node:fs'
+
+const button=(page,name)=>page.getByRole('button',{name,exact:true}).filter({visible:true}).first()
+const visible=(page,name)=>page.getByText(name,{exact:true}).filter({visible:true}).first()
+const action=async(page,name)=>button(page,name).click({timeout:5500})
+const role=page=>page.getByRole('dialog').filter({visible:true}).last()
+const number=m=>String(m).padStart(2,'0')
+const check=async(p,r,key,test)=>{
+ try{r[key]=await test()??'pass'}
+ catch(e){
+  r[key]='failed'
+  const step=e.message.split('\n')[0].slice(0,115)
+  const labels=(await p.getByRole('heading').allTextContents().catch(()=>[])).slice(-4)
+  console.log('ISSUE',r.id,key,step,JSON.stringify(labels).slice(0,175))
+  await p.screenshot({path:'qa-results/'+r.id+'-'+key+'.png',fullPage:true}).catch(()=>{})
+ }
+}
+function writeResult(p,text){
+ return p.waitForResponse(res=>res.url().includes('/functions/v1/')&&res.request().postData()?.includes(text),{timeout:6000}).catch(()=>null)
+}
+async function quantity(p,o){
+ await p.goto(o+'/workspace/stock')
+ const row=p.getByRole('row').filter({hasText:'Office Paper'}).filter({visible:true}).first()
+ await row.waitFor({timeout:7000})
+ const cells=await row.getByRole('cell').allInnerTexts()
+ return Number(cells.find(s=>/^\d+\s+/.test(s.trim()))?.trim().split(/\s+/)[0])
+}
+export async function setupTrade(p,o,r){
+ await check(p,r,'opening',async()=>{
+  await p.goto(o+'/workspace/stock')
+  await action(p,'Add product')
+  const d=role(p)
+  await d.getByPlaceholder('Product name').fill('Office Paper')
+  await d.getByPlaceholder('SKU-001').fill('PAPER-'+r.id)
+  await d.getByLabel('Quantity',{exact:true}).fill('10')
+  await d.getByLabel(/^Price/).fill('125')
+  await d.getByLabel(/^Low-stock/).fill('3')
+  const saved=writeResult(p,'PAPER-'+r.id)
+  await action(d,'Save product')
+  r.stockWrite=(await saved)?.status()
+  r.initialQuantity=await quantity(p,o)
+  assert.equal(r.initialQuantity,10)
+ })
+ await check(p,r,'purchases',async()=>{
+  await p.goto(o+'/workspace/purchase')
+  r.purchasesSaved=0
+  for(let i=1;i<=12;i++){
+   const vendor='Cedar '+number(i)
+   await action(p,'Record purchase')
+   const d=role(p)
+   await d.getByPlaceholder('Vendor / supplier').fill(vendor)
+   await d.getByPlaceholder('0.00').fill(String(20+i))
+   await d.locator('input[type=date]').fill('2026-'+number(i)+'-05')
+   const save=writeResult(p,vendor)
+   await action(d,'Save purchase')
+   const res=await save
+   assert(res?.ok(),'Purchase '+i+' HTTP '+res?.status())
+   r.purchasesSaved++
+  }
+ })
+}
+async function download(p,label,file){
+ const trigger=button(p,label)
+ await trigger.waitFor({timeout:5000})
+ assert(await trigger.isEnabled(),label+' disabled')
+ const wait=p.waitForEvent('download',{timeout:6000}).catch(()=>null)
+ await trigger.click()
+ const dl=await wait
+ assert(dl,label+' did not download')
+ const path='qa-results/'+file
+ await dl.saveAs(path)
+ return readFileSync(path,'utf8').replace(/^\uFEFF/,'').trim()
+}
+export async function reports(p,o,r,currency){
+ await check(p,r,'closing',async()=>{
+  r.closingQuantity=await quantity(p,o)
+  assert.equal(r.closingQuantity,8)
+ })
+ await check(p,r,'salesHistory',async()=>{
+   await p.goto(o+'/workspace/sales')
+   await visible(p,'Maple Trading').waitFor({timeout:6500})
+   assert.match(await p.locator('body').innerText(),/250([.,]00)?\b/)
+ })
+ await p.goto(o+'/workspace/reports')
+ const metric=p.getByRole('combobox',{name:/Metric/})
+ for(const key of ['revenue','expenses','operating_difference']){
+  await check(p,r,key,async()=>{
+    await metric.selectOption(key,{timeout:5500})
+    const text=await download(p,'Export custom report',r.id+'-'+key+'.csv')
+    const [header,...lines]=text.split(/\r?\n/)
+    assert.equal(header,'label,amount,records,currency')
+    const expected=key==='revenue'?1:12
+    assert.equal(lines.length,expected)
+    const months=new Set()
+    for(const line of lines){
+     const [label,value,records,code]=line.split(',').map(x=>x.replaceAll('"',''))
+     assert.match(label,/^2026-(0[1-9]|1[012])$/)
+     const m=Number(label.slice(-2))
+     months.add(m)
+     const sales=m===12?250:0,expenses=20+m
+     assert.equal(Number(value),key==='revenue'?sales:key==='expenses'?expenses:sales-expenses)
+     assert.equal(code,currency)
+     assert.equal(Number(records),key==='operating_difference'&&m===12?2:1)
+    }
+    assert.equal(months.size,expected)
+    assert(months.has(12))
+  })
+ }
+ await check(p,r,'forecast',async()=>{
+   const csv=await download(p,'Export forecast',r.id+'-forecast.csv')
+   assert.equal(csv.split(/\r?\n/).length,4)
+ })
+ await check(p,r,'tax',async()=>{
+   await p.goto(o+'/tax-summary')
+   const heading=p.getByRole('heading',{name:/summary/i}).first()
+   await heading.waitFor({timeout:6500})
+   r.taxTitle=await heading.innerText()
+   await p.screenshot({path:'qa-results/'+r.id+'-summary.png',fullPage:true})
+   if(currency!=='INR')return 'summary opened'
+   const input=p.getByPlaceholder('07AAAAA0000A1Z5')
+   if(!await input.isVisible())return 'no JSON control'
+   await input.fill('07AAAAA0000A1Z'+checksum('07AAAAA0000A1Z'))
+   await p.getByPlaceholder('102026').fill('122026')
+   const file=p.waitForEvent('download',{timeout:4500}).catch(()=>null)
+   await action(p,'Export GSTR-1 JSON')
+   const dl=await file
+   if(!dl){
+     const warning=(await p.locator('body').innerText()).split('\n').filter(x=>/invoice issues|missing|GSTIN|invalid|inconsistent|mismatch|export stopped/i.test(x)).slice(-3)
+     r.taxWarning=warning.join(' ').slice(0,180)
+     return 'export blocked'
+   }
+   const path='qa-results/IN-commercial-only.json'
+   await dl.saveAs(path)
+   const data=JSON.parse(readFileSync(path,'utf8'))
+   assert.equal(data.fp,'122026')
+   assert.equal(data.b2b.length+data.b2cl.length+data.b2cs.length,0)
+   return 'no taxable rows'
+ })
+ writeFileSync('qa-results/'+r.id+'-checks.json',JSON.stringify(r,null,2))
+}
+function checksum(value){
+ const chars='0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ'
+ const total=[...value].reduce((s,ch,i)=>{const n=chars.indexOf(ch)*(1+i%2);return s+Math.floor(n/36)+n%36},0)
+ return chars[(36-total%36)%36]
+}

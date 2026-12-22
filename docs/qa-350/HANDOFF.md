@@ -22,3 +22,7 @@ NEXT STEP Inspect the new audit job for fresh login counts.
 ## After 46e3f4f1
 50851605201 saved addresses across 7 and downloaded 6 commercial PDFs. IN failed with SQL 22023 in save_invoice. The initial number allocation inserts a pending zero-total row. Test explicit draft on the placeholder only. The subsequent update sets final draft flag, taxes and totals. Never disable the journal guard. Not released.
 NEXT STEP Inspect the new audit job for fresh login counts.
+
+## After 3901fc36
+50852577296 passed 7/7 commercial invoice PDF checks with the two QA-only SQL changes. No production writes. Next scope uses seven fresh shops with 10 products each, 2 sold, one December invoice and 12 paid expenses totaling 318 per country. Expected operating difference -68. Test downloads against monthly values and currency.
+NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.

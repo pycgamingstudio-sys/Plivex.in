@@ -8,3 +8,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Handle language choice after fresh sign-in and capture active invoice tab on failure
 - Complete the business address through the UI and rehearse caller-bound template access and rollback
 - Test initial draft marker before final totals reach the invoice journal in isolated QA
+- Exercise twelve monthly purchases, stock, invoice history, tax summary and CSV reconciliation
