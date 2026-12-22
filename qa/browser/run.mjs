@@ -90,7 +90,7 @@ async function exercise([country,name,currency],n){
    try{
      await setupTrade(login,origin,result)
      await invoice(login,origin,result,currency)
-     await reports(login,origin,result,currency)
+     await reports(login,origin,result,currency,confirmation)
    }catch(e){
      result.action=e.message.split('\n')[0].slice(0,90)
      await login.screenshot({path:'qa-results/'+id+'-attempt.png',fullPage:true}).catch(()=>{})

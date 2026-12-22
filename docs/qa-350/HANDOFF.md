@@ -90,3 +90,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 626fa18b
 51038483765 passed including 700 employees, limits and CRM reload. Run lean extension with one employee per market. Schedule approval requires another user. Nova composer only, no live calls or real payments. No external chat messages.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 2842e126
+51041398101: seven receipt splits, seven stock edits, 5 schedules submitted, UAE basic salary persisted. Solo announcement needs a colleague. Explain this in the UI and use an isolated second Chrome account with internal Mailpit only. Nova prompt input tested, no answer asserted.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

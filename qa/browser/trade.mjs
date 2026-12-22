@@ -78,7 +78,7 @@ async function download(p,label,file){
  await dl.saveAs(path)
  return readFileSync(path,'utf8').replace(/^\uFEFF/,'').trim()
 }
-export async function reports(p,o,r,currency){
+export async function reports(p,o,r,currency,confirmation){
  await check(p,r,'closing',async()=>{
   r.closingQuantity=await quantity(p,o)
   assert.equal(r.closingQuantity,8)
@@ -161,7 +161,7 @@ export async function reports(p,o,r,currency){
  if(currency==='INR')await check(p,r,'indiaB2B',()=>indiaSale(p,o,r))
  await check(p,r,'books',()=>books(p,o,r))
  await finance(p,o,r,check,download,action,button)
- await people(p,o,r)
+ await people(p,o,r,confirmation)
  writeFileSync('qa-results/'+r.id+'-checks.json',JSON.stringify(r,null,2))
 }
 function checksum(value){
@@ -235,7 +235,7 @@ async function indiaSale(p,o,r){
 }
 let arrived=0,release
 const allReady=new Promise(resolve=>release=resolve)
-async function people(p,o,r){
+async function people(p,o,r,confirmation){
  await check(p,r,'payroll',async()=>{
    await p.goto(o+'/workspace/payroll')
    await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll demo|Payroll is|Payroll rules|Payroll setup|Payroll · .{2} · .{3} · Beta/i).first().waitFor({timeout:9500})
@@ -340,7 +340,7 @@ async function people(p,o,r){
   }
  })
  if(r.enterprise==='pass')await payroll(p,o,r,check)
- if(r.tier==='enterprise')await extended(p,o,r,check)
+ if(r.tier==='enterprise')await extended(p,o,r,check,confirmation)
  if(r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
  if(r.tier==='enterprise')await customerWork(p,o,r,check)
 }

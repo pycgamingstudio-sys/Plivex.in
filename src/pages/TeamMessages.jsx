@@ -24,6 +24,7 @@ function Inbox({user}){
   const [rooms,setRooms]=useState(null), [people,setPeople]=useState([]), [enabled,enable]=useState([])
   const [kind,type]=useState("private"),[title,name]=useState(""),[role,target]=useState("")
   const [peers,select]=useState([]),[tick,reload]=useState(0),[failed,fail]=useState(false)
+  const hasColleague=people.some(person=>person.id!==user.id)
   const privileged=["admin","manager"].includes(user.role)
   const active=rooms?.find(x=>x.id===params.get("room"))
   const label=r=>roomLabel(r,people,user.id)
@@ -58,9 +59,10 @@ function Inbox({user}){
       {kind!=="private" && <input aria-label="Conversation title" className={field} placeholder="Title" value={title} maxLength={100} onChange={e=>name(e.target.value)}/>}
       {kind==="groups" && <select aria-label="Role group" className={field} value={role} onChange={e=>{target(e.target.value);select([])}}>
         <option value="">Choose colleagues</option>{[...new Set(people.map(p=>p.role))].map(v=><option key={v}>{v}</option>)}</select>}
+      {!hasColleague && <p role="status" className="rounded-xl bg-blue-50 p-3 text-sm text-blue-950">A conversation needs another active team member. {privileged ? <a className="font-semibold underline" href="/team-management">Invite a colleague</a> : "Ask your admin to invite a colleague."}</p>}
       {kind==="announcements"?<p>All active colleagues at creation</p>:!role && people.filter(p=>p.id!==user.id).map(p=>
         <label key={p.id} className="flex min-h-11 items-center gap-3 break-words"><input type={kind==="private"?"radio":"checkbox"} name="colleague" checked={peers.includes(p.id)||(!peers.length && kind==="private" && params.get("peer")===p.id)} onChange={e=>select(kind==="private"?[p.id]:e.target.checked?[...peers,p.id]:peers.filter(id=>id!==p.id))}/>{p.name} · {p.role}</label>)}
-      <ActionButton className={primary} disabled={!enabled.includes("messages."+kind) || (kind!=="private"&&!title.trim()) || (kind!=="announcements"&&!role&&!peers.length&&!(kind==="private"&&params.get("peer")))} run={open}>Open chat</ActionButton>
+      <ActionButton className={primary} disabled={!hasColleague || !enabled.includes("messages."+kind) || (kind!=="private"&&!title.trim()) || (kind!=="announcements"&&!role&&!peers.length&&!(kind==="private"&&params.get("peer")))} run={open}>Open chat</ActionButton>
     </div>}
   </section>
 }

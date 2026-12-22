@@ -1,3 +1,4 @@
+import {randomBytes} from 'node:crypto'
 import assert from 'node:assert/strict'
 import {readFileSync} from 'node:fs'
 const click=(p,name)=>p.getByRole('button',{name,exact:true}).filter({visible:true}).first().click({timeout:9000})
@@ -34,7 +35,7 @@ export async function payroll(p,o,r,check){
    await screen(p,r,'schedule')
  })
 }
-export async function extended(p,o,r,check){
+export async function extended(p,o,r,check,confirmation){
  await check(p,r,'stockEdit',async()=>{
   await p.goto(o+'/workspace/stock')
   const row=p.getByRole('row').filter({hasText:'Office Paper'}).filter({visible:true}).first()
@@ -73,6 +74,40 @@ export async function extended(p,o,r,check){
   }
   await screen(p,r,'paid')
  })
+ const ctx=await p.context().browser().newContext({serviceWorkers:'block'})
+ await ctx.route('**/*',route=>[o,'http://127.0.0.1:9999'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
+ const peer=await ctx.newPage()
+ peer.setDefaultTimeout(11500)
+ try{
+  const email='accounts-'+r.id.toLowerCase()+'@example.test'
+  await p.goto(o+'/team-management')
+  await click(p,'Add team member')
+  await p.getByLabel(/Member email address/).fill(email,{timeout:8000})
+  await p.getByLabel('Member name').fill('Cedar Accountant')
+  await p.getByLabel(/Select role/).first().selectOption('accountant')
+  const sent=p.waitForResponse(x=>x.url().includes('/send-team-invite'),{timeout:8000}).catch(()=>null)
+  await click(p,'Send invite')
+  r.inviteHttp=(await sent)?.status()
+  const code=await p.locator('p.font-mono-ui').first().innerText({timeout:7000})
+  await peer.goto(o+'/register?invite_token='+encodeURIComponent(code.trim()))
+  const pw='Qa!5'+randomBytes(16).toString('hex')
+  await peer.locator('#email').fill(email)
+  await peer.locator('#password').fill(pw)
+  await peer.locator('#confirm').fill(pw)
+  await click(peer,'Create account')
+  await peer.getByText('Check your email',{exact:true}).waitFor()
+  const accepted=peer.waitForResponse(x=>x.url().includes('/verify-invite-code'),{timeout:18500}).catch(()=>null)
+  await peer.goto(await confirmation(email))
+  const response=await accepted
+  r.acceptHttp=response?.status()
+  assert(response?.ok())
+  r.invite='pass'
+ }catch(err){
+  r.invite='failed'
+  r.inviteStep=err.name
+  console.log('ISSUE',r.id,'invite',r.inviteHttp,r.acceptHttp,err.name)
+ }
+ if(r.invite==='pass'){
  await check(p,r,'notice',async()=>{
   await p.goto(o+'/workspace/messages')
   const audience=p.getByLabel(/Audience/).first()
@@ -88,7 +123,38 @@ export async function extended(p,o,r,check){
   const file='qa-results/'+r.id+'-announcement.txt'
   await (await wait).saveAs(file)
   assert(readFileSync(file,'utf8').includes(msg))
+  await peer.goto(p.url())
+  await peer.getByText(msg,{exact:true}).first().waitFor()
+  await click(peer,'Got it')
+  await peer.getByText('Acknowledged',{exact:true}).first().waitFor()
+  r.ack=true
  })
+ await check(p,r,'privateChat',async()=>{
+   await p.goto(o+'/workspace/messages')
+   await p.locator('input[name=colleague]').first().check({timeout:8000})
+   await click(p,'Open chat')
+   const body='Private receipt '+r.id
+   await p.getByLabel('Message',{exact:true}).fill(body,{timeout:8000})
+   await click(p,'Send')
+   await p.getByText(body,{exact:true}).first().waitFor()
+   await peer.goto(p.url())
+   await peer.getByText(body,{exact:true}).first().waitFor()
+   assert.equal(await peer.getByText('Export visible announcements').count(),0)
+   await peer.getByLabel('Message',{exact:true}).fill('Noted '+r.id)
+   await click(peer,'Send')
+   await peer.getByText('Noted '+r.id,{exact:true}).first().waitFor()
+   await p.reload()
+   await p.getByText('Noted '+r.id,{exact:true}).first().waitFor()
+ })
+ if(r.schedule==='pass')await check(p,r,'approval',async()=>{
+   await peer.goto(o+'/workspace/payroll')
+   await peer.locator('summary').filter({hasText:'Automatic monthly drafts'}).first().click()
+   await peer.locator('summary').filter({hasText:/2027-01.*For review/}).first().click()
+   await click(peer,'Approve schedule')
+   await peer.locator('summary').filter({hasText:/2027-01.*Approved/}).first().waitFor()
+ })
+ }
+ await ctx.close()
  await check(p,r,'novaComposer',async()=>{
   await p.goto(o+'/nova')
   const input=p.getByPlaceholder(/Ask about sales/).first()
