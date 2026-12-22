@@ -109,7 +109,14 @@ export async function reports(p,o,r,currency){
  }
  await check(p,r,'forecast',async()=>{
    const csv=await download(p,'Export forecast',r.id+'-forecast.csv')
-   assert.equal(csv.split(/\r?\n/).length,4)
+   const [header,...months]=csv.split(/\r?\n/)
+   assert.equal(header,'key,label,expectedInflows,projectedExpenses,receivableCount,netCashflow,currency')
+   assert.equal(months.length,3)
+   for(const [index,line] of months.entries()){
+     const [key,label,...values]=line.replaceAll('"','').split(',')
+     assert.equal(key,['2026-12','2027-01','2027-02'][index])
+     assert.deepEqual(values,[index?'0':'250','30',index?'0':'1',index?'-30':'220',currency])
+   }
  })
  await check(p,r,'tax',async()=>{
    await p.goto(o+'/tax-summary')
@@ -126,7 +133,8 @@ export async function reports(p,o,r,currency){
    await action(p,'Export GSTR-1 JSON')
    const dl=await file
    if(!dl){
-     const warning=(await p.locator('body').innerText()).split('\n').filter(x=>/invoice issues|missing|GSTIN|invalid|inconsistent|mismatch|export stopped/i.test(x)).slice(-3)
+     const warning=await p.getByRole('alert').allTextContents()
+     await p.screenshot({path:'qa-results/IN-export.png',fullPage:true})
      r.taxWarning=warning.join(' ').slice(0,180)
      return 'export blocked'
    }
@@ -136,6 +144,12 @@ export async function reports(p,o,r,currency){
    assert.equal(data.fp,'122026')
    assert.equal(data.b2b.length+data.b2cl.length+data.b2cs.length,0)
    return 'no taxable rows'
+ })
+ if(currency==='INR')await check(p,r,'emptyPeriod',async()=>{
+   await p.getByPlaceholder('102026').fill('102026')
+   const data=JSON.parse(await download(p,'Export GSTR-1 JSON','IN-empty.json'))
+   assert.equal(data.fp,'102026')
+   assert.equal(data.b2b.length+data.b2cl.length+data.b2cs.length,0)
  })
  writeFileSync('qa-results/'+r.id+'-checks.json',JSON.stringify(r,null,2))
 }

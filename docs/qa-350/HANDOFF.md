@@ -26,3 +26,7 @@ NEXT STEP Inspect the new audit job for fresh login counts.
 ## After 3901fc36
 50852577296 passed 7/7 commercial invoice PDF checks with the two QA-only SQL changes. No production writes. Next scope uses seven fresh shops with 10 products each, 2 sold, one December invoice and 12 paid expenses totaling 318 per country. Expected operating difference -68. Test downloads against monthly values and currency.
 NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
+
+## After b0a3eb89
+Run 50948622416 passed 7 commercial PDFs and 84 purchases with 21 reconciled CSVs and 7 forecast file shapes. Stock PGRST204 missing image_path in replay, restored in disposable DB only. Check 10 to 8, validate forecast figures and capture exact India rejection plus empty period. Payroll and plan matrix unverified.
+NEXT STEP Inspect the new browser audit and its artifacts before expanding the matrix.
