@@ -33,3 +33,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Test reversible team activation guard with reserved accountant seats and isolate Nova failures
 - Preserve installed currency checks during seat verification and prevent empty announcement downloads
 - Handle asynchronous welcome prompts on both sides of real team chats
+- Show server-authorized schedule reviews inside HR and verify twelve months of automatic drafts

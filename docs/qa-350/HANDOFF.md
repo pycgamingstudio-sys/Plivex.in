@@ -122,3 +122,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 1497b2d8
 51049813061: all 7 invites accepted and all commercial invoices restored. Welcome prompts interrupted second session. Distinguish exported notice, receipt and action; check reviewer in their own page. India Nova shows sales, other six remain blocked.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 1725bf27
+51051211968 confirms peer read and export. Dismiss language prompt using real UI. Payroll route redirects accountants home. Provide only the independent review controls on existing HR page when server confirms review, no role or RLS changes. Exercise 12 monthly drafts in five markets.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

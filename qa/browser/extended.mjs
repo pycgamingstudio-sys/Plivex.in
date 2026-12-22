@@ -78,6 +78,8 @@ export async function extended(p,o,r,check,confirmation){
  await ctx.route('**/*',route=>[o,'http://127.0.0.1:9999'].includes(new URL(route.request().url()).origin)?route.continue():route.abort())
  const peer=await ctx.newPage()
  peer.setDefaultTimeout(11500)
+ const english=peer.getByRole('button',{name:'Skip · Continue in English',exact:true}).first()
+ await peer.addLocatorHandler(english,async()=>{await english.click()})
  for(const client of [p,peer]){
   const welcome=client.getByRole('button',{name:/Let.s go/i}).first()
   await client.addLocatorHandler(welcome,async()=>{await welcome.click({timeout:5000})})
@@ -168,7 +170,7 @@ export async function extended(p,o,r,check,confirmation){
    await p.getByText('Noted '+r.id,{exact:true}).first().waitFor()
  })
  if(r.schedule==='pass')await check(peer,r,'approval',async()=>{
-   await peer.goto(o+'/workspace/payroll')
+   await peer.goto(o+'/workspace/hr')
    await peer.locator('summary').filter({hasText:'Automatic monthly drafts'}).first().click()
    await peer.locator('summary').filter({hasText:/2027-01.*For review/}).first().click()
    await click(peer,'Approve schedule')
@@ -179,6 +181,26 @@ export async function extended(p,o,r,check,confirmation){
     r.peerHeadings=(await peer.getByRole('heading').allTextContents()).slice(0,6).map(x=>x.slice(0,55))
     r.peerButtons=(await peer.getByRole('button').allTextContents()).filter(Boolean).slice(-7).map(x=>x.slice(0,42))
  }
+ if(r.approval==='pass')await check(p,r,'annualDrafts',async()=>{
+  r.months=0
+  for(let m=1;m<=12;m++){
+   const period='2027-'+String(m).padStart(2,'0')
+   await p.goto(o+'/workspace/payroll')
+   await p.getByText('New monthly run',{exact:true}).click({timeout:11000})
+   const form=p.locator('form').filter({hasText:'Create draft'}).first()
+   await form.locator('[name=period]').fill(period)
+   for(const [name,index] of [['expense_account',1],['wages_account',1],['statutory_account',2]])await form.locator('[name='+name+']').selectOption({index})
+   await click(form,'Create draft')
+   const summary=p.locator('summary').filter({hasText:period}).filter({hasText:'Awaiting accountant'}).first()
+   await summary.click({timeout:9500})
+   const detail=await summary.locator('..').innerText()
+   assert.match(detail,/Gross 5000.*Deductions 500.*Net 4500.*Employer contributions 125/)
+   r.months++
+  }
+  await p.reload()
+  await p.locator('summary').filter({hasText:'2027-12'}).first().waitFor()
+  assert.equal(await p.locator('summary').filter({hasText:/2027-.*Awaiting accountant/}).count(),12)
+ })
  await ctx.close()
  await check(p,r,'novaComposer',async()=>{
   await p.goto(o+'/nova')
