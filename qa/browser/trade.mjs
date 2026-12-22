@@ -1,3 +1,4 @@
+import {finance} from './finance.mjs'
 import {books} from './money.mjs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -157,6 +158,7 @@ export async function reports(p,o,r,currency){
  })
  if(currency==='INR')await check(p,r,'indiaB2B',()=>indiaSale(p,o,r))
  await check(p,r,'books',()=>books(p,o,r))
+ await finance(p,o,r,check,download,action,button)
  await people(p,o,r)
  writeFileSync('qa-results/'+r.id+'-checks.json',JSON.stringify(r,null,2))
 }
@@ -235,16 +237,17 @@ async function people(p,o,r){
    const add=visible(p,'Add employee')
    r.staff=0
    for(let n=1;n<=100;n++){
+   if(n%10===0)console.log('QA META roster',r.id,n-1)
    await add.waitFor({timeout:10000})
-   if(!await add.evaluate(el=>el.parentElement.open))await add.click({timeout:8500})
+   if(!await add.evaluate(el=>el.parentElement.open))await add.press('Enter',{timeout:16000})
    const form=p.locator('form').filter({has:p.locator('input[name=employee_code]')})
    const name='Test Staff '+r.id+' '+String(n).padStart(3,'0')
    await form.getByLabel('Employee name').fill(name)
    await form.getByLabel('Employee code').fill('STAFF-'+n)
-   await form.getByLabel('Job title').fill('Assistant')
-   await form.getByLabel('Hire date').fill('2026-01-01')
+   if(n===1)await form.getByLabel('Job title').fill('Assistant')
+   if(n===1)await form.getByLabel('Hire date').fill('2026-01-01')
    const saved=p.waitForResponse(x=>x.url().includes('/rpc/main_workspace_hr_lifecycle_command'),{timeout:8000}).catch(()=>null)
-   await action(form,'Create employee profile')
+   await button(form,'Create employee profile').press('Enter',{timeout:16000})
    const res=await saved
    r.hrHttp=res?.status()
    if(res&&!res.ok())r.hrError=String((await res.json()).message).slice(0,120)

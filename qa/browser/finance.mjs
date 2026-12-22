@@ -1,0 +1,76 @@
+import assert from 'node:assert/strict'
+const file=(name,body)=>({name,mimeType:'text/csv',buffer:Buffer.from(body)})
+export async function finance(p,o,r,check,download,action,button){
+ if(r.id==='IN-01'){
+  await p.goto(o+'/platform/finance/gst-compliance')
+  await check(p,r,'period',async()=>{
+   await p.getByLabel('Period start',{exact:true}).first().fill('2026-11-01',{timeout:7500})
+   await p.getByLabel('Period end',{exact:true}).first().fill('2026-11-30')
+  })
+  if(r.period==='pass'){
+   await check(p,r,'qrmp',async()=>{
+    await p.getByText('QRMP calendar and monthly payments',{exact:true}).click()
+    await p.getByLabel('Registered GSTIN',{exact:true}).first().fill('07AAAAA0000A1Z4')
+    await p.getByLabel(/This registration is on QRMP/).check()
+    const csv=await download(p,'Download QRMP calendar','qrmp.csv')
+    assert.match(csv,/GSTR-3B/i)
+    assert.match(csv,/GSTR-1/i)
+    assert.match(csv,/2026-10/)
+   })
+   await check(p,r,'gstr1Review',async()=>{
+    const csv=await download(p,'Prepare & export GSTR-1','review.csv')
+    assert(csv.includes(r.exportInvoice)&&csv.includes('295')&&csv.includes('250')&&csv.includes('22.5'))
+   })
+   await check(p,r,'gstr2b',async()=>{
+    const input=p.getByLabel('GSTR-2B statement file')
+    const header='supplier_gstin,invoice_number,invoice_date,taxable_value,cgst,sgst,igst\n'
+    await input.setInputFiles(file('nov.csv',header+'07BBBBB0000B1ZV,TEST-NOV,2026-11-05,25,3,3,0\n'))
+    await action(p,'Preview statement')
+    await action(p,'Import reviewed file')
+    const match=p.getByLabel('Matching expense',{exact:true}).first()
+    await match.waitFor({timeout:6500})
+    const option=match.locator('option').filter({hasText:'Cedar 11'}).first()
+    await match.selectOption(await option.getAttribute('value'))
+    await p.getByLabel('ITC eligible').first().check()
+    await action(p,'Save review')
+    await button(p,'Save review').waitFor()
+    await p.waitForFunction(()=>!document.querySelector('[aria-label="Matching expense"]')?.disabled)
+    await p.reload()
+    await p.getByLabel('Period start',{exact:true}).first().fill('2026-11-01')
+    await p.getByLabel('Period end',{exact:true}).first().fill('2026-11-30')
+    await match.waitFor({timeout:6000})
+    assert(await p.getByLabel('ITC eligible').first().isChecked())
+    assert.match(await match.locator('option:checked').innerText(),/Cedar 11/)
+   })
+   await check(p,r,'gstr3b',async()=>{
+    const data=JSON.parse(await download(p,'Compute GSTR-3B worksheet','worksheet.json'))
+    r.outputTax=data.output_tax
+    r.inputTax=data.eligible_itc
+    assert.equal(Number(data.output_tax.cgst),22.5)
+    assert.equal(Number(data.output_tax.sgst),22.5)
+    assert.equal(Number(data.eligible_itc.cgst),3)
+    assert.equal(Number(data.eligible_itc.sgst),3)
+   })
+   await check(p,r,'calendar',async()=>{
+    await action(p,'Generate monthly GST calendar')
+    await p.getByText('GST calendar generated.',{exact:true}).waitFor({timeout:5000})
+   })
+  }
+ }
+ await check(p,r,'bank',async()=>{
+  await p.goto(o+'/platform/finance/bank-accounting')
+  await p.getByPlaceholder('Bank name',{exact:true}).first().fill('Test Bank',{timeout:7500})
+  await p.getByPlaceholder('Account name',{exact:true}).first().fill('Test Savings')
+  await p.getByPlaceholder('Last 4 digits').fill('1234')
+  const select=p.locator('select').filter({hasText:'Link chart-of-accounts asset'}).first()
+  await select.selectOption({index:1},{timeout:4000})
+  await action(p,'Add bank account')
+  const account=p.locator('select').filter({hasText:'Select bank account for statement import'}).first()
+  await account.selectOption({index:1},{timeout:6500})
+  await p.getByLabel('Bank statement',{exact:true}).first().setInputFiles(file('sample.csv','Date,Description,Debit,Credit\n2026-11-01,Sale,,250\n2026-11-02,Expense,31,\n'))
+  await p.getByText('CSV preview',{exact:true}).first().waitFor({timeout:5000})
+  assert(await button(p,'Import & suggest matches').isEnabled())
+  await p.screenshot({path:'qa-results/'+r.id+'-bank.png',fullPage:true})
+  return 'preview'
+ })
+}

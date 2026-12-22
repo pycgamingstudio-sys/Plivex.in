@@ -154,6 +154,14 @@ jobs:
           git grep -ilE 'gstr[ _-]?(2b|3b)|qrmp' -- src | head -40 | sed 's/^/QA META tax /' || true
           git grep -ilE 'main_workspace_accounting_summary_with_zero_rows|main_workspace_list_bank_data|main_workspace_create_journal_entry' -- supabase/migrations | sed 's/^/QA META book /' || true
           psql -X -Atqc "select 'QA META subscription '||column_name||' '||data_type from information_schema.columns where table_schema='public' and table_name='subscriptions' and is_nullable='NO' and column_default is null"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217043234_main_workspace_accounting_zero_rows.sql
+          if [ "$(psql -X -Atqc "select to_regclass('public.workspace_gstr2b_lines') is null")" = t ]; then
+            psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261123033733_main_workspace_gst_return_preparation.sql
+            psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261123033803_main_workspace_gst_return_hardening.sql
+          fi
+          psql -X -Atqc "select 'QA META plan '||pg_get_constraintdef(oid) from pg_constraint where conrelid='public.subscriptions'::regclass and contype in ('f','c')" | head -25
+          psql -X -Atqc "select 'QA META schema '||to_regclass('public.workspace_plan_catalogue')::text, to_regclass('plivex_billing.release'),to_regclass('business_access.monthly_assessments'),to_regclass('public.workspace_gst_calendar')"
+          git grep -ilE 'create (or replace )?function public.get_access_status' -- supabase/migrations | tail -4 | sed 's/^/QA META access /'
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8

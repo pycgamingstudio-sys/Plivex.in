@@ -50,3 +50,7 @@ NEXT STEP Inspect the new browser audit and its artifacts before expanding the m
 ## After cfc08108
 50952649762 passed 7 trade runs, 28 CSV files, 8 PDFs and 2 GSTR-1 exports. Test 100 distinct employee records after refresh in each accessible workspace. Record actual payroll gate separately. No paid tier assumed.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After cad167eb
+51026544383: Books RPC 404 all 7 in disposable replay. HR 95 interactive captures before action timeouts on growing rosters. Test keyboard navigation, validate counts after refresh. No assumption of Enterprise or automatic payroll.
+NEXT STEP Inspect browser evidence, separate failures from untested features.
