@@ -175,6 +175,13 @@ export async function extended(p,o,r,check,confirmation){
   assert(await send.isEnabled())
   await input.fill('')
   assert(await send.isDisabled())
-  return 'input only'
+  r.composer='pass'
+  await click(p,'Overview')
+  const panel=p.getByLabel('Live business overview')
+  await panel.waitFor({timeout:7000})
+  await p.waitForFunction(()=>{const v=document.querySelector('[aria-label="Live business overview"]');return v&&/\d/.test(v.innerText)&&!v.innerText.includes('Could not load')},null,{timeout:8500})
+  r.overview=(await panel.innerText()).slice(0,215)
+  await screen(p,r,'overview')
+  return 'overview opened'
  })
 }

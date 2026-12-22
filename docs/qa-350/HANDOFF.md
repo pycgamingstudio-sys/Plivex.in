@@ -102,3 +102,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 317b645e
 51043668248: invite generation 200 for seven markets, activation 409. Identify the existing signup state without exposing codes, addresses or IDs. No automatic transfer of established workspaces. Verify missing overview dependencies.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 95242ee8
+51045011160: 7/7 new signup IDs had an admin placeholder with no country and invite rejection for existing workspace. Limit exception to first day, account created after invitation, own placeholder with no country and no other members. Keep checks on invite email and expiry. Test inbox only. Record non-delivered invite as pending.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

@@ -54,7 +54,17 @@ Deno.serve(async (req: Request) => {
     if (profileError) return jsonResponse({ error: "Could not load profile" }, 500, origin);
     if (profile?.workspace_id && profile.workspace_id !== invite.workspace_id) {
       const ownWorkspace = `WS-${auth.user.id.toUpperCase()}`;
+      // Registration creates a personal placeholder before the invite can be applied.
+      // Only a new account created for this invitation may join from an unset country.
       let blocked = !allowRebind;
+      if (blocked && profile.workspace_id === ownWorkspace && profile.role === "admin"
+          && Date.parse(auth.user.created_at) >= Date.parse(invite.created_at)
+          && Date.now() - Date.parse(auth.user.created_at) < 24 * 60 * 60 * 1000) {
+        const {data: settings, error: settingsError} = await auth.admin.from("workspace_settings")
+          .select("country_code").eq("workspace_id", ownWorkspace).maybeSingle();
+        if (settingsError) return jsonResponse({ error: "Cannot confirm workspace setup" }, 500, origin);
+        blocked = !!settings?.country_code;
+      }
       if (!blocked && profile.workspace_id === ownWorkspace) {
         const { count, error } = await auth.admin.from("workspace_members").select("id", { count: "exact", head: true })
           .eq("workspace_id", ownWorkspace).eq("owner_id", auth.user.id).neq("user_id", auth.user.id).neq("status", "removed");
@@ -64,7 +74,7 @@ Deno.serve(async (req: Request) => {
       if (blocked) return jsonResponse({ error: "User already bound to another workspace" }, 409, origin);
     }
 
-    // This endpoint uses service-role writes, which bypass row triggers.
+    // Check before claiming the invitation. Database guards still apply to writes.
     // Re-check feature and quota at acceptance time to close the invite race.
     const { data: teamAllowed, error: featureError } = await auth.admin.rpc("plan_feature_allowed", {
       p_workspace_id: invite.workspace_id,

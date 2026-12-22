@@ -28,3 +28,4 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Exercise real accountant invitations, announcements and private replies across independent sessions
 - Use workspace seat entitlements for Enterprise invites and preserve legacy limits
 - Distinguish invite lifecycle states and inspect anonymous signup counts in replay
+- Recognize empty signup placeholders for invited accounts and verify Nova workspace overview
