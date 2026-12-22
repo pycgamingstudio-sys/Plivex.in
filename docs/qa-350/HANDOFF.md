@@ -66,3 +66,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 2a3a17f8
 51030374227 confirmed bank CSV previews 7/7, journal and report totals 7/7, Enterprise identity 7/7. India salary structure saved and UAE payroll page opened. Five other payroll gates require the later shared usage migration. Exercise reviewed input math, no statutory claims or submissions.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 65ff414a
+51031458688: AU report timeout, India TDS covered by welcome. India salary saved. Five other markets returned gross 5000 minus 500 net 4500 and employer 125. UAE screen only. Full plan write guards not installed due to missing supplier bills in replay. Verify all roster writes after Enterprise readback.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

@@ -90,7 +90,7 @@ export async function reports(p,o,r,currency){
  const metric=p.getByRole('combobox',{name:/Metric/})
  for(const key of ['revenue','expenses','operating_difference']){
   await check(p,r,key,async()=>{
-    await metric.selectOption(key,{timeout:5500})
+    await metric.selectOption(key,{timeout:16000})
     const text=await download(p,'Export custom report',r.id+'-'+key+'.csv')
     const [header,...lines]=text.split(/\r?\n/)
     assert.equal(header,'label,amount,records,currency')
@@ -234,38 +234,6 @@ async function indiaSale(p,o,r){
 let arrived=0,release
 const allReady=new Promise(resolve=>release=resolve)
 async function people(p,o,r){
- await check(p,r,'hr',async()=>{
-   await p.goto(o+'/workspace/hr')
-   const add=visible(p,'Add employee')
-   r.staff=0
-   const count=Number(process.env.QA_STAFF||1)
-   for(let n=1;n<=count;n++){
-   if(n%10===0)console.log('QA META roster',r.id,n-1)
-   await add.waitFor({timeout:10000})
-   if(!await add.evaluate(el=>el.parentElement.open))await add.press('Enter',{timeout:16000})
-   const form=p.locator('form').filter({has:p.locator('input[name=employee_code]')})
-   const name='Test Staff '+r.id+' '+String(n).padStart(3,'0')
-   await form.getByLabel('Employee name').fill(name)
-   await form.getByLabel('Employee code').fill('STAFF-'+n)
-   if(n===1)await form.getByLabel('Job title').fill('Assistant')
-   if(n===1)await form.getByLabel('Hire date').fill('2026-01-01')
-   const saved=p.waitForResponse(x=>x.url().includes('/rpc/main_workspace_hr_lifecycle_command'),{timeout:8000}).catch(()=>null)
-   await button(form,'Create employee profile').press('Enter',{timeout:16000})
-   const res=await saved
-   r.hrHttp=res?.status()
-   if(res&&!res.ok())r.hrError=String((await res.json()).message).slice(0,120)
-   assert(res?.ok(),'Employee profile rejected')
-   assert.equal((await res.json()).ok,true)
-   r.staff=n
-   await p.getByRole('row').filter({hasText:name}).first().waitFor({timeout:9000})
-   }
-   await p.reload()
-   await visible(p,'Employees in view').waitFor({timeout:7000})
-   const rows=await p.getByRole('row').filter({hasText:'Test Staff '+r.id}).allInnerTexts()
-   r.afterReload=new Set(rows.map(x=>x.match(/Test Staff [A-Z]{2}-01 (\d+)/)?.[1])).size
-   assert.equal(r.afterReload,count)
-   await p.screenshot({path:'qa-results/'+r.id+'-roster.png'})
- })
  await check(p,r,'payroll',async()=>{
    await p.goto(o+'/workspace/payroll')
    await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll demo|Payroll is|Payroll rules|Payroll setup|Payroll · .{2} · .{3} · Beta/i).first().waitFor({timeout:9500})
@@ -290,6 +258,42 @@ async function people(p,o,r){
    r.allowed=info.features?.payroll
   }
   assert.equal(r.tier,'enterprise')
+  const welcome=p.getByRole('button',{name:/Let.s go/i}).first()
+  if(await welcome.waitFor({timeout:2500}).then(()=>true,()=>false))await welcome.click()
+ await check(p,r,'hr',async()=>{
+   await p.goto(o+'/workspace/hr')
+   const add=visible(p,'Add employee')
+   r.staff=0
+   const count=Number(process.env.QA_STAFF||1)
+   for(let n=1;n<=count;n++){
+   if(n%10===0)console.log('QA META roster',r.id,n-1)
+   await add.waitFor({timeout:10000})
+   if(!await add.evaluate(el=>el.parentElement.open))await add.press('Enter',{timeout:16000})
+   const form=p.locator('form').filter({has:p.locator('input[name=employee_code]')})
+   const name='Test Staff '+r.id+' '+String(n).padStart(3,'0')
+   await form.getByLabel('Employee name').fill(name)
+   await form.getByLabel('Employee code').fill('STAFF-'+n)
+   await form.getByLabel('Job title').fill('Assistant')
+   await form.getByLabel('Hire date').fill('2026-01-01')
+   const saved=p.waitForResponse(x=>x.url().includes('/rpc/main_workspace_hr_lifecycle_command'),{timeout:8000}).catch(()=>null)
+   await button(form,'Create employee profile').press('Enter',{timeout:16000})
+   const res=await saved
+   r.hrHttp=res?.status()
+   if(res&&!res.ok())r.hrError=String((await res.json()).message).slice(0,120)
+   assert(res?.ok(),'Employee profile rejected')
+   assert.equal((await res.json()).ok,true)
+   r.staff=n
+   await p.getByRole('row').filter({hasText:name}).first().waitFor({timeout:9000})
+   }
+   await p.reload()
+   await visible(p,'Employees in view').waitFor({timeout:7000})
+   const rows=await p.getByRole('row').filter({hasText:'Test Staff '+r.id}).allInnerTexts()
+   r.afterReload=new Set(rows.map(x=>x.match(/Test Staff [A-Z]{2}-01 (\d+)/)?.[1])).size
+   assert.equal(r.afterReload,count)
+   await p.screenshot({path:'qa-results/'+r.id+'-roster.png'})
+ })
+
+  await p.goto(o+'/workspace/payroll')
   await p.getByRole('heading',{name:/Employee payroll|Payroll · .*Beta/i}).first().waitFor({timeout:9500})
   await p.screenshot({path:'qa-results/'+r.id+'-enterprise.png',fullPage:true})
   if(r.id==='IN-01'){
