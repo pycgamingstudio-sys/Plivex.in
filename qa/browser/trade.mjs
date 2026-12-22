@@ -1,3 +1,4 @@
+import {readPlans} from './access.mjs'
 import {payroll,extended} from './extended.mjs'
 import {customerWork} from './customer-work.mjs'
 import {finance,tds} from './finance.mjs'
@@ -343,5 +344,8 @@ async function people(p,o,r,confirmation){
  if(r.enterprise==='pass')await payroll(p,o,r,check)
  if(r.tier==='enterprise')await extended(p,o,r,check,confirmation)
  if(r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
- if(r.tier==='enterprise')await customerWork(p,o,r,check)
+ if(r.tier==='enterprise'){
+  await customerWork(p,o,r,check)
+  await readPlans(p,o,r,check)
+ }
 }

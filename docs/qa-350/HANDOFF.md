@@ -130,3 +130,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After 2abe9eb2
 51053089142: 7 independent accountant invitations, announcement text exports and acknowledgements, private send and reply. Independent approval and 60 monthly drafts across five markets passed. UAE profile basic salary and India setup checked. Six Nova overviews explicitly blocked. Validate third-user privacy in real Chrome.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 74693d60
+51054382967: 7/7 peer replies, acknowledgements and group visibility. Admin and external workspace could not open staff chat. 5 approved schedules with 60 monthly drafts. QA fixtures replace only disposable Enterprise subscriptions after all prior actions. Capture chat choices separately, not assumed correct. No provider activity.
+NEXT STEP Inspect browser evidence, separate failures from untested features.
