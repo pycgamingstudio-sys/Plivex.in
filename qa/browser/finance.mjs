@@ -75,3 +75,21 @@ export async function finance(p,o,r,check,download,action,button){
   return 'preview'
  })
 }
+export async function tds(p,o,r,action,download){
+ await p.goto(o+'/platform/finance/gst-compliance')
+ const form=p.locator('form').filter({hasText:'Create TDS deduction record'})
+ await form.getByLabel('Deductee name').fill('Sample Contractor',{timeout:7500})
+ await form.getByLabel('Deduction date').fill('2026-03-12')
+ await form.getByLabel('Credit date').fill('2026-03-12')
+ await form.getByLabel('Section',{exact:true}).selectOption('194C')
+ await form.getByLabel('Statement form').selectOption('26Q')
+ await form.getByLabel(/Gross amount/).fill('10000')
+ await form.getByLabel(/TDS rate/).fill('2')
+ await action(form,'Save TDS record')
+ await p.getByText('TDS deduction record saved.',{exact:true}).waitFor({timeout:7500})
+ const review=p.locator('form').filter({hasText:'Download review CSV'})
+ await review.getByPlaceholder('2026-27').fill('2025-26')
+ await review.getByLabel('Quarter',{exact:true}).selectOption('Q4')
+ const csv=await download(p,'Download review CSV','TDS.csv')
+ assert(csv.includes('Sample Contractor')&&csv.includes('194C')&&csv.includes('10000')&&csv.includes('200'))
+}

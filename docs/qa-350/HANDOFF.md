@@ -62,3 +62,7 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 ## After aa5c2436
 51029362856: 7 balanced journals, 7 P&L and balance sheet totals, 7 trial balances and cash movements passed. Calendar passed with isolated fix. SG preview race. V2 migration rollback caused by absent warehouse_bins. Exercise access functions only in disposable DB. Entitlement enforcement and checkout remain unverified.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
+
+## After 2a3a17f8
+51030374227 confirmed bank CSV previews 7/7, journal and report totals 7/7, Enterprise identity 7/7. India salary structure saved and UAE payroll page opened. Five other payroll gates require the later shared usage migration. Exercise reviewed input math, no statutory claims or submissions.
+NEXT STEP Inspect browser evidence, separate failures from untested features.

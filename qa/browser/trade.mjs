@@ -1,4 +1,4 @@
-import {finance} from './finance.mjs'
+import {finance,tds} from './finance.mjs'
 import {books} from './money.mjs'
 import {execFileSync} from 'node:child_process'
 import assert from 'node:assert/strict'
@@ -310,6 +310,22 @@ async function people(p,o,r){
     await action(form,'Create draft')
     await p.getByLabel(/Draft period/).first().waitFor({timeout:7000})
     r.payDraft='created'
+    const pay=p.locator('form').filter({hasText:'Save for accountant review'})
+    await pay.locator('[name=person]').selectOption({index:1})
+    await pay.locator('[name=gross]').fill('5000')
+    await pay.locator('[name=basis]').fill('Illustrative QA arithmetic 2026-11')
+    for(const item of await pay.locator('input[name$="/amount"]').all())await item.fill('0')
+    await pay.locator('input[name^="employer/"]').first().fill('125')
+    await pay.locator('fieldset').first().locator('select').first().selectOption('rate')
+    await pay.getByLabel('Assessable base').fill('5000')
+    await pay.getByLabel('Rate %').fill('10')
+    await action(pay,'Save for accountant review')
+    await p.locator('summary').filter({hasText:'Awaiting accountant'}).first().click({timeout:6500})
+    const totals=await p.getByText(/Gross 5000.*Deductions/).first().innerText({timeout:4800})
+    r.payTotals=totals
+    assert.match(totals,/Deductions 500(\.0+)? · Net 4500(\.0+)? · Employer contributions 125/)
+
   }
  })
+ if(r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
 }

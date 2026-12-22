@@ -164,12 +164,15 @@ jobs:
           git grep -ilE 'create (or replace )?function public.get_access_status' -- supabase/migrations | tail -4 | sed 's/^/QA META access /'
           sed -n '/^create or replace function public.main_workspace_list_bank_allocation_invoices/,$p' supabase/migrations/20261215140000_stock_images_and_uuid_workspace_compat.sql | sed '/^commit;/d' | psql -X -v ON_ERROR_STOP=1
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/monthly-calendar.sql
-          for sql in supabase/migrations/20261220090[0123]*.sql supabase/migrations/20261221171*.sql supabase/migrations/20261221172*.sql supabase/migrations/2026122121*.sql; do
+          for sql in supabase/migrations/20261218120000_main_workspace_warehouse_logistics.sql supabase/migrations/20261220090[0123]*.sql supabase/migrations/20261221170000_shared_document_usage.sql supabase/migrations/20261221171*.sql supabase/migrations/20261221172*.sql supabase/migrations/2026122121*.sql; do
             if ! psql -X -1 -v ON_ERROR_STOP=1 -f "$sql" >/dev/null; then echo "QA META skipped $sql"; fi
           done
           if [ "$(psql -X -Atqc "select to_regprocedure('plivex_billing.usage(text)') is null")" = t ]; then
             # Repeat the access functions unmodified if the unrelated inventory trigger migration rolled back.
             head -57 supabase/migrations/20261220090300_plan_v2_guards.sql | psql -X -1 -v ON_ERROR_STOP=1
+          fi
+          if [ "$(psql -X -Atqc "select count(*) from information_schema.columns where table_name='workspace_settings' and column_name='billing_timezone'")" = 0 ]; then
+            sed '/^-- A workspace can select/,$d' supabase/migrations/20261221170000_shared_document_usage.sql | psql -X -1 -v ON_ERROR_STOP=1
           fi
           git grep -ilE 'create table (if not exists )?(public\.)?(warehouse_bins|workspace_automation_rules|recurring_invoice_schedules|inventory_serial_units|workspace_documents)' -- supabase/migrations | sed 's/^/QA META dep /'
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
