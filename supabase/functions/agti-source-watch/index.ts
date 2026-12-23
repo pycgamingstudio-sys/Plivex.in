@@ -152,12 +152,15 @@ Deno.serve(async (req) => {
     outcomes.push(...await Promise.all(batch.map((source: Record<string, string>) => inspectSource(source, evidenceClient))));
   }
   const failed = outcomes.filter((item) => item.status === "storage_failed").length;
+  const { data: moduleStatus, error: moduleStatusError } = await client.rpc("owner_controls_sync_agti_module_status");
   return json({
-    accepted: failed === 0,
+    accepted: failed === 0 && !moduleStatusError,
     checkedAt: new Date().toISOString(),
     sourceCount: outcomes.length,
     changedCount: outcomes.filter((item) => item.status === "changed").length,
     unavailableCount: outcomes.filter((item) => item.status === "unavailable" || item.status === "storage_failed").length,
+    moduleStatus: moduleStatus?.status || null,
+    moduleStatusSyncFailed: Boolean(moduleStatusError),
     outcomes
-  }, failed ? 503 : 200);
+  }, failed || moduleStatusError ? 503 : 200);
 });
