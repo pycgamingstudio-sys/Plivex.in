@@ -4,7 +4,7 @@ import { Fragment, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Plus, Trash2, Pencil, X, ArrowRight, UserPlus, Search, ChevronDown, ChevronRight, Users, Target, Wallet } from "lucide-react";
 import ClientRiskBadge from "@/components/ClientRiskBadge";
-import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey, persistedRecordId } from "@/lib/stores";
+import { KEYS, loadList, saveList, removeItem, genId, refreshWorkspaceKey, persistedRecordId, tenantKey } from "@/lib/stores";
 import { inputCls, btnGhost } from "@/lib/ui";
 import { money2, btnAccent, subPill, Empty } from "@/lib/dashboardData";
 import { paginate, totalPages } from "@/lib/paging";
@@ -117,7 +117,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     } catch (error) { toast({ title: "Lead conversion failed", description: error?.message || "Could not convert this lead. Please try again.", variant: "destructive" }); }
     finally { setConvertingLeadId(""); }
   };
-  const invoiceFor = (c) => { localStorage.setItem(KEYS.pendingClient, JSON.stringify({ name: c.name, company: c.company, email: c.email, phone: c.phone, gstin: c.gstin, address: c.address })); navigate("/invoice-builder"); };
+  const invoiceFor = (c) => { localStorage.setItem(tenantKey(KEYS.pendingClient), JSON.stringify({ name: c.name, company: c.company, email: c.email, phone: c.phone, gstin: c.gstin, address: c.address })); navigate("/invoice-builder"); };
 
   const filteredClients = useMemo(() => clients.filter((c) => {
     const hay = `${c.name} ${c.company} ${c.email} ${c.phone} ${c.gstin}`.toLowerCase();

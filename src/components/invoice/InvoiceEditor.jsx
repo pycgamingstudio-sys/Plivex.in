@@ -79,7 +79,12 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
   };
   const addClientToDirectory = () => {
     if (!invoice.client.name.trim()) return;
-    const candidate = toInvoiceClient(invoice.client);
+    const email = String(invoice.client.email || "").trim();
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)) {
+      onToast("Enter a valid client email address before adding this client.");
+      return;
+    }
+    const candidate = toInvoiceClient({ ...invoice.client, email });
     const duplicate = findDuplicateClient(savedClients, candidate);
     if (duplicate) { chooseClient(duplicate); onToast("Existing client selected; no duplicate was created"); return; }
     const next = [{ ...candidate, id: genId("client") }, ...savedClients];
