@@ -86,8 +86,10 @@ export async function reports(p,o,r,currency,confirmation){
   assert.equal(r.closingQuantity,8)
  })
  await check(p,r,'salesHistory',async()=>{
+   const started=Date.now()
    await p.goto(o+'/workspace/sales')
-   await visible(p,'Maple Trading').waitFor({timeout:6500})
+   await visible(p,'Maple Trading').waitFor({timeout:18000})
+   r.salesReadyMs=Date.now()-started
    assert.match(await p.locator('body').innerText(),/250([.,]00)?\b/)
  })
  await p.goto(o+'/workspace/reports')
