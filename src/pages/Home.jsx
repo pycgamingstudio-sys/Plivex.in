@@ -8,6 +8,7 @@ import usePdfShare from "@/lib/usePdfShare";
 import { downloadPdfFile, sharePreparedPdf } from "@/lib/pdfFileActions";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import DraftChoice from "@/components/workspace/DraftChoice";
+import { invoiceBaseCurrency } from "@/lib/invoiceCurrencyReady.mjs";
 import { acceptGuide } from "@/lib/guidedInvoice.mjs";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { money, dateLabel, computeTotal, normalizePhone } from "@/lib/invoice-document-utils.js";
@@ -295,6 +296,7 @@ export default function Home() {
   // Canonical workspace_settings is the only source of country and base currency.
   // Never let stale auth/profile metadata override a manually selected workspace country.
   const effectiveWorkspaceTaxProfile = workspaceTaxProfile;
+  const readyBase = workspaceTaxProfileLoading ? "" : invoiceBaseCurrency(user, effectiveWorkspaceTaxProfile);
   const activeWorkspaceCountry = String(effectiveWorkspaceTaxProfile?.countryCode || "").trim().toUpperCase();
   const isGlobalWorkspace = Boolean(activeWorkspaceCountry && activeWorkspaceCountry !== "IN");
   const taxChoice = useMemo(() => documentTax(invoice, effectiveWorkspaceTaxProfile || {}), [invoice, effectiveWorkspaceTaxProfile]);
@@ -541,13 +543,8 @@ export default function Home() {
   }, [isPremium]);
   const newInvoice = () => startInvoice(null);
   const startInvoice = (guide) => {
-    const preferredCurrency = canAccess("multi_currency")
-      ? (loadState(KEYS.settings, { currency: "INR" })?.currency || "INR")
-      : "INR";
-    const defaultCurrency = resolveInvoiceCurrencyForWorkspace(
-      activeWorkspaceCountry,
-      effectiveWorkspaceTaxProfile?.currencyCode || user?.currency_code || preferredCurrency,
-    );
+    if (!readyBase) return;
+    const defaultCurrency = readyBase;
     setInvoice(applyBusinessProfile({ ...initialInvoice, globalDraftRequestId: crypto.randomUUID(), currency: defaultCurrency, client: { ...initialInvoice.client, name: guide?.name || "" },
       items: [{ ...initialInvoice.items[0], ...(guide ? {description:guide.item, quantity:"1", rate:guide.amount}:{}), id: `item-${Date.now()}` }] }));
     setErrors({});
@@ -558,14 +555,14 @@ export default function Home() {
   const [pendingGuide,offerGuide]=useState(null);
   const consumed = useRef(null);
   useEffect(() => {
-    if (!location.state?.newInvoice || consumed.current===location.key) return;
+    if (!location.state?.newInvoice || !readyBase || consumed.current===location.key) return;
     consumed.current=location.key;
     const input=location.state.guide;
     const guide=acceptGuide(input,user);
     if (!input) newInvoice();
     else if (guide) offerGuide(guide);
     navigate(location.pathname, { replace: true, state: null });
-  }, [location.key]);
+  }, [location.key, readyBase]);
   const handleWhatsApp = () => {
     if (!canAccess("whatsapp_share")) { openPaywall("WhatsApp sharing is available on Pro."); return; }
     const existing = normalizePhone(invoice.client.phone, activeWorkspaceCountry);
@@ -756,6 +753,20 @@ export default function Home() {
       setManualShareBusy(false);
     }
   };
+  // The mobile preview mounts even when hidden. Never format an empty draft currency.
+  if (workspaceTaxProfileLoading) {
+    return <main role="status" className="mx-auto max-w-lg p-6 text-sm text-muted-foreground">Loading workspace currency…</main>;
+  }
+  if (!readyBase || !SUPPORTED_CURRENCIES.some(entry => entry.code === invoiceForPreview.currency)) {
+    return <main className="mx-auto max-w-lg space-y-4 p-6">
+      <h1 className="text-xl font-bold">Check your workspace currency</h1>
+      <p role="alert">We couldn’t confirm the country and currency for this invoice. Check your workspace settings and try again.</p>
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className="min-h-11 rounded-xl bg-primary px-4 font-semibold text-primary-foreground" onClick={() => window.location.reload()}>Try again</button>
+        <Link className="inline-flex min-h-11 items-center rounded-xl border px-4" to="/settings">Workspace settings</Link>
+      </div>
+    </main>;
+  }
   const activeDesign = !invoice.design || (isPremiumDesign(invoice.design) && !canAccess("premium_designs")) ? DEFAULT_DESIGN_ID : invoice.design;
   return (
     <div className={`app-shell flex bg-background ${isDark ? "dark" : ""}`}>

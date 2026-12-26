@@ -153,3 +153,5 @@ Live metadata read-only confirmed nullable text billing_country_code. Isolated d
 51932881394 passed. Profile lookup corrected on disposable schema. NEXT STEP validate 360px directory clicks and searches and classify page errors, redirects and overflow. No production data changes.
 
 51936894298 covered 438 directory link visits, not Quick Create. NEXT STEP reproduce the owner report via the 360px header action before the fix, then retest both direct entry and PDFs.
+
+PR #505 at 40e357d0. NEXT STEP compare 51964073143 to fixed mobile run, require direct reload, A4 and active currency as well as Quick Create. Never merge fixtures.

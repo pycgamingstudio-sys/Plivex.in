@@ -42,3 +42,5 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Verify leave type, request, approval after refresh and annual contract persistence. Distinguish unexpected HTTP failures from completed browser actions.
 
 - Visit each enabled All Apps link in each Enterprise test account at 360px. Distinguish navigation from feature completeness. Test regional search visibility and Hindi labels.
+
+- Always trigger mobile Quick Create from Home before testing the direct invoice URL. Require both to pass independently.

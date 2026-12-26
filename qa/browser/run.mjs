@@ -105,11 +105,11 @@ async function exercise([country,name,currency],n){
    const language=login.getByRole('button',{name:'Skip · Continue in English',exact:true})
    if(await language.isVisible())await language.click()
    try{
-     await quickInvoice(login,result,currency)
-     result.stage="quick checked"
-     /*
+     try { await quickInvoice(login,result,currency) }
+     catch(err) { result.quickInvoice='failed'; result.quickFailure=err.message.split('\n')[0].slice(0,95) }
+     await setupTrade(login,origin,result)
      await invoice(login,origin,result,currency)
-     await reports(login,origin,result,currency,confirmation) */
+     await reports(login,origin,result,currency,confirmation)
    }catch(e){
      result.action=e.message.split('\n')[0].slice(0,90)
      await login.screenshot({path:'qa-results/'+id+'-attempt.png',fullPage:true}).catch(()=>{})
@@ -125,13 +125,13 @@ async function exercise([country,name,currency],n){
   if(n===1||!result.login)console.log(JSON.stringify(result))
   await context.close()
  }
- return result.stage==='quick checked' && !Object.values(result).includes('failed') && !result.failure
+ return result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
 }
 let total=0
 for(let n=1;n<=1;n++){
  const results=await Promise.all(countries.map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
- console.log('Verified mobile entry flows',total,'of',n*7,'Nova results reported separately')
+ console.log('Verified trade flows',total,'of',n*7,'Nova results reported separately')
  if(results.includes(false))break
 }
 await browser.close()
