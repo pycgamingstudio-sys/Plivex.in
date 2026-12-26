@@ -1,6 +1,8 @@
 import { WorkspaceFeedback, TierMark } from "../ui/Experience"
 import { usePlanBranding } from "@/lib/PlanBrandingContext"
 import { useTeamInbox, ChatLink, BellChats } from "./TeamInbox"
+import PlanLogo from "@/components/PlanLogo"
+import { tierOf } from "@/lib/identity.mjs"
 import PlanStatusCard from "@/components/PlanStatusCard"
 import { useState } from "react"
 import { Link, useNavigate } from "react-router-dom"
@@ -99,7 +101,12 @@ export default function WorkspaceHeader({ asHeading = false, title, features, co
       </div>
       <div className="flex items-center justify-between gap-2 px-4 pb-2 sm:px-5">
         <Title className="min-w-0 break-words font-heading text-lg font-bold">{title}</Title>
-        <button type="button" aria-label="Manage plan" className="min-h-11 shrink-0 px-2 text-xs font-bold text-primary" onClick={() => openPaywall()}><TierMark plan={plan} label><span className="block size-4" /></TierMark></button>
+        <button type="button" aria-label="Manage plan" className="inline-flex min-h-11 shrink-0 items-center" onClick={()=>openPaywall()}>
+          <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 shadow-sm hover:border-blue-300">
+            <PlanLogo plan={plan} alt="" compact className="h-5 w-5"/>{tierOf(plan).title}
+            <ChevronDown className="h-3.5 w-3.5 text-slate-500" aria-hidden/>
+          </span>
+        </button>
       </div>
     </header>
     <Dialog open={Boolean(headings[panel])} onOpenChange={open => { if (!open) setPanel(null) }}>

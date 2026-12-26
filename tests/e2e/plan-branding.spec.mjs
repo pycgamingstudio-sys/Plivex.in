@@ -456,3 +456,34 @@ test("Sales excludes unissued drafts from balances and payment actions", async (
   await expect(card.getByText("Draft", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: /Reminder|Record payment|Cancel invoice|Send for signature/i })).toHaveCount(0);
 });
+
+test("Mobile plan tabs keep usage and comparison readable without native progress bars", async ({page})=>{
+  await page.setViewportSize({width:360,height:780});
+  await mockWorkspace(page);
+  await page.route(origin+"/rest/v1/rpc/get_access_status**",route=>route.fulfill({json:{
+    plan:"pro",planName:"Pro",planVersion:2,countryCode:"IN",expiresAt:new Date(Date.now()+86400000).toISOString(),
+    features:{payroll:true},limits:{documents:1500,stock:-1,clients:-1,nova:1500,ocr:200,warehouses:3,storageGB:25},
+    usage:{documents:5,stock:37,clients:19,nova:1300,ocr:0,warehouses:1,storageGB:4},
+  }}));
+  await page.goto("/dashboard");
+  const dashboard=page.getByRole("region",{name:"Plan usage"});
+  await expect(dashboard.getByRole("progressbar",{name:"Documents this month"})).toHaveAttribute("aria-valuenow","5");
+  await expect(dashboard.getByText("Unlimited",{exact:true})).toHaveCount(2);
+  await page.getByRole("button",{name:"Manage plan",exact:true}).first().click();
+  const dialog=page.getByRole("dialog",{name:"Plan and billing"});
+  const section=name=>dialog.getByRole("button",{name,exact:true});
+  await section("Usage").click();
+  await expect(dialog.getByRole("progressbar",{name:"OCR pages · Beta"})).toHaveAttribute("aria-valuenow","0");
+  await expect(dialog.getByText("Vault storage (GB)")).toBeVisible();
+  await expect(dialog.getByText(/wait for reset/)).toBeVisible();
+  await expect(dialog.locator("progress")).toHaveCount(0);
+  await section("Compare").click();
+  const summary=dialog.locator("summary").filter({hasText:"Workspace limits and support"});
+  await summary.press("Enter");
+  await expect(dialog.getByRole("columnheader",{name:"Enterprise"})).toBeVisible();
+  expect(await dialog.evaluate(node=>node.scrollWidth<=node.clientWidth)).toBeTruthy();
+  await section("Plans").click();
+  await expect(section("Monthly")).toBeVisible();
+  await section("Close pricing").click();
+  await expect(dialog).toBeHidden();
+});
