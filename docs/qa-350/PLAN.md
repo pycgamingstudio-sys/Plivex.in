@@ -38,3 +38,5 @@ No external sends, charges, production changes or filings. Exclude synthetic API
 - Compare payroll locks, team access, currency entitlement and history across four lower tiers
 - Gate Nova on seven actual Main Workspace overview cards. Keep fixtures and unresolved feature gates out of production.
 - Require blank phone in saved state and server resume in a fresh tab, plus mobile Hub navigation.
+
+- Verify leave type, request, approval after refresh and annual contract persistence. Distinguish unexpected HTTP failures from completed browser actions.

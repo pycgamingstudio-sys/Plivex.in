@@ -1,3 +1,4 @@
+import {diagnostics} from './diagnostics.mjs'
 import {setupTrade,reports} from './trade.mjs'
 import {invoice} from './invoice.mjs'
 import {chromium} from '../../.qa-tools/node_modules/playwright/index.mjs'
@@ -34,6 +35,7 @@ async function exercise([country,name,currency],n){
  const email='shop-'+id.toLowerCase()+'@example.test',pw='Qa!5'+randomBytes(16).toString('hex')
  const button=name=>page.getByRole('button',{name,exact:typeof name==='string'})
  const home=()=>page.getByRole('heading',{name:'Home',exact:true}).waitFor({timeout:22000})
+ diagnostics(page,result)
  page.on('response',r=>{
   const path=new URL(r.url()).pathname
   if(r.status()>=400&&result.errors.length<5 && !result.errors.some(([seen])=>path===seen))result.errors.push([path.replace(/[a-f0-9-]{20,}/gi,'_').slice(0,75),r.status()])
@@ -90,6 +92,7 @@ async function exercise([country,name,currency],n){
    result.stage='login'
    await fresh.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort())
    const login=await fresh.newPage()
+   diagnostics(login,result)
    login.setDefaultTimeout(15000)
    await login.goto(origin+'/login')
    await login.locator('#email').fill(email)
