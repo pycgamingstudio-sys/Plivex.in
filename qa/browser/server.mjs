@@ -36,7 +36,7 @@ export async function start(){
    // Only the listening socket changes. Keep actual authorization and DB logic.
    writeFileSync(entry,readFileSync(root+'index.ts','utf8').replace('Deno.serve(', 'Deno.serve({hostname:"127.0.0.1",port:'+port+'}, '))
    services.set('/functions/v1/'+name,port)
-   spawn('deno',['run','--no-config','--allow-env','--allow-net=127.0.0.1',entry],{env:{...env,SUPABASE_URL:origin,SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:token('service_role')},stdio:['ignore','ignore','inherit']})
+   spawn('deno',['run','--no-config','--allow-env','--allow-net=127.0.0.1',entry],{env:{...env,OWNER_AUTH_USER_ID:'00000000-0000-4000-8000-000000000091',SUPABASE_URL:origin,SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:token('service_role')},stdio:['ignore','ignore','inherit']})
  }
  const observed=new Set()
  const gateway=createServer((req,res)=>{

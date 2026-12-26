@@ -10,6 +10,9 @@ export function diagnostics(page,result){
   let data={}
   try{data=await res.json()}catch{}
   const code=/^(?:PGRST[0-9]+|[A-Z0-9]{5}|[A-Z_]{4,40})$/.test(data?.code)?data.code:'unknown'
+  if(key==='profiles'&&res.status()===400)result.profileRead='failed'
+  if(key==='owner-controls'&&res.status()===503)result.ownerAvailability='failed'
+  if(key==='workspace-records'&&res.status()===409)result.countryGuard=String(data.error).includes('Choose and save your Workspace country')?'pre-setup':'other'
   result.diagnostics??={}
   result.diagnostics[key]??={route,status:res.status(),method:res.request().method(),columns,code}
  })

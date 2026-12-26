@@ -5,16 +5,7 @@ on:
 permissions:
   contents: read
 jobs:
-  locate-profile-reads:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - name: List affected source paths only
-        run: git grep -l 'billing_country_code' -- src
   global-isolation-replay:
-    if: ${{ !startsWith(github.event.head_commit.message, 'Locate profile column') }}
     name: Real browser with isolated GoTrue and PostgreSQL
     runs-on: ubuntu-latest
     timeout-minutes: 45
@@ -148,6 +139,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220143000_workspace_conversations.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220150000_chat_cards_and_media.sql
           psql -X -v ON_ERROR_STOP=1 -d plivex_migration_replay -f supabase/migrations/20261220163000_member_self_leave.sql
+          psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/profile-read-shape.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/template-access.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/revert-template-access.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/template-access.sql

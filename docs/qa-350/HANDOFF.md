@@ -147,3 +147,5 @@ Dec 26 · NEXT STEP inspect mobile HR persistence and payroll period rejection, 
 51930707617 passed all 35 mobile HR records and 60 monthly drafts. PR 503 merged. NEXT STEP trace unexpected profile requests, leave approval and contract persistence.
 
 51931742128: leave approval and annual contracts passed after refresh, all seven. Profiles lookup returned 42703 in team-management. NEXT STEP locate source by file path before patching. Discovery job is not a browser pass.
+
+Live metadata read-only confirmed nullable text billing_country_code. Isolated database missing it. Add it to disposable replay only. Owner identity in test runner belongs to no signup. NEXT STEP retest 49 HR workflows plus HTTP diagnostics. No provider settings or production changes.
