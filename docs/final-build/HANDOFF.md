@@ -67,3 +67,5 @@ Use feature/final-build only. Check head and hosted checks.
 Follow the newest NEXT STEP and commit tested batches.
 Never merge, deploy, log secrets or touch live providers.
 Skip plans and billing per owner. Update evidence and next step.
+
+Dec 26 · People & Work now explains invitation vs HR record. All six existing destinations retained. NEXT STEP verify 360px navigation and owner/invite flows on qa/seven-country-browser at 6c237f7c. Real phone unverified.
