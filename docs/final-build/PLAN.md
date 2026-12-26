@@ -6,3 +6,5 @@
 5. Run hosted regression suites on the candidate and record remaining manual checks. No merge or production deployment.
 
 - Regression gate for optional phone skip: enter number, skip, confirm new tab resumes at work selection, review skipped value and sign back in. Retain normal Continue and GSTIN validation.
+
+- Search for Hindi terms and GST return formats, clear the query, visit enabled links and check overflow in 360px browser viewports. Keep feature completeness separate from link reachability.
