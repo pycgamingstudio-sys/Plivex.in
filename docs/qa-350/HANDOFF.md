@@ -145,3 +145,5 @@ PR #500 live. Run 51917092364 passed including India JSON, import, worksheet. NE
 Dec 26 · NEXT STEP inspect mobile HR persistence and payroll period rejection, then verify release branch separately. No new tax assumptions.
 
 51930707617 passed all 35 mobile HR records and 60 monthly drafts. PR 503 merged. NEXT STEP trace unexpected profile requests, leave approval and contract persistence.
+
+51931742128: leave approval and annual contracts passed after refresh, all seven. Profiles lookup returned 42703 in team-management. NEXT STEP locate source by file path before patching. Discovery job is not a browser pass.
