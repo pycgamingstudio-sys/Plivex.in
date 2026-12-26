@@ -37,6 +37,9 @@ export async function payroll(p,o,r,check){
 }
 export async function extended(p,o,r,check,confirmation){
  await check(p,r,'hub',async()=>{
+  const size=p.viewportSize()
+  try{
+  await p.setViewportSize({width:360,height:800})
   await p.goto(o+'/workspace/people-work')
   const nav=p.getByRole('navigation',{name:'People & Work tools'})
   await nav.waitFor()
@@ -45,6 +48,7 @@ export async function extended(p,o,r,check,confirmation){
   assert(await nav.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
   await nav.getByRole('link',{name:/Human Resources/}).click()
   await p.waitForURL('**/workspace/hr')
+  }finally{await p.setViewportSize(size)}
  })
  await check(p,r,'stockEdit',async()=>{
   await p.goto(o+'/workspace/stock')

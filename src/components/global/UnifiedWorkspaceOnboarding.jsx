@@ -96,7 +96,7 @@ export default function UnifiedWorkspaceOnboarding() {
     setWorkTypes(next);
   };
 
-  const next = () => {
+  const next = (skipPhone = false) => {
     if(step===2 && countryCode==="IN" && (taxType==="GST" || taxNumber.trim()) && !validGstin(taxNumber)) return setError(hi ? "GSTIN का प्रारूप जाँचें" : "Check the 15-character GSTIN format.");
     setError("");
     if (step === 0 && !country) return setError(tr("Choose the country where your business is based.","वह देश चुनें जहाँ आपका व्यवसाय है।"));
@@ -104,7 +104,8 @@ export default function UnifiedWorkspaceOnboarding() {
     if (step === 3 && workTypes.length === 0) return setError(tr("Choose Freelancer or Business to personalize your workspace.","फ्रीलांसर या व्यवसाय चुनें।"));
     milestone(scope, step, "completed");
     if(step===2 && !taxNumber.trim()) milestone(scope,"registration","skipped");
-    checkpoint(user.id,scope,{...snapshot,step:step+1}).then(()=>setSync(""),e=>setSync(e.message));
+    if (skipPhone) setPhone("");
+    checkpoint(user.id,scope,{...snapshot,phone:skipPhone ? "" : phone,step:step+1}).then(()=>setSync(""),e=>setSync(e.message));
     setStep((value) => Math.min(4, value + 1));
   };
 
@@ -260,7 +261,7 @@ export default function UnifiedWorkspaceOnboarding() {
                 [tr("Workspace","कार्यक्षेत्र"), businessName], [tr("Country","देश"), country ? `${getCountryFlag(country.code)} ${country.name}` : "Not selected"],
                 [tr("Base currency","मुद्रा"), country?.currencyCode || "—"], [tr("Work type","काम का प्रकार"), workTypes.map((type) => type === "freelancer" ? "Freelancer" : "Business").join(" + ")],
                 ...(industry ? [[tr("Industry template","उद्योग टेम्पलेट"), industry.name]] : []),
-                [tr("Mobile","मोबाइल"), phone.trim() || "Skipped"],
+                [tr("Mobile","मोबाइल"), phone.trim() || tr("Skipped","बाद में")],
                 [tr("Tax registration","टैक्स पंजीकरण"), taxType || taxNumber ? [taxType, taxNumber].filter(Boolean).join(" · ") : "Not provided"],
               ].map(([label, value]) => <div key={label} className="flex justify-between gap-4 py-3 text-sm"><dt className="text-slate-500">{label}</dt><dd className="max-w-[62%] break-words text-right font-semibold text-slate-900">{value}</dd></div>)}
             </dl>
@@ -270,8 +271,8 @@ export default function UnifiedWorkspaceOnboarding() {
 
         <footer className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-100 bg-white px-5 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-8">
           <button type="button" onClick={() => { setError(""); setStep((value) => Math.max(0, value - 1)); }} disabled={step === 0 || loading} className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-600 transition hover:bg-slate-50 disabled:opacity-40"><ChevronLeft className="h-4 w-4" />{tr("Back","पीछे")}</button>
-          {step === 2 && <button type="button" onClick={() => { setPhone(""); setError(""); }} disabled={loading} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-50">{tr("Skip mobile number","नंबर बाद में")}</button>}
-          {step < 4 ? <button type="button" onClick={next} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{tr("Continue","आगे बढ़ें")}<ChevronRight className="h-4 w-4" /></button> : <button type="button" onClick={createWorkspace} disabled={loading || !country || !workTypes.length || !consent || !online} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{loading ? tr("Creating workspace…","कार्यक्षेत्र बन रहा है…") : tr("Create my workspace","मेरा कार्यक्षेत्र बनाएँ")}<Sparkles className="h-4 w-4" /></button>}
+          {step === 2 && <button type="button" onClick={() => next(true)} disabled={loading} className="min-h-11 rounded-xl px-3 text-xs font-semibold text-slate-500 transition hover:bg-slate-50">{tr("Skip mobile number","नंबर बाद में")}</button>}
+          {step < 4 ? <button type="button" onClick={() => next()} disabled={loading} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{tr("Continue","आगे बढ़ें")}<ChevronRight className="h-4 w-4" /></button> : <button type="button" onClick={createWorkspace} disabled={loading || !country || !workTypes.length || !consent || !online} className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-blue-700 px-6 text-sm font-bold text-white shadow-md shadow-blue-200 transition hover:-translate-y-0.5 hover:bg-blue-800 disabled:opacity-60">{loading ? tr("Creating workspace…","कार्यक्षेत्र बन रहा है…") : tr("Create my workspace","मेरा कार्यक्षेत्र बनाएँ")}<Sparkles className="h-4 w-4" /></button>}
         </footer>
       </section>
     </main>

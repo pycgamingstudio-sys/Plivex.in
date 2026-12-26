@@ -61,11 +61,24 @@ async function exercise([country,name,currency],n){
   await page.getByRole('textbox',{name:/Business or professional name/}).fill('QA Shop '+id)
   await next.click()
   await page.getByText(currency,{exact:true}).waitFor()
-  await next.click()
+  result.stage='skip mobile and resume'
+  await page.getByPlaceholder('Your mobile number').fill('5550123456')
+  const checkpoint=page.waitForResponse(res=>res.url().includes('/workspace_setup_progress')&&res.request().method()==='POST'&&res.request().postDataJSON()?.state?.step===3).catch(()=>null)
+  await button('Skip mobile number').click()
+  await button(/^Business For shops/).waitFor()
+  const saved=await checkpoint
+  if(!saved?.ok()||saved.request().postDataJSON().state.phone!=='')throw Error('Skip checkpoint')
+  const resumed=await context.newPage()
+  resumed.setDefaultTimeout(14000)
+  await resumed.goto(origin+'/')
+  await resumed.getByRole('button',{name:/^Business For shops/}).waitFor()
+  await resumed.close()
+  result.resume='pass'
   await button(/^Business For shops/).click()
   await next.click()
   result.stage='provision'
   const consent=page.getByRole('checkbox',{name:/I agree to the Terms/})
+  await page.getByText('Skipped',{exact:true}).first().waitFor()
   await consent.check()
   await button('Create my workspace').click()
   await home()
