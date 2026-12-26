@@ -34,8 +34,8 @@ function entry(id, group, label, route, permission, keywords, card = "", plan = 
 // A + prefix denotes an optional, initially hidden widget. Other card IDs are
 // the persisted feature IDs used by the original Home quick actions.
 export const modules = [
-  entry("invoices", "sell", "Invoices", "/workspace/sales", "sales", "bill drafts history shared links templates", "invoices"),
-  entry("quotations", "sell", "Quotations", "/workspace/sales", "sales", "estimate quote", "quotations"),
+  entry("invoices", "sell", "Invoices", "/workspace/sales", "sales", "bill drafts history shared links templates invoice PDF tax invoice बिल चालान", "invoices"),
+  entry("quotations", "sell", "Quotations", "/workspace/sales", "sales", "estimate quote कोटेशन", "quotations"),
   entry("orders", "sell", "Sales orders", "/platform/operations/sales-documents", "route", "order"),
   entry("challans", "sell", "Delivery challans", "/platform/operations/sales-documents", "route", "dispatch"),
   entry("notes", "sell", "Credit & debit notes", "/platform/operations/sales-documents", "route", "returns"),
@@ -43,17 +43,17 @@ export const modules = [
   entry("reminders", "sell", "Reminders", "/workspace/reminders", "sales", "payment follow up history auto"),
   entry("contracts", "sell", "Contracts & e-sign", "/workspace/contracts", "route", "renewals signature", "+Contract renewals"),
   entry("catalog", "sell", "Items & services", "/service-catalog", "route", "catalog"),
-  entry("crm", "customers", "Clients", "/workspace/crm", "crm", "customer contacts directory", "crm"),
+  entry("crm", "customers", "Clients", "/workspace/crm", "crm", "customer contacts directory ग्राहक", "crm"),
   entry("leads", "customers", "Leads", "/workspace/crm", "crm", "tracker capture forms", "leads", "lead_pipeline"),
   entry("pipelines", "customers", "Pipeline & forecast", "/workspace/pipelines", "route", "deals", "+Sales forecast"),
   entry("campaigns", "customers", "Campaigns", "/workspace/campaigns", "route", "marketing audience", "+Marketing campaigns"),
   entry("tickets", "customers", "Tickets", "/workspace/support", "route", "customer support SLA", "+Support tickets"),
   entry("portal", "customers", "Customer portal", "/customer-portal", "portal", "client"),
-  entry("expenses", "stock", "Purchases & expenses", "/workspace/purchase", "purchase", "bills vendor", "expenses"),
+  entry("expenses", "stock", "Purchases & expenses", "/workspace/purchase", "purchase", "bills vendor खर्च खरीद", "expenses"),
   entry("purchaseOrders", "stock", "Purchase orders", "/workspace/warehouses", "warehouses", "PO purchasing"),
   entry("suppliers", "stock", "Suppliers", "/platform/operations/supplier-portal", "route", "supplier portal vendor"),
   entry("receipts", "stock", "Goods receipt", "/workspace/warehouses", "warehouses", "GRN receiving"),
-  entry("stock", "stock", "Stock", "/workspace/stock", "stock", "products variants barcodes low stock inventory", "stock"),
+  entry("stock", "stock", "Stock", "/workspace/stock", "stock", "products variants barcodes low stock inventory स्टॉक माल", "stock"),
   entry("inventoryWorkspace", "stock", "Warehouses & transfers", "/workspace/warehouses", "warehouses", "inventory movements", "inventoryWorkspace"),
   entry("serial", "stock", "Serial tracking", "/platform/inventory/serial-traceability", "route", "traceability"),
   entry("books", "money", "Books", "/workspace/books", "books", "accounting journals ledger"),
@@ -62,20 +62,20 @@ export const modules = [
   entry("finance", "money", "Financial intelligence", "/workspace/financial-intelligence", "route", "budgets cash"),
   entry("entities", "money", "Entity consolidation", "/workspace/financial-intelligence/entities", "route", "companies"),
   entry("claims", "money", "Expense claims", "/workspace/financial-intelligence", "route", "reimbursement"),
-  entry("gst", "tax", "GST", "/platform/finance/gst-compliance", "route", "GSTR-1 2B 3B calendar QRMP ITC"),
+  entry("gst", "tax", "GST", "/platform/finance/gst-compliance", "route", "GSTR-1 GSTR-2B GSTR-3B calendar QRMP ITC reconciliation return जीएसटी"),
   entry("einvoice", "tax", "E-invoice", "/platform/finance/gst-compliance", "route", "IRN"),
   entry("eway", "tax", "E-way bill", "/platform/finance/gst-compliance", "route", "transport"),
   entry("tds", "tax", "TDS", "/platform/finance/gst-compliance", "route", "deduction"),
   entry("taxSummary", "tax", "Tax summary", "/tax-summary", "route", "reports"),
   entry("taxRules", "tax", "Tax rules", "/settings", "route", "rates"),
-  entry("messages", "people", "Messages", "/workspace/messages", "route", "chat groups announcements inbox"),
+  entry("messages", "people", "Messages", "/workspace/messages", "route", "chat groups announcements inbox संदेश"),
   entry("peopleWork", "people", "People & Work hub", "/workspace/people-work", "route", "workforce HR payroll projects approvals ultimate integration security", "People & Work hub"),
-  entry("team", "people", "Team & roles", "/team-management", "route", "members permissions", "team", "team_management"),
-  entry("hr", "people", "HR", "/workspace/hr", "route", "attendance leave holidays"),
-  entry("payroll", "people", "Payroll", "/workspace/payroll", "route", "salary payslips", "+Payroll"),
+  entry("team", "people", "Team & roles", "/team-management", "route", "members permissions invitations invite टीम", "team", "team_management"),
+  entry("hr", "people", "HR", "/workspace/hr", "route", "human resources employee staff attendance leave holidays shifts departments contracts documents कर्मचारी हाजिरी छुट्टी"),
+  entry("payroll", "people", "Payroll", "/workspace/payroll", "route", "salary payslips pay slip वेतन सैलरी", "+Payroll"),
   entry("tasks", "people", "Tasks & projects", "/workspace/tasks", "route", "todo", "+My tasks"),
   entry("approvals", "people", "Approvals", "/platform/security/automation-approvals", "route", "queue"),
-  entry("reports", "insights", "Reports", "/workspace/reports", "reports", "financial", "reports"),
+  entry("reports", "insights", "Reports", "/workspace/reports", "reports", "financial रिपोर्ट", "reports"),
   entry("analytics", "insights", "Business analytics", "/platform/finance/analytics", "route", "trends"),
   entry("usage", "insights", "Usage reports", "/usage-reports", "route", "limits"),
   entry("activity", "insights", "Account activity", "/account-activity", "route", "history"),
@@ -108,11 +108,15 @@ export const byModule = Object.fromEntries(modules.map(item => [item.id, item]))
 export const homeModules = modules.filter(item => item.homeCard)
 
 export function findModules(query, items = modules) {
-  const words = query.toLowerCase().trim().split(/\s+/)
+  const words = query.normalize("NFKC").toLowerCase().trim().split(/\s+/).filter(Boolean)
   return items.filter(item => {
     const text = [item.label, item.keywords, item.cardLabel, appGroups.find(g => g.id === item.group).label]
       .join(" ").toLowerCase()
-    return words.every(word => text.includes(word))
+    const compact = text.replace(/[-_]/g, "")
+    return words.every(word => {
+      const token = word.replace(/[-_]/g, "")
+      return text.includes(word) || (token.length > 0 && compact.includes(token))
+    })
   })
 }
 

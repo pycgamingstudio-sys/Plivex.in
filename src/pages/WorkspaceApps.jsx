@@ -43,8 +43,9 @@ export default function WorkspaceApps() {
       <input type="search" aria-label="Search apps" placeholder="Search apps or tasks" maxLength={100}
         className="min-w-0 flex-1 bg-transparent py-3 text-base" value={term}
         onChange={event => setParams(event.target.value ? { q: event.target.value } : {}, { replace: true })} />
+      {term && <button type="button" className="min-h-11 px-2 text-sm font-semibold text-primary" onClick={() => setParams({}, { replace: true })}>Clear</button>}
     </label>
-    <span className="sr-only" role="status">{matches.length} apps</span>
+    <span className={term ? "block text-sm text-muted-foreground" : "sr-only"} role="status">{matches.length} {matches.length === 1 ? "app" : "apps"}</span>
     {!matches.length && <EmptyState title="No matching apps" description="Try a different name or clear the search."
       action={<button type="button" className="min-h-11 text-primary" onClick={() => setParams({}, { replace: true })}>Clear search</button>} />}
     {appGroups.map(group => {
