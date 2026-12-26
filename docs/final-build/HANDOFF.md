@@ -73,3 +73,5 @@ Dec 26 · People & Work now explains invitation vs HR record. All six existing d
 PR #500 · Four obsolete source assertions replaced with Main Workspace RPC, hub navigation, internal copy exclusion and lead currency checks. NEXT STEP rerun CI and compare browser results.
 
 Dec 26 · Optional phone skip previously only cleared the field. It now validates tax details, clears the phone and advances using the same checkpoint as Continue. NEXT STEP verify run 51918740212 and PR checks. Physical devices unverified.
+
+Dec 26 · Mobile HR weekday picker preserves the existing comma-separated values. Monthly schedule preflight covers dates and increasing bands on both sides. No tax rule changes. NEXT STEP gate on 51930707617 and PR checks. Statutory accuracy, devices and external filings remain unverified.

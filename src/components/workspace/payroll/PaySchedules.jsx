@@ -1,3 +1,4 @@
+import {scheduleIssue} from "./scheduleValidation.mjs";
 import {useState} from "react";
 import {supabase} from "@/api/backendClient";
 
@@ -23,6 +24,7 @@ function Line({side,name}){
   </div>;
 }
 export default function PaySchedules({spec,data,workspace,current,refresh,busy,currency,reviewOnly=false}){
+  const [issue,setIssue]=useState("");
   const [rows,setRows]=useState(null),[status,setStatus]=useState(""),[pending,setPending]=useState(false);
   async function apply(op,args,form){
     if(busy||pending)return;
@@ -47,6 +49,9 @@ export default function PaySchedules({spec,data,workspace,current,refresh,busy,c
         rules[side][name]={fixed:v.get(key),bands:v.getAll(key+"/to").map((to,i)=>({to,rate:rates[i]}))};
       }
     }
+    const problem=scheduleIssue(v.get("start"),v.get("end"),rules);
+    setIssue(problem);
+    if(problem)return;
     apply("propose",{employee:v.get("person"),starts:v.get("start")+"-01",ends:v.get("end")+"-01",rules},form);
   }
   return <details className="space-y-3 rounded-xl border bg-white p-4" onToggle={e=>{if(e.currentTarget.open)apply("list")}}>
@@ -54,7 +59,7 @@ export default function PaySchedules({spec,data,workspace,current,refresh,busy,c
     <p>Approved schedules fill new runs for full months in the same region. Review each month before issuing payslips. Use manual assessment for cumulative withholding, changing allowances or partial months.</p>
     {spec.manage&&current&&<button className={button} disabled={busy||pending} onClick={()=>apply("generate",{run:current.id})}>Fill missing drafts for {current.period}</button>}
     {spec.manage&&<details><summary>Set up a monthly schedule</summary>
-      <form className="space-y-3 pt-3" onSubmit={propose}>
+      <form className="space-y-3 pt-3" onSubmit={propose} onChange={()=>setIssue("")}>
         <label>Employee<select className={field} required name="person"><option value="">Choose employee</option>{data.employees.map(e=><option key={e.id} value={e.id}>{e.name} · {e.state_code}</option>)}</select></label>
         <label>First month<input className={field} type="month" name="start" required/></label>
         <label>Last month included (up to 12 months)<input className={field} type="month" name="end" required/></label>
@@ -62,6 +67,7 @@ export default function PaySchedules({spec,data,workspace,current,refresh,busy,c
         <label>Jurisdiction, tax year and rule source<input className={field} name="basis" minLength={8} maxLength={200} required/></label>
         <p>Enter 0 for unused fixed amounts. Each band adds its rate on monthly gross above the previous ceiling, starting from zero. Nothing accrues above the last ceiling. Round once per component to two decimals.</p>
         {["employee","employer"].map(side=><fieldset key={side}><legend className="font-bold uppercase">{side}</legend>{spec[side].map(name=><Line key={name} name={name} side={side}/>)}</fieldset>)}
+        {issue&&<p role="alert" className="rounded-xl bg-red-50 p-3 text-sm text-red-800">{issue}</p>}
         <button className={button} disabled={busy||pending}>Submit schedule for review</button>
       </form>
     </details>}

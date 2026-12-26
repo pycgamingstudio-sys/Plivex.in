@@ -45,6 +45,8 @@ async function readActiveMembers(workspaceId) {
   return rows;
 }
 
+const weekdays = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
+
 function dateLabel(value) {
   if (!value) return "—";
   const date = new Date(`${value}T00:00:00`);
@@ -164,7 +166,18 @@ export default function WorkspaceHRManagement() {
   const submitForm = async (event, rpc, cmd, transform = (values) => values) => {
     event.preventDefault();
     const form = event.currentTarget;
-    const values = Object.fromEntries(new FormData(form));
+    const fields = new FormData(form);
+    const values = Object.fromEntries(fields);
+    if (cmd === "shift") {
+      const days = fields.getAll("days_of_week");
+      if (!days.length) {
+        const input = form.querySelector('input[name="days_of_week"]');
+        input.setCustomValidity("Choose at least one working day.");
+        input.reportValidity();
+        return;
+      }
+      values.days_of_week = days.join(",");
+    }
     if (await command(rpc, cmd, transform(values))) form.reset();
   };
 
@@ -360,7 +373,7 @@ export default function WorkspaceHRManagement() {
 
       <section className={panel}>
         <h2 className="text-lg font-semibold">Employment contracts</h2>
-        <p className="mt-1 text-sm text-slate-500">Record effective employment periods; overlapping contracts are rejected by the server.</p>
+        <p className="mt-1 text-sm text-slate-500">Choose contract dates that do not overlap an existing contract for this employee.</p>
         {canManage && <form className="mt-3 grid gap-3 sm:grid-cols-3" onSubmit={(event) => submitForm(event, "main_workspace_hr_command", "contract", (values) => ({ employee: values.employee, from: values.from, ...(values.to ? { to: values.to } : {}) }))}>
           <label className={label}>Employee<select name="employee" className={field} required><option value="">Select employee</option>{data.employees.map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
           <label className={label}>Starts on<input name="from" type="date" className={field} required /></label>
@@ -445,10 +458,20 @@ export default function WorkspaceHRManagement() {
           <label className={label}>End time<input name="ends_at" type="time" className={field} required /></label>
           <label className={label}>Timezone<input name="timezone" className={field} required defaultValue={Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC"} placeholder="Asia/Kolkata" /></label>
           <label className={label}>Break (minutes)<input name="break_minutes" type="number" min="0" max="720" className={field} defaultValue="0" /></label>
-          <label className={label}>Days (0=Sun … 6=Sat)<input name="days_of_week" className={field} defaultValue="1,2,3,4,5" /></label>
+          <fieldset className="min-w-0 sm:col-span-2" onChange={(e) => e.currentTarget.querySelector("input").setCustomValidity("")}>
+            <legend className={label}>Working days</legend>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {weekdays.map((day, index) => (
+                <label key={day} className="flex min-h-11 cursor-pointer items-center gap-2 rounded-xl border border-slate-200 px-3 text-sm has-[:checked]:border-blue-300 has-[:checked]:bg-blue-50">
+                  <input className="h-4 w-4 accent-[#1749D8]" type="checkbox" name="days_of_week" value={index} defaultChecked={index > 0 && index < 6} />
+                  {day}
+                </label>
+              ))}
+            </div>
+          </fieldset>
           <div className="lg:col-span-3"><Button className={buttonClass} disabled={busy}>Create shift</Button></div>
         </form>
-        <div className="mt-4 space-y-2">{data.shifts.map((shift) => <div key={shift.id} className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-medium">{shift.name} · {shift.starts_at.slice(0, 5)}–{shift.ends_at.slice(0, 5)}</p><p className="text-slate-500">{shift.timezone} · {shift.break_minutes} min break · days {shift.days_of_week.join(", ")}</p></div>)}</div>
+        <div className="mt-4 space-y-2">{data.shifts.map((shift) => <div key={shift.id} className="rounded-lg bg-slate-50 p-3 text-sm"><p className="font-medium">{shift.name} · {shift.starts_at.slice(0, 5)}–{shift.ends_at.slice(0, 5)}</p><p className="text-slate-500">{shift.timezone} · {shift.break_minutes} min break · {shift.days_of_week.map((day) => weekdays[day]).join(", ")}</p></div>)}</div>
         <form className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" onSubmit={(event) => submitForm(event, "main_workspace_hr_lifecycle_command", "shift_assign")}>
           <label className={label}>Employee<select name="employee_id" className={field} required><option value="">Select employee</option>{data.employees.filter((employee) => employee.employment_status !== "terminated").map((employee) => <option key={employee.id} value={employee.id}>{employee.name}</option>)}</select></label>
           <label className={label}>Shift<select name="shift_id" className={field} required><option value="">Select shift</option>{data.shifts.map((shift) => <option key={shift.id} value={shift.id}>{shift.name}</option>)}</select></label>
