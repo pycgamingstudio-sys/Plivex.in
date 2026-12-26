@@ -46,9 +46,9 @@ test("the retired standalone Global Workspace UI is not imported or mounted", as
 
 test("Nova keeps Global-country Main Workspace analytics separate from the retired standalone UI", async () => {
   const overview = await read("../../nova/plivexOverview.js");
-  assert.match(overview, /legacy_global_workspace_id/);
-  assert.match(overview, /global_workspace_nova_analytics/);
-  assert.match(overview, /if \(country !== "IN"\) return loadGlobalOverview/);
+  assert.doesNotMatch(overview, /legacy_global_workspace_id|global_workspace_nova_analytics|loadGlobalOverview/);
+  assert.match(overview, /if \(!workspaceId\) throw/);
+  assert.match(overview, /supabase\.rpc\("get_nova_overview", \{ p_workspace_id: workspaceId \}\)/);
   const homeGate = await read("../../components/HomeGate.jsx");
   assert.doesNotMatch(homeGate, /@\/global\/GlobalApp/);
 });

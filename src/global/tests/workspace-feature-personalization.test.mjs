@@ -126,7 +126,7 @@ test("expense and lead entry modals receive the active workspace currency explic
   assert.match(expenses, /<ExpenseModal currencyCode=\{currencyCode\}/);
   assert.match(expenses, /function ExpenseModal\(\{ currencyCode, onClose, onSave \}\)/);
   assert.match(crm, /<LeadModal currencyCode=\{currencyCode\}/);
-  assert.match(crm, /function LeadModal\(\{ currencyCode, onClose, onSave \}\)/);
+  assert.match(crm, /function LeadModal\(\{ currencyCode, onClose: close, onSave \}\)/);
   assert.match(crm, /\{ \.\.\.entry, currencyCode, nextFollowUpAt/);
 });
 
