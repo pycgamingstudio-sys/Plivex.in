@@ -77,3 +77,5 @@ Dec 26 · Optional phone skip previously only cleared the field. It now validate
 Dec 26 · Mobile HR weekday picker preserves the existing comma-separated values. Monthly schedule preflight covers dates and increasing bands on both sides. No tax rule changes. NEXT STEP gate on 51930707617 and PR checks. Statutory accuracy, devices and external filings remain unverified.
 
 PR 503 live at 857a2ea. 51932881394 passed seven countries including contracts and leave. NEXT STEP check 51936894298 for narrow layout and search regressions. No new country access or billing changes. Physical phone and live filing remain unverified.
+
+Dec 26 · Quick Create can overwrite initialized currency with an empty value on first mount. Delay route intent until workspace and profile agree. NEXT STEP compare mobile owner entry with direct load and PDF in isolated Chrome. Real owner phone unverified.
