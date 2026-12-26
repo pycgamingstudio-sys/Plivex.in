@@ -1,4 +1,4 @@
-import PlanOptions from "@/components/PlanOptions";
+import PlanOptions, { Comparison, Usage } from "@/components/PlanOptions";
 import { meter, monthly } from "@/lib/billing/registry.mjs";
 import EnterprisePlanOffer from "@/components/EnterprisePlanOffer";
 import { backend as db, supabase, APP_EDITION, isUnifiedBuild } from '@/api/backendClient';
@@ -10,7 +10,7 @@ import PlanLogo from "@/components/PlanLogo";
 import { startCashfreeCheckout } from "@/lib/cashfree";
 import { startPaddleCheckout } from "@/lib/paddle";
 
-import { createContext, useContext, useState, useCallback, useEffect, useLayoutEffect } from "react";
+import { createContext, useRef, useContext, useState, useCallback, useEffect, useLayoutEffect } from "react";
 import { X, Check, Sparkles, Lock, Crown, Star, XCircle, ArrowRight } from "lucide-react";
 
 import CurrentPlanCard from "@/components/CurrentPlanCard";
@@ -207,6 +207,8 @@ const PLANS = [
 
 function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false, currentPlan, onClose }) {
   const { user, checkUserAuth } = useAuth();
+  const [view,setView]=useState("Plans");
+  const bodyRef=useRef(null);
   const [notice, setNotice] = useState("");
   const [billing, setBilling] = useState("monthly");
   const [resolvedBillingContext, setResolvedBillingContext] = useState({ loading: true, countryCode: "", currencyCode: "", edition: "", error: false });
@@ -319,6 +321,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
   }, [user?.id, user?.workspace_id, user?.country_code, isUnifiedBuild, APP_EDITION]);
 
   const billingCountryCode = currentPlan.v2 ? currentPlan.accessStatus.countryCode : selectedBillingCountry || resolvedBillingContext.countryCode;
+  const billingMessage = resolvedBillingContext.loading ? "Verifying workspace billing country and currency…" : "";
   const isGlobalWorkspace = billingCountryCode !== "IN";
   const billingContext = resolvedBillingContext.loading
     ? { ok: false, config: null, currencyCode: "" }
@@ -492,24 +495,39 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
   };
 
   return (
-    <div className={`fixed inset-0 z-[100] flex ${currentPlan.v2 ? "items-end sm:items-center" : "items-center"} justify-center overflow-hidden bg-[#1f1c35]/60 p-2 backdrop-blur-md sm:p-4`}>
-      <div role="dialog" aria-modal="true" aria-labelledby="paywall-title" className="flex max-h-[calc(100dvh-1rem)] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
-        <div className="relative shrink-0 bg-gradient-to-br from-[#1749D8] to-[#123BB0] px-4 py-4 pr-14 text-white sm:p-6">
-          {(!blocked || currentPlan.v2) && <button onClick={onClose} className="absolute right-3 top-3 z-10 flex h-10 w-10 items-center justify-center rounded-xl bg-white/15 text-white hover:bg-white/25" aria-label="Close pricing" title="Close pricing"><X className="h-5 w-5" /></button>}
-          <div className="flex items-center gap-2"><Sparkles className="h-4 w-4" /><span className="text-[10px] font-bold uppercase tracking-[0.18em]">Plivex Premium</span></div>
-          <h3 id="paywall-title" className="mt-2 text-[20px] font-bold leading-tight sm:mt-3 sm:text-[22px]">{currentPlan.v2 && currentPlan.active ? currentPlan.planName+" · Plan and billing" : blocked ? "Upgrade required" : "Choose your plan"}</h3>
-          <p className="mt-1.5 text-[12px] leading-relaxed text-white/85">{currentPlan.v2 ? "Choose a plan for this workspace." : blocked ? "This action is not available on your " + (currentPlan?.planName || "Free") + " plan. " + safeBlockReason : "Choose the plan that fits your business. Free plan, no card needed."}</p>
-          <div className="mt-3 inline-flex items-center gap-1.5 rounded-full bg-white/15 px-3 py-1 text-[11px] font-semibold">{currentPlan.active ? currentPlan.accessStatus?.trialActive?"Trial":"Current workspace" : "Free plan available · No card needed"}</div>
-        </div>
-
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 py-4 sm:px-6 sm:py-5">
+    <div className={`fixed inset-0 z-[100] flex ${currentPlan.v2 ? "items-end sm:items-center" : "items-center"} justify-center overflow-hidden bg-slate-950/40 p-2 backdrop-blur-sm sm:p-4`}>
+      <div role="dialog" aria-modal="true" aria-labelledby="paywall-title" className="flex max-h-[calc(100dvh-1rem)] h-[90dvh] w-full max-w-5xl flex-col overflow-hidden rounded-2xl border border-white/10 bg-white shadow-2xl sm:max-h-[calc(100dvh-2rem)] sm:rounded-3xl">
+        <header className="shrink-0 border-b border-slate-200 bg-white">
+          <div className="flex items-center gap-3 px-4 py-4 sm:px-6">
+            <PlanLogo plan={currentPlan.plan || "free"} alt="" className="h-10 w-10 shrink-0"/>
+            <div className="min-w-0">
+              <h3 id="paywall-title" className="text-lg font-bold leading-tight tracking-tight text-slate-950 sm:text-xl">{currentPlan.v2 ? "Plan and billing" : blocked ? "Upgrade required" : "Choose your plan"}</h3>
+              <p className="mt-1 text-xs font-medium text-slate-600">
+                {currentPlan.planName || "Free"}{currentPlan.accessStatus?.trialActive?" trial":" plan"}
+                {billingConfig && !resolvedBillingContext.loading && <> · {getCountryByCode(billingCountryCode)?.name} · {billingConfig.currency}</>}
+              </p>
+            </div>
+            {(!blocked || currentPlan.v2) && <button type="button" onClick={onClose} className="ml-auto grid h-11 w-11 shrink-0 place-items-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-900" aria-label="Close pricing"><X className="h-5 w-5"/></button>}
+          </div>
+          {currentPlan.v2 && <nav aria-label="Plan and billing" className="flex px-3 sm:gap-6 sm:px-6">
+            {["Plans","Compare","Usage"].map(item=><button key={item} type="button" aria-pressed={view===item}
+              onClick={()=>{setView(item);bodyRef.current?.scrollTo(0,0)}}
+              className={"min-h-11 flex-1 border-b-2 px-2 text-sm font-semibold transition-colors sm:flex-none "+(view===item?"border-[#1749d8] text-[#1749d8]":"border-transparent text-slate-500 hover:text-slate-900")}>{item}</button>)}
+          </nav>}
+        </header>
+        <div ref={bodyRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-5">
+          {!currentPlan.v2 && blocked && <p className="mb-3 text-sm">{safeBlockReason}</p>}
           {currentPlan?.active && !currentPlan.v2 && (
             <CurrentPlanCard planName={currentPlan.planName} benefits={activePlan?.included || []} startedAt={currentPlan.startedAt} expiresAt={currentPlan.expiresAt} />
           )}
-          <p className="mb-3 text-center text-xs text-slate-500">{resolvedBillingContext.loading ? "Verifying workspace billing country and currency…" : `Billing country: ${getCountryByCode(billingCountryCode)?.name || "Not resolved"} · ${billingConfig?.currency || "Currency not resolved"}`}</p>
+          {billingMessage && <p role="status" className="text-center text-xs text-slate-500">{billingMessage}</p>}
           {!resolvedBillingContext.loading && !billingConfig && <p role="alert" className="mb-4 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs leading-5 text-amber-800">Workspace country and currency could not be verified. Plivex has not substituted Indian pricing. Confirm the workspace country and base currency before choosing a paid plan.</p>}
-          {currentPlan.v2 ? <PlanOptions refresh={currentPlan.refreshAccessStatus} country={billingCountryCode} locale={billingLocale} checkout={checkout}
-            access={currentPlan.accessStatus} busy={checkoutLoading} reason={safeBlockReason}/> : <>
+          {currentPlan.v2 ? <>
+            {view==="Compare" && <Comparison country={billingCountryCode}/>}
+            {view==="Usage" && <Usage access={currentPlan.accessStatus}/>}
+            <div hidden={view!=="Plans"}><PlanOptions separateViews refresh={currentPlan.refreshAccessStatus} country={billingCountryCode} locale={billingLocale} checkout={checkout}
+            access={currentPlan.accessStatus} busy={checkoutLoading} reason={safeBlockReason}/></div>
+          </> : <>
           {billingConfig && <div className="mb-4 flex items-center justify-center gap-2 rounded-xl bg-slate-100 p-1">
             <button onClick={() => setBilling("monthly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "monthly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Monthly</button>
             {billingConfig.yearly && <button onClick={() => setBilling("yearly")} className={`rounded-lg px-4 py-2 text-xs font-bold ${billing === "yearly" ? "bg-white text-[#1749D8] shadow-sm" : "text-slate-500"}`}>Yearly</button>}
@@ -534,7 +552,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
           {notice && <p className="mb-3 rounded-lg border border-rose-200 bg-rose-50 p-3 text-xs leading-5 text-rose-700" role="alert">{notice}</p>}
         </div>
 
-        <div className="shrink-0 border-t border-[#E5E7EB] bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
+        {!currentPlan.v2 && <div className="shrink-0 border-t border-[#E5E7EB] bg-white px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:py-4">
           {blocked ? (
             safeBlockReason.startsWith("Your plan limit has been exceeded:") ? (
               <p className="text-center text-[12px] font-semibold text-amber-700">Upgrade your plan to unlock Plivex again.</p>
@@ -544,7 +562,7 @@ function PaywallModal({ blocked, blockReason = "", resumeInvoiceDownload = false
           ) : (
             <button onClick={onClose} className="flex min-h-11 w-full items-center justify-center gap-2 rounded-xl border border-[#E5E7EB] bg-white text-[13px] font-bold text-slate-600 hover:bg-slate-50"><X className="h-4 w-4" />Close pricing · Maybe later</button>
           )}
-        </div>
+        </div>}
       </div>
       {showBillingCountryPrompt && (
         <div className="fixed inset-0 z-[150] flex items-center justify-center overflow-y-auto bg-[#171329]/70 p-3 backdrop-blur-lg" role="dialog" aria-modal="true" aria-labelledby="billing-country-title">

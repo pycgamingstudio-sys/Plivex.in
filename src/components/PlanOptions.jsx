@@ -1,9 +1,11 @@
+import {ChartNoAxesCombined, Layers, Minus, Plus, ShoppingBag, Sparkles, Users} from "lucide-react";
+import UsageMeter from "./UsageMeter";
 import PayrollDemo from "./workspace/payroll/PayrollDemo";
 import SubscriptionChanges from "./SubscriptionChanges";
 import PlanLogo from "@/components/PlanLogo";
 import { useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { audit, availability, limits, markets, meter, minimum, monthly, names, price, support, tiers } from "@/lib/billing/registry.mjs";
+import { audit, availability, limits, markets, minimum, monthly, names, price, support, tiers } from "@/lib/billing/registry.mjs";
 import { formatPlanPrice } from "@/global/billing/pricing.js";
 
 const benefits = [
@@ -16,7 +18,7 @@ const benefits = [
 const count = n => n === -1 ? "Unlimited" : n == null ? "Custom" : n.toLocaleString("en");
 const action = "mt-auto flex min-h-11 items-center justify-center rounded-xl bg-blue-700 px-3 text-sm font-semibold text-white disabled:bg-slate-400";
 
-export default function PlanOptions({country, locale, checkout, busy, access, reason, refresh}) {
+export default function PlanOptions({country, locale, checkout, busy, access, reason, refresh, separateViews=false}) {
   const [period, setPeriod] = useState(access?.planId?.endsWith("_yearly")?"yearly":"monthly");
   const preview=useRef(null);
   const [billing,setBilling]=useState(null);
@@ -43,7 +45,7 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
     }}>{i===0?"Review cancellation":(i>tiers.indexOf(access.plan)?"Upgrade to ":"Downgrade to ")+names[i]}</button>;
   };
   const focused=required>0 && (!paid || required>tiers.indexOf(access.plan)) && !compare && !access?.features?.[reason];
-  return <section className="space-y-4 py-4 text-slate-800">
+  return <section className="space-y-4 text-slate-800">
     {paid && checkout && <SubscriptionChanges preview={preview} access={access} onStatus={setBilling} key={[access.workspaceId,country,access.planId,access.expiresAt].join("/")} country={country} locale={locale} refresh={refresh}/>}
     {resource && <div role="status" className="rounded-2xl border border-amber-200 bg-amber-50 p-4">
       <strong>{metrics[resource]||resource.replaceAll("_"," ")} · Allowance reached</strong>
@@ -74,10 +76,10 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
     <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
       {tiers.slice(0,4).map((tier,i)=>{
         const offer=price(country,tier,period);
-        return <article key={tier} className={"flex flex-col gap-3 rounded-2xl border bg-white p-4 "+((access?.plan===tier || (!access && i===2))?"border-blue-600 shadow-sm":"border-slate-200")}>
+        return <article key={tier} className={"flex flex-col gap-3 rounded-2xl border bg-white p-5 text-left shadow-sm "+((access?.plan===tier || (!access && i===2))?"border-blue-500 ring-2 ring-blue-100":"border-slate-200")}>
           <h3 className="flex items-center gap-3 text-lg font-bold"><PlanLogo plan={tier} alt="" className="h-12 w-12"/>{names[i]}</h3>
-          <p className="text-xl font-bold">{formatPlanPrice(offer?.amountMinor ?? 0,market[0],locale)}<span className="text-xs font-normal"> / {annual?"year":"month"}</span></p>
-          <ul className="space-y-2 text-sm">
+          <p className="text-2xl font-bold tracking-tight">{formatPlanPrice(offer?.amountMinor ?? 0,market[0],locale)}<span className="text-xs font-normal"> / {annual?"year":"month"}</span></p>
+          <ul className="space-y-2 text-sm leading-5 text-slate-600">
             <li>{limits.team_members[i]} user{limits.team_members[i]===1?"":"s"} · {limits.accountants[i]} accountant seat{limits.accountants[i]===1?"":"s"}</li>
             <li>{count(limits.documents[i])} documents / month</li>
             <li>{count(limits.nova[i])} Nova messages / month</li>
@@ -85,7 +87,7 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
             <li>{limits.storageGB[i]} GB storage</li>
             {benefits.filter(([k])=>i>=minimum[k] && availability(k,country)!=="Coming soon").map(([k,label])=>
               <li key={k}>{label}{availability(k,country)==="Beta"?" · Beta":""}</li>)}
-            {i===3 && <li className="rounded-lg bg-red-50 p-2 font-medium text-red-900">Up to {limits.employees[i]} employees · {availability("payroll",country)==="Beta"?"Payroll and payslips in beta":"Payroll coming soon"}</li>}
+            {i===3 && <li className="rounded-lg bg-blue-50 p-2 font-medium text-blue-900">Up to {limits.employees[i]} employees · {availability("payroll",country)==="Beta"?"Payroll and payslips in beta":"Payroll coming soon"}</li>}
             <li>{support[i]}</li>
           </ul>
           {!checkout ? <Link className={action} to={"/register?country="+country+"&plan="+(offer?.id||"free")}>Get {names[i]}</Link>
@@ -102,26 +104,26 @@ export default function PlanOptions({country, locale, checkout, busy, access, re
     <p className="text-xs text-slate-600">New workspaces get 14 days of Pro without a card. Unlimited usage is subject to fair use. WhatsApp credits are separate.</p>
     <p className="text-xs text-slate-600">Roadmap · Bank feeds, SAML and OIDC{country==="IN"?", live IRN and e-way submission":", return filing files"}{availability("payroll",country)==="Coming soon"?", payroll":""}</p>
     <p className="rounded-xl bg-slate-50 p-3 text-sm">Payroll and payslips · Business and Enterprise · {availability("payroll",country)==="Beta" ? "Beta in this country. Payroll rules are subject to review." : "Coming soon in this country. Payroll calculations are unavailable."}</p>
-    <Comparison country={country}/>
-    {access?.planVersion===2 && <Usage access={access}/> }
+    {!separateViews && <Comparison country={country}/>}
+    {!separateViews && access?.planVersion===2 && <Usage access={access}/> }
     </>}
   </section>;
 }
 
-function Usage({access}) {
-  return <section className="rounded-2xl border p-4 text-sm">
-    <h3 className="font-semibold">Workspace usage</h3>
-    {Object.entries(access.usage || {}).map(([key,used])=>{
-      if (!Object.hasOwn(limits,key)) return null;
-      const cap=access.limits[key];
-      if (cap===-1) return <p key={key} className="mt-3 capitalize">{key.replaceAll("_"," ")} · {used} · Unlimited</p>;
-      if (!cap || cap<0) return null;
-      const {remaining,warning}=meter(cap,used,monthly.includes(key));
-      return <div key={key} className="mt-3">
-        <div className="flex justify-between"><span className="capitalize">{key.replaceAll("_"," ")}</span><span>{used} / {cap}</span></div>
-        <progress className="w-full accent-blue-700" value={Math.min(used,cap)} max={cap}/>
-        {warning && <p className="text-amber-800" role="status">{remaining ? remaining+" left including any grace." : "Creation paused. Existing records remain available."} Upgrade, request a pack{monthly.includes(key)?" or wait for reset":""}.</p>}
-      </div>;
+export function Usage({access}) {
+  const keys=Object.keys(metrics).filter(key=>Object.hasOwn(access.usage||{},key) &&
+    (access.limits?.[key]>0 || access.limits?.[key]===-1));
+  return <section className="space-y-5 text-left text-slate-900">
+    <h3 className="text-lg font-bold tracking-tight">Workspace usage</h3>
+    {!keys.length && <p className="text-sm text-slate-600">No usage data available yet.</p>}
+    {["Monthly usage","Workspace capacity"].map((title,index)=>{
+      const rows=keys.filter(key=>monthly.includes(key)===(index===0));
+      return rows.length>0 && <section key={title}>
+        <h4 className="border-b border-slate-200 pb-2 text-xs font-semibold uppercase tracking-wider text-slate-500">{title}</h4>
+        <div className="grid items-start gap-x-10 sm:grid-cols-2">
+          {rows.map(key=><UsageMeter compact key={key} resource={key} label={metrics[key].replace(" / month","")} usage={access.usage} limits={access.limits}/>)}
+        </div>
+      </section>;
     })}
   </section>;
 }
@@ -159,13 +161,22 @@ const metrics = {
   rules:"Automation rules", runs:"Automation runs / month", storageGB:"Vault storage (GB)", views:"Saved views per list",
   reports:"Custom reports", csvRows:"CSV import rows", pins:"Pinned apps",
 };
-function Comparison({country}) {
-  return <div className="space-y-2">
+const categoryIcons=[Layers,Users,ShoppingBag,ChartNoAxesCombined,Sparkles];
+export function Comparison({country}) {
+  return <div className="space-y-2 text-left text-slate-900">
     <h3 className="text-lg font-bold">Compare all five plans</h3>
     <p className="text-sm text-slate-600">Every plan includes data export, two-factor login, Hindi and English, dark mode and Nova. Accountant seats are for accounting only.</p>
-    {[[ "Workspace limits and support",null ], ...groups].map(([title,rows])=>
-      <details key={title} className="rounded-xl border border-slate-200 bg-white">
-        <summary className="cursor-pointer p-4 text-sm font-semibold">{title}</summary>
+    <div className="divide-y divide-slate-100 border-y border-slate-200">
+    {[[ "Workspace limits and support",null ], ...groups].map(([title,rows],index)=>{
+      const Icon=categoryIcons[index]||Layers;
+      return <details key={title} className="group min-w-0 bg-white">
+        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-3 py-3 text-sm font-semibold leading-5 hover:text-blue-700 group-open:text-blue-700 [&::-webkit-details-marker]:hidden">
+          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-blue-50 text-blue-700"><Icon className="h-[18px] w-[18px]" aria-hidden/></span>
+          {title}
+          <Plus className="ml-auto h-4 w-4 shrink-0 text-slate-500 group-open:hidden" aria-hidden/>
+          <Minus className="ml-auto hidden h-4 w-4 shrink-0 group-open:block" aria-hidden/>
+        </summary>
+        <p className="pb-2 text-xs text-slate-500 sm:hidden">Swipe across the table to see all five plans.</p>
         <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={title}>
           <table className="w-full min-w-[660px] text-center text-sm">
             <thead className="bg-slate-50"><tr><th scope="col" className="sticky left-0 bg-slate-50 p-3 text-left">Feature</th>
@@ -176,14 +187,15 @@ function Comparison({country}) {
               return <tr className="border-t border-slate-100" key={key}>
                 <th scope="row" className="sticky left-0 w-40 bg-white p-3 text-left font-medium">{label}{status==="Beta" && rows && <span className="ml-1 text-xs text-blue-700">Beta</span>}</th>
                 {tiers.map((tier,i)=><td key={tier} className="p-2">
-                  {rows ? i>=minimum[key] ? <span className="font-semibold text-emerald-700">Yes</span> : <span aria-label="Unavailable">—</span>
+                  {rows ? i>=minimum[key] ? <span className="font-semibold text-blue-700">Yes</span> : <span aria-label="Unavailable">—</span>
                     : key==="support" ? support[i] : key==="audit" ? audit[i] : key==="templates" && i>=2 ? (i===2?"All":"All + custom") : count(limits[key][i])}
                 </td>)}
               </tr>;
             })}</tbody>
           </table>
         </div>
-      </details>)}
+      </details>;})}
+    </div>
   </div>;
 }
 
