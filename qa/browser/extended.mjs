@@ -26,6 +26,14 @@ export async function payroll(p,o,r,check){
    await click(line,'Add band')
    await line.getByLabel('Up to gross').first().fill('5000')
    await line.getByLabel('Rate %').first().fill('10')
+   const end=form.locator('[name=end]')
+   for(const [month,reason] of [['2026-12',/before the first/],['2028-01',/up to 12/]]){
+    await end.fill(month)
+    await click(form,'Submit schedule for review')
+    await form.getByRole('alert').filter({hasText:reason}).waitFor()
+   }
+   await end.fill('2027-12')
+   r.invalidPeriods='blocked'
    await click(form,'Submit schedule for review')
    await p.getByText('Schedule saved for independent accountant review.',{exact:true}).waitFor({timeout:7000})
    await p.reload()

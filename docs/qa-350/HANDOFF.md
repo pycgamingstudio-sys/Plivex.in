@@ -141,3 +141,5 @@ Dec 26 · Main Workspace overview passed run 51072192756. NEXT STEP check hub na
 PR #500 live. Run 51917092364 passed including India JSON, import, worksheet. NEXT STEP retest phone skip and new-tab recovery in seven markets.
 
 51918740212: 7/7 skip, new tab, invited peers, mobile hub, India GSTR-1/2B/3B passed. CA and AU Sales customer not visible within 6500 ms. NEXT STEP record sales latency while keeping amount and customer mandatory.
+
+Dec 26 · NEXT STEP inspect mobile HR persistence and payroll period rejection, then verify release branch separately. No new tax assumptions.

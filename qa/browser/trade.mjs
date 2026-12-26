@@ -1,3 +1,4 @@
+import {hrFlows} from './hr.mjs'
 import {readPlans} from './access.mjs'
 import {payroll,extended} from './extended.mjs'
 import {customerWork} from './customer-work.mjs'
@@ -305,6 +306,7 @@ async function people(p,o,r,confirmation){
  })
 
   assert.equal(r.hr,'pass')
+  await hrFlows(p,o,r,check)
   await p.goto(o+'/workspace/payroll')
   await p.getByRole('heading',{name:/Employee payroll|Payroll · .*Beta/i}).first().waitFor({timeout:9500})
   await p.screenshot({path:'qa-results/'+r.id+'-enterprise.png',fullPage:true})
