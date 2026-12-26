@@ -22,7 +22,7 @@ function Line({side,name}){
     {count>0&&<button className={button} type="button" onClick={()=>setCount(count-1)}>Remove last band</button>}
   </div>;
 }
-export default function PaySchedules({spec,data,workspace,current,refresh,busy,currency}){
+export default function PaySchedules({spec,data,workspace,current,refresh,busy,currency,reviewOnly=false}){
   const [rows,setRows]=useState(null),[status,setStatus]=useState(""),[pending,setPending]=useState(false);
   async function apply(op,args,form){
     if(busy||pending)return;
@@ -65,13 +65,14 @@ export default function PaySchedules({spec,data,workspace,current,refresh,busy,c
         <button className={button} disabled={busy||pending}>Submit schedule for review</button>
       </form>
     </details>}
-    <p role="status">{status}</p>
+    <p role="status">{pending?"Loading schedules…":status}</p>
+    {rows?.length===0&&<p>No active schedules.</p>}
     {rows?.map(s=><details key={s.id}><summary>{s.name} · {s.region} · {s.starts.slice(0,7)} – {s.ends.slice(0,7)} · {s.verified?"Approved":"For review"}</summary>
       <p>{s.rules.basis}</p>
       <p>Gross {s.totals.gross} · Net {s.totals.net} · Employer contributions {s.totals.employer}</p>
       {["employee","employer"].map(side=><section key={side}><strong>{side}</strong>{Object.entries(s.rules[side]).map(([name,line])=><p key={name}>{name} · Fixed {line.fixed}{line.bands.map(b=>" + "+b.rate+"% up to "+b.to).join("")} = {s.totals.components[side+" · "+name]}</p>)}</section>)}
       {s.canVerify&&!s.verified&&<button disabled={pending||busy} className={button} onClick={()=>apply("approve",{id:s.id})}>Approve schedule</button>}
-      <button disabled={pending||busy} className={button} onClick={()=>apply("stop",{id:s.id})}>Stop future use</button>
+      {!reviewOnly&&<button disabled={pending||busy} className={button} onClick={()=>apply("stop",{id:s.id})}>Stop future use</button>}
     </details>)}
   </details>;
 }

@@ -54,7 +54,17 @@ Deno.serve(async (req: Request) => {
     if (profileError) return jsonResponse({ error: "Could not load profile" }, 500, origin);
     if (profile?.workspace_id && profile.workspace_id !== invite.workspace_id) {
       const ownWorkspace = `WS-${auth.user.id.toUpperCase()}`;
+      // Registration creates a personal placeholder before the invite can be applied.
+      // Only a new account created for this invitation may join from an unset country.
       let blocked = !allowRebind;
+      if (blocked && profile.workspace_id === ownWorkspace && profile.role === "admin"
+          && Date.parse(auth.user.created_at) >= Date.parse(invite.created_at)
+          && Date.now() - Date.parse(auth.user.created_at) < 24 * 60 * 60 * 1000) {
+        const {data: settings, error: settingsError} = await auth.admin.from("workspace_settings")
+          .select("country_code").eq("workspace_id", ownWorkspace).maybeSingle();
+        if (settingsError) return jsonResponse({ error: "Cannot confirm workspace setup" }, 500, origin);
+        blocked = !!settings?.country_code;
+      }
       if (!blocked && profile.workspace_id === ownWorkspace) {
         const { count, error } = await auth.admin.from("workspace_members").select("id", { count: "exact", head: true })
           .eq("workspace_id", ownWorkspace).eq("owner_id", auth.user.id).neq("user_id", auth.user.id).neq("status", "removed");
@@ -64,7 +74,7 @@ Deno.serve(async (req: Request) => {
       if (blocked) return jsonResponse({ error: "User already bound to another workspace" }, 409, origin);
     }
 
-    // This endpoint uses service-role writes, which bypass row triggers.
+    // Check before claiming the invitation. Database guards still apply to writes.
     // Re-check feature and quota at acceptance time to close the invite race.
     const { data: teamAllowed, error: featureError } = await auth.admin.rpc("plan_feature_allowed", {
       p_workspace_id: invite.workspace_id,
@@ -74,15 +84,27 @@ Deno.serve(async (req: Request) => {
     if (!teamAllowed) return jsonResponse({ error: "PLAN_FEATURE_LOCKED|team|pro" }, 403, origin);
     const { data: plan, error: planError } = await auth.admin.rpc("current_plan", { p_workspace_id: invite.workspace_id });
     if (planError || !plan) return jsonResponse({ error: "Could not verify workspace plan" }, 500, origin);
-    const { data: quota, error: quotaError } = await auth.admin.from("plan_limits")
-      .select("max_count").eq("plan", plan).eq("resource", "team_members").maybeSingle();
-    if (quotaError || !quota) return jsonResponse({ error: "Could not verify team quota" }, 500, origin);
-    const { count: activeCount, error: countError } = await auth.admin.from("workspace_members")
-      .select("id", { count: "exact", head: true }).eq("workspace_id", invite.workspace_id)
-      .in("status", ["accepted", "active"]).neq("user_id", invite.owner_id);
-    if (countError) return jsonResponse({ error: "Could not verify active team members" }, 500, origin);
-    if (quota.max_count <= 0 || (activeCount || 0) >= quota.max_count) {
-      return jsonResponse({ error: `PLAN_LIMIT_REACHED|team_members|${quota.max_count}|${plan}` }, 409, origin);
+    // V2 has independent accountant seats. The database reserves pending seats on insert.
+    const { data: access, error: accessError } = await auth.admin.rpc("get_access_status", { p_workspace_id: invite.workspace_id });
+    if (accessError || !access) return jsonResponse({ error: "Could not verify team access" }, 500, origin);
+    const v2 = access.planVersion === 2;
+    const resource = v2 && invite.role === "accountant" ? "accountants" : "team_members";
+    let limit = access.limits?.[resource];
+    if (!v2) {
+      const { data: quota, error: quotaError } = await auth.admin.from("plan_limits")
+        .select("max_count").eq("plan", plan).eq("resource", "team_members").maybeSingle();
+      if (quotaError || !quota) return jsonResponse({ error: "Could not verify team quota" }, 500, origin);
+      limit = quota.max_count;
+    }
+    if (!Number.isSafeInteger(limit) || limit < -1) return jsonResponse({ error: "Could not verify team quota" }, 500, origin);
+    let members = auth.admin.from("workspace_members").select("id", { count: "exact", head: true })
+      .eq("workspace_id", invite.workspace_id).in("status", ["accepted", "active"]).neq("user_id", invite.owner_id);
+    if (v2) members = resource === "accountants" ? members.eq("role","accountant") : members.neq("role","accountant");
+    const { count: activeCount, error: countError } = await members;
+    if (countError || activeCount == null) return jsonResponse({ error: "Could not verify active team members" }, 500, origin);
+    const occupied = activeCount + (v2 && resource === "team_members" ? 1 : 0);
+    if (!(v2 && limit === -1) && occupied >= limit) {
+      return jsonResponse({ error: `PLAN_LIMIT_REACHED|${resource}|${limit}|${plan}` }, 409, origin);
     }
 
     const now = new Date().toISOString();

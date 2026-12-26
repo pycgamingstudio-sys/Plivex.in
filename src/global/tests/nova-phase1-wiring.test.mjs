@@ -75,12 +75,12 @@ test("sales summary keeps currencies separate in chat tables", () => {
 });
 
 
-test("Global Nova overview resolves the linked Global workspace UUID", () => {
+test("Nova overview and forecast use the same Main Workspace ID", () => {
   const overview = read("../../nova/plivexOverview.js");
-  assert.match(overview, /legacy_global_workspace_id/);
-  assert.match(overview, /loadGlobalOverview\(settings\?\.legacy_global_workspace_id\)/);
-  assert.match(overview, /p_workspace_id: globalWorkspaceId/);
-  assert.doesNotMatch(overview, /global_workspace_nova_analytics.*p_workspace_id: workspaceId/);
+  assert.doesNotMatch(overview, /legacy_global_workspace_id|global_workspace_nova_analytics|loadGlobalOverview/);
+  assert.match(overview, /if \(!workspaceId\) throw/);
+  assert.match(overview, /supabase\.rpc\("get_nova_overview", \{ p_workspace_id: workspaceId \}\)/);
+  assert.match(overview, /main_workspace_cashflow_forecast", \{ p_workspace_id: workspaceId/);
 });
 
 test("Nova Phase 1B home renders a real-data briefing and branded workspace header", () => {

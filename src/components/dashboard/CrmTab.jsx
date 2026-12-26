@@ -79,7 +79,7 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     const n = clientModal.id ? clients.map((c) => (c.id === clientModal.id ? { ...entry, id: clientModal.id } : c)) : [{ ...entry, id: genId("client") }, ...clients];
     persistClients(n); setClientModal(null);
   };
-  const saveLead = (entry) => {
+  const saveLead = async (entry) => {
     if (!entry.name.trim()) { toast({ title: "Lead name required", description: "Enter a lead name.", variant: "destructive" }); return; }
     if (entry.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(entry.email.trim())) { toast({ title: "Invalid lead email", description: "Enter a valid lead email address.", variant: "destructive" }); return; }
     if (entry.value !== "" && (!Number.isFinite(Number(entry.value)) || Number(entry.value) < 0)) { toast({ title: "Invalid lead value", description: "Lead value must be a valid non-negative amount.", variant: "destructive" }); return; }
@@ -90,7 +90,15 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
       + (Number(entry.value) > 0 ? 20 : 0) + (entry.nextFollowUpAt ? 10 : 0));
     const nextFollowUpAt = entry.nextFollowUpAt ? new Date(entry.nextFollowUpAt).toISOString() : null;
     const createdAt = new Date().toISOString();
-    persistLeads([{ ...entry, currencyCode, nextFollowUpAt, score, id: genId("lead"), stage: "New Lead", value: Number(entry.value) || 0, lostReason: "", activityTimeline: [{ at: createdAt, type: "created", label: "Lead created in CRM" }] }, ...leads]);
+    const id = genId("lead");
+    saveList(KEYS.leads, [{ ...entry, currencyCode, nextFollowUpAt, score, id, stage: "New Lead", value: Number(entry.value) || 0, lostReason: "", activityTimeline: [{ at: createdAt, type: "created", label: "Lead created in CRM" }] }, ...leads]);
+    // Keep the form open until the server has assigned a durable record ID.
+    const saved = await persistedRecordId(id);
+    if (!saved) {
+      toast({ title: "Lead could not be saved", description: "Check your connection and try again.", variant: "destructive" });
+      return;
+    }
+    setLeads(loadList(KEYS.leads));
     setLeadModal(false);
   };
   const moveLead = async (id, stage) => {
@@ -321,7 +329,14 @@ function ClientModal({ value, onClose, onSave, registrationLabel = "Tax registra
   );
 }
 
-function LeadModal({ currencyCode, onClose, onSave }) {
+function LeadModal({ currencyCode, onClose: close, onSave }) {
+  const [saving, setSaving] = useState(false);
+  const onClose = () => { if (!saving) close(); };
+  const submit = async () => {
+    if (saving) return;
+    setSaving(true);
+    try { await onSave(form); } finally { setSaving(false); }
+  };
   const [form, setForm] = useState(blankLead);
   const set = (k, v) => setForm((f) => ({ ...f, [k]: v }));
   return (
@@ -344,7 +359,7 @@ function LeadModal({ currencyCode, onClose, onSave }) {
           </div>
         </div>
         <footer className="flex shrink-0 justify-end gap-2 border-t border-slate-100 bg-white px-4 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-5">
-          <button type="button" onClick={onClose} className={btnGhost}>Cancel</button><button type="button" onClick={() => onSave(form)} className={`relative pe-10 ${btnAccent}`}>Save lead<PlanFeatureIcon feature="lead_pipeline" /></button>
+          <button type="button" onClick={onClose} className={btnGhost}>Cancel</button><button type="button" disabled={saving} onClick={submit} className={`relative pe-10 ${btnAccent}`}>{saving ? "Saving…" : "Save lead"}<PlanFeatureIcon feature="lead_pipeline" /></button>
         </footer>
       </section>
     </div>

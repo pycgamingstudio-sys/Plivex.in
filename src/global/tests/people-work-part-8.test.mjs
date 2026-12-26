@@ -58,7 +58,7 @@ test("the final audit does not advertise unsupported payroll or workflow capabil
   ]) assert.ok(audit.includes(boundary), `missing explicit limitation: ${boundary}`);
 });
 
-test("the Part 8 blueprint is available as a premium, navigable workspace hub", () => {
+test("the hub links six tools without internal release instructions", () => {
   for (const path of [
     "/team-management",
     "/workspace/hr",
@@ -72,8 +72,9 @@ test("the Part 8 blueprint is available as a premium, navigable workspace hub", 
     "Final acceptance gate",
     "Release and production boundary",
     "One workforce. Six connected capabilities.",
-  ]) assert.ok(peopleWorkPage.includes(heading), `hub is missing blueprint content: ${heading}`);
-  assert.ok(peopleWorkPage.includes('to: "/workspace/messages"'));
-  assert.match(peopleWorkPage, /<details/);
+  ]) assert.ok(!peopleWorkPage.includes(heading), `internal heading exposed: ${heading}`);
+  assert.ok(peopleWorkPage.includes('"/workspace/messages"'));
+  assert.match(peopleWorkPage, /<Link key=\{to\} to=\{to\}/);
+  assert.match(peopleWorkPage, /without a login/);
   assert.match(peopleWorkPage, /focus-visible:outline/);
 });

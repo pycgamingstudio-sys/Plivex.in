@@ -452,6 +452,8 @@ export default function Home() {
       await Promise.all(images.map((img) => img.decode?.().catch(() => undefined)));
       const qrImage = copy.querySelector('img[alt="UPI payment QR code"]');
       if (qrImage && !qrImage.naturalWidth) throw new Error("UPI QR image could not be loaded. Check your connection and retry the PDF.");
+      // The PDF adds a single plan-aware footer with the page number after pagination.
+      copy.querySelectorAll('[data-preview-footer]').forEach((node) => node.remove());
       await renderDocumentPages(pdf, copy, html2canvas);
     } finally {
       document.body.removeChild(stage);
