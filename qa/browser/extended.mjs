@@ -36,6 +36,16 @@ export async function payroll(p,o,r,check){
  })
 }
 export async function extended(p,o,r,check,confirmation){
+ await check(p,r,'hub',async()=>{
+  await p.goto(o+'/workspace/people-work')
+  const nav=p.getByRole('navigation',{name:'People & Work tools'})
+  await nav.waitFor()
+  assert.equal(await nav.locator('a').count(),6)
+  assert(!/production boundary|acceptance gate|green CI/i.test(await p.locator('body').innerText()))
+  assert(await nav.evaluate(n=>n.scrollWidth<=n.clientWidth+1))
+  await nav.getByRole('link',{name:/Human Resources/}).click()
+  await p.waitForURL('**/workspace/hr')
+ })
  await check(p,r,'stockEdit',async()=>{
   await p.goto(o+'/workspace/stock')
   const row=p.getByRole('row').filter({hasText:'Office Paper'}).filter({visible:true}).first()

@@ -136,3 +136,4 @@ NEXT STEP Inspect browser evidence, separate failures from untested features.
 NEXT STEP Inspect browser evidence, separate failures from untested features.
 
 ab2fdc91 run 51055944089 passed main trade, accounting, payroll schedule, and privacy. Nova blocked outside India. Free/Plus chat choices still open. NEXT STEP Require all seven Main Workspace overviews with actual sales before promotion. No billing change.
+Dec 26 · Main Workspace overview passed run 51072192756. NEXT STEP check hub navigation and onboarding on the isolated runner before release. Keep fixtures off main.
