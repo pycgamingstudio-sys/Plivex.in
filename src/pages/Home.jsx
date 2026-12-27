@@ -1,3 +1,4 @@
+import { hasDraftContent, verifiedClient } from "@/lib/invoiceStart.mjs";
 import UsageMeter from "@/components/UsageMeter";
 import { renderDocumentPages } from "@/lib/documentPages";
 import { documentTax, indiaPreview } from "@/lib/documentTax";
@@ -541,11 +542,23 @@ export default function Home() {
     try { sessionStorage.removeItem("plivex:pendingDownload"); } catch { /* ignore */ }
     generatePdf();
   }, [isPremium]);
-  const newInvoice = () => startInvoice(null);
-  const startInvoice = (guide) => {
+  const [pendingStart, setPendingStart] = useState(null);
+  const newInvoice = () => requestStart(null);
+  const requestStart = intent => {
+    const client = intent ? verifiedClient(intent, user) : null;
+    if (intent && !client) {
+      notify("Please select the customer again in this workspace.", "error");
+      return;
+    }
+    if (hasDraftContent(invoice)) {
+      setMobileMenuOpen(false);
+      setPendingStart({ intent, owner: user.id, workspace: user.workspace_id });
+    } else startInvoice(null, client);
+  };
+  const startInvoice = (guide, client = null) => {
     if (!readyBase) return;
     const defaultCurrency = readyBase;
-    setInvoice(applyBusinessProfile({ ...initialInvoice, globalDraftRequestId: crypto.randomUUID(), currency: defaultCurrency, client: { ...initialInvoice.client, name: guide?.name || "" },
+    setInvoice(applyBusinessProfile({ ...initialInvoice, globalDraftRequestId: crypto.randomUUID(), currency: defaultCurrency, client: { ...initialInvoice.client, name: guide?.name || "", ...client },
       items: [{ ...initialInvoice.items[0], ...(guide ? {description:guide.item, quantity:"1", rate:guide.amount}:{}), id: `item-${Date.now()}` }] }));
     setErrors({});
     setMobileMenuOpen(false);
@@ -559,7 +572,7 @@ export default function Home() {
     consumed.current=location.key;
     const input=location.state.guide;
     const guide=acceptGuide(input,user);
-    if (!input) newInvoice();
+    if (!input) requestStart(location.state.invoiceClient ?? null);
     else if (guide) offerGuide(guide);
     navigate(location.pathname, { replace: true, state: null });
   }, [location.key, readyBase]);
@@ -770,6 +783,13 @@ export default function Home() {
   const activeDesign = !invoice.design || (isPremiumDesign(invoice.design) && !canAccess("premium_designs")) ? DEFAULT_DESIGN_ID : invoice.design;
   return (
     <div className={`app-shell flex bg-background ${isDark ? "dark" : ""}`}>
+      {pendingStart && <DraftChoice guided={false} dismiss={() => setPendingStart(null)} replace={() => {
+        setPendingStart(null);
+        if (pendingStart.owner !== user?.id || pendingStart.workspace !== user?.workspace_id) return;
+        const client = verifiedClient(pendingStart.intent, user);
+        if (pendingStart.intent && !client) return;
+        startInvoice(null, client);
+      }} />}
       {pendingGuide && <DraftChoice dismiss={()=>offerGuide(null)} replace={()=>{
         const verified=acceptGuide(pendingGuide,user);
         offerGuide(null);

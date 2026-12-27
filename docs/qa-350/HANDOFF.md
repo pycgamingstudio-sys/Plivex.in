@@ -155,3 +155,5 @@ Live metadata read-only confirmed nullable text billing_country_code. Isolated d
 51936894298 covered 438 directory link visits, not Quick Create. NEXT STEP reproduce the owner report via the 360px header action before the fix, then retest both direct entry and PDFs.
 
 PR #505 at 40e357d0. NEXT STEP compare 51964073143 to fixed mobile run, require direct reload, A4 and active currency as well as Quick Create. Never merge fixtures.
+
+51964242062 Quick Create passed on seven phones simulated in Chrome. NEXT STEP verify CRM keep/replace with distinct names and amounts, then Sales fresh draft on 360px. No browser fixtures in release.

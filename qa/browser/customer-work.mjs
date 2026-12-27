@@ -1,3 +1,4 @@
+import {verifyInvoiceStarts} from './invoice-starts.mjs'
 import assert from 'node:assert/strict'
 export async function customerWork(p,o,r,check){
  const click=name=>p.getByRole('button',{name:new RegExp(name,'i')}).filter({visible:true}).first().click({timeout:9500})
@@ -56,6 +57,7 @@ export async function customerWork(p,o,r,check){
    assert.equal(await status.inputValue({timeout:8000}),choice)
    r.taskStatus=choice
  })
+ await verifyInvoiceStarts(p,o,r,check)
  await check(p,r,'mobile',async()=>{
   await p.setViewportSize({width:360,height:800})
   await p.emulateMedia({reducedMotion:'reduce'})
