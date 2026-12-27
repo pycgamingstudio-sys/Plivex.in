@@ -79,3 +79,5 @@ Dec 26 · Mobile HR weekday picker preserves the existing comma-separated values
 PR 503 live at 857a2ea. 51932881394 passed seven countries including contracts and leave. NEXT STEP check 51936894298 for narrow layout and search regressions. No new country access or billing changes. Physical phone and live filing remain unverified.
 
 Dec 26 · Quick Create can overwrite initialized currency with an empty value on first mount. Delay route intent until workspace and profile agree. NEXT STEP compare mobile owner entry with direct load and PDF in isolated Chrome. Real owner phone unverified.
+
+Dec 27 · CRM wrote pendingClient to an unscoped key but the builder read a scoped key. Pass only editable contact fields through one-use route state, checking user and workspace. Keep or replace populated drafts. Sales New must not reopen an issued invoice. NEXT STEP gate on CI and 360px Chrome. Preserve quotation conversion and direct resume.

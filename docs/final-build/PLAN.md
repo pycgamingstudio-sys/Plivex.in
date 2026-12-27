@@ -10,3 +10,5 @@
 - Search for Hindi terms and GST return formats, clear the query, visit enabled links and check overflow in 360px browser viewports. Keep feature completeness separate from link reachability.
 
 - Require Quick Create from home and direct reload before invoice export in every country. Never infer the invoice currency from a billing default.
+
+- Keep/replace, customer prefill, Sales reset and reload must pass without crossing customer or document state.
