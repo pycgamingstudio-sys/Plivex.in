@@ -92,3 +92,5 @@ Dec 27 · #507. Live signed-in Vault showed an empty list. Banking gave a member
 CI 52077077732 asserted the obsolete blanket access warning. Replace that assertion with independent report state checks and a partial outage test. NEXT STEP rerun full CI.
 
 #507 deployed at 62b18b38, run 52079089821. Seven-country run 52077677229 passed mobile, bank guards, Vault list, HR and PDFs. Payroll stopped at Business gate. Email, reminder, publisher and insights returned 503 in isolation. Live retry exposed workspace_not_found handling for text IDs. Show scoped open invoices with due dates when both ledger reports lack a workspace. Never translate a workspace ID into an unrelated ledger. NEXT STEP verify full supplier and customer ledger mapping before certifying reconciliation.
+
+Dec 27 · Five explicit ledger links found. Keep open invoices separate. Text workspace reports require both local role and active ledger accounting access. Synthetic SQL checked USD 65 net payable and CAD 4.50 credit without a bill. NEXT STEP verify server migration, signed-in results and unlinked behavior. No automatic link creation or payment mutations.
