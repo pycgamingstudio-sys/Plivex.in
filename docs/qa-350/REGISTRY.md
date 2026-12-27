@@ -1,3 +1,3 @@
-# Registry replay
+# Registry and vault checks
 
-Local service connections use the foundation migration plus six metadata fields from the hosted schema. No credentials are read or inserted. This test does not certify provider connectivity or mirror provider policies. Destroy the isolated database after the run.
+Check POST operations separately. Only integrations.list can establish registry availability. A vault storage error blocks vault sign-off even if other stage3 operations succeed. Test server lacks object storage. No API responses are mocked.

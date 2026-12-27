@@ -1,15 +1,29 @@
 // Capture only names of selected columns and known error codes; no IDs or response bodies.
 export function diagnostics(page,result){
  page.on('response',async res=>{
+  const isStage3=new URL(res.url()).pathname==='/functions/v1/workspace-stage3' && res.request().method()==='POST'
+  let action
+  if(isStage3)try{action=res.request().postDataJSON()?.action}catch{}
   if(res.status()<400){
-   if(new URL(res.url()).pathname==='/functions/v1/workspace-stage3' && res.request().method()==='POST')result.registryResponse=res.status()
+   if(action==='integrations.list')result.registryResponse=res.status()
    return
   }
   const url=new URL(res.url())
   if(['/functions/v1/workspace-approvals','/functions/v1/get-team-presence','/functions/v1/workspace-stage3','/functions/v1/workspace-supplier-portal','/functions/v1/workspace-platform'].includes(url.pathname)){
    result.serviceProblems??={}
    result.serviceProblems[url.pathname.split('/').pop()]=res.status()
-   if(res.status()>=500)result.serviceHealth='failed'
+   if(res.status()>=500){
+    result.serviceHealth='failed'
+    if(isStage3){
+     let code
+     try{code=(await res.json()).error}catch{}
+     const reason=['STORAGE_UNAVAILABLE','INTEGRATION_REGISTRY_UNAVAILABLE','SERVICE_NOT_CONFIGURED'].includes(code)?code:'unknown'
+     const operation=['vault.list','integrations.list','vault.upload'].includes(action)?action:'other'
+     result.stage3Failures??={}
+     result.stage3Failures[operation]=reason
+     console.log('Stage3 result',result.id,operation,res.status(),reason)
+    }
+   }
   }
   if(!['/rest/v1/profiles','/functions/v1/workspace-records','/functions/v1/owner-controls'].includes(url.pathname))return
   const key=url.pathname.split('/').pop()
