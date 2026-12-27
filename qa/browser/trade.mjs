@@ -188,6 +188,12 @@ async function indiaSale(p,o,r){
  assert((await saved)?.ok(),'Seller GSTIN save failed')
  await p.goto(o+'/invoice-builder')
  await field('button-new-invoice-sidebar').filter({visible:true}).first().click({timeout:6500})
+ const replace=p.getByRole('dialog').getByRole('button',{name:'Replace draft',exact:true})
+ await replace.click({timeout:8000})
+ await replace.waitFor({state:'hidden'})
+ assert.equal(await field('input-invoice-number').inputValue(),'')
+ assert.equal(await field('input-client-name').inputValue(),'')
+ r.secondSaleFresh=true
  await field('input-business-name').fill('Orchid Supplies IN-01')
  await field('input-business-address').fill('18 Sample Road, Delhi')
  await field('input-gstin').fill(seller)
