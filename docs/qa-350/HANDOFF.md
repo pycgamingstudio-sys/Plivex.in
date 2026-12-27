@@ -176,3 +176,5 @@ Correction: 52050977944 confirmed the replay already contained all six columns. 
 52053348577 failed Storage migration on replay image. NEXT STEP use empty disposable database for object metadata in same localhost cluster. No bank uploads certified with separate database.
 
 Dec 27 · 52076913546 identified SQLSTATE 42P01 on unqualified buckets. Set the isolated database search path and schema usage. Retest #507 de0b8fa2c026d9feb81cf5e433bd2890ba9e3275 and Vault. No production writes. NEXT STEP verify report reads and storage separately.
+
+52077322112 confirmed storage.buckets exists, but SQLSTATE 42501. Configure service role privileges only within disposable qa_objects. NEXT STEP check bucket readiness and seven-country audit.

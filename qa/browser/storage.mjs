@@ -7,7 +7,7 @@ export async function startStorage(anon,service){
  assert(GITHUB_ACTIONS==='true' && PGHOST==='127.0.0.1' && PGDATABASE==='plivex_migration_replay' && PGPORT==='5434')
  // A freshly created storage DB avoids conflicting migration histories on the replay image.
  execFileSync('createdb',['-h','127.0.0.1','-p','5434','-T','template0','qa_objects'])
- execFileSync('psql',['-X','-h','127.0.0.1','-p','5434','-d','qa_objects','-v','ON_ERROR_STOP=1','-c','alter database qa_objects set search_path to storage,public,extensions; create schema if not exists auth; create table if not exists auth.users(id uuid primary key); create schema if not exists storage; grant usage on schema storage to service_role, authenticated, anon; create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;'])
+ execFileSync('psql',['-X','-h','127.0.0.1','-p','5434','-d','qa_objects','-v','ON_ERROR_STOP=1','-c','alter database qa_objects set search_path to storage,public,extensions; create schema if not exists auth; create table if not exists auth.users(id uuid primary key); create schema if not exists storage; grant usage on schema storage to service_role; alter default privileges in schema storage grant select,insert,update,delete on tables to service_role; alter default privileges in schema storage grant usage,select on sequences to service_role; create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;'])
  const settings={
   ANON_KEY:anon,SERVICE_KEY:service,PGRST_JWT_SECRET:QA_SECRET,AUTH_JWT_SECRET:QA_SECRET,
   POSTGREST_URL:'http://127.0.0.1:3000',
@@ -26,6 +26,9 @@ export async function startStorage(anon,service){
  for(let i=0;i<50;i++){
   const res=await fetch('http://127.0.0.1:5000/bucket',{headers:{Authorization:'Bearer '+service,apikey:service}}).catch(()=>null)
   if(res?.ok && Array.isArray(await res.json())){console.log('Isolated Storage API ready');return}
+  if(i===3 && res?.status===400){
+   execFileSync('psql',['-X','-h','127.0.0.1','-p','5434','-d','qa_objects','-v','ON_ERROR_STOP=1','-c','grant select,insert,update,delete on storage.buckets,storage.objects to service_role;'])
+  }
   if(i===49){
    console.log('Bucket schema',execFileSync('psql',['-X','-h','127.0.0.1','-p','5434','-d','qa_objects','-Atc',"select schemaname from pg_tables where tablename='buckets'"]).toString())
    const {spawnSync}=await import('node:child_process')
