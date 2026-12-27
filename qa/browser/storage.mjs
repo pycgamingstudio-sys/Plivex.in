@@ -1,0 +1,33 @@
+import {execFileSync} from 'node:child_process'
+import {setTimeout as sleep} from 'node:timers/promises'
+import assert from 'node:assert/strict'
+
+export async function startStorage(anon,service){
+ const {PGUSER,PGHOST,PGDATABASE,PGPORT,PGPASSWORD,QA_SECRET,GITHUB_ACTIONS}=process.env
+ assert(GITHUB_ACTIONS==='true' && PGHOST==='127.0.0.1' && PGDATABASE==='plivex_migration_replay' && PGPORT==='5434')
+ const settings={
+  ANON_KEY:anon,SERVICE_KEY:service,PGRST_JWT_SECRET:QA_SECRET,AUTH_JWT_SECRET:QA_SECRET,
+  POSTGREST_URL:'http://127.0.0.1:3000',
+  DATABASE_URL:'postgres://'+encodeURIComponent(PGUSER)+':'+encodeURIComponent(PGPASSWORD)+'@127.0.0.1:5434/plivex_migration_replay',
+  DATABASE_SEARCH_PATH:'storage,public', STORAGE_BACKEND:'file', FILE_STORAGE_BACKEND_PATH:'/var/lib/storage',
+  FILE_SIZE_LIMIT:'10485760',TENANT_ID:'stub', REGION:'local',GLOBAL_S3_BUCKET:'local',
+  ENABLE_IMAGE_TRANSFORMATION:'false', HOST:'127.0.0.1', PORT:'5000'
+ }
+ const docker=(args)=>execFileSync('docker',args,{env:{...process.env,...settings},stdio:'pipe'})
+ try{
+  docker(['run','--name','qa-object-storage','-d','--network','host','--tmpfs','/var/lib/storage',...Object.keys(settings).flatMap(k=>['-e',k]),'supabase/storage-api:v1.25.7'])
+ }catch(e){
+  throw new Error(/manifest unknown/i.test(String(e.stderr))?'Storage image unavailable':'Storage container did not start')
+ }
+ process.on('exit',()=>{try{docker(['rm','-f','qa-object-storage'])}catch{}})
+ for(let i=0;i<50;i++){
+  const res=await fetch('http://127.0.0.1:5000/bucket',{headers:{Authorization:'Bearer '+service,apikey:service}}).catch(()=>null)
+  if(res?.ok && Array.isArray(await res.json())){console.log('Isolated Storage API ready');return}
+  if(i===49){
+   const logs=docker(['logs','--tail','20','qa-object-storage']).toString()
+   const markers=logs.match(/permission denied|already exists|does not exist|authentication failed|ECONNREFUSED|Invalid JWT|migration failed|missing required|must be owner/ig)||[]
+   throw new Error('Storage readiness failed '+(res?.status||'offline')+' '+[...new Set(markers)].join(','))
+  }
+  await sleep(1000)
+ }
+}

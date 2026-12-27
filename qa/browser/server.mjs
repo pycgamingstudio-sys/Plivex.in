@@ -1,3 +1,4 @@
+import {startStorage} from './storage.mjs'
 import {createServer,request} from 'node:http'
 import {createHmac} from 'node:crypto'
 import {spawn,execFileSync} from 'node:child_process'
@@ -38,6 +39,8 @@ export async function start(){
    services.set('/functions/v1/'+name,port)
    spawn('deno',['run','--no-config','--allow-env','--allow-net=127.0.0.1',entry],{env:{...env,OWNER_AUTH_USER_ID:'00000000-0000-4000-8000-000000000091',SUPABASE_URL:origin,SUPABASE_ANON_KEY:anon,SUPABASE_SERVICE_ROLE_KEY:token('service_role')},stdio:['ignore','ignore','inherit']})
  }
+ await startStorage(anon,token('service_role'))
+ services.set('/storage/v1',5000)
  const observed=new Set()
  const gateway=createServer((req,res)=>{
    if(req.headers.host!=='127.0.0.1:5173'||(req.headers.origin && req.headers.origin!==origin)){res.writeHead(403).end();return}

@@ -170,3 +170,5 @@ Retest native file reset on empty state with original success-only request key c
 52049722885 showed stage3 HTTP 503 across seven workspaces. Six metadata fields missing from foundation replay confirmed present on hosted schema by read-only inspection. NEXT STEP verify actual registry HTTP status with local schema supplement. No provider or live changes.
 
 Correction: 52050977944 confirmed the replay already contained all six columns. Remove redundant supplement. NEXT STEP distinguish vault.list from integrations.list and retain failure gate for 5xx. Bank guard and layout checks passed all seven in 52049889914.
+
+52052319835 isolated vault.list STORAGE_UNAVAILABLE in 7/7 while integrations.list returned 200. NEXT STEP gate with ephemeral real Storage API and confirm private vault reads. No hosted writes.

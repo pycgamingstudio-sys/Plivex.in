@@ -5,6 +5,7 @@ export function diagnostics(page,result){
   let action
   if(isStage3)try{action=res.request().postDataJSON()?.action}catch{}
   if(res.status()<400){
+   if(action==='vault.list')result.vaultList=res.status()
    if(action==='integrations.list')result.registryResponse=res.status()
    return
   }
