@@ -81,3 +81,6 @@ PR 503 live at 857a2ea. 51932881394 passed seven countries including contracts a
 Dec 26 · Quick Create can overwrite initialized currency with an empty value on first mount. Delay route intent until workspace and profile agree. NEXT STEP compare mobile owner entry with direct load and PDF in isolated Chrome. Real owner phone unverified.
 
 Dec 27 · CRM wrote pendingClient to an unscoped key but the builder read a scoped key. Pass only editable contact fields through one-use route state, checking user and workspace. Keep or replace populated drafts. Sales New must not reopen an issued invoice. NEXT STEP gate on CI and 360px Chrome. Preserve quotation conversion and direct resume.
+
+
+Dec 27 · #506 deployed at 984706dd, Worker 52049386703, browser 52043401309. Bank date fields lacked names. Clear discarded file names and preserve retry on upload failure. NEXT STEP verify statement labels, rejected files and replacement previews at 360px on seven isolated countries. Real storage, phone, external delivery unverified.

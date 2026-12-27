@@ -12,3 +12,5 @@
 - Require Quick Create from home and direct reload before invoice export in every country. Never infer the invoice currency from a billing default.
 
 - Keep/replace, customer prefill, Sales reset and reload must pass without crossing customer or document state.
+
+- Verify statement dates, balances and file replacement on narrow screens independently of reconciliation and storage.
