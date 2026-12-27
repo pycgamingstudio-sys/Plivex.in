@@ -1,3 +1,4 @@
+import { clientIntent } from "@/lib/invoiceStart.mjs";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
 import { useAuth } from "@/lib/AuthContext";
 import { Fragment, useEffect, useMemo, useState } from "react";
@@ -125,7 +126,14 @@ export default function CrmTab({ intent, initialSub, onConsumeIntent }) {
     } catch (error) { toast({ title: "Lead conversion failed", description: error?.message || "Could not convert this lead. Please try again.", variant: "destructive" }); }
     finally { setConvertingLeadId(""); }
   };
-  const invoiceFor = (c) => { localStorage.setItem(KEYS.pendingClient, JSON.stringify({ name: c.name, company: c.company, email: c.email, phone: c.phone, gstin: c.gstin, address: c.address })); navigate("/invoice-builder"); };
+  const invoiceFor = (customer) => {
+    const invoiceClient = clientIntent(customer, user);
+    if (!invoiceClient) {
+      toast({ title: "Select a customer with a name before starting an invoice.", variant: "destructive" });
+      return;
+    }
+    navigate("/invoice-builder", { state: { newInvoice: true, invoiceClient } });
+  };
 
   const filteredClients = useMemo(() => clients.filter((c) => {
     const hay = `${c.name} ${c.company} ${c.email} ${c.phone} ${c.gstin}`.toLowerCase();
