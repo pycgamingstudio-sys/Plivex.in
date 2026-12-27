@@ -7,7 +7,7 @@ export async function startStorage(anon,service){
  assert(GITHUB_ACTIONS==='true' && PGHOST==='127.0.0.1' && PGDATABASE==='plivex_migration_replay' && PGPORT==='5434')
  // A freshly created storage DB avoids conflicting migration histories on the replay image.
  execFileSync('createdb',['-h','127.0.0.1','-p','5434','-T','template0','qa_objects'])
- execFileSync('psql',['-X','-h','127.0.0.1','-p','5434','-d','qa_objects','-v','ON_ERROR_STOP=1','-c','create schema if not exists storage; create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;'])
+ execFileSync('psql',['-X','-h','127.0.0.1','-p','5434','-d','qa_objects','-v','ON_ERROR_STOP=1','-c','create schema if not exists auth; create table if not exists auth.users(id uuid primary key); create schema if not exists storage; create schema if not exists extensions; create extension if not exists pgcrypto with schema extensions;'])
  const settings={
   ANON_KEY:anon,SERVICE_KEY:service,PGRST_JWT_SECRET:QA_SECRET,AUTH_JWT_SECRET:QA_SECRET,
   POSTGREST_URL:'http://127.0.0.1:3000',
@@ -27,7 +27,12 @@ export async function startStorage(anon,service){
   const res=await fetch('http://127.0.0.1:5000/bucket',{headers:{Authorization:'Bearer '+service,apikey:service}}).catch(()=>null)
   if(res?.ok && Array.isArray(await res.json())){console.log('Isolated Storage API ready');return}
   if(i===49){
-   const logs=execFileSync('docker',['logs','--tail','20','qa-object-storage'],{stdio:'pipe'}).toString()
+   const {spawnSync}=await import('node:child_process')
+   const logs=['qa-object-storage','plivex-global-candidate'].map(name=>{
+    const result=spawnSync('docker',['logs','--tail','100',name],{encoding:'utf8'})
+    return result.stdout+' '+result.stderr
+   }).join(' ').replaceAll('\\"','"')
+   console.log('Storage prerequisites',logs.match(/(?:relation|schema|role|column|function|extension|type) [a-z0-9_."(), ]{1,90}does not exist/ig)?.slice(-3))
    console.log('DB error codes',logs.match(/"code":"[A-Z0-9]{5}"/g)?.slice(-3),logs.match(/(?:relation|schema|role|column|function|extension) "[a-z0-9_.]+" (?:already exists|does not exist)/ig)?.slice(-3))
    const markers=logs.match(/permission denied|already exists|does not exist|authentication failed|ECONNREFUSED|Invalid JWT|migration failed|missing required|must be owner/ig)||[]
    throw new Error('Storage readiness failed '+(res?.status||'offline')+' '+[...new Set(markers)].join(','))
