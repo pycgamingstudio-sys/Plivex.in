@@ -67,3 +67,26 @@ Use feature/final-build only. Check head and hosted checks.
 Follow the newest NEXT STEP and commit tested batches.
 Never merge, deploy, log secrets or touch live providers.
 Skip plans and billing per owner. Update evidence and next step.
+
+Dec 26 · People & Work now explains invitation vs HR record. All six existing destinations retained. NEXT STEP verify 360px navigation and owner/invite flows on qa/seven-country-browser at 6c237f7c. Real phone unverified.
+
+PR #500 · Four obsolete source assertions replaced with Main Workspace RPC, hub navigation, internal copy exclusion and lead currency checks. NEXT STEP rerun CI and compare browser results.
+
+Dec 26 · Optional phone skip previously only cleared the field. It now validates tax details, clears the phone and advances using the same checkpoint as Continue. NEXT STEP verify run 51918740212 and PR checks. Physical devices unverified.
+
+Dec 26 · Mobile HR weekday picker preserves the existing comma-separated values. Monthly schedule preflight covers dates and increasing bands on both sides. No tax rule changes. NEXT STEP gate on 51930707617 and PR checks. Statutory accuracy, devices and external filings remain unverified.
+
+PR 503 live at 857a2ea. 51932881394 passed seven countries including contracts and leave. NEXT STEP check 51936894298 for narrow layout and search regressions. No new country access or billing changes. Physical phone and live filing remain unverified.
+
+Dec 26 · Quick Create can overwrite initialized currency with an empty value on first mount. Delay route intent until workspace and profile agree. NEXT STEP compare mobile owner entry with direct load and PDF in isolated Chrome. Real owner phone unverified.
+
+Dec 27 · CRM wrote pendingClient to an unscoped key but the builder read a scoped key. Pass only editable contact fields through one-use route state, checking user and workspace. Keep or replace populated drafts. Sales New must not reopen an issued invoice. NEXT STEP gate on CI and 360px Chrome. Preserve quotation conversion and direct resume.
+
+
+Dec 27 · #506 deployed at 984706dd, Worker 52049386703, browser 52043401309. Bank date fields lacked names. Clear discarded file names and preserve retry on upload failure. NEXT STEP verify statement labels, rejected files and replacement previews at 360px on seven isolated countries. Real storage, phone, external delivery unverified.
+
+The existing retry check requires clearing file, preview and request key together on success. Sync the native picker when file state becomes empty. NEXT STEP repeat CI and seven-country browser run.
+
+Dec 27 · #507. Live signed-in Vault showed an empty list. Banking gave a membership warning even before report results. Separate loading, denied access and retryable failures. Keep backend permissions unchanged. NEXT STEP verify hosted checks and seven-country Chrome including Vault. Physical device and bank upload still outstanding.
+
+CI 52077077732 asserted the obsolete blanket access warning. Replace that assertion with independent report state checks and a partial outage test. NEXT STEP rerun full CI.
