@@ -59,6 +59,7 @@ export async function finance(p,o,r,check,download,action,button){
   }
  }
  await check(p,r,'bank',async()=>{
+  await p.setViewportSize({width:360,height:800})
   await p.goto(o+'/platform/finance/bank-accounting')
   await p.getByPlaceholder('Bank name',{exact:true}).first().fill('Test Bank',{timeout:7500})
   await p.getByPlaceholder('Account name',{exact:true}).first().fill('Test Savings')
@@ -75,19 +76,22 @@ export async function finance(p,o,r,check,download,action,button){
   r.bank='preview'
   await check(p,r,'bankGuards',async()=>{
    const submit=p.getByRole('button',{name:'Import & suggest matches'}).first()
-   const dates=submit.locator('xpath=ancestor::form').locator('input[type=date]')
-   await dates.nth(0).fill('2026-11-30')
-   await dates.nth(1).fill('2026-11-01')
+   await p.getByLabel('Statement start date',{exact:true}).first().fill('2026-11-30')
+   await p.getByLabel('Statement end date',{exact:true}).first().fill('2026-11-01')
+   assert(await p.evaluate(()=>document.documentElement.scrollWidth<=360))
    await submit.click()
    await p.getByText('Statement start date must be on or before the end date.',{exact:true}).first().waitFor({timeout:5000})
    const input=p.getByLabel('Bank statement',{exact:true}).first()
    await input.setInputFiles(file('oversized.csv',Buffer.alloc(5242881,65)))
    await p.getByText('Statement file must be 5 MB or smaller.',{exact:true}).first().waitFor({timeout:5000})
    assert(await submit.isDisabled())
+   assert.equal(await input.inputValue(),'')
+   await p.getByLabel('Statement end date',{exact:true}).first().fill('2026-11-30')
    await input.setInputFiles(file('corrected.csv','Date,Description,Debit,Credit\n2026-11-03,Replacement,,219\n'))
    await p.getByText('CSV preview',{exact:true}).first().waitFor({timeout:5000})
    assert(await submit.isEnabled())
   })
+  await p.setViewportSize({width:1280,height:900})
   return 'preview'
  })
 }
