@@ -16,5 +16,5 @@ test("bank statement controls have persistent labels and fit one mobile column",
 test("discarded uploads clear the native picker and failed uploads remain retryable", () => {
   assert.match(source, /if\(selected\?\.size>5\*1024\*1024\)\{\s*e.target.value=""/);
   assert.match(form, /ref=\{statementInput\} type="file"/);
-  assert.ok(source.includes('if(completed){if(statementInput.current)statementInput.current.value="";'));
+  assert.ok(source.includes('if(!file){\n   if(statementInput.current)statementInput.current.value="";'));
 });
