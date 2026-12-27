@@ -88,3 +88,5 @@ Dec 27 · #506 deployed at 984706dd, Worker 52049386703, browser 52043401309. Ba
 The existing retry check requires clearing file, preview and request key together on success. Sync the native picker when file state becomes empty. NEXT STEP repeat CI and seven-country browser run.
 
 Dec 27 · #507. Live signed-in Vault showed an empty list. Banking gave a membership warning even before report results. Separate loading, denied access and retryable failures. Keep backend permissions unchanged. NEXT STEP verify hosted checks and seven-country Chrome including Vault. Physical device and bank upload still outstanding.
+
+CI 52077077732 asserted the obsolete blanket access warning. Replace that assertion with independent report state checks and a partial outage test. NEXT STEP rerun full CI.

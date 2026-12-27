@@ -38,6 +38,9 @@ test("accounting UI displays receivables/payables ageing and keeps the existing 
   assert.match(panel, /main_workspace_party_balance_aging/);
   assert.match(panel, /Receivables ageing/);
   assert.match(panel, /Payables ageing/);
-  assert.match(panel, /Party balance reconciliation is unavailable until Main Workspace accounting access is linked/);
+  assert.match(panel, /currentReports\?\.balances\.data/);
+  assert.match(panel, /currentReports\?\.aging\.data/);
+  assert.match(panel, /Retry reports/);
+  assert.doesNotMatch(panel, /!partyBalances&&<p[^>]*>Party balance reconciliation is unavailable/);
   assert.ok(!panel.includes("Global accounting membership"));
 });

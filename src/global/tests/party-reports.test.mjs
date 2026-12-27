@@ -27,3 +27,14 @@ test("temporary and incomplete responses offer retry without exposing internal e
     assert.doesNotMatch(result.message, /private|membership|permission/);
   }
 });
+
+test("an unavailable ageing service preserves successful reconciliation", async () => {
+  const ledger = { accounts_receivable: [{ outstanding_minor: 1200 }], accounts_payable: [] };
+  const rpc = async name => {
+    if (name === "ageing") throw new Error("offline");
+    return ledger;
+  };
+  const [balances, ageing] = await Promise.all(["balances", "ageing"].map(name => readPartyReport(rpc, name, "ws")));
+  assert.equal(balances.data, ledger);
+  assert.equal(ageing.retry, true);
+});
