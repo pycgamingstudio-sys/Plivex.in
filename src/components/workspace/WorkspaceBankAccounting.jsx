@@ -1,3 +1,4 @@
+import { readPartyReport } from "@/lib/partyReports.mjs";
 import { useBrandedDialog } from "@/components/ui/branded-dialog";
 import { useCallback,useEffect,useRef,useState } from "react";
 import WorkspaceEntityReports from "./WorkspaceEntityReports";
@@ -24,7 +25,23 @@ async function loadAccountingPeriods(workspaceId) {
 
 export default function WorkspaceBankAccounting(){
  const {user}=useAuth();const workspaceId=user?.workspace_id;const baseCurrency=user?.currency_code||"";
- const [data,setData]=useState({bank_accounts:[],imports:[],transactions:[],chart_accounts:[]});const [allocationInvoices,setAllocationInvoices]=useState([]);const [allocationBills,setAllocationBills]=useState([]);const [allocationDrafts,setAllocationDrafts]=useState({});const [adjustments,setAdjustments]=useState([]);const [adjustmentDrafts,setAdjustmentDrafts]=useState({});const [adjustmentOpenId,setAdjustmentOpenId]=useState(null);const [partyBalances,setPartyBalances]=useState(null);const [partyAging,setPartyAging]=useState(null);const [journals,setJournals]=useState([]);const [rates,setRates]=useState([]);const [fx,setFx]=useState([]);const [periods,setPeriods]=useState([]);const [periodForm,setPeriodForm]=useState({name:"",start:"",end:""});
+ const [data,setData]=useState({bank_accounts:[],imports:[],transactions:[],chart_accounts:[]});const [allocationInvoices,setAllocationInvoices]=useState([]);const [allocationBills,setAllocationBills]=useState([]);const [allocationDrafts,setAllocationDrafts]=useState({});const [adjustments,setAdjustments]=useState([]);const [adjustmentDrafts,setAdjustmentDrafts]=useState({});const [adjustmentOpenId,setAdjustmentOpenId]=useState(null);
+ const [reports,setReports]=useState(null);
+ const reportRequest=useRef(0);
+ const reportKey=JSON.stringify([workspaceId,user?.id,user?.role]);
+ const currentReports=reports?.key===reportKey?reports:null;
+ const partyBalances=currentReports?.balances.data;
+ const partyAging=currentReports?.aging.data;
+ const refreshReports=useCallback(async()=>{
+  const request=++reportRequest.current;
+  setReports(null);
+  const [balances,aging]=await Promise.all([
+   readPartyReport(rpc,"main_workspace_party_balance_reconciliation",workspaceId),
+   readPartyReport(rpc,"main_workspace_party_balance_aging",workspaceId)
+  ]);
+  if(request===reportRequest.current)setReports({key:reportKey,balances,aging});
+ },[reportKey,workspaceId]);
+ const [journals,setJournals]=useState([]);const [rates,setRates]=useState([]);const [fx,setFx]=useState([]);const [periods,setPeriods]=useState([]);const [periodForm,setPeriodForm]=useState({name:"",start:"",end:""});
  const {confirm}=useBrandedDialog();
  const [periodMode,setPeriodMode]=useState("loading");
  const [month,setMonth]=useState("");
@@ -58,9 +75,8 @@ export default function WorkspaceBankAccounting(){
   if(adj.error)throw adj.error;
   if(!Array.isArray(j?.entries)) throw new Error("Could not load journal entries. Please reload the page.");
   setData({bank_accounts:b.bank_accounts||[],imports:b.imports||[],transactions:b.transactions||[],chart_accounts:b.chart_accounts||[]});setAdjustments(adj.data||[]);setAllocationInvoices(a.invoices||[]);setAllocationBills(v.bills||[]);setJournals(j.entries||[]);setRates(r.rates||[]);setFx(f.accounts||[]);setPeriods(p?.rows||[]);setPeriodMode(p?.mode||"unavailable");
-  try{const reconciliation=await rpc("main_workspace_party_balance_reconciliation",{p_workspace_id:workspaceId});setPartyBalances(reconciliation);}catch{setPartyBalances(null);}
-  try{const aging=await rpc("main_workspace_party_balance_aging",{p_workspace_id:workspaceId});setPartyAging(aging);}catch{setPartyAging(null);}
- },[workspaceId,user?.role]);
+  await refreshReports();
+ },[workspaceId,user?.role,refreshReports]);
  useEffect(()=>{if(["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message));},[load,user?.role]);
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();await load();setNotice(msg);return true;}catch(e){setError(e.message||"Operation failed.");return false;}finally{setBusy(false);}};
  const createAccount=e=>{e.preventDefault();return run(()=>rpc("main_workspace_create_bank_account",{p_workspace_id:workspaceId,p_bank_name:accountForm.bank,p_account_name:accountForm.name,p_last4:accountForm.last4,p_currency_code:accountForm.currency,p_chart_account_id:accountForm.chart,p_opening_balance:Number(accountForm.opening)}),"Bank account saved.");};
@@ -162,11 +178,16 @@ export default function WorkspaceBankAccounting(){
    <p className="mt-1 text-xs text-slate-500">Compares invoice and purchase-bill balances with their immutable payment ledgers, and includes issued supplier credit notes. Amounts remain separated by currency.</p>
    {partyBalances?.accounts_receivable?.length>0&&<div className="mt-3"><h3 className="text-xs font-semibold">Accounts receivable</h3><div className="mt-2 space-y-2">{partyBalances.accounts_receivable.map((item,i)=><div key={`${item.currency_code}:${item.party_id ?? `${item.party_name}:${i}`}`} className="grid gap-1 border-t py-2 text-xs sm:grid-cols-5"><strong>{item.party_name}</strong><span>{item.currency_code} · Invoiced {((item.invoiced_minor||0)/100).toFixed(2)}</span><span>Paid {((item.cached_paid_minor||0)/100).toFixed(2)}</span><span>Ledger difference {((item.ledger_difference_minor||0)/100).toFixed(2)}</span><span>Refunds {((item.refunded_minor||0)/100).toFixed(2)}</span></div>)}</div></div>}
    {partyBalances?.accounts_payable?.length>0&&<div className="mt-3"><h3 className="text-xs font-semibold">Accounts payable</h3><div className="mt-2 space-y-2">{partyBalances.accounts_payable.map((item,i)=><div key={`${item.currency_code}:${item.party_id ?? `${item.party_name}:${i}`}`} className="grid gap-1 border-t py-2 text-xs sm:grid-cols-5"><strong>{item.party_name}</strong><span>{item.currency_code} · Billed {((item.billed_minor||0)/100).toFixed(2)}</span><span>Paid {((item.cached_paid_minor||0)/100).toFixed(2)}</span><span>Supplier credits {((item.supplier_credit_minor||0)/100).toFixed(2)}</span><span>Net payable {((item.net_payable_after_credits_minor||0)/100).toFixed(2)} · Ledger diff {((item.ledger_difference_minor||0)/100).toFixed(2)}</span></div>)}</div></div>}
-   {!partyBalances&&<p className="mt-3 text-xs text-slate-500">Party balance reconciliation is unavailable until Main Workspace accounting access is linked.</p>}
+   {!currentReports&&!error&&<p role="status" className="mt-3 text-sm">Loading balances…</p>}
+   {currentReports&&<div role="status" className="mt-3 space-y-2 text-sm">
+    {currentReports.balances.message&&<p>Balance reconciliation · {currentReports.balances.message}</p>}
+    {currentReports.aging.message&&<p>Ageing · {currentReports.aging.message}</p>}
+    {(currentReports.balances.retry||currentReports.aging.retry)&&<button type="button" disabled={busy} className="min-h-11 rounded-lg border px-4 font-medium" onClick={refreshReports}>Retry reports</button>}
+   </div>}
    {partyBalances&&!partyBalances.accounts_receivable?.length&&!partyBalances.accounts_payable?.length&&<p className="mt-3 text-xs text-slate-500">No customer or supplier balances to reconcile.</p>}
     {partyAging?.accounts_receivable?.length>0&&<div className="mt-5"><h3 className="text-xs font-semibold">Receivables ageing · as of {partyAging.as_of}</h3><div className="mt-2 overflow-x-auto"><table className="min-w-[1250px] w-full text-left text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2 pr-3">Customer</th><th className="pr-3">Currency</th><th className="pr-3">Not due</th><th className="pr-3">1–30 days</th><th className="pr-3">31–60 days</th><th className="pr-3">61–90 days</th><th className="pr-3">91+ days</th><th className="pr-3">Undated</th><th className="pr-3">Credit notes</th><th className="pr-3">Debit notes</th><th className="pr-3">Customer credit</th><th>Outstanding</th></tr></thead><tbody>{partyAging.accounts_receivable.map((item,i)=><tr key={`${item.currency_code}:${item.party_id ?? `${item.party_name}:${i}`}`} className="border-b"><td className="py-2 pr-3 font-medium">{item.party_name}</td><td className="pr-3">{item.currency_code}</td><td className="pr-3">{((item.current_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_1_30_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_31_60_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_61_90_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_91_plus_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.undated_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.credit_note_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.debit_note_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.customer_credit_minor||0)/100).toFixed(2)}</td><td className="font-semibold">{((item.outstanding_minor||0)/100).toFixed(2)}</td></tr>)}</tbody></table></div></div>}
     {partyAging?.accounts_payable?.length>0&&<div className="mt-5"><h3 className="text-xs font-semibold">Payables ageing · as of {partyAging.as_of}</h3><div className="mt-2 overflow-x-auto"><table className="min-w-[1000px] w-full text-left text-xs"><thead><tr className="border-b text-slate-500"><th className="py-2 pr-3">Supplier</th><th className="pr-3">Currency</th><th className="pr-3">Not due</th><th className="pr-3">1–30 days</th><th className="pr-3">31–60 days</th><th className="pr-3">61–90 days</th><th className="pr-3">91+ days</th><th className="pr-3">Undated</th><th className="pr-3">Supplier credits</th><th>Net payable</th></tr></thead><tbody>{partyAging.accounts_payable.map((item,i)=><tr key={`${item.currency_code}:${item.party_id ?? `${item.party_name}:${i}`}`} className="border-b"><td className="py-2 pr-3 font-medium">{item.party_name}</td><td className="pr-3">{item.currency_code}</td><td className="pr-3">{((item.current_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_1_30_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_31_60_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_61_90_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.overdue_91_plus_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.undated_minor||0)/100).toFixed(2)}</td><td className="pr-3">{((item.supplier_credit_minor||0)/100).toFixed(2)}</td><td className="font-semibold">{((item.net_payable_after_credits_minor||0)/100).toFixed(2)}</td></tr>)}</tbody></table></div></div>}
-    {partyBalances&&partyAging&&!partyAging.accounts_receivable?.length&&!partyAging.accounts_payable?.length&&<p className="mt-3 text-xs text-slate-500">No open receivables or payables with ageing balances.</p>}
+    {partyAging&&!partyAging.accounts_receivable?.length&&!partyAging.accounts_payable?.length&&<p className="mt-3 text-xs text-slate-500">No open receivables or payables with ageing balances.</p>}
   </section>
   <section className="rounded-2xl border bg-white p-4 sm:p-5">
    <div className="flex items-center gap-2"><BookOpen className="h-5 w-5 text-blue-700"/><h2 className="font-semibold">Double-entry accounting</h2></div>

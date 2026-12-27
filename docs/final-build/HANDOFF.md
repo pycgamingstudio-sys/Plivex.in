@@ -86,3 +86,5 @@ Dec 27 · CRM wrote pendingClient to an unscoped key but the builder read a scop
 Dec 27 · #506 deployed at 984706dd, Worker 52049386703, browser 52043401309. Bank date fields lacked names. Clear discarded file names and preserve retry on upload failure. NEXT STEP verify statement labels, rejected files and replacement previews at 360px on seven isolated countries. Real storage, phone, external delivery unverified.
 
 The existing retry check requires clearing file, preview and request key together on success. Sync the native picker when file state becomes empty. NEXT STEP repeat CI and seven-country browser run.
+
+Dec 27 · #507. Live signed-in Vault showed an empty list. Banking gave a membership warning even before report results. Separate loading, denied access and retryable failures. Keep backend permissions unchanged. NEXT STEP verify hosted checks and seven-country Chrome including Vault. Physical device and bank upload still outstanding.
