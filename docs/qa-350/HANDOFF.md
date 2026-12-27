@@ -164,3 +164,5 @@ PR #506 34484983. Previous India test clicked New and continued without handling
 Dec 27. 52043401309 passed keep/replace and new Sales invoice across seven countries. #506 merged as 984706dd. NEXT STEP verify five additional isolated handlers, date and size rejection and bank/GST layout at 360px. Bank upload to storage and external providers remain unverified. Keep test services off main.
 
 PR #507 d1d4e173. NEXT STEP inspect the labelled controls and discarded picker state in 360px Chrome. Storage remains unverified.
+
+Retest native file reset on empty state with original success-only request key cleanup. NEXT STEP compare service errors with baseline.

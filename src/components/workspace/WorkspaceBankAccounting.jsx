@@ -64,8 +64,12 @@ export default function WorkspaceBankAccounting(){
  useEffect(()=>{if(["admin","manager","accountant"].includes(user?.role))load().catch(e=>setError(e.message));},[load,user?.role]);
  const run=async(fn,msg)=>{setBusy(true);setError("");setNotice("");try{await fn();await load();setNotice(msg);return true;}catch(e){setError(e.message||"Operation failed.");return false;}finally{setBusy(false);}};
  const createAccount=e=>{e.preventDefault();return run(()=>rpc("main_workspace_create_bank_account",{p_workspace_id:workspaceId,p_bank_name:accountForm.bank,p_account_name:accountForm.name,p_last4:accountForm.last4,p_currency_code:accountForm.currency,p_chart_account_id:accountForm.chart,p_opening_balance:Number(accountForm.opening)}),"Bank account saved.");};
+ const statementInput=useRef(null);
  useEffect(()=>{
-  if(!file)return undefined;
+  if(!file){
+   if(statementInput.current)statementInput.current.value="";
+   return undefined;
+  }
   const controller=new AbortController();
   const parse=async()=>{
    if(isPdf){
@@ -81,7 +85,6 @@ export default function WorkspaceBankAccounting(){
   });
   return ()=>controller.abort();
  },[dateFormat,file,isPdf]);
- const statementInput=useRef(null);
  const selectStatementFile=e=>{
   setNotice("");
   const selected=e.target.files?.[0]||null;
@@ -97,7 +100,7 @@ export default function WorkspaceBankAccounting(){
  const importStatement=async e=>{e.preventDefault();if(!file||!importRequestKey){setError("Choose a bank statement and preview it before importing.");return;}if(!preview){setError("Preview the statement before importing.");return;}if(statement.start&&statement.end&&statement.start>statement.end){setError("Statement start date must be on or before the end date.");return;}const opening=Number(statement.opening),closing=Number(statement.closing);if(!Number.isFinite(opening)||!Number.isFinite(closing)){setError("Opening and closing balances must be valid numbers.");return;}if(!preview.rows.length){setError("The statement contains no valid transaction rows to import.");return;}if(isPdf&&(preview.errors.length>0||!matchesPdfStatementBalances({rows:preview.rows,opening:statement.opening,closing:statement.closing}))){
   setError("Every PDF row must be valid and the signed total must match the opening and closing balances. Check the date format or use the bank CSV.");
   return;
- }const completed=await run(async()=>{const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());const fileHash=Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").replace(/\.{2,}/g,"_").replace(/\.(?:csv|pdf)$/i,"").slice(0,116)+(isPdf?".pdf":".csv");const storagePath=`${workspaceId}/${importRequestKey}/${safeName}`;const upload=await supabase.storage.from("bank-statements").upload(storagePath,file,{upsert:true,contentType:isPdf?"application/pdf":"text/csv"});if(upload.error)throw upload.error;const result=await rpc("main_workspace_import_bank_statement_with_report",{p_workspace_id:workspaceId,p_bank_account_id:statement.account,p_rows:preview.rows,p_opening_balance:opening,p_closing_balance:closing,p_start:statement.start||null,p_end:statement.end||null,p_idempotency_key:importRequestKey,p_source_file_name:file.name.slice(0,180),p_parser_version:(isPdf?"plivex-pdf-v1-":"plivex-csv-v2-")+dateFormat,p_source_file_sha256:fileHash,p_source_storage_path:storagePath,p_rejected_rows:preview.errors});await rpc("main_workspace_suggest_bank_matches",{p_workspace_id:workspaceId,p_import_id:result.import_id});await rpc("main_workspace_reconcile_bank_import",{p_workspace_id:workspaceId,p_import_id:result.import_id});},"Statement imported; suggestions and reconciliation status updated.");if(completed){if(statementInput.current)statementInput.current.value="";setFile(null);setPreview(null);setImportRequestKey(null);}};
+ }const completed=await run(async()=>{const digest=await crypto.subtle.digest("SHA-256",await file.arrayBuffer());const fileHash=Array.from(new Uint8Array(digest)).map(value=>value.toString(16).padStart(2,"0")).join("");const safeName=file.name.replace(/[^a-zA-Z0-9._-]/g,"_").replace(/\.{2,}/g,"_").replace(/\.(?:csv|pdf)$/i,"").slice(0,116)+(isPdf?".pdf":".csv");const storagePath=`${workspaceId}/${importRequestKey}/${safeName}`;const upload=await supabase.storage.from("bank-statements").upload(storagePath,file,{upsert:true,contentType:isPdf?"application/pdf":"text/csv"});if(upload.error)throw upload.error;const result=await rpc("main_workspace_import_bank_statement_with_report",{p_workspace_id:workspaceId,p_bank_account_id:statement.account,p_rows:preview.rows,p_opening_balance:opening,p_closing_balance:closing,p_start:statement.start||null,p_end:statement.end||null,p_idempotency_key:importRequestKey,p_source_file_name:file.name.slice(0,180),p_parser_version:(isPdf?"plivex-pdf-v1-":"plivex-csv-v2-")+dateFormat,p_source_file_sha256:fileHash,p_source_storage_path:storagePath,p_rejected_rows:preview.errors});await rpc("main_workspace_suggest_bank_matches",{p_workspace_id:workspaceId,p_import_id:result.import_id});await rpc("main_workspace_reconcile_bank_import",{p_workspace_id:workspaceId,p_import_id:result.import_id});},"Statement imported; suggestions and reconciliation status updated.");if(completed){setFile(null);setPreview(null);setImportRequestKey(null);}};
  const confirmMatch=id=>run(()=>rpc("main_workspace_confirm_bank_match",{p_workspace_id:workspaceId,p_transaction_id:id}),"Bank match confirmed. This does not automatically mark an invoice paid; payment allocations are separate.");
  const rejectMatch=id=>run(()=>rpc("main_workspace_reject_bank_match",{p_workspace_id:workspaceId,p_transaction_id:id}),"Suggestion rejected and returned to the unmatched queue.");
  const reconcile=id=>run(()=>rpc("main_workspace_reconcile_bank_import",{p_workspace_id:workspaceId,p_import_id:id}),"Reconciliation recalculated. Unmatched or suggested transactions keep the statement in review.");
