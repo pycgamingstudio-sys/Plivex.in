@@ -72,6 +72,22 @@ export async function finance(p,o,r,check,download,action,button){
   await p.getByText('CSV preview',{exact:true}).first().waitFor({timeout:5000})
   await p.waitForFunction(()=>[...document.querySelectorAll('button')].some(x=>x.textContent.includes('Import & suggest matches')&&!x.disabled),null,{timeout:5000})
   await p.screenshot({path:'qa-results/'+r.id+'-bank.png',fullPage:true})
+  r.bank='preview'
+  await check(p,r,'bankGuards',async()=>{
+   const submit=p.getByRole('button',{name:'Import & suggest matches'}).first()
+   const dates=submit.locator('xpath=ancestor::form').locator('input[type=date]')
+   await dates.nth(0).fill('2026-11-30')
+   await dates.nth(1).fill('2026-11-01')
+   await submit.click()
+   await p.getByText('Statement start date must be on or before the end date.',{exact:true}).first().waitFor({timeout:5000})
+   const input=p.getByLabel('Bank statement',{exact:true}).first()
+   await input.setInputFiles(file('oversized.csv',Buffer.alloc(5242881,65)))
+   await p.getByText('Statement file must be 5 MB or smaller.',{exact:true}).first().waitFor({timeout:5000})
+   assert(await submit.isDisabled())
+   await input.setInputFiles(file('corrected.csv','Date,Description,Debit,Credit\n2026-11-03,Replacement,,219\n'))
+   await p.getByText('CSV preview',{exact:true}).first().waitFor({timeout:5000})
+   assert(await submit.isEnabled())
+  })
   return 'preview'
  })
 }

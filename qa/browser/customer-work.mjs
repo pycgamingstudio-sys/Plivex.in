@@ -70,6 +70,13 @@ export async function customerWork(p,o,r,check){
     if(width>360)r.overflow.push([route,width])
     await p.screenshot({path:'qa-results/'+r.id+'-'+route+'-360.png'})
   }
+  for(const route of ['bank-accounting',...(r.id==='IN-01'?['gst-compliance']:[])]){
+    await p.goto(o+'/platform/finance/'+route)
+    const target=route==='bank-accounting'?p.getByPlaceholder('Bank name',{exact:true}):p.getByLabel('Period start',{exact:true})
+    await target.first().waitFor({timeout:13000})
+    const width=await p.evaluate(()=>document.documentElement.scrollWidth)
+    if(width>360)r.overflow.push([route,width])
+  }
   assert.deepEqual(r.overflow,[])
  })
 }

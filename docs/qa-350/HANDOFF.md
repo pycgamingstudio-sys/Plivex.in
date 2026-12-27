@@ -159,3 +159,6 @@ PR #505 at 40e357d0. NEXT STEP compare 51964073143 to fixed mobile run, require 
 51964242062 Quick Create passed on seven phones simulated in Chrome. NEXT STEP verify CRM keep/replace with distinct names and amounts, then Sales fresh draft on 360px. No browser fixtures in release.
 
 PR #506 34484983. Previous India test clicked New and continued without handling the new draft choice. NEXT STEP require explicit Replace and blank client/number before India B2B PDF and JSON checks.
+
+
+Dec 27. 52043401309 passed keep/replace and new Sales invoice across seven countries. #506 merged as 984706dd. NEXT STEP verify five additional isolated handlers, date and size rejection and bank/GST layout at 360px. Bank upload to storage and external providers remain unverified. Keep test services off main.
