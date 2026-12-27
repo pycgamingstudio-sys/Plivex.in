@@ -166,3 +166,5 @@ Dec 27. 52043401309 passed keep/replace and new Sales invoice across seven count
 PR #507 d1d4e173. NEXT STEP inspect the labelled controls and discarded picker state in 360px Chrome. Storage remains unverified.
 
 Retest native file reset on empty state with original success-only request key cleanup. NEXT STEP compare service errors with baseline.
+
+52049722885 showed stage3 HTTP 503 across seven workspaces. Six metadata fields missing from foundation replay confirmed present on hosted schema by read-only inspection. NEXT STEP verify actual registry HTTP status with local schema supplement. No provider or live changes.

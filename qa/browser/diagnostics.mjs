@@ -1,7 +1,10 @@
 // Capture only names of selected columns and known error codes; no IDs or response bodies.
 export function diagnostics(page,result){
  page.on('response',async res=>{
-  if(res.status()<400)return
+  if(res.status()<400){
+   if(new URL(res.url()).pathname==='/functions/v1/workspace-stage3' && res.request().method()==='POST')result.registryResponse=res.status()
+   return
+  }
   const url=new URL(res.url())
   if(['/functions/v1/workspace-approvals','/functions/v1/get-team-presence','/functions/v1/workspace-stage3','/functions/v1/workspace-supplier-portal','/functions/v1/workspace-platform'].includes(url.pathname)){
    result.serviceProblems??={}

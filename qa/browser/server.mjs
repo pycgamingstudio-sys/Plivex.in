@@ -25,6 +25,9 @@ async function ready(port){
 }
 export async function start(){
  assert(process.env.GITHUB_ACTIONS==='true' && process.env.PGHOST==='127.0.0.1' && process.env.QA_SECRET?.length===64)
+ // The replay omits the connection registry metadata present on the hosted project.
+ assert(!process.env.PGSERVICE && !process.env.PGHOSTADDR)
+ execFileSync('psql',['-X','-h','127.0.0.1','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/registry-metadata.sql'])
  const anon=token('anon')
  const env={PATH:process.env.PATH,HOME:process.env.HOME,CI:'true'}
  execFileSync('node_modules/.bin/vite',['build'],{env:{...env,VITE_APP_EDITION:'unified',VITE_SUPABASE_URL:origin,VITE_SUPABASE_ANON_KEY:anon,VITE_API_BASE_URL:origin,VITE_ASSISTANT_API_BASE_URL:origin},stdio:['ignore','ignore','inherit']})
