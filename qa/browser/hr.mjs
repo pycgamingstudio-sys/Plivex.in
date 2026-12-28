@@ -11,19 +11,32 @@ export async function hrFlows(p,o,r,check){
  const save=async(label,values,prepare)=>{
   const button=p.getByRole('button',{name:label,exact:true})
   const form=p.locator('form').filter({has:button})
+  let employee
   for(const [name,value] of Object.entries(values)){
    const item=form.locator('[name="'+name+'"]')
    if(value===null)await item.selectOption({index:1})
    else await item.fill(value)
+   if(name==='employee_id'){
+    employee=(await item.locator('option:checked').innerText()).match(/Test Staff [A-Z]{2}-01 \d{3}/)?.[0]
+    assert(employee,'Select an existing test employee')
+   }
   }
   if(prepare)await prepare(form,button)
-  const request=p.waitForResponse(x=>x.url().includes('/rpc/main_workspace_hr_')&&x.request().method()==='POST',{timeout:13000}).catch(()=>null)
+  const expectedCommand={'Assign shift':'shift_assign','Submit leave request':'leave_request'}[label]
+  const request=p.waitForResponse(x=>x.url().includes('/rpc/main_workspace_hr_')&&x.request().method()==='POST'&&(!expectedCommand||x.request().postDataJSON().cmd===expectedCommand),{timeout:13000}).catch(()=>null)
   await button.click()
   const response=await request
   assert(response?.ok()&&(await response.json()).ok,label+' rejected')
   await p.reload()
   await p.getByText('Employees in view',{exact:true}).waitFor()
   if(await welcome.isVisible())await dismiss()
+  if(expectedCommand){
+   const expectedText=expectedCommand==='shift_assign'?'Morning team':'QA personal day'
+   const record=p.locator('p').filter({hasText:employee}).filter({hasText:expectedText})
+   await record.first().waitFor({state:'visible',timeout:30000})
+   assert.equal(await record.count(),1)
+   r[expectedCommand+'Confirmed']=true
+  }
  }
  try{
   await check(p,r,'department',async()=>{
@@ -50,7 +63,6 @@ export async function hrFlows(p,o,r,check){
   })
   if(r.shift==='pass')await check(p,r,'assignment',async()=>{
    await save('Assign shift',{employee_id:null,shift_id:null,starts_on:'2027-02-01',ends_on:'2027-02-28'})
-   await p.getByText(/Test Staff .*Morning team/).first().waitFor()
   })
   await check(p,r,'contract',async()=>{
    await save('Add employment contract',{employee:null,from:'2026-01-01',to:'2026-12-31'})
@@ -64,7 +76,6 @@ export async function hrFlows(p,o,r,check){
    assert(id)
    await p.locator('select[name=leave_type_id]').selectOption(id)
    await save('Submit leave request',{employee_id:null,starts_on:'2027-03-03',ends_on:'2027-03-03'})
-   await p.getByText(/Test Staff .*QA personal day/).first().waitFor()
    const approve=p.getByRole('button',{name:'Approve',exact:true}).first()
    await approve.click()
    await p.getByText(/· approved$/i).first().waitFor()
