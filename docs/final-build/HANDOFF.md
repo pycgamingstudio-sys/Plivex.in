@@ -96,3 +96,7 @@ CI 52077077732 asserted the obsolete blanket access warning. Replace that assert
 Dec 27 · Five explicit ledger links found. Keep open invoices separate. Text workspace reports require both local role and active ledger accounting access. Synthetic SQL checked USD 65 net payable and CAD 4.50 credit without a bill. NEXT STEP verify server migration, signed-in results and unlinked behavior. No automatic link creation or payment mutations.
 
 Dec 28 · #509 deployed at d8a0c8e, hosted linked_party_reports version 20261227111216. Signed-in open invoices and linked ageing rendered. Restore 52099592421 succeeded through data restore and stopped replaying the old ordering patch. The historical local SQL and archived 20261028030245 use the same three target expressions with different guards. Keep the pair in identity review when the two file digests and hosted statement agree. No subscription changes. NEXT STEP check isolated rehearsal with the fresh encrypted backup and review remaining candidates.
+
+
+### 28 Dec · GSTR-1 review
+Review export now reads the buyer from the invoice snapshot like the portal mapper. No historical drafts rewritten. Five synthetic buyer cases passed in SQL. NEXT STEP replay the isolated November return and compare INV-004 recipient and classification with JSON before rollout.
