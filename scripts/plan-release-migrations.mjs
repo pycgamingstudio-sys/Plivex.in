@@ -32,6 +32,27 @@ function readSources(relativeDirectory, kind) {
     }).sort((a, b) => a.path.localeCompare(b.path));
 }
 
+// The old local formatting repair and the archived remote migration target the
+// same three subscription ordering expressions. Their guards differ. Preserve
+// them as a review pair only while all three sources match the reviewed SQL.
+const orderingRepair = {
+  path: "supabase/migrations/202610280004_fix_overlapping_subscription_tier_priority.sql",
+  digest: "cee663930d7bad1b843b0d4bc873bf5e6cb638ac6a77a00c9661f149de7a910a",
+  archive: "supabase/recovered_remote_migrations/20261028030245_prioritize_effective_subscription.sql",
+  remoteVersion: "20261028030245",
+  remoteName: "prioritize_effective_subscription",
+  remoteDigest: "86bc33900d5b614bbdb773c4f99883be3d2975a8f7d0da9162141cb1f2932ad1",
+};
+
+function reviewedOrderingPair(source, sources, byVersion) {
+  const pair = orderingRepair;
+  if (source.path !== pair.path || source.digest !== pair.digest) return false;
+  const remote = byVersion.get(pair.remoteVersion);
+  return remote?.name === pair.remoteName && remote.digest === pair.remoteDigest &&
+    sources.some(row => row.kind === "archive" && row.path === pair.archive &&
+      row.version === remote.version && row.name === remote.name && row.digest === remote.digest);
+}
+
 export function planReleaseMigrations({ ledger, sources, aliases = [] }) {
   const byVersion = new Map(ledger.map(row => [row.version, row]));
   const deployable = sources.filter(source => source.kind === "migration");
@@ -68,6 +89,10 @@ export function planReleaseMigrations({ ledger, sources, aliases = [] }) {
     }
     const exactSql = source.digest && byDigest.get(source.digest);
     if (exactSql && !applied && !collidingVersions.has(source.version)) return [];
+    if (!applied && !collidingVersions.has(source.version) && reviewedOrderingPair(source, sources, byVersion)) {
+      return [{ ...source, reason: "review_archived_alias", recordedVersion: orderingRepair.remoteVersion,
+        archivePath: orderingRepair.archive }];
+    }
     const alias = matchedAliases.get(source.path);
     const reason = collidingVersions.has(source.version) ? "version_collision" : applied ? "version_name_mismatch" :
       alias && byVersion.get(alias.remote_version)?.name === source.name ? "review_archived_alias" :
