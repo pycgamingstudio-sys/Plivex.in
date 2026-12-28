@@ -1,3 +1,4 @@
+import { countries, topics } from "@/components/landing/guides.mjs";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { useState } from "react";
 import { Link } from "react-router-dom";
@@ -6,6 +7,37 @@ import AuthModal from "@/components/AuthModal";
 import Logo from "@/components/Logo";
 import AboutSection from "@/components/landing/AboutSection";
 import PricingSection from "@/components/landing/PricingSection";
+
+const questions = [
+  ["Payments", "Who needs a follow-up today?", "₹24,000 overdue", "Aster Studio paid ₹12,000 of ₹36,000. Check the latest receipt before reminding them about the balance.", "Invoice 1042", "6 days overdue"],
+  ["Stock", "Can we fulfil the next order?", "4 units short", "The order needs 20 oak chairs. You have 16 available. Confirm the supplier’s delivery date before promising dispatch.", "Oak chairs", "16 of 20 available"],
+  ["Sales", "How did sales change this week?", "Up 12%", "Sales rose from ₹50,000 to ₹56,000. Review collections separately to see how much cash came in.", "Weekly sales", "+₹6,000"]
+];
+
+function NovaPreview() {
+  const [selected, select] = useState(0);
+  const [, question, result, answer, record, status] = questions[selected];
+  return (
+    <div className="w-full min-w-0 rounded-3xl bg-gradient-to-br from-blue-100 via-sky-50 to-blue-200 p-2 sm:p-4">
+      <div className="rounded-2xl bg-white p-5 shadow-xl shadow-blue-900/10 sm:p-6">
+        <div className="flex items-center justify-between">
+          <strong className="flex items-center gap-2 text-[#1749D8]"><Sparkles size={20}/> Nova AI</strong>
+          <span className="text-xs text-slate-500">Sample data</span>
+        </div>
+        <div className="my-5 flex flex-wrap gap-1" role="group" aria-label="Choose a Nova example">
+          {questions.map(([name], index) => <button key={name} type="button" aria-pressed={selected === index} onClick={() => select(index)}
+            className="rounded-full px-3 py-2.5 text-xs font-bold text-slate-600 hover:bg-blue-50 aria-pressed:bg-[#1749D8] aria-pressed:text-white">{name}</button>)}
+        </div>
+        <div aria-live="polite" aria-atomic="true">
+          <p className="ml-auto w-fit rounded-2xl rounded-br-sm bg-blue-50 px-4 py-3 text-sm font-medium">{question}</p>
+          <p className="mt-5 text-2xl font-bold tracking-tight">{result}</p>
+          <p className="mt-2 min-h-20 text-sm leading-6 text-slate-600">{answer}</p>
+          <p className="mt-4 flex flex-wrap justify-between gap-2 border-t pt-4 text-xs font-semibold"><span>{record}</span><span className="text-blue-700">{status}</span></p>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 const DEMO_INVOICES = [
   { id: 1, number: "INV-2026-0141", client: "Sample customer 01", amount: "48,700.00", status: "Paid" },
@@ -51,7 +83,7 @@ export default function GuestDashboard() {
   };
 
   return (
-    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#f8f7fc_42%,#f8fafc_100%)] text-slate-900">
+    <div className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#f2f7ff_42%,#f8fafc_100%)] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/90 backdrop-blur-xl">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
           <div className="flex items-center gap-2.5">
@@ -60,6 +92,7 @@ export default function GuestDashboard() {
           </div>
           <nav aria-label="Main navigation" className="hidden items-center gap-4 lg:flex">
             <Link to="/features" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">Features</Link>
+            <a href="/blog/" className="text-sm font-semibold text-slate-600 hover:text-blue-700">Guides</a>
             <Link to="/about" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">About</Link>
             <Link to="/pricing" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">Pricing</Link>
             <Link to="/contact-us" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">Contact</Link>
@@ -76,23 +109,35 @@ export default function GuestDashboard() {
         <section className="fade-up overflow-hidden rounded-3xl border border-[#E8E7EF] bg-white text-slate-900 shadow-[0_16px_48px_rgba(23,73,216,.07)]">
           <div className="grid items-center gap-7 p-5 sm:p-9 lg:grid-cols-[1.08fr_.92fr] lg:gap-9 lg:p-12">
             <div>
-              <p className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700"><Sparkles className="h-3.5 w-3.5" />Smart business workspace</p>
-              <h1 className="mt-4 max-w-[13ch] text-balance text-[clamp(2rem,5vw,3.35rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-slate-900">Less paperwork.<br/><span className="text-[#1749D8]">More business.</span></h1>
-              <p className="mt-4 max-w-xl text-[13px] leading-6 text-slate-600 sm:text-[15px]">Bring invoices, customers, stock, expenses and reports into one connected business workspace. Your workspace uses the country and regional settings you select when you create your account. Start with the Free plan and upgrade only when you need more.</p>
+              <p className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700"><Sparkles className="h-3.5 w-3.5" />Nova AI for business owners</p>
+              <h1 className="mt-4 max-w-[15ch] text-balance text-[clamp(2rem,5vw,3.35rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-slate-900">Ask Nova.<br/><span className="text-[#1749D8]">You decide.</span></h1>
+              <p className="mt-4 max-w-xl text-[13px] leading-6 text-slate-600 sm:text-[15px]">Which customer still owes you money? Is there enough stock for the next order? Ask Nova AI about your Plivex records, check the details and decide what to do next.</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link to="/register" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1749D8] px-5 py-3 text-sm font-bold text-white shadow-[0_6px_16px_rgba(23,73,216,.18)] transition-all hover:-translate-y-0.5 hover:bg-[#123BB0]">Create your free account <span aria-hidden="true">→</span></Link>
                 <a href="#features" className="inline-flex items-center rounded-xl border border-blue-200 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50">Explore features</a>
               </div>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-slate-500"><span>✓ Free plan available</span><span>✓ No card required</span><span>✓ Hindi &amp; English</span></div>
             </div>
-            <div className="relative mx-auto w-full max-w-md">
-              <div className="absolute -right-5 -top-5 h-32 w-32 rounded-full bg-fuchsia-300/20 blur-2xl"/>
-              <div className="relative rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-lg sm:p-5">
-                <div className="flex items-center justify-between border-b border-slate-100 pb-3"><div><p className="text-xs font-bold text-blue-700">PLIVEX WORKSPACE</p><p className="mt-1 text-lg font-bold">Invoice overview</p></div><span className="rounded-lg bg-blue-100 px-2 py-1 text-xs font-bold text-blue-700">DEMO</span></div>
-                <div className="mt-4 grid grid-cols-2 gap-3"><div className="rounded-xl bg-blue-50 p-3"><p className="text-xs text-slate-500">Invoices</p><p className="mt-1 text-xl font-extrabold">42</p><p className="text-[11px] text-slate-500">Sample records</p></div><div className="rounded-xl bg-emerald-50 p-3"><p className="text-xs text-slate-500">Payment status</p><p className="mt-1 text-xl font-extrabold text-emerald-700">Tracked</p><p className="text-[11px] text-slate-500">Demo workflow</p></div></div>
-                <div className="mt-4 space-y-3"><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><FileText className="h-4 w-4"/></span><div className="flex-1"><p className="text-xs font-bold">Invoices &amp; quotations</p><div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 w-4/5 rounded-full bg-blue-500"/></div></div></div><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-blue-100 text-blue-700"><Users className="h-4 w-4"/></span><div className="flex-1"><p className="text-xs font-bold">Clients &amp; leads</p><div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 w-3/5 rounded-full bg-blue-500"/></div></div></div><div className="flex items-center gap-3"><span className="flex h-9 w-9 items-center justify-center rounded-lg bg-emerald-100 text-emerald-700"><Package className="h-4 w-4"/></span><div className="flex-1"><p className="text-xs font-bold">Stock &amp; expenses</p><div className="mt-1 h-1.5 rounded-full bg-slate-100"><div className="h-1.5 w-2/3 rounded-full bg-emerald-500"/></div></div></div></div>
-              </div>
-            </div>
+            <NovaPreview />
+          </div>
+        </section>
+        <section className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-9">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-2xl font-bold tracking-tight">How to run your day with Plivex</h2>
+            <a className="text-sm font-bold text-blue-700" href="/blog/">All guides →</a>
+          </div>
+          <div className="my-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {topics.map(([id, label, heading]) => (
+              <a key={id} href={`/blog/${id}/`} className="rounded-2xl border border-slate-200 p-4 transition hover:border-blue-400 hover:bg-blue-50 first:bg-blue-50">
+                <span className="text-xs font-bold text-blue-700">{label} ↗</span>
+                <span className="mt-2 block text-sm font-semibold">{heading}</span>
+              </a>
+            ))}
+          </div>
+          <h3 className="text-lg font-bold">Invoicing in seven countries</h3>
+          <p className="mt-1 text-sm text-slate-600">Choose a country guide. Tax, payroll and automation tools vary by country and plan.</p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            {countries.map(([name, code]) => <a key={code} href={`/blog/${code.toLowerCase()}/`} className="rounded-xl bg-slate-50 px-3 py-3 text-sm font-semibold hover:bg-blue-50">{name} <span className="text-xs text-blue-700">{code}</span></a>)}
           </div>
         </section>
 
