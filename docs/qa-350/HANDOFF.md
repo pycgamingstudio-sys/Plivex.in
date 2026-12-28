@@ -186,3 +186,5 @@ Dec 28 · 52077677229 passed seven countries and Vault list. Bring #508 and #509
 52292381256 passed all 100 India employees after reload, blocked 101 and passed assignment, contracts, leave and attendance. Tax role lookup 42P01 and intermittent address read 404 came from missing tables in replay. Mirror empty schema with RLS, no publisher users or customer data. NEXT STEP require ordinary user publisher denial and no HTTP 5xx.
 
 52294476586 confirmed seven publisher denials and three healthy local services. India roster 100/100, blocked 101. Broad text lookups for leave and shift timed out. NEXT STEP match exact saved command and a single visible paragraph with the selected employee on reload. Preserve all approval checks.
+
+Check campaignConsent in each country and gstr1Review against JSON. Preview only. Never merge this QA branch.

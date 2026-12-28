@@ -176,6 +176,7 @@ jobs:
           for script in team-activation revert-team-activation team-activation; do
             psql -X -v ON_ERROR_STOP=1 -f "qa/browser/sql/$script.sql"
           done
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228140000_gstr1_review_snapshot.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/service-read-shape.sql
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public,global -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \

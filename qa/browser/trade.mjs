@@ -238,6 +238,7 @@ async function indiaSale(p,o,r){
  const inv=data.b2b[0].inv[0]
  assert.equal(inv.pos,'07')
  assert.equal(inv.idt,'15-11-2026')
+ r.exportBuyer=data.b2b[0].ctin
  r.exportInvoice=inv.inum
  assert(inv.inum)
  assert.equal(r.taxFileName,'Plivex_'+inv.inum.replace(/[^a-zA-Z0-9]+/g,'-')+'.pdf')
@@ -357,6 +358,10 @@ async function people(p,o,r,confirmation){
  if(r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
  if(r.tier==='enterprise'){
   await customerWork(p,o,r,check)
+  await check(p,r,'campaignConsent',async()=>{
+   const result=execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/campaign.sql','-v','qa_email=shop-'+r.id.toLowerCase()+'@example.test'],{encoding:'utf8',stdio:['ignore','pipe','inherit']})
+   assert.match(result,/ROLLBACK/)
+  })
   await apps(p,o,r,check)
   await readPlans(p,o,r,check)
  }

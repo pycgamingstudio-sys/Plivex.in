@@ -19,7 +19,9 @@ export async function finance(p,o,r,check,download,action,button){
    })
    await check(p,r,'gstr1Review',async()=>{
     const csv=await download(p,'Prepare & export GSTR-1','review.csv')
-    assert(csv.includes(r.exportInvoice)&&csv.includes('295')&&csv.includes('250')&&csv.includes('22.5'))
+    assert(r.exportInvoice && r.exportBuyer)
+    const line=csv.split(/\r?\n/).find(row=>row.includes('"'+r.exportInvoice+'"'))
+    assert(line?.includes([r.exportBuyer,'Birch Store',r.exportInvoice,'2026-11-15','B2B','295','250','22.5','22.5','0','INR'].map(v=>'"'+v+'"').join(',')), 'CSV buyer, classification or amounts differ from JSON')
    })
    await check(p,r,'gstr2b',async()=>{
     const input=p.getByLabel('GSTR-2B statement file')
