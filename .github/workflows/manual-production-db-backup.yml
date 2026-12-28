@@ -33,6 +33,14 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p backup
+          sudo apt-get update
+          sudo apt-get install -y postgresql-client
+          capture_ledger() {
+            psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -F '|' \
+              -c "SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version"
+          }
+          capture_ledger > backup/migration-ledger.tsv
+          test -s backup/migration-ledger.tsv
           npx --yes supabase@latest db dump --db-url "$SUPABASE_DB_URL" -f backup/roles.sql --role-only
           npx --yes supabase@latest db dump --db-url "$SUPABASE_DB_URL" -f backup/schema.sql
           npx --yes supabase@latest db dump --db-url "$SUPABASE_DB_URL" -f backup/data.sql --use-copy --data-only
@@ -52,12 +60,11 @@ jobs:
           test -s backup/auth-data.sql
           test -s backup/storage-schema.sql
           test -s backup/storage-data.sql
-          sudo apt-get update
-          sudo apt-get install -y postgresql-client
-          psql "$SUPABASE_DB_URL" -X -v ON_ERROR_STOP=1 -A -t -F '|' \
-            -c "SELECT version, name FROM supabase_migrations.schema_migrations ORDER BY version" \
-            > backup/migration-ledger.tsv
-          test -s backup/migration-ledger.tsv
+          capture_ledger > "$RUNNER_TEMP/ledger-after.tsv"
+          if ! cmp -s backup/migration-ledger.tsv "$RUNNER_TEMP/ledger-after.tsv"; then
+            echo "::error::The migration ledger changed during the dump. Capture a fresh backup."
+            exit 1
+          fi
           printf 'Backup created at %s\n' "$(date -u +%FT%TZ)"
           du -h backup/*.sql
       - name: Encrypt backup before artifact upload
