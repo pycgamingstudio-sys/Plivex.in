@@ -5,6 +5,10 @@ export function diagnostics(page,result){
   if(res.request().method()!=='OPTIONS' && ["/functions/v1/workspace-email-readiness","/functions/v1/platform-tax-publisher","/functions/v1/send-payment-reminder","/functions/v1/sweep-workspace-business-insights"].includes(endpoint)){
    result.localServices??={}
    result.localServices[endpoint.split('/').pop()]=res.status()
+   if(endpoint.endsWith('/platform-tax-publisher') && res.request().method()==='POST'){
+    result.publisherDenied=res.status()===403
+    if(!result.publisherDenied)result.serviceHealth='failed'
+   }
    if(res.status()>=500)result.serviceHealth='failed'
   }
   const isStage3=new URL(res.url()).pathname==='/functions/v1/workspace-stage3' && res.request().method()==='POST'

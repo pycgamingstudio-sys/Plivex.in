@@ -176,7 +176,7 @@ jobs:
           for script in team-activation revert-team-activation team-activation; do
             psql -X -v ON_ERROR_STOP=1 -f "qa/browser/sql/$script.sql"
           done
-          docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_SERVER_HOST=127.0.0.1 \
+          docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public,global -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8
           npm install --prefix .qa-tools --no-audit --no-fund playwright@1.56.1

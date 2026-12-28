@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict'
 export async function hrFlows(p,o,r,check){
  const size=p.viewportSize()
+ const welcome=p.getByRole('heading',{name:'Welcome to Plivex Enterprise',exact:true})
+ const dismiss=async()=>{
+  await p.getByRole('button',{name:/Let.s go/i}).first().click({timeout:6000})
+  r.welcomeDismissed=(r.welcomeDismissed||0)+1
+ }
+ await p.addLocatorHandler(welcome,dismiss)
  await p.setViewportSize({width:360,height:800})
  const save=async(label,values,prepare)=>{
   const button=p.getByRole('button',{name:label,exact:true})
@@ -17,6 +23,7 @@ export async function hrFlows(p,o,r,check){
   assert(response?.ok()&&(await response.json()).ok,label+' rejected')
   await p.reload()
   await p.getByText('Employees in view',{exact:true}).waitFor()
+  if(await welcome.isVisible())await dismiss()
  }
  try{
   await check(p,r,'department',async()=>{
@@ -69,5 +76,5 @@ export async function hrFlows(p,o,r,check){
    await save('Save attendance record',{employee_id:null,checked_in:'2026-11-04T09:00',checked_out:'2026-11-04T17:00'})
    assert.equal(await p.getByText('No attendance records yet.').count(),0)
   })
- }finally{await p.setViewportSize(size)}
+ }finally{await p.removeLocatorHandler(welcome);await p.setViewportSize(size)}
 }
