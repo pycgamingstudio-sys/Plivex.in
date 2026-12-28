@@ -40,3 +40,32 @@ test("identifies byte-matched SQL under another version without resolving a vers
   assert.deepEqual(report.exactSqlAliases, [{ path: alias.path, recordedVersion: "20261129000100" }]);
   assert.deepEqual(report.candidates.map(item => item.reason), ["version_name_mismatch"]);
 });
+
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
+
+test("different ordering guards remain visible for review when archived SQL matches the live ledger",()=>{
+  function read(path, kind) {
+    const [,version,name] = /\/(\d+)_(.+)\.sql$/.exec(path);
+    const sql = readFileSync(new URL("../"+path,import.meta.url),"utf8");
+    const digest = createHash("sha256").update(sql.trim()).digest("hex");
+    return { version,name,path,kind,digest };
+  }
+  const local = read("supabase/migrations/202610280004_fix_overlapping_subscription_tier_priority.sql","migration");
+  const archive = read("supabase/recovered_remote_migrations/20261028030245_prioritize_effective_subscription.sql","archive");
+  const ledger = {version:archive.version,name:archive.name,digest:archive.digest};
+  const check = (row,source,copy)=>planReleaseMigrations({ledger:[row],sources:[source,...(copy?[copy]:[])]}).candidates[0];
+  const pair = check(ledger,local,archive);
+  assert.equal(pair.reason,"review_archived_alias");
+  assert.equal(pair.recordedVersion,archive.version);
+  assert.equal(pair.archivePath,archive.path);
+  for(const entry of [
+    check({...ledger,digest:undefined},local,archive),
+    check({...ledger,name:"other"},local,archive),
+    check(ledger,{...local,digest:"changed"},archive),
+    check(ledger,local,{...archive,digest:"changed"}),
+    check(ledger,local,null)
+  ]) assert.equal(entry.reason,"historical_version_missing");
+  const collision=planReleaseMigrations({ledger:[ledger],sources:[local,archive,{...local,name:"different"}]});
+  assert.equal(collision.candidates[0].reason,"version_collision");
+});
