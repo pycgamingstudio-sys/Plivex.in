@@ -11,6 +11,7 @@ export function diagnostics(page,result){
    }
    if(res.status()>=500)result.serviceHealth='failed'
   }
+  if(endpoint==='/rest/v1/billing_addresses' && res.status()>=400)result.addressRead='failed'
   const isStage3=new URL(res.url()).pathname==='/functions/v1/workspace-stage3' && res.request().method()==='POST'
   let action
   if(isStage3)try{action=res.request().postDataJSON()?.action}catch{}

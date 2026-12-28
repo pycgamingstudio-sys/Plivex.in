@@ -182,3 +182,5 @@ Dec 27 · 52076913546 identified SQLSTATE 42P01 on unqualified buckets. Set the 
 Dec 28 · 52077677229 passed seven countries and Vault list. Bring #508 and #509 into isolated replay. Load four missing handlers with loopback-only Deno. Require 100 India Enterprise HR records and rejection of employee 101. NEXT STEP compare counts after reload, inspect service status and separate payroll gates from payroll calculations. No external delivery.
 
 52289543819 registered 100 India employees and blocked 101. Enterprise welcome visible on four HR timeouts. Use the visible CTA, keep all HR assertions. Local publisher 503 traced to PGRST106. Add global to the loopback-only REST schemas, require publisher denial for ordinary users. NEXT STEP verify all countries and reloaded roster.
+
+52292381256 passed all 100 India employees after reload, blocked 101 and passed assignment, contracts, leave and attendance. Tax role lookup 42P01 and intermittent address read 404 came from missing tables in replay. Mirror empty schema with RLS, no publisher users or customer data. NEXT STEP require ordinary user publisher denial and no HTTP 5xx.

@@ -125,7 +125,7 @@ async function exercise([country,name,currency],n){
   if(n===1||!result.login)console.log(JSON.stringify(result))
   await context.close()
  }
- return result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
+ return result.publisherDenied===true && result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
 }
 let total=0
 for(let n=1;n<=1;n++){
