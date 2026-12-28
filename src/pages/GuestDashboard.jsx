@@ -22,7 +22,7 @@ function NovaPreview() {
       <div className="rounded-2xl bg-white p-5 shadow-xl shadow-blue-900/10 sm:p-6">
         <div className="flex items-center justify-between">
           <strong className="flex items-center gap-2 text-[#1749D8]"><Sparkles size={20}/> Nova AI</strong>
-          <span className="text-xs text-slate-500">Sample data</span>
+          <span className="text-xs text-slate-500">DEMO · Sample data</span>
         </div>
         <div className="my-5 flex flex-wrap gap-1" role="group" aria-label="Choose a Nova example">
           {questions.map(([name], index) => <button key={name} type="button" aria-pressed={selected === index} onClick={() => select(index)}
@@ -135,7 +135,7 @@ export default function GuestDashboard() {
             ))}
           </div>
           <h3 className="text-lg font-bold">Invoicing in seven countries</h3>
-          <p className="mt-1 text-sm text-slate-600">Choose a country guide. Tax, payroll and automation tools vary by country and plan.</p>
+          <p className="mt-1 text-sm text-slate-600">Your workspace uses the country and regional settings you select when you create your account. Tax, payroll and automation tools vary by country and plan.</p>
           <div className="mt-4 flex flex-wrap gap-2">
             {countries.map(([name, code]) => <a key={code} href={`/blog/${code.toLowerCase()}/`} className="rounded-xl bg-slate-50 px-3 py-3 text-sm font-semibold hover:bg-blue-50">{name} <span className="text-xs text-blue-700">{code}</span></a>)}
           </div>
