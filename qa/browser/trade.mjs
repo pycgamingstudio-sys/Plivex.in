@@ -278,7 +278,7 @@ async function people(p,o,r,confirmation){
    await p.goto(o+'/workspace/hr')
    const add=visible(p,'Add employee')
    r.staff=0
-   const count=Number(process.env.QA_STAFF||1)
+   const count=r.id==='IN-01'?100:Number(process.env.QA_STAFF||1)
    for(let n=1;n<=count+(count===100?1:0);n++){
    if(n%10===0)console.log('QA META roster',r.id,n-1)
    await add.waitFor({timeout:10000})

@@ -1,6 +1,12 @@
 // Capture only names of selected columns and known error codes; no IDs or response bodies.
 export function diagnostics(page,result){
  page.on('response',async res=>{
+  const endpoint=new URL(res.url()).pathname
+  if(res.request().method()!=='OPTIONS' && ["/functions/v1/workspace-email-readiness","/functions/v1/platform-tax-publisher","/functions/v1/send-payment-reminder","/functions/v1/sweep-workspace-business-insights"].includes(endpoint)){
+   result.localServices??={}
+   result.localServices[endpoint.split('/').pop()]=res.status()
+   if(res.status()>=500)result.serviceHealth='failed'
+  }
   const isStage3=new URL(res.url()).pathname==='/functions/v1/workspace-stage3' && res.request().method()==='POST'
   let action
   if(isStage3)try{action=res.request().postDataJSON()?.action}catch{}

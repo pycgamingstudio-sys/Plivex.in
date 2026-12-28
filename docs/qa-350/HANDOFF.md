@@ -178,3 +178,5 @@ Correction: 52050977944 confirmed the replay already contained all six columns. 
 Dec 27 · 52076913546 identified SQLSTATE 42P01 on unqualified buckets. Set the isolated database search path and schema usage. Retest #507 de0b8fa2c026d9feb81cf5e433bd2890ba9e3275 and Vault. No production writes. NEXT STEP verify report reads and storage separately.
 
 52077322112 confirmed storage.buckets exists, but SQLSTATE 42501. Configure service role privileges only within disposable qa_objects. NEXT STEP check bucket readiness and seven-country audit.
+
+Dec 28 · 52077677229 passed seven countries and Vault list. Bring #508 and #509 into isolated replay. Load four missing handlers with loopback-only Deno. Require 100 India Enterprise HR records and rejection of employee 101. NEXT STEP compare counts after reload, inspect service status and separate payroll gates from payroll calculations. No external delivery.

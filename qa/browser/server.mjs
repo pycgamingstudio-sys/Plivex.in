@@ -13,7 +13,7 @@ function token(role) {
  return body+'.'+createHmac('sha256',process.env.QA_SECRET).update(body).digest('base64url')
 }
 const services=new Map([['/auth/v1',9999],['/rest/v1',3000]])
-const handlers=['ensure-owner-role','global-auth-context','list-invoices','workspace-records','get-workspace-team','ping-presence','track-staff-action','owner-controls','save-invoice','global-invoices','global-business-records','workspace-india-compliance','record-invoice-payment','send-team-invite','verify-invite-code','workspace-approvals','get-team-presence','workspace-stage3','workspace-supplier-portal','workspace-platform']
+const handlers=['ensure-owner-role','global-auth-context','list-invoices','workspace-records','get-workspace-team','ping-presence','track-staff-action','owner-controls','save-invoice','global-invoices','global-business-records','workspace-india-compliance','record-invoice-payment','send-team-invite','verify-invite-code','workspace-approvals','get-team-presence','workspace-stage3','workspace-supplier-portal','workspace-platform','workspace-email-readiness','platform-tax-publisher','send-payment-reminder','sweep-workspace-business-insights']
 async function ready(port){
  for(let i=0;i<120;i++){
    if(await new Promise(resolve=>{
@@ -26,6 +26,8 @@ async function ready(port){
 }
 export async function start(){
  assert(process.env.GITHUB_ACTIONS==='true' && process.env.PGHOST==='127.0.0.1' && process.env.QA_SECRET?.length===64)
+ assert(process.env.PGDATABASE==='plivex_migration_replay' && process.env.PGPORT==='5434')
+ execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','supabase/migrations/20261227110000_linked_party_reports.sql'],{stdio:'inherit'})
  const anon=token('anon')
  const env={PATH:process.env.PATH,HOME:process.env.HOME,CI:'true'}
  execFileSync('node_modules/.bin/vite',['build'],{env:{...env,VITE_APP_EDITION:'unified',VITE_SUPABASE_URL:origin,VITE_SUPABASE_ANON_KEY:anon,VITE_API_BASE_URL:origin,VITE_ASSISTANT_API_BASE_URL:origin},stdio:['ignore','ignore','inherit']})
