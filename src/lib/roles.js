@@ -24,6 +24,7 @@ const MODULE_ROUTE_ROLES = {
   "/workspace/messages": ROLE_ORDER,
   "/workspace/tasks": ROLE_ORDER,
   "/workspace/hr": ROLE_ORDER,
+  "/workspace/payroll": ["accountant"],
   "/workspace/contracts": ["manager", "accountant"],
   "/workspace/pipelines": ["manager", "employee"],
   "/workspace/support": ["manager", "employee"],
