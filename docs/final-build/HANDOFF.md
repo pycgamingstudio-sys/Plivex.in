@@ -104,3 +104,6 @@ Review export now reads the buyer from the invoice snapshot like the portal mapp
 
 ### 29 Dec · Reports
 UK live reproduced India GST warnings and duplicate GSTR-1 unlock on books CSV. Scope GST to IN. Books CSV uses the existing books permission and disables empty export. Pricing unchanged. NEXT STEP verify in UK and India.
+
+### 29 Dec · Bank match labels
+After confirmation the stored match ID is retained. Show the suggested label only while pending. NEXT STEP confirm both rows and check zero difference after reload.
