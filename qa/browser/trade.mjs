@@ -71,7 +71,7 @@ export async function setupTrade(p,o,r){
  })
 }
 async function download(p,label,file){
- const trigger=button(p,label)
+ const trigger=label==='Export CSV'?p.getByRole('button',{name:/Export CSV$/}):button(p,label)
  await trigger.waitFor({timeout:5000})
  assert(await trigger.isEnabled(),label+' disabled')
  const wait=p.waitForEvent('download',{timeout:6000}).catch(()=>null)
@@ -102,6 +102,7 @@ export async function reports(p,o,r,currency,confirmation){
    }
    await p.goto(o+'/workspace/reports')
    await p.getByRole('heading',{name:'Export your books'}).waitFor()
+   console.log('BOOK_ACTION',r.id,await p.getByRole('button').filter({hasText:/CSV/i}).allTextContents())
    const csv=await download(p,'Export CSV',r.id+'-books.csv')
    assert.equal(await p.getByRole('heading',{name:'GSTR-1 preparation'}).count(),Number(currency==='INR'))
    const [header,...rows]=csv.split(/\r?\n/)
