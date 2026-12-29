@@ -107,3 +107,7 @@ UK live reproduced India GST warnings and duplicate GSTR-1 unlock on books CSV. 
 
 ### 29 Dec · Bank match labels
 After confirmation the stored match ID is retained. Show the suggested label only while pending. NEXT STEP confirm both rows and check zero difference after reload.
+
+
+### 2026-12-29 • Repeat invoice customers
+Apply supabase/migrations/20261229100000_allow_repeat_invoice_customers.sql to replace the accidental one-invoice-per-client index. Check two separate PDF issues with the same client. Retrying an identical issue request must still be protected. No invoice data changes.
