@@ -1,5 +1,8 @@
+import { resolveRead, followupLanguage, growthNext, briefNext } from "../_shared/nova-followup.mjs";
+import { growthReview } from "../_shared/nova-owner-review.mjs";
+import { renderBrief } from "../_shared/nova-brief.mjs";
 import { BUSINESS_MODULE_CATALOG, ASSISTANT_WRITE_TOOLS, WHATSAPP_DRAFT_TOOLS } from "../_shared/assistant-tool-registry.mjs";
-import { applyWhatsAppDraftEdit, channelDigest, parseWhatsAppApprovalDraft, parseWhatsAppBusinessDraft, readWhatsAppTextEnvelope, whatsappDraftPreview, whatsappEditPrompt } from "../_shared/nova-whatsapp.mjs";
+import { whatsappQuickHelp, applyWhatsAppDraftEdit, channelDigest, parseWhatsAppApprovalDraft, parseWhatsAppBusinessDraft, readWhatsAppTextEnvelope, whatsappDraftPreview, whatsappEditPrompt } from "../_shared/nova-whatsapp.mjs";
 import { novaWhatsAppConfig } from "../_shared/nova-whatsapp-config.ts";
 import { readWhatsAppMedia } from "../_shared/nova-whatsapp-media.ts";
 import { resolveWhatsAppActor } from "./nova-whatsapp-identity.ts";
@@ -65,10 +68,10 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     if (result.error) throw new Error("CHANNEL_TOOL_FAILED");
     return result.data;
   };
-  const send = async (body: string, buttons?: { id: string; title: string }[], permission?: string) => {
+  const send = async (body: string, buttons?: { id: string; title: string }[], permission?: string, overviewRole?: string) => {
     const content = buttons ? { type: "interactive", interactive: { type: "button", body: { text: body },
       action: { buttons: buttons.map(button => ({ type: "reply", reply: button })) } } } : { type: "text", text: { body } };
-    const staged = await reply("stage", { ...content, permission });
+    const staged = await reply("stage", { ...content, permission, overview_role: overviewRole });
     if (staged) await deliver(staged);
   };
   if (data.kind === "invalid_link") return await send(invalidLink);
@@ -145,6 +148,42 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     if (!draft?.ok) return await send("Yeh value save nahi hui. " + whatsappEditPrompt(context.action));
     return await send(whatsappDraftPreview(context.action, draft.fields || details, true), draftButtons(draft.id, context.action));
   }
+  const topic = async (kind: string | null) => {
+    try {
+      const result = await admin.rpc("main_workspace_wa_topic", { link_key:data.link, event_key:data.event, topic:kind });
+      return result.error ? null : result.data;
+    } catch { return null; }
+  };
+  const follow = followupLanguage(text);
+  const ownerQuestion = resolveRead(text, follow ? {kind:await topic(null)} : null);
+  if (follow && !ownerQuestion) return await send(follow === "hi"
+    ? "Kis cheez ko dobara dekhein — business update, sales growth ya personal tasks?"
+    : "Which report should I check — business overview, sales growth or personal tasks?");
+  if (ownerQuestion?.kind === "growth") {
+    const result = await admin.rpc("main_workspace_wa_growth", { link_key: data.link, event_key: data.event });
+    const snapshot = !result.error && result.data?.role === trustedActor.role ? result.data : null;
+    if (snapshot) await topic("growth");
+    return await send(growthReview(snapshot, ownerQuestion.lang, ownerQuestion.percent) + (ownerQuestion.followup ? growthNext(snapshot, ownerQuestion.lang) : ""), undefined,
+      snapshot ? "nova.overview" : undefined, snapshot ? trustedActor.role : undefined);
+  }
+  if (ownerQuestion?.kind === "work") {
+    return await send(ownerQuestion.lang === "hi"
+      ? "Personal tasks se team ka daava verify nahi hota. Plivex app mein Nova ko yahi sawaal bhejein. Team report ke liye “Team workload” likhein."
+      : "Personal tasks cannot verify a team claim. Ask Nova in the app for “Team workload” or repeat this question there.");
+  }
+  const language = ownerQuestion?.kind === "brief" ? ownerQuestion.lang : null;
+  if (language) {
+    const snapshot = await admin.rpc("main_workspace_wa_overview", { link_key: data.link, event_key: data.event });
+    const brief = !snapshot.error && snapshot.data?.role === trustedActor.role
+      ? renderBrief(snapshot.data, language) : null;
+    if (brief) await topic("brief");
+    if (brief) return await send(brief + (follow ? briefNext(language, snapshot.data.overdue, trustedActor.role === "accountant" ? 0 : snapshot.data.lowStock) : ""), undefined, "nova.overview", trustedActor.role);
+    return await send(language === "hi"
+      ? "Abhi verified business figures nahi mil paaye. Iska matlab zero sales nahi hai. Personal tasks ke liye “mere tasks” likhein."
+      : "I couldn’t verify your business figures. This does not mean zero sales. Try “my tasks” for your personal task list.");
+  }
+  const help = whatsappQuickHelp(text);
+  if (help) return await send(help);
   if (/^(nova )?(my tasks|mere tasks)[.!]?$/i.test(text) && BUSINESS_MODULE_CATALOG.tasks.readTools.includes("list_my_tasks")) {
     const result = await tool("list_my_tasks");
     return await send(result?.ok ? (hinglish ? `Aapke ${result.count} open personal tasks hain.` : `You have ${result.count} open personal tasks.`) : review, undefined, result?.ok ? "tasks.read" : undefined);
