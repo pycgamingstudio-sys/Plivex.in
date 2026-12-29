@@ -100,3 +100,7 @@ Dec 28 · #509 deployed at d8a0c8e, hosted linked_party_reports version 20261227
 
 ### 28 Dec · GSTR-1 review
 Review export now reads the buyer from the invoice snapshot like the portal mapper. No historical drafts rewritten. Five synthetic buyer cases passed in SQL. NEXT STEP replay the isolated November return and compare INV-004 recipient and classification with JSON before rollout.
+
+
+### 29 Dec · Reports
+UK live reproduced India GST warnings and duplicate GSTR-1 unlock on books CSV. Scope GST to IN. Books CSV uses the existing books permission and disables empty export. Pricing unchanged. NEXT STEP verify in UK and India.
