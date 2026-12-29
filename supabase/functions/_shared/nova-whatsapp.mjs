@@ -160,3 +160,18 @@ export function parseWhatsAppApprovalDraft(text) {
   }
   return null;
 }
+
+// No account data and no writes. Only handle complete, unambiguous help requests.
+export function whatsappQuickHelp(text) {
+  const q = String(text).trim().toLowerCase().replace(/^nova\s+/, "").replace(/[!.?।]+$/, "").trim();
+  if (/^(ok|okay|thanks|thank you)$/.test(q)) return "👍";
+  if (/^(hi|hey|hello|help|what (can you|do you) do( on whatsapp)?)$/.test(q))
+    return "Hi! I’m Nova. Try “my tasks”, “task: Call supplier” or “expense: 500 | Acme”. Review the draft before saving.";
+  if (/^(namaste|नमस्ते|tum kya[ -]?kya kar sakte ho|tum क्या-क्या kar sakte ho|kya kar sakte ho)$/.test(q))
+    return "Namaste! Apne tasks ke liye “mere tasks” likhein. Draft ke liye “task: Supplier ko call” ya “expense: 500 | Acme” bhejein. Save se pehle review karein.";
+  if (/^(can you )?(create|add|record)( an?)? expense$|^expense$/.test(q))
+    return "What amount and vendor should I use? Reply in this format for a draft: expense: 500 | Acme. Nothing saved yet.";
+  if (/^(ek )?(expense|kharcha) (jod do|add karna hai|banao|add karo)$/.test(q))
+    return "Kitna kharcha hua aur kis vendor ko diya? Draft ke liye aise bhejein: expense: 500 | Acme. Abhi save nahi hua.";
+  return "";
+}

@@ -1,3 +1,4 @@
+import { stockEvidence } from "./nova-stock-evidence.mjs";
 const clean = (value, max = 80) => String(value ?? "").replace(/[<>]/g, "").trim().slice(0, max);
 const finite = (value) => Number.isFinite(Number(value)) ? Number(value) : 0;
 
@@ -30,22 +31,26 @@ export function buildNovaResponseBlocks({ userText = "", operationsReview = fals
     const sales = Array.isArray(globalBusinessContext.sales_analytics) ? globalBusinessContext.sales_analytics : [];
     const expenses = Array.isArray(globalAnalytics.expenses?.monthly) ? globalAnalytics.expenses.monthly : [];
     const receivables = Array.isArray(globalBusinessContext.receivables_analytics) ? globalBusinessContext.receivables_analytics : [];
-    const inventory = globalBusinessContext.inventory_analytics || {};
+    const evidence = stockEvidence(globalBusinessContext);
     if (operationsReview && Array.isArray(globalAnalytics.insights)) {
       const items = Object.entries(OPERATIONS_INSIGHTS).flatMap(([type, label]) => {
         const count = Number(globalAnalytics.insights.find((insight) => insight?.type === type)?.count);
+        if (type === "low_stock" && evidence?.summary.lowRowsSeen) return [];
         return Number.isSafeInteger(count) && count > 0 ? [{ label, value: String(count), tone: "down" }] : [];
       });
       if (items.length) blocks.push({ type: "kpis", items });
     }
-    if (/low\s*stock|reorder|kam\s*stock|स्टॉक\s*कम|कम\s*स्टॉक/i.test(query)) {
+    if (operationsReview || /low\s*stock|reorder|kam\s*stock|स्टॉक\s*कम|कम\s*स्टॉक/i.test(query)) {
       const products = Array.isArray(globalBusinessContext.products) ? globalBusinessContext.products : [];
-      const levels = Array.isArray(globalBusinessContext.stock_levels) ? globalBusinessContext.stock_levels : [];
       const byId = new Map(products.map((item) => [String(item.id), item]));
-      const low = levels.filter((row) => Number(row.reorder_level) > 0 && Number(row.quantity) <= Number(row.reorder_level));
-      const configured = inventory.low_stock_count !== null && inventory.low_stock_count !== undefined;
-      blocks.push({ type: 'kpis', items: [{ label: 'Low-stock items', value: configured ? String(finite(inventory.low_stock_count)) : 'Reorder levels not configured' }] });
-      if (low.length) blocks.push({ type: 'table', title: 'Low-stock products', columns: ['Product','SKU','Qty','Reorder level'], rows: low.slice(0,50).map((row) => { const p = byId.get(String(row.product_id)) || {}; return [clean(p.name),clean(p.sku),String(finite(row.quantity)),String(finite(row.reorder_level))]; }) });
+      const low = evidence?.low || [];
+      const summary = evidence?.summary;
+      const count = summary?.workspaceCount;
+      const items = [{ label: count == null && low.length ? 'Low-stock rows in snapshot' : 'Low-stock items',
+        value: count != null ? String(count) : low.length ? String(low.length) : 'Unavailable' }];
+      if (summary?.visibleGap != null) items.push({ label: 'Shortfall in snapshot', value: String(summary.visibleGap) });
+      blocks.push({ type: 'kpis', items });
+      if (low.length) blocks.push({ type: 'table', title: 'Low-stock products', columns: ['Product','SKU','Qty','Reorder level'], rows: low.slice(0,50).map((row) => { const p = byId.get(String(row.product_id)) || {}; return [clean(p.name || row.product_id),clean(p.sku),String(finite(row.quantity)),String(finite(row.reorder_level))]; }) });
       addSuggestion(suggestions, 'Prepare purchase order', 'Low stock items ka purchase order prepare karo');
       addSuggestion(suggestions, 'Show all stock', 'Mere saare stock products dikhao');
     }
