@@ -68,7 +68,9 @@ export default function ReportsTab() {
     ...expensesByCurrency.totals.keys(),
   ]).size > 1 || revenueByCurrency.unknownCurrencyCount > 0 || expensesByCurrency.unknownCurrencyCount > 0;
 
-  const gstr1Draft = buildGstr1Draft(filteredInvoices, { from, to });
+  const isIndia = user?.country_code === "IN";
+  const gstr1Draft = isIndia ? buildGstr1Draft(filteredInvoices, { from, to }) : null;
+  const hasBookRows = filteredInvoices.length + filteredExpenses.length > 0;
   const availableCurrencies=[...new Set([currencyCode,...invoices.map(x=>String(x.currency||"").toUpperCase()),...expenses.map(x=>String(x.currencyCode||"").toUpperCase())].filter(x=>validCurrency(x)))].sort();
   const customRows=buildCustomBusinessReport({invoices:filteredInvoices,expenses:filteredExpenses,metric:reportMetric,groupBy:reportGroupBy,currency:reportCurrency,isPaid:(item)=>statusOf(item)==="Paid"});
   const now=new Date();
@@ -79,6 +81,7 @@ export default function ReportsTab() {
   const trendMax=Math.max(1,...salesTrend.map(x=>x.sales));
 
   const doGstr1Export = () => {
+    if (!gstr1Draft) return;
     if (gstr1Draft.b2b.length) exportCsv("plivex-gstr1-b2b-draft.csv", gstr1Draft.b2b);
     if (gstr1Draft.b2c.length) exportCsv("plivex-gstr1-b2c-draft.csv", gstr1Draft.b2c);
     if (gstr1Draft.hsn.length) exportCsv("plivex-gstr1-hsn-summary-draft.csv", gstr1Draft.hsn);
@@ -141,7 +144,7 @@ export default function ReportsTab() {
         {hasMixedOrUnknownCurrency && <p className="mt-3 text-[11px] leading-relaxed text-slate-500">Totals are grouped by recorded currency. Operating difference uses only {currencyCode} records; other currencies are not converted. Some records have no valid recorded currency.</p>}
         <p className="mt-2 text-[11px] leading-relaxed text-slate-500">Operating difference is sales revenue minus recorded expenses. It is not a complete accounting profit figure and excludes taxes, cost of goods, and other adjustments not recorded here.</p>
       </section>
-      <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
+      {gstr1Draft && <section className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div><h3 className="text-[14px] font-bold text-slate-900">GSTR-1 preparation</h3><p className="mt-1 text-[11px] text-slate-500">Draft B2B, B2C and HSN/SAC sales registers from saved invoices in the selected period.</p></div>
           <button type="button" disabled={!gstr1Draft.invoiceCount} onClick={canAccess("gstr1") ? doGstr1Export : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white disabled:opacity-50"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Download GSTR-1 drafts</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
@@ -153,10 +156,10 @@ export default function ReportsTab() {
         </div>
         {gstr1Draft.warnings.length > 0 && <div className="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3"><p className="text-xs font-bold text-amber-900">Review before filing</p><ul className="mt-1 list-disc pl-4 text-[11px] text-amber-800">{gstr1Draft.warnings.map((warning,index)=><li key={index}>{warning}</li>)}</ul></div>}
         <p className="mt-3 text-[10px] leading-relaxed text-slate-500">Preparation exports only. This does not submit a return to GSTN. Credit/debit notes, amendments, advances and other GSTR-1 sections are not included in this draft; review the records with an authorized tax professional before filing.</p>
-      </section>
+      </section>}
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-[#E8E7EF] bg-white p-4 shadow-[0_1px_2px_rgba(24,24,40,.03),0_8px_24px_rgba(24,24,40,.035)] sm:p-5">
         <div><h3 className="text-[15px] font-bold text-slate-900">Export your books</h3><p className="text-[12px] text-slate-500">Download filtered sales and expense records, including currency.</p></div>
-        <button type="button" onClick={canAccess("gstr1") ? doExport : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white hover:bg-[#123BB0]"><PlanFeatureIcon feature="gstr1" />{canAccess("gstr1") ? <><Download className="h-4 w-4" />Export CSV</> : <><LockKeyhole className="h-4 w-4" />Unlock GSTR-1 Export</>}</button>
+        <button type="button" disabled={!hasBookRows} title={hasBookRows ? undefined : "No sales or expenses in this period"} onClick={canAccess("books") ? doExport : openPaywall} className="relative inline-flex min-h-10 items-center gap-2 pe-12 rounded-xl bg-[#1749D8] px-4 py-2.5 text-[12px] font-bold text-white disabled:opacity-50 hover:bg-[#123BB0]"><PlanFeatureIcon feature="books" />{canAccess("books") ? <><Download className="h-4 w-4" />Export CSV</> : <><LockKeyhole className="h-4 w-4" />Unlock books CSV</>}</button>
       </div>
     </div>
   );
