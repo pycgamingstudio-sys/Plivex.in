@@ -112,7 +112,7 @@ export async function finance(p,o,r,check,download,action,button){
     const row=matches.locator('span').filter({hasText:name}).first()
     console.log('BANK_TX',r.id,await row.innerText())
     await row.locator('..').getByRole('button',{name:'Confirm match'}).click({timeout:6000})
-    await p.waitForFunction(name=>[...document.querySelectorAll('#bank-match span')].some(s=>s.innerText.includes(name)&&!s.innerText.includes('suggested ·')&&!s.innerText.endsWith('suggested')),name,{timeout:6500})
+    await p.waitForFunction(name=>[...document.querySelectorAll('#bank-match span')].some(s=>s.innerText.includes(name)&&s.innerText.includes(' · matched')&&!s.innerText.includes('suggested')),name,{timeout:6500})
   }
   await action(p,'Reconcile')
   const status=p.locator('#bank-reconcile').getByText(/ · reconciled · Difference 0/)

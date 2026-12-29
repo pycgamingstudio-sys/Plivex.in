@@ -378,6 +378,32 @@ async function people(p,o,r,confirmation){
  if(r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
  if(r.tier==='enterprise'){
   await customerWork(p,o,r,check)
+  await check(p,r,'supportLifecycle',async()=>{
+    await p.goto(o+'/workspace/support')
+    const subject='Shipment question '+r.id,note='Dispatch date reviewed '+r.id
+    const form=p.locator('form').filter({hasText:'Create ticket'})
+    await form.locator('[name=subject]').fill(subject,{timeout:10000})
+    await form.locator('[name=priority]').selectOption('high')
+    await form.locator('[name=body]').fill('Please check the delivery date for this test order')
+    await action(form,'Create ticket')
+    await action(p,subject)
+    await p.getByLabel('Internal note',{exact:true}).fill(note,{timeout:5500})
+    await action(p,'Save internal note')
+    await visible(p,note).waitFor({timeout:6000})
+    await p.getByLabel('Status',{exact:true}).selectOption('resolved')
+    await p.getByText('Resolved',{exact:true}).filter({visible:true}).first().waitFor({timeout:6500})
+    await p.reload()
+    await p.getByRole('button',{name:subject,exact:true}).waitFor({timeout:9500})
+    await action(p,subject)
+    await visible(p,note).waitFor({timeout:6500})
+    assert.equal(await p.getByLabel('Status',{exact:true}).inputValue(),'resolved')
+    await p.screenshot({path:'qa-results/'+r.id+'-ticket.png',fullPage:true})
+  })
+  if(r.id==='IN-01')await check(p,r,'india100',async()=>{
+    const out=execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/india100.sql'],{encoding:'utf8',stdio:['ignore','pipe','inherit']})
+    assert.match(out,/ROLLBACK/)
+  })
+
   await check(p,r,'campaignConsent',async()=>{
    const result=execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/campaign.sql','-v','qa_email=shop-'+r.id.toLowerCase()+'@example.test'],{encoding:'utf8',stdio:['ignore','pipe','inherit']})
    assert.match(result,/ROLLBACK/)

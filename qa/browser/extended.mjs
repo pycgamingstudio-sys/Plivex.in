@@ -11,6 +11,9 @@ export async function payroll(p,o,r,check){
    await p.getByText(/AED 5000/).first().waitFor({timeout:8000})
    await p.reload()
    await p.getByText(/AED 5000/).first().waitFor({timeout:9000})
+   await click(p,'Base-pay preview')
+   await p.getByText(/Gross AED 6250.*deductions AED 0.*net before statutory AED 6250/).first().waitFor({timeout:7500})
+   r.uaePreview=true
    await screen(p,r,'uae')
  })
  else if(!r.id.startsWith('IN'))await check(p,r,'schedule',async()=>{
@@ -224,8 +227,13 @@ export async function extended(p,o,r,check,confirmation){
  })
  if(r.annualDrafts==='pass')await check(p,r,'verifiedSlip',async()=>{
    await peer.goto(o+'/workspace/payroll')
+   const dismiss=peer.getByRole('button',{name:/Let.s go/i}).first()
+   if(await dismiss.isVisible())await dismiss.click({timeout:4000}).catch(()=>{})
+   await peer.getByRole('heading',{name:'Payslips'}).waitFor({timeout:10000})
+   console.log('PAY_REVIEW',r.id,(await peer.locator('summary').allTextContents()).slice(-2))
    const summary=peer.locator('summary').filter({hasText:/2027-01.*Awaiting accountant/}).first()
-   await summary.click({timeout:12000})
+   await summary.waitFor({state:'attached',timeout:13000})
+   await summary.press('Enter',{timeout:6000})
    await click(summary.locator('..'),'Verify this assessment')
    await peer.locator('summary').filter({hasText:/2027-01.*Verified/}).first().waitFor({timeout:8000})
    r.accountantVerified=true

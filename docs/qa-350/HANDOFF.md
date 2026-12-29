@@ -194,3 +194,5 @@ Isolated 350-account cohort with release UI and functions. Inspect accounts.json
 Targeted PR 514 test on Pro across seven countries. Full test uses QA_REPORTS_ONLY unset.
 
 29 Dec isolated bank import and payroll assessment tests. Storage DB bank metadata is copied to replay only after upload. Local storage policy is a test fixture only. Never merge.
+
+Check synthetic India payroll calculations, UAE preview and internal support lifecycle. No external recipients.
