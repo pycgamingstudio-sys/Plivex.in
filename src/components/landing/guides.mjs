@@ -1,0 +1,58 @@
+export const countries = [
+  ['India','INR','A Mumbai wholesaler ships an order to Pune. Check both addresses and the place of supply before reviewing the GST breakdown. Compare the taxable value and tax lines in the PDF with the saved invoice.'],
+  ['United States','USD','A studio bills a client for design and printed materials. Keep the service and physical goods on separate lines. Check the delivery location and the tax treatment of each line before sharing.'],
+  ['United Kingdom','GBP','A consultant quotes a fixed project fee. Record whether the agreed price includes VAT. Compare the net fee, VAT where applicable and final amount with the accepted quote.'],
+  ['United Arab Emirates','AED','A Dubai supplier receives a quote in USD but agrees to invoice in AED. Confirm the agreed conversion and rounding before entering AED prices. Check the currency on the PDF independently of the Plivex subscription currency.'],
+  ['Canada','CAD','A seller delivers to customers in different provinces. Review the delivery province on each order and confirm the appropriate GST, HST or provincial treatment before reusing an earlier invoice.'],
+  ['Australia','AUD','A tradesperson quotes a job with labour and materials. Check whether the accepted total already includes GST. Preview the invoice and compare the total with the signed quote to catch any double counting.'],
+  ['Singapore','SGD','A service firm bills a project in stages. Name the milestone on each invoice and keep a record of earlier payments. Review the GST treatment and check that the last invoice covers only the remaining work.']
+]
+
+export const topics = [
+  ['nova','Nova AI','What should I ask Nova before my first call?',
+   'Start with a question that leads to one decision. Ask Nova which unpaid invoices are past their due date and request the customer, balance and due date for each.',
+   'Open the oldest invoice in Plivex. Compare its balance with recent receipts and credit notes. If a payment arrived this morning, record it before asking for a follow-up draft.',
+   'A customer who paid part of a 900 invoice may owe only 300. Check that the draft asks for the balance and gives the correct invoice reference. You choose whether to send it.'],
+  ['sales','Sales & invoicing','How do I turn an agreed quote into an accurate invoice?',
+   'Keep the accepted quotation as your reference when preparing a sales order, delivery challan or invoice in Plivex. Check the quantities actually delivered.',
+   'For an order of 12 chairs with 8 delivered, check whether the agreement allows partial billing. If it does, invoice 8 and keep the other 4 on the order.',
+   'Preview the PDF before sharing. Check the due date, discount, taxes and customer address. Review recurring invoices whenever a contract changes.'],
+  ['collections','Payments & reminders','Which customers need a payment reminder?',
+   'Use the Plivex outstanding report to separate overdue invoices from invoices due later this week. A large open amount alone does not mean the customer is late.',
+   'Match receipts, credits and partial payments to each invoice. For a disputed amount, assign a teammate to resolve the issue before scheduling reminders.',
+   'Include the invoice number, remaining balance and due date in your message. Check the customer contact and any existing email or WhatsApp reminder schedule to avoid duplicate messages.'],
+  ['crm','CRM & customer support','How can a sales team hand a customer over to support?',
+   'Keep the lead, decision maker and next activity together in Plivex. When the quote is accepted, confirm the billing contact and the person who will receive delivery.',
+   'Record the agreed scope in the contract. Check the signer before requesting an e-signature. Give the support team the order reference and the promised delivery date.',
+   'If the customer reports a missing item, open a ticket with the quantity and order reference. Assign an owner and record the resolution before closing the ticket.'],
+  ['stock','Purchases & inventory','Why does stock differ from a supplier bill?',
+   'Compare three records in Plivex. The purchase order shows what you requested, the goods receipt shows what arrived and the supplier bill shows what you were charged.',
+   'If a supplier billed 50 units but only 46 arrived, count the delivery again. Check the warehouse, unit of measure and batch or serial numbers. Record the actual receipt.',
+   'Ask the supplier about the four missing units before approving the bill. Review reorder levels after the discrepancy is resolved.'],
+  ['books','Books & banking','How do I reconcile a bank deposit with two invoices?',
+   'Compare the bank statement with customer payments in Plivex. Check the account, currency and date range before importing a CSV. Avoid overlapping an earlier import.',
+   'A deposit of 750 might cover invoices of 500 and 250. Confirm the payer and remittance reference before matching the two payments. Avoid recording the deposit again as a sale.',
+   'If fees explain a shortfall, keep the fee record with the payment. Review unmatched entries and compare the closing balance with the bank statement.'],
+  ['tax','Tax & documents','What should I check before exporting a tax report?',
+   'In Plivex, review the reporting period, business registration, customer details and item tax settings. Compare one saved invoice with its PDF and the tax summary.',
+   'Trace returns and adjustments through credit or debit notes. For India, where enabled, review GSTR-1 export data, the GSTR-3B worksheet and GSTR-2B purchase matching separately.',
+   'An export is a review document. Confirm filing requirements with your accountant and check which tools are available in your country.'],
+  ['people','People & work','How do I prepare a payroll review with my team?',
+   'Start with employee profiles, roles and responsibilities in Plivex. Assign a task for missing attendance or leave records and agree on a cutoff date.',
+   'Compare the current period with the previous one. Check new hires, departures, approved expense claims and one-off adjustments. Investigate unexpected changes in take-home pay.',
+   'Have an authorized reviewer verify deductions and payslips before release. Payroll capabilities vary by region. Keep private pay information out of team messages.'],
+  ['reports','Reports & forecasting','Why can sales rise while cash falls?',
+   'Compare sales, collections, expenses and outstanding invoices for the same period in Plivex. A sale on credit increases invoiced revenue before money reaches the bank.',
+   'If you invoice 10,000 and collect 4,000, the remaining 6,000 is still outstanding. Compare expected receipts with supplier due dates and payroll before committing to a purchase.',
+   'Separate currencies and entities before comparing totals. Save a report or export a CSV for your next budget review.'],
+  ['connect','Imports & automation','How do I move records into Plivex safely?',
+   'Start with a small CSV containing one customer, one supplier and a few items. Keep the original export and map identifiers, dates, units and currencies before importing.',
+   'Check for duplicates and compare opening balances. Test a single workflow before enabling scheduled automations, API integrations or webhooks.',
+   'Use limited team permissions and two-factor authentication. Review the audit log after the test and confirm who owns failed imports and retries.']
+]
+export const guides = [...topics, ...countries.map(([name, currency, example]) => [
+  currency.toLowerCase(), name, 'Preparing a '+currency+' invoice in Plivex for '+name,
+  'Check that your Plivex workspace is set to '+name+' and that the invoice shows '+currency+'. Confirm the customer, payment terms and document date before adding items.',
+  example,
+  'Check the saved balance against the PDF before sending. Local tax tools vary by country. Confirm your settings with a local adviser before relying on a calculation.'
+])]

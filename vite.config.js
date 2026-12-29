@@ -1,3 +1,4 @@
+import blog from './scripts/plivex-blog.mjs'
 import react from '@vitejs/plugin-react'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath, URL } from 'node:url'
@@ -48,6 +49,7 @@ export default defineConfig(({ mode }) => {
     define,
     plugins: [
       react(),
+      blog(),
     ],
     resolve: {
       alias: {

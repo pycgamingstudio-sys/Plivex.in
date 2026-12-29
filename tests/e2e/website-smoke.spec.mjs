@@ -153,3 +153,26 @@ test("Released pricing uses the shared country and plan registry", async ({ page
   await country.selectOption("US");
   await expect(page.getByText(/Annual contract from.*249/)).toBeVisible();
 });
+
+test("mobile storefront connects the order demo, catalogue and regional guide", async ({page}) => {
+  await page.setViewportSize({width:360,height:800});
+  await page.goto("/");
+  await page.getByRole("link",{name:"Take the tour"}).click();
+  const tour = page.locator("#tour");
+  await tour.getByRole("button",{name:"Payment",exact:true}).first().click();
+  await expect(tour).toContainText("A partial payment arrives");
+  await page.getByLabel("Find a feature").fill("GST");
+  await expect(page.locator("#catalogue a")).toHaveCount(1);
+  await page.getByRole("link",{name:"India INR"}).click();
+  await expect(page.getByRole("heading",{level:1})).toContainText("India");
+  await expect(page.locator("body")).toContainText("Pune furniture order");
+});
+
+test("free business tool calculates a sample margin in the browser", async ({page}) => {
+  await page.goto("/tools/");
+  await page.locator("#calculator select").selectOption({label:"Gross margin"});
+  await page.getByLabel("Revenue").fill("100");
+  await page.getByLabel("Cost of sales").fill("60");
+  await page.getByRole("button",{name:"Calculate"}).click();
+  await expect(page.locator("output")).toContainText("40%");
+});

@@ -115,6 +115,11 @@ export function AboutPage() {
 
 export function FeaturesPage() {
   return <PublicShell title="Plivex features" subtitle="A clearer look at the business workflows available in one workspace. Feature availability can depend on your plan and current release.">
+    <div className="mb-6 flex flex-wrap gap-5 font-semibold text-blue-700">
+      <a href="/explore/">Browse all 15 product areas →</a>
+      <a href="/solutions/">Find your industry →</a>
+      <a href="/academy/">Try a lesson →</a>
+    </div>
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {FEATURES.map(({icon: Icon,title,desc}) => <article key={title} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><span className="flex h-11 w-11 items-center justify-center rounded-xl bg-blue-100 text-blue-700"><Icon className="h-5 w-5"/></span><h2 className="mt-4 text-lg font-bold">{title}</h2><p className="mt-2 text-sm leading-6 text-slate-600">{desc}</p></article>)}
     </div>
