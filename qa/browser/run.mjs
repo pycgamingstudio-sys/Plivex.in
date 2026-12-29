@@ -104,6 +104,25 @@ async function exercise([country,name,currency],n){
    result.stage='pass'
    const language=login.getByRole('button',{name:'Skip · Continue in English',exact:true})
    if(await language.isVisible())await language.click()
+   if(n>1){
+     result.stage='directory'
+     await login.setViewportSize({width:n%2?360:1366,height:820})
+     await login.goto(origin+'/workspace/apps')
+     const links=login.locator('section[aria-labelledby^="apps-"] a[data-module-group]')
+     await links.first().waitFor()
+     const idx=(n-2+countries.findIndex(c=>c[0]===country)*9)%await links.count()
+     const link=links.nth(idx)
+     result.module=await link.getAttribute('href')
+     await link.click()
+     await login.waitForURL(u=>u.pathname!=='/workspace/apps')
+     await login.locator('h1,h2,h3').filter({visible:true}).first().waitFor()
+     await login.waitForTimeout(500)
+     const body=await login.locator('body').innerText()
+     if(/page not found|404 not found|something went wrong|application error/i.test(body)||['/login','/register'].includes(new URL(login.url()).pathname))throw Error('Module landing failed')
+     result.wide=await login.evaluate(()=>document.documentElement.scrollWidth>innerWidth+1)
+     result.stage='module checked'
+     return !result.wide
+   }
    try{
      try { await quickInvoice(login,result,currency) }
      catch(err) { result.quickInvoice='failed'; result.quickFailure=err.message.split('\n')[0].slice(0,95) }
@@ -128,11 +147,11 @@ async function exercise([country,name,currency],n){
  return result.publisherDenied===true && result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
 }
 let total=0
-for(let n=1;n<=1;n++){
+for(let n=1;n<=50;n++){
  const results=await Promise.all(countries.map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
- console.log('Verified trade flows',total,'of',n*7,'Nova results reported separately')
- if(results.includes(false))break
+ console.log('QA_BATCH',n,total,n*7)
+ if(results.every(v=>!v)&&n>2)break
 }
 await browser.close()
-process.exit(total===7?0:1)
+process.exit(total===350?0:1)

@@ -8,12 +8,23 @@ jobs:
   global-isolation-replay:
     name: Real browser with isolated GoTrue and PostgreSQL
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 75
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           persist-credentials: false
+      - name: Pin application code to verified production revision
+        uses: actions/checkout@v4
+        with:
+          ref: 86da1b27f990ac880811310edda635ae7516f197
+          path: .release-source
+          persist-credentials: false
+      - name: Use release UI and edge functions with isolated replay fixtures
+        run: |
+          rsync -a --delete .release-source/src/ src/
+          rsync -a --delete .release-source/supabase/functions/ supabase/functions/
+          mv .release-source "$RUNNER_TEMP/release-source"
       - uses: actions/setup-node@v4
         with:
           node-version: 22

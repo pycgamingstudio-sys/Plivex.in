@@ -188,3 +188,5 @@ Dec 28 · 52077677229 passed seven countries and Vault list. Bring #508 and #509
 52294476586 confirmed seven publisher denials and three healthy local services. India roster 100/100, blocked 101. Broad text lookups for leave and shift timed out. NEXT STEP match exact saved command and a single visible paragraph with the selected employee on reload. Preserve all approval checks.
 
 Check campaignConsent in each country and gstr1Review against JSON. Preview only. Never merge this QA branch.
+
+Isolated 350-account cohort with release UI and functions. Inspect accounts.jsonl for deep workflows on 01 and distributed app navigation on 02–50. Never merge this branch.
