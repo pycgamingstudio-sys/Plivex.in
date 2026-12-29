@@ -19,8 +19,8 @@ test("discarded uploads clear the native picker and failed uploads remain retrya
   assert.ok(source.includes('if(!file){\n   if(statementInput.current)statementInput.current.value="";'));
 });
 
-test("only pending bank suggestions carry a suggested label",()=>{
+test("confirmed matches retain the target without the suggestion wording",()=>{
   for(const target of ["invoice","expense","refund","supplier bill"]){
-    assert.ok(source.includes('" · '+target+'"+(t.status==="suggested"?" suggested":"")'))
+    assert.ok(source.includes('t.status==="suggested"?" · '+target+' suggested":" · '+target+'"'))
   }
 })
