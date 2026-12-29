@@ -107,3 +107,7 @@ UK live reproduced India GST warnings and duplicate GSTR-1 unlock on books CSV. 
 
 ### 29 Dec · Bank match labels
 After confirmation the stored match ID is retained. Show the suggested label only while pending. NEXT STEP confirm both rows and check zero difference after reload.
+
+
+### Accountant payroll review
+An invited accountant was redirected home before the monthly assessment could load. Allow the Payroll route for the existing review role. Server permission, plan, workspace and independent reviewer checks remain in force.
