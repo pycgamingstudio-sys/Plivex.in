@@ -1,3 +1,4 @@
+import { novaMainScope, withDashboardCounts } from "../_shared/nova-main-scope.mjs";
 import { appRead, growthNext, briefNext } from "../_shared/nova-followup.mjs";
 import { growthReview, workloadReview } from "../_shared/nova-owner-review.mjs";
 import { appBrief } from "../_shared/nova-brief.mjs";
@@ -334,7 +335,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     ]);
     if (globalAuthResult?.timedOut || globalAuthResult?.unavailable) return json({ error: "Workspace country context is temporarily unavailable. No business data was accessed; please retry." }, 503);
     const globalUser = globalAuthResult?.user || null;
-    const workspaceId = globalUser?.workspace_id || profileResult.data?.workspace_id || null;
+    if (profileResult.error) return json({ error: "Workspace profile could not be verified." }, 503);
+    const workspaceId = await novaMainScope(supabase, profileResult.data?.workspace_id, globalUser?.workspace_id);
     if (!workspaceId) return json({ error: "Your Plivex workspace could not be found for this account." }, 403);
     const isGlobalWorkspace = Boolean(globalUser?.workspace_id);
     const [workspaceIdentityResult, workspaceSettingsIdentityResult] = globalUser?.workspace_id
@@ -345,7 +347,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         ]);
     const profile: any = {
       ...(profileResult.data || {}),
-      workspace_id: workspaceId,
+      workspace_id: globalUser?.workspace_id || workspaceId,
       role: globalUser?.role || profileResult.data?.role || null,
       country_code: globalUser?.country_code || workspaceSettingsIdentityResult.data?.country_code || workspaceIdentityResult.data?.country_code || "",
       currency_code: globalUser?.currency_code || workspaceSettingsIdentityResult.data?.currency_code || workspaceIdentityResult.data?.currency_code || "",
@@ -444,7 +446,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     if (ownerQuestion?.kind === "growth") {
       // One caller-authorized aggregate read; no model or secondary context fan-out.
       const sales = isGlobalWorkspace ? await supabase.rpc("global_workspace_nova_analytics", {
-        p_workspace_id: workspaceId, p_months: 3,
+        p_workspace_id: profile.workspace_id, p_months: 3,
       }) : null;
       const snapshot = sales && !sales.error && sales.data?.ok === true ? { ...sales.data, verified: true } : null;
       return json({reply: growthReview(snapshot, ownerQuestion.lang, ownerQuestion.percent) + (ownerQuestion.followup ? growthNext(snapshot, ownerQuestion.lang) : ""), pendingAction:null, pendingActions:null});
@@ -780,7 +782,12 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
             return await combined;
         })()
       : Promise.resolve(null);
-    const [liveContext, globalBusinessContext] = await Promise.all([liveContextPromise, globalContextPromise]);
+    const dashboardCounts = isGlobalWorkspace && requestPolicy.loadGlobalContext && needsGlobalFinanceContext
+      ? Promise.resolve(supabase.rpc("get_nova_overview", { p_workspace_id: workspaceId }))
+        .then(({data,error}: any) => error ? null : data).catch(() => null)
+      : Promise.resolve(null);
+    const [liveContext, accountingContext, dashboard] = await Promise.all([liveContextPromise, globalContextPromise, dashboardCounts]);
+    const globalBusinessContext = withDashboardCounts(accountingContext, dashboard);
     const brief = briefRequested ? appBrief(ownerQuestion?.lang === "hi" ? "aaj ka update do" : "daily brief", globalBusinessContext, stockEvidence(globalBusinessContext)?.summary) : "";
     // Only a short brief may skip the model. Broader health questions need the ledger and trends.
     if (brief && (ownerQuestion?.followup || /daily brief|business summary|aaj ka update/i.test(String(latestUserText)))) {
@@ -794,6 +801,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const systemInstruction = [
       "You are Plivex Nova (Plivex Intelligence), the AI business manager for the signed-in user's own workspace. Refer to yourself as Nova when a name is useful; do not claim unsupported capabilities.",
       "OWNER REVIEW: For business health questions lead with the most important verified change, its period, currency and evidence. Identify missing data. Separate explanations to investigate from measured facts. Propose a concrete next action, deadline and success metric. Never promise revenue or infer dishonesty, effort or misconduct from task status. When checking a claim identify its exact metric, period, source and visible scope. Ask for missing details instead of guessing. Never take an employment action or disclose restricted employee records.",
+      "Include every currency present in receivables_analytics. Rows marked counts_only are verified dashboard counts with unavailable balances. Never report zero due to an absent currency or missing amount. Keep each currency separate.",
       "Stock evidence from authorized rows: " + JSON.stringify(stockEvidence(globalBusinessContext)?.summary ?? null) +
       ". Use workspaceCount for totals, lowRowsSeen and visibleGap only for the loaded snapshot. Missing totals never mean thresholds are unset. Flag conflicts. Do not combine different units for purchase recommendations. Report overdue counts and overdue_minor by currency. Never infer missing invoice IDs or explain conflicting scopes without evidence. Use plain language, no array names, status codes or minor units in replies.",
       "AUTHENTICATED MAIN WORKSPACE IDENTITY (server-resolved; never infer or substitute another workspace): " + JSON.stringify({ workspaceId, workspaceName: profile.name || liveContext?.business?.name || "", countryCode: liveContext?.summaries?.workspaceSettings?.country_code || globalBusinessContext?.country_code || globalBusinessContext?.countryCode || liveContext?.business?.country_code || profile.country_code || "UNKNOWN", currencyCode: liveContext?.summaries?.workspaceSettings?.currency_code || globalBusinessContext?.currency_code || globalBusinessContext?.currencyCode || liveContext?.business?.currency_code || profile.currency_code || "UNKNOWN" }) + ". Use this country and currency as the default business context. If a country-specific rule is not present in retrieved workspace evidence, state that limitation rather than guessing.",
