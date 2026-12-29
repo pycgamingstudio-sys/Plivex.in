@@ -8,22 +8,25 @@ export async function invoice(page,origin,result,currency,repeat=false){
  result.stage='open invoice'
  const field=name=>page.getByTestId(name)
  const get=text=>page.getByRole('checkbox',{name:text})
- page.on('response',r=>{
+ page.on('response',async r=>{
+   if(r.url().endsWith('/save-invoice')&&r.status()>=400)console.log('REPEAT FAILURE',result.id,(await r.json()).error?.slice(0,180))
    const path=new URL(r.url()).pathname
    if(path.endsWith('/save-invoice')||path.endsWith('/global-invoices'))result.invoiceHttp=r.status()
    if(path.endsWith('/workspace_invoice_templates'))result.templateHttp=r.status()
    if(r.status()>=400&&result.errors.length<12&&!result.errors.some(x=>x[0]===path))result.errors.push([path.slice(0,68),r.status()])
  })
  result.stage='business address'
- await page.goto(origin+'/business-profile')
- const address='18 Sample Road, Test District '+id
+ if(!repeat)await page.goto(origin+'/business-profile')
+ const address='18 Sample Road, Test District '+result.id
+ if(!repeat){
  const saved=page.waitForResponse(res=>res.url().includes('/functions/v1/workspace-records') && res.request().postData()?.includes(address),{timeout:10000}).catch(()=>null)
  await page.getByPlaceholder('Registered business address').fill(address)
  const response=await saved
  result.addressSaved=response?.ok()||false
+ }
  result.stage='open invoice'
  await page.goto(origin+'/invoice-builder')
- await field('input-business-name').fill('Orchid Supplies '+id)
+ await field('input-business-name').fill('Orchid Supplies '+result.id)
  await field('input-business-address').fill(address)
  await field('input-client-name').fill('Maple Trading')
  if(process.env.QA_REPEAT)await field('input-client-email').fill(email)
@@ -46,7 +49,7 @@ export async function invoice(page,origin,result,currency,repeat=false){
  await confirm.check()
  result.confirmedSale=await confirm.isChecked()
  result.stage='download'
- const wait=page.waitForEvent('download',{timeout:28000}).catch(()=>null)
+ const wait=page.waitForEvent('download',{timeout:14000}).catch(()=>null)
  await field('button-download-topbar').click()
  const file=await wait
  if(!file){
