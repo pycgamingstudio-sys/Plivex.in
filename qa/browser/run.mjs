@@ -160,10 +160,10 @@ async function exercise([country,name,currency],n){
 const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50
 let total=0
 for(let n=1;n<=batches;n++){
- const results=await Promise.all(countries.filter(c=>c[0]==="GB").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
+ const results=await Promise.all(countries.filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
  console.log('QA_BATCH',n,total,n*7)
  if(results.every(v=>!v)&&n>2)break
 }
 await browser.close()
-process.exit(total===1*batches?0:1)
+process.exit(total===7*batches*batches?0:1)

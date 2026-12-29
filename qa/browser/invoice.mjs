@@ -25,7 +25,12 @@ export async function invoice(page,origin,result,currency,repeat=false){
  result.addressSaved=response?.ok()||false
  }
  result.stage='open invoice'
- await page.goto(origin+'/invoice-builder')
+ if(!repeat)await page.goto(origin+'/invoice-builder')
+ else {
+   await field('button-mobile-menu').click()
+   await field('button-new-invoice-mobile').click()
+   await page.getByRole('button',{name:'Replace draft'}).click({timeout:2200}).catch(()=>{})
+ }
  await field('input-business-name').fill('Orchid Supplies '+result.id)
  await field('input-business-address').fill(address)
  await field('input-client-name').fill('Maple Trading')
