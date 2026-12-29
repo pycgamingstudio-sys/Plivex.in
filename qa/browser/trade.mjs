@@ -84,7 +84,7 @@ async function download(p,label,file){
 }
 export async function reports(p,o,r,currency,confirmation){
  if(process.env.QA_FOCUS){
-   await finance(p,o,r,check,download,action,button)
+   if(!process.env.QA_PAY)await finance(p,o,r,check,download,action,button)
    await people(p,o,r,confirmation)
    return
  }
@@ -280,7 +280,7 @@ async function people(p,o,r,confirmation){
    await p.screenshot({path:'qa-results/'+r.id+'-payroll.png',fullPage:true})
    return (await p.getByText(/Available in Business/).count())?'Business gate':'opened'
  })
- if(++arrived===7)release()
+ if(++arrived===(process.env.QA_PAY?5:7))release()
  await Promise.race([allReady,new Promise(resolve=>setTimeout(resolve,50000).unref())])
  await check(p,r,'enterprise',async()=>{
   assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
@@ -340,7 +340,7 @@ async function people(p,o,r,confirmation){
  })
 
   assert.equal(r.hr,'pass')
-  await hrFlows(p,o,r,check)
+  if(!process.env.QA_PAY)await hrFlows(p,o,r,check)
   await p.goto(o+'/workspace/payroll')
   await p.getByRole('heading',{name:/Employee payroll|Payroll · .*Beta/i}).first().waitFor({timeout:9500})
   await p.screenshot({path:'qa-results/'+r.id+'-enterprise.png',fullPage:true})
@@ -381,6 +381,7 @@ async function people(p,o,r,confirmation){
  })
  if(process.env.QA_FOCUS&&['IN-01','AE-01'].includes(r.id)){}else if(r.enterprise==='pass')await payroll(p,o,r,check)
  if(r.tier==='enterprise'&&(!process.env.QA_FOCUS||r.schedule==='pass'))await extended(p,o,r,check,confirmation)
+ if(process.env.QA_PAY)return
  if(!process.env.QA_FOCUS&&r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
  if(r.tier==='enterprise'){
   if(!process.env.QA_FOCUS)await customerWork(p,o,r,check)

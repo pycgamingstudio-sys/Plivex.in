@@ -47,6 +47,7 @@ export async function payroll(p,o,r,check){
  })
 }
 export async function extended(p,o,r,check,confirmation){
+ if(!process.env.QA_PAY){
  await check(p,r,'hub',async()=>{
   const size=p.viewportSize()
   try{
@@ -101,8 +102,10 @@ export async function extended(p,o,r,check,confirmation){
  })
  const welcome=p.getByRole('button',{name:/Let.s go/i}).first()
  await p.addLocatorHandler(welcome,async()=>{await welcome.click()})
+ }
  const {ctx,peer}=await invite(p,o,r,confirmation,'accountant')
  if(r.invite==='pass'){
+ if(!process.env.QA_PAY){
  await check(p,r,'notice',async()=>{
   await p.goto(o+'/workspace/messages')
   const audience=p.getByLabel(/Audience/).first()
@@ -193,6 +196,7 @@ export async function extended(p,o,r,check,confirmation){
     r.groupScoped=true
    }finally{await employee.ctx.close()}
  })
+ }
  if(r.schedule==='pass')await check(peer,r,'approval',async()=>{
    await peer.goto(o+'/workspace/hr')
    await peer.locator('summary').filter({hasText:'Automatic monthly drafts'}).first().click()
@@ -227,7 +231,19 @@ export async function extended(p,o,r,check,confirmation){
   assert.equal(await p.locator('summary').filter({hasText:/2027-.*Awaiting accountant/}).count(),12)
  })
  if(r.annualDrafts==='pass')await check(p,r,'verifiedSlip',async()=>{
+   peer.on('response',async res=>{
+    if(res.url().includes('/rpc/workspace_monthly_pay')||res.url().includes('/rpc/get_access_status')){
+     const data=await res.json().catch(()=>({}))
+     console.log('ACCOUNTANT',r.id,res.status(),data.plan,data.features?.payroll,data.review,data.drafts?.length,data.code)
+    }
+   })
    await peer.goto(o+'/workspace/payroll')
+   const popup=peer.getByRole('button',{name:/Let.s go/i}).first()
+   await peer.getByRole('heading').first().waitFor({timeout:10000})
+   if(await popup.isVisible())await popup.click().catch(()=>{})
+   await peer.waitForTimeout(1500)
+   console.log('ACCOUNTANT_PAGE',r.id,new URL(peer.url()).pathname,(await peer.getByRole('heading').allTextContents()).slice(-4),(await peer.locator('summary').allTextContents()).slice(-3))
+   await peer.screenshot({path:'qa-results/'+r.id+'-reviewer.png',fullPage:true})
    await peer.locator('summary').filter({hasText:/Awaiting accountant/}).first().waitFor({state:'attached',timeout:16000})
    const dismiss=peer.getByRole('button',{name:/Let.s go/i}).first()
    if(await dismiss.isVisible())await dismiss.click({timeout:4000}).catch(()=>{})
@@ -251,6 +267,7 @@ export async function extended(p,o,r,check,confirmation){
    await screen(p,r,'verified-slip')
  })
  await ctx.close()
+ if(process.env.QA_PAY)return
  await check(p,r,'novaComposer',async()=>{
   await p.goto(o+'/nova')
   const input=p.getByPlaceholder(/Ask about sales/).first()

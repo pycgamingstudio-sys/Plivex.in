@@ -145,16 +145,17 @@ async function exercise([country,name,currency],n){
   await context.close()
  }
  if(process.env.QA_REPORTS_ONLY)return result.booksCsv==='pass'&&!result.failure&&!Object.values(result).includes('failed')
+ if(process.env.QA_PAY)return result.verifiedSlip==='pass'&&!result.failure
  if(process.env.QA_FOCUS)return result.bank==='reconciled'&&result.supportLifecycle==='pass'&&(['IN-01','AE-01'].includes(id)||result.verifiedSlip==='pass')&&!result.failure
  return result.publisherDenied===true && result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
 }
 const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50
 let total=0
 for(let n=1;n<=batches;n++){
- const results=await Promise.all(countries.map(c=>exercise(c,n)))
+ const results=await Promise.all(countries.filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
  console.log('QA_BATCH',n,total,n*7)
  if(results.every(v=>!v)&&n>2)break
 }
 await browser.close()
-process.exit(total===7*batches?0:1)
+process.exit(total===(process.env.QA_PAY?5:7)*batches?0:1)
