@@ -103,6 +103,10 @@ export async function extended(p,o,r,check,confirmation){
  const welcome=p.getByRole('button',{name:/Let.s go/i}).first()
  await p.addLocatorHandler(welcome,async()=>{await welcome.click()})
  }
+ if(process.env.QA_PAY){
+   const welcome=p.getByRole('button',{name:/Let.s go/i}).first()
+   await p.addLocatorHandler(welcome,async()=>{await welcome.click()})
+ }
  const {ctx,peer}=await invite(p,o,r,confirmation,'accountant')
  if(r.invite==='pass'){
  if(!process.env.QA_PAY){
@@ -251,7 +255,7 @@ export async function extended(p,o,r,check,confirmation){
    console.log('PAY_REVIEW',r.id,(await peer.locator('summary').allTextContents()).slice(-2))
    const summary=peer.locator('summary').filter({hasText:/2027-01.*Awaiting accountant/}).first()
    await summary.waitFor({state:'attached',timeout:13000})
-   await summary.evaluate(el=>el.click())
+   await summary.click({timeout:10000})
    await click(summary.locator('..'),'Verify this assessment')
    await peer.locator('summary').filter({hasText:/2027-01.*Verified/}).first().waitFor({timeout:8000})
    r.accountantVerified=true
