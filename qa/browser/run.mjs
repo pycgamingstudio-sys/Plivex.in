@@ -147,7 +147,7 @@ async function exercise([country,name,currency],n){
  if(process.env.QA_REPORTS_ONLY)return result.booksCsv==='pass'&&!result.failure&&!Object.values(result).includes('failed')
  return result.publisherDenied===true && result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
 }
-const batches=process.env.QA_REPORTS_ONLY?1:50
+const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50
 let total=0
 for(let n=1;n<=batches;n++){
  const results=await Promise.all(countries.map(c=>exercise(c,n)))

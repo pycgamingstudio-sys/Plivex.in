@@ -25,7 +25,16 @@ export async function startStorage(anon,service){
  process.on('exit',()=>{try{docker(['rm','-f','qa-object-storage'])}catch{}})
  for(let i=0;i<50;i++){
   const res=await fetch('http://127.0.0.1:5000/bucket',{headers:{Authorization:'Bearer '+service,apikey:service}}).catch(()=>null)
-  if(res?.ok && Array.isArray(await res.json())){console.log('Isolated Storage API ready');return}
+  if(res?.ok && Array.isArray(await res.json())){console.log('Isolated Storage API ready');
+   // Local Storage has its own pg database. Mirror only actual bank file metadata for the replay RPC.
+   execFileSync('psql',['-X','-d','qa_objects','-v','ON_ERROR_STOP=1','-c',`
+    insert into storage.buckets(id,name,public) values ('bank-statements','bank-statements',false);
+    grant usage on schema storage to authenticated;
+    grant select,insert,update on storage.objects to authenticated;
+    grant select on storage.buckets to authenticated;
+    create policy qa_csv on storage.objects for all to authenticated using (bucket_id='bank-statements') with check (bucket_id='bank-statements');
+   `])
+   return}
   if(i===3 && res?.status===400){
    execFileSync('psql',['-X','-h','127.0.0.1','-p','5434','-d','qa_objects','-v','ON_ERROR_STOP=1','-c','grant select,insert,update,delete on storage.buckets,storage.objects to service_role;'])
   }

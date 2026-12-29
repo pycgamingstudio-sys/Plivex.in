@@ -382,7 +382,7 @@ async function people(p,o,r,confirmation){
    const result=execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/campaign.sql','-v','qa_email=shop-'+r.id.toLowerCase()+'@example.test'],{encoding:'utf8',stdio:['ignore','pipe','inherit']})
    assert.match(result,/ROLLBACK/)
   })
-  await apps(p,o,r,check)
-  await readPlans(p,o,r,check)
+  if(!process.env.QA_DEEP)await apps(p,o,r,check)
+  if(!process.env.QA_DEEP)await readPlans(p,o,r,check)
  }
 }

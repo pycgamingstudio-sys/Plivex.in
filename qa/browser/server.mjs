@@ -49,6 +49,11 @@ export async function start(){
    const path=req.url.split('?')[0]
    const prefix=[...services.keys()].find(k=>path===k||path.startsWith(k+'/'))
    if(!prefix && /^\/(functions|rest|auth|storage|realtime)\//.test(path)){res.writeHead(503).end();return}
+   if(path==='/rest/v1/rpc/main_workspace_import_bank_statement_with_report'){
+     assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
+     const input=execFileSync('psql',['-X','-d','qa_objects','-Atc',"copy (select bucket_id,name from storage.objects where bucket_id='bank-statements') to stdout"])
+     execFileSync('psql',['-X','-v','ON_ERROR_STOP=1'],{input:Buffer.concat([Buffer.from("begin; create temp table files(bucket_id text,name text); copy files from stdin;\n"),input,Buffer.from("\\.\ninsert into storage.objects(bucket_id,name) select bucket_id,name from files f where not exists(select 1 from storage.objects o where o.bucket_id=f.bucket_id and o.name=f.name); commit;\n")])})
+   }
    const headers={...req.headers}
    delete headers.origin
    const upstream=request({hostname:'127.0.0.1',port:services.get(prefix)||4173,path:prefix?('/'+req.url.slice(prefix.length).replace(/^\//,'')):req.url,headers,method:req.method},r=>{

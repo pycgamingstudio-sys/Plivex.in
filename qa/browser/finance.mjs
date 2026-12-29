@@ -94,7 +94,33 @@ export async function finance(p,o,r,check,download,action,button){
    assert(await submit.isEnabled())
   })
   await p.setViewportSize({width:1280,height:900})
-  return 'preview'
+  await p.getByLabel('Statement start date',{exact:true}).first().fill('2026-12-01')
+  await p.getByLabel('Statement end date',{exact:true}).first().fill('2026-12-31')
+  await p.getByPlaceholder('Opening balance',{exact:true}).first().fill('100')
+  await p.getByPlaceholder('Closing balance',{exact:true}).first().fill('318')
+  await p.getByLabel('Bank statement',{exact:true}).first().setInputFiles(file('audit.csv','Date,Description,Debit,Credit\n2026-12-14,Maple Trading,,250\n2026-12-05,Cedar 12,32,\n'))
+  await p.getByText('Maple Trading',{exact:false}).first().waitFor({timeout:5500})
+  p.on('response',async x=>{if(x.url().includes('/rpc/main_workspace_')&&x.url().includes('bank_')&&x.request().method()==='POST'){const d=await x.json().catch(()=>({}));console.log('BANK_RPC',r.id,x.url().split('/rpc/')[1].split('?')[0],x.status(),d.ok,d.reason,d.code)}})
+  await action(p,'Import & suggest matches')
+  const matches=p.locator('#bank-match')
+  await matches.getByText(/Maple Trading/).first().waitFor({timeout:10000})
+  await p.reload()
+  await matches.getByText(/Cedar 12/).first().waitFor({timeout:12000})
+  r.importedRows=await matches.locator('span').filter({hasText:/Maple Trading|Cedar 12/}).count()
+  assert.equal(r.importedRows,2)
+  for(const name of ['Maple Trading','Cedar 12']){
+    const row=matches.locator('span').filter({hasText:name}).first()
+    console.log('BANK_TX',r.id,await row.innerText())
+    await row.locator('..').getByRole('button',{name:'Confirm match'}).click({timeout:6000})
+    await p.waitForFunction(name=>[...document.querySelectorAll('#bank-match span')].some(s=>s.innerText.includes(name)&&!s.innerText.includes('suggested ·')&&!s.innerText.endsWith('suggested')),name,{timeout:6500})
+  }
+  await action(p,'Reconcile')
+  const status=p.locator('#bank-reconcile').getByText(/ · reconciled · Difference 0/)
+  await status.first().waitFor({timeout:8000})
+  await p.reload()
+  await status.first().waitFor({timeout:11000})
+  await p.screenshot({path:'qa-results/'+r.id+'-reconciled.png',fullPage:true})
+  return 'reconciled'
  })
 }
 export async function tds(p,o,r,action,download){
