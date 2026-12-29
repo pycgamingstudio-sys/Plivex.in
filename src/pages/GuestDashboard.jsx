@@ -1,8 +1,10 @@
-import { countries, topics } from "@/components/landing/guides.mjs";
+import { Catalogue, DiscoveryMenu, Journey } from "@/components/landing/Explore";
+import { regions } from "@/components/landing/catalog.mjs";
+import { countries } from "@/components/landing/guides.mjs";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { FileText, Package, Users, FileCheck2, Settings, TrendingUp, CheckCircle2, Clock, Sparkles, LogIn, Boxes } from "lucide-react";
+import { FileText, Package, Users, FileCheck2, Settings, Sparkles, LogIn } from "lucide-react";
 import AuthModal from "@/components/AuthModal";
 import Logo from "@/components/Logo";
 import AboutSection from "@/components/landing/AboutSection";
@@ -39,40 +41,13 @@ function NovaPreview() {
   );
 }
 
-const DEMO_INVOICES = [
-  { id: 1, number: "INV-2026-0141", client: "Sample customer 01", amount: "48,700.00", status: "Paid" },
-  { id: 2, number: "INV-2026-0142", client: "Sample customer 02", amount: "23,940.00", status: "Pending" },
-  { id: 3, number: "INV-2026-0143", client: "Sample customer 03", amount: "112,250.00", status: "Paid" },
-  { id: 4, number: "INV-2026-0144", client: "Sample customer 04", amount: "9,440.00", status: "Pending" },
-];
-
-const TREND = [
-  { day: "Mon", sales: 12400 },
-  { day: "Tue", sales: 18900 },
-  { day: "Wed", sales: 9200 },
-  { day: "Thu", sales: 22600 },
-  { day: "Fri", sales: 17450 },
-  { day: "Sat", sales: 28100 },
-  { day: "Sun", sales: 15800 },
-];
-
 const ACTIONS = [
-  { id: "create-invoice", label: "Create Invoice", desc: "Country-aware, print-perfect invoices in under a minute.", icon: FileText, gradient: "bg-gradient-to-br from-[#DBEAFE] to-[#93C5FD]" },
-  { id: "add-stock", label: "Add Stock", desc: "Inventory auto-deducts on every bill you raise.", icon: Package, gradient: "bg-gradient-to-br from-[#FEE2E2] to-[#FECACA]" },
-  { id: "open-crm", label: "Open CRM", desc: "Client directory and lead pipeline in one place.", icon: Users, gradient: "bg-gradient-to-br from-[#FAE8FF] to-[#F5D0FE]" },
+  { id: "create-invoice", label: "Create Invoice", desc: "Prepare an invoice and preview the PDF.", icon: FileText, gradient: "bg-gradient-to-br from-[#DBEAFE] to-[#93C5FD]" },
+  { id: "add-stock", label: "Add Stock", desc: "Add items and check stock levels.", icon: Package, gradient: "bg-gradient-to-br from-[#E4F8FA] to-[#C8F0F7]" },
+  { id: "open-crm", label: "Open CRM", desc: "Client directory and lead pipeline in one place.", icon: Users, gradient: "bg-gradient-to-br from-[#EAF6FF] to-[#D4EBFF]" },
   { id: "export-gst", label: "Tax reports", desc: "Country-specific tax and business reports.", icon: FileCheck2, gradient: "bg-gradient-to-br from-[#DBEAFE] to-[#BFDBFE]" },
   { id: "settings", label: "Open Settings", desc: "Workspace defaults, team roles and branding.", icon: Settings, gradient: "bg-gradient-to-br from-[#FEF3C7] to-[#FDE68A]" },
 ];
-
-function DemoCard({ icon: Icon, label, value, sub, gradient }) {
-  return (
-    <div className={`plivex-hover-lift min-w-0 rounded-2xl bg-gradient-to-br ${gradient} p-4 text-white shadow-sm ring-1 ring-black/[.035]`}>
-      <div className="flex items-center justify-between gap-2"><span className="text-[10px] font-bold uppercase tracking-[0.12em] text-white/85">{label}</span><Icon className="h-4 w-4 text-white/85" /></div>
-      <p className="mt-2 break-words text-[clamp(1.1rem,2vw,1.4rem)] font-bold leading-tight tracking-[-0.035em]">{value}</p>
-      <p className="mt-1.5 break-words text-[10px] leading-relaxed text-white/85 sm:text-[11px]">{sub}</p>
-    </div>
-  );
-}
 
 export default function GuestDashboard() {
   const [authAction, setAuthAction] = useState(null);
@@ -85,18 +60,12 @@ export default function GuestDashboard() {
   return (
     <div className="min-h-screen bg-[linear-gradient(180deg,#f8fbff_0%,#f2f7ff_42%,#f8fafc_100%)] text-slate-900">
       <header className="sticky top-0 z-30 border-b border-[#E5E7EB] bg-white/90 backdrop-blur-xl">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+        <div className="mx-auto flex max-w-6xl items-center justify-between gap-1 px-2 sm:gap-3 sm:px-4 py-3">
           <div className="flex items-center gap-2.5">
             <Logo className="h-9 w-9" rounded="rounded-xl" />
-            <div className="min-w-0"><p className="text-[15px] font-bold tracking-[-0.03em]">Plivex</p><p className="hidden text-[10px] text-slate-400 sm:block">Smart Invoicing &amp; Business OS</p></div>
+            <div className="min-w-0"><p className="hidden min-[360px]:block text-[15px] font-bold tracking-[-0.03em]">Plivex</p><p className="hidden text-[10px] text-slate-400 sm:block">Smart Invoicing &amp; Business OS</p></div>
           </div>
-          <nav aria-label="Main navigation" className="hidden items-center gap-4 lg:flex">
-            <Link to="/features" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">Features</Link>
-            <a href="/blog/" className="text-sm font-semibold text-slate-600 hover:text-blue-700">Guides</a>
-            <Link to="/about" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">About</Link>
-            <Link to="/pricing" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">Pricing</Link>
-            <Link to="/contact-us" className="text-sm font-semibold text-slate-600 hover:text-[#1749D8]">Contact</Link>
-          </nav>
+          <DiscoveryMenu />
           <div className="flex items-center gap-2">
             <LanguageSwitcher className="hidden sm:inline-flex" showHindi />
             <button onClick={() => setAuthAction("")} className="rounded-xl border border-[#E5E7EB] px-3 py-2 text-[12px] font-bold text-slate-700 hover:bg-slate-50">Sign in</button>
@@ -106,88 +75,43 @@ export default function GuestDashboard() {
       </header>
 
       <main className="mx-auto max-w-6xl space-y-7 px-3 pb-16 pt-5 sm:space-y-8 sm:px-4 sm:pt-8">
-        <section className="fade-up overflow-hidden rounded-3xl border border-[#E8E7EF] bg-white text-slate-900 shadow-[0_16px_48px_rgba(23,73,216,.07)]">
+        <section id="nova" className="scroll-mt-24 fade-up overflow-hidden rounded-3xl border border-[#E8E7EF] bg-white text-slate-900 shadow-[0_16px_48px_rgba(23,73,216,.07)]">
           <div className="grid items-center gap-7 p-5 sm:p-9 lg:grid-cols-[1.08fr_.92fr] lg:gap-9 lg:p-12">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700"><Sparkles className="h-3.5 w-3.5" />Nova AI for business owners</p>
-              <h1 className="mt-4 max-w-[15ch] text-balance text-[clamp(2rem,5vw,3.35rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-slate-900">Ask Nova.<br/><span className="text-[#1749D8]">You decide.</span></h1>
-              <p className="mt-4 max-w-xl text-[13px] leading-6 text-slate-600 sm:text-[15px]">Which customer still owes you money? Is there enough stock for the next order? Ask Nova AI about your Plivex records, check the details and decide what to do next.</p>
+              <h1 className="mt-4 max-w-[15ch] text-balance text-[clamp(2rem,5vw,3.55rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-slate-900">Your business.<br/>Powered by AI.<br/><span className="text-[#1749D8]">Led by you.</span></h1>
+              <p className="mt-4 max-w-xl text-[13px] leading-6 text-slate-600 sm:text-[15px]">Manage sales, customers, inventory, money and people in one workspace. Ask Nova AI what needs attention, check the records and choose your next move.</p>
               <div className="mt-5 flex flex-wrap gap-3">
                 <Link to="/register" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1749D8] px-5 py-3 text-sm font-bold text-white shadow-[0_6px_16px_rgba(23,73,216,.18)] transition-all hover:-translate-y-0.5 hover:bg-[#123BB0]">Create your free account <span aria-hidden="true">→</span></Link>
-                <a href="#features" className="inline-flex items-center rounded-xl border border-blue-200 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50">Explore features</a>
+                <a href="#tour" className="inline-flex items-center rounded-xl border border-blue-200 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50">Take the tour</a>
               </div>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-slate-500"><span>✓ Free plan available</span><span>✓ No card required</span><span>✓ Hindi &amp; English</span></div>
             </div>
             <NovaPreview />
           </div>
         </section>
+        <Journey />
+        <Catalogue />
         <section className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-9">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-2xl font-bold tracking-tight">How to run your day with Plivex</h2>
-            <a className="text-sm font-bold text-blue-700" href="/blog/">All guides →</a>
-          </div>
-          <div className="my-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-            {topics.map(([id, label, heading]) => (
-              <a key={id} href={`/blog/${id}/`} className="rounded-2xl border border-slate-200 p-4 transition hover:border-blue-400 hover:bg-blue-50 first:bg-blue-50">
-                <span className="text-xs font-bold text-blue-700">{label} ↗</span>
-                <span className="mt-2 block text-sm font-semibold">{heading}</span>
-              </a>
-            ))}
-          </div>
           <h3 className="text-lg font-bold">Invoicing in seven countries</h3>
           <p className="mt-1 text-sm text-slate-600">Your workspace uses the country and regional settings you select when you create your account. Tax, payroll and automation tools vary by country and plan.</p>
           <div className="mt-4 flex flex-wrap gap-2">
-            {countries.map(([name, code]) => <a key={code} href={`/blog/${code.toLowerCase()}/`} className="rounded-xl bg-slate-50 px-3 py-3 text-sm font-semibold hover:bg-blue-50">{name} <span className="text-xs text-blue-700">{code}</span></a>)}
+            {countries.map(([name, code], i) => <a key={code} href={`/${regions[i]}/`} className="rounded-xl bg-slate-50 px-3 py-3 text-sm font-semibold hover:bg-blue-50">{name} <span className="text-xs text-blue-700">{code}</span></a>)}
           </div>
         </section>
 
-        <div className="flex flex-wrap gap-2 lg:hidden" aria-label="Quick navigation">
-          <a href="#features" className="rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-semibold text-slate-700">Features ↓</a>
-          <a href="#about" className="rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-semibold text-slate-700">About Plivex ↓</a>
-          <a href="#pricing" className="rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-semibold text-slate-700">Pricing ↓</a>
-          <a href="#contact" className="rounded-full border border-[#E5E7EB] bg-white px-4 py-2 text-sm font-semibold text-slate-700">Contact ↓</a>
-        </div>
-
-        <div className="fade-up fade-up-delay-1 grid grid-cols-2 gap-3 lg:grid-cols-4">
-          <DemoCard icon={TrendingUp} label="Total Invoiced" value="194.3k" sub="42 invoices" gradient="from-[#1749D8] to-[#123BB0]" />
-          <DemoCard icon={CheckCircle2} label="Paid" value="121.9k" sub="28 invoices" gradient="from-[#059669] to-[#10B981]" />
-          <DemoCard icon={Clock} label="Pending" value="72.43k" sub="14 invoices" gradient="from-[#D97706] to-[#F59E0B]" />
-          <DemoCard icon={Boxes} label="Stock Items" value="128" sub="6 low-stock alerts" gradient="from-[#2563EB] to-[#3B82F6]" />
-        </div>
-
-        <div className="fade-up fade-up-delay-2 grid gap-4 lg:grid-cols-2">
-          <div className="rounded-2xl border border-[#E5E7EB] bg-white p-4 shadow-sm">
-            <div className="flex items-center justify-between"><h3 className="text-[13px] font-bold text-slate-900">Sales this week (demo)</h3><span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700">+18% ↑</span></div>
-            <div className="mt-3 h-[180px]">
-              <svg viewBox="0 0 600 180" className="h-full w-full" role="img" aria-label="Demo weekly sales trend, Monday through Sunday">
-                <defs><linearGradient id="demoSales" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stopColor="#1749D8" stopOpacity="0.28" /><stop offset="100%" stopColor="#1749D8" stopOpacity="0.02" /></linearGradient></defs>
-                <g stroke="#E5E7EB" strokeDasharray="4 5"><path d="M48 24H584" /><path d="M48 60H584" /><path d="M48 96H584" /><path d="M48 132H584" /></g>
-                <path d="M48 110 L137 78 L226 125 L315 58 L404 84 L493 28 L584 91 L584 145 L48 145 Z" fill="url(#demoSales)" />
-                <path d="M48 110 L137 78 L226 125 L315 58 L404 84 L493 28 L584 91" fill="none" stroke="#1749D8" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
-                <g fill="#1749D8" stroke="#FFFFFF" strokeWidth="2"><circle cx="48" cy="110" r="4" /><circle cx="137" cy="78" r="4" /><circle cx="226" cy="125" r="4" /><circle cx="315" cy="58" r="4" /><circle cx="404" cy="84" r="4" /><circle cx="493" cy="28" r="4" /><circle cx="584" cy="91" r="4" /></g>
-                <g fill="#94A3B8" fontSize="11" textAnchor="middle"><text x="48" y="168">Mon</text><text x="137" y="168">Tue</text><text x="226" y="168">Wed</text><text x="315" y="168">Thu</text><text x="404" y="168">Fri</text><text x="493" y="168">Sat</text><text x="584" y="168">Sun</text></g>
-              </svg>
-            </div>
-          </div>
-          <div className="overflow-hidden rounded-2xl border border-[#E5E7EB] bg-white shadow-sm">
-            <div className="flex items-center justify-between border-b border-[#E5E7EB] px-4 py-3"><h3 className="text-[13px] font-bold text-slate-900">Recent invoices (demo)</h3><span className="text-[10px] font-semibold text-slate-400">Sample data</span></div>
-            <div className="overflow-x-auto">
-              <table className="w-full min-w-[420px] text-left text-[12px]">
-                <thead><tr className="bg-slate-50 text-[10px] font-bold uppercase tracking-wider text-slate-400"><th className="px-4 py-2.5">Client</th><th className="px-4 py-2.5">Number</th><th className="px-4 py-2.5 text-right">Amount</th><th className="px-4 py-2.5">Status</th></tr></thead>
-                <tbody className="divide-y divide-[#E5E7EB]">
-                  {DEMO_INVOICES.map((it) => (
-                    <tr key={it.id}>
-                      <td className="px-4 py-3 font-bold text-slate-900">{it.client}</td>
-                      <td className="px-4 py-3 font-mono-ui text-slate-500">{it.number}</td>
-                      <td className="px-4 py-3 text-right font-bold text-slate-900">{it.amount}</td>
-                      <td className="px-4 py-3"><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold uppercase ${it.status === "Paid" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>{it.status}</span></td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
+        <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Learn and explore">
+          {[
+            ["/solutions/","Find your industry","Explore 26 business scenarios by industry, team size or responsibility."],
+            ["/academy/","Plivex Academy","Practise ten decisions with sample orders, payments and stock records."],
+            ["/tools/","Free business tools","Use 20 calculators and download blank CSV templates."],
+            ["/blog/","Business guides","Learn how to handle partial deliveries, reconcile receipts and more."],
+            ["/trust/","Trust centre","Review permissions, privacy and responsible use of Nova."],
+            ["/explore/","All products","Browse the complete directory by area of work."]
+          ].map(([url,title,desc]) => <a key={url} href={url} className="rounded-2xl bg-white p-6 ring-1 ring-blue-100 hover:ring-blue-400">
+            <h3 className="font-bold text-blue-700">{title} ↗</h3><p className="mt-2 text-sm leading-6 text-slate-600">{desc}</p>
+          </a>)}
+        </section>
 
         <div id="features" className="scroll-mt-24 fade-up fade-up-delay-3">
           <div className="mb-4">
