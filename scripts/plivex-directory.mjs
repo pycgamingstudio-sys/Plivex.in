@@ -1,3 +1,4 @@
+import { lessons } from './plivex-lessons.mjs'
 import { products, regions, industries } from '../src/components/landing/catalog.mjs'
 import { countries, topics } from '../src/components/landing/guides.mjs'
 
@@ -68,7 +69,13 @@ export function directory() {
     grid(products.map(([id,name])=>link('/explore/'+id+'/',name)))+'<h2>Country guides</h2>'+grid(countries.map(([name],i)=>link('/'+regions[i]+'/',name))))
   for(const [id,name,title,intro,features,guide] of products) {
     const topic = topics.find(item=>item[0]===guide)
-    page('/explore/'+id+'/',name,title,intro,'<h2>Topics to explore</h2><ul>'+features.split('|').map(f=>'<li>'+esc(f)+'</li>').join('')+
+    const [,slug,heading,hindi,start,example,check,summary] = lessons.find(row=>row[0]===id)
+    const path = '/learn/'+slug+'/'
+    page(path,name,heading,start,
+      '<p><a href="#hindi" lang="hi">हिंदी में सारांश पढ़ें ↓</a></p><h2>Worked example</h2><p>'+esc(example)+'</p>'+
+      '<h2>What to check</h2><p>'+esc(check)+'</p><div id="hindi" lang="hi"><h2>'+esc(hindi)+'</h2><p>'+esc(summary)+'</p></div>'+
+      grid([link('/explore/'+id+'/',name),link('/blog/'+guide+'/',topic[2])]))
+    page('/explore/'+id+'/',name,title,intro,grid([link(path,heading+' →')])+'<h2>Topics to explore</h2><ul>'+features.split('|').map(f=>'<li>'+esc(f)+'</li>').join('')+
       '</ul><h2>In practice</h2><p>'+esc(topic[3])+'</p>'+link('/blog/'+guide+'/',topic[2])+'<h2>Try an exercise</h2>'+link('/academy/#'+guide,'Practice with sample records'))
   }
   const examples = [
@@ -87,6 +94,7 @@ export function directory() {
     industries.map(([name,id,example])=>'<details><summary>'+esc(name)+'</summary><p>'+esc(example)+'</p>'+link('/explore/'+id+'/','Explore '+products.find(p=>p[0]===id)[1])+'</details>').join('')+
     '<h2 id="roles">By responsibility</h2>'+byProduct(roles)+'<h2 id="size">By business size</h2>'+byProduct(sizes))
   page('/academy/','Plivex Academy','Practise a business decision','Read a short guide, try the scenario and reveal the answer. All records in these lessons are fictional.',
+    '<h2>Practical guides · हिंदी सारांश</h2>'+grid(lessons.map(([,slug,title])=>link('/learn/'+slug+'/',title)))+
     topics.map(([id,name,title],i)=>'<h2 id="'+id+'">'+(i+1)+'. '+esc(name)+'</h2>'+link('/blog/'+id+'/',title)+'<p>'+esc(exercises[id][0])+'</p><details><summary>Check your answer</summary>'+esc(exercises[id][1])+'</details>').join(''))
   page('/tools/','Free tools','Business calculators and CSV templates','Use one currency throughout. Enter your own rates. These estimates run in your browser and do not submit records to Plivex.',
     '<form id="calculator"><label>Choose a calculator<select></select></label><fieldset></fieldset><button>Calculate</button><output aria-live="polite"></output><noscript>Enable JavaScript to calculate.</noscript></form><script type="module" src="/plivex-tools.mjs"></script><h2>Download blank CSV templates</h2>'+

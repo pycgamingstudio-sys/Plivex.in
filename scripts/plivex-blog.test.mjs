@@ -8,7 +8,7 @@ test('all linked guides are static, canonical and in the sitemap', () => {
   blog().generateBundle.call({emitFile({fileName, source}) {
     if(fileName.endsWith('.html')) pages.set('/'+fileName.replace(/index\.html$/, ''), source)
   }})
-  assert.equal(pages.size, 45)
+  assert.equal(pages.size, 60)
   const sitemap = readFileSync('public/sitemap.xml','utf8')
   for (const [path,html] of pages) {
     const url = 'https://www.plivex.in'+path
@@ -31,7 +31,7 @@ test('directory links, downloads and product references resolve', () => {
   assert.equal(regions.length,7)
   assert.equal(Object.keys(templates).length,10)
   for (const html of pages.values()) {
-    for (const [,path] of html.matchAll(/href="(\/(?:explore|academy|tools|solutions|trust)\/[^"#]*)/g)) {
+    for (const [,path] of html.matchAll(/href="(\/(?:learn|explore|academy|tools|solutions|trust)\/[^"#]*)/g)) {
       if(path.endsWith('.csv')) assert.ok(templates[path.slice(7,-4)])
       else assert.ok(pages.has(path),path)
     }
@@ -46,4 +46,16 @@ test('calculator examples and invalid denominators', () => {
   })
   assert.ok(!Number.isFinite(tools[1][3](0,1)))
   assert.equal(tools[17][3](2,10),20)
+})
+
+test('each area has a distinct Academy lesson and Hindi summary', () => {
+  const pages = directory()
+  const paths = new Set()
+  for (const [id] of products) {
+    const path = pages.get('/explore/'+id+'/').match(/href="(\/learn\/[^"]+)"/)[1]
+    assert.ok(pages.get('/academy/').includes(path))
+    assert.match(pages.get(path), /id="hindi" lang="hi">[\s\S]*[\u0900-\u097f]/)
+    paths.add(path)
+  }
+  assert.equal(paths.size,products.length)
 })

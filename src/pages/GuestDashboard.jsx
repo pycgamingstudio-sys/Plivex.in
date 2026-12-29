@@ -92,7 +92,7 @@ export default function GuestDashboard() {
             <NovaPreview />
           </div>
         </section>
-        <Journey />
+        <Journey hindi={hindi} />
         <Catalogue />
         <section className="rounded-3xl border border-blue-100 bg-white p-5 sm:p-9">
           <h3 className="text-lg font-bold">Invoicing in seven countries</h3>
@@ -105,7 +105,7 @@ export default function GuestDashboard() {
         <section className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Learn and explore">
           {[
             ["/solutions/","Find your industry","Explore 26 business scenarios by industry, team size or responsibility."],
-            ["/academy/","Plivex Academy","Practise ten decisions with sample orders, payments and stock records."],
+            ["/academy/","Plivex Academy","Read 15 practical guides with Hindi summaries and try 10 exercises."],
             ["/tools/","Free business tools","Use 20 calculators and download blank CSV templates."],
             ["/blog/","Business guides","Learn how to handle partial deliveries, reconcile receipts and more."],
             ["/trust/","Trust centre","Review permissions, privacy and responsible use of Nova."],

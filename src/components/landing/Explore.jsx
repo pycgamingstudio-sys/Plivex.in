@@ -43,20 +43,39 @@ const steps = [
   ["Nova","What needs my attention?","Six days after the due date, Mira checks the remaining balance and decides whether to send a reminder.","Outstanding","₹24,000"]
 ];
 
-export function Journey() {
+const tourHindi = [
+  ["पूछताछ","Aster Studio को 20 कुर्सियाँ चाहिए।","मीरा डिलीवरी की तारीख लिखती हैं और गोदाम से स्टॉक की जानकारी लेती हैं।","ग्राहक की माँग","20 कुर्सियाँ"],
+  ["कोटेशन","पहले कीमत तय करें।","एक कुर्सी की कीमत ₹1,800 है। टैक्स और डिलीवरी से पहले 20 कुर्सियों का कुल ₹36,000 है।","कोटेशन","₹36,000"],
+  ["स्टॉक","चार कुर्सियाँ कम हैं।","16 कुर्सियाँ उपलब्ध हैं। बाकी चार मँगाकर उनकी रसीद जाँचने के बाद माल भेजा जाता है।","गोदाम","16 + 4 = 20"],
+  ["बिल","पूरा ऑर्डर पहुँच गया।","मीरा 20 कुर्सियों का मिलान करके बिल साझा करती हैं। इस उदाहरण में टैक्स और शुल्क शामिल नहीं हैं।","बिल 1042","₹36,000"],
+  ["भुगतान","कुछ भुगतान आ गया।","बिल 1042 में ₹12,000 जमा हुए। शेष रकम अभी मिलनी है।","रसीद","₹12,000"],
+  ["Nova","आज क्या देखना है?","भुगतान की तारीख बीते छह दिन हुए। मीरा बाकी राशि जाँचती हैं और तय करती हैं कि याद दिलाना है या नहीं।","बकाया","₹24,000"]
+];
+
+export function Journey({hindi = false}) {
+  const stages = hindi ? tourHindi : steps;
   const [index, set] = useState(0);
-  const [,heading,body,label,value] = steps[index];
+  const [,heading,body,label,value] = stages[index];
   return <section id="tour" className="scroll-mt-24 rounded-[2rem] bg-[#edf5ff] p-5 sm:p-12">
-    <p className="text-xs font-bold uppercase tracking-widest text-blue-700">Interactive tour · Sample business</p>
-    <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">One order, from enquiry to payment.</h2>
+    <p className="text-xs font-bold uppercase tracking-widest text-blue-700">{hindi ? "डेमो · उदाहरण के लिए काल्पनिक कारोबार" : "Interactive tour · Sample business"}</p>
+    <h2 className="mt-3 text-3xl font-bold tracking-tight sm:text-4xl">{hindi ? "एक ऑर्डर, पूछताछ से भुगतान तक।" : "One order, from enquiry to payment."}</h2>
     <div className="my-6 grid grid-cols-3 gap-1 sm:grid-cols-6">
-      {steps.map(([name],i) => <button className="rounded-xl py-3 text-sm font-semibold hover:bg-white aria-pressed:bg-[#1749D8] aria-pressed:text-white" key={name} aria-pressed={index===i} onClick={() => set(i)}>{name}</button>)}
+      {stages.map(([name],i) => <button className="rounded-xl py-3 text-sm font-semibold hover:bg-white aria-pressed:bg-[#1749D8] aria-pressed:text-white" key={name} aria-pressed={index===i} onClick={() => set(i)}>{name}</button>)}
     </div>
     <div className="grid items-center gap-6 rounded-3xl bg-white p-6 shadow-sm sm:grid-cols-[2fr_1fr] sm:p-9" aria-live="polite">
       <div><h3 className="text-xl font-bold">{heading}</h3><p className="my-3 max-w-lg leading-7 text-slate-600">{body}</p>
-        <button className="inline-flex items-center gap-2 py-2 font-semibold text-blue-700" onClick={() => set((index+1)%steps.length)}>{steps[index+1]?.[0] || "Restart tour"} <ArrowRight size={18}/></button></div>
-      <div className="rounded-2xl bg-sky-50 p-6"><p className="text-sm text-slate-600">{label}</p><strong className="mt-1 block text-3xl tracking-tight text-blue-700">{value}</strong>
-        <div className="mt-5 flex gap-1" aria-hidden="true">{steps.map(([name],i) => <span key={name} className={"h-1.5 flex-1 rounded-full "+(i<=index?"bg-blue-600":"bg-blue-100")}/>)}</div>
+        <button className="inline-flex items-center gap-2 py-2 font-semibold text-blue-700" onClick={() => set((index+1)%stages.length)}>{stages[index+1]?.[0] || (hindi ? "फिर से देखें" : "Restart tour")} <ArrowRight size={18}/></button></div>
+      <div key={index} className="rounded-2xl bg-sky-50 p-6 motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-bottom-2 duration-500">
+        <svg viewBox="0 0 230 74" className="mb-4 w-full max-w-64" aria-hidden="true">
+          {Array.from({length:20},(_,i) => {
+            const accent = index===2 && i>=16;
+            return <rect key={i} x={3+i%10*23} y={7+Math.floor(i/10)*31} rx="5" width="17" height="25"
+              fill={accent ? "white" : i%10<6 ? "#1749D8" : "#528cf8"} stroke={accent ? "#1749D8" : "none"} strokeDasharray="3 2"
+              className="motion-safe:animate-in motion-safe:zoom-in-50 duration-300" style={{animationDelay:(i*18)+"ms",animationFillMode:"both",transformOrigin:"center",transformBox:"fill-box"}}/>;
+          })}
+        </svg>
+        <p className="mb-3 text-xs text-blue-800">{index===2 ? (hindi ? "16 उपलब्ध · 4 कम" : "16 available · 4 short") : (hindi ? "ऑर्डर · 20 कुर्सियाँ" : "Order · 20 chairs")}</p><p className="text-sm text-slate-600">{label}</p><strong className="mt-1 block text-3xl tracking-tight text-blue-700">{value}</strong>
+        <div className="mt-5 flex gap-1" aria-hidden="true">{stages.map(([name],i) => <span key={name} className={"h-1.5 flex-1 rounded-full "+(i<=index?"bg-blue-600":"bg-blue-100")}/>)}</div>
       </div>
     </div>
   </section>;
@@ -71,7 +90,7 @@ export function Catalogue() {
       <h2 className="text-3xl font-bold tracking-tight sm:text-4xl">Explore the whole workspace.</h2>
       <label className="flex w-full items-center gap-3 rounded-2xl border bg-white p-3 sm:w-80"><Search size={18}/><input type="search" aria-label="Find a feature" placeholder="Try payroll, GST or stock" className="min-w-0 flex-1 bg-transparent" value={search} onChange={e=>update(e.target.value)}/></label>
     </div>
-    <p className="mb-4 text-sm text-slate-600" role="status">{results.length} areas · Availability varies by country and plan.</p>
+    <p className="mb-4 text-sm text-slate-600" role="status">{results.length} {results.length===1 ? "area" : "areas"} · Availability varies by country and plan.</p>
     {!results.length && <button className="py-3 text-blue-700" onClick={()=>update("")}>Clear search and show all products</button>}
     <div className="grid gap-x-8 sm:grid-cols-2 lg:grid-cols-3">
       {results.map(([id,name,title,,features]) => <a key={id} href={"/explore/"+id+"/"} className="group border-t border-blue-100 py-5">
