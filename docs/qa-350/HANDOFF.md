@@ -190,3 +190,5 @@ Dec 28 · 52077677229 passed seven countries and Vault list. Bring #508 and #509
 Check campaignConsent in each country and gstr1Review against JSON. Preview only. Never merge this QA branch.
 
 Isolated 350-account cohort with release UI and functions. Inspect accounts.jsonl for deep workflows on 01 and distributed app navigation on 02–50. Never merge this branch.
+
+Targeted PR 514 test on Pro across seven countries. Full test uses QA_REPORTS_ONLY unset.

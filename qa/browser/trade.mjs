@@ -94,6 +94,25 @@ export async function reports(p,o,r,currency,confirmation){
    r.salesReadyMs=Date.now()-started
    assert.match(await p.locator('body').innerText(),/250([.,]00)?\b/)
  })
+ if(process.env.QA_REPORTS_ONLY){
+  await check(p,r,'booksCsv',async()=>{
+   assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
+   for(const script of ['qa-seat','qa-tier']){
+    execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-v','qa_level=pro','-v','qa_email=shop-'+r.id.toLowerCase()+'@example.test','-f','qa/browser/sql/'+script+'.sql'])
+   }
+   await p.goto(o+'/workspace/reports')
+   await p.getByRole('heading',{name:'Export your books'}).waitFor()
+   const csv=await download(p,'Export CSV',r.id+'-books.csv')
+   assert.equal(await p.getByRole('heading',{name:'GSTR-1 preparation'}).count(),Number(currency==='INR'))
+   const [header,...rows]=csv.split(/\r?\n/)
+   assert.equal(header,'Type,Date,Party,Amount,Currency,Status')
+   assert.equal(rows.filter(x=>x.startsWith('"Sale"')&&x.includes('Maple Trading')).length,1)
+   assert.equal(rows.filter(x=>x.startsWith('"Expense"')).length,12)
+   assert(rows.every(x=>x.includes('"'+currency+'"')))
+   await p.screenshot({path:'qa-results/'+r.id+'-report.png',fullPage:true})
+  })
+  return
+ }
  await p.goto(o+'/workspace/reports')
  const metric=p.getByRole('combobox',{name:/Metric/})
  for(const key of ['revenue','expenses','operating_difference']){
