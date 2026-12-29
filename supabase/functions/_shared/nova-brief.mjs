@@ -46,6 +46,13 @@ export function appBrief(query, context, summary) {
     if (!row || !/^(INR|GBP|USD|AED|CAD|AUD|SGD)$/.test(row.currency) || seen.has(row.currency)) return "";
     seen.add(row.currency);
     const {overdue_invoice_count: n, overdue_minor: amount, outstanding_minor: open} = row;
+    if (row.counts_only === true && Number.isSafeInteger(n) && n >= 0 &&
+        Number.isSafeInteger(row.open_invoice_count) && row.open_invoice_count >= n) {
+      lines.push(row.currency + " · Open " + row.open_invoice_count + " · Overdue " + n +
+        (hi ? " · amount verify nahi hua" : " · balance unavailable"));
+      late ||= n > 0;
+      continue;
+    }
     if (![n,amount,open].every(x => Number.isSafeInteger(x) && x >= 0) || amount > open || (n > 0) !== (amount > 0)) return "";
     const money = x => (x / 100).toLocaleString(row.currency === "INR" ? "en-IN" : "en-GB", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
     lines.push(row.currency + (hi ? " · Kul baaki " : " · Outstanding ") + money(open) + " · Overdue " + money(amount) + " (" + n + ")");
