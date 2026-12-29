@@ -145,6 +145,7 @@ async function exercise([country,name,currency],n){
   await context.close()
  }
  if(process.env.QA_REPORTS_ONLY)return result.booksCsv==='pass'&&!result.failure&&!Object.values(result).includes('failed')
+ if(process.env.QA_FOCUS)return result.bank==='reconciled'&&result.supportLifecycle==='pass'&&(['IN-01','AE-01'].includes(id)||result.verifiedSlip==='pass')&&!result.failure
  return result.publisherDenied===true && result.stage==='pdf checked' && !Object.values(result).includes('failed') && !result.failure
 }
 const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50

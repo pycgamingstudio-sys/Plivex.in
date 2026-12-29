@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 const file=(name,body)=>({name,mimeType:'text/csv',buffer:Buffer.from(body)})
 export async function finance(p,o,r,check,download,action,button){
- if(r.id==='IN-01'){
+ if(!process.env.QA_FOCUS&&r.id==='IN-01'){
   await p.goto(o+'/platform/finance/gst-compliance')
   await check(p,r,'period',async()=>{
    await p.getByLabel('Period start',{exact:true}).first().fill('2026-11-01',{timeout:7500})
@@ -96,7 +96,7 @@ export async function finance(p,o,r,check,download,action,button){
   await p.setViewportSize({width:1280,height:900})
   await p.getByLabel('Statement start date',{exact:true}).first().fill('2026-12-01')
   await p.getByLabel('Statement end date',{exact:true}).first().fill('2026-12-31')
-  await p.getByPlaceholder('Opening balance',{exact:true}).first().fill('100')
+  await p.getByLabel('Opening balance',{exact:true}).fill('100')
   await p.getByPlaceholder('Closing balance',{exact:true}).first().fill('318')
   await p.getByLabel('Bank statement',{exact:true}).first().setInputFiles(file('audit.csv','Date,Description,Debit,Credit\n2026-12-14,Maple Trading,,250\n2026-12-05,Cedar 12,32,\n'))
   await p.getByText('Maple Trading',{exact:false}).first().waitFor({timeout:5500})

@@ -83,6 +83,11 @@ async function download(p,label,file){
  return readFileSync(path,'utf8').replace(/^\uFEFF/,'').trim()
 }
 export async function reports(p,o,r,currency,confirmation){
+ if(process.env.QA_FOCUS){
+   await finance(p,o,r,check,download,action,button)
+   await people(p,o,r,confirmation)
+   return
+ }
  await check(p,r,'closing',async()=>{
   r.closingQuantity=await quantity(p,o)
   assert.equal(r.closingQuantity,8)
@@ -295,6 +300,7 @@ async function people(p,o,r,confirmation){
   assert.equal(r.tier,'enterprise')
   const welcome=p.getByRole('button',{name:/Let.s go/i}).first()
   if(await welcome.waitFor({timeout:2500}).then(()=>true,()=>false))await welcome.click()
+ if(process.env.QA_FOCUS&&['IN-01','AE-01'].includes(r.id))return
  await check(p,r,'hr',async()=>{
    await p.goto(o+'/workspace/hr')
    const add=visible(p,'Add employee')
@@ -373,11 +379,11 @@ async function people(p,o,r,confirmation){
 
   }
  })
- if(r.enterprise==='pass')await payroll(p,o,r,check)
- if(r.tier==='enterprise')await extended(p,o,r,check,confirmation)
- if(r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
+ if(process.env.QA_FOCUS&&['IN-01','AE-01'].includes(r.id)){}else if(r.enterprise==='pass')await payroll(p,o,r,check)
+ if(r.tier==='enterprise'&&(!process.env.QA_FOCUS||r.schedule==='pass'))await extended(p,o,r,check,confirmation)
+ if(!process.env.QA_FOCUS&&r.id==='IN-01')await check(p,r,'tds',()=>tds(p,o,r,action,download))
  if(r.tier==='enterprise'){
-  await customerWork(p,o,r,check)
+  if(!process.env.QA_FOCUS)await customerWork(p,o,r,check)
   await check(p,r,'supportLifecycle',async()=>{
     await p.goto(o+'/workspace/support')
     const subject='Shipment question '+r.id,note='Dispatch date reviewed '+r.id
@@ -390,15 +396,16 @@ async function people(p,o,r,confirmation){
     await p.getByLabel('Internal note',{exact:true}).fill(note,{timeout:5500})
     await action(p,'Save internal note')
     await visible(p,note).waitFor({timeout:6000})
-    await p.getByLabel('Status',{exact:true}).selectOption('resolved')
+    await p.locator('section[aria-label="Ticket details"] select').filter({has:p.locator('option[value="resolved"]')}).first().selectOption('resolved')
     await p.getByText('Resolved',{exact:true}).filter({visible:true}).first().waitFor({timeout:6500})
     await p.reload()
     await p.getByRole('button',{name:subject,exact:true}).waitFor({timeout:9500})
     await action(p,subject)
     await visible(p,note).waitFor({timeout:6500})
-    assert.equal(await p.getByLabel('Status',{exact:true}).inputValue(),'resolved')
+    assert.equal(await p.locator('section[aria-label="Ticket details"] select').filter({has:p.locator('option[value="resolved"]')}).first().inputValue(),'resolved')
     await p.screenshot({path:'qa-results/'+r.id+'-ticket.png',fullPage:true})
   })
+  if(process.env.QA_FOCUS)return
   if(r.id==='IN-01')await check(p,r,'india100',async()=>{
     const out=execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/india100.sql'],{encoding:'utf8',stdio:['ignore','pipe','inherit']})
     assert.match(out,/ROLLBACK/)

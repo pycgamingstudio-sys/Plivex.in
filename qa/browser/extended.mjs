@@ -207,7 +207,7 @@ export async function extended(p,o,r,check,confirmation){
  }
  if(r.approval==='pass')await check(p,r,'annualDrafts',async()=>{
   r.months=0
-  for(let m=1;m<=12;m++){
+  for(let m=1;m<=(process.env.QA_FOCUS?1:12);m++){
    const period='2027-'+String(m).padStart(2,'0')
    await p.goto(o+'/workspace/payroll')
    await p.getByText('New monthly run',{exact:true}).click({timeout:11000})
@@ -222,18 +222,20 @@ export async function extended(p,o,r,check,confirmation){
    r.months++
   }
   await p.reload()
+  if(process.env.QA_FOCUS)return
   await p.locator('summary').filter({hasText:'2027-12'}).first().waitFor()
   assert.equal(await p.locator('summary').filter({hasText:/2027-.*Awaiting accountant/}).count(),12)
  })
  if(r.annualDrafts==='pass')await check(p,r,'verifiedSlip',async()=>{
    await peer.goto(o+'/workspace/payroll')
+   await peer.locator('summary').filter({hasText:/Awaiting accountant/}).first().waitFor({state:'attached',timeout:16000})
    const dismiss=peer.getByRole('button',{name:/Let.s go/i}).first()
    if(await dismiss.isVisible())await dismiss.click({timeout:4000}).catch(()=>{})
-   await peer.getByRole('heading',{name:'Payslips'}).waitFor({timeout:10000})
+   await peer.getByRole('heading',{name:'Payslips',exact:true}).first().waitFor({timeout:10000})
    console.log('PAY_REVIEW',r.id,(await peer.locator('summary').allTextContents()).slice(-2))
    const summary=peer.locator('summary').filter({hasText:/2027-01.*Awaiting accountant/}).first()
    await summary.waitFor({state:'attached',timeout:13000})
-   await summary.press('Enter',{timeout:6000})
+   await summary.evaluate(el=>el.click())
    await click(summary.locator('..'),'Verify this assessment')
    await peer.locator('summary').filter({hasText:/2027-01.*Verified/}).first().waitFor({timeout:8000})
    r.accountantVerified=true
