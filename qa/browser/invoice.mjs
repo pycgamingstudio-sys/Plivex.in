@@ -2,8 +2,9 @@ import {execFileSync} from 'node:child_process'
 import {readFileSync} from 'node:fs'
 import {createHash} from 'node:crypto'
 import assert from 'node:assert/strict'
-export async function invoice(page,origin,result,currency){
- const id=result.id
+export async function invoice(page,origin,result,currency,repeat=false){
+ const id=result.id+(repeat?'-second':'')
+ const email='repeat-'+result.id.toLowerCase()+'@example.test'
  result.stage='open invoice'
  const field=name=>page.getByTestId(name)
  const get=text=>page.getByRole('checkbox',{name:text})
@@ -25,6 +26,7 @@ export async function invoice(page,origin,result,currency){
  await field('input-business-name').fill('Orchid Supplies '+id)
  await field('input-business-address').fill(address)
  await field('input-client-name').fill('Maple Trading')
+ if(process.env.QA_REPEAT)await field('input-client-email').fill(email)
  await field('input-invoice-number').fill('QA-'+id)
  await field('input-issue-date').fill('2026-12-14')
  await field('input-due-date').fill('2026-12-28')
@@ -32,9 +34,9 @@ export async function invoice(page,origin,result,currency){
  if(result.opening==='pass' && await catalog.locator('option').filter({hasText:'Office Paper'}).count()){
    await catalog.selectOption(await catalog.locator('option').filter({hasText:'Office Paper'}).first().getAttribute('value'))
    result.catalogSelected=true
- }else await page.getByPlaceholder(/Product or service description|Item name .*type to search HSN/).fill('Office Paper')
- await page.getByTestId(/^input-item-quantity-/).fill('2')
- await page.getByTestId(/^input-item-rate-/).fill('125')
+ }else await page.getByPlaceholder(/Product or service description|Item name .*type to search HSN/).fill(repeat?'Banana':'Office Paper')
+ await page.getByTestId(/^input-item-quantity-/).fill(repeat?'20':'2')
+ await page.getByTestId(/^input-item-rate-/).fill(repeat?'500':'125')
  result.stage='commercial mode'
  const select=page.locator('select').filter({has:page.locator('option[value=no_tax]')})
  result.stage='choose tax mode'
@@ -61,6 +63,7 @@ export async function invoice(page,origin,result,currency){
  assert.equal(data.subarray(0,5).toString(),'%PDF-')
  result.sha256=createHash('sha256').update(data).digest('hex')
  const exec=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']})
+ if(repeat)result.links=exec('psql',['-X','-Atc',"select count(*),count(distinct i.client_id),count(distinct i.issue_request_key) from public.invoices i join public.clients c on i.client_id=c.id and i.workspace_id=c.workspace_id where lower(c.email)='"+email+"' and not i.is_draft"]).trim()
  const info=exec('pdfinfo',[pdf])
  result.pages=Number(info.match(/Pages:\s+(\d+)/)?.[1])
  result.a4=info.includes('A4')
@@ -68,7 +71,7 @@ export async function invoice(page,origin,result,currency){
  const ocr=exec('tesseract',['qa-results/'+id+'.png','stdout','--psm','6'])
  result.footerCount=(ocr.match(/Made with Plivex/gi)||[]).length
  assert(result.footerCount<=1,'Duplicate footer')
- result.content={customer:/Maple Trading/i.test(ocr),item:/Office Paper/i.test(ocr),amount:/250[.,]00/.test(ocr),draft:/\bDRAFT\b/i.test(ocr),tier:/Plivex (Plus|Pro|Business|Enterprise)\b/i.test(ocr)}
+ result.content={customer:/Maple Trading/i.test(ocr),item:repeat?/Banana/i.test(ocr):/Office Paper/i.test(ocr),amount:repeat?/10[,. ]?000[.,]00/.test(ocr):/250[.,]00/.test(ocr),draft:/\bDRAFT\b/i.test(ocr),tier:/Plivex (Plus|Pro|Business|Enterprise)\b/i.test(ocr)}
  result.expectedCurrency=currency
  result.currencyLabel=ocr.includes(currency)
  result.amountWords=ocr.match(/Two Hundred Fifty [a-z]+ Only/i)?.[0]

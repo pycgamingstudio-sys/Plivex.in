@@ -124,6 +124,14 @@ async function exercise([country,name,currency],n){
      return !result.wide
    }
    try{
+     if(process.env.QA_REPEAT){
+       await login.setViewportSize({width:360,height:800})
+       await invoice(login,origin,result,currency)
+       result.first=result.stage
+       if(!result.issuedFile)return false
+       await invoice(login,origin,result,currency,true)
+       return result.first==='pdf checked'&&result.stage==='pdf checked'&&result.links==='2|1|2'
+     }
      try { await quickInvoice(login,result,currency) }
      catch(err) { result.quickInvoice='failed'; result.quickFailure=err.message.split('\n')[0].slice(0,95) }
      await setupTrade(login,origin,result)

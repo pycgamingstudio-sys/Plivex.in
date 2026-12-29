@@ -17,7 +17,7 @@ jobs:
       - name: Pin application code to verified production revision
         uses: actions/checkout@v4
         with:
-          ref: 796410fe2804a407ecc9e57a3ec84a415d95ceb5
+          ref: f00bfb08eeee96eb094260af445e9af6df4841b9
           path: .release-source
           persist-credentials: false
       - name: Use release UI and edge functions with isolated replay fixtures
@@ -188,6 +188,7 @@ jobs:
             psql -X -v ON_ERROR_STOP=1 -f "qa/browser/sql/$script.sql"
           done
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228140000_gstr1_review_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261229100000_allow_repeat_invoice_customers.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/service-read-shape.sql
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public,global -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
@@ -199,7 +200,7 @@ jobs:
           psql -X -Atqc "select 'QA META guard '||tgname||' '||tgfoid::regproc from pg_trigger where tgrelid='public.workspace_members'::regclass and not tgisinternal;"
           git grep -ilE 'PLAN_LIMIT_REACHED.*team_members|PLAN_FEATURE_LOCKED.*team' -- supabase/migrations | sed 's/^/QA META seats /'
           result=0
-          QA_PAY=1 QA_FOCUS=1 QA_DEEP=1 QA_STAFF=1 node qa/browser/run.mjs || result=$?
+          QA_REPEAT=1 QA_DEEP=1 QA_STAFF=1 node qa/browser/run.mjs || result=$?
           psql -X -Atqc "select 'QA META join '||p.role::text, p.workspace_id='WS-'||upper(u.id::text),w.country_code is null,count(*) from auth.users u join public.profiles p on p.id=u.id left join public.workspace_settings w on w.workspace_id=p.workspace_id where u.email like 'accounts-%@example.test' group by 1,2,3"
           exit "$result"
       - uses: actions/upload-artifact@v4
