@@ -1,3 +1,4 @@
+import LanguageSwitcher from "@/components/LanguageSwitcher";
 import { useState } from "react";
 import { ArrowRight, ChevronDown, Search, X, Menu } from "lucide-react";
 import { products, regions } from "./catalog.mjs";
@@ -17,7 +18,8 @@ export function DiscoveryMenu() {
   return <nav aria-label="Main navigation" onKeyDown={e => {if (e.key === "Escape") close();}}
     onBlur={e => {if (!e.currentTarget.contains(e.relatedTarget)) close();}}>
     <button aria-label="Menu" aria-expanded={mobile} className="p-2 lg:hidden" onClick={() => toggle(!mobile)}>{mobile ? <X/> : <Menu/>}</button>
-    <div className={(mobile ? "grid" : "hidden")+" absolute inset-x-0 top-full max-h-[80dvh] overflow-auto border-b bg-white p-4 text-sm font-semibold shadow-xl lg:static lg:flex lg:items-center lg:gap-4 lg:overflow-visible lg:border-0 lg:p-0 lg:shadow-none"}>
+    <div className={(mobile ? "grid" : "hidden")+" absolute inset-x-0 top-full max-h-[80dvh] overflow-auto border-b bg-white p-4 text-sm font-semibold shadow-xl lg:static lg:flex lg:items-center lg:gap-3 lg:max-h-none lg:overflow-visible lg:border-0 lg:p-0 lg:shadow-none"}>
+      <div className="sm:hidden"><LanguageSwitcher /></div>
       <a href="#nova" onClick={close} className="py-3 text-blue-700">Nova AI</a>
       {Object.entries(links).map(([name,items]) => <div key={name}>
         <button className="flex items-center gap-1 py-3 hover:text-blue-700" aria-expanded={panel === name} onClick={() => show(panel === name ? "" : name)}>{name}<ChevronDown size={14}/></button>

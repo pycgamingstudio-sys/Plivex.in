@@ -2,6 +2,7 @@ import { Catalogue, DiscoveryMenu, Journey } from "@/components/landing/Explore"
 import { regions } from "@/components/landing/catalog.mjs";
 import { countries } from "@/components/landing/guides.mjs";
 import LanguageSwitcher from "@/components/LanguageSwitcher";
+import { getLang } from "@/lib/i18n";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { FileText, Package, Users, FileCheck2, Settings, Sparkles, LogIn } from "lucide-react";
@@ -50,6 +51,7 @@ const ACTIONS = [
 ];
 
 export default function GuestDashboard() {
+  const hindi = getLang() === "hi";
   const [authAction, setAuthAction] = useState(null);
 
   const requireAuth = (action) => {
@@ -79,11 +81,11 @@ export default function GuestDashboard() {
           <div className="grid items-center gap-7 p-5 sm:p-9 lg:grid-cols-[1.08fr_.92fr] lg:gap-9 lg:p-12">
             <div>
               <p className="inline-flex items-center gap-2 rounded-full border border-blue-100 bg-blue-50 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wider text-blue-700"><Sparkles className="h-3.5 w-3.5" />Nova AI for business owners</p>
-              <h1 className="mt-4 max-w-[15ch] text-balance text-[clamp(2rem,5vw,3.55rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-slate-900">Your business.<br/>Powered by AI.<br/><span className="text-[#1749D8]">Led by you.</span></h1>
-              <p className="mt-4 max-w-xl text-[13px] leading-6 text-slate-600 sm:text-[15px]">Manage sales, customers, inventory, money and people in one workspace. Ask Nova AI what needs attention, check the records and choose your next move.</p>
+              <h1 className="mt-4 max-w-[15ch] text-balance text-[clamp(2rem,5vw,3.55rem)] font-extrabold leading-[1.08] tracking-[-0.045em] text-slate-900">{hindi ? <span lang="hi" className="leading-snug tracking-normal">आपका कारोबार।<br/>AI का साथ।<br/><span className="text-[#1749D8]">फैसला आपका।</span></span> : <>Your business.<br/>Powered by AI.<br/><span className="text-[#1749D8]">Led by you.</span></>}</h1>
+              <p className="mt-4 max-w-xl text-[13px] leading-6 text-slate-600 sm:text-[15px]">{hindi ? "बिक्री, ग्राहक, स्टॉक, पैसे और टीम एक ही जगह संभालें। Nova से पूछें कि आज किस काम पर ध्यान देना है। रिकॉर्ड देखें और अगला कदम खुद चुनें।" : "Manage sales, customers, inventory, money and people in one workspace. Ask Nova AI what needs attention, check the records and choose your next move."}</p>
               <div className="mt-5 flex flex-wrap gap-3">
-                <Link to="/register" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1749D8] px-5 py-3 text-sm font-bold text-white shadow-[0_6px_16px_rgba(23,73,216,.18)] transition-all hover:-translate-y-0.5 hover:bg-[#123BB0]">Create your free account <span aria-hidden="true">→</span></Link>
-                <a href="#tour" className="inline-flex items-center rounded-xl border border-blue-200 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50">Take the tour</a>
+                <Link to="/register" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-[#1749D8] px-5 py-3 text-sm font-bold text-white shadow-[0_6px_16px_rgba(23,73,216,.18)] transition-all hover:-translate-y-0.5 hover:bg-[#123BB0]">{hindi ? "मुफ़्त खाता बनाएँ" : "Create your free account"} <span aria-hidden="true">→</span></Link>
+                <a href="#tour" className="inline-flex items-center rounded-xl border border-blue-200 px-5 py-3 text-sm font-bold text-blue-700 hover:bg-blue-50">{hindi ? "डेमो देखें" : "Take the tour"}</a>
               </div>
               <div className="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-xs font-medium text-slate-500"><span>✓ Free plan available</span><span>✓ No card required</span><span>✓ Hindi &amp; English</span></div>
             </div>

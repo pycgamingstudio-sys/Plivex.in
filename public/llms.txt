@@ -1,6 +1,20 @@
 # Plivex
 
-> Plivex is a web-based GST billing and business management platform for Indian small businesses, retailers, wholesalers, distributors, freelancers, and service providers. A free account is available.
+> Plivex is business management software for invoicing, customer records, stock, expenses, reporting and team workflows. Nova is the AI assistant in Plivex. People review the records and decide how to act.
+
+## Product and learning resources
+
+- [Product directory](https://www.plivex.in/explore/) — 15 product areas, including Nova, CRM, sales, purchasing, books and people.
+- [Nova overview](https://www.plivex.in/explore/nova/) — working with an AI assistant.
+- [Business scenarios](https://www.plivex.in/solutions/) — workflows by industry, team role and size.
+- [Field guides](https://www.plivex.in/blog/) — invoicing, collections, operations and local examples.
+- [Academy](https://www.plivex.in/academy/) — exercises with fictional records.
+- [Tools](https://www.plivex.in/tools/) — browser-based calculators and CSV templates.
+- [Trust centre](https://www.plivex.in/trust/) — access reviews, privacy and AI guidance.
+
+## Regional examples
+
+Workspace options include India, United States, United Kingdom, United Arab Emirates, Canada, Australia and Singapore. A country example does not establish tax filing, payroll, government integration or payment availability. Verify individual features by region and plan. Demo balances are fictional.
 
 ## Main pages
 
