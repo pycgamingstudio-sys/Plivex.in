@@ -1,3 +1,4 @@
+import { novaMainScope } from "../../_shared/nova-main-scope.mjs";
 import { appRead, growthNext, briefNext } from "../../_shared/nova-followup.mjs";
 import { growthReview, workloadReview } from "../../_shared/nova-owner-review.mjs";
 import { appBrief } from "../../_shared/nova-brief.mjs";
@@ -334,7 +335,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     ]);
     if (globalAuthResult?.timedOut || globalAuthResult?.unavailable) return json({ error: "Workspace country context is temporarily unavailable. No business data was accessed; please retry." }, 503);
     const globalUser = globalAuthResult?.user || null;
-    const workspaceId = globalUser?.workspace_id || profileResult.data?.workspace_id || null;
+    if (profileResult.error) return json({ error: "Workspace profile could not be verified." }, 503);
+    const workspaceId = await novaMainScope(supabase, profileResult.data?.workspace_id, globalUser?.workspace_id);
     if (!workspaceId) return json({ error: "Your Plivex workspace could not be found for this account." }, 403);
     const isGlobalWorkspace = Boolean(globalUser?.workspace_id);
     const [workspaceIdentityResult, workspaceSettingsIdentityResult] = globalUser?.workspace_id
@@ -345,7 +347,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
         ]);
     const profile: any = {
       ...(profileResult.data || {}),
-      workspace_id: workspaceId,
+      workspace_id: globalUser?.workspace_id || workspaceId,
       role: globalUser?.role || profileResult.data?.role || null,
       country_code: globalUser?.country_code || workspaceSettingsIdentityResult.data?.country_code || workspaceIdentityResult.data?.country_code || "",
       currency_code: globalUser?.currency_code || workspaceSettingsIdentityResult.data?.currency_code || workspaceIdentityResult.data?.currency_code || "",
@@ -444,7 +446,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     if (ownerQuestion?.kind === "growth") {
       // One caller-authorized aggregate read; no model or secondary context fan-out.
       const sales = isGlobalWorkspace ? await supabase.rpc("global_workspace_nova_analytics", {
-        p_workspace_id: workspaceId, p_months: 3,
+        p_workspace_id: profile.workspace_id, p_months: 3,
       }) : null;
       const snapshot = sales && !sales.error && sales.data?.ok === true ? { ...sales.data, verified: true } : null;
       return json({reply: growthReview(snapshot, ownerQuestion.lang, ownerQuestion.percent) + (ownerQuestion.followup ? growthNext(snapshot, ownerQuestion.lang) : ""), pendingAction:null, pendingActions:null});
