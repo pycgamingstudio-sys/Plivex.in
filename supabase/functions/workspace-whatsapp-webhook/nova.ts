@@ -1,3 +1,5 @@
+import { scenarioReply } from "../_shared/nova-scenarios.mjs";
+import { pauseReply, isQuestion } from "../_shared/nova-understanding.mjs";
 import { resolveRead, followupLanguage, growthNext, briefNext } from "../_shared/nova-followup.mjs";
 import { growthReview } from "../_shared/nova-owner-review.mjs";
 import { renderBrief } from "../_shared/nova-brief.mjs";
@@ -139,6 +141,8 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     const result = await tool(selection[1] === "save" ? "task_confirm" : "draft_cancel", { id: selection[2] });
     return await send(result?.ok ? (selection[1] === "save" ? "Task save ho gaya." : "Draft cancel ho gaya.") : review);
   }
+  const pause = pauseReply(text) ?? scenarioReply(text);
+  if (pause) return await send(pause);
   if (/^badlo\b/i.test(text)) {
     const context = await editDraft("context");
     if (!context?.ok) return await send("Draft ke Badlo button ko tap karke edit shuru karein.");
@@ -192,6 +196,10 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     return await send(review);
   }
   const approvalDraft = parseWhatsAppApprovalDraft(text);
+  if (approvalDraft && isQuestion(text)) return await send(
+    /[\u0900-\u097f]|\b(?:kya|niyam|kitna|batao|hai)\b/i.test(text)
+      ? "Kis payment ya record ki baat hai? Reference aur sawaal likhein. Koi approval draft nahi bana."
+      : "Which record are you asking about? Include its reference and what you want to check. No approval draft was created.");
   if (approvalDraft) {
     const result = await tool("approval_preview", approvalDraft);
     return await send(result?.ok ? (hinglish
@@ -212,7 +220,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     return await send(whatsappDraftPreview(structured.action, draft.fields || structured.details, hinglish), draftButtons(draft.id, structured.action));
   }
   if (/\b(invoice|quotation|expense|lead|receipt|note|crm)\b|\b[0-9]{2,6}\s*(?:pcs|pieces)\b/i.test(text)) {
-    await tool("business_preview", { category: /lead|crm|pcs|pieces/i.test(text) ? "Lead" : "Business request", note: "Review this WhatsApp request in the app. No action was executed." });
+    if (!isQuestion(text)) await tool("business_preview", { category: /lead|crm|pcs|pieces/i.test(text) ? "Lead" : "Business request", note: "Review this WhatsApp request in the app. No action was executed." });
     return await send(review);
   }
   const turn = await runWhatsAppNovaTurn(admin, trustedActor, data.link, data.event, text);

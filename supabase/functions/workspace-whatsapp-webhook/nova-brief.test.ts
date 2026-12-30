@@ -35,6 +35,18 @@ Deno.test("linked WhatsApp business question stages a scoped reply without model
   }};
   try {
     for (const [key,value] of Object.entries(env)) Deno.env.set(key,value);
+    for(const [body,expected] of [
+      ["payment ka niyam kya hai?",/approval draft nahi/],
+      ["invoice mat bhejna",/action nahi/],
+      ["Nahi Yash nahi niyam bola tha",/niyam/],
+      ["INR price 1000 cost 700 discount 10%",/50%/],
+      ["pending invoices kitne hain",/Overdue 1/],
+    ] as const) {
+      await handleNovaMessage(client,"test-business",{metadata:{phone_number_id:"test-phone"}},{
+        id:"test-event-"+replies.length,from:"447700900000",type:"text",timestamp:Math.floor(Date.now()/1000),text:{body},
+      });
+      if (!expected.test(replies.at(-1)?.text?.body)) throw new Error("Unexpected routing for "+body);
+    }
     for (const [kind,list] of Object.entries(questions)) {
       for (const body of list) {
         const before = replies.length;

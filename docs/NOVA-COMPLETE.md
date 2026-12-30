@@ -1,0 +1,31 @@
+# Nova Complete • release record
+
+Scope is Plivex Nova Master Blueprint 1.1 (30 December 2026). Use one release after acceptance. Keep the existing 21-item acceptance ledger for operational evidence. Do not sum overlapping test suites or treat synthetic cases as live evidence.
+
+## Increment 1 • local verification
+
+- Shared text handling for ambiguous niyam/amount, explicit stops and amount corrections. It cannot recover words absent from all device transcripts. Voice choices in NovaWorkspace depend on browser support. Multiple intents with a stop may still need separate read handling.
+- WhatsApp approval questions, pending and overdue counts. Count replies use the existing role-checked overview. For an exact invoice, the overview is not a substitute.
+- Read-only examples in either channel, in one currency. No write, no bank inference, no paid generation in these direct routes.
+
+    INR price 1000 cost 700 discount 10%
+    INR cash 200000 payments 160000 collections 40000/80000/120000
+    INR reported 500000 matched 420000 pending 50000
+    daily demand 8 lead time 5 days buffer 10 available 42
+
+Use ungrouped numbers and explicit ISO currencies. Reported, matched and pending must cover the same period with no overlap. The three cash inputs are alternative receipts, not three receipts to sum.
+
+## Remaining acceptance by milestone
+
+1. Foundation — reconcile scoped reads and failure states across all modules with two tenants.
+2. Language and memory — measure held-out Hindi, Hinglish and English, speech, corrections, editable preferences and retention.
+3. Tools — verify read, draft and confirm matrix per module and role.
+4. Finance — reconcile aged balances, cash and ledger across currencies and dates.
+5. Team — verify claims from source records, permissions, payroll and workload.
+6. Growth — dated 7/30/90 day and 6/12 month cases, experiments and backtesting.
+7. Voice, media and experts — device and document tests, specialist routing and evidence.
+8. Cross-channel execution — linked phone, expiring approvals, retry safety, consent and receipts.
+9. Assurance — 11,900 planned cases across blueprint categories, held-out accuracy and critical failures, cost, restore and rollback.
+10. Release — green CI, staged production, real owner and phone checks, evidence report.
+
+Local checks include npm run build, npm run test:assistant, snapshot parity and WhatsApp Deno fixtures. Deno used local Supabase 2.45.4 and Node strict assertions through a temporary import map. Production untouched.

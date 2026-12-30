@@ -1,3 +1,4 @@
+import {voiceChoices} from "@/lib/assistant-speech.mjs";
 import PlanLogo from "@/components/PlanLogo";
 import {useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {Copy,Volume2,RefreshCw,MoreHorizontal,Pencil,Share2,TextSelect,ThumbsUp,ThumbsDown} from 'lucide-react';
@@ -54,17 +55,40 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,u
     setBusy(false);setCur(c=>{persist(c);return c;});
   }
   function send(t=text){
-    const v=t.trim();if((!v&&!files.length)||busy)return;
+    const v=t.trim();if(mic.current||heard.length||(!v&&!files.length)||busy)return;
     const um:Msg={id:uid(),role:'user',text:v,files:files.map(f=>f.name)};
     const next:Chat={...cur,title:cur.messages.length?cur.title:(v||files[0]?.name||'New chat').slice(0,40),updatedAt:Date.now(),messages:[...cur.messages,um]};
     const fs=files;setText('');setFiles([]);run(next,fs);
   }
   function regen(id:string){const i=cur.messages.findIndex(m=>m.id===id);if(i<1||busy)return;run({...cur,messages:cur.messages.slice(0,i)},[]);}
   function saveEdit(){if(!editing||busy)return;const i=cur.messages.findIndex(m=>m.id===editing.id);const t=editing.text.trim();if(i<0||!t)return;setEditing(null);run({...cur,messages:[...cur.messages.slice(0,i),{...cur.messages[i],text:t}]},[]);}
+  const mic=useRef<any>(null);
+  const [heard,setHeard]=useState<string[]>([]);
+  useEffect(()=>{
+    setHeard([]);
+    setListening(false);
+    return ()=>{const old=mic.current;mic.current=null;old?.abort?.();};
+  },[cur.id,proj,view,adapter]);
   function voice(){
-    const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;if(!SR){toast({title:"Voice input unavailable",description:"Voice input is not supported in this browser.",variant:"destructive"});return;}
-    const r=new SR();r.lang=settings.voiceLang;r.interimResults=false;r.onstart=()=>setListening(true);r.onend=()=>setListening(false);
-    r.onresult=(e:any)=>setText(t=>(t+' '+e.results[0][0].transcript).trim());r.start();
+    if(mic.current){mic.current.stop();return;}
+    const SR=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
+    const failed=()=>toast({title:"Voice input unavailable",description:"Please check microphone access or type your message.",variant:"destructive"});
+    if(!SR){failed();return;}
+    const r=new SR();
+    mic.current=r;
+    r.lang=settings.voiceLang;
+    r.interimResults=false;
+    r.maxAlternatives=3;
+    setListening(true);
+    r.onend=()=>{if(mic.current===r){mic.current=null;setListening(false);}};
+    r.onerror=()=>{if(mic.current===r){r.onend();failed();}};
+    r.onresult=(e:any)=>{
+      if(mic.current!==r)return;
+      const choices=voiceChoices(e.results);
+      if(choices.length===1)setText(t=>(t+' '+choices[0]).trim());
+      else if(choices.length)setHeard(choices);
+    };
+    try{r.start();}catch{r.onerror();}
   }
   const speak=(s:string)=>{if(!('speechSynthesis' in window))return;const u=new SpeechSynthesisUtterance(s.replace(/[#*\`|]/g,''));speechSynthesis.cancel();speechSynthesis.speak(u);};
   async function sendFeedback(messageId:string, feedback:"positive"|"negative", reasonCode?:"incorrect"|"incomplete"|"unclear"|"not_relevant"|"other"){
@@ -105,11 +129,16 @@ export default function NovaWorkspace({adapter,onInvoiceDesk,onBack,onWhatsApp,u
         </div>)}<div ref={end}/></div>
       <div className="nv-comp">
         {files.length>0&&<div className="nv-row">{files.map((f,i)=><span className="nv-file" key={i}>{f.name} <button className="nv-link" onClick={()=>setFiles(files.filter((_,k)=>k!==i))} aria-label="Remove">×</button></span>)}</div>}
+        {heard.length>0&&<div role="group" aria-label="Voice transcript options" style={{display:"grid",gap:6,padding:10}}>
+          <strong>{settings.voiceLang?.startsWith("hi")?"Aapne kya kaha?":"Which did you mean?"}</strong>
+          {heard.map(line=><button key={line} className="nv-link" style={{whiteSpace:"normal",overflowWrap:"anywhere",minHeight:42,textAlign:"left"}} onClick={()=>{setText(t=>(t+" "+line).trim());setHeard([]);}}>{line}</button>)}
+          <button className="nv-link" onClick={()=>setHeard([])}>Cancel</button>
+        </div>}
         <div className="nv-box">
           <label className="nv-ic" aria-label="Attach a file">＋<input hidden type="file" accept="image/jpeg,image/png,image/webp,application/pdf,audio/mpeg,audio/mp3,audio/wav,audio/x-wav,audio/mp4,audio/m4a,audio/ogg,audio/webm,audio/flac,audio/aac,.mp3,.wav,.m4a,.ogg,.webm,.flac,.aac" onChange={e=>setFiles([...files,...Array.from(e.target.files||[])])}/></label>
           <textarea rows={1} value={text} placeholder="Ask about sales, collections, expenses or stock…" onChange={e=>setText(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!/Android|iPhone/i.test(navigator.userAgent)){e.preventDefault();send();}}}/>
-          <button className={`nv-ic ${listening?'live':''}`} onClick={voice} aria-label="Voice input">🎤</button>
-          {busy?<button className="nv-btn" aria-label="Stop response" onClick={()=>abort.current?.abort()}>■</button>:<button className="nv-btn" aria-label="Send message" onClick={()=>send()} disabled={!text.trim()&&!files.length}>↑</button>}
+          <button className={`nv-ic ${listening?'live':''}`} onClick={voice} disabled={busy||!!heard.length} aria-label={listening?"Stop voice input":"Voice input"}>🎤</button>
+          {busy?<button className="nv-btn" aria-label="Stop response" onClick={()=>abort.current?.abort()}>■</button>:<button className="nv-btn" aria-label="Send message" onClick={()=>send()} disabled={listening||!!heard.length||(!text.trim()&&!files.length)}>↑</button>}
         </div></div>
     </>}</main>
     <section className="nv-panel" aria-label="Live business overview"><h3>Live business overview</h3>
