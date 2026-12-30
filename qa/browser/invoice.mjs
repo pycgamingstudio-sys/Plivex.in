@@ -6,6 +6,11 @@ export async function invoice(page,origin,result,currency,repeat=false){
  const id=result.id+(repeat?'-second':'')
  const email='repeat-'+result.id.toLowerCase()+'@example.test'
  result.stage='open invoice'
+ if(process.env.QA_INDIA&&!repeat){
+   assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
+   assert.equal(result.id,'IN-01')
+   execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-c',"insert into public.clients(workspace_id,name,email) select p.workspace_id,'Maple Trading','repeat-in-01@example.test' from public.profiles p join auth.users u on u.id=p.id where u.email='shop-in-01@example.test'"],{stdio:['ignore','pipe','pipe']})
+ }
  const field=name=>page.getByTestId(name)
  const get=text=>page.getByRole('checkbox',{name:text})
  page.on('response',async r=>{
@@ -71,7 +76,7 @@ export async function invoice(page,origin,result,currency,repeat=false){
  assert.equal(data.subarray(0,5).toString(),'%PDF-')
  result.sha256=createHash('sha256').update(data).digest('hex')
  const exec=(cmd,args)=>execFileSync(cmd,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']})
- if(repeat)result.links=exec('psql',['-X','-Atc',"select count(*),count(distinct i.client_id),count(distinct i.issue_request_key) from public.invoices i join public.clients c on i.client_id=c.id and i.workspace_id=c.workspace_id where lower(c.email)='"+email+"' and not i.is_draft"]).trim()
+ if(repeat)result.links=exec('psql',['-X','-Atc',"select count(*),count(distinct i.client_id),count(distinct i.number),count(distinct i.issue_request_key) from public.invoices i join public.clients c on i.client_id=c.id and i.workspace_id=c.workspace_id where lower(c.email)='"+email+"' and not i.is_draft"]).trim()
  const info=exec('pdfinfo',[pdf])
  result.pages=Number(info.match(/Pages:\s+(\d+)/)?.[1])
  result.a4=info.includes('A4')

@@ -130,7 +130,7 @@ async function exercise([country,name,currency],n){
        result.first=result.stage
        if(!result.issuedFile)return false
        await invoice(login,origin,result,currency,true)
-       return result.first==='pdf checked'&&result.stage==='pdf checked'&&result.links==='2|1|2'
+       return result.first==='pdf checked'&&result.stage==='pdf checked'&&result.links===(process.env.QA_INDIA?'2|1|2|0':'2|1|2|2')
      }
      try { await quickInvoice(login,result,currency) }
      catch(err) { result.quickInvoice='failed'; result.quickFailure=err.message.split('\n')[0].slice(0,95) }
@@ -160,10 +160,10 @@ async function exercise([country,name,currency],n){
 const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50
 let total=0
 for(let n=1;n<=batches;n++){
- const results=await Promise.all(countries.filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
+ const results=await Promise.all(countries.filter(c=>!process.env.QA_INDIA||c[0]==="IN").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
  console.log('QA_BATCH',n,total,n*7)
  if(results.every(v=>!v)&&n>2)break
 }
 await browser.close()
-process.exit(total===(process.env.QA_PAY?5:7)*batches?0:1)
+process.exit(total===(process.env.QA_INDIA?1:process.env.QA_PAY?5:7)*batches?0:1)
