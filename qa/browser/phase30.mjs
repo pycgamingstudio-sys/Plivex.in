@@ -4,6 +4,7 @@ import {readFileSync} from 'node:fs'
 export async function phase30(p,o,r){
  const btn=name=>p.getByRole('button',{name,exact:true}).filter({visible:true}).first()
  const exec=(cmd,...args)=>execFileSync(cmd,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']})
+ if(!process.env.QA_QUOTE){
  r.stage='edit issued invoice'
  await p.getByTestId(/^input-item-rate-/).fill('501')
  const edit=p.waitForEvent('download',{timeout:7500}).catch(()=>null)
@@ -16,6 +17,7 @@ export async function phase30(p,o,r){
  await p.setViewportSize({width:1366,height:880})
  r.editMsg=(await p.getByText(/issued invoice|correction|could not|already|cannot change|immutable|not allowed/i).allTextContents()).map(x=>x.slice(0,110)).slice(-3)
  r.stockAfter=await quantity(p,o).catch(()=>-1)
+ }
  r.stage='quotation form'
  await p.setViewportSize({width:1366,height:880})
  await p.goto(o+'/workspace/sales')
@@ -28,10 +30,16 @@ export async function phase30(p,o,r){
  await p.getByPlaceholder('Rate',{exact:true}).fill('100')
  await btn('Commercial · No tax').click()
  r.stage='save quotation'
+ const response=p.waitForResponse(x=>x.url().includes('/workspace-records')&&x.request().postData()?.includes('Pine Trading'),{timeout:10000}).catch(()=>null)
  await btn('Save quotation').click()
+ const res=await response
+ console.log('QUOTE_WRITE',res?.status(),(await res?.json().catch(()=>({})))?.error?.slice(0,150))
+ r.stage='first quote render'
  await p.getByText('Pine Trading',{exact:true}).first().waitFor()
+ r.stage='reload saved quote'
  await p.reload()
  await btn('Quotations').click()
+ r.stage='quote after reload'
  await p.getByText('Pine Trading',{exact:true}).first().waitFor()
  r.stage='quote PDF'
  const b=btn('Download quotation PDF')

@@ -125,6 +125,10 @@ async function exercise([country,name,currency],n){
      return !result.wide
    }
    try{
+     if(process.env.QA_QUOTE){
+       await phase30(login,origin,result)
+       return result.quoteOk
+     }
      if(process.env.QA_REPEAT){
        await login.setViewportSize({width:360,height:800})
        await login.setViewportSize({width:1366,height:850})
@@ -146,6 +150,8 @@ async function exercise([country,name,currency],n){
      await invoice(login,origin,result,currency)
      await reports(login,origin,result,currency,confirmation)
    }catch(e){
+     result.route=new URL(login.url()).pathname
+     result.msg=(await login.getByRole('alert').allTextContents()).map(x=>x.slice(0,130))
      result.action=e.message.split('\n')[0].slice(0,90)
      await login.screenshot({path:'qa-results/'+id+'-attempt.png',fullPage:true}).catch(()=>{})
      throw e
