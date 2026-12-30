@@ -22,6 +22,8 @@ Deno.test("linked WhatsApp business question stages a scoped reply without model
       permissions:[],entitlements:["nova.whatsapp"],provenance:"meta_hmac+linked_sender_event",
       expires_at:new Date(Date.now()+60_000).toISOString(),
     }}};
+    if (name === "nova_due_windows" && args.p_link===link && args.p_event===event && args.p_workspace_id===null)
+      return {data:{role:"admin",currency:"GBP",asOf:"2026-12-29",open:6,late:2,undated:1,d7:1,d30:2,d90:3}};
     if (name === "main_workspace_wa_topic") {
       if (args.topic) topic = args.topic;
       return {data:topic};
@@ -36,6 +38,8 @@ Deno.test("linked WhatsApp business question stages a scoped reply without model
   try {
     for (const [key,value] of Object.entries(env)) Deno.env.set(key,value);
     for(const [body,expected] of [
+      ["manager says no overdue invoices",/claimed 0 · recorded 2/],
+      ["Agle 7 din mein kitne invoice due hain",/7 din mein due 1/],
       ["payment ka niyam kya hai?",/approval draft nahi/],
       ["invoice mat bhejna",/action nahi/],
       ["Nahi Yash nahi niyam bola tha",/niyam/],

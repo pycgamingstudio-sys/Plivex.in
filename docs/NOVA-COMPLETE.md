@@ -39,3 +39,9 @@ Local checks include npm run build, npm run test:assistant, snapshot parity and 
 ## Increment 3 • specialist guidance
 
 Thirty bilingual topic rules select up to three fixed review instructions for a single model request. These rules never authorize tools or load data. Routing fixtures cover each specialty. Tests of the quality of actual answers and multi-turn intent are separate release gates.
+
+## Increment 4 • due calendar and claim checks
+
+App and WhatsApp accept “Invoice due calendar”, “Agle 7 din mein kitne invoice due hain?” and “Manager ne bola koi overdue invoice nahi hai”. Counts cover issued, open invoices with a matching workspace currency and known status. Windows start on the database date inclusive and exclude day 7/30/90 respectively. Undated invoices remain separate. This is not a monetary cash forecast. Deploy the new function migration before either handler.
+
+Local verification used an isolated PostgreSQL engine with fixture identities and permission helpers. It covered boundary dates, null dates, cancelled and future invoices, foreign currencies, membership revocation, other tenants, replayed events and anonymous requests. The 360px Chromium voice UI check used simulated speech choices for name and amount correction. Physical microphone, live WhatsApp and actual production role tests remain outstanding.

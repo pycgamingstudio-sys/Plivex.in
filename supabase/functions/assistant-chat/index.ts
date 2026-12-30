@@ -1,3 +1,4 @@
+import {dueAnswer, dueQuestion} from "../_shared/nova-due.mjs";
 import { reviewGuidance } from "../_shared/nova-specialists.mjs";
 import { scenarioReply } from "../_shared/nova-scenarios.mjs";
 import { conversationRules, pauseReply } from "../_shared/nova-understanding.mjs";
@@ -441,6 +442,11 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const pause = !imageData && !audioData ? pauseReply(latestUserText) ?? scenarioReply(latestUserText) : null;
     if (pause) return json({reply: pause, pendingAction:null, pendingActions:null, blocks:[], suggestions:[]});
+    const due = !imageData && !audioData ? dueQuestion(latestUserText) : null;
+    if (due) {
+      const result = await supabase.rpc("nova_due_windows",{p_workspace_id:workspaceId,p_link:null,p_event:null});
+      return json({reply:dueAnswer(due,result.error ? null : result.data),pendingAction:null,pendingActions:null});
+    }
     const horizon = !imageData && !audioData ? cashHorizon(latestUserText) : null;
     if (horizon) {
       const result = isGlobalWorkspace ? await supabase.rpc("global_workspace_nova_analytics", {
