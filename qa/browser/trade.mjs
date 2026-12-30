@@ -51,6 +51,14 @@ export async function setupTrade(p,o,r){
   r.stockWrite=(await saved)?.status()
   r.initialQuantity=await quantity(p,o)
   assert.equal(r.initialQuantity,10)
+  if(process.env.QA_REPEAT){
+   const filter=p.getByPlaceholder('Search products…').filter({visible:true}).first()
+   await filter.fill('NotHere-12345')
+   await p.getByText(/No products match your search/).first().waitFor({timeout:5000})
+   await action(p,'Reset')
+   await p.getByText('Office Paper',{exact:true}).first().waitFor()
+   r.reset='pass'
+  }
  })
  await check(p,r,'purchases',async()=>{
   await p.goto(o+'/workspace/purchase')

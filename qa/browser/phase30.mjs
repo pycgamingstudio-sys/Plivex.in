@@ -13,10 +13,13 @@ export async function phase30(p,o,r){
  if(dl)await dl.saveAs('qa-results/edit.pdf')
  r.afterEdit=exec('psql','-X','-Atc',"select count(*),sum(total) from public.invoices where not is_draft").trim()
  r.stage='stock check'
- r.stockAfter=await quantity(p,o)
+ await p.setViewportSize({width:1366,height:880})
+ r.editMsg=(await p.getByText(/issued invoice|correction|could not|already|cannot change|immutable|not allowed/i).allTextContents()).map(x=>x.slice(0,110)).slice(-3)
+ r.stockAfter=await quantity(p,o).catch(()=>-1)
  r.stage='quotation form'
  await p.setViewportSize({width:1366,height:880})
  await p.goto(o+'/workspace/sales')
+ await p.getByRole('heading',{name:'Sales',exact:true}).first().waitFor()
  await btn('Quotations').click()
  await btn('New quotation').click()
  await p.getByPlaceholder('Client name',{exact:true}).fill('Pine Trading')

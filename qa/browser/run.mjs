@@ -127,7 +127,9 @@ async function exercise([country,name,currency],n){
    try{
      if(process.env.QA_REPEAT){
        await login.setViewportSize({width:360,height:800})
+       await login.setViewportSize({width:1366,height:850})
        await setupTrade(login,origin,result)
+       await login.setViewportSize({width:360,height:800})
        await invoice(login,origin,result,currency)
        result.first=result.stage
        if(!result.issuedFile)return false
