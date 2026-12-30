@@ -67,6 +67,9 @@ export async function invoice(page,origin,result,currency,repeat=false){
  await confirm.check()
  result.confirmedSale=await confirm.isChecked()
  result.stage='download'
+ let posts=0
+ const count=req=>{if(req.method()==='POST'&&req.url().endsWith('/save-invoice'))posts++}
+ page.on('request',count)
  const wait=page.waitForEvent('download',{timeout:14000}).catch(()=>null)
  await field('button-download-topbar').click()
  const file=await wait
@@ -75,6 +78,17 @@ export async function invoice(page,origin,result,currency,repeat=false){
   result.messages=messages.map(x=>x.slice(0,115)).slice(-4)
   await page.screenshot({path:'qa-results/'+id+'-builder.png',fullPage:true})
   return
+ }
+ if(process.env.QA_REDOWNLOAD){
+  result.stage='redownload'
+  const again=page.waitForEvent('download',{timeout:16000})
+  await field('button-download-topbar').click()
+  const second=await again
+  await second.saveAs('qa-results/'+id+'-again.pdf')
+  result[id+'-requests']=posts
+  assert.equal(second.suggestedFilename(),file.suggestedFilename())
+  assert.equal(posts,1,'unexpected invoice saves')
+  page.off('request',count)
  }
  result.stage='inspect PDF'
  const pdf='qa-results/'+id+'.pdf'
