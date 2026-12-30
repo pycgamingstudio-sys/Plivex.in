@@ -29,6 +29,7 @@ export async function phase30(p,o,r){
  await p.getByLabel('Quotation line quantity',{exact:true}).fill('3')
  await p.getByPlaceholder('Rate',{exact:true}).fill('100')
  await btn('Commercial · No tax').click()
+ await p.getByText(/^Advanced details/).first().click()
  await p.getByPlaceholder('Optional note for the client').fill('Delivery on Tuesday')
  r.stage='save quotation'
  const response=p.waitForResponse(x=>x.url().includes('/workspace-records')&&x.request().postData()?.includes('Pine Trading'),{timeout:10000}).catch(()=>null)
