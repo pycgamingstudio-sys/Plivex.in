@@ -1,5 +1,6 @@
 import {quickInvoice} from './quick-invoice.mjs'
 import {diagnostics} from './diagnostics.mjs'
+import {phase30} from './phase30.mjs'
 import {setupTrade,reports} from './trade.mjs'
 import {invoice} from './invoice.mjs'
 import {chromium} from '../../.qa-tools/node_modules/playwright/index.mjs'
@@ -126,11 +127,16 @@ async function exercise([country,name,currency],n){
    try{
      if(process.env.QA_REPEAT){
        await login.setViewportSize({width:360,height:800})
+       await setupTrade(login,origin,result)
        await invoice(login,origin,result,currency)
        result.first=result.stage
        if(!result.issuedFile)return false
+       result.openingCheck=result.opening
+       delete result.opening
        await invoice(login,origin,result,currency,true)
-       return result.first==='pdf checked'&&result.stage==='pdf checked'&&result.links===(process.env.QA_INDIA?'2|1|2|0':'2|1|2|2')
+       result.repeat=result.stage
+       await phase30(login,origin,result)
+       return result.quoteOk&&result.stockAfter===8&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(process.env.QA_INDIA?'2|1|2|0':'2|1|2|2')
      }
      try { await quickInvoice(login,result,currency) }
      catch(err) { result.quickInvoice='failed'; result.quickFailure=err.message.split('\n')[0].slice(0,95) }

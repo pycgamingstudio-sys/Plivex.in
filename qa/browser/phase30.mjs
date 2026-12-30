@@ -1,0 +1,45 @@
+import {quantity} from './trade.mjs'
+import {execFileSync} from 'node:child_process'
+import {readFileSync} from 'node:fs'
+export async function phase30(p,o,r){
+ const btn=name=>p.getByRole('button',{name,exact:true}).filter({visible:true}).first()
+ const exec=(cmd,...args)=>execFileSync(cmd,args,{encoding:'utf8',stdio:['ignore','pipe','pipe']})
+ r.stage='edit issued invoice'
+ await p.getByTestId(/^input-item-rate-/).fill('501')
+ const edit=p.waitForEvent('download',{timeout:7500}).catch(()=>null)
+ await p.getByTestId('button-download-topbar').click()
+ const dl=await edit
+ r.edit=dl?'downloaded':'blocked'
+ if(dl)await dl.saveAs('qa-results/edit.pdf')
+ r.afterEdit=exec('psql','-X','-Atc',"select count(*),sum(total) from public.invoices where not is_draft").trim()
+ r.stage='stock check'
+ r.stockAfter=await quantity(p,o)
+ r.stage='quotation form'
+ await p.setViewportSize({width:1366,height:880})
+ await p.goto(o+'/workspace/sales')
+ await btn('Quotations').click()
+ await btn('New quotation').click()
+ await p.getByPlaceholder('Client name',{exact:true}).fill('Pine Trading')
+ await p.getByPlaceholder('Description',{exact:true}).fill('Paper')
+ await p.getByLabel('Quotation line quantity',{exact:true}).fill('3')
+ await p.getByPlaceholder('Rate',{exact:true}).fill('100')
+ await btn('Commercial · No tax').click()
+ r.stage='save quotation'
+ await btn('Save quotation').click()
+ await p.getByText('Pine Trading',{exact:true}).first().waitFor()
+ await p.reload()
+ await btn('Quotations').click()
+ await p.getByText('Pine Trading',{exact:true}).first().waitFor()
+ r.stage='quote PDF'
+ const b=btn('Download quotation PDF')
+ if(!await b.isVisible()&&await btn('Expand').isVisible())await btn('Expand').click()
+ const [q]=await Promise.all([p.waitForEvent('download',{timeout:14000}),b.click()])
+ const pdf='qa-results/quote.pdf'
+ await q.saveAs(pdf)
+ const info=exec('pdfinfo',pdf)
+ exec('pdftoppm','-f','1','-singlefile','-scale-to','2200','-png',pdf,'qa-results/quote')
+ const ocr=exec('tesseract','qa-results/quote.png','stdout','--psm','6')
+ r.quote={pdf:readFileSync(pdf).subarray(0,5).toString()==='%PDF-',a4:info.includes('A4'),name:/Pine Trading/i.test(ocr),item:/Paper/i.test(ocr),amount:/300/.test(ocr)}
+ r.quoteOk=Object.values(r.quote).every(Boolean)
+ r.stage='phase30 completed'
+}

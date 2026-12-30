@@ -66,6 +66,9 @@ export async function invoice(page,origin,result,currency,repeat=false){
  result.stage='confirm commercial sale'
  await confirm.check()
  result.confirmedSale=await confirm.isChecked()
+ const meter=()=>execFileSync('psql',['-X','-Atc',"select public.plivex_plans_v2_enabled(),coalesce(sum(used),0) from plivex_billing.meters where resource='documents'"],{encoding:'utf8'}).trim()
+ result.meter??=[]
+ result.meter.push(meter())
  result.stage='download'
  let posts=0
  const count=req=>{if(req.method()==='POST'&&req.url().endsWith('/save-invoice'))posts++}
@@ -80,11 +83,13 @@ export async function invoice(page,origin,result,currency,repeat=false){
   return
  }
  if(process.env.QA_REDOWNLOAD){
+  result.meter.push(meter())
   result.stage='redownload'
   const again=page.waitForEvent('download',{timeout:16000})
   await field('button-download-topbar').click()
   const second=await again
   await second.saveAs('qa-results/'+id+'-again.pdf')
+  result.meter.push(meter())
   result[id+'-requests']=posts
   assert.equal(second.suggestedFilename(),file.suggestedFilename())
   assert.equal(posts,1,'unexpected invoice saves')

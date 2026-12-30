@@ -29,7 +29,7 @@ const check=async(p,r,key,test)=>{
 function writeResult(p,text){
  return p.waitForResponse(res=>res.url().includes('/functions/v1/')&&res.request().postData()?.includes(text),{timeout:6000}).catch(()=>null)
 }
-async function quantity(p,o){
+export async function quantity(p,o){
  await p.goto(o+'/workspace/stock')
  const row=p.getByRole('row').filter({hasText:'Office Paper'}).filter({visible:true}).first()
  await row.waitFor({timeout:7000})
@@ -55,7 +55,7 @@ export async function setupTrade(p,o,r){
  await check(p,r,'purchases',async()=>{
   await p.goto(o+'/workspace/purchase')
   r.purchasesSaved=0
-  for(let i=1;i<=12;i++){
+  for(let i=1;i<=(process.env.QA_REPEAT?1:12);i++){
    const vendor='Cedar '+number(i)
    await action(p,'Record purchase')
    const d=role(p)
