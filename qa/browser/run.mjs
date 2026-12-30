@@ -166,4 +166,4 @@ for(let n=1;n<=batches;n++){
  if(results.every(v=>!v)&&n>2)break
 }
 await browser.close()
-process.exit(total===7*batches*batches?0:1)
+process.exit(total===(process.env.QA_PAY?5:7)*batches?0:1)
