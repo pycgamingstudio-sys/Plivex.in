@@ -10,7 +10,7 @@ export async function invoice(page,origin,result,currency,repeat=false){
    assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
    assert.equal(result.id,'IN-01')
    result.stage='create saved customer'
-   execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-f','qa/browser/sql/qa-seat.sql','-v','qa_email=shop-in-01@example.test'],{stdio:['ignore','ignore','pipe']})
+
    await page.goto(origin+'/client-database')
    await page.getByRole('button',{name:/Add client/i}).filter({visible:true}).first().click()
    const form=page.locator('form').filter({has:page.locator('#crm-client-dialog-title')})
