@@ -115,3 +115,6 @@ Apply supabase/migrations/20261229100000_allow_repeat_invoice_customers.sql to r
 
 ### Payroll reviewer access
 Allow the existing accountant role to open the payroll assessment page. Server checks still enforce separation of duties. Track mobile and payroll release evidence in #520.
+
+### India invoice customer matching
+supabase/migrations/20261230070000_india_invoice_saved_customer.sql links new issues only on matching name and a unique workspace email. No client creation or historical edits. Test repeat A4 downloads against a saved India customer. Track in #520.
