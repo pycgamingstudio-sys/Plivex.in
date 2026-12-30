@@ -63,3 +63,7 @@ Run node scripts/nova-report-integration.test.mjs for isolated PostgreSQL tests 
 “Morning owner brief” or “Aaj ki poori report” runs a single authorized report with collection priorities, two completed billing months and permitted stock counts. It supports the 15-minute report shortcut. No recipient or action is created. Stock is withheld from accountants. Deploy 20261230140000_nova_owner_round.sql after the two preceding Nova migrations.
 
 Local Chromium exercised all three report buttons at 320, 360, 390 and 1280 CSS pixels with fixture data. The composer and header now fit the narrow layout. The PostgreSQL integration check excludes another company's invoices and stock.
+
+## Increment 8 • ambiguous amount recovery
+
+An expense containing competing currency amounts, an unclear scale such as “500 k liye”, or excess decimal precision pauses for clarification. The expense parser also guards replay of ambiguous turns. A new full request can reset the draft. Regression tests cover Hindi, Hinglish, English, and questions that should remain read-only.

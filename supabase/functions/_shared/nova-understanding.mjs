@@ -1,3 +1,4 @@
+import {needsAmountClarification} from "./assistant-intent-planner.mjs";
 // Match complete requests only. Never substitute an entity or infer consent.
 export const conversationRules = [
   "Read the entire utterance. A salutation is not the request. Niyam/नियम means rule, not a person's name. Never infer a greeting from the profile name.",
@@ -9,7 +10,13 @@ export const conversationRules = [
 export function pauseReply(input) {
   const q = String(input ?? "").normalize("NFKC").toLowerCase().replace(/\s+/g," ").trim()
     .replace(/^(?:(?:nova|bhai|please|hi|hello|hey|namaste|नमस्ते)[, !]+)+/u,"").replace(/[?!.।…]+$/,"").trim();
-  if (q.length > 600) return null;
+  if (/\b(?:expense|kharcha|kharch|pay|payment|amount|rakam|transfer)\b|खर्च|भुगतान|रकम/.test(q) &&
+      (/\b(?:add|create|save|record|transfer|pay|bhej\w*|karo|karna|jodo|banao|badlo)\b|दर्ज|बनाओ|करो|भेज/.test(q) ||
+       /^(?:expense|kharcha|amount|payment|rakam|रकम|खर्च)\s*[:=]?\s*[₹£$€\d०-९]/.test(q)) &&
+      needsAmountClarification(q) && !/\b(?:compare|difference|farq|antar|scenario|what if|kitna|kitne|how much)\b/.test(q))
+    return /\b(?:liye|jagah|nahi|nahin|nhi|aur|kharcha|karo|rakam)\b|[\u0900-\u097f]/.test(q)
+      ? "Ek naye message mein final amount, currency aur party saath likhein. Abhi koi draft nahi bana."
+      : "Please restate the request with one final amount, currency and party. No draft was created.";
   if (/^(?:(?:nahi|nahin|nhi|yash|hi yash|hai yash)[ ,]+)*(?:niyam|niym|niyam ke baare mein|niyam ki baat)(?: (?:kya hai|batao|btao|samjhao|bola tha|kaha tha|puche the|बताओ|क्या है))?$/.test(q))
     return "Kis cheez ka niyam samjhaun — payment, discount, tax ya koi aur policy?";
   if (/^(?:नियम|नियम बताओ|नियम क्या है)$/.test(q)) return "किस विषय का नियम समझाऊँ — भुगतान, छूट या टैक्स?";

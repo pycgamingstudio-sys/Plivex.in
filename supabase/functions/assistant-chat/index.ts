@@ -948,6 +948,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       && /expense draft ready|review and confirm to save|expense details are ready/i.test(String(previousExpenseAssistantText));
     if (!operationsReview && (startsExpenseCommand || confirmsExpenseDraft)) {
       const deterministicExpense = parseExpenseConversation(incoming, profile.currency_code || "");
+      if (deterministicExpense?.amountConflict) return json({reply:"Please start a new expense request with one final amount, currency and vendor. No draft was created.",pendingAction:null,pendingActions:null});
       if (deterministicExpense?.currencyConflict) return json({reply:"The expense currency does not match the verified workspace currency. Check the currency and enter the amount again. No draft was created.",pendingAction:null,pendingActions:null});
       // Incomplete commands go through Gemini so the clarification is natural and matches the user's language.
       // The deterministic parser must not return a fixed, stale clarification template.
@@ -1108,6 +1109,7 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const clientDraft = clientIntentActive ? parseClientConversation(incoming) : null;
     const invoiceDraft = invoiceIntentActive ? parseInvoiceConversation(incoming, liveContext.business) : null;
     const expenseDraft = expenseIntentActive ? parseExpenseConversation(incoming, profile.currency_code || "") : null;
+    if (expenseDraft?.amountConflict) return json({reply:"Please start a new expense request with one final amount, currency and vendor. No draft was created.",pendingAction:null,pendingActions:null});
     if (expenseDraft?.currencyConflict) return json({reply:"The expense currency does not match the verified workspace currency. Check the currency and enter the amount again. No draft was created.",pendingAction:null,pendingActions:null});
     // Keep independent deterministic drafts together. If any requested task is incomplete
     // or ambiguous, ask for the missing information before preparing any part of the batch.

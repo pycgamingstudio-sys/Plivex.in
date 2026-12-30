@@ -1,4 +1,4 @@
-import { normalizeBusinessDigits, parseBusinessAmount } from "./assistant-intent-planner.mjs";
+import { normalizeBusinessDigits, parseBusinessAmount, needsAmountClarification } from "./assistant-intent-planner.mjs";
 export const text = (value, max = 200) => String(value ?? "").trim().slice(0, max);
 export const allowedCategories = ["Rent", "Raw Materials", "Utilities", "Salary", "Logistics", "Software", "Marketing", "Other"];
 
@@ -139,9 +139,11 @@ export function parseInvoiceConversation(incoming, businessProfile = null) {
 export function parseExpenseConversation(incoming, currencyCode = "INR") {
   const history = incoming.slice(-16);
   const userTurns = taskScopedUserTurns(history, /(?:\b(?:add|create|save|record)\b[\s\S]{0,60}\b(?:expense|expenses)\b|\b(?:expense|expenses)\b[\s\S]{0,60}\b(?:add|create|save|record)\b|(?:kharcha|kharch|खर्च)[\s\S]{0,50}(?:jod|add|bana|record|save|जोड़|बनाओ|दर्ज)|(?:jod|add|bana|record|save|जोड़|बनाओ|दर्ज)[\s\S]{0,50}(?:kharcha|kharch|खर्च))/i);
+  const ambiguous = userTurns.some(needsAmountClarification);
   const combined = normalizeBusinessDigits(userTurns.join("\n"));
   if (!/(?:expense|kharcha|kharch|खर्च)/i.test(combined) ||
       !/(?:add|create|save|record|jod(?:o|na)?|bnao|banao|बनाओ|जोड़ो)/i.test(combined)) return null;
+  if (ambiguous) return {pending:true, amountConflict:true, missingFields:["amount"]};
   const currency = String(currencyCode || "").trim().toUpperCase();
   const explicit = [...combined.matchAll(/(?:\b(INR|USD|CAD|GBP|AUD|SGD|AED|EUR)\b|([₹£€]))/gi)]
     .map(m=>m[1]?.toUpperCase() || (m[2]==="₹"?"INR":m[2]==="£"?"GBP":"EUR"));

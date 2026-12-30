@@ -14,11 +14,21 @@ export function normalizeBusinessDigits(value) {
   );
 }
 
+export function needsAmountClarification(value) {
+  const q = normalizeBusinessDigits(value).toLowerCase();
+  // "k liye" can mean "ke liye". Never multiply a possible preposition.
+  if (/\d\s+k\s+(?:liye|lie|liya|l[iy]ye|saath|sath|badle|baad|naam|paas|pas|andar|upar|niche)\b/u.test(q)) return true;
+  if (/\d+\.\d{3}/u.test(q)) return true;
+  if (/\d[^\d\n]{0,40}(?:sorry|i mean|mera matlab|instead|actually|nahi[n]?|nhi|ki jagah|ke badle|की जगह|नहीं|गलत|सही)[^\d\n]{0,40}\d/u.test(q)) return true;
+  return /\d\s+(?:se|to|aur|or|ya|से|या|और)\s*(?:rs\.?|[₹£$€]|inr|usd|gbp|aed|cad|aud|sgd)?\s*\d/u.test(q)
+    || (q.match(/[₹£$€]\s*\d/gu)||[]).length>1;
+}
+
 export function parseBusinessAmount(value) {
   const source = normalizeBusinessDigits(value).trim();
   // Corrections need clarification. A scale must end before the next word,
   // otherwise "ka" and "credit" can multiply the hint by 1,000 or 10,000,000.
-  if (/\d.*(?:sorry|i mean|mera matlab|instead|नहीं).*\d/iu.test(source)) return null;
+  if (needsAmountClarification(source)) return null;
   const match = source.match(AMOUNT_RE)
     || source.match(/(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]+)?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu)
     || source.match(/(?:rate|price|amount|total|rakam|keemat|kimat|daam|रकम|कीमत|दाम)\s*(?:is|hai|है|[:=])?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu)

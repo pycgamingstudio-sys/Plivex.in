@@ -15,3 +15,17 @@ for(const input of ["bhejna na","Hi Yash, payment ka niyam batao","payment nahi 
 for(const input of ["payment ka niyam kya hai","payment status","payment received?","payment कब आया"]) test(input,()=>assert.ok(isQuestion(input)));
 for(const input of ["how many invoices are overdue?", "pending invoices kitne hain", "kitne overdue invoices hai", "कितने इनवॉइस पेंडिंग हैं"]) test(input,()=>assert.equal(readTopic(input)?.kind,"brief"));
 for(const input of ["pending invoices send karo","how many invoices are overdue for Ravi","pending invoices kitne hain last month"]) test(input,()=>assert.equal(readTopic(input),null));
+
+import {parseExpenseConversation} from "./assistant-conversation-parsers.mjs";
+import {parseBusinessAmount} from "./assistant-intent-planner.mjs";
+for(const fragment of ["500 k liye","₹500 nahi 1,500","₹1.234","₹500 se ₹1000","₹5000 aur ₹3000","₹500, sorry ₹5000","₹500 ki jagah ₹900","₹५०० नहीं ₹५०००","500 or 900","₹500 की जगह 900"])test("ambiguous expense "+fragment,()=>{
+  const content="add expense vendor Ravi, amount "+fragment+", purpose travel";
+  assert.match(pauseReply(content),/final amount/);
+  assert.equal(parseBusinessAmount(content),null);
+  assert.equal(parseExpenseConversation([{role:"user",content}]).amountConflict,true);
+});
+test("a read remains a read and a fresh command can correct an ambiguous expense",()=>{
+ assert.equal(pauseReply("Payment ₹500 aur ₹300 ka total kitna hai?"),null);
+ const result=parseExpenseConversation([{role:"user",content:"add expense vendor Ravi amount ₹500 ki jagah ₹900"},{role:"user",content:"add expense vendor Ravi amount ₹900"}]);
+ assert.equal(result.action.payload.amount,900);
+});
