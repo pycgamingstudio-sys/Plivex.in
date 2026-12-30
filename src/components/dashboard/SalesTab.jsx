@@ -319,10 +319,14 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
       toast({ title: "Could not prepare quotation for printing", description: error?.message || "Please try again.", variant: "destructive" });
     }
   };
-  const saveQuotation = (qt) => {
+  const saveQuotation = async (qt) => {
     if (!requestAction()) return;
-    const next = [qt, ...quotations];
-    setQuotations(next); saveList(KEYS.quotations, next); setQOpen(false);
+    const next = [qt, ...loadList(KEYS.quotations)];
+    saveList(KEYS.quotations, next);
+    const id = await persistedRecordId(qt.id);
+    setQuotations(loadList(KEYS.quotations));
+    if (!id) throw new Error("Could not confirm the save. Check your quotations before retrying.");
+    setQOpen(false);
     trackStaffAction({ label: `Quotation ${qt.number} created for ${qt.clientName}`, type: "quotation" });
   };
   const requestSignature = async record => {

@@ -127,3 +127,6 @@ The existing next Gemini attempt receives a concise response instruction after M
 
 ### Phase 30 stock search
 A search with zero matches now explains how to reset the filter. Keep the first-product prompt for an empty directory. See #520 for release evidence.
+
+### Phase 30 quotation save
+Wait for the server record ID before closing the quotation form. Verify persistence after reload and inspect the downloaded A4 quotation. #520
