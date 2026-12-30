@@ -203,6 +203,7 @@ const cache = { history: [], profile: null };
 RECORD_KEYS.forEach((k) => { cache[k] = []; });
 let _hydrated = false;
 const idAlias = new Map(); // temporary browser id -> real database id
+const _pendingInvoices = new Map();
 const _savedSignatures = new Map(); // invoice signature -> { id, number }
 const norm = (id) => idAlias.get(id) || id;
 
@@ -264,7 +265,7 @@ export async function hydrateWorkspaceData() {
 // Forget the in-memory business data (used on sign-out); nothing is deleted on the server.
 export function resetWorkspaceCache() {
   cache.history = []; cache.profile = null; RECORD_KEYS.forEach((k) => { cache[k] = []; });
-  idAlias.clear(); _savedSignatures.clear(); _hydrated = false;
+  idAlias.clear(); _savedSignatures.clear(); _pendingInvoices.clear(); _hydrated = false;
 }
 export function isWorkspaceDataReady() { return _hydrated; }
 
@@ -464,6 +465,8 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
     throw new Error(`Invoice currency (${currency}) must match the workspace base currency (${workspaceCurrency}). Reload the invoice editor and try again.`);
   }
   const signatureKey = issueInvoice ? `${sig}:issued` : sig;
+  const pending = _pendingInvoices.get(signatureKey);
+  if (pending) return pending;
   const already = _savedSignatures.get(signatureKey);
   if (already) return already; // same invoice downloaded or shared again: do not create a duplicate
   const payload = {
@@ -488,15 +491,24 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
     currency, notes: str(inv.notes), terms: str(inv.terms),
     invoice_snapshot: invoiceToSave && typeof invoiceToSave === "object" ? { ...invoiceToSave, design: String(invoiceToSave.design || "classic") } : null,
   };
-  const res = await api.functions.invoke("saveInvoice", payload);
-  const saved = res?.data?.invoice;
-  if (!saved?.id) throw new Error("The invoice could not be saved.");
-  const ui = invoiceToUi(saved);
-  cache.history = [ui, ...cache.history.filter((i) => i.id !== ui.id)];
-  const result = { id: ui.id, number: ui.number, issued: saved.is_draft === false };
-  _savedSignatures.set(signatureKey, result);
-  refreshKey("stock"); // the server may have reduced stock
-  return result;
+  const request = Promise.resolve().then(async () => {
+    const res = await api.functions.invoke("saveInvoice", payload);
+    const saved = res?.data?.invoice;
+    if (!saved?.id) throw new Error("The invoice could not be saved.");
+    const ui = invoiceToUi(saved);
+    if (_pendingInvoices.get(signatureKey) !== request) throw new Error("Workspace changed. Reopen invoice history before retrying.");
+    cache.history = [ui, ...cache.history.filter((i) => i.id !== ui.id)];
+    const result = { id: ui.id, number: ui.number, issued: saved.is_draft === false };
+    _savedSignatures.set(signatureKey, result);
+    refreshKey("stock"); // the server may have reduced stock
+    return result;
+  });
+  _pendingInvoices.set(signatureKey, request);
+  try {
+    return await request;
+  } finally {
+    if (_pendingInvoices.get(signatureKey) === request) _pendingInvoices.delete(signatureKey);
+  }
 }
 
 // Stock is now reduced by the server when an invoice is saved.
