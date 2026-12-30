@@ -111,3 +111,7 @@ After confirmation the stored match ID is retained. Show the suggested label onl
 
 ### 2026-12-29 • Repeat invoice customers
 Apply supabase/migrations/20261229100000_allow_repeat_invoice_customers.sql to replace the accidental one-invoice-per-client index. Check two separate PDF issues with the same client. Retrying an identical issue request must still be protected. No invoice data changes.
+
+
+### Payroll reviewer access
+Allow the existing accountant role to open the payroll assessment page. Server checks still enforce separation of duties. Track mobile and payroll release evidence in #520.
