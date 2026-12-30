@@ -36,13 +36,15 @@ export async function phase30(p,o,r){
  await btn('Save quotation').click()
  const res=await response
  console.log('QUOTE_WRITE',res?.status(),(await res?.json().catch(()=>({})))?.error?.slice(0,150))
+ await p.screenshot({path:'qa-results/after-save.png'})
+ console.log('AFTER_SAVE', (await p.locator('body').innerText()).slice(-340))
  r.stage='first quote render'
- await p.getByText('Pine Trading',{exact:true}).first().waitFor()
+ await p.getByText('Pine Trading',{exact:true}).filter({visible:true}).first().waitFor()
  r.stage='reload saved quote'
  await p.reload()
  await btn('Quotations').click()
  r.stage='quote after reload'
- await p.getByText('Pine Trading',{exact:true}).first().waitFor()
+ await p.getByText('Pine Trading',{exact:true}).filter({visible:true}).first().waitFor()
  r.noteSaved=exec('psql','-X','-Atc',"select count(*) from public.quotations where client_name='Pine Trading' and notes='Delivery on Tuesday'").trim()==='1'
  r.stage='quote PDF'
  const b=btn('Download quotation PDF')
