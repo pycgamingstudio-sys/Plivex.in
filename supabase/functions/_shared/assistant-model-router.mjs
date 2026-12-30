@@ -291,6 +291,9 @@ export async function generateWithFallback({
   onStreamReset = /** @type {(() => void) | null} */ (null),
 }) {
   const body = JSON.parse(requestOptions.body);
+  // Keep the original request immutable. Only shorten a fallback after a
+  // provider explicitly reports that the preceding response was truncated.
+  let attemptBody = body;
   const deadline = Date.now() + totalTimeoutMs;
   const attempts = [];
   const hasPdfAttachment = hasPdfAttachmentRequest(body);
@@ -337,7 +340,7 @@ export async function generateWithFallback({
       const result = provider === "gemini"
         ? await callGemini({
             attempt, geminiKey, fetchImpl,
-            requestOptions: requestOptionsForAttempt(requestOptions, body, model, preferredGeminiModel, simplifySchema),
+            requestOptions: requestOptionsForAttempt(requestOptions, attemptBody, model, preferredGeminiModel, simplifySchema),
             timeoutMs: Math.min(attempt.timeoutMs, remaining),
             onTextChunk: onTextChunk ? (chunk) => { streamed = true; onTextChunk(chunk); } : null,
           })
@@ -356,6 +359,18 @@ export async function generateWithFallback({
       const cooldown = getProviderCooldown(provider, model, now);
       const retryAt = cooldown?.until ?? (hint !== null ? now + hint * 1000 : undefined);
       const reason = String(error?.message || "network_error").slice(0, 160);
+      if (provider === "gemini" && /^gemini_(?:stream_)?MAX_TOKENS$/.test(reason)
+          && attemptBody === body && Array.isArray(body.system_instruction?.parts)) {
+        attemptBody = {
+          ...body,
+          system_instruction: {
+            ...body.system_instruction,
+            parts: [...body.system_instruction.parts, {
+              text: "The previous answer exceeded the output limit. Start fresh. Keep the reply under 100 words and return one complete JSON object. Preserve required safety checks, exact figures and the requested language. Omit optional examples. If the whole action cannot fit, return no actions and ask to split the request. Never submit partial actions.",
+            }],
+          },
+        };
+      }
       providerFailures.push({ provider, model, status, reason, retryAt });
       if ([401, 402, 403].includes(status) || (status === 429 && provider !== "gemini")) disabledProviders.add(provider);
       if (!isRetry && provider === "gemini") {
