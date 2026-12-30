@@ -29,7 +29,7 @@ export default function StockTab() {
 
   useEffect(() => { saveList(KEYS.stock, items); }, [items]);
 
-  const filtered = useMemo(() => items.filter((p) => `${p.name} ${p.sku || ""} ${p.barcode || ""}`.toLowerCase().includes(q.toLowerCase())), [items, q]);
+  const filtered = useMemo(() => items.filter((p) => `${p.name} ${p.sku || ""} ${p.barcode || ""}`.toLowerCase().includes(q.trim().toLowerCase())), [items, q]);
   const lowCount = items.filter((p) => (Number(p.quantity) || 0) <= (p.lowStock === "" || p.lowStock === null || p.lowStock === undefined ? DEFAULT_LOW : Number(p.lowStock))).length;
   const stockByUnit = new Map();
   items.forEach((product) => {
@@ -104,7 +104,7 @@ export default function StockTab() {
         </div>
 
         {filtered.length === 0 ? (
-          <Empty label="No products in stock yet. Add your first product to enable auto-deduction on invoices." />
+          <Empty label={q.trim() ? "No products match your search. Try a different name, SKU or barcode, or select Reset." : "No products in stock yet. Add your first product to enable auto-deduction on invoices."} />
         ) : (
           <>
           <div className="hidden overflow-x-auto xl:block">

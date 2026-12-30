@@ -124,3 +124,6 @@ Coalesce identical in-flight saves. Check parallel taps, failed retries and work
 
 ### Nova truncated responses
 The existing next Gemini attempt receives a concise response instruction after MAX_TOKENS only. Preserve prompts, provider choices and limits. Verify stream reset and JSON completion. See #520.
+
+### Phase 30 stock search
+A search with zero matches now explains how to reset the filter. Keep the first-product prompt for an empty directory. See #520 for release evidence.
