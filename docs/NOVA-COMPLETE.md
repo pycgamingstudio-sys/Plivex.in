@@ -35,3 +35,7 @@ Local checks include npm run build, npm run test:assistant, snapshot parity and 
 - Corrected scale extraction in both intent hints and expense previews. Check ₹500 ka bill, ₹500 credit, ₹500 kg, ₹500k, Indian digit groups and Hindi numerals. Currency display comes from verified profile, conflicting currencies pause drafting.
 - In the app, try “cash flow forecast for the next 6 months” or “agle 12 mahine ka cash flow batao”. Only the latest six completed months from authorized statement aggregates qualify. The output is low/median/high historical net movement repeated over the horizon, not a bank balance or seasonal forecast. No new data access grants.
 - Remaining evidence includes country-specific live entry tests, dated commitments for 7/30/90 days, and model quality on held-out speech.
+
+## Increment 3 • specialist guidance
+
+Thirty bilingual topic rules select up to three fixed review instructions for a single model request. These rules never authorize tools or load data. Routing fixtures cover each specialty. Tests of the quality of actual answers and multi-turn intent are separate release gates.
