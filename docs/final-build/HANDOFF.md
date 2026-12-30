@@ -118,3 +118,6 @@ Allow the existing accountant role to open the payroll assessment page. Server c
 
 ### India invoice customer matching
 supabase/migrations/20261230070000_india_invoice_saved_customer.sql links new issues only on matching name and a unique workspace email. No client creation or historical edits. Test repeat A4 downloads against a saved India customer. Track in #520.
+
+### Concurrent invoice export
+Coalesce identical in-flight saves. Check parallel taps, failed retries and workspace changes. Browser-only guard, separate server retry checks remain in #520.
