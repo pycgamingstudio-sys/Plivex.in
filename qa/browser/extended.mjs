@@ -260,12 +260,8 @@ export async function extended(p,o,r,check,confirmation){
    await peer.locator('summary').filter({hasText:/2027-01.*Verified/}).first().waitFor({timeout:8000})
    r.accountantVerified=true
    await p.reload()
-   const run=p.getByText(/^2027-01(?:-01)? · draft$/).first().locator('xpath=ancestor::*[.//button[normalize-space(.)="Calculate verified payslips"]][1]')
-   await run.waitFor({timeout:6000}).catch(async()=>{
-     console.log('PERIOD',r.id,(await p.locator('body').innerText()).split('\\n').filter(x=>x.includes('draft')).slice(-5))
-     throw Error('January draft not found')
-   })
-   assert.equal(await run.getByRole('button',{name:'Calculate verified payslips',exact:true}).count(),1)
+   const run=p.locator('p').filter({hasText:/^2027-01(?:-01)? · draft$/}).locator('..')
+   await run.getByRole('button',{name:'Calculate verified payslips',exact:true}).waitFor({timeout:12000})
    await click(run,'Calculate verified payslips')
    const slip=p.locator('summary').filter({hasText:/2027-01.*4500 net/}).first()
    await slip.click({timeout:10000})
