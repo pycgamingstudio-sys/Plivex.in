@@ -121,3 +121,6 @@ supabase/migrations/20261230070000_india_invoice_saved_customer.sql links new is
 
 ### Concurrent invoice export
 Coalesce identical in-flight saves. Check parallel taps, failed retries and workspace changes. Browser-only guard, separate server retry checks remain in #520.
+
+### Nova truncated responses
+The existing next Gemini attempt receives a concise response instruction after MAX_TOKENS only. Preserve prompts, provider choices and limits. Verify stream reset and JSON completion. See #520.
