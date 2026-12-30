@@ -95,11 +95,13 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       setBusy(false);
     }
   };
-  const save = () => {
+  const [saving, setSaving] = useState(false);
+  const save = async () => {
+    if (saving || busy) return;
     if (!workspaceId || !countryCode || !currencyCode) return setError("Reload the workspace before saving.");
     if (!form.clientName.trim()) return setError("Enter a client name.");
     if (!currentPricing || amountError) return setError(amountError || "Calculate the estimate before saving.");
-    onSave({
+    const quotation = {
       id: genId("quo"), number: `QTN-${new Date().toISOString().slice(0, 10).replaceAll("-", "")}-${crypto.randomUUID().slice(0, 8).toUpperCase()}`, clientName: form.clientName,
       clientEmail: form.clientEmail, date: currentPricing?.issueDate || new Date().toISOString().slice(0, 10),
       total: currentPricing.total_minor / 100, currency: currencyCode,
@@ -126,13 +128,18 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
       items: form.items, shipping, flatDiscount: flatDisc, pctDiscount: Number(form.pctDiscount) || 0,
       terms: form.terms, bank: form.bank, notes: form.notes, attachmentName: form.attachmentName, signature: form.signature,
       design: selectedDesign, business: loadState(KEYS.businessProfile, {}) || {},
-    });
+    };
+    setSaving(true);
+    setError("");
+    try { await onSave(quotation); }
+    catch { setError("Could not confirm the save. Check your quotations before retrying. Your entries are still here."); }
+    finally { setSaving(false); }
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={onClose}>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4 backdrop-blur-sm" onClick={saving ? undefined : onClose}>
       <div className="max-h-[92vh] w-full max-w-[560px] overflow-y-auto rounded-2xl border border-[#E5E7EB] bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-slate-900">New quotation</h3><button onClick={onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
+        <div className="flex items-center justify-between"><h3 className="text-lg font-bold text-slate-900">New quotation</h3><button onClick={saving ? undefined : onClose} className="rounded-lg p-2 text-slate-400 hover:bg-slate-100"><X className="h-4 w-4" /></button></div>
 
         <p className="mt-4 text-[10px] font-bold uppercase tracking-wider text-[#1749D8]">Basic details</p>
         <div className="mt-2 grid gap-3 sm:grid-cols-2">
@@ -223,7 +230,7 @@ export default function QuotationModal({ onClose, onSave, workspaceId, currencyC
           {shipping > 0 && <div className="flex justify-between text-slate-500"><span>Shipping</span><span>{money2(shipping, currencyCode)}</span></div>}
           <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold"><span className="text-slate-700">Total</span><span className="text-[#6D28D9]">{!currentPricing ? "—" : money2(currentPricing.total_minor / 100, currencyCode)}</span></div>
         </div>
-        <div className="mt-4 flex justify-end gap-2"><button onClick={onClose} className={btnGhost}>Cancel</button><button onClick={save} disabled={busy || (taxMode === "published" && !currentPricing)} className={btnAccent}>Save quotation</button></div>
+        <div className="mt-4 flex justify-end gap-2"><button onClick={saving ? undefined : onClose} className={btnGhost}>Cancel</button><button onClick={save} disabled={saving || busy || (taxMode === "published" && !currentPricing)} className={btnAccent}>{saving ? "Saving…" : "Save quotation"}</button></div>
       </div>
     </div>
   );
