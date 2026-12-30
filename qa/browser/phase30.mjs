@@ -29,6 +29,7 @@ export async function phase30(p,o,r){
  await p.getByLabel('Quotation line quantity',{exact:true}).fill('3')
  await p.getByPlaceholder('Rate',{exact:true}).fill('100')
  await btn('Commercial · No tax').click()
+ await p.getByPlaceholder('Optional note for the client').fill('Delivery on Tuesday')
  r.stage='save quotation'
  const response=p.waitForResponse(x=>x.url().includes('/workspace-records')&&x.request().postData()?.includes('Pine Trading'),{timeout:10000}).catch(()=>null)
  await btn('Save quotation').click()
@@ -41,6 +42,7 @@ export async function phase30(p,o,r){
  await btn('Quotations').click()
  r.stage='quote after reload'
  await p.getByText('Pine Trading',{exact:true}).first().waitFor()
+ r.noteSaved=exec('psql','-X','-Atc',"select count(*) from public.quotations where client_name='Pine Trading' and notes='Delivery on Tuesday'").trim()==='1'
  r.stage='quote PDF'
  const b=btn('Download quotation PDF')
  if(!await b.isVisible()&&await btn('Expand').isVisible())await btn('Expand').click()
@@ -51,6 +53,6 @@ export async function phase30(p,o,r){
  exec('pdftoppm','-f','1','-singlefile','-scale-to','2200','-png',pdf,'qa-results/quote')
  const ocr=exec('tesseract','qa-results/quote.png','stdout','--psm','6')
  r.quote={pdf:readFileSync(pdf).subarray(0,5).toString()==='%PDF-',a4:info.includes('A4'),name:/Pine Trading/i.test(ocr),item:/Paper/i.test(ocr),amount:/300/.test(ocr)}
- r.quoteOk=Object.values(r.quote).every(Boolean)
+ r.quoteOk=r.noteSaved&&Object.values(r.quote).every(Boolean)
  r.stage='phase30 completed'
 }

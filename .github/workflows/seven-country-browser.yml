@@ -17,7 +17,7 @@ jobs:
       - name: Pin application code to verified production revision
         uses: actions/checkout@v4
         with:
-          ref: a6da73f9f98088267f793cff0fcac8a965c50725
+          ref: d90bf8260959779849fb0d8383fa6191942301f0
           path: .release-source
           persist-credentials: false
       - name: Use release UI and edge functions with isolated replay fixtures
@@ -190,6 +190,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261228140000_gstr1_review_snapshot.sql
           psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261229100000_allow_repeat_invoice_customers.sql
           psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230070000_india_invoice_saved_customer.sql
+          psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230160000_workspace_quotation_notes.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/service-read-shape.sql
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public,global -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
