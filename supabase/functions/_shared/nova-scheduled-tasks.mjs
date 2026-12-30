@@ -98,8 +98,13 @@ export function nextNovaRunAt(task, now = new Date()) {
 function totalsByCurrency(rows, amountKey) {
   const totals = {};
   for (const row of rows || []) {
-    const currency = String(row.currency_code || row.currency || "INR").toUpperCase();
-    const amount = Number(row[amountKey] || 0);
+    const currency = String(row.currency_code || row.currency || "").toUpperCase();
+    if (!/^[A-Z]{3}$/.test(currency) || row[amountKey] == null || String(row[amountKey]).trim()==="") {
+      totals.unknown=1;
+      continue;
+    }
+    const amount = Number(row[amountKey]);
+    if (!Number.isFinite(amount)) totals.unknown=1;
     if (Number.isFinite(amount)) totals[currency] = (totals[currency] || 0) + amount;
   }
   return totals;
@@ -109,6 +114,7 @@ function formatTotals(totals) {
   const entries = Object.entries(totals);
   if (!entries.length) return "No matching records were found.";
   return entries.map(([currency, amount]) => {
+    if (currency==="unknown") return "Some amounts omitted: missing currency or amount.";
     try { return new Intl.NumberFormat("en", { style: "currency", currency, maximumFractionDigits: 2 }).format(amount); }
     catch { return amount.toFixed(2) + " " + currency; }
   }).join(" · ");
@@ -126,8 +132,13 @@ function daysBetweenDates(later, earlier) {
 }
 
 export function buildNovaScheduledReport(mode, data = {}) {
-  const invoices = data.invoices || [];
-  const expenses = data.expenses || [];
+  const statusOf = row => String(row.status || "").trim().toLowerCase().replace(/[\s-]+/g,"_");
+  const issued = row => !row.is_draft && !["draft","cancelled","canceled","void","written_off"].includes(statusOf(row));
+  const open = row => issued(row) && !!statusOf(row) && statusOf(row)!=="paid";
+  const low = row => row.low_stock === true || (row.low_stock!==false && row.quantity!=null &&
+    Number(row.low_stock??5)>0 && Number(row.quantity)<=Number(row.low_stock??5));
+  const invoices = (data.invoices || []).filter(issued);
+  const expenses = (data.expenses || []).filter(issued);
   const stock = data.stock || [];
   if (mode === "sales") {
     const rows = invoices.filter((row) => !row.is_draft);
@@ -136,9 +147,7 @@ export function buildNovaScheduledReport(mode, data = {}) {
   if (mode === "overdue_invoices") {
     const asOfDate = data.asOfDate || new Date().toISOString().slice(0, 10);
     const rows = invoices.filter((row) => {
-      const status = String(row.status || "").trim().toLowerCase().replace(/[\s-]+/g, "_");
-      return !row.is_draft && !["paid", "cancelled", "canceled", "void", "written_off"].includes(status)
-        && daysBetweenDates(asOfDate, row.due_date) > 0;
+      return open(row) && daysBetweenDates(asOfDate, row.due_date) > 0;
     }).map((row) => ({
       number: String(row.number || "Unnumbered invoice"),
       dueDate: row.due_date,
@@ -159,20 +168,20 @@ export function buildNovaScheduledReport(mode, data = {}) {
     };
   }
   if (mode === "pending_invoices") {
-    const rows = invoices.filter((row) => !row.is_draft && !/paid|cancelled|void/i.test(String(row.status || "")));
-    return { title: "Pending invoices", text: "Pending invoices: " + rows.length + "\nOutstanding total (invoice totals, not payment-ledger balance): " + formatTotals(totalsByCurrency(rows, "total")) };
+    const rows = invoices.filter(open);
+    return { title: "Pending invoices", text: "Pending invoices: " + rows.length + "\nInvoice face values (before partial payments): " + formatTotals(totalsByCurrency(rows, "total")) };
   }
   if (mode === "expenses") {
     return { title: "Expense summary", text: "Last 7 days · expense records: " + expenses.length + "\nRecorded expenses: " + formatTotals(totalsByCurrency(expenses, "amount")) };
   }
   if (mode === "low_stock") {
-    const rows = stock.filter((row) => row.low_stock === true || (typeof row.low_stock === "number" && Number(row.quantity) <= row.low_stock));
+    const rows = stock.filter(low);
     return { title: "Low-stock report", text: rows.length ? "Low-stock items: " + rows.length + "\n" + rows.slice(0, 20).map((row) => row.name + ": " + row.quantity + " " + (row.unit || "units")).join("\n") : "No low-stock items were identified in the available stock snapshot." };
   }
   if (mode === "overview") {
     const sales = invoices.filter((row) => !row.is_draft);
-    const pending = sales.filter((row) => !/paid|cancelled|void/i.test(String(row.status || "")));
-    return { title: "Business overview", text: "Last 7 days · invoices: " + sales.length + "\nInvoiced: " + formatTotals(totalsByCurrency(sales, "total")) + "\nPending invoices in this 7-day invoice window: " + pending.length + "\nExpenses: " + expenses.length + " records · " + formatTotals(totalsByCurrency(expenses, "amount")) + "\nLow-stock items: " + stock.filter((row) => row.low_stock === true || (typeof row.low_stock === "number" && Number(row.quantity) <= row.low_stock)).length };
+    const pending = sales.filter(open);
+    return { title: "Business overview", text: "Last 7 days · invoices: " + sales.length + "\nInvoiced: " + formatTotals(totalsByCurrency(sales, "total")) + "\nPending invoices in this 7-day invoice window: " + pending.length + "\nExpenses: " + expenses.length + " records · " + formatTotals(totalsByCurrency(expenses, "amount")) + "\nLow-stock items: " + stock.filter(low).length };
   }
   return null;
 }

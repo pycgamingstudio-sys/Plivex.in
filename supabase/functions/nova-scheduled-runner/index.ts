@@ -37,16 +37,26 @@ async function executeTask(admin: any, task: any) {
     };
   }
 
-  const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+  const asOfDate = novaDateOnlyInTimezone(new Date(), task.timezone || "UTC");
+  const since = new Date(Date.parse(asOfDate+"T00:00:00Z") - 6*86400000).toISOString().slice(0,10);
   const needsInvoices = ["sales", "pending_invoices", "overdue_invoices", "overview"].includes(mode);
   const needsExpenses = ["expenses", "overview"].includes(mode);
   const needsStock = ["low_stock", "overview"].includes(mode);
+  const actor = {p_workspace_id:task.workspace_id,p_user_id:task.created_by};
+  const scope = await admin.rpc("main_workspace_user_can_access_scope",{...actor,p_scope_type:"workspace",p_scope_id:"*"});
+  const invoiceAccess = needsInvoices
+    ? await admin.rpc("main_workspace_user_has_permission",{...actor,p_permission_key:"invoice.read"})
+    : {data:true,error:null};
+  if (scope.error || invoiceAccess.error) throw scope.error || invoiceAccess.error;
+  if (scope.data!==true || invoiceAccess.data!==true || (needsStock && membership.role==="accountant")) {
+    return {status:"needs_approval",result:{message:"Workspace report access needs review."},disable:true,idempotencyKey};
+  }
   const [invoiceResult, expenseResult, stockResult] = await Promise.all([
     needsInvoices
-      ? (() => { const query = admin.from("invoices").select("number,total,status,issue_date,due_date,currency,is_draft").eq("workspace_id", task.workspace_id).limit(500); if (mode === "pending_invoices") return query; if (mode === "overdue_invoices") return query.order("due_date", { ascending: true, nullsFirst: false }); return query.gte("issue_date", since); })()
+      ? (() => { const query = admin.from("invoices").select("number,total,status,issue_date,due_date,currency,is_draft").eq("workspace_id", task.workspace_id).lte("issue_date",asOfDate).limit(500); if (mode === "pending_invoices") return query; if (mode === "overdue_invoices") return query.order("due_date", { ascending: true, nullsFirst: false }); return query.gte("issue_date", since); })()
       : Promise.resolve(EMPTY),
     needsExpenses
-      ? admin.from("expenses").select("vendor,category,amount,currency_code,date,status").eq("workspace_id", task.workspace_id).gte("date", since).limit(500)
+      ? admin.from("expenses").select("vendor,category,amount,currency_code,date,status").eq("workspace_id", task.workspace_id).gte("date", since).lte("date",asOfDate).limit(500)
       : Promise.resolve(EMPTY),
     needsStock
       ? admin.from("stock").select("name,quantity,unit,low_stock").eq("workspace_id", task.workspace_id).limit(500)
@@ -59,11 +69,13 @@ async function executeTask(admin: any, task: any) {
     invoices: invoiceResult.data || [],
     expenses: expenseResult.data || [],
     stock: stockResult.data || [],
-    asOfDate: novaDateOnlyInTimezone(new Date(), task.timezone || "UTC"),
+    asOfDate,
   });
+  if (!report) throw new Error("Unsupported scheduled report");
+  const limited=[invoiceResult,expenseResult,stockResult].some(r=>(r.data||[]).length>=500);
   return {
     status: "succeeded",
-    result: { ...report, generated_at: new Date().toISOString(), window_days: mode === "pending_invoices" || mode === "overdue_invoices" || mode === "low_stock" ? null : 7, limited_snapshot: (invoiceResult.data || []).length >= 500 || (expenseResult.data || []).length >= 500 || (stockResult.data || []).length >= 500 },
+    result: { ...report, text:(limited?"Partial report · up to 500 rows per module.\n":"")+report.text, generated_at: new Date().toISOString(), window_days: mode === "pending_invoices" || mode === "overdue_invoices" || mode === "low_stock" ? null : 7, limited_snapshot: (invoiceResult.data || []).length >= 500 || (expenseResult.data || []).length >= 500 || (stockResult.data || []).length >= 500 },
     disable: false,
     idempotencyKey,
   };

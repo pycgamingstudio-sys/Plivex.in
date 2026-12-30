@@ -45,3 +45,15 @@ Thirty bilingual topic rules select up to three fixed review instructions for a 
 App and WhatsApp accept “Invoice due calendar”, “Agle 7 din mein kitne invoice due hain?” and “Manager ne bola koi overdue invoice nahi hai”. Counts cover issued, open invoices with a matching workspace currency and known status. Windows start on the database date inclusive and exclude day 7/30/90 respectively. Undated invoices remain separate. This is not a monetary cash forecast. Deploy the new function migration before either handler.
 
 Local verification used an isolated PostgreSQL engine with fixture identities and permission helpers. It covered boundary dates, null dates, cancelled and future invoices, foreign currencies, membership revocation, other tenants, replayed events and anonymous requests. The 360px Chromium voice UI check used simulated speech choices for name and amount correction. Physical microphone, live WhatsApp and actual production role tests remain outstanding.
+
+## Increment 5 • cross-channel collection reports
+
+Both channels support “Owner priorities” and “Invoice due calendar”. On a linked account use “App wali report” in WhatsApp or “Resume WhatsApp report” in Nova within 15 minutes. Only the category of the last supported report on each side is recorded on the active link, never the figures, claim, messages or approval. The time limit controls reuse. “Forget linked report” clears the two shortcuts. This is not general chat history sync. Apply 20261230130000_nova_report_continuity.sql after the due windows migration.
+
+Local PostgreSQL fixture checks cover scope, expiry, link revocation, changed roles, permission loss, service-only grants, unsupported topics and clearing. Real phone delivery and production membership remain unverified.
+
+## Increment 6 • recurring report correctness
+
+The scheduled runner now uses an inclusive seven-day local calendar window ending today, explicitly labels capped results, excludes void/draft amounts, and distinguishes partially paid or unpaid invoices from paid ones. Face values remain separate from collectible balances. Full-workspace reports require workspace-wide access. The runner and its bundled helper must ship together.
+
+Run node scripts/nova-report-integration.test.mjs for isolated PostgreSQL tests of both new migrations. The test uses fixture authorization helpers and covers 700 date/currency combinations, not a production tax or real-phone test.

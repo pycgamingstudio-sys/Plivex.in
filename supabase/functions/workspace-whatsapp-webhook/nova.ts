@@ -1,4 +1,4 @@
-import {dueAnswer, dueQuestion} from "../_shared/nova-due.mjs";
+import {reportSession} from "../_shared/nova-report-session.mjs";
 import { scenarioReply } from "../_shared/nova-scenarios.mjs";
 import { pauseReply, isQuestion } from "../_shared/nova-understanding.mjs";
 import { resolveRead, followupLanguage, growthNext, briefNext } from "../_shared/nova-followup.mjs";
@@ -153,12 +153,9 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
     if (!draft?.ok) return await send("Yeh value save nahi hui. " + whatsappEditPrompt(context.action));
     return await send(whatsappDraftPreview(context.action, draft.fields || details, true), draftButtons(draft.id, context.action));
   }
-  const due = dueQuestion(text);
-  if (due) {
-    const result = await admin.rpc("nova_due_windows",{p_workspace_id:null,p_link:data.link,p_event:data.event});
-    const scope = !result.error && result.data?.role === trustedActor.role ? result.data : null;
-    return await send(dueAnswer(due,scope),undefined,scope ? "nova.overview" : undefined,scope ? trustedActor.role : undefined);
-  }
+  const linkedReport = await reportSession(text,
+    {channel:"whatsapp",link:data.link,event:data.event,role:trustedActor.role},admin,admin);
+  if (linkedReport) return await send(linkedReport.reply,undefined,linkedReport.role ? "nova.overview" : undefined,linkedReport.role);
   const topic = async (kind: string | null) => {
     try {
       const result = await admin.rpc("main_workspace_wa_topic", { link_key:data.link, event_key:data.event, topic:kind });

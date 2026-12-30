@@ -29,7 +29,8 @@ begin
   select m.role::text into member_role from public.workspace_members m
     where m.workspace_id=w and m.user_id=u and m.status='active';
   if member_role is null or member_role not in ('admin','manager','accountant')
-    or public.main_workspace_user_has_permission(w,u,'invoice.read') is not true
+    or public.main_workspace_user_can_access_scope(w,u,'workspace','*') is not true or
+     public.main_workspace_user_has_permission(w,u,'invoice.read') is not true
     or (p_link is not null and member_role is distinct from (identity_result #>> '{actor,role}'))
   then return null; end if;
   select currency_code into currency_key from public.workspace_settings where workspace_id=w;
