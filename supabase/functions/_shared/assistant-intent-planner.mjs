@@ -2,8 +2,8 @@
  * Deterministic, advisory business-intent hints for Plivex AI.
  * These hints never authorize writes; server validators and confirmation remain authoritative.
  */
-const AMOUNT_RE = /^\s*(?:₹|rs\.?\s*|inr\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)?\s*$/i;
-const MULTIPLIERS = Object.freeze({ k: 1000, thousand: 1000, हजार: 1000, हज़ार: 1000, lakh: 100000, lac: 100000, लाख: 100000, cr: 10000000, crore: 10000000, करोड़: 10000000, करोड: 10000000 });
+const AMOUNT_RE = /^\s*(?:₹|rs\.?\s*|inr\s*)?([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)?\s*$/i;
+const MULTIPLIERS = Object.freeze({ k: 1000, hazaar: 1000, hazar: 1000, thousand: 1000, हजार: 1000, हज़ार: 1000, lakh: 100000, lac: 100000, लाख: 100000, cr: 10000000, crore: 10000000, करोड़: 10000000, करोड: 10000000 });
 
 // Hindi users commonly enter quantities and money with Devanagari numerals.
 // Normalize those digits before parsing; this changes representation only and
@@ -16,12 +16,17 @@ export function normalizeBusinessDigits(value) {
 
 export function parseBusinessAmount(value) {
   const source = normalizeBusinessDigits(value).trim();
+  // Corrections need clarification. A scale must end before the next word,
+  // otherwise "ka" and "credit" can multiply the hint by 1,000 or 10,000,000.
+  if (/\d.*(?:sorry|i mean|mera matlab|instead|नहीं).*\d/iu.test(source)) return null;
   const match = source.match(AMOUNT_RE)
-    || source.match(/(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)?/i)
-    || source.match(/(?:rate|price|amount|total|rakam|keemat|kimat|daam|रकम|कीमत|दाम)\s*(?:is|hai|है|[:=])?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)?/i)
-    || source.match(/([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|lakh|lac|cr|crore)\b/i);
+    || source.match(/(?:₹|rs\.?\s*|inr\s*)([0-9][0-9,]*(?:\.[0-9]+)?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu)
+    || source.match(/(?:rate|price|amount|total|rakam|keemat|kimat|daam|रकम|कीमत|दाम)\s*(?:is|hai|है|[:=])?\s*([0-9][0-9,]*(?:\.[0-9]+)?)\s*((?:k|thousand|hazaar|hazar|lakh|lac|cr|crore|हजार|हज़ार|लाख|करोड़|करोड)(?![\p{L}\p{M}\p{N}_]))?/iu)
+    || source.match(/(?<![-\d.,])([0-9][0-9,]*(?:\.[0-9]+)?)\s*(k|thousand|hazaar|hazar|lakh|lac|cr|crore)\b/i);
   if (!match) return null;
-  const base = Number(match[1].replace(/,/g, ""));
+  const digits = match[1].replace(/,$/, "");
+  if (!/^(?:\d+|\d{1,3}(?:,\d{3})+|\d{1,2}(?:,\d{2})+,\d{3})(?:\.\d+)?$/.test(digits)) return null;
+  const base = Number(digits.replace(/,/g, ""));
   if (!Number.isFinite(base) || base < 0) return null;
   const amount = base * (MULTIPLIERS[String(match[2] || "").toLowerCase()] || 1);
   return Number.isSafeInteger(Math.round(amount * 100)) ? amount : null;

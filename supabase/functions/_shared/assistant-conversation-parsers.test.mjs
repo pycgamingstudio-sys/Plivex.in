@@ -80,3 +80,18 @@ test("expense clarification is represented as missing data, not a canned sentenc
   assert.deepEqual(result.missingFields, ["amount"]);
   assert.equal(result.reply, undefined);
 });
+
+test("expense preview keeps amount and multiplier boundaries on initial and corrected turns",()=>{
+  const draft=content=>({role:"user",content});
+  for(const [phrase,expected] of [["500 ka bill",500],["500 ke liye",500],["500 credit",500],["५०० का बिल",500],["2 hazaar",2000],["1.5 lakh",150000],["500k",500000]]){
+    const initial=draft("add expense vendor Ravi, amount "+phrase+", purpose travel");
+    assert.equal(parseExpenseConversation([initial]).action?.payload.amount,expected,phrase);
+    assert.equal(parseExpenseConversation([draft("add expense vendor Ravi, amount 100, purpose travel"),draft("amount "+phrase)]).action?.payload.amount,expected,phrase);
+  }
+});
+
+for(const currency of ["INR","GBP","USD","CAD","AUD","AED","SGD"]) test("expense preview in "+currency,()=>{
+  const parse=amount=>parseExpenseConversation([{role:"user",content:"add expense vendor Ravi, amount "+amount+", purpose travel"}],currency);
+  assert.ok(parse("500").reply.includes(currency==="INR"?"₹500":currency+" 500"));
+  assert.equal(parse(currency==="INR"?"£500":"₹500").currencyConflict,true);
+});

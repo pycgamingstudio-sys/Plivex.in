@@ -25,7 +25,7 @@ import { generateWithFallback } from "../../_shared/assistant-model-router.mjs";
 import { readAssistantRequestBody } from "../../_shared/assistant-request-body.mjs";
 import { validateAssistantAttachment } from "../../_shared/assistant-attachment.mjs";
 import { validateAssistantAudioAttachment } from "../../_shared/assistant-attachment.mjs";
-import { buildNovaStatisticalCashflowForecast } from "../../_shared/assistant-statistical-cashflow-forecast.mjs";
+import { buildNovaStatisticalCashflowForecast, cashHorizon, cashSensitivity } from "../../_shared/assistant-statistical-cashflow-forecast.mjs";
 import { buildNovaBankStatementCashMovements } from "../../_shared/assistant-bank-statement-cashflow.mjs";
 import { isExplicitExpenseCreateRequest } from "../../_shared/assistant-expense-command-intent.mjs";
 import { validateGlobalStockTransferAgainstContext } from "../../_shared/assistant-global-stock-transfer-validation.mjs";
@@ -440,6 +440,13 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const pause = !imageData && !audioData ? pauseReply(latestUserText) ?? scenarioReply(latestUserText) : null;
     if (pause) return json({reply: pause, pendingAction:null, pendingActions:null, blocks:[], suggestions:[]});
+    const horizon = !imageData && !audioData ? cashHorizon(latestUserText) : null;
+    if (horizon) {
+      const result = isGlobalWorkspace ? await supabase.rpc("global_workspace_nova_analytics", {
+        p_workspace_id: profile.workspace_id, p_months: 7,
+      }) : null;
+      return json({reply: cashSensitivity(result && !result.error ? result.data : null, horizon), pendingAction:null, pendingActions:null});
+    }
     const ownerQuestion = !imageData && !audioData ? appRead(latestUserText, incoming.slice(0,-1)) : null;
     if (ownerQuestion?.kind === "work") {
       const result = await supabase.rpc("main_workspace_project_execution", {
@@ -934,7 +941,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const confirmsExpenseDraft = /^(?:(?:theek(?:\s+hai)?|ठीक(?:\s+है)?|haan|हाँ|yes|confirm)(?:\s+(?:add\s+kar\s+do|jod\s+do|add\s+it|save\s+it|जोड़\s+दो))?|add(?:\s+it)?|save(?:\s+it)?|add\s+kar\s+do|jod\s+do|जोड़\s+दो)[.!\s]*$/i.test(String(latestExpenseUserText).trim())
       && /expense draft ready|review and confirm to save|expense details are ready/i.test(String(previousExpenseAssistantText));
     if (!operationsReview && (startsExpenseCommand || confirmsExpenseDraft)) {
-      const deterministicExpense = parseExpenseConversation(incoming);
+      const deterministicExpense = parseExpenseConversation(incoming, profile.currency_code || "");
+      if (deterministicExpense?.currencyConflict) return json({reply:"The expense currency does not match the verified workspace currency. Check the currency and enter the amount again. No draft was created.",pendingAction:null,pendingActions:null});
       // Incomplete commands go through Gemini so the clarification is natural and matches the user's language.
       // The deterministic parser must not return a fixed, stale clarification template.
       if (deterministicExpense?.action) {
@@ -1093,7 +1101,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const stockIntentActive = /(?:stock|inventory|स्टॉक)/i.test(currentUserText) && explicitWriteIntent || stockClarificationActive;
     const clientDraft = clientIntentActive ? parseClientConversation(incoming) : null;
     const invoiceDraft = invoiceIntentActive ? parseInvoiceConversation(incoming, liveContext.business) : null;
-    const expenseDraft = expenseIntentActive ? parseExpenseConversation(incoming) : null;
+    const expenseDraft = expenseIntentActive ? parseExpenseConversation(incoming, profile.currency_code || "") : null;
+    if (expenseDraft?.currencyConflict) return json({reply:"The expense currency does not match the verified workspace currency. Check the currency and enter the amount again. No draft was created.",pendingAction:null,pendingActions:null});
     // Keep independent deterministic drafts together. If any requested task is incomplete
     // or ambiguous, ask for the missing information before preparing any part of the batch.
     const deterministicDrafts = [clientDraft, invoiceDraft, expenseDraft].filter(Boolean);

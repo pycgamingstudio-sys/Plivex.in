@@ -1,5 +1,6 @@
 const finite = (value) => {
   if (value === null || value === undefined || value === "") return null;
+  if (typeof value !== "number" && (typeof value !== "string" || !/^-?\d+(?:\.\d+)?$/.test(value))) return null;
   const number = Number(value);
   return Number.isFinite(number) ? number : null;
 };
@@ -33,6 +34,7 @@ export function buildNovaStatisticalCashflowForecast({ movements = [], asOfDate,
   const asOfMonth = monthKey(asOfDate || new Date().toISOString().slice(0, 10));
   if (asOfMonth === null) return { status: "unavailable", reason: "invalid_as_of_date", forecasts: [] };
   const groups = new Map();
+  const conflicts = new Set();
   for (const row of Array.isArray(movements) ? movements : []) {
     const month = monthKey(row?.month);
     const currency = String(row?.currency || "").trim().toUpperCase();
@@ -40,6 +42,9 @@ export function buildNovaStatisticalCashflowForecast({ movements = [], asOfDate,
     const transactionCount = finite(row?.transaction_count);
     if (month === null || month >= asOfMonth || !/^[A-Z]{3}$/.test(currency) || net === null || transactionCount === null || transactionCount < 1) continue;
     const rows = groups.get(currency) || new Map();
+    const unmatched = finite(row?.unmatched_count);
+    if (rows.has(month) || !Number.isSafeInteger(transactionCount) || unmatched === null ||
+        !Number.isSafeInteger(unmatched) || unmatched < 0 || unmatched > transactionCount) conflicts.add(currency);
     rows.set(month, {
       month,
       net,
@@ -52,7 +57,11 @@ export function buildNovaStatisticalCashflowForecast({ movements = [], asOfDate,
   for (const [currency, rows] of groups) {
     const history = [...rows.values()].sort((a, b) => a.month - b.month).slice(-6);
     const consecutive = history.length === 6 && history.every((item, index) => index === 0 || item.month === history[index - 1].month + 1);
-    if (!consecutive) {
+    if (conflicts.has(currency)) {
+      forecasts.push({currency, status:"review_required", reason:"conflicting_or_invalid_statement_counts"});
+      continue;
+    }
+    if (!consecutive || history.at(-1)?.month !== asOfMonth-1) {
       forecasts.push({ currency, status: "insufficient_history", sample_months: history.length, required_months: 6 });
       continue;
     }
@@ -102,4 +111,39 @@ export function buildNovaStatisticalCashflowForecast({ movements = [], asOfDate,
     source: "imported bank statement transactions",
     forecasts,
   };
+}
+
+// The longer horizon is a sensitivity calculation, not a statistical confidence interval.
+export function cashHorizon(text) {
+  const q = String(text ?? "").normalize("NFKC").trim().toLowerCase().replace(/[.!?।]+$/,"").replace(/\s+/g," ");
+  const en = /^(?:show (?:me )?)?(?:cash ?flow (?:forecast|scenarios?) (?:for (?:the )?(?:next )?)?(6|12) months?|(6|12)[ -]month cash ?flow (?:forecast|scenarios?))$/.exec(q);
+  if (en) return {months:Number(en[1]||en[2]),hi:false};
+  const hi = /^(?:agle )?(6|12) (?:mahine|mahino|महीने|महीनों) (?:ka|का) (?:cash ?flow|कैश फ्लो)(?: forecast| batao| बताओ)?$/.exec(q);
+  return hi ? {months:Number(hi[1]),hi:true} : null;
+}
+
+export function cashSensitivity(snapshot, request) {
+  const {months,hi} = request;
+  const missing = hi ? "Pichhle 6 poore mahino ki bank entries verify nahi hui. Imports aur matching check karein." :
+    "I could not verify six recent complete months of statement activity. Check imports and matching.";
+  if (![6,12].includes(months) || snapshot?.ok!==true || !snapshot.as_of_date) return missing;
+  const result = buildNovaStatisticalCashflowForecast({movements:snapshot.actual_cash_movements,asOfDate:snapshot.as_of_date});
+  if (!result.forecasts?.length) return missing;
+  const lines = [snapshot.as_of_date+" · "+months+(hi?" mahine · bank movement ke scenarios":" months · bank movement scenarios")];
+  for (const row of result.forecasts) {
+    if (row.status!=="experimental" || !row.history) {
+      lines.push(row.currency+" · "+missing);
+      continue;
+    }
+    const values = row.history.map(item=>Math.round(item.net_movement*100));
+    if (!values.every(n=>Number.isSafeInteger(n*months))) return missing;
+    const levels = [Math.min(...values),median(values),Math.max(...values)];
+    const format = n=>(n*months/100).toLocaleString(row.currency==="INR"?"en-IN":"en-GB",{minimumFractionDigits:2,maximumFractionDigits:2});
+    lines.push(row.currency+" · "+levels.map(format).join(" / "));
+    if (row.unmatched_transaction_ratio) lines.push((row.unmatched_transaction_ratio*100).toFixed(1)+(hi?"% entries unmatched hain.":"% of entries unmatched."));
+    if (levels[0]<0) lines.push(hi?"Kamzor mahina repeat ho toh payments se pehle cash buffer check karein.":"Check your cash buffer before commitments if weak months repeat.");
+  }
+  lines.push(hi?"Pichhle 6 poore mahino ka sabse kam, median aur sabse zyada net movement × "+months+". Ye bank balance nahi hai. Seasonality aur naye orders shamil nahi hain.":
+    "Lowest / median / highest monthly net movement in the last six completed months × "+months+". No opening balance, seasonality or new orders included.");
+  return lines.join("\n");
 }

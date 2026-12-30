@@ -100,3 +100,12 @@ test("routes explicit supplier invites, staff invites and CRM follow-ups to dist
   assert.deepEqual(classifyNovaExtendedWriteActions("stock adjust kar do"), ["adjust_global_stock"]);
   assert.deepEqual(classifyNovaExtendedWriteActions("स्टॉक एडजस्ट करो"), ["adjust_global_stock"]);
 });
+
+test("amount scale ends before ka, ke, kg, credit and customer names",()=>{
+  for (const phrase of ["₹500 ka bill", "amount 500 ke liye", "₹500 credit", "₹500 kg","₹500 Karan ko","₹500 Krishna","₹500 croreplus","₹500 crayon","₹५०० का बिल"]) {
+    assert.equal(parseBusinessAmount(phrase),500,phrase);
+  }
+  for(const phrase of ["500 hazaar","500k ka bill","₹500 K", "amount 500 thousand","₹५०० हजार"]) assert.equal(parseBusinessAmount(phrase),500000,phrase);
+  assert.equal(parseBusinessAmount("₹2 cr ka budget"),20000000);
+  for(const phrase of ["₹5,00","1,2,3","₹500 sorry 1500","-500k"]) assert.equal(parseBusinessAmount(phrase),null,phrase);
+});
