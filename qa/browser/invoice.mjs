@@ -9,7 +9,14 @@ export async function invoice(page,origin,result,currency,repeat=false){
  if(process.env.QA_INDIA&&!repeat){
    assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
    assert.equal(result.id,'IN-01')
-   execFileSync('psql',['-X','-v','ON_ERROR_STOP=1','-c',"insert into public.clients(workspace_id,name,email) select p.workspace_id,'Maple Trading','repeat-in-01@example.test' from public.profiles p join auth.users u on u.id=p.id where u.email='shop-in-01@example.test'"],{stdio:['ignore','pipe','pipe']})
+   result.stage='create saved customer'
+   await page.goto(origin+'/workspace/crm')
+   await page.getByRole('button',{name:/Add client/i}).filter({visible:true}).first().click()
+   const form=page.locator('form').filter({has:page.getByPlaceholder('Client name',{exact:true})})
+   await form.getByPlaceholder('Client name',{exact:true}).fill('Maple Trading')
+   await form.locator('input').nth(2).fill(email)
+   await form.getByRole('button',{name:'Save client'}).click()
+   await page.getByText('Maple Trading',{exact:true}).first().waitFor()
  }
  const field=name=>page.getByTestId(name)
  const get=text=>page.getByRole('checkbox',{name:text})
