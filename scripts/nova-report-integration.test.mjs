@@ -85,4 +85,23 @@ for(const cc of ['INR','USD','GBP','AED','SGD','CAD','AUD']){
 }
 assert.equal(cases,700);
 console.log("700 date/currency combinations matched in isolated PostgreSQL");
+await db.exec(`update workspace_settings set currency_code='SGD' where workspace_id='main';alter table invoices add column total numeric;
+create table stock(workspace_id text,quantity numeric,low_stock numeric);
+insert into stock values ('main',2,3),('other',1,3),('main',9,5);
+insert into invoices values ('main','SGD','paid',date_trunc('month',current_date)-interval '1 month',current_date,false,150),
+ ('other','SGD','paid',date_trunc('month',current_date)-interval '1 month',current_date,false,900);`);
+await db.exec(readFileSync('supabase/migrations/20261230140000_nova_owner_round.sql','utf8'));
+const round=async args=>(await db.query("select nova_owner_round($1,$2,$3) as r",args)).rows[0].r;
+await db.exec("set role authenticated");
+const morning=await round(signed);
+assert.equal(morning.lowStock,1);
+assert.equal(morning.monthly[0].sales_minor,15000);
+assert.equal(await round(linked),null);
+await db.exec("reset role;set role service_role");
+assert.deepEqual(await round(linked),morning);
+await db.exec("reset role;update workspace_members set role='accountant';set role authenticated");
+assert.equal((await round(signed)).lowStock,null);
+await db.exec("set test.permission='off'");
+assert.equal(await round(signed),null);
+console.log("Owner brief identity, role and invoice checks passed");
 await db.close();

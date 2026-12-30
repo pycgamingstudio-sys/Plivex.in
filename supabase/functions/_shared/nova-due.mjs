@@ -11,14 +11,20 @@ export function dueQuestion(input) {
   return {hi:!claim[1].startsWith("s"),metric:claim[3]==="overdue"?"late":"open",count:Number(claim[2])||0};
 }
 
+export function validDueSnapshot(data) {
+  if(!data || !["admin","manager","accountant"].includes(data.role) ||
+      !/^[A-Z]{3}$/.test(data.currency) || !/^20\d\d-\d\d-\d\d$/.test(data.asOf))return false;
+  const {open,late,undated,d7,d30,d90}=data;
+  if(![open,late,undated,d7,d30,d90].every(x=>Number.isSafeInteger(x)&&x>=0) ||
+      d7>d30||d30>d90||late+undated+d90>open)return false;
+  return true;
+}
+
 export function dueAnswer(q,data) {
   const hi=q.hi;
   const missing=hi?"Invoice records verify nahi hue. Isse zero due confirm nahi hota.":"I could not verify the invoice records. The count is unknown.";
-  if(!data || !["admin","manager","accountant"].includes(data.role) ||
-      !/^[A-Z]{3}$/.test(data.currency) || !/^20\d\d-\d\d-\d\d$/.test(data.asOf))return missing;
-  const {open,late,undated,d7,d30,d90}=data;
-  if(![open,late,undated,d7,d30,d90].every(x=>Number.isSafeInteger(x)&&x>=0) ||
-      d7>d30||d30>d90||late+undated+d90>open)return missing;
+  if(!validDueSnapshot(data))return missing;
+  const {late,undated}=data;
   const lines=["Plivex · "+data.currency+" · "+data.asOf];
   if(q.metric){
     const actual=data[q.metric], gap=actual-q.count;

@@ -44,3 +44,11 @@ test("priorities identify overdue, missing dates and upcoming collections",async
   assert.match(result.reply,/1 bills ki due date missing/);
   assert.match(result.reply,/7 din/);
 });
+for(const role of ["admin","manager","accountant"])test("morning brief role "+role,async()=>{
+ const row={...data,role,lowStock:6,monthly:[{month:"2026-10-01",currency:"GBP",sales_minor:10000,invoice_count:5},{month:"2026-11-01",currency:"GBP",sales_minor:8000,invoice_count:4}]};
+ const reader={rpc:async(name)=>name==="nova_owner_round"?{data:row}:null};
+ const result=await reportSession("morning owner brief",{...wa,role},null,reader);
+ assert.match(result.reply,/-20.00%/);
+ assert.match(result.reply,/2 overdue/);
+ assert.equal(result.reply.includes("reorder level 6"),role!=="accountant");
+});

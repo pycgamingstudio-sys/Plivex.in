@@ -57,3 +57,9 @@ Local PostgreSQL fixture checks cover scope, expiry, link revocation, changed ro
 The scheduled runner now uses an inclusive seven-day local calendar window ending today, explicitly labels capped results, excludes void/draft amounts, and distinguishes partially paid or unpaid invoices from paid ones. Face values remain separate from collectible balances. Full-workspace reports require workspace-wide access. The runner and its bundled helper must ship together.
 
 Run node scripts/nova-report-integration.test.mjs for isolated PostgreSQL tests of both new migrations. The test uses fixture authorization helpers and covers 700 date/currency combinations, not a production tax or real-phone test.
+
+## Increment 7 • morning owner brief and mobile composer
+
+“Morning owner brief” or “Aaj ki poori report” runs a single authorized report with collection priorities, two completed billing months and permitted stock counts. It supports the 15-minute report shortcut. No recipient or action is created. Stock is withheld from accountants. Deploy 20261230140000_nova_owner_round.sql after the two preceding Nova migrations.
+
+Local Chromium exercised all three report buttons at 320, 360, 390 and 1280 CSS pixels with fixture data. The composer and header now fit the narrow layout. The PostgreSQL integration check excludes another company's invoices and stock.

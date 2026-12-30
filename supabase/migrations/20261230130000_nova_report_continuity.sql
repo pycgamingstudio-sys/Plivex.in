@@ -36,7 +36,7 @@ begin
   if operation='resume' then
     if app and l.wa_report_at>now()-interval '15 minutes' then return l.wa_report; end if;
     if not app and l.app_report_at>now()-interval '15 minutes' then return l.app_report; end if;
-  elsif operation='remember' and topic in ('due','due7','due30','due90','priorities') then
+  elsif operation='remember' and topic in ('due','due7','due30','due90','priorities','round') then
     if app then
       update public.nova_wa_links set app_report=topic,app_report_at=now() where id=l.id and state='linked';
     else
