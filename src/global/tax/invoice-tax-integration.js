@@ -15,7 +15,7 @@ export function resolveInvoiceCurrencyForWorkspace(countryCode, preferredCurrenc
   return GLOBAL_COUNTRY_CURRENCIES[code] || "";
 }
 
-const MINOR_UNITS = Object.freeze({ INR: 2, USD: 2, GBP: 2, AED: 2, CAD: 2, AUD: 2, SGD: 2 });
+const MINOR_UNITS = Object.freeze({ INR: 2, USD: 2, EUR: 2, GBP: 2, AED: 2, CAD: 2, AUD: 2, SGD: 2 });
 const US_JURISDICTIONS = new Set(["AL","AK","AZ","AR","CA","CO","CT","DE","FL","GA","HI","ID","IL","IN","IA","KS","KY","LA","ME","MD","MA","MI","MN","MS","MO","MT","NE","NV","NH","NJ","NM","NY","NC","ND","OH","OK","OR","PA","RI","SC","SD","TN","TX","UT","VT","VA","WA","WV","WI","WY","DC"]);
 const CA_JURISDICTIONS = new Set(["AB","BC","MB","NB","NL","NS","NT","NU","ON","PE","QC","SK","YT"]);
 const fail = (code, message) => ({ ok: false, status: "needs_review", code, message });
@@ -124,7 +124,9 @@ export function calculateInvoiceGlobalTax(invoice, workspaceProfile) {
   if (config.countryCode && config.countryCode !== countryCode) return fail("COUNTRY_PROFILE_MISMATCH", "Invoice tax country does not match the saved workspace country.");
   const mode = config.mode;
   const currencyCode = String(invoice?.currency || "").trim().toUpperCase();
-  if (currencyCode !== GLOBAL_COUNTRY_CURRENCIES[countryCode] || MINOR_UNITS[currencyCode] === undefined) {
+  const hasFx = invoice?.invoiceFxBase === GLOBAL_COUNTRY_CURRENCIES[countryCode] &&
+    Number.isFinite(Number(invoice?.invoiceFxRate)) && Number(invoice.invoiceFxRate)>0;
+  if ((!hasFx && currencyCode !== GLOBAL_COUNTRY_CURRENCIES[countryCode]) || MINOR_UNITS[currencyCode] === undefined) {
     return fail("CURRENCY_MISMATCH", "Invoice currency must match the workspace country. Currency conversion is not performed.");
   }
   const issueDate = String(invoice?.issueDate || "");

@@ -49,12 +49,13 @@ Deno.serve(async (req: Request) => {
       return json({ error: "Choose a supported invoice currency." }, 422, origin);
     }
     if (requestedCurrency !== baseCurrencyCode) {
-      if (countryCode !== "IN") return json({ error: "Additional invoice currencies are not enabled for this Workspace country yet." }, 403, origin);
-      const { data: accessStatus, error: accessError } = await db.rpc("get_access_status", { p_workspace_id: userProfile.workspace_id });
-      if (accessError) return json({ error: "Additional currency access could not be verified." }, 503, origin);
-      if (accessStatus?.features?.multi_currency !== true) {
-        return json({ error: "Additional invoice currencies require the Pro multi-currency feature." }, 403, origin);
+      const snapshot = body?.invoice_snapshot;
+      if (snapshot?.invoiceFxBase !== baseCurrencyCode || snapshot.currency !== requestedCurrency ||
+          !/^[0-9]{1,9}([.][0-9]{1,10})?$/.test(String(snapshot.invoiceFxRate)) || !(Number(snapshot.invoiceFxRate)>0)) {
+        return json({ error: "Enter the exchange rate for the invoice currency." }, 422, origin);
       }
+      // The database reserves the single Free currency atomically on issuance.
+      body.currency = requestedCurrency;
     }
     let verifiedGlobalTaxResult: Record<string, unknown> | null = null;
     if (countryCode !== "IN") {
