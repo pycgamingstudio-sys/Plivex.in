@@ -51,11 +51,24 @@ export async function invoice(page,origin,result,currency,repeat=false){
  await field('input-invoice-number').fill('QA-'+id)
  await field('input-issue-date').fill('2026-12-14')
  await field('input-due-date').fill('2026-12-28')
- const catalog=page.getByLabel('Choose saved product or service for line 1')
- if(result.opening==='pass' && await catalog.locator('option').filter({hasText:'Office Paper'}).count()){
-   await catalog.selectOption(await catalog.locator('option').filter({hasText:'Office Paper'}).first().getAttribute('value'))
-   result.catalogSelected=true
- }else await page.getByPlaceholder(/Product or service description|Item name .*type to search HSN/).fill(repeat?'Banana':'Office Paper')
+ const catalog=page.getByRole('button',{name:'Choose saved product or service for line 1'})
+ await catalog.click()
+ const dialog=page.getByRole('dialog',{name:'Saved products and services'})
+ const search=dialog.getByLabel('Search catalogue')
+ await search.fill('Missing catalogue entry')
+ await dialog.getByText(/No matches/).waitFor()
+ assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
+ await dialog.getByRole('button',{name:'Enter item manually'}).click()
+ const manual=page.getByPlaceholder(/Product or service description|Item name .*type to search HSN/).first()
+ await manual.fill(repeat?'Banana':'Office Paper')
+ if(!repeat){
+  await catalog.click()
+  await search.fill('PAPER-'+result.id)
+  await dialog.getByRole('button',{name:/Office Paper/}).click()
+  assert.equal(await manual.inputValue(),'Office Paper')
+  assert.equal(Number(await page.getByTestId(/^input-item-rate-/).inputValue()),125)
+  result.catalogSelected=true
+ }
  await page.getByTestId(/^input-item-quantity-/).fill(repeat?'20':'2')
  await page.getByTestId(/^input-item-rate-/).fill(repeat?'500':'125')
  result.stage='commercial mode'

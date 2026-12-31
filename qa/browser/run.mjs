@@ -140,6 +140,10 @@ async function exercise([country,name,currency],n){
        return lines.length===2&&lines[0]==='Invoice,Issue date,Currency,Recorded tax,Invoice total,Status'&&lines[1].includes('"'+currency+'"')&&Number(lines[1].split('","')[3])===0&&Number(lines[1].split('","')[4])===250
      }
      if(process.env.QA_QUOTE){
+       if(process.env.QA_CATALOGUE){
+        console.log('PICKER',id,result.catalogSelected,result.first,result.repeat,result.links)
+        return result.catalogSelected&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(country==='IN'?'2|1|2|0':'2|1|2|2')
+       }
        await phase30(login,origin,result)
        return result.quoteOk
      }
@@ -193,7 +197,7 @@ async function exercise([country,name,currency],n){
 const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50
 let total=0
 for(let n=1;n<=batches;n++){
- const results=await Promise.all(countries.filter(c=>!process.env.QA_TAX_REGISTER?["IN","AE"].includes(c[0]):c[0]!=="IN").filter(c=>!process.env.QA_INDIA||c[0]==="IN").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
+ const results=await Promise.all(countries.filter(c=>!process.env.QA_TAX_REGISTER?["IN","GB"].includes(c[0]):c[0]!=="IN").filter(c=>!process.env.QA_INDIA||c[0]==="IN").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
  console.log('QA_BATCH',n,total,n*7)
  if(results.every(v=>!v)&&n>2)break
