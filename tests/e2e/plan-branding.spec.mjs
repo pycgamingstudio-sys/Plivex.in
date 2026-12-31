@@ -207,6 +207,12 @@ test("mobile Sales shares prepared invoice and quotation PDFs after the first ta
     } });
   });
 
+  const requests = [];
+  await page.route(origin + "/rest/v1/rpc/record_invoice_pdf_download**", route => {
+    if (route.request().method() === "OPTIONS") return route.fallback();
+    requests.push(route.request().postDataJSON());
+    return route.fulfill({ json: true });
+  });
   await page.goto("/workspace/sales");
   for (const [kind, filename] of [["invoice", "Plivex_INV-001.pdf"], ["quotation", "Plivex_QT-001.pdf"]]) {
     if (kind === "quotation") await page.getByRole("button", { name: "Quotations", exact: true }).click();
@@ -222,10 +228,12 @@ test("mobile Sales shares prepared invoice and quotation PDFs after the first ta
     const shared = await page.evaluate(() => window.__sharedFiles.at(-1));
     expect(shared.name).toBe(filename);
     expect(shared.size).toBeGreaterThan(0);
+    expect(requests).toHaveLength(kind === "invoice" ? 0 : 1);
 
     const download = page.waitForEvent("download");
     await page.getByRole("button", { name: `Download ${kind} PDF`, exact: true }).click();
     expect((await download).suggestedFilename()).toBe(filename);
+    expect(requests).toEqual([{ p_invoice_id: invoice.id, p_request_id: expect.stringMatching(/^[0-9a-f-]{36}$/i) }]);
     expect(await page.evaluate(() => window.__pdfBusy.has("Downloading…"))).toBe(true);
   }
 });
