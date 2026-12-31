@@ -22,4 +22,5 @@ begin
  if (tier='free')<>denied or exists(select from probe where fx_rate_used is distinct from case when currency='INR' then 1 else 83.57 end) then raise exception 'rate or tier mismatch';end if;
  raise notice 'FX VERIFIED %',tier;
 end$$;
-rollback;
+-- Persist only the fixture choice for the paid upgrade and downgrade checks.
+commit;

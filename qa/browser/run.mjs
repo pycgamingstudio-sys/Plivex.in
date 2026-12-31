@@ -43,6 +43,14 @@ async function exercise([country,name,currency],n){
   if(r.status()>=400&&result.errors.length<5 && !result.errors.some(([seen])=>path===seen))result.errors.push([path.replace(/[a-f0-9-]{20,}/gi,'_').slice(0,75),r.status()])
  })
  try{
+  if(id==='IN-01'){
+   for(const sep of ['?','#']){
+    await page.goto(origin+'/'+sep+'error=invalid_request&error_code=bad_oauth_state&error_description=UNTRUSTED_QA')
+    await page.getByText(/This sign-in request expired/).waitFor({timeout:18000})
+    if(page.url()!==origin+'/login'||(await page.locator('body').innerText()).includes('UNTRUSTED_QA')) throw Error('callback not cleaned')
+    console.log('RECOVERY CHECK',sep,'passed')
+   }
+  }
   await page.goto(origin+'/register')
   await page.locator('#email').fill(email)
   await page.locator('#password').fill(pw)
