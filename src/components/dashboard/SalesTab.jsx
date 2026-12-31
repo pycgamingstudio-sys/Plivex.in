@@ -1,3 +1,4 @@
+import { downloadInvoicePdf } from "@/lib/invoicePdfDownload";
 import UsageMeter from "@/components/UsageMeter";
 import { getTaxInvoiceFormat } from "@/global/tax/tax-invoice-formats.js";
 import { quoteTaxContext } from "@/lib/documentTax";
@@ -31,7 +32,7 @@ import { createInvoicePdfBlob, getInvoicePdfFilename } from "@/lib/invoicePdfSha
 
 
 export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
-  const { requestAction, requireFeature, limits, usage, openPaywall, canAccess } = usePaywall();
+  const { requestAction, requireFeature, limits, usage, openPaywall, canAccess, refreshAccessStatus } = usePaywall();
   const { user } = useAuth();
   const currencyCode = user?.currency_code || "INR";
   const dateLocale = user?.locale_code || "en-IN";
@@ -241,7 +242,11 @@ export default function SalesTab({ intent, initialSub, onConsumeIntent }) {
     setDownloadingId(record.id);
     try {
       const blob = isInvoice ? await createInvoicePdfBlob(record, currencyCode) : await getQuotationPdf(record);
-      downloadPdfFile(blob, isInvoice ? getInvoicePdfFilename(record) : quotationPdfFilename(record));
+      if (isInvoice && !record.isDraft && record.status !== "Draft") {
+        await downloadInvoicePdf(blob, getInvoicePdfFilename(record), record.id, refreshAccessStatus);
+      } else {
+        downloadPdfFile(blob, isInvoice ? getInvoicePdfFilename(record) : quotationPdfFilename(record));
+      }
     } catch (error) {
       pdfError(error, "Could not download the PDF");
     } finally {

@@ -466,9 +466,9 @@ export async function saveInvoiceToServer(inv, { issueInvoice = false } = {}) {
   }
   const signatureKey = issueInvoice ? `${sig}:issued` : sig;
   const pending = _pendingInvoices.get(signatureKey);
-  if (pending) return pending;
+  if (pending) return { ...(await pending), repeatExport: true };
   const already = _savedSignatures.get(signatureKey);
-  if (already) return already; // same invoice downloaded or shared again: do not create a duplicate
+  if (already) return { ...already, repeatExport: true }; // same invoice downloaded or shared again: do not create a duplicate
   const payload = {
     ...(typeof inv.id === "string" && /^[0-9a-f-]{36}$/i.test(inv.id) ? { invoiceId: inv.id } : {}),
     items: (inv.items || []).map((i) => ({
