@@ -75,6 +75,16 @@ export async function invoice(page,origin,result,currency,repeat=false){
  const select=page.locator('select').filter({has:page.locator('option[value=no_tax]')})
  result.stage='choose tax mode'
  await select.selectOption('no_tax')
+ if(process.env.QA_FX){
+   result.stage='foreign currency'
+   const target=currency==='USD'?'EUR':'USD'
+   await page.getByTestId('select-currency').selectOption(target,{timeout:9000})
+   await page.getByTestId('invoice-fx-rate').fill('2')
+   await page.getByRole('button',{name:'Apply conversion',exact:true}).click()
+   assert.equal(Number(await page.getByTestId(/^input-item-rate-/).inputValue()),62.5)
+   await page.getByTestId(/^input-item-rate-/).fill('125')
+   currency=target
+ }
  const confirm=get(/I confirm I am not required to charge/)
  result.stage='confirm commercial sale'
  await confirm.check()

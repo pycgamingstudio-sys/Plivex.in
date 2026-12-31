@@ -150,6 +150,13 @@ async function exercise([country,name,currency],n){
        await login.setViewportSize({width:360,height:800})
        await invoice(login,origin,result,currency)
        result.first=result.stage
+       if(process.env.QA_FX){
+        const sql="select currency, total::int, functional_currency_code, fx_rate_used::int, invoice_snapshot->>'currency' from public.invoices where workspace_id in (select workspace_id from public.workspace_settings where country_code='"+country+"') and not is_draft"
+        const row=(await import('node:child_process')).execFileSync('psql',['-X','-Atc',sql],{encoding:'utf8'}).trim()
+        const dest=currency==='USD'?'EUR':'USD'
+        console.log('FX_RESULT',country,result.first,row,result.amountWords,result.currencyLabel)
+        return result.first==='pdf checked'&&row===[dest,250,currency,2,dest].join('|')
+       }
        if(!result.issuedFile)return false
        result.openingCheck=result.opening
        delete result.opening
@@ -197,10 +204,10 @@ async function exercise([country,name,currency],n){
 const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50
 let total=0
 for(let n=1;n<=batches;n++){
- const results=await Promise.all(countries.filter(c=>!process.env.QA_TAX_REGISTER?["IN","GB"].includes(c[0]):c[0]!=="IN").filter(c=>!process.env.QA_INDIA||c[0]==="IN").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
+ const results=await Promise.all(countries.filter(c=>process.env.QA_FX||(!process.env.QA_TAX_REGISTER?["IN","GB"].includes(c[0]):c[0]!=="IN")).filter(c=>!process.env.QA_INDIA||c[0]==="IN").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
  console.log('QA_BATCH',n,total,n*7)
  if(results.every(v=>!v)&&n>2)break
 }
 await browser.close()
-process.exit(total===(process.env.QA_INDIA?1:process.env.QA_PAY?5:process.env.QA_TAX_REGISTER?6:2)*batches?0:1)
+process.exit(total===(process.env.QA_FX?7:process.env.QA_INDIA?1:process.env.QA_PAY?5:process.env.QA_TAX_REGISTER?6:2)*batches?0:1)
