@@ -140,10 +140,6 @@ async function exercise([country,name,currency],n){
        return lines.length===2&&lines[0]==='Invoice,Issue date,Currency,Recorded tax,Invoice total,Status'&&lines[1].includes('"'+currency+'"')&&Number(lines[1].split('","')[3])===0&&Number(lines[1].split('","')[4])===250
      }
      if(process.env.QA_QUOTE){
-       if(process.env.QA_CATALOGUE){
-        console.log('PICKER',id,result.catalogSelected,result.first,result.repeat,result.links)
-        return result.catalogSelected&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(country==='IN'?'2|1|2|0':'2|1|2|2')
-       }
        await phase30(login,origin,result)
        return result.quoteOk
      }
@@ -159,6 +155,10 @@ async function exercise([country,name,currency],n){
        delete result.opening
        await invoice(login,origin,result,currency,true)
        result.repeat=result.stage
+       if(process.env.QA_CATALOGUE){
+        console.log('PICKER',id,result.catalogSelected,result.first,result.repeat,result.links)
+        return result.catalogSelected&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(country==='IN'?'2|1|2|0':'2|1|2|2')
+       }
        if(process.env.QA_COUNTRY_USAGE){
          console.log('REGIONAL_USAGE',id,result.meter.join(','),result.links,result.first,result.repeat)
          return result.meter.join(',')==='t|0,t|1,t|2,t|2,t|3,t|4'&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(country==='IN'?'2|1|2|0':'2|1|2|2')
