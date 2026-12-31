@@ -126,10 +126,6 @@ async function exercise([country,name,currency],n){
    }
    try{
      if(process.env.QA_QUOTE){
-       if(process.env.QA_COUNTRY_USAGE){
-         console.log('REGIONAL_USAGE',id,result.meter.join(','),result.links,result.first,result.repeat)
-         return result.meter.join(',')==='t|0,t|1,t|2,t|2,t|3,t|4'&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(country==='IN'?'2|1|2|0':'2|1|2|2')
-       }
        await phase30(login,origin,result)
        return result.quoteOk
      }
@@ -145,6 +141,10 @@ async function exercise([country,name,currency],n){
        delete result.opening
        await invoice(login,origin,result,currency,true)
        result.repeat=result.stage
+       if(process.env.QA_COUNTRY_USAGE){
+         console.log('REGIONAL_USAGE',id,result.meter.join(','),result.links,result.first,result.repeat)
+         return result.meter.join(',')==='t|0,t|1,t|2,t|2,t|3,t|4'&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(country==='IN'?'2|1|2|0':'2|1|2|2')
+       }
        await phase30(login,origin,result)
        return result.editOk&&result.stockAfter===8&&result.first==='pdf checked'&&result.repeat==='pdf checked'&&result.links===(process.env.QA_INDIA?'2|1|2|0':'2|1|2|2')
      }
