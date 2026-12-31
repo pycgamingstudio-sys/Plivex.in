@@ -17,7 +17,7 @@ jobs:
       - name: Pin application code to verified production revision
         uses: actions/checkout@v4
         with:
-          ref: f2ce79d3ed4a4180f12bc816005d10fcfd53db19
+          ref: c468fd8799e52446ebe10961ba0f54460086f3f3
           path: .release-source
           persist-credentials: false
       - name: Use release UI and edge functions with isolated replay fixtures
@@ -192,6 +192,8 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230070000_india_invoice_saved_customer.sql
           psql -X -v ON_ERROR_STOP=1 -1 -f supabase/migrations/20261230160000_workspace_quotation_notes.sql
           psql -X -v ON_ERROR_STOP=1 -f qa/browser/sql/service-read-shape.sql
+          test "$PGDATABASE" = plivex_migration_replay
+          psql -X -v ON_ERROR_STOP=1 -c 'select plivex_billing.release_plans(true)'
           docker run -d --name qa-rest --network host -e PGRST_DB_ANON_ROLE=anon -e PGRST_DB_SCHEMAS=public,global -e PGRST_SERVER_HOST=127.0.0.1 \
             -e PGRST_DB_URI="postgres://$PGUSER:$PGPASSWORD@$PGHOST:$PGPORT/$PGDATABASE" \
             -e PGRST_JWT_SECRET="$QA_SECRET" postgrest/postgrest:v12.2.8

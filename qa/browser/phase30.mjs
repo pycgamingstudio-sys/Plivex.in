@@ -31,6 +31,9 @@ export async function phase30(p,o,r){
  r.newContent=/Banana/i.test(ocr)&&/10[,. ]?020/.test(ocr)&&info.includes('A4')&&/Pages:\s+1\b/.test(info)
  r.editOk=r.taxCleared&&r.cancelled==='2|2|1|10250|1'&&r.draftCount===r.cancelled&&r.afterEdit==='3|3|1|20270|1'&&r.newNumber&&r.newContent
  console.log('EDIT_RESULT',r.taxCleared,r.cancelled,r.draftCount,r.afterEdit,r.newNumber,r.newContent)
+ r.meterAfter=exec('psql','-X','-Atc',"select sum(used) from plivex_billing.meters where resource='documents'").trim()
+ r.numbers=exec('psql','-X','-Atc',"select string_agg(number,',' order by created_at) from public.invoices where not is_draft").trim()
+ console.log('PLAN_EVIDENCE',r.meter.join(','),r.meterAfter,r.numbers)
  r.stage='stock check'
  await p.setViewportSize({width:1366,height:880})
  r.editMsg=(await p.getByText(/issued invoice|correction|could not|already|cannot change|immutable|not allowed/i).allTextContents()).map(x=>x.slice(0,110)).slice(-3)
