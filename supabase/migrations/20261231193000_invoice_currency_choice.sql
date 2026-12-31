@@ -98,6 +98,7 @@ begin
       and r.to_currency=v_functional_currency and r.effective_date<=new.issue_date
     order by r.effective_date desc limit 1;
     if not found then raise exception using errcode='23514',message='invoice_fx_rate_missing_for_issuance'; end if;
+    end if;
   end if;
   new.functional_currency_code:=v_functional_currency;
   new.fx_rate_used:=v_rate;

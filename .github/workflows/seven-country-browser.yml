@@ -17,7 +17,7 @@ jobs:
       - name: Pin application code to verified production revision
         uses: actions/checkout@v4
         with:
-          ref: ff14d26a2641a295d0a7a8cbefbc117fb1a700e3
+          ref: e971354e52496b69926021803a35141385bef4fd
           path: .release-source
           persist-credentials: false
       - name: Use release UI and edge functions with isolated replay fixtures
