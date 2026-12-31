@@ -125,6 +125,20 @@ async function exercise([country,name,currency],n){
      return !result.wide
    }
    try{
+     if(process.env.QA_TAX_REGISTER){
+       await invoice(login,origin,result,currency)
+       if(result.stage!=='pdf checked')return false
+       result.stage='Tax CSV'
+       await login.goto(origin+'/tax-summary')
+       const btn=login.getByRole('button',{name:'Export invoice tax CSV',exact:true})
+       await btn.waitFor({timeout:12000})
+       const [dl]=await Promise.all([login.waitForEvent('download',{timeout:10000}),btn.click()])
+       const file='qa-results/'+country+'-tax.csv'
+       await dl.saveAs(file)
+       const lines=(await import('node:fs')).readFileSync(file,'utf8').trim().split(/\\r?\\n/)
+       console.log('REGISTER',country,lines.length,lines[1]?.slice(-82))
+       return lines.length===2&&lines[0]==='Invoice,Issue date,Currency,Recorded tax,Invoice total,Status'&&lines[1].includes('"'+currency+'"')&&Number(lines[1].split('","')[3])===0&&Number(lines[1].split('","')[4])===250
+     }
      if(process.env.QA_QUOTE){
        await phase30(login,origin,result)
        return result.quoteOk
@@ -179,10 +193,10 @@ async function exercise([country,name,currency],n){
 const batches=process.env.QA_REPORTS_ONLY||process.env.QA_DEEP?1:50
 let total=0
 for(let n=1;n<=batches;n++){
- const results=await Promise.all(countries.filter(c=>["IN","AE"].includes(c[0])).filter(c=>!process.env.QA_INDIA||c[0]==="IN").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
+ const results=await Promise.all(countries.filter(c=>!process.env.QA_TAX_REGISTER?["IN","AE"].includes(c[0]):c[0]!=="IN").filter(c=>!process.env.QA_INDIA||c[0]==="IN").filter(c=>!process.env.QA_PAY||!['IN','AE'].includes(c[0])).map(c=>exercise(c,n)))
  total+=results.filter(Boolean).length
  console.log('QA_BATCH',n,total,n*7)
  if(results.every(v=>!v)&&n>2)break
 }
 await browser.close()
-process.exit(total===(process.env.QA_INDIA?1:process.env.QA_PAY?5:2)*batches?0:1)
+process.exit(total===(process.env.QA_INDIA?1:process.env.QA_PAY?5:process.env.QA_TAX_REGISTER?6:2)*batches?0:1)
