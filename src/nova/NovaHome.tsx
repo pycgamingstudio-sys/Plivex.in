@@ -1,3 +1,4 @@
+import {OwnerTools} from "./OwnerTools";
 import type {ReactNode} from 'react';
 import {CalendarDays,ListChecks,MessagesSquare,ArrowUpRight,FilePlus2,PackagePlus,ReceiptText} from 'lucide-react';
 import type {Block,NovaAdapter} from './types';
@@ -48,6 +49,15 @@ export default function NovaHome({overview,err,onRetry,userName,chip,adapter,onA
             : <div className="nv-card nvh-empty"><b>Your workspace is ready for its first numbers.</b><p>Create your first invoice and Nova will start tracking sales, collections and business activity here.</p><button className="nv-btn" onClick={()=>onAsk('Help me create my first invoice')}>Create first invoice <ArrowUpRight size={16}/></button></div>}
     </section>
 
+    <section className="nvh-section" aria-label="Owner review">
+      <div className="nvh-section-head"><div><span className="nvh-eyebrow">OWNER REVIEW</span><h2>What needs attention today?</h2></div></div>
+      <p className="nv-muted">Check billing, collections, stock, open deals, tasks, tickets, renewals, imports and automation in one report.</p>
+      <div className="nv-row" style={{flexWrap:"wrap",marginTop:10}}>
+        <button className="nv-btn" onClick={()=>onAsk("Run owner review")}>Run owner review</button>
+        <button className="nv-link" onClick={()=>onAsk("Pura business check karo")}>Hindi / Hinglish</button>
+      </div>
+    </section>
+    <OwnerTools adapter={adapter} onAsk={onAsk}/>
     {extra}
 
     <section className="nvh-section nvh-actions-section" aria-labelledby="nvh-actions-title">

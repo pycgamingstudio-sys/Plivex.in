@@ -1,3 +1,4 @@
+import {documentWarning} from "../_shared/nova-document-check.mjs";
 import {reportSession} from "../_shared/nova-report-session.mjs";
 import { scenarioReply } from "../_shared/nova-scenarios.mjs";
 import { pauseReply, isQuestion } from "../_shared/nova-understanding.mjs";
@@ -88,9 +89,11 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
   if (media) {
     try {
       if (!(await tool("reserve_media"))?.ok) return send("Media limit reached. Please open Plivex.");
-      const { fields, digest } = await readWhatsAppMedia(message[message.type], graph, accessToken, phoneId);
+      const { fields, digest, arithmetic } = await readWhatsAppMedia(message[message.type], graph, accessToken, phoneId);
       if (fields.kind === "unknown" || fields.confidence === "low") return send(
         hinglish ? "Confidence kam hai. Details Plivex app mein manually check karein." : "Low confidence. Please open Plivex and check the details yourself.");
+      const warning=documentWarning(arithmetic,fields.currency);
+      if(warning)return await send(warning);
       const similar = fields.amount && fields.date && fields.party ? JSON.stringify([fields.kind, fields.amount, fields.currency, fields.date, fields.party.toLowerCase()]) : null;
       const draft = await business("document", {
         ...fields,
@@ -104,6 +107,7 @@ export async function handleNovaMessage(admin: any, entryId: string, value: any,
       if (!draft?.ok) return send(review);
       return send([
         fields.suggested_category || "Document",
+        fields.kind==="supplier_bill" ? (arithmetic.status==="match"?"Line totals match":"Line totals not verified") : "",
         fields.currency && fields.amount ? `${fields.currency} ${fields.amount}` : "",
         [fields.date, fields.time].filter(Boolean).join(" "),
         fields.direction || "",

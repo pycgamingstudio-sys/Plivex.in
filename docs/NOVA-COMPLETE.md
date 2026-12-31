@@ -67,3 +67,15 @@ Local Chromium exercised all three report buttons at 320, 360, 390 and 1280 CSS 
 ## Increment 8 • ambiguous amount recovery
 
 An expense containing competing currency amounts, an unclear scale such as “500 k liye”, or excess decimal precision pauses for clarification. The expense parser also guards replay of ambiguous turns. A new full request can reset the draft. Regression tests cover Hindi, Hinglish, English, and questions that should remain read-only.
+
+## Increment 9 • operational review, controls and scheduler
+
+Use “Run owner review” or “Pura business check karo” for role-scoped collections, billing, stock, task, support, renewal, import, pipeline and automation reads. Use “Payroll review” separately for two visible run summaries. It checks gross less deductions and counts published payslips. It neither releases pay nor exposes individual salaries. Incomplete or restricted aggregates are unavailable.
+
+Memory edits compare the original revision and preserve ownership. Recurring reports have local-time selection, duplicate guidance, pause/resume, run status history and delete confirmation. Local Chromium used test adapters for both lifecycles at 360 and 1280px. WhatsApp checks a supplied complete pre-tax breakdown against its supplier bill total before drafting. Missing breakdowns remain unverified. Synthetic math tests do not establish real OCR accuracy.
+
+## Increment 10 • growth experiments and regional references
+
+Try “Growth experiment” in More reviews. Compare two groups with “INR test 50 12 3000 control 50 8 2100 spend 400”. The result is an observed comparison and does not prove causation. Regional links open official references for the workspace country. They do not provide automated legal updates.
+
+Local verification included 3,249 Node checks across the selected suites, including generated arithmetic cases. These are separate from the blueprint acceptance scenarios. Real phone, microphone, production migration and end-to-end authorization evidence remain outstanding. Keep this branch in draft until the release checks are complete.

@@ -1,3 +1,5 @@
+import {deskIntent,runDesk} from "../_shared/nova-owner-desk.mjs";
+import {payrollQuestion,payrollReview} from "../_shared/nova-payroll-review.mjs";
 import {reportSession} from "../_shared/nova-report-session.mjs";
 import { reviewGuidance } from "../_shared/nova-specialists.mjs";
 import { scenarioReply } from "../_shared/nova-scenarios.mjs";
@@ -442,6 +444,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
     const latestUserText = [...incoming].reverse().find((item: { role?: string }) => item?.role !== "assistant")?.content || "";
     const pause = !imageData && !audioData ? pauseReply(latestUserText) ?? scenarioReply(latestUserText) : null;
     if (pause) return json({reply: pause, pendingAction:null, pendingActions:null, blocks:[], suggestions:[]});
+    const deskLang=!imageData&&!audioData?deskIntent(latestUserText):null;
+    if(deskLang)return json({reply:await runDesk({reader:supabase,admin:quotaAdmin,workspaceId,userId:user.id,country:profile.country_code,lang:deskLang}),pendingAction:null,pendingActions:null});
     const linkedReport = !imageData && !audioData ? await reportSession(latestUserText,
       {channel:"app",workspaceId,userId:user.id},quotaAdmin,supabase) : null;
     if (linkedReport) return json({reply:linkedReport.reply,pendingAction:null,pendingActions:null});
@@ -489,6 +493,8 @@ async function handleRequest(req: Request, metricContext: Record<string, unknown
       return json({reply:report.error?"Import history is unavailable.":report.data?.length?
         report.data.map((batch:{name:string;status:string})=>batch.name+" · "+batch.status).join("\n"):"No import batches available."});
     }
+    const payrollLang=!imageData&&!audioData?payrollQuestion(latestUserText):null;
+    if(payrollLang)return json({reply:await payrollReview(supabase,workspaceId,profile.country_code,profile.currency_code,payrollLang),pendingAction:null,pendingActions:null});
     const hr=hrIntent(latestUserText);
     if(hr)return json({reply:await hrReply(supabase,profileResult.data?.workspace_id,user.id,hr)});
     const marketing=marketingIntent(latestUserText);

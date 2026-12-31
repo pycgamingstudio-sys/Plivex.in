@@ -1,3 +1,4 @@
+import {growthExperiment} from "./nova-growth-test.mjs";
 // Read-only, explicit hypothetical inputs. No live ledger or currency inference.
 const units = "(inr|gbp|usd|aed|cad|aud|sgd)";
 const amount = "(\\d{1,9}(?:\\.\\d{1,2})?)";
@@ -7,6 +8,8 @@ const claim = new RegExp("^"+units+" (?:reported|daava) "+amount+" (?:matched|ba
 const stock = /^(?:daily demand|roz bikri) (\d{1,6}) (?:lead time|delivery) (\d{1,4}) (?:days?|din) (?:buffer|safety stock) (\d{1,8}) (?:available|stock) (\d{1,8})$/;
 const minor = value => Math.round(Number(value)*100);
 export function scenarioReply(input) {
+  const experiment=growthExperiment(input);
+  if(experiment)return experiment;
   const q = String(input ?? "").normalize("NFKC").toLowerCase()
     .replace(/[०-९]/g,d=>String(d.charCodeAt(0)-2406)).replace(/\s+/g," ").trim()
     .replace(/^(?:nova |what if |agar |scenario: )+/,"").replace(/[?.!।]+$/,"")
