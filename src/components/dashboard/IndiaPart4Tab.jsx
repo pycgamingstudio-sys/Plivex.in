@@ -247,7 +247,12 @@ export default function IndiaPart4Tab({ user, initialSub }) {
             <input type="date" min={localDate()} className={field+" mt-1"} value={po.expected} onChange={e=>setPo(current=>({...current,expected:e.target.value}))}/>
           </label>
         </div>
-        {!supplierLoading&&!suppliers.length&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">No approved suppliers are available yet. Complete supplier onboarding and approve a supplier before creating a purchase order. <a href="/platform/operations/supplier-portal" className="font-semibold underline">Open supplier management</a>.</p>}
+        {!supplierLoading&&!suppliers.length&&<p className="rounded-lg bg-amber-50 p-3 text-sm text-amber-800">No approved suppliers are available yet. Complete supplier onboarding and approve a supplier before creating a purchase order.
+          <a href="/platform/operations/supplier-portal"
+            className="mt-2 flex min-h-11 w-fit max-w-full items-center rounded-lg border border-amber-300 bg-white px-3 py-2 font-semibold text-amber-950 underline underline-offset-2 hover:bg-amber-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+            Open supplier management
+          </a>
+        </p>}
         <div className="overflow-hidden rounded-xl border border-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 bg-slate-50 px-3 py-3">
             <div><h4 className="text-sm font-bold text-slate-900">Order items</h4><p className="text-xs text-slate-500">Add products, quantities and agreed unit costs.</p></div>
