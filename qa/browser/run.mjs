@@ -135,7 +135,7 @@ async function exercise([country,name,currency],n){
        const [dl]=await Promise.all([login.waitForEvent('download',{timeout:10000}),btn.click()])
        const file='qa-results/'+country+'-tax.csv'
        await dl.saveAs(file)
-       const lines=(await import('node:fs')).readFileSync(file,'utf8').trim().split(/\\r?\\n/)
+       const lines=(await import('node:fs')).readFileSync(file,'utf8').trim().split(/\r?\n/)
        console.log('REGISTER',country,lines.length,lines[1]?.slice(-82))
        return lines.length===2&&lines[0]==='Invoice,Issue date,Currency,Recorded tax,Invoice total,Status'&&lines[1].includes('"'+currency+'"')&&Number(lines[1].split('","')[3])===0&&Number(lines[1].split('","')[4])===250
      }
