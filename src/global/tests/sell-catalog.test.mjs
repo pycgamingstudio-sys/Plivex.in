@@ -114,12 +114,15 @@ test("invoice lines can reuse saved products and services without overriding tax
   assert.match(invoiceEditor, /const stockItems = loadList\(KEYS\.stock\)/);
   assert.match(invoiceEditor, /const serviceItems = loadList\(KEYS\.services\)/);
   assert.match(invoiceEditor, /selectCatalogItem/);
-  assert.match(invoiceEditor, /description: record\.name, rate: Number\(rate \?\? 0\)/);
-  assert.match(invoiceEditor, /Choose saved product or service/);
+  assert.match(invoiceEditor, /description: record\.name, rate: mismatch \? "" : Number\(rate \?\? 0\)/);
+  const picker = read("../../components/invoice/CataloguePicker.jsx");
+  assert.match(picker, /Enter item manually/);
+  assert.match(picker, /item.barcode/);
+  assert.match(picker, /Choose saved product or service/);
   assert.match(invoiceEditor, /variantParentIds/);
   assert.match(invoiceEditor, /invoiceSelectableStock/);
   assert.match(invoiceEditor, /ambiguousProductNames/);
-  assert.match(invoiceEditor, /different SKUs are hidden/);
+  assert.match(picker, /different SKUs are hidden/);
   assert.doesNotMatch(invoiceEditor, /gstRate:\s*record\.|taxRate:\s*record\./);
 });
 
