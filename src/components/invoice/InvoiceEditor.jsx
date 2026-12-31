@@ -1,3 +1,4 @@
+import CataloguePicker from "./CataloguePicker";
 import TaxLookup from "@/components/workspace/TaxLookup";
 import { useState } from "react";
 import PlanFeatureIcon from "@/components/PlanFeatureIcon";
@@ -14,7 +15,7 @@ import { AlertCircle, BadgeCheck, BriefcaseBusiness, CalendarDays, Copy, FileTex
 const inputClass = "plivex-form-field mt-1.5 min-h-10 w-full rounded-xl border border-border bg-card px-3 py-2.5 text-[13px] leading-5 text-foreground shadow-[0_1px_2px_rgba(15,23,42,.025)] transition-[border-color,box-shadow] placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10";
 const smallInputClass = "plivex-form-field min-h-9 w-full rounded-lg border border-border bg-card px-2.5 py-2 text-[13px] text-foreground focus:border-primary focus:ring-2 focus:ring-primary/10";
 const descInputClass = "plivex-form-field min-h-11 w-full min-w-0 rounded-xl border border-border bg-card px-3.5 py-3 text-[14px] text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10";
-const itemDescInputClass = "block w-full min-w-0 max-w-full rounded-lg border bg-card px-3 text-[14px] text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10 sm:px-3.5";
+const itemDescInputClass = "min-h-11 block w-full min-w-0 max-w-full rounded-lg border bg-card px-3 text-[14px] text-foreground transition-colors placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/10 sm:px-3.5";
 const dateInputClass = "plivex-form-field mt-1.5 block h-11 w-full min-w-0 cursor-pointer rounded-xl border border-border bg-card px-3 text-[14px] font-medium text-foreground transition-colors focus:border-primary focus:ring-2 focus:ring-primary/10 sm:min-w-[150px]";
 const invalidInputClass = "border-destructive focus:border-destructive focus:ring-destructive/10";
 const withErrorClass = (baseClass, error) => `${baseClass} ${error ? invalidInputClass : ""}`;
@@ -104,13 +105,14 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
     const [type, recordId] = String(selection || "").split(":");
     const record = type === "stock" ? invoiceSelectableStock.find((item) => item.id === recordId) : type === "service" ? serviceItems.find((item) => item.id === recordId) : null;
     if (!record) return;
+    const mismatch = (record.currencyCode || baseCurrencyCode) !== invoice.currency;
     const rate = type === "stock" ? record.price : record.rate;
     setInvoice((old) => ({ ...old, items: old.items.map((item) => item.id === lineId
-      ? { ...item, description: record.name, rate: Number(rate ?? 0) }
+      ? { ...item, description: record.name, rate: mismatch ? "" : Number(rate ?? 0) }
       : item) }));
     onClearError(`item.${lineId}.description`);
     onClearError(`item.${lineId}.rate`);
-    onToast(`${type === "stock" ? "Product" : "Service"} added from your saved catalogue`);
+    onToast(mismatch ? `Enter the price in ${invoice.currency}. The saved price uses a different currency.` : `${type === "stock" ? "Product" : "Service"} added from your saved catalogue`);
   };
   const addItem = () => { const id = `item-${Date.now()}`; setInvoice((old) => ({ ...old, items: [...old.items, { id, description: "", quantity: "", rate: "", gstRate: old.taxRate, unitCode: "OTH" }] })); onToast("Line item added"); };
   const duplicateItem = (item) => { const id = `item-${Date.now()}`; setInvoice((old) => ({ ...old, items: [...old.items, { ...item, id, description: `${item.description} (copy)` }] })); onToast("Line item duplicated"); };
@@ -141,15 +143,11 @@ function InvoiceEditor({ invoice: preview, editable = preview, setInvoice, user,
               <div className="flex items-start gap-2 w-full">
                 <span className="pt-3 font-mono-ui text-[10px] text-muted-foreground shrink-0">{String(index + 1).padStart(2, "0")}</span>
                 <div className="min-w-0 flex-1 w-full">
-                  <select aria-label={`Choose saved product or service for line ${index + 1}`} className={smallInputClass + " mb-2"} value="" onChange={(event) => selectCatalogItem(item.id, event.target.value)}>
-                    <option value="">Choose saved product or service (optional)</option>
-                    {invoiceSelectableStock.length > 0 && <optgroup label="Products">{invoiceSelectableStock.map((product) => <option key={product.id} value={`stock:${product.id}`}>{product.name}{product.sku ? ` · ${product.sku}` : ""} · {invoice.currency} {Number(product.price || 0).toFixed(2)}</option>)}</optgroup>}
-                    {serviceItems.length > 0 && <optgroup label="Services">{serviceItems.map((service) => <option key={service.id} value={`service:${service.id}`}>{service.name} · {invoice.currency} {Number(service.rate || 0).toFixed(2)}</option>)}</optgroup>}
-                  </select>
-                  {ambiguousProductNames.size>0&&<p className="mb-2 text-[11px] text-amber-700">Products with the same name but different SKUs are hidden because invoice stock allocation currently matches by product name.</p>}
-                  <Field label="" error={errors[`item.${item.id}.description`]}>
+                  <Field label="Item or service" error={errors[`item.${item.id}.description`]}>
                     {isGlobalWorkspace ? <input value={item.description} onChange={(event) => { updateItem(item.id, "description", event.target.value); onClearError(`item.${item.id}.description`); }} placeholder="Product or service description" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} /> : <HSNAutocomplete value={item.description} onChange={(v) => { updateItem(item.id, "description", v); onClearError(`item.${item.id}.description`); }} onSelect={(s) => { updateItem(item.id, "description", s.description); updateItem(item.id, "gstRate", s.gst_rate); updateItem(item.id, "hsnSac", s.hsn_code); onToast(`HSN ${s.hsn_code} · ${s.gst_rate}% applied`); }} placeholder="Item name — type to search HSN" className={withErrorClass(itemDescInputClass, errors[`item.${item.id}.description`])} style={{ flex: "1 1 auto", minHeight: "42px", width: "100%" }} />}
                   </Field>
+                  <CataloguePicker line={index+1} products={invoiceSelectableStock} services={serviceItems} currency={baseCurrencyCode}
+                    ambiguous={ambiguousProductNames.size>0} onPick={selection=>selectCatalogItem(item.id, selection)} />
                   {!isGlobalWorkspace && item.hsnSac && <p className="mt-1 text-[10px] text-muted-foreground">HSN/SAC: {item.hsnSac}</p>}
                   {!isGlobalWorkspace && <label className="mt-2 flex items-center gap-1 text-[10px] text-muted-foreground">Unit<select className="rounded-md border border-border bg-background px-2 py-1 text-[10px]" value={item.unitCode || "OTH"} onChange={(e) => updateItem(item.id, "unitCode", e.target.value)}>{["OTH","NOS","KGS","GMS","LTR","MLT","MTR","MTS","PCS","BOX","SET","HRS","DZN"].map((unit) => <option key={unit} value={unit}>{unit}</option>)}</select></label>}
                 </div>
