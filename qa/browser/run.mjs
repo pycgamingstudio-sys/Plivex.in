@@ -170,6 +170,7 @@ async function exercise([country,name,currency],n){
   if(n===1||!result.login)console.log(JSON.stringify(result))
   await context.close()
  }
+ if(process.env.QA_PHASE60)return result.booksCsv==='pass'&&result.closing==='pass'&&result.campaignConsent==='pass'&&result.bank==='reconciled'&&!result.failure&&!Object.values(result).includes('failed')
  if(process.env.QA_REPORTS_ONLY)return result.booksCsv==='pass'&&!result.failure&&!Object.values(result).includes('failed')
  if(process.env.QA_PAY)return result.verifiedSlip==='pass'&&!result.failure
  if(process.env.QA_FOCUS)return result.bank==='reconciled'&&result.supportLifecycle==='pass'&&(['IN-01','AE-01'].includes(id)||result.verifiedSlip==='pass')&&!result.failure

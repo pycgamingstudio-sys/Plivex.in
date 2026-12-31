@@ -107,7 +107,7 @@ export async function reports(p,o,r,currency,confirmation){
    r.salesReadyMs=Date.now()-started
    assert.match(await p.locator('body').innerText(),/250([.,]00)?\b/)
  })
- if(process.env.QA_REPORTS_ONLY){
+ if(process.env.QA_REPORTS_ONLY||process.env.QA_PHASE60){
   await check(p,r,'booksCsv',async()=>{
    assert.equal(process.env.PGDATABASE,'plivex_migration_replay')
    for(const script of ['qa-seat','qa-tier']){
@@ -125,7 +125,7 @@ export async function reports(p,o,r,currency,confirmation){
    assert(rows.every(x=>x.includes('"'+currency+'"')))
    await p.screenshot({path:'qa-results/'+r.id+'-report.png',fullPage:true})
   })
-  return
+  if(process.env.QA_REPORTS_ONLY)return
  }
  await p.goto(o+'/workspace/reports')
  const metric=p.getByRole('combobox',{name:/Metric/})
