@@ -284,7 +284,9 @@ const allReady=new Promise(resolve=>release=resolve)
 async function people(p,o,r,confirmation){
  await check(p,r,'payroll',async()=>{
    await p.goto(o+'/workspace/payroll')
-   await p.getByText(/Available in Business|Draft payroll run|Employee payroll|Payroll · Free 10-day demo|Payroll demo|Payroll is|Payroll rules|Payroll setup|Payroll · .{2} · .{3} · Beta/i).first().waitFor({timeout:9500})
+   const title=p.getByRole('heading',{name:/^Payroll · (Free 10-day demo|[A-Z]{2} · [A-Z]{3} · Beta)$/}).filter({visible:true}).first()
+   await title.waitFor({state:'visible',timeout:15000})
+   r.demoTitle=await title.innerText()
    await p.screenshot({path:'qa-results/'+r.id+'-payroll.png',fullPage:true})
    if(await p.getByRole('heading',{name:'Payroll · Free 10-day demo'}).count()){
      await p.getByRole('heading',{name:'Payslips',exact:true}).first().waitFor()
